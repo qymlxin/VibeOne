@@ -1,5 +1,5 @@
 //! ACP v2 Coding Agent 插件 (`builtin.loop.acp`)。
-//! 封装 `vibeone-agent-client`，将 Claude Code / Codex / 自定义 ACP Agent 对接为标准 AgentLoop 插件。
+//! 封装 `vibeone-agent-client`，支持思考流、工具调用、权限审批以及补充输入表单的统一轨迹映射。
 
 use crate::{BoxFuture, BuiltinPlugin, LoopRunResult, PluginContext};
 use serde_json::{Value, json};
@@ -11,8 +11,8 @@ use std::{
 use tokio::sync::Notify;
 use vibeone_agent_client::{AgentInteractions, AgentSession, event_sink, probe};
 use vibeone_protocol::{
-    ApprovalDecision, PluginCapability, PluginKind, PluginManifest, RiskLevel, StepStatus,
-    ToolCategory, TrajectoryStep, UsageStats,
+    ApprovalDecision, InputFieldSpec, PluginCapability, PluginKind, PluginManifest, RiskLevel,
+    StepStatus, ToolCategory, TrajectoryStep, UsageStats,
 };
 
 pub struct AcpLoopPlugin;
@@ -28,6 +28,9 @@ impl BuiltinPlugin for AcpLoopPlugin {
             capabilities: vec![PluginCapability::AgentLoop, PluginCapability::AgentAcp],
             enabled: true,
             entry: None,
+            app_entry: None,
+            permissions: vec!["agent.spawn".into()],
+            panels: Vec::new(),
             config_schema: Some(json!({
                 "type": "object",
                 "properties": {
@@ -45,14 +48,29 @@ impl BuiltinPlugin for AcpLoopPlugin {
         ctx: Arc<PluginContext>,
     ) -> BoxFuture<'a, Result<Value, String>> {
         Box::pin(async move {
+            let fallback_cmd = ctx
+                .profile
+                .as_ref()
+                .map(|p| p.acp_command.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or(&ctx.config.acp_command)
+                .to_string();
+            let fallback_args = ctx
+                .profile
+                .as_ref()
+                .map(|p| &p.acp_args)
+                .filter(|a| !a.is_empty())
+                .unwrap_or(&ctx.config.acp_args)
+                .clone();
+
             match operation {
                 "probe" => {
                     let command = input["command"]
                         .as_str()
-                        .unwrap_or(&ctx.config.acp_command)
+                        .unwrap_or(&fallback_cmd)
                         .trim();
                     if command.is_empty() {
-                        return Err("未指定 ACP 命令，请先在设置中配置 acpCommand".into());
+                        return Err("未指定 ACP 命令，请先在配置档案填写 acpCommand".into());
                     }
                     let args: Vec<String> = input["args"]
                         .as_array()
@@ -61,27 +79,75 @@ impl BuiltinPlugin for AcpLoopPlugin {
                                 .filter_map(|v| v.as_str().map(str::to_owned))
                                 .collect()
                         })
-                        .unwrap_or_else(|| ctx.config.acp_args.clone());
+                        .unwrap_or_else(|| fallback_args.clone());
                     probe(PathBuf::from(command), args)
                         .await
                         .map_err(|code| format!("ACP 探测失败，错误码 {code}"))
                 }
-                "run" => run_acp_turn(input, ctx).await,
+                "run" => run_acp_turn(input, ctx, &fallback_cmd, &fallback_args).await,
                 other => Err(format!("ACP 插件不支持操作: {other}")),
             }
         })
     }
 }
 
-async fn run_acp_turn(input: Value, ctx: Arc<PluginContext>) -> Result<Value, String> {
+fn schema_to_fields(raw_schema: &Value) -> Vec<InputFieldSpec> {
+    let mut fields = Vec::new();
+    let required_set: Vec<String> = raw_schema["required"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    if let Some(props) = raw_schema["properties"].as_object() {
+        for (key, prop) in props {
+            let options: Vec<String> = prop["enum"]
+                .as_array()
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let field_type = if !options.is_empty() {
+                "select"
+            } else if prop["type"] == "boolean" {
+                "boolean"
+            } else {
+                "text"
+            };
+            fields.push(InputFieldSpec {
+                name: key.clone(),
+                title: prop["title"].as_str().unwrap_or(key).to_string(),
+                description: prop["description"].as_str().unwrap_or("").to_string(),
+                field_type: field_type.into(),
+                required: required_set.contains(key),
+                options,
+                multiple: false,
+                secret: prop["format"] == "password",
+            });
+        }
+    }
+    fields
+}
+
+async fn run_acp_turn(
+    input: Value,
+    ctx: Arc<PluginContext>,
+    fallback_cmd: &str,
+    fallback_args: &[String],
+) -> Result<Value, String> {
     let command = input["command"]
         .as_str()
-        .unwrap_or(&ctx.config.acp_command)
+        .unwrap_or(fallback_cmd)
         .trim()
         .to_string();
     if command.is_empty() {
         return Err(
-            "ACP Agent 命令未配置，请在“设置 -> Agent 与模型”中填写 ACP 命令（或切换回 ReAct 内置引擎）"
+            "ACP Agent 命令未配置，请在“设置 -> Agent”中填写 ACP 命令（或切换回 ReAct 内置引擎）"
                 .into(),
         );
     }
@@ -96,7 +162,7 @@ async fn run_acp_turn(input: Value, ctx: Arc<PluginContext>) -> Result<Value, St
                 .filter_map(|v| v.as_str().map(str::to_owned))
                 .collect()
         })
-        .unwrap_or_else(|| ctx.config.acp_args.clone());
+        .unwrap_or_else(|| fallback_args.to_vec());
 
     let started = Instant::now();
     let interactions = Arc::new(AgentInteractions::default());
@@ -177,7 +243,10 @@ async fn run_acp_turn(input: Value, ctx: Arc<PluginContext>) -> Result<Value, St
                                 output: update["rawOutput"]
                                     .as_str()
                                     .map(str::to_owned)
-                                    .or_else(|| (!update["rawOutput"].is_null()).then(|| update["rawOutput"].to_string())),
+                                    .or_else(|| {
+                                        (!update["rawOutput"].is_null())
+                                            .then(|| update["rawOutput"].to_string())
+                                    }),
                                 exit_code: None,
                                 duration_ms: 0,
                                 status,
@@ -233,6 +302,26 @@ async fn run_acp_turn(input: Value, ctx: Arc<PluginContext>) -> Result<Value, St
                         if let Some(opt_id) = chosen {
                             let _ = interactions.decide(&perm_id, &opt_id);
                         }
+                    });
+                }
+                Some("input") => {
+                    let input_id = event["id"].as_str().unwrap_or("").to_string();
+                    let req = &event["request"];
+                    let message = req["message"]
+                        .as_str()
+                        .unwrap_or("ACP Agent 请求补充输入")
+                        .to_string();
+                    let fields = schema_to_fields(&req["requestedSchema"]);
+                    let ctx_wait = Arc::clone(&ctx);
+                    tokio::spawn(async move {
+                        let answer = match ctx_wait
+                            .request_input("ACP 补充输入", &message, fields)
+                            .await
+                        {
+                            Ok(Some(content)) => json!({ "action": "accept", "content": content }),
+                            _ => json!({ "action": "cancel" }),
+                        };
+                        let _ = interactions.answer(&input_id, answer);
                     });
                 }
                 Some("disconnected") => {

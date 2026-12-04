@@ -52,15 +52,19 @@ vibeone-protocol (纯数据契约：会话、Execution Trajectory 步骤、插�
 
 外部语言无关插件只需在 `~/.vibeone/plugins/<name>`、工作区 `.vibeone/plugins/<name>` 或桌面端“插件中心”挂载目录下提供 `plugin.json`，并通过标准输入输出实现换行分隔的 JSON-RPC 2.0（`tools/list`、`tools/call` 等方法）即可接入，不绑定特定编程语言或内部仓库路径。
 
-## 4. 对话执行轨迹与纯净 UI 架构
+## 4. 全功能工作台模块与对话执行轨迹
 
-- **完全清理历史 CSS**：移除了原有 16 个旧版样式文件及 Electron 桥接代码，唯一样式入口为 `apps/desktop/src/styles/globals.css`（Tailwind CSS v4 `@import "tailwindcss";` + `@theme` 亮/暗双语义主题）。
-- **组件基座**：采用 Radix UI 原语 + shadcn/ui 风格组件（`Dialog`、`Tabs`、`Collapsible`、`Switch`、`ScrollArea` 等）。
-- **执行轨迹组件 (`apps/desktop/src/components/trajectory/`)**：
-  - `TurnTrajectory`：顶部实时脉冲状态与耗时胶囊 + 垂直步骤导轨，支持展开与收起。
-  - `ReasoningBlock`：可折叠流式思考过程卡片。
-  - `ToolStepCard`：连续文件读取聚合 Chip 行（点击预览内容）、等宽暗色终端命令卡（Exit 码徽章与一键复制）、彩色 Unified Diff 卡片。
-  - `ApprovalInlineCard`：琥珀高亮内联审批卡片，提示桌面/CLI 双端同步处理。
+- **完全清理历史 CSS**：移除了原有 16 个旧版样式文件及 Electron 桥接代码，唯一样式入口为 `apps/desktop/src/styles/globals.css`（Tailwind CSS v4 `@import "tailwindcss";` + `@theme` 亮/暗双语义主题，支持自定义强调色）。
+- **多项目与多 Agent 协作空间 (`features/sidebar/`, `features/spaces/`)**：
+  - 支持项目切换器（带 Git 分支探测）、新建工程项目与绑定多目录。
+  - 支持空间 Agent 角色管理、团队协作预设模板（如「架构 + 全栈 + 审查」三人组）以及 `@Agent` 多 Agent 群聊。
+- **富交互输入与执行轨迹 (`features/chat/`, `components/trajectory/`)**：
+  - 输入框支持 `@` 模糊引用工作区文件或空间 Agent、`/` 呼出内置命令与 `.agents/skills` 本地技能、图片与文本附件上传、运行中自动排队队列（暂停/继续/撤回）以及多轮快速定位。
+  - `TurnTrajectory`：顶部实时脉冲状态与耗时胶囊 + 垂直步骤导轨，包含可折叠思考链、连续文件读取 Chip 聚合、等宽命令终端卡、彩色 Diff 卡片、琥珀内联审批卡片及结构化 `InputRequest` 表单卡片。
+- **7 合 1 可拖拽上下文面板 (`features/workspace-panel/`)**：
+  - `SplitHandle` 支持拖拽调节面板宽度；多标签工作区涵盖 **文件浏览器（可采集为产物）**、**Git 变更与本轮变更快照**、**多实例 `portable-pty` 交互终端**、**内置网页预览**、**已保存产物**、**执行记录明细** 及基于 ImportMap 动态挂载外部 `app.mjs` 的 **插件面板**。
+- **全屏 9 模块设置中心与手机远程接入 (`features/settings/`, `features/remote/`)**：
+  - 覆盖 **常规、外观（主题/强调色定制）、通知、Agent 与档案（含 Probe 连通性探测）、项目与目录、已归档对话（搜索/恢复/删除）、插件中心（本地清单权限预检/Git 安装/Schema 自动表单）、远程连接（局域网启停/SVG 二维码/6 位配对码/设备审批与撤销）与数据与诊断**。
 
 ## 5. 常用开发、测试与构建命令
 

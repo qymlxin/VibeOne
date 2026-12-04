@@ -395,6 +395,11 @@ fn print_step(step: &TrajectoryStep) {
         } => {
             println!("  \x1b[33m[审批 {status:?}]\x1b[0m {title} `{command_or_target}` ({id})");
         }
+        TrajectoryStep::InputRequest {
+            id, title, status, ..
+        } => {
+            println!("  \x1b[36m[补充输入 {status}]\x1b[0m {title} ({id})");
+        }
         TrajectoryStep::Notice { level, message, .. } => {
             println!("  [{level}] {message}");
         }

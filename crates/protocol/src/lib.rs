@@ -4,11 +4,15 @@
 pub mod config;
 pub mod daemon;
 pub mod plugin;
+pub mod project;
 pub mod session;
+pub mod space;
 pub mod trajectory;
 
 pub use config::*;
 pub use daemon::*;
 pub use plugin::*;
+pub use project::*;
 pub use session::*;
+pub use space::*;
 pub use trajectory::*;

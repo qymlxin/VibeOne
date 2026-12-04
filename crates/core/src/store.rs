@@ -1,7 +1,8 @@
 //! v2 轻量 SQLite 持久化层。
-//! 管理工作区、会话快照、增量事件日志与全局配置/插件开关状态。
+//! 管理工作区、工程项目、空间 Agent 与群组、配置档案、插件覆盖状态、远程设备、会话快照与事件日志。
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sqlx::{
     Row, SqlitePool,
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous},
@@ -11,7 +12,10 @@ use std::{
     path::Path,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
-use vibeone_protocol::{DaemonEvent, RuntimeConfig, SessionDetail, SessionStatus, Workspace};
+use vibeone_protocol::{
+    AgentProfile, DaemonEvent, PairedDevice, Project, RemoteConfig, RuntimeConfig, SessionDetail,
+    SessionStatus, SpaceAgent, SpaceGroup, Workspace,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -28,17 +32,18 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PluginPersistState {
-    /// 用户显式覆写的启用状态 (plugin_id -> enabled)。
     #[serde(default)]
     pub enabled_overrides: HashMap<String, bool>,
-    /// 用户手动安装的本地外部插件目录路径列表。
     #[serde(default)]
     pub installed_paths: Vec<String>,
+    #[serde(default)]
+    pub config_values: HashMap<String, Value>,
 }
 
 #[derive(Clone)]
 pub struct V2Store {
     pool: SqlitePool,
+    db_path: std::path::PathBuf,
 }
 
 pub fn now_millis() -> i64 {
@@ -46,6 +51,50 @@ pub fn now_millis() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as i64
+}
+
+pub fn default_builtin_profiles() -> Vec<AgentProfile> {
+    vec![
+        AgentProfile {
+            id: "builtin-react".into(),
+            name: "ReAct 内置引擎".into(),
+            loop_plugin: "builtin.loop.react".into(),
+            model_plugin: "builtin.model.openai".into(),
+            base_url: "https://api.openai.com/v1".into(),
+            api_key: String::new(),
+            model_name: "gpt-4o-mini".into(),
+            acp_command: String::new(),
+            acp_args: Vec::new(),
+            system_prompt: String::new(),
+            is_builtin: true,
+        },
+        AgentProfile {
+            id: "builtin-claude-acp".into(),
+            name: "Claude Code (ACP)".into(),
+            loop_plugin: "builtin.loop.acp".into(),
+            model_plugin: "builtin.model.openai".into(),
+            base_url: String::new(),
+            api_key: String::new(),
+            model_name: String::new(),
+            acp_command: "claude-agent-acp".into(),
+            acp_args: Vec::new(),
+            system_prompt: String::new(),
+            is_builtin: true,
+        },
+        AgentProfile {
+            id: "builtin-codex-acp".into(),
+            name: "Codex (ACP)".into(),
+            loop_plugin: "builtin.loop.acp".into(),
+            model_plugin: "builtin.model.openai".into(),
+            base_url: String::new(),
+            api_key: String::new(),
+            model_name: String::new(),
+            acp_command: "codex-acp".into(),
+            acp_args: Vec::new(),
+            system_prompt: String::new(),
+            is_builtin: true,
+        },
+    ]
 }
 
 impl V2Store {
@@ -72,9 +121,15 @@ impl V2Store {
             let _ = std::fs::set_permissions(&db_path, std::fs::Permissions::from_mode(0o600));
         }
 
-        let store = Self { pool };
+        let store = Self { pool, db_path };
         store.init_schema().await?;
         Ok(store)
+    }
+
+    pub fn db_size_bytes(&self) -> u64 {
+        std::fs::metadata(&self.db_path)
+            .map(|m| m.len())
+            .unwrap_or(0)
     }
 
     async fn init_schema(&self) -> Result<()> {
@@ -111,12 +166,38 @@ impl V2Store {
         Ok(())
     }
 
-    pub async fn list_workspaces(&self) -> Result<Vec<Workspace>> {
-        let rows = sqlx::query(
-            "SELECT id, path, name, added_at FROM workspaces ORDER BY added_at ASC",
+    async fn load_kv<T: serde::de::DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        let row = sqlx::query("SELECT value FROM kv_state WHERE key=?")
+            .bind(key)
+            .fetch_optional(&self.pool)
+            .await?;
+        match row {
+            Some(r) => {
+                let raw: String = r.try_get("value")?;
+                Ok(serde_json::from_str(&raw).ok())
+            }
+            None => Ok(None),
+        }
+    }
+
+    async fn save_kv<T: Serialize>(&self, key: &str, value: &T) -> Result<()> {
+        let raw = serde_json::to_string(value)?;
+        sqlx::query(
+            "INSERT INTO kv_state(key, value) VALUES(?, ?)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         )
-        .fetch_all(&self.pool)
+        .bind(key)
+        .bind(raw)
+        .execute(&self.pool)
         .await?;
+        Ok(())
+    }
+
+    pub async fn list_workspaces(&self) -> Result<Vec<Workspace>> {
+        let rows =
+            sqlx::query("SELECT id, path, name, added_at FROM workspaces ORDER BY added_at ASC")
+                .fetch_all(&self.pool)
+                .await?;
         rows.into_iter()
             .map(|r| {
                 Ok(Workspace {
@@ -144,10 +225,9 @@ impl V2Store {
     }
 
     pub async fn list_sessions(&self) -> Result<Vec<SessionDetail>> {
-        let rows =
-            sqlx::query("SELECT payload FROM sessions ORDER BY updated_at DESC")
-                .fetch_all(&self.pool)
-                .await?;
+        let rows = sqlx::query("SELECT payload FROM sessions ORDER BY updated_at DESC")
+            .fetch_all(&self.pool)
+            .await?;
         let mut sessions = Vec::with_capacity(rows.len());
         for row in rows {
             let raw: String = row.try_get("payload")?;
@@ -200,54 +280,89 @@ impl V2Store {
         Ok(())
     }
 
-    pub async fn load_config(&self) -> Result<RuntimeConfig> {
-        let row = sqlx::query("SELECT value FROM kv_state WHERE key='runtime_config'")
-            .fetch_optional(&self.pool)
+    pub async fn recent_events(&self, limit: i64) -> Result<Vec<DaemonEvent>> {
+        let rows = sqlx::query("SELECT payload FROM events ORDER BY seq DESC LIMIT ?")
+            .bind(limit.max(1))
+            .fetch_all(&self.pool)
             .await?;
-        match row {
-            Some(r) => {
-                let raw: String = r.try_get("value")?;
-                Ok(serde_json::from_str(&raw).unwrap_or_default())
+        let mut out = Vec::new();
+        for row in rows {
+            let raw: String = row.try_get("payload")?;
+            if let Ok(evt) = serde_json::from_str::<DaemonEvent>(&raw) {
+                out.push(evt);
             }
-            None => Ok(RuntimeConfig::default()),
         }
+        out.reverse();
+        Ok(out)
+    }
+
+    pub async fn load_config(&self) -> Result<RuntimeConfig> {
+        Ok(self.load_kv("runtime_config").await?.unwrap_or_default())
     }
 
     pub async fn save_config(&self, config: &RuntimeConfig) -> Result<()> {
-        let raw = serde_json::to_string(config)?;
-        sqlx::query(
-            "INSERT INTO kv_state(key, value) VALUES('runtime_config', ?)
-             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        )
-        .bind(raw)
-        .execute(&self.pool)
-        .await?;
-        Ok(())
+        self.save_kv("runtime_config", config).await
     }
 
     pub async fn load_plugin_state(&self) -> Result<PluginPersistState> {
-        let row = sqlx::query("SELECT value FROM kv_state WHERE key='plugin_state'")
-            .fetch_optional(&self.pool)
-            .await?;
-        match row {
-            Some(r) => {
-                let raw: String = r.try_get("value")?;
-                Ok(serde_json::from_str(&raw).unwrap_or_default())
-            }
-            None => Ok(PluginPersistState::default()),
-        }
+        Ok(self.load_kv("plugin_state").await?.unwrap_or_default())
     }
 
     pub async fn save_plugin_state(&self, state: &PluginPersistState) -> Result<()> {
-        let raw = serde_json::to_string(state)?;
-        sqlx::query(
-            "INSERT INTO kv_state(key, value) VALUES('plugin_state', ?)
-             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        )
-        .bind(raw)
-        .execute(&self.pool)
-        .await?;
-        Ok(())
+        self.save_kv("plugin_state", state).await
+    }
+
+    pub async fn load_projects(&self) -> Result<Vec<Project>> {
+        Ok(self.load_kv("projects").await?.unwrap_or_default())
+    }
+
+    pub async fn save_projects(&self, projects: &[Project]) -> Result<()> {
+        self.save_kv("projects", &projects).await
+    }
+
+    pub async fn load_space_agents(&self) -> Result<Vec<SpaceAgent>> {
+        Ok(self.load_kv("space_agents").await?.unwrap_or_default())
+    }
+
+    pub async fn save_space_agents(&self, agents: &[SpaceAgent]) -> Result<()> {
+        self.save_kv("space_agents", &agents).await
+    }
+
+    pub async fn load_space_groups(&self) -> Result<Vec<SpaceGroup>> {
+        Ok(self.load_kv("space_groups").await?.unwrap_or_default())
+    }
+
+    pub async fn save_space_groups(&self, groups: &[SpaceGroup]) -> Result<()> {
+        self.save_kv("space_groups", &groups).await
+    }
+
+    pub async fn load_profiles(&self) -> Result<Vec<AgentProfile>> {
+        let mut loaded: Vec<AgentProfile> = self.load_kv("profiles").await?.unwrap_or_default();
+        if loaded.is_empty() {
+            loaded = default_builtin_profiles();
+            self.save_kv("profiles", &loaded).await?;
+        }
+        Ok(loaded)
+    }
+
+    pub async fn save_profiles(&self, profiles: &[AgentProfile]) -> Result<()> {
+        self.save_kv("profiles", &profiles).await
+    }
+
+    pub async fn load_remote_config(&self) -> Result<RemoteConfig> {
+        Ok(self.load_kv("remote_config").await?.unwrap_or_default())
+    }
+
+    pub async fn save_remote_config(&self, config: &RemoteConfig) -> Result<()> {
+        self.save_kv("remote_config", config).await
+    }
+
+    pub async fn load_paired_devices(&self) -> Result<Vec<PairedDevice>> {
+        Ok(self.load_kv("paired_devices").await?.unwrap_or_default())
+    }
+
+    pub async fn save_paired_devices(&self, devices: &[PairedDevice]) -> Result<()> {
+        self.save_kv("paired_devices", &devices).await
     }
 
     /// 进程重启恢复：将遗留的运行中或待审批会话安全收敛为已中断（Cancelled）。
@@ -255,11 +370,17 @@ impl V2Store {
         let mut sessions = self.list_sessions().await?;
         let now = now_millis();
         for s in &mut sessions {
-            if matches!(s.status, SessionStatus::Running | SessionStatus::WaitingApproval) {
+            if matches!(
+                s.status,
+                SessionStatus::Running | SessionStatus::WaitingApproval
+            ) {
                 s.status = SessionStatus::Cancelled;
                 s.updated_at = now;
                 for t in &mut s.turns {
-                    if matches!(t.status, SessionStatus::Running | SessionStatus::WaitingApproval) {
+                    if matches!(
+                        t.status,
+                        SessionStatus::Running | SessionStatus::WaitingApproval
+                    ) {
                         t.status = SessionStatus::Cancelled;
                         t.ended_at = Some(now);
                         t.error = Some("Daemon 已重启，上一轮执行已安全中断".into());

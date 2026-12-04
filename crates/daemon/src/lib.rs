@@ -1,20 +1,23 @@
 //! VibeOne v2 共享本地 Daemon (`vibeone-daemon`)。
-//! 提供统一的本地 HTTP + WebSocket 控制面，供 Tauri 桌面端、CLI 与未来 TUI 共享同一组会话与事件流。
+//! 提供统一的本地 HTTP + WebSocket 控制面及局域网远程访问服务。
+
+pub mod remote;
 
 use axum::{
     Json, Router,
     extract::{
-        Path as AxumPath, Query, State,
+        DefaultBodyLimit, Path as AxumPath, Query, State,
         ws::{Message, WebSocket, WebSocketUpgrade},
     },
     http::{HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post, put},
 };
 use futures_util::{SinkExt, StreamExt};
+use remote::RemoteManager;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{
     net::SocketAddr,
     path::{Path, PathBuf},
@@ -25,9 +28,13 @@ use tower_http::cors::CorsLayer;
 use vibeone_core::VibeOneKernel;
 use vibeone_plugins_builtin::tools_workspace::read_workspace_file;
 use vibeone_protocol::{
-    CreateSessionRequest, CreateWorkspaceRequest, DaemonConnection, DaemonEventKind,
-    InstallPluginRequest, ResolveApprovalRequest, RuntimeConfigPatch, SendMessageRequest,
-    TogglePluginRequest,
+    AgentProfile, ApplyPresetRequest, ClaimPairingRequest, CreateArtifactRequest,
+    CreateSessionRequest, CreateSpaceGroupRequest, CreateWorkspaceRequest, DaemonConnection,
+    DaemonEventKind, InstallGitPluginRequest, InstallPluginRequest, ProbeRequest,
+    QueueActionRequest, RemoteConfig, ResolveApprovalRequest, ResolveInputRequest,
+    RuntimeConfigPatch, SaveProjectRequest, SaveSpaceAgentRequest, SendGroupMessageRequest,
+    SendMessageRequest, SessionMetaPatch, TogglePluginRequest, UpdatePluginConfigRequest,
+    UploadAttachmentRequest,
 };
 
 #[derive(Clone)]
@@ -49,7 +56,6 @@ impl Default for DaemonOptions {
     }
 }
 
-/// 返回默认数据目录 `~/.vibeone`。
 pub fn default_data_dir() -> PathBuf {
     if let Ok(custom) = std::env::var("VIBEONE_DATA_DIR")
         && !custom.trim().is_empty()
@@ -62,7 +68,6 @@ pub fn default_data_dir() -> PathBuf {
     PathBuf::from(".vibeone")
 }
 
-/// 读取 `<data_dir>/daemon.json` 中的连接描述。
 pub fn read_discovery_file(data_dir: &Path) -> Option<DaemonConnection> {
     let raw = std::fs::read_to_string(data_dir.join("daemon.json")).ok()?;
     serde_json::from_str(&raw).ok()
@@ -94,10 +99,10 @@ pub fn remove_discovery_file_if_owned(data_dir: &Path, pid: u32) {
 #[derive(Clone)]
 struct AppState {
     kernel: Arc<VibeOneKernel>,
+    remote: Arc<RemoteManager>,
     token: String,
 }
 
-/// 已启动的 Daemon 句柄，销毁时自动清理状态与发现文件。
 pub struct RunningDaemon {
     pub connection: DaemonConnection,
     pub kernel: Arc<VibeOneKernel>,
@@ -127,48 +132,113 @@ impl Drop for RunningDaemon {
     }
 }
 
-/// 启动共享 Daemon HTTP + WebSocket 服务。
-pub async fn start_daemon(options: DaemonOptions) -> Result<RunningDaemon, String> {
-    let kernel = VibeOneKernel::open(options.data_dir.clone(), options.initial_workspace).await?;
-    let token = uuid::Uuid::new_v4().to_string();
-
-    let state = AppState {
-        kernel: Arc::clone(&kernel),
-        token: token.clone(),
-    };
-
-    let authed_routes = Router::new()
+fn build_router(state: AppState) -> Router {
+    let authed = Router::new()
         .route("/v2/snapshot", get(handle_snapshot))
+        .route("/v2/diagnostics", get(handle_diagnostics))
         .route("/v2/workspaces", post(handle_add_workspace))
+        .route(
+            "/v2/projects",
+            post(handle_save_project),
+        )
+        .route("/v2/projects/{id}", delete(handle_delete_project))
+        .route("/v2/spaces/agents", post(handle_save_space_agent))
+        .route("/v2/spaces/agents/{id}", delete(handle_delete_space_agent))
+        .route("/v2/spaces/groups", post(handle_create_space_group))
+        .route("/v2/spaces/groups/{id}", delete(handle_delete_space_group))
+        .route(
+            "/v2/spaces/groups/{id}/messages",
+            post(handle_send_group_message),
+        )
+        .route("/v2/spaces/presets", post(handle_apply_space_preset))
+        .route(
+            "/v2/profiles",
+            get(handle_list_profiles).post(handle_save_profile),
+        )
+        .route("/v2/profiles/{id}", delete(handle_delete_profile))
+        .route("/v2/profiles/probe", post(handle_probe_profile))
         .route(
             "/v2/sessions",
             get(handle_list_sessions).post(handle_create_session),
         )
         .route(
             "/v2/sessions/{id}",
-            get(handle_get_session).delete(handle_delete_session),
+            get(handle_get_session)
+                .patch(handle_patch_session)
+                .delete(handle_delete_session),
         )
+        .route("/v2/sessions/{id}/resume", post(handle_resume_session))
         .route("/v2/sessions/{id}/messages", post(handle_send_message))
+        .route("/v2/sessions/{id}/queue", post(handle_manage_queue))
         .route(
             "/v2/sessions/{id}/approvals/{approval_id}",
             post(handle_resolve_approval),
         )
+        .route(
+            "/v2/sessions/{id}/inputs/{input_id}",
+            post(handle_resolve_input),
+        )
         .route("/v2/sessions/{id}/cancel", post(handle_cancel_turn))
+        .route("/v2/sessions/{id}/artifacts", post(handle_save_artifact))
+        .route(
+            "/v2/sessions/{id}/artifacts/{artifact_id}",
+            delete(handle_delete_artifact),
+        )
+        .route(
+            "/v2/sessions/{id}/attachments",
+            post(handle_upload_attachment).layer(DefaultBodyLimit::max(8 * 1024 * 1024)),
+        )
+        .route(
+            "/v2/sessions/{id}/attachments/{attachment_id}",
+            get(handle_read_attachment),
+        )
         .route("/v2/plugins", get(handle_list_plugins))
+        .route("/v2/plugins/inspect", post(handle_inspect_plugin))
         .route("/v2/plugins/{id}/toggle", post(handle_toggle_plugin))
+        .route("/v2/plugins/{id}/config", put(handle_update_plugin_config))
+        .route("/v2/plugins/{id}/app", get(handle_read_plugin_app))
         .route("/v2/plugins/install", post(handle_install_plugin))
+        .route("/v2/plugins/install-git", post(handle_install_git_plugin))
         .route("/v2/config", get(handle_get_config).put(handle_update_config))
+        .route("/v2/remote", get(handle_remote_status).post(handle_remote_configure))
+        .route("/v2/remote/pairing-code", post(handle_remote_pairing_code))
+        .route("/v2/remote/devices/{id}/approve", post(handle_approve_device))
+        .route("/v2/remote/devices/{id}/revoke", post(handle_revoke_device))
         .route("/v2/workspace/files", get(handle_workspace_files))
+        .route("/v2/workspace/references", get(handle_workspace_references))
+        .route("/v2/workspace/skills", get(handle_workspace_skills))
         .route("/v2/workspace/git", get(handle_workspace_git))
         .route("/v2/workspace/file", get(handle_workspace_file))
         .route("/v2/events", get(handle_events_ws))
         .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
 
-    let app = Router::new()
+    Router::new()
         .route("/v2/health", get(handle_health))
-        .merge(authed_routes)
+        .route("/v2/remote/claim", post(handle_remote_claim))
+        .route("/v2/remote/poll", get(handle_remote_poll))
+        .merge(authed)
         .with_state(state)
-        .layer(CorsLayer::very_permissive());
+        .layer(CorsLayer::very_permissive())
+}
+
+/// 启动共享 Daemon HTTP + WebSocket 服务。
+pub async fn start_daemon(options: DaemonOptions) -> Result<RunningDaemon, String> {
+    let kernel = VibeOneKernel::open(options.data_dir.clone(), options.initial_workspace).await?;
+    let remote = Arc::new(RemoteManager::new(Arc::clone(&kernel)));
+    let token = uuid::Uuid::new_v4().to_string();
+
+    let state = AppState {
+        kernel: Arc::clone(&kernel),
+        remote: Arc::clone(&remote),
+        token: token.clone(),
+    };
+
+    let app = build_router(state.clone());
+
+    let saved_remote = kernel.get_remote_config();
+    if saved_remote.enabled {
+        let _ = remote.configure(build_router(state), saved_remote).await;
+    }
 
     let addr = SocketAddr::from(([127, 0, 0, 1], options.port));
     let listener = TcpListener::bind(addr)
@@ -217,13 +287,22 @@ async fn auth_middleware(
     req: axum::extract::Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    let bearer_ok = headers
+    let provided = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.strip_prefix("Bearer "))
-        .is_some_and(|t| t == state.token);
-    let query_ok = query.token.as_deref().is_some_and(|t| t == state.token);
-    if bearer_ok || query_ok {
+        .or(query.token.as_deref());
+
+    let authorized = provided.is_some_and(|t| {
+        t == state.token
+            || state
+                .kernel
+                .list_devices()
+                .iter()
+                .any(|d| d.status == "approved" && d.token == t)
+    });
+
+    if authorized {
         Ok(next.run(req).await)
     } else {
         Err(StatusCode::UNAUTHORIZED)
@@ -251,6 +330,10 @@ async fn handle_snapshot(State(state): State<AppState>) -> impl IntoResponse {
     Json(state.kernel.snapshot())
 }
 
+async fn handle_diagnostics(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.kernel.diagnostics().await)
+}
+
 async fn handle_add_workspace(
     State(state): State<AppState>,
     Json(body): Json<CreateWorkspaceRequest>,
@@ -261,6 +344,126 @@ async fn handle_add_workspace(
     }
 }
 
+async fn handle_save_project(
+    State(state): State<AppState>,
+    Json(body): Json<SaveProjectRequest>,
+) -> Response {
+    match state.kernel.save_project(body).await {
+        Ok(proj) => Json(proj).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_delete_project(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.delete_project(&id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_save_space_agent(
+    State(state): State<AppState>,
+    Json(body): Json<SaveSpaceAgentRequest>,
+) -> Response {
+    match state.kernel.save_space_agent(body).await {
+        Ok(agent) => Json(agent).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_delete_space_agent(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.delete_space_agent(&id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_create_space_group(
+    State(state): State<AppState>,
+    Json(body): Json<CreateSpaceGroupRequest>,
+) -> Response {
+    match state
+        .kernel
+        .create_space_group(&body.project_id, &body.name, body.member_agent_ids)
+        .await
+    {
+        Ok(group) => (StatusCode::CREATED, Json(group)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_delete_space_group(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.delete_space_group(&id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_send_group_message(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<SendGroupMessageRequest>,
+) -> Response {
+    match state.kernel.send_group_message(&id, &body.content).await {
+        Ok(msg) => (StatusCode::ACCEPTED, Json(msg)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_apply_space_preset(
+    State(state): State<AppState>,
+    Json(body): Json<ApplyPresetRequest>,
+) -> Response {
+    match state
+        .kernel
+        .apply_space_preset(&body.project_id, &body.preset_id)
+        .await
+    {
+        Ok(group) => (StatusCode::CREATED, Json(group)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_list_profiles(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.kernel.list_profiles())
+}
+
+async fn handle_save_profile(
+    State(state): State<AppState>,
+    Json(body): Json<AgentProfile>,
+) -> Response {
+    match state.kernel.save_profile(body).await {
+        Ok(prof) => Json(prof).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_delete_profile(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.delete_profile(&id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_probe_profile(
+    State(state): State<AppState>,
+    Json(body): Json<ProbeRequest>,
+) -> impl IntoResponse {
+    Json(state.kernel.probe_profile(body).await)
+}
+
 async fn handle_list_sessions(State(state): State<AppState>) -> impl IntoResponse {
     Json(state.kernel.list_sessions())
 }
@@ -269,11 +472,7 @@ async fn handle_create_session(
     State(state): State<AppState>,
     Json(body): Json<CreateSessionRequest>,
 ) -> Response {
-    match state
-        .kernel
-        .create_session(&body.workspace_path, body.title, body.loop_plugin)
-        .await
-    {
+    match state.kernel.create_session(body).await {
         Ok(session) => (StatusCode::CREATED, Json(session)).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
@@ -286,6 +485,27 @@ async fn handle_get_session(
     match state.kernel.get_session(&id) {
         Some(session) => Json(session).into_response(),
         None => err_response(StatusCode::NOT_FOUND, "会话不存在"),
+    }
+}
+
+async fn handle_patch_session(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<SessionMetaPatch>,
+) -> Response {
+    match state.kernel.update_session_meta(&id, body).await {
+        Ok(session) => Json(session).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_resume_session(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.resume_session(&id).await {
+        Ok(session) => Json(session).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
 }
 
@@ -304,8 +524,27 @@ async fn handle_send_message(
     AxumPath(id): AxumPath<String>,
     Json(body): Json<SendMessageRequest>,
 ) -> Response {
-    match state.kernel.send_message(&id, &body.content).await {
+    match state
+        .kernel
+        .send_message(&id, &body.content, body.attachments)
+        .await
+    {
         Ok(turn) => (StatusCode::ACCEPTED, Json(turn)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_manage_queue(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<QueueActionRequest>,
+) -> Response {
+    match state
+        .kernel
+        .manage_queue(&id, &body.action, body.message_id.as_deref())
+        .await
+    {
+        Ok(session) => Json(session).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
 }
@@ -325,6 +564,21 @@ async fn handle_resolve_approval(
     }
 }
 
+async fn handle_resolve_input(
+    State(state): State<AppState>,
+    AxumPath((id, input_id)): AxumPath<(String, String)>,
+    Json(body): Json<ResolveInputRequest>,
+) -> Response {
+    match state
+        .kernel
+        .resolve_input(&id, &input_id, body.cancelled, body.values)
+        .await
+    {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
 async fn handle_cancel_turn(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
@@ -335,8 +589,60 @@ async fn handle_cancel_turn(
     }
 }
 
+async fn handle_save_artifact(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<CreateArtifactRequest>,
+) -> Response {
+    match state.kernel.save_artifact(&id, body).await {
+        Ok(art) => (StatusCode::CREATED, Json(art)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_delete_artifact(
+    State(state): State<AppState>,
+    AxumPath((id, artifact_id)): AxumPath<(String, String)>,
+) -> Response {
+    match state.kernel.delete_artifact(&id, &artifact_id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_upload_attachment(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<UploadAttachmentRequest>,
+) -> Response {
+    match state.kernel.upload_attachment(&id, body).await {
+        Ok(meta) => (StatusCode::CREATED, Json(meta)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_read_attachment(
+    State(state): State<AppState>,
+    AxumPath((id, attachment_id)): AxumPath<(String, String)>,
+) -> Response {
+    match state.kernel.read_attachment(&id, &attachment_id) {
+        Ok(bytes) => (StatusCode::OK, bytes).into_response(),
+        Err(err) => err_response(StatusCode::NOT_FOUND, err),
+    }
+}
+
 async fn handle_list_plugins(State(state): State<AppState>) -> impl IntoResponse {
     Json(state.kernel.list_plugins())
+}
+
+async fn handle_inspect_plugin(
+    State(state): State<AppState>,
+    Json(body): Json<InstallPluginRequest>,
+) -> Response {
+    match state.kernel.inspect_plugin_dir(&body.path) {
+        Ok(res) => Json(res).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
 }
 
 async fn handle_toggle_plugin(
@@ -350,11 +656,51 @@ async fn handle_toggle_plugin(
     }
 }
 
+async fn handle_update_plugin_config(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<UpdatePluginConfigRequest>,
+) -> Response {
+    match state
+        .kernel
+        .update_plugin_config(&id, body.config_values)
+        .await
+    {
+        Ok(info) => Json(info).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_read_plugin_app(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.read_plugin_app_bundle(&id) {
+        Ok(code) => (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+            code,
+        )
+            .into_response(),
+        Err(err) => err_response(StatusCode::NOT_FOUND, err),
+    }
+}
+
 async fn handle_install_plugin(
     State(state): State<AppState>,
     Json(body): Json<InstallPluginRequest>,
 ) -> Response {
     match state.kernel.install_local_plugin(&body.path).await {
+        Ok(info) => (StatusCode::CREATED, Json(info)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_install_git_plugin(
+    State(state): State<AppState>,
+    Json(body): Json<InstallGitPluginRequest>,
+) -> Response {
+    match state.kernel.install_git_plugin(&body.repo_url).await {
         Ok(info) => (StatusCode::CREATED, Json(info)).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
@@ -374,9 +720,96 @@ async fn handle_update_config(
     }
 }
 
+async fn handle_remote_status(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.remote.status().await)
+}
+
+async fn handle_remote_configure(
+    State(state): State<AppState>,
+    Json(body): Json<RemoteConfig>,
+) -> Response {
+    let router = build_router(state.clone());
+    match state.remote.configure(router, body).await {
+        Ok(st) => Json(st).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_remote_pairing_code(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.remote.generate_pairing_code().await)
+}
+
+async fn handle_remote_claim(
+    State(state): State<AppState>,
+    Json(body): Json<ClaimPairingRequest>,
+) -> Response {
+    match state.remote.claim(&body.code, &body.device_name).await {
+        Ok(dev) => (StatusCode::CREATED, Json(dev)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PollQuery {
+    device_id: String,
+}
+
+async fn handle_remote_poll(
+    State(state): State<AppState>,
+    Query(q): Query<PollQuery>,
+) -> Response {
+    let devices = state.kernel.list_devices();
+    let Some(dev) = devices.into_iter().find(|d| d.id == q.device_id) else {
+        return err_response(StatusCode::NOT_FOUND, "设备记录不存在");
+    };
+    if dev.status == "approved" {
+        Json(json!({ "status": "approved", "token": dev.token })).into_response()
+    } else {
+        Json(json!({ "status": dev.status })).into_response()
+    }
+}
+
+#[derive(Deserialize)]
+struct ApproveBody {
+    role: Option<String>,
+}
+
+async fn handle_approve_device(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    body: Option<Json<ApproveBody>>,
+) -> Response {
+    let role = body.and_then(|b| b.0.role);
+    match state
+        .kernel
+        .update_device_status(&id, "approved", role.as_deref())
+        .await
+    {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_revoke_device(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+) -> Response {
+    match state.kernel.update_device_status(&id, "revoked", None).await {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
 #[derive(Deserialize)]
 struct WorkspacePathQuery {
     path: String,
+}
+
+#[derive(Deserialize)]
+struct ReferenceQuery {
+    path: String,
+    query: Option<String>,
 }
 
 async fn handle_workspace_files(
@@ -387,6 +820,26 @@ async fn handle_workspace_files(
         Ok(entries) => Json(entries).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
+}
+
+async fn handle_workspace_references(
+    State(state): State<AppState>,
+    Query(q): Query<ReferenceQuery>,
+) -> Response {
+    match state
+        .kernel
+        .workspace_references(&q.path, q.query.as_deref().unwrap_or(""))
+    {
+        Ok(entries) => Json(entries).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_workspace_skills(
+    State(state): State<AppState>,
+    Query(q): Query<WorkspacePathQuery>,
+) -> impl IntoResponse {
+    Json(state.kernel.workspace_skills(&q.path))
 }
 
 async fn handle_workspace_git(
@@ -457,12 +910,6 @@ async fn serve_ws(socket: WebSocket, kernel: Arc<VibeOneKernel>, filter_session:
         if matches!(msg, Message::Close(_)) {
             break;
         }
-        if let Message::Text(txt) = msg
-            && let Ok(val) = serde_json::from_str::<Value>(&txt)
-            && val["type"] == "ping"
-        {
-            // 客户端心跳消息忽略，维持连接即可
-        }
     }
 
     send_task.abort();
@@ -478,9 +925,9 @@ fn event_session_id(kind: &DaemonEventKind) -> Option<&str> {
         | DaemonEventKind::AssistantDelta { session_id, .. }
         | DaemonEventKind::TurnCompleted { session_id, .. }
         | DaemonEventKind::ApprovalRequested { session_id, .. }
-        | DaemonEventKind::ApprovalResolved { session_id, .. } => Some(session_id.as_str()),
-        DaemonEventKind::WorkspaceAdded { .. }
-        | DaemonEventKind::PluginChanged { .. }
-        | DaemonEventKind::ConfigChanged { .. } => None,
+        | DaemonEventKind::ApprovalResolved { session_id, .. }
+        | DaemonEventKind::InputRequested { session_id, .. }
+        | DaemonEventKind::InputResolved { session_id, .. } => Some(session_id.as_str()),
+        _ => None,
     }
 }

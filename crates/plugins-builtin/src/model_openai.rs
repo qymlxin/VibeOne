@@ -1,5 +1,5 @@
 //! 纯 Rust OpenAI / DeepSeek / Ollama 兼容模型提供者插件 (`builtin.model.openai`)。
-//! 当未配置外部 API Key 且非本地 Ollama 地址时，自动启用本地工作区多步分析模式，确保开箱即可完整体验工具调度、审批门控与轨迹展示。
+//! 优先读取会话绑定的 `AgentProfile`；未配置外部 API Key 且非本地 Ollama 地址时，自动切换为本地工作区多步演示规划模式。
 
 use crate::{BoxFuture, BuiltinPlugin, PluginContext};
 use reqwest::Client;
@@ -43,6 +43,9 @@ impl BuiltinPlugin for OpenAiModelPlugin {
             capabilities: vec![PluginCapability::ModelProvider],
             enabled: true,
             entry: None,
+            app_entry: None,
+            permissions: vec!["network.outbound".into()],
+            panels: Vec::new(),
             config_schema: Some(json!({
                 "type": "object",
                 "properties": {
@@ -65,17 +68,35 @@ impl BuiltinPlugin for OpenAiModelPlugin {
                 return Err(format!("模型插件不支持操作: {operation}"));
             }
 
-            let api_key = ctx.config.model_api_key.trim();
-            let base_url = ctx.config.model_base_url.trim().trim_end_matches('/');
+            let raw_api_key = ctx
+                .profile
+                .as_ref()
+                .map(|p| p.api_key.trim())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| ctx.config.model_api_key.trim());
+            let raw_base_url = ctx
+                .profile
+                .as_ref()
+                .map(|p| p.base_url.trim())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| ctx.config.model_base_url.trim());
+            let model_name = ctx
+                .profile
+                .as_ref()
+                .map(|p| p.model_name.trim())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| ctx.config.model_name.trim());
+
+            let base_url = raw_base_url.trim_end_matches('/');
 
             // 若未填写 API Key 且非本地 Ollama/vLLM 端点，则走确定性本地工作区多步演示模式
-            if api_key.is_empty() && !Self::is_local_endpoint(base_url) {
+            if raw_api_key.is_empty() && !Self::is_local_endpoint(base_url) {
                 return Ok(run_offline_local_planner(&input));
             }
 
             let endpoint = format!("{base_url}/chat/completions");
             let mut body = json!({
-                "model": ctx.config.model_name,
+                "model": model_name,
                 "messages": input["messages"],
                 "temperature": 0.2,
             });
@@ -86,8 +107,8 @@ impl BuiltinPlugin for OpenAiModelPlugin {
             }
 
             let mut req = self.client.post(&endpoint).json(&body);
-            if !api_key.is_empty() {
-                req = req.bearer_auth(api_key);
+            if !raw_api_key.is_empty() {
+                req = req.bearer_auth(raw_api_key);
             }
 
             let resp = req
@@ -149,7 +170,7 @@ fn normalize_openai_tool_calls(raw: &Value) -> Vec<Value> {
         .collect()
 }
 
-/// 零外部密钥下的本地工作区多步规划器：真实调度内置文件、搜索、Git 与命令工具并汇总观察结果。
+/// 零外部密钥下的本地工作区多步规划器：支持工作区调研、命令审批演示与结构化补充输入演示。
 fn run_offline_local_planner(input: &Value) -> Value {
     let messages = input["messages"].as_array().cloned().unwrap_or_default();
     let last_user_prompt = messages
@@ -161,7 +182,6 @@ fn run_offline_local_planner(input: &Value) -> Value {
         .trim()
         .to_string();
 
-    // 提取本轮已产生的工具消息（位于最后一条 user 消息之后）
     let last_user_idx = messages
         .iter()
         .rposition(|m| m["role"] == "user")
@@ -174,9 +194,41 @@ fn run_offline_local_planner(input: &Value) -> Value {
 
     let lower = last_user_prompt.to_lowercase();
 
-    // 第一轮：决定需要调研哪些工作区信息或执行命令
     if tool_outputs.is_empty() {
-        // 如果用户显式要求执行命令（支持 run: <cmd> / exec: <cmd>）
+        // 触发结构化补充信息表单演示
+        if lower.starts_with("ask:") || lower.starts_with("提问:") {
+            return json!({
+                "thought": "当前任务需要进一步确认目标环境与执行选项，准备向用户发起结构化补充输入表单。",
+                "content": "",
+                "toolCalls": [
+                    {
+                        "id": "offline-ask-1",
+                        "name": "ask_user",
+                        "arguments": {
+                            "title": "确认任务目标参数",
+                            "description": "请补充运行环境与检查策略，以便继续分析工作区。",
+                            "fields": [
+                                {
+                                    "name": "environment",
+                                    "title": "目标环境",
+                                    "fieldType": "select",
+                                    "required": true,
+                                    "options": ["本地开发环境", "预发布环境", "生产构建校验"]
+                                },
+                                {
+                                    "name": "notes",
+                                    "title": "补充需求说明",
+                                    "fieldType": "text",
+                                    "required": false
+                                }
+                            ]
+                        }
+                    }
+                ],
+                "usage": { "inputTokens": 90, "outputTokens": 48 }
+            });
+        }
+
         if let Some(cmd) = extract_explicit_command(&last_user_prompt) {
             return json!({
                 "thought": format!("检测到用户请求在工作区运行终端命令 `{cmd}`，准备先发起审批并执行命令。"),
@@ -192,7 +244,6 @@ fn run_offline_local_planner(input: &Value) -> Value {
             });
         }
 
-        // 默认首先查看工作区目录树和 Git 状态
         let mut calls = vec![
             json!({
                 "id": "offline-tree-1",
@@ -206,7 +257,6 @@ fn run_offline_local_planner(input: &Value) -> Value {
             }),
         ];
 
-        // 如果提到了特定搜索词，增加一次代码搜索
         if lower.contains("search") || lower.contains("搜索") || lower.contains("查找") {
             let keyword = last_user_prompt
                 .split_whitespace()
@@ -227,65 +277,63 @@ fn run_offline_local_planner(input: &Value) -> Value {
         });
     }
 
-    // 第二轮：如果已经读过目录树且还没有读具体文件，挑选最多 2 个核心配置/说明文件读取
     let has_fs_read = current_turn_msgs
         .iter()
         .any(|m| m["role"] == "tool" && m["name"] == "fs_read");
     let has_shell_exec = current_turn_msgs
         .iter()
         .any(|m| m["role"] == "tool" && m["name"] == "shell_exec");
+    let has_ask_user = current_turn_msgs
+        .iter()
+        .any(|m| m["role"] == "tool" && m["name"] == "ask_user");
 
-    if !has_fs_read && !has_shell_exec {
+    if !has_fs_read && !has_shell_exec && !has_ask_user {
         if let Some(tree_msg) = current_turn_msgs
             .iter()
             .find(|m| m["role"] == "tool" && m["name"] == "fs_tree")
-        {
-            if let Ok(parsed) = serde_json::from_str::<Value>(
+            && let Ok(parsed) = serde_json::from_str::<Value>(
                 tree_msg["content"].as_str().unwrap_or("{}"),
-            ) {
-                let mut read_calls = Vec::new();
-                if let Some(entries) = parsed["entries"].as_array() {
-                    for candidate in ["Cargo.toml", "package.json", "README.md"] {
-                        if entries.iter().any(|e| e["path"] == candidate) {
-                            read_calls.push(json!({
-                                "id": format!("offline-read-{}", read_calls.len() + 1),
-                                "name": "fs_read",
-                                "arguments": { "path": candidate, "startLine": 1, "endLine": 40 }
-                            }));
-                        }
-                        if read_calls.len() >= 2 {
-                            break;
-                        }
-                    }
-                    // 若上述常见文件都不存在，读取第一个非目录文件
-                    if read_calls.is_empty()
-                        && let Some(first_file) =
-                            entries.iter().find(|e| e["isDir"] == false)
-                        && let Some(path) = first_file["path"].as_str()
-                    {
+            )
+        {
+            let mut read_calls = Vec::new();
+            if let Some(entries) = parsed["entries"].as_array() {
+                for candidate in ["Cargo.toml", "package.json", "README.md"] {
+                    if entries.iter().any(|e| e["path"] == candidate) {
                         read_calls.push(json!({
-                            "id": "offline-read-1",
+                            "id": format!("offline-read-{}", read_calls.len() + 1),
                             "name": "fs_read",
-                            "arguments": { "path": path, "startLine": 1, "endLine": 40 }
+                            "arguments": { "path": candidate, "startLine": 1, "endLine": 40 }
                         }));
                     }
+                    if read_calls.len() >= 2 {
+                        break;
+                    }
                 }
-                if !read_calls.is_empty() {
-                    return json!({
-                        "thought": "已获取目录树，进一步读取核心项目清单文件以验证工作区结构与技术栈。",
-                        "content": "",
-                        "toolCalls": read_calls,
-                        "usage": { "inputTokens": 240, "outputTokens": 55 }
-                    });
+                if read_calls.is_empty()
+                    && let Some(first_file) = entries.iter().find(|e| e["isDir"] == false)
+                    && let Some(path) = first_file["path"].as_str()
+                {
+                    read_calls.push(json!({
+                        "id": "offline-read-1",
+                        "name": "fs_read",
+                        "arguments": { "path": path, "startLine": 1, "endLine": 40 }
+                    }));
                 }
+            }
+            if !read_calls.is_empty() {
+                return json!({
+                    "thought": "已获取目录树，进一步读取核心项目清单文件以验证工作区结构与技术栈。",
+                    "content": "",
+                    "toolCalls": read_calls,
+                    "usage": { "inputTokens": 240, "outputTokens": 55 }
+                });
             }
         }
     }
 
-    // 最终轮：基于真实工具输出合成准确的 Markdown 回复
     let mut summary_parts = Vec::new();
     summary_parts.push(format!(
-        "已完成针对任务 **“{}”** 的本地工作区多步检查（当前使用内置本地演示规划器；在设置中填入 OpenAI / DeepSeek API Key 或连接本地 Ollama 即可切换云端/本地大模型）。",
+        "已完成针对任务 **“{}”** 的本地工作区多步检查（当前使用内置本地演示规划器；在“设置 -> Agent”配置档案填入 OpenAI / DeepSeek API Key 或连接本地 Ollama 即可切换真实大模型）。",
         last_user_prompt
     ));
 
@@ -329,6 +377,16 @@ fn run_offline_local_planner(input: &Value) -> Value {
                     let total = parsed["totalLines"].as_u64().unwrap_or(0);
                     summary_parts.push(format!(
                         "### 已读取文件\n- `{path}`（共 `{total}` 行）"
+                    ));
+                }
+            }
+            "ask_user" => {
+                if parsed["cancelled"] == true {
+                    summary_parts.push("### 补充信息\n- 用户取消了本次表单输入。".into());
+                } else {
+                    summary_parts.push(format!(
+                        "### 已收到补充参数\n```json\n{}\n```",
+                        serde_json::to_string_pretty(&parsed["values"]).unwrap_or_default()
                     ));
                 }
             }

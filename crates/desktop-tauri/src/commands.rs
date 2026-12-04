@@ -20,6 +20,7 @@ pub struct ProjectDetails {
     pub is_repo: bool,
     pub branch: String,
     pub dirty: bool,
+    pub home_directory: String,
 }
 
 #[tauri::command]
@@ -61,12 +62,24 @@ pub async fn project_details(path: String) -> Result<ProjectDetails, String> {
         .map(|n| n.to_string_lossy().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| path.clone());
+    let home_directory = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_default();
     Ok(ProjectDetails {
         path,
         name,
         is_repo: git.is_repo,
         branch: git.branch,
         dirty: git.dirty,
+        home_directory,
+    })
+}
+
+#[tauri::command]
+pub fn notification_permission() -> serde_json::Value {
+    serde_json::json!({
+        "status": "granted",
+        "source": "tauri-native"
     })
 }
 

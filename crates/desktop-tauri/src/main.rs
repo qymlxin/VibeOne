@@ -24,6 +24,7 @@ fn main() {
             commands::open_external,
             commands::project_details,
             commands::desktop_notify,
+            commands::notification_permission,
             commands::plugin_fetch,
             commands::terminal_open,
             commands::terminal_write,
