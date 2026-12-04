@@ -14,6 +14,62 @@ use vibeone_plugin_host::{
 };
 
 struct Broker(Weak<Workbench>);
+
+fn authorized_workspace_path(
+    snapshot: &Value,
+    workspace_id: Option<&str>,
+) -> Result<String, Error> {
+    let workspace = snapshot["workspaces"]
+        .as_array()
+        .and_then(|items| {
+            items.iter().find(|item| {
+                Some(item["id"].as_str().unwrap_or_default()) == workspace_id
+            })
+        })
+        .ok_or_else(|| Error::Invalid("workspace is not authorized".into()))?;
+    workspace["path"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| Error::Invalid("workspace missing".into()))
+}
+
+fn find_enabled_provider(
+    workbench: &Workbench,
+    kind: &str,
+    target: Option<&str>,
+) -> Result<(String, String), Error> {
+    let target = target.filter(|value| !value.is_empty());
+    for record in workbench.catalog("plugin") {
+        if record["enabled"] != true {
+            continue;
+        }
+        let Some(plugin_id) = record["id"].as_str() else {
+            continue;
+        };
+        let Some(items) = record["manifest"]["contributions"].as_array() else {
+            continue;
+        };
+        for item in items {
+            if item["kind"] != kind || item["binding"]["type"] != "worker" {
+                continue;
+            }
+            let contribution_id = item["id"].as_str().unwrap_or_default();
+            let handler = item["binding"]["handler"].as_str().unwrap_or_default();
+            if handler.is_empty() {
+                continue;
+            }
+            if target.is_none()
+                || target == Some(contribution_id)
+                || target == Some(plugin_id)
+                || target == Some(format!("{plugin_id}:{contribution_id}").as_str())
+            {
+                return Ok((plugin_id.to_owned(), handler.to_owned()));
+            }
+        }
+    }
+    Err(Error::Invalid(format!("未找到已启用的 {kind} 插件服务")))
+}
+
 impl HostCapabilityBroker for Broker {
     fn call(&self, call: HostCall) -> HostFuture<'_> {
         Box::pin(async move {
@@ -21,27 +77,23 @@ impl HostCapabilityBroker for Broker {
                 .0
                 .upgrade()
                 .ok_or_else(|| Error::Closed("Host stopped".into()))?;
-            let snapshot = workbench.snapshot();
-            let workspace = snapshot["workspaces"]
-                .as_array()
-                .and_then(|items| {
-                    items.iter().find(|item| {
-                        Some(item["id"].as_str().unwrap_or_default())
-                            == call.workspace_id.as_deref()
-                    })
-                })
-                .ok_or_else(|| Error::Invalid("workspace is not authorized".into()))?;
-            let path = workspace["path"]
-                .as_str()
-                .ok_or_else(|| Error::Invalid("workspace missing".into()))?;
-            let relative = call.input["path"].as_str().unwrap_or(".");
             let result = match (call.capability.as_str(), call.operation.as_str()) {
-                ("workspace.read", "scan") => files::tree(path, relative)
-                    .await
-                    .map_err(|error| error.to_string()),
-                ("workspace.read", "read") => files::read(path, relative)
-                    .await
-                    .map_err(|error| error.to_string()),
+                ("workspace.read", "scan") => {
+                    let snapshot = workbench.snapshot();
+                    let path = authorized_workspace_path(&snapshot, call.workspace_id.as_deref())?;
+                    let relative = call.input["path"].as_str().unwrap_or(".");
+                    files::tree(&path, relative)
+                        .await
+                        .map_err(|error| error.to_string())
+                }
+                ("workspace.read", "read") => {
+                    let snapshot = workbench.snapshot();
+                    let path = authorized_workspace_path(&snapshot, call.workspace_id.as_deref())?;
+                    let relative = call.input["path"].as_str().unwrap_or(".");
+                    files::read(&path, relative)
+                        .await
+                        .map_err(|error| error.to_string())
+                }
                 ("notifications.send", "show") => {
                     let message = call.input["message"]
                         .as_str()
@@ -54,7 +106,123 @@ impl HostCapabilityBroker for Broker {
                         .filter(|key| !key.is_empty() && key.len() <= 128)
                         .map(|key| format!("{}:{key}", call.plugin_id))
                         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-                    workbench.put_catalog("notification",&id,json!({"id":id,"message":message,"pluginId":call.plugin_id,"workspaceId":call.workspace_id})).await.map(|_|json!({"shown":true}))
+                    workbench
+                        .put_catalog(
+                            "notification",
+                            &id,
+                            json!({"id":id,"message":message,"pluginId":call.plugin_id,"workspaceId":call.workspace_id}),
+                        )
+                        .await
+                        .map(|_| json!({"shown":true}))
+                }
+                ("event.emit", "publish") => {
+                    let event_type = call.input["type"].as_str().unwrap_or("plugin.event");
+                    let text = call.input["text"]
+                        .as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| format!("{event_type}: {}", call.input["payload"]));
+                    let message = json!({
+                        "pluginId": call.plugin_id,
+                        "type": event_type,
+                        "payload": call.input["payload"],
+                        "text": text.chars().take(4000).collect::<String>()
+                    });
+                    {
+                        let mut events = workbench
+                            .plugins
+                            .events
+                            .lock()
+                            .expect("plugin events poisoned");
+                        events.push(message);
+                        if events.len() > 100 {
+                            events.remove(0);
+                        }
+                    }
+                    let _ = workbench.events.send(0);
+                    Ok(json!({"published": true}))
+                }
+                ("tool.call", "list") => {
+                    let mut tools = Vec::new();
+                    for record in workbench.catalog("plugin") {
+                        if record["enabled"] != true {
+                            continue;
+                        }
+                        let plugin_id = record["id"].as_str().unwrap_or_default();
+                        if let Some(items) = record["manifest"]["contributions"].as_array() {
+                            for item in items {
+                                if item["kind"] == "tool.provider" {
+                                    tools.push(json!({
+                                        "id": item["id"],
+                                        "pluginId": plugin_id,
+                                        "title": item["title"],
+                                        "description": item["description"],
+                                        "inputSchema": item["inputSchema"]
+                                    }));
+                                }
+                            }
+                        }
+                    }
+                    Ok(json!({"tools": tools}))
+                }
+                ("tool.call", "execute") => {
+                    let target = call.input["tool"]
+                        .as_str()
+                        .ok_or_else(|| Error::Invalid("tool name missing".into()))?;
+                    let (plugin_id, handler) =
+                        find_enabled_provider(&workbench, "tool.provider", Some(target))?;
+                    let lease = workbench
+                        .plugins
+                        .acquire(&plugin_id)
+                        .map_err(Error::Invalid)?;
+                    return lease
+                        .invoke(
+                            &handler,
+                            call.input.get("input").cloned().unwrap_or(Value::Null),
+                            call.workspace_id.as_deref(),
+                            Duration::from_secs(30),
+                        )
+                        .await;
+                }
+                ("model.call", "list") => {
+                    let mut models = Vec::new();
+                    for record in workbench.catalog("plugin") {
+                        if record["enabled"] != true {
+                            continue;
+                        }
+                        let plugin_id = record["id"].as_str().unwrap_or_default();
+                        if let Some(items) = record["manifest"]["contributions"].as_array() {
+                            for item in items {
+                                if item["kind"] == "model.provider" {
+                                    models.push(json!({
+                                        "id": item["id"],
+                                        "pluginId": plugin_id,
+                                        "title": item["title"],
+                                        "description": item["description"]
+                                    }));
+                                }
+                            }
+                        }
+                    }
+                    Ok(json!({"models": models}))
+                }
+                ("model.call", "chat") => {
+                    let target = call.input["model"]
+                        .as_str()
+                        .or_else(|| call.input["provider"].as_str());
+                    let (plugin_id, handler) =
+                        find_enabled_provider(&workbench, "model.provider", target)?;
+                    let lease = workbench
+                        .plugins
+                        .acquire(&plugin_id)
+                        .map_err(Error::Invalid)?;
+                    return lease
+                        .invoke(
+                            &handler,
+                            call.input.clone(),
+                            call.workspace_id.as_deref(),
+                            Duration::from_secs(60),
+                        )
+                        .await;
                 }
                 _ => Err("插件宿主操作未授权或不支持".into()),
             };
@@ -235,10 +403,282 @@ pub(crate) async fn inspect(path: PathBuf) -> Result<Value, DomainError> {
 fn invalid_manifest(message: &str) -> DomainError {
     DomainError::new(ErrorKind::PluginInvalid, message)
 }
+/// 将极简写法清单归一化为标准内部结构，保持旧版完整写法 100% 兼容
+pub(crate) fn normalize_manifest(mut manifest: Value) -> Value {
+    let Some(root) = manifest.as_object_mut() else {
+        return manifest;
+    };
+    if root.get("manifestVersion").is_none_or(Value::is_null) {
+        root.insert("manifestVersion".into(), json!(1));
+    }
+    let engines = root
+        .entry("engines")
+        .or_insert_with(|| json!({}));
+    if let Some(engines_obj) = engines.as_object_mut()
+        && engines_obj.get("pluginApi").is_none_or(Value::is_null)
+    {
+        engines_obj.insert("pluginApi".into(), json!(">=0.1 <0.2"));
+    }
+    if root.get("hostRequirements").is_none_or(Value::is_null)
+        && let Some(permissions) = root.get("permissions").cloned()
+    {
+        root.insert("hostRequirements".into(), permissions);
+    }
+    if root.get("configSchema").is_none_or(Value::is_null)
+        && let Some(config) = root.get("config").and_then(Value::as_object)
+    {
+        root.insert(
+            "configSchema".into(),
+            json!({ "type": "object", "properties": config }),
+        );
+    }
+    let app_short = root.get("app").and_then(Value::as_str).map(str::to_owned);
+    let worker_short = root.get("worker").and_then(Value::as_str).map(str::to_owned);
+    if app_short.is_some() || worker_short.is_some() {
+        let entrypoints = root.entry("entrypoints").or_insert_with(|| json!({}));
+        if let Some(ep) = entrypoints.as_object_mut() {
+            if let Some(app_path) = app_short
+                && ep.get("app").is_none()
+            {
+                ep.insert("app".into(), json!({ "path": app_path }));
+            }
+            if let Some(worker_path) = worker_short
+                && ep.get("worker").is_none()
+            {
+                ep.insert(
+                    "worker".into(),
+                    json!({ "path": worker_path, "runtime": "node", "protocolVersion": 1 }),
+                );
+            }
+        }
+    }
+
+    let shorthand_keys = [
+        "panels",
+        "settings",
+        "commands",
+        "notifications",
+        "agents",
+        "tools",
+        "models",
+        "loops",
+    ];
+    let has_shorthand = shorthand_keys.iter().any(|key| root.contains_key(*key));
+    let mut contributions = match root.get("contributions").and_then(Value::as_array) {
+        Some(existing) => existing.clone(),
+        None if has_shorthand => Vec::new(),
+        None => return manifest,
+    };
+
+    for item in &mut contributions {
+        let Some(obj) = item.as_object_mut() else {
+            continue;
+        };
+        if obj.get("kindVersion").is_none_or(Value::is_null) {
+            obj.insert("kindVersion".into(), json!(1));
+        }
+        if obj.get("binding").is_none_or(Value::is_null) {
+            let id = obj.get("id").and_then(Value::as_str).unwrap_or_default().to_owned();
+            let default_binding = match obj.get("kind").and_then(Value::as_str) {
+                Some("app.panel" | "settings.section" | "app.command") => json!({ "type": "app" }),
+                Some("tool.provider") => json!({ "type": "worker", "handler": id }),
+                Some("model.provider") => json!({ "type": "worker", "handler": "model.chat" }),
+                Some("agent.loop") => json!({ "type": "worker", "handler": "loop.run" }),
+                Some("notification.channel") => {
+                    json!({ "type": "worker", "handler": "notifications.receive" })
+                }
+                _ => Value::Null,
+            };
+            if !default_binding.is_null() {
+                obj.insert("binding".into(), default_binding);
+            }
+        }
+    }
+
+    let push_panel_or_setting =
+        |contributions: &mut Vec<Value>, items: Option<&Vec<Value>>, kind: &str, is_panel: bool| {
+            let Some(list) = items else { return };
+            for raw in list {
+                match raw {
+                    Value::String(id) => {
+                        let mut entry = json!({
+                            "id": id,
+                            "kind": kind,
+                            "kindVersion": 1,
+                            "binding": { "type": "app" }
+                        });
+                        if is_panel {
+                            entry["surface"] = json!("workspace.tool");
+                            entry["title"] = json!(id);
+                        }
+                        contributions.push(entry);
+                    }
+                    Value::Object(map) => {
+                        let mut entry = Value::Object(map.clone());
+                        entry["kind"] = json!(kind);
+                        entry["kindVersion"] = json!(1);
+                        if entry.get("binding").is_none_or(Value::is_null) {
+                            entry["binding"] = json!({ "type": "app" });
+                        }
+                        if is_panel && entry.get("surface").is_none_or(Value::is_null) {
+                            entry["surface"] = json!("workspace.tool");
+                        }
+                        contributions.push(entry);
+                    }
+                    _ => {}
+                }
+            }
+        };
+
+    push_panel_or_setting(
+        &mut contributions,
+        root.get("panels").and_then(Value::as_array),
+        "app.panel",
+        true,
+    );
+    push_panel_or_setting(
+        &mut contributions,
+        root.get("settings").and_then(Value::as_array),
+        "settings.section",
+        false,
+    );
+
+    if let Some(commands) = root.get("commands").and_then(Value::as_array) {
+        for raw in commands {
+            match raw {
+                Value::String(id) => contributions.push(json!({
+                    "id": id,
+                    "kind": "app.command",
+                    "kindVersion": 1,
+                    "binding": { "type": "app" }
+                })),
+                Value::Object(map) => {
+                    let mut entry = Value::Object(map.clone());
+                    entry["kind"] = json!("app.command");
+                    entry["kindVersion"] = json!(1);
+                    if entry.get("binding").is_none_or(Value::is_null) {
+                        if let Some(handler) = map.get("handler").and_then(Value::as_str) {
+                            entry["binding"] = json!({ "type": "worker", "handler": handler });
+                        } else {
+                            entry["binding"] = json!({ "type": "app" });
+                        }
+                    }
+                    contributions.push(entry);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let push_worker_kind =
+        |contributions: &mut Vec<Value>, items: Option<&Vec<Value>>, kind: &str, default_handler: Option<&str>| {
+            let Some(list) = items else { return };
+            for raw in list {
+                match raw {
+                    Value::String(id) => {
+                        let handler = default_handler.unwrap_or(id.as_str());
+                        contributions.push(json!({
+                            "id": id,
+                            "kind": kind,
+                            "kindVersion": 1,
+                            "binding": { "type": "worker", "handler": handler }
+                        }));
+                    }
+                    Value::Object(map) => {
+                        let id = map.get("id").and_then(Value::as_str).unwrap_or_default();
+                        let handler = map
+                            .get("handler")
+                            .and_then(Value::as_str)
+                            .or(default_handler)
+                            .unwrap_or(id);
+                        let mut entry = Value::Object(map.clone());
+                        entry["kind"] = json!(kind);
+                        entry["kindVersion"] = json!(1);
+                        if entry.get("binding").is_none_or(Value::is_null) {
+                            entry["binding"] = json!({ "type": "worker", "handler": handler });
+                        }
+                        contributions.push(entry);
+                    }
+                    _ => {}
+                }
+            }
+        };
+
+    push_worker_kind(
+        &mut contributions,
+        root.get("notifications").and_then(Value::as_array),
+        "notification.channel",
+        Some("notifications.receive"),
+    );
+    push_worker_kind(
+        &mut contributions,
+        root.get("tools").and_then(Value::as_array),
+        "tool.provider",
+        None,
+    );
+    push_worker_kind(
+        &mut contributions,
+        root.get("models").and_then(Value::as_array),
+        "model.provider",
+        Some("model.chat"),
+    );
+    push_worker_kind(
+        &mut contributions,
+        root.get("loops").and_then(Value::as_array),
+        "agent.loop",
+        Some("loop.run"),
+    );
+
+    if let Some(agents) = root.get("agents").and_then(Value::as_array) {
+        for raw in agents {
+            let Some(map) = raw.as_object() else { continue };
+            let id = map.get("id").and_then(Value::as_str).unwrap_or("agent");
+            let descriptor = map.get("descriptor").cloned().unwrap_or_else(|| {
+                let mut desc = serde_json::Map::new();
+                for key in ["name", "command", "args", "env"] {
+                    if let Some(value) = map.get(key) {
+                        desc.insert(key.into(), value.clone());
+                    }
+                }
+                Value::Object(desc)
+            });
+            contributions.push(json!({
+                "id": id,
+                "kind": "agent.provider",
+                "kindVersion": 1,
+                "binding": {
+                    "type": "declarative",
+                    "descriptor": descriptor
+                }
+            }));
+        }
+    }
+
+    root.insert("contributions".into(), Value::Array(contributions));
+    for key in [
+        "app",
+        "worker",
+        "permissions",
+        "config",
+        "panels",
+        "settings",
+        "commands",
+        "notifications",
+        "agents",
+        "tools",
+        "models",
+        "loops",
+    ] {
+        root.remove(key);
+    }
+    manifest
+}
+
 fn inspect_manifest(path: &Path) -> Result<Value, DomainError> {
     let bytes = resources::read(path, "plugin.json", 65536)?;
-    let manifest: Value =
+    let raw_manifest: Value =
         serde_json::from_slice(&bytes).map_err(|_| invalid_manifest("插件清单必须是有效 JSON"))?;
+    let manifest = normalize_manifest(raw_manifest);
     let id = manifest["id"]
         .as_str()
         .ok_or_else(|| invalid_manifest("插件缺少 id"))?;
@@ -293,7 +733,12 @@ fn inspect_manifest(path: &Path) -> Result<Value, DomainError> {
                 item["binding"]["type"] == "declarative"
                     && item["binding"]["descriptor"]["command"].is_string()
             }
-            Some("notification.channel") => item["binding"]["type"] == "worker",
+            Some("notification.channel" | "tool.provider" | "model.provider" | "agent.loop") => {
+                item["binding"]["type"] == "worker"
+                    && item["binding"]["handler"]
+                        .as_str()
+                        .is_some_and(|h| !h.is_empty())
+            }
             _ => false,
         };
         if !supported {
@@ -574,6 +1019,9 @@ impl Plugins {
                         | "artifact.write"
                         | "desktop.terminal"
                         | "desktop.browser"
+                        | "model.call"
+                        | "tool.call"
+                        | "event.emit"
                 )
             )
         }) {
@@ -1134,5 +1582,56 @@ mod lifecycle_tests {
             ErrorKind::PluginResourceTooLarge
         );
         assert!(!target.exists());
+    }
+
+    #[tokio::test]
+    async fn minimal_manifest_normalizes_and_registers_loop_model_tool_contributions() {
+        let directory = tempfile::tempdir().unwrap();
+        let source = directory.path().join("minimal");
+        std::fs::create_dir(&source).unwrap();
+        std::fs::write(
+            source.join("worker.mjs"),
+            "export default {apiVersion:'0.1',setup(){}};",
+        )
+        .unwrap();
+        std::fs::write(
+            source.join("app.mjs"),
+            "export default {apiVersion:'0.1',activate(){}};",
+        )
+        .unwrap();
+        std::fs::write(
+            source.join("plugin.json"),
+            serde_json::to_vec(&json!({
+                "id": "dev.example.minimal",
+                "name": "极简全能力插件",
+                "version": "0.1.0",
+                "app": "app.mjs",
+                "worker": "worker.mjs",
+                "permissions": ["workspace.read", "model.call", "tool.call", "event.emit"],
+                "panels": [{ "id": "main", "title": "主面板" }],
+                "tools": [{ "id": "fs.list", "title": "列出目录" }],
+                "models": [{ "id": "deepseek-chat", "title": "DeepSeek" }],
+                "loops": [{ "id": "react", "title": "ReAct 循环" }],
+                "config": {
+                    "maxSteps": { "type": "integer", "title": "最大步数", "default": 8 }
+                }
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+
+        let normalized = inspect_manifest(&source).unwrap();
+        assert_eq!(normalized["manifestVersion"], 1);
+        assert_eq!(normalized["engines"]["pluginApi"], ">=0.1 <0.2");
+        assert_eq!(normalized["entrypoints"]["app"]["path"], "app.mjs");
+        assert_eq!(normalized["entrypoints"]["worker"]["path"], "worker.mjs");
+        assert_eq!(normalized["entrypoints"]["worker"]["runtime"], "node");
+        assert_eq!(normalized["configSchema"]["properties"]["maxSteps"]["default"], 8);
+        let contributions = normalized["contributions"].as_array().unwrap();
+        assert_eq!(contributions.len(), 4);
+        assert!(contributions.iter().any(|c| c["id"] == "main" && c["kind"] == "app.panel" && c["surface"] == "workspace.tool"));
+        assert!(contributions.iter().any(|c| c["id"] == "fs.list" && c["kind"] == "tool.provider" && c["binding"]["handler"] == "fs.list"));
+        assert!(contributions.iter().any(|c| c["id"] == "deepseek-chat" && c["kind"] == "model.provider" && c["binding"]["handler"] == "model.chat"));
+        assert!(contributions.iter().any(|c| c["id"] == "react" && c["kind"] == "agent.loop" && c["binding"]["handler"] == "loop.run"));
     }
 }

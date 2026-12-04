@@ -9,6 +9,9 @@ export const capabilityNames: Record<string, string> = {
   "desktop.browser": "浏览网页",
   "agent.spawn": "启动 Agent",
   "notifications.send": "发送通知",
+  "model.call": "调用模型服务",
+  "tool.call": "调用插件工具",
+  "event.emit": "发布运行事件",
 };
 
 const iconMap: Record<string, LucideIcon> = {
