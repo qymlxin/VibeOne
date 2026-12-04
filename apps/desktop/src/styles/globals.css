@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f7f9fc;
+  --bg-subtle: #eff3f9;
+  --surface: #ffffff;
+  --surface-elevated: #f8fafc;
+  --fg: #0f172a;
+  --fg-muted: #5b677a;
+  --border: #e2e8f0;
+  --primary: #2563eb;
+  --primary-fg: #ffffff;
+  --accent: #e8effd;
+  --accent-fg: #1d4ed8;
+  --destructive: #dc2626;
+  --destructive-fg: #ffffff;
+  --success: #16a34a;
+  --warning: #d97706;
+  --ring: #3b82f6;
+  --code-bg: #0f172a;
+  --code-fg: #e2e8f0;
+}
+
+.dark {
+  --bg: #0b0f17;
+  --bg-subtle: #0f1522;
+  --surface: #131a29;
+  --surface-elevated: #192235;
+  --fg: #e6edf7;
+  --fg-muted: #8b9ab2;
+  --border: rgba(148, 163, 184, 0.14);
+  --primary: #4f86f7;
+  --primary-fg: #061024;
+  --accent: rgba(79, 134, 247, 0.14);
+  --accent-fg: #93c5fd;
+  --destructive: #ef4444;
+  --destructive-fg: #ffffff;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --ring: #60a5fa;
+  --code-bg: #090d14;
+  --code-fg: #dbe6f5;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-background-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-foreground: var(--fg);
+  --color-muted-foreground: var(--fg-muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-fg);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-fg);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  [role="button"],
+  input,
+  textarea,
+  select {
+    outline: none;
+  }
+
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ring);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.42);
+  }
+}
+
+/* 助手回复 Markdown 精炼排版 */
+.vibe-prose {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--fg);
+  word-break: break-word;
+}
+
+.vibe-prose p {
+  margin: 0.5rem 0;
+}
+
+.vibe-prose p:first-child {
+  margin-top: 0;
+}
+
+.vibe-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.vibe-prose h1,
+.vibe-prose h2,
+.vibe-prose h3 {
+  font-weight: 600;
+  color: var(--fg);
+  margin: 1rem 0 0.4rem;
+}
+
+.vibe-prose h3 {
+  font-size: 0.95rem;
+}
+
+.vibe-prose ul,
+.vibe-prose ol {
+  margin: 0.4rem 0;
+  padding-left: 1.35rem;
+}
+
+.vibe-prose ul {
+  list-style-type: disc;
+}
+
+.vibe-prose ol {
+  list-style-type: decimal;
+}
+
+.vibe-prose li {
+  margin: 0.2rem 0;
+}
+
+.vibe-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  padding: 0.12rem 0.35rem;
+  border-radius: 0.375rem;
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.vibe-prose pre {
+  margin: 0.65rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.625rem;
+  background-color: var(--code-bg);
+  color: var(--code-fg);
+  overflow-x: auto;
+  border: 1px solid var(--border);
+}
+
+.vibe-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
