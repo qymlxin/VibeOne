@@ -9,6 +9,7 @@ import {
   type ToolCallStep,
 } from "./ToolStepCard";
 import { ApprovalInlineCard } from "./ApprovalInlineCard";
+import { InputRequestCard } from "./InputRequestCard";
 import { cn, formatDuration } from "@/lib/utils";
 import type { ApprovalDecision, TrajectoryStep, Turn } from "@/lib/types";
 
@@ -43,23 +44,33 @@ export function TurnTrajectory({
   turn,
   defaultExpanded,
   onResolveApproval,
+  onResolveInput,
 }: {
   turn: Turn;
   defaultExpanded: boolean;
   onResolveApproval: (approvalId: string, decision: ApprovalDecision) => Promise<void>;
+  onResolveInput: (
+    inputId: string,
+    cancelled: boolean,
+    values?: Record<string, unknown>
+  ) => Promise<void>;
 }) {
   const isActive = turn.status === "running" || turn.status === "waiting_approval";
-  const hasPendingApproval = turn.steps.some(
-    (s) => s.kind === "approval" && s.status === "pending"
+  const hasPendingAction = turn.steps.some(
+    (s) =>
+      (s.kind === "approval" && s.status === "pending") ||
+      (s.kind === "input_request" && s.status === "pending")
   );
-  const [expanded, setExpanded] = useState(defaultExpanded || isActive || hasPendingApproval);
+  const [expanded, setExpanded] = useState(
+    defaultExpanded || isActive || hasPendingAction
+  );
   const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
-    if (isActive || hasPendingApproval) {
+    if (isActive || hasPendingAction) {
       setExpanded(true);
     }
-  }, [isActive, hasPendingApproval]);
+  }, [isActive, hasPendingAction]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -79,7 +90,7 @@ export function TurnTrajectory({
   if (isActive) {
     summaryParts.push(
       turn.status === "waiting_approval"
-        ? "等待人工审批确认"
+        ? "等待人工确认或补充信息"
         : `正在执行任务 · ${formatDuration(elapsedMs)}`
     );
   } else {
@@ -144,6 +155,14 @@ export function TurnTrajectory({
                     key={step.id}
                     step={step}
                     onResolve={onResolveApproval}
+                  />
+                );
+              case "input_request":
+                return (
+                  <InputRequestCard
+                    key={step.id}
+                    step={step}
+                    onResolve={onResolveInput}
                   />
                 );
               case "notice":

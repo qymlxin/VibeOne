@@ -1,14 +1,18 @@
 import { useState } from "react";
-import { Check, Clock, Copy, Cpu, Wrench } from "lucide-react";
+import { Check, Clock, Copy, Cpu, FileDiff, Wrench } from "lucide-react";
 import { formatDuration } from "@/lib/utils";
-import type { UsageStats } from "@/lib/types";
+import type { UsageStats, WorkspaceGitDiffEntry } from "@/lib/types";
 
 export function TurnSummaryBar({
   usage,
   assistantMessage,
+  changedFiles = [],
+  onViewTurnChanges,
 }: {
   usage?: UsageStats | null;
   assistantMessage?: string | null;
+  changedFiles?: WorkspaceGitDiffEntry[];
+  onViewTurnChanges?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -23,7 +27,7 @@ export function TurnSummaryBar({
 
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5 text-[11px] text-muted-foreground">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {usage && (
           <>
             <span className="inline-flex items-center gap-1">
@@ -41,6 +45,16 @@ export function TurnSummaryBar({
               </span>
             )}
           </>
+        )}
+        {changedFiles.length > 0 && onViewTurnChanges && (
+          <button
+            type="button"
+            onClick={onViewTurnChanges}
+            className="inline-flex items-center gap-1 rounded-md border border-border bg-background-subtle px-2 py-0.5 text-foreground hover:border-primary/60 cursor-pointer"
+          >
+            <FileDiff className="h-3 w-3 text-primary" />
+            查看本轮变更 ({changedFiles.length})
+          </button>
         )}
       </div>
 

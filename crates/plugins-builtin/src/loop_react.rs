@@ -35,6 +35,7 @@ fn summarize_tool_call(tool_name: &str, args: &Value) -> String {
         "fs_search" => format!("搜索关键词 \"{}\"", args["query"].as_str().unwrap_or("")),
         "git_status" | "git_diff" => "检查 Git 分支与工作区变更".into(),
         "shell_exec" => format!("执行命令 {}", args["command"].as_str().unwrap_or("")),
+        "ask_user" => format!("等待补充信息：{}", args["title"].as_str().unwrap_or("表单确认")),
         other => format!("调用工具 {other}"),
     }
 }
@@ -45,11 +46,14 @@ impl BuiltinPlugin for ReactLoopPlugin {
             id: "builtin.loop.react".into(),
             name: "ReAct Agent 引擎".into(),
             version: "0.2.0".into(),
-            description: "纯 Rust 内置 ReAct 执行循环插件：流式思考、自动工具调用路由、实时 Diff 与审批门控。".into(),
+            description: "纯 Rust 内置 ReAct 执行循环插件：流式思考、自动工具调用路由、实时 Diff 与审批/表单门控。".into(),
             kind: PluginKind::Builtin,
             capabilities: vec![PluginCapability::AgentLoop],
             enabled: true,
             entry: None,
+            app_entry: None,
+            permissions: Vec::new(),
+            panels: Vec::new(),
             config_schema: None,
         }
     }
@@ -86,22 +90,44 @@ impl BuiltinPlugin for ReactLoopPlugin {
                 })
                 .collect();
 
+            let custom_system = ctx
+                .profile
+                .as_ref()
+                .map(|p| p.system_prompt.trim())
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    "你是 VibeOne 的工程智能体。请优先使用工具核查代码与状态，再给出准确回答。".into()
+                });
+
             let mut messages = vec![json!({
                 "role": "system",
                 "content": format!(
-                    "你是 VibeOne 的工程智能体。当前工作区路径：{}。请优先使用工具核查代码与状态，再给出准确回答。",
+                    "{custom_system}\n当前工作区路径：{}。",
                     ctx.workspace_path.display()
                 )
             })];
 
-            // 载入历史轮次记忆
             for prev in &ctx.history {
                 messages.push(json!({ "role": "user", "content": prev.user_message }));
                 if let Some(reply) = &prev.assistant_message {
                     messages.push(json!({ "role": "assistant", "content": reply }));
                 }
             }
-            messages.push(json!({ "role": "user", "content": prompt }));
+
+            let mut enriched_prompt = prompt.clone();
+            if !ctx.attachments.is_empty() {
+                let mut att_notes = vec!["\n[本轮附加文件]".to_string()];
+                for att in &ctx.attachments {
+                    if let Some(preview) = &att.preview_text {
+                        att_notes.push(format!("- {} ({}):\n```\n{}\n```", att.name, att.kind, preview));
+                    } else {
+                        att_notes.push(format!("- {} ({}, {} bytes)", att.name, att.mime_type, att.size));
+                    }
+                }
+                enriched_prompt.push_str(&att_notes.join("\n"));
+            }
+            messages.push(json!({ "role": "user", "content": enriched_prompt }));
 
             let mut final_text = String::new();
 
@@ -165,7 +191,6 @@ impl BuiltinPlugin for ReactLoopPlugin {
                     break;
                 }
 
-                // 记录助手发起的 tool_calls 消息
                 let raw_calls: Vec<Value> = tool_calls
                     .iter()
                     .map(|call| {
@@ -251,7 +276,6 @@ impl BuiltinPlugin for ReactLoopPlugin {
                             })
                             .await;
 
-                            // 如果是 git_status 且包含真实 diff，则在轨迹中补充 FileDiff 卡片
                             if (tool_name == "git_status" || tool_name == "git_diff")
                                 && let Ok(git) = serde_json::from_value::<WorkspaceGitSummary>(val.clone())
                             {
@@ -306,12 +330,12 @@ impl BuiltinPlugin for ReactLoopPlugin {
                 final_text = "已完成工具调研与执行，请查看上方执行轨迹详情。".into();
             }
 
-            // 以流畅分段形式推送最终回复，统一流式体验
-            for chunk in final_text.as_bytes().chunks(64) {
+            let chars: Vec<char> = final_text.chars().collect();
+            for chunk in chars.chunks(24) {
                 if ctx.is_cancelled() {
                     break;
                 }
-                let text_chunk = String::from_utf8_lossy(chunk).to_string();
+                let text_chunk: String = chunk.iter().collect();
                 ctx.emit_assistant_delta(text_chunk).await;
             }
 

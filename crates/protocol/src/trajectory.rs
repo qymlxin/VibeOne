@@ -53,6 +53,30 @@ pub enum ApprovalDecision {
     Deny,
 }
 
+/// 结构化补充输入表单字段描述。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InputFieldSpec {
+    pub name: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default = "default_field_type")]
+    pub field_type: String, // "text" | "textarea" | "select" | "boolean" | "secret"
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub options: Vec<String>,
+    #[serde(default)]
+    pub multiple: bool,
+    #[serde(default)]
+    pub secret: bool,
+}
+
+fn default_field_type() -> String {
+    "text".into()
+}
+
 /// Codex / Claude Code / Antigravity 风格的统一执行轨迹步骤。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -100,6 +124,16 @@ pub enum TrajectoryStep {
         status: ApprovalStatus,
         decision: Option<ApprovalDecision>,
     },
+    /// 阻塞等待用户填写结构化补充信息表单的节点。
+    #[serde(rename_all = "camelCase")]
+    InputRequest {
+        id: String,
+        title: String,
+        description: String,
+        fields: Vec<InputFieldSpec>,
+        status: String, // "pending" | "submitted" | "cancelled"
+        values: Option<Value>,
+    },
     /// 系统提示或警告节点。
     #[serde(rename_all = "camelCase")]
     Notice {
@@ -117,6 +151,7 @@ impl TrajectoryStep {
             | Self::ToolCall { id, .. }
             | Self::FileDiff { id, .. }
             | Self::Approval { id, .. }
+            | Self::InputRequest { id, .. }
             | Self::Notice { id, .. } => id,
         }
     }

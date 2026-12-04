@@ -31,6 +31,17 @@ export type ApprovalStatus =
 
 export type ApprovalDecision = "approve_once" | "approve_always" | "deny";
 
+export interface InputFieldSpec {
+  name: string;
+  title: string;
+  description: string;
+  fieldType: string;
+  required: boolean;
+  options: string[];
+  multiple: boolean;
+  secret: boolean;
+}
+
 export type TrajectoryStep =
   | {
       kind: "reasoning";
@@ -72,6 +83,15 @@ export type TrajectoryStep =
       decision?: ApprovalDecision | null;
     }
   | {
+      kind: "input_request";
+      id: string;
+      title: string;
+      description: string;
+      fields: InputFieldSpec[];
+      status: string;
+      values?: Record<string, unknown> | null;
+    }
+  | {
       kind: "notice";
       id: string;
       level: string;
@@ -85,10 +105,38 @@ export interface UsageStats {
   toolCalls: number;
 }
 
+export interface AttachmentMeta {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  kind: "image" | "text" | "resource";
+  previewText?: string | null;
+}
+
+export interface QueuedMessage {
+  id: string;
+  content: string;
+  attachments: AttachmentMeta[];
+  createdAt: number;
+}
+
+export interface ArtifactRecord {
+  id: string;
+  sessionId: string;
+  turnId?: string | null;
+  title: string;
+  path?: string | null;
+  language: string;
+  content: string;
+  createdAt: number;
+}
+
 export interface Turn {
   id: string;
   sessionId: string;
   userMessage: string;
+  attachments: AttachmentMeta[];
   status: SessionStatus;
   startedAt: number;
   endedAt?: number | null;
@@ -96,6 +144,7 @@ export interface Turn {
   assistantMessage?: string | null;
   usage?: UsageStats | null;
   error?: string | null;
+  changedFiles: WorkspaceGitDiffEntry[];
 }
 
 export interface Workspace {
@@ -105,12 +154,83 @@ export interface Workspace {
   addedAt: number;
 }
 
+export interface Project {
+  id: string;
+  name: string;
+  paths: string[];
+  color: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SpaceAgent {
+  id: string;
+  projectId: string;
+  name: string;
+  role: string;
+  avatarColor: string;
+  avatarShape: string;
+  profileId: string;
+  systemPrompt: string;
+  sessionId?: string | null;
+}
+
+export interface GroupMessage {
+  id: string;
+  senderKind: "user" | "agent" | "system";
+  senderId: string;
+  senderName: string;
+  avatarColor: string;
+  content: string;
+  timestamp: number;
+  sessionId?: string | null;
+  turnId?: string | null;
+}
+
+export interface SpaceGroup {
+  id: string;
+  projectId: string;
+  name: string;
+  memberAgentIds: string[];
+  messages: GroupMessage[];
+  updatedAt: number;
+}
+
+export interface AgentProfile {
+  id: string;
+  name: string;
+  loopPlugin: string;
+  modelPlugin: string;
+  baseUrl: string;
+  apiKey: string;
+  modelName: string;
+  acpCommand: string;
+  acpArgs: string[];
+  systemPrompt: string;
+  isBuiltin: boolean;
+}
+
+export interface ProbeResult {
+  ok: boolean;
+  latencyMs: number;
+  summary: string;
+  models: string[];
+  raw?: unknown;
+}
+
 export interface SessionSummary {
   id: string;
   title: string;
   workspacePath: string;
+  projectId?: string | null;
+  profileId?: string | null;
   loopPlugin: string;
   status: SessionStatus;
+  pinned: boolean;
+  archived: boolean;
+  avatarColor: string;
+  avatarShape: string;
+  queueCount: number;
   updatedAt: number;
   turnCount: number;
 }
@@ -119,8 +239,17 @@ export interface SessionDetail {
   id: string;
   title: string;
   workspacePath: string;
+  projectId?: string | null;
+  profileId?: string | null;
   loopPlugin: string;
   status: SessionStatus;
+  pinned: boolean;
+  archived: boolean;
+  avatarColor: string;
+  avatarShape: string;
+  queuedMessages: QueuedMessage[];
+  queuePaused: boolean;
+  artifacts: ArtifactRecord[];
   createdAt: number;
   updatedAt: number;
   turns: Turn[];
@@ -134,6 +263,13 @@ export type PluginCapability =
   | "tool_provider"
   | "ui_panel";
 
+export interface PluginPanelDecl {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+}
+
 export interface PluginManifest {
   id: string;
   name: string;
@@ -143,6 +279,9 @@ export interface PluginManifest {
   capabilities: PluginCapability[];
   enabled: boolean;
   entry?: string | null;
+  appEntry?: string | null;
+  permissions: string[];
+  panels: PluginPanelDecl[];
   configSchema?: Record<string, unknown> | null;
 }
 
@@ -151,6 +290,14 @@ export interface PluginInfo {
   source: string;
   status: string;
   error?: string | null;
+  configValues: Record<string, unknown>;
+  dirPath?: string | null;
+}
+
+export interface PluginInspectResult {
+  path: string;
+  manifest: PluginManifest;
+  warnings: string[];
 }
 
 export interface RuntimeConfig {
@@ -163,6 +310,47 @@ export interface RuntimeConfig {
   acpArgs: string[];
   autoApproveRead: boolean;
   theme: string;
+  accentColor: string;
+  notificationsEnabled: boolean;
+  defaultProfileId: string;
+}
+
+export interface RemoteConfig {
+  enabled: boolean;
+  host: string;
+  port: number;
+}
+
+export interface PairedDevice {
+  id: string;
+  name: string;
+  role: string;
+  status: string;
+  token: string;
+  createdAt: number;
+  lastSeenAt: number;
+}
+
+export interface RemoteStatus {
+  config: RemoteConfig;
+  listenUrl?: string | null;
+  lanIps: string[];
+  qrSvg?: string | null;
+  pairingCode?: string | null;
+  pairingExpiresAt?: number | null;
+  devices: PairedDevice[];
+}
+
+export interface DiagnosticsReport {
+  version: string;
+  pid: number;
+  dataDir: string;
+  dbSizeBytes: number;
+  workspaceCount: number;
+  projectCount: number;
+  sessionCount: number;
+  pluginCount: number;
+  recentEvents: DaemonEvent[];
 }
 
 export interface DaemonConnection {
@@ -178,9 +366,14 @@ export interface AppSnapshot {
   version: string;
   dataDir: string;
   workspaces: Workspace[];
+  projects: Project[];
+  spaceAgents: SpaceAgent[];
+  spaceGroups: SpaceGroup[];
+  profiles: AgentProfile[];
   sessions: SessionSummary[];
   plugins: PluginInfo[];
   config: RuntimeConfig;
+  remote: RemoteStatus;
 }
 
 export interface WorkspaceTreeEntry {
@@ -205,8 +398,20 @@ export interface WorkspaceGitSummary {
   changes: WorkspaceGitDiffEntry[];
 }
 
+export interface SkillInfo {
+  id: string;
+  name: string;
+  description: string;
+  path: string;
+  source: string;
+}
+
 export type DaemonEventPayload =
   | { event: "workspace_added"; workspace: Workspace }
+  | { event: "project_saved"; project: Project }
+  | { event: "project_deleted"; projectId: string }
+  | { event: "space_updated"; agents: SpaceAgent[]; groups: SpaceGroup[] }
+  | { event: "group_message_added"; groupId: string; message: GroupMessage }
   | { event: "session_created"; session: SessionSummary }
   | { event: "session_updated"; session: SessionDetail }
   | { event: "session_deleted"; sessionId: string }
@@ -252,8 +457,23 @@ export type DaemonEventPayload =
       approvalId: string;
       decision: ApprovalDecision;
     }
+  | {
+      event: "input_requested";
+      sessionId: string;
+      turnId: string;
+      input: TrajectoryStep;
+    }
+  | {
+      event: "input_resolved";
+      sessionId: string;
+      turnId: string;
+      inputId: string;
+      cancelled: boolean;
+    }
   | { event: "plugin_changed"; plugin: PluginInfo }
-  | { event: "config_changed"; config: RuntimeConfig };
+  | { event: "profiles_updated"; profiles: AgentProfile[] }
+  | { event: "config_changed"; config: RuntimeConfig }
+  | { event: "remote_changed"; remote: RemoteStatus };
 
 export interface DaemonEvent {
   seq: number;

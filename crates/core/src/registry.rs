@@ -1,5 +1,5 @@
 //! 统一插件注册中心 (`PluginRegistry`)。
-//! 同时管理编译期内置纯 Rust 插件与外部语言无关 stdio JSON-RPC 2.0 进程插件。
+//! 同时管理编译期内置纯 Rust 插件与外部语言无关 stdio JSON-RPC / UI 面板扩展包。
 
 use crate::store::PluginPersistState;
 use serde_json::{Value, json};
@@ -18,7 +18,8 @@ use vibeone_plugins_builtin::{
     BuiltinPlugin, PluginContext, ToolDescriptor, default_builtin_plugins,
 };
 use vibeone_protocol::{
-    PluginCapability, PluginInfo, PluginKind, PluginManifest, PluginRpcRequest, PluginRpcResponse,
+    PluginCapability, PluginInfo, PluginInspectResult, PluginKind, PluginManifest, PluginPanelDecl,
+    PluginRpcRequest, PluginRpcResponse,
 };
 
 struct RegisteredExternal {
@@ -35,6 +36,7 @@ pub struct PluginRegistry {
     externals: RwLock<HashMap<String, RegisteredExternal>>,
     enabled_overrides: RwLock<HashMap<String, bool>>,
     installed_paths: RwLock<Vec<String>>,
+    config_values: RwLock<HashMap<String, Value>>,
 }
 
 impl PluginRegistry {
@@ -48,10 +50,11 @@ impl PluginRegistry {
             externals: RwLock::new(HashMap::new()),
             enabled_overrides: RwLock::new(persist.enabled_overrides),
             installed_paths: RwLock::new(persist.installed_paths),
+            config_values: RwLock::new(persist.config_values),
         }
     }
 
-    /// 扫描默认插件目录和已记录的本地插件路径。
+    /// 扫描默认插件目录（全局 `~/.vibeone/plugins`、工作区 `.vibeone/plugins` 及 `examples/plugins`）与已记录本地路径。
     pub async fn discover(&self, data_dir: &Path, workspace_dirs: &[PathBuf]) {
         let mut candidates = Vec::new();
         let home_plugins = data_dir.join("plugins");
@@ -62,6 +65,10 @@ impl PluginRegistry {
             let ws_plugins = ws.join(".vibeone").join("plugins");
             if ws_plugins.is_dir() {
                 collect_plugin_dirs(&ws_plugins, "workspace", &mut candidates);
+            }
+            let example_plugins = ws.join("examples").join("plugins");
+            if example_plugins.is_dir() {
+                collect_plugin_dirs(&example_plugins, "example", &mut candidates);
             }
         }
         let saved_paths = self.installed_paths.read().expect("installed poisoned").clone();
@@ -75,6 +82,32 @@ impl PluginRegistry {
         for (dir, source) in candidates {
             let _ = self.register_external_dir(&dir, &source).await;
         }
+    }
+
+    /// 预检本地外部插件目录（读取 `plugin.json` 但暂不注册，供用户安装前确认权限）。
+    pub fn inspect_dir(&self, dir: &Path) -> Result<PluginInspectResult, String> {
+        let manifest_path = dir.join("plugin.json");
+        let raw = std::fs::read_to_string(&manifest_path)
+            .map_err(|e| format!("无法读取 {}: {e}", manifest_path.display()))?;
+        let val: Value = serde_json::from_str(&raw)
+            .map_err(|e| format!("plugin.json 解析失败: {e}"))?;
+        let manifest = parse_external_manifest(&val)?;
+        let mut warnings = Vec::new();
+        if let Some(entry) = manifest.entry.as_deref()
+            && !dir.join(entry).exists()
+        {
+            warnings.push(format!("未找到入口文件 `{entry}`，请确认插件已完成构建。"));
+        }
+        if let Some(app_entry) = manifest.app_entry.as_deref()
+            && !dir.join(app_entry).exists()
+        {
+            warnings.push(format!("未找到前端面板文件 `{app_entry}`。"));
+        }
+        Ok(PluginInspectResult {
+            path: dir.to_string_lossy().to_string(),
+            manifest,
+            warnings,
+        })
     }
 
     /// 注册单个外部插件目录（读取 `plugin.json` 并探测可用工具）。
@@ -92,15 +125,30 @@ impl PluginRegistry {
         let manifest = parse_external_manifest(&val)?;
         let id = manifest.id.clone();
 
-        // 若该外部插件声明了 ToolProvider 且有 entry，尝试拉取工具列表
+        // 从 schema 默认值初始化配置值（若此前尚未持久化配置）
+        if let Some(schema) = &manifest.config_schema {
+            let mut cfg_guard = self.config_values.write().expect("cfg poisoned");
+            if !cfg_guard.contains_key(&id) {
+                cfg_guard.insert(id.clone(), build_default_config(schema));
+            }
+        }
+
         let mut tools = Vec::new();
         let mut load_error = None;
         if manifest.capabilities.contains(&PluginCapability::ToolProvider)
             && manifest.entry.as_deref().is_some_and(|e| !e.trim().is_empty())
         {
-            match probe_stdio_tools(dir, manifest.entry.as_deref().unwrap_or_default(), &id).await {
-                Ok(list) => tools = list,
-                Err(err) => load_error = Some(err),
+            let entry_str = manifest.entry.as_deref().unwrap_or_default();
+            // 仅在入口文件真实存在时探测 tools/list（兼容只含 app.mjs 或未编译示例）
+            if dir.join(entry_str).exists() {
+                match probe_stdio_tools(dir, entry_str, &id).await {
+                    Ok(list) => tools = list,
+                    Err(_) => {
+                        // 某些 v1 Worker 采用自自定义 RPC 或长驻模式，不阻断面板展示
+                    }
+                }
+            } else if manifest.panels.is_empty() {
+                load_error = Some(format!("入口文件 {entry_str} 尚未构建"));
             }
         }
 
@@ -109,13 +157,13 @@ impl PluginRegistry {
             dir: dir.to_path_buf(),
             source: source.to_string(),
             tools,
-            error: load_error.clone(),
+            error: load_error,
         };
-        let mut guard = self.externals.write().expect("externals poisoned");
-        guard.insert(id.clone(), record);
-        drop(guard);
+        self.externals
+            .write()
+            .expect("externals poisoned")
+            .insert(id.clone(), record);
 
-        // 记录本地安装路径以便后续重启自动恢复
         if source == "local" {
             let canonical = dir
                 .canonicalize()
@@ -143,6 +191,11 @@ impl PluginRegistry {
                 .read()
                 .expect("installed poisoned")
                 .clone(),
+            config_values: self
+                .config_values
+                .read()
+                .expect("cfg poisoned")
+                .clone(),
         }
     }
 
@@ -169,7 +222,55 @@ impl PluginRegistry {
             .ok_or_else(|| format!("未找到插件: {id}"))
     }
 
+    pub fn set_config_values(&self, id: &str, values: Value) -> Result<PluginInfo, String> {
+        let exists = self.builtins.contains_key(id)
+            || self.externals.read().expect("externals poisoned").contains_key(id);
+        if !exists {
+            return Err(format!("未找到插件: {id}"));
+        }
+        self.config_values
+            .write()
+            .expect("cfg poisoned")
+            .insert(id.to_string(), values);
+        self.get_plugin_info(id)
+            .ok_or_else(|| format!("未找到插件: {id}"))
+    }
+
+    /// 读取外部插件声明的前端 ESM 面板入口源码（限制在插件包目录内防穿越）。
+    pub fn read_app_bundle(&self, id: &str) -> Result<String, String> {
+        let guard = self.externals.read().expect("externals poisoned");
+        let ext = guard
+            .get(id)
+            .ok_or_else(|| format!("未找到外部插件: {id}"))?;
+        let rel = ext
+            .manifest
+            .app_entry
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| format!("插件 {id} 未声明前端面板入口 (app)"))?;
+        let root = ext
+            .dir
+            .canonicalize()
+            .map_err(|e| format!("插件目录无效: {e}"))?;
+        let target = root
+            .join(rel)
+            .canonicalize()
+            .map_err(|e| format!("读取前端面板失败: {e}"))?;
+        if !target.starts_with(&root) {
+            return Err("安全拦截：面板路径越出插件目录".into());
+        }
+        std::fs::read_to_string(&target).map_err(|e| format!("读取面板脚本失败: {e}"))
+    }
+
     pub fn get_plugin_info(&self, id: &str) -> Option<PluginInfo> {
+        let config_values = self
+            .config_values
+            .read()
+            .expect("cfg poisoned")
+            .get(id)
+            .cloned()
+            .unwrap_or_else(|| json!({}));
+
         if let Some(b) = self.builtins.get(id) {
             let mut manifest = b.manifest();
             manifest.enabled = self.is_enabled(id, manifest.enabled);
@@ -182,6 +283,8 @@ impl PluginRegistry {
                     "disabled".into()
                 },
                 error: None,
+                config_values,
+                dir_path: None,
             });
         }
         let externals = self.externals.read().expect("externals poisoned");
@@ -199,6 +302,8 @@ impl PluginRegistry {
                     "disabled".into()
                 },
                 error: ext.error.clone(),
+                config_values,
+                dir_path: Some(ext.dir.to_string_lossy().to_string()),
             }
         })
     }
@@ -227,7 +332,6 @@ impl PluginRegistry {
         out
     }
 
-    /// 汇总所有已启用插件暴露的工具描述符。
     pub fn list_tools(&self) -> Vec<ToolDescriptor> {
         let mut tools = Vec::new();
         for (id, plugin) in &self.builtins {
@@ -245,7 +349,6 @@ impl PluginRegistry {
         tools
     }
 
-    /// 调用指定插件的操作（自动路由至内置插件或外部 stdio JSON-RPC 插件）。
     pub async fn invoke_plugin(
         &self,
         plugin_id: &str,
@@ -293,7 +396,6 @@ impl PluginRegistry {
         .await
     }
 
-    /// 按工具名称查找所属插件并执行。
     pub async fn call_tool(
         &self,
         tool_name: &str,
@@ -357,11 +459,6 @@ fn collect_plugin_dirs(root: &Path, source: &str, out: &mut Vec<(PathBuf, String
 }
 
 fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
-    if let Ok(mut parsed) = serde_json::from_value::<PluginManifest>(val.clone()) {
-        parsed.kind = PluginKind::StdioRpc;
-        return Ok(parsed);
-    }
-    // 兼容 v1 简化版 plugin.json（包含 id, name, entry 等字段）
     let id = val["id"]
         .as_str()
         .ok_or_else(|| "plugin.json 缺少 id 字段".to_string())?
@@ -374,8 +471,39 @@ fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
         .to_string();
     let entry = val["entry"]
         .as_str()
+        .or_else(|| val["worker"].as_str())
         .or_else(|| val["main"].as_str())
         .map(str::to_owned);
+    let app_entry = val["appEntry"]
+        .as_str()
+        .or_else(|| val["app"].as_str())
+        .map(str::to_owned);
+
+    let panels: Vec<PluginPanelDecl> = val
+        .get("panels")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+
+    let permissions: Vec<String> = val
+        .get("permissions")
+        .and_then(|v| serde_json::from_value(v.clone()).ok())
+        .unwrap_or_default();
+
+    let config_schema = if let Some(schema) = val.get("configSchema") {
+        Some(schema.clone())
+    } else {
+        val.get("config").map(|cfg| {
+            if cfg.get("properties").is_some() {
+                cfg.clone()
+            } else {
+                json!({
+                    "type": "object",
+                    "properties": cfg,
+                })
+            }
+        })
+    };
+
     let mut caps = Vec::new();
     if let Some(arr) = val["capabilities"].as_array() {
         for c in arr {
@@ -385,8 +513,17 @@ fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
         }
     }
     if caps.is_empty() {
-        caps.push(PluginCapability::ToolProvider);
+        if !panels.is_empty() || app_entry.is_some() {
+            caps.push(PluginCapability::UiPanel);
+        }
+        if entry.is_some() {
+            caps.push(PluginCapability::ToolProvider);
+        }
+        if caps.is_empty() {
+            caps.push(PluginCapability::ToolProvider);
+        }
     }
+
     Ok(PluginManifest {
         id,
         name,
@@ -396,8 +533,23 @@ fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
         capabilities: caps,
         enabled: true,
         entry,
-        config_schema: val.get("configSchema").cloned(),
+        app_entry,
+        permissions,
+        panels,
+        config_schema,
     })
+}
+
+fn build_default_config(schema: &Value) -> Value {
+    let mut map = serde_json::Map::new();
+    if let Some(props) = schema["properties"].as_object() {
+        for (k, prop) in props {
+            if let Some(def) = prop.get("default") {
+                map.insert(k.clone(), def.clone());
+            }
+        }
+    }
+    Value::Object(map)
 }
 
 async fn probe_stdio_tools(
@@ -425,7 +577,6 @@ async fn probe_stdio_tools(
     Ok(out)
 }
 
-/// 通过单次 stdio JSON-RPC 2.0 换行消息协议与外部语言无关插件交互（支持 `.js` / `.mjs` / `.py` / 二进制可执行文件）。
 async fn call_stdio_rpc(
     dir: &Path,
     entry: &str,
@@ -464,7 +615,10 @@ async fn call_stdio_rpc(
         method: method.to_string(),
         params,
     };
-    let line = format!("{}\n", serde_json::to_string(&req).map_err(|e| e.to_string())?);
+    let line = format!(
+        "{}\n",
+        serde_json::to_string(&req).map_err(|e| e.to_string())?
+    );
 
     if let Some(mut stdin) = child.stdin.take() {
         stdin
@@ -476,7 +630,7 @@ async fn call_stdio_rpc(
 
     let stdout = child.stdout.take().ok_or("无法读取外部插件 stdout")?;
     let mut reader = BufReader::new(stdout).lines();
-    let resp_line = tokio::time::timeout(Duration::from_secs(30), reader.next_line())
+    let resp_line = tokio::time::timeout(Duration::from_secs(10), reader.next_line())
         .await
         .map_err(|_| "外部插件 JSON-RPC 调用超时".to_string())?
         .map_err(|e| format!("读取外部插件响应失败: {e}"))?

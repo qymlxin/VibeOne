@@ -7,7 +7,7 @@ use serde_json::Value;
 pub enum PluginKind {
     /// 编译进内核的纯 Rust 官方默认插件。
     Builtin,
-    /// 语言无关的外部 stdio JSON-RPC 2.0 进程插件（Rust / TypeScript / Python 等）。
+    /// 语言无关的外部 stdio JSON-RPC 2.0 进程插件或带 UI 面板的扩展包。
     StdioRpc,
 }
 
@@ -20,6 +20,18 @@ pub enum PluginCapability {
     ModelProvider,
     ToolProvider,
     UiPanel,
+}
+
+/// 插件提供的 UI 面板声明。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginPanelDecl {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub icon: String,
 }
 
 /// 插件描述清单（对应外部插件根目录的 `plugin.json` 或内置插件静态清单）。
@@ -37,6 +49,12 @@ pub struct PluginManifest {
     #[serde(default)]
     pub entry: Option<String>,
     #[serde(default)]
+    pub app_entry: Option<String>,
+    #[serde(default)]
+    pub permissions: Vec<String>,
+    #[serde(default)]
+    pub panels: Vec<PluginPanelDecl>,
+    #[serde(default)]
     pub config_schema: Option<Value>,
 }
 
@@ -52,6 +70,19 @@ pub struct PluginInfo {
     pub source: String,
     pub status: String,
     pub error: Option<String>,
+    #[serde(default)]
+    pub config_values: Value,
+    #[serde(default)]
+    pub dir_path: Option<String>,
+}
+
+/// 外部插件预检预览结果。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginInspectResult {
+    pub path: String,
+    pub manifest: PluginManifest,
+    pub warnings: Vec<String>,
 }
 
 /// 外部 stdio JSON-RPC 2.0 请求载荷。

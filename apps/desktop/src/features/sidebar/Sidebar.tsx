@@ -1,109 +1,334 @@
 import { useMemo, useState } from "react";
 import {
+  Archive,
   FolderPlus,
+  Home,
   MessageSquarePlus,
   Moon,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
   Plug,
+  Plus,
   Search,
   Settings,
   Sun,
+  Terminal,
   Trash2,
+  Users,
+  Wifi,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { SessionAvatar } from "@/components/ui/session-avatar";
+import { ProjectSwitcher } from "./ProjectSwitcher";
 import { cn, formatTimeAgo } from "@/lib/utils";
-import type { SessionSummary, Workspace } from "@/lib/types";
+import type {
+  Project,
+  RemoteStatus,
+  SessionSummary,
+  SpaceGroup,
+} from "@/lib/types";
 
 interface SidebarProps {
-  workspaces: Workspace[];
+  projects: Project[];
+  activeProject: Project | null;
   sessions: SessionSummary[];
-  activeSessionId: string | null;
+  groups: SpaceGroup[];
+  activeView:
+    | { kind: "home" }
+    | { kind: "new_session" }
+    | { kind: "session"; sessionId: string }
+    | { kind: "group"; groupId: string }
+    | { kind: "settings"; page: string };
   wsConnected: boolean;
+  remote: RemoteStatus;
   pluginCount: number;
-  theme: "light" | "dark";
+  effectiveTheme: "light" | "dark";
+  onSelectProject: (projectId: string) => void;
+  onOpenNewProject: () => void;
+  onOpenHome: () => void;
+  onOpenNewSession: () => void;
+  onCreateQuickAgent: () => void;
+  onCreateQuickGroup: () => void;
   onSelectSession: (id: string) => void;
-  onNewSession: (workspacePath?: string) => void;
-  onDeleteSession: (id: string) => void;
-  onAddWorkspace: () => void;
-  onOpenPlugins: () => void;
-  onOpenSettings: () => void;
+  onSelectGroup: (id: string) => void;
+  onRenameSession: (id: string, title: string) => Promise<void>;
+  onTogglePinSession: (id: string, pinned: boolean) => Promise<void>;
+  onArchiveSession: (id: string) => Promise<void>;
+  onDeleteSession: (id: string) => Promise<void>;
+  onOpenSettings: (page?: string) => void;
   onToggleTheme: () => void;
 }
 
 export function Sidebar({
-  workspaces,
+  projects,
+  activeProject,
   sessions,
-  activeSessionId,
+  groups,
+  activeView,
   wsConnected,
+  remote,
   pluginCount,
-  theme,
+  effectiveTheme,
+  onSelectProject,
+  onOpenNewProject,
+  onOpenHome,
+  onOpenNewSession,
+  onCreateQuickAgent,
+  onCreateQuickGroup,
   onSelectSession,
-  onNewSession,
+  onSelectGroup,
+  onRenameSession,
+  onTogglePinSession,
+  onArchiveSession,
   onDeleteSession,
-  onAddWorkspace,
-  onOpenPlugins,
   onOpenSettings,
   onToggleTheme,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
+  const [renameTarget, setRenameTarget] = useState<SessionSummary | null>(null);
+  const [renameText, setRenameText] = useState("");
 
-  const filteredSessions = useMemo(() => {
+  const visibleSessions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return sessions;
-    return sessions.filter(
-      (s) =>
+    return sessions.filter((s) => {
+      if (s.archived) return false;
+      if (activeProject && s.projectId && s.projectId !== activeProject.id) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         s.title.toLowerCase().includes(q) ||
         s.workspacePath.toLowerCase().includes(q)
-    );
-  }, [sessions, query]);
+      );
+    });
+  }, [sessions, activeProject, query]);
 
-  const workspaceMap = useMemo(() => {
-    const map = new Map<string, Workspace>();
-    for (const w of workspaces) map.set(w.path, w);
-    return map;
-  }, [workspaces]);
+  const pinnedSessions = useMemo(
+    () => visibleSessions.filter((s) => s.pinned),
+    [visibleSessions]
+  );
+  const regularSessions = useMemo(
+    () => visibleSessions.filter((s) => !s.pinned),
+    [visibleSessions]
+  );
 
-  return (
-    <aside className="flex h-full w-[264px] shrink-0 flex-col border-r border-border bg-background-subtle select-none">
-      {/* 品牌头部与快速操作 */}
-      <div className="flex items-center justify-between px-3.5 pt-3.5 pb-2.5">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-foreground text-xs font-bold shadow-xs">
-            V2
+  const visibleGroups = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return groups.filter((g) => {
+      if (activeProject && g.projectId !== activeProject.id) return false;
+      if (!q) return true;
+      return g.name.toLowerCase().includes(q);
+    });
+  }, [groups, activeProject, query]);
+
+  const renderSessionRow = (session: SessionSummary) => {
+    const isActive =
+      activeView.kind === "session" && activeView.sessionId === session.id;
+    return (
+      <div
+        key={session.id}
+        className={cn(
+          "group relative flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer",
+          isActive
+            ? "bg-surface text-foreground shadow-xs border border-border"
+            : "text-muted-foreground hover:bg-surface/65 hover:text-foreground border border-transparent"
+        )}
+        onClick={() => onSelectSession(session.id)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelectSession(session.id);
+          }
+        }}
+      >
+        <div className="relative">
+          <SessionAvatar
+            label={session.title}
+            color={session.avatarColor}
+            shape={session.avatarShape}
+            size="sm"
+          />
+          <span
+            className={cn(
+              "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-background-subtle",
+              session.status === "running"
+                ? "bg-primary animate-pulse"
+                : session.status === "waiting_approval"
+                  ? "bg-amber-500 animate-pulse"
+                  : session.status === "error"
+                    ? "bg-destructive"
+                    : "bg-emerald-500/80"
+            )}
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1">
+            <span className="truncate text-xs font-medium text-foreground">
+              {session.title}
+            </span>
+            {session.queueCount > 0 && (
+              <span className="shrink-0 rounded bg-accent px-1 text-[9px] font-mono text-accent-foreground">
+                +{session.queueCount}
+              </span>
+            )}
           </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold tracking-tight">VibeOne</div>
-            <div className="text-[10px] text-muted-foreground">Rust 微内核工作台</div>
+          <div className="truncate text-[10px] text-muted-foreground">
+            {formatTimeAgo(session.updatedAt)} · {session.turnCount} 轮
           </div>
         </div>
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={onAddWorkspace}
-          title="添加工作区目录"
-          aria-label="添加工作区目录"
-        >
-          <FolderPlus className="h-4 w-4" />
-        </Button>
-      </div>
 
-      <div className="px-3 pb-2.5 space-y-2">
-        <Button
-          className="w-full justify-start"
-          onClick={() => onNewSession(workspaces[0]?.path)}
-        >
-          <MessageSquarePlus className="h-4 w-4" />
-          新建对话
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`操作 ${session.title}`}
+              onClick={(e) => e.stopPropagation()}
+              className="opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-muted-foreground hover:bg-surface-elevated hover:text-foreground cursor-pointer"
+            >
+              <MoreHorizontal className="h-3.5 w-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                void onTogglePinSession(session.id, !session.pinned);
+              }}
+            >
+              {session.pinned ? (
+                <>
+                  <PinOff className="h-3.5 w-3.5" />
+                  取消置顶
+                </>
+              ) : (
+                <>
+                  <Pin className="h-3.5 w-3.5" />
+                  置顶会话
+                </>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                setRenameTarget(session);
+                setRenameText(session.title);
+              }}
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              重命名
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                void navigator.clipboard?.writeText(`vibeone attach ${session.id}`);
+              }}
+            >
+              <Terminal className="h-3.5 w-3.5" />
+              复制 CLI 接管命令
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                void onArchiveSession(session.id);
+              }}
+            >
+              <Archive className="h-3.5 w-3.5" />
+              归档会话
+            </DropdownMenuItem>
+            <div className="my-1 h-px bg-border" />
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                void onDeleteSession(session.id);
+              }}
+              className="text-destructive"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              彻底删除
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  };
+
+  return (
+    <aside className="flex h-full w-[268px] shrink-0 flex-col border-r border-border bg-background-subtle select-none">
+      {/* 项目切换与多功能新建菜单 */}
+      <div className="p-3 space-y-2.5">
+        <ProjectSwitcher
+          projects={projects}
+          activeProject={activeProject}
+          onSelectProject={onSelectProject}
+          onNewProject={onOpenNewProject}
+        />
+
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant={activeView.kind === "home" ? "secondary" : "ghost"}
+            size="sm"
+            className="flex-1 justify-start"
+            onClick={onOpenHome}
+          >
+            <Home className="h-3.5 w-3.5 text-primary" />
+            项目空间
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" aria-label="新建选项">
+                <Plus className="h-3.5 w-3.5" />
+                新建
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={onOpenNewSession}>
+                <MessageSquarePlus className="h-3.5 w-3.5" />
+                新建对话
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onCreateQuickAgent}>
+                <Users className="h-3.5 w-3.5" />
+                新建空间 Agent
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onCreateQuickGroup}>
+                <Users className="h-3.5 w-3.5" />
+                新建多 Agent 群聊
+              </DropdownMenuItem>
+              <div className="my-1 h-px bg-border" />
+              <DropdownMenuItem onClick={onOpenNewProject}>
+                <FolderPlus className="h-3.5 w-3.5" />
+                新建工程项目…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索会话或工作区…"
+            placeholder="搜索对话、群聊或路径…"
             className="h-8 pl-8 text-xs bg-surface"
           />
         </div>
@@ -111,98 +336,89 @@ export function Sidebar({
 
       <Separator />
 
-      {/* 会话列表 */}
+      {/* 置顶会话、多 Agent 群聊与最近会话 */}
       <ScrollArea className="flex-1 px-2 py-2">
-        {filteredSessions.length === 0 ? (
-          <div className="px-3 py-8 text-center text-xs text-muted-foreground">
-            {sessions.length === 0 ? "暂无会话，点击上方按钮开始" : "没有匹配的会话"}
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {filteredSessions.map((session) => {
-              const isActive = session.id === activeSessionId;
-              const wsName =
-                workspaceMap.get(session.workspacePath)?.name ??
-                session.workspacePath.split("/").pop() ??
-                "工作区";
-              return (
-                <div
-                  key={session.id}
-                  className={cn(
-                    "group relative flex items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors cursor-pointer",
-                    isActive
-                      ? "bg-surface text-foreground shadow-xs border border-border"
-                      : "text-muted-foreground hover:bg-surface/60 hover:text-foreground border border-transparent"
-                  )}
-                  onClick={() => onSelectSession(session.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onSelectSession(session.id);
-                    }
-                  }}
-                >
-                  <span
-                    className={cn(
-                      "mt-1.5 h-2 w-2 shrink-0 rounded-full",
-                      session.status === "running"
-                        ? "bg-primary animate-pulse"
-                        : session.status === "waiting_approval"
-                          ? "bg-amber-500 animate-pulse"
-                          : session.status === "error"
-                            ? "bg-destructive"
-                            : "bg-muted-foreground/40"
-                    )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-foreground">
-                      {session.title}
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                      <span className="truncate max-w-[110px]">{wsName}</span>
-                      <span>·</span>
-                      <span className="shrink-0">{formatTimeAgo(session.updatedAt)}</span>
-                    </div>
-                  </div>
+        <div className="space-y-4">
+          {pinnedSessions.length > 0 && (
+            <section className="space-y-1">
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                置顶对话
+              </div>
+              {pinnedSessions.map(renderSessionRow)}
+            </section>
+          )}
+
+          {visibleGroups.length > 0 && (
+            <section className="space-y-1">
+              <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                多 Agent 协作群聊
+              </div>
+              {visibleGroups.map((group) => {
+                const isActive =
+                  activeView.kind === "group" && activeView.groupId === group.id;
+                return (
                   <button
+                    key={group.id}
                     type="button"
-                    aria-label="删除会话"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteSession(session.id);
-                    }}
-                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-opacity cursor-pointer"
+                    onClick={() => onSelectGroup(group.id)}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer",
+                      isActive
+                        ? "bg-surface text-foreground shadow-xs border border-border"
+                        : "text-muted-foreground hover:bg-surface/65 hover:text-foreground border border-transparent"
+                    )}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                      <Users className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-medium text-foreground">
+                        {group.name}
+                      </div>
+                      <div className="truncate text-[10px] text-muted-foreground">
+                        {group.memberAgentIds.length} 位成员 · {group.messages.length} 条消息
+                      </div>
+                    </div>
                   </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </section>
+          )}
+
+          <section className="space-y-1">
+            <div className="px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              最近对话
+            </div>
+            {regularSessions.length === 0 && pinnedSessions.length === 0 ? (
+              <div className="px-3 py-6 text-center text-xs text-muted-foreground">
+                暂无会话，点击右上角「新建」开始
+              </div>
+            ) : (
+              regularSessions.map(renderSessionRow)
+            )}
+          </section>
+        </div>
       </ScrollArea>
 
       <Separator />
 
-      {/* 底部工具栏与 Daemon 互通状态 */}
+      {/* 底部工具与连接状态 */}
       <div className="p-2.5 space-y-1.5">
         <div className="grid grid-cols-3 gap-1">
           <Button
             size="sm"
             variant="ghost"
-            className="justify-center px-2"
-            onClick={onOpenPlugins}
+            className="justify-center px-1.5"
+            onClick={() => onOpenSettings("plugins")}
           >
             <Plug className="h-3.5 w-3.5" />
-            <span>插件 ({pluginCount})</span>
+            <span>插件({pluginCount})</span>
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            className="justify-center px-2"
-            onClick={onOpenSettings}
+            className="justify-center px-1.5"
+            onClick={() => onOpenSettings("general")}
           >
             <Settings className="h-3.5 w-3.5" />
             <span>设置</span>
@@ -210,11 +426,11 @@ export function Sidebar({
           <Button
             size="sm"
             variant="ghost"
-            className="justify-center px-2"
+            className="justify-center px-1.5"
             onClick={onToggleTheme}
             aria-label="切换亮暗主题"
           >
-            {theme === "dark" ? (
+            {effectiveTheme === "dark" ? (
               <>
                 <Sun className="h-3.5 w-3.5" />
                 <span>亮色</span>
@@ -229,19 +445,73 @@ export function Sidebar({
         </div>
 
         <div className="flex items-center justify-between rounded-lg border border-border bg-surface px-2.5 py-1.5 text-[11px]">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <span
               className={cn(
-                "h-2 w-2 rounded-full",
+                "h-2 w-2 shrink-0 rounded-full",
                 wsConnected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
               )}
             />
-            <span className="text-muted-foreground">
-              {wsConnected ? "Daemon 已连接 · CLI 可互通" : "正在重连 Daemon…"}
+            <span className="truncate text-muted-foreground">
+              {wsConnected ? "Daemon 互通中" : "重连中…"}
             </span>
           </div>
+          {remote.listenUrl && (
+            <button
+              type="button"
+              onClick={() => onOpenSettings("remote")}
+              className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline cursor-pointer shrink-0"
+              title={remote.listenUrl}
+            >
+              <Wifi className="h-3 w-3" />
+              远程已开
+            </button>
+          )}
         </div>
       </div>
+
+      {/* 重命名弹窗 */}
+      <Dialog
+        open={Boolean(renameTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRenameTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>重命名对话</DialogTitle>
+          </DialogHeader>
+          <form
+            className="p-5 space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!renameTarget || !renameText.trim()) return;
+              await onRenameSession(renameTarget.id, renameText.trim());
+              setRenameTarget(null);
+            }}
+          >
+            <Input
+              value={renameText}
+              onChange={(e) => setRenameText(e.target.value)}
+              placeholder="输入新标题…"
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setRenameTarget(null)}
+              >
+                取消
+              </Button>
+              <Button type="submit" size="sm">
+                保存
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 }

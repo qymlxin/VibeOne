@@ -128,8 +128,12 @@ impl DaemonClient {
             "/v2/sessions",
             json!({
                 "workspacePath": workspace_path,
+                "projectId": null,
+                "profileId": null,
                 "title": title,
                 "loopPlugin": loop_plugin,
+                "avatarColor": null,
+                "avatarShape": null,
             }),
         )
         .await

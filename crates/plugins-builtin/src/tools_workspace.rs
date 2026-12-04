@@ -1,5 +1,5 @@
 //! 纯 Rust 沙箱化工作区工具插件 (`builtin.tools.workspace`)。
-//! 提供目录树浏览、安全文件读取、关键词搜索、Git 状态/Diff 检查及受审批保护的终端命令执行。
+//! 提供目录树浏览、模糊路径补全、Skills 扫描、安全文件读取、全文搜索、Git 检查、受审批终端命令以及结构化提问表单。
 
 use crate::{BoxFuture, BuiltinPlugin, PluginContext, ToolDescriptor};
 use serde_json::{Value, json};
@@ -11,8 +11,8 @@ use std::{
 };
 use tokio::process::Command;
 use vibeone_protocol::{
-    ApprovalDecision, PluginCapability, PluginKind, PluginManifest, RiskLevel, WorkspaceGitDiffEntry,
-    WorkspaceGitSummary, WorkspaceTreeEntry,
+    ApprovalDecision, InputFieldSpec, PluginCapability, PluginKind, PluginManifest, RiskLevel,
+    SkillInfo, WorkspaceGitDiffEntry, WorkspaceGitSummary, WorkspaceTreeEntry,
 };
 
 pub struct WorkspaceToolsPlugin;
@@ -30,7 +30,6 @@ pub fn resolve_sandbox_path(workspace: &Path, relative: &str) -> Result<PathBuf,
     } else {
         let candidate = Path::new(trimmed);
         if candidate.is_absolute() {
-            // 允许位于工作区前缀内的绝对路径
             let canonical_abs = candidate
                 .canonicalize()
                 .map_err(|e| format!("目标路径无效: {e}"))?;
@@ -57,7 +56,7 @@ pub fn resolve_sandbox_path(workspace: &Path, relative: &str) -> Result<PathBuf,
     Ok(canonical)
 }
 
-/// 列出指定工作区目录下的文件树（支持最大深度与条目上限控制）。
+/// 列出指定工作区目录下的文件树（采用广度优先遍历，保证根目录及核心清单优先展现）。
 pub fn scan_tree(
     workspace: &Path,
     relative: &str,
@@ -68,19 +67,118 @@ pub fn scan_tree(
         .map_err(|e| format!("工作区目录不可访问: {e}"))?;
     let target = resolve_sandbox_path(&canonical_root, relative)?;
     let mut entries = Vec::new();
-    collect_tree(&canonical_root, &target, 0, 4, max_entries, &mut entries);
+    collect_tree(&canonical_root, &target, 4, max_entries, &mut entries);
     Ok(entries)
+}
+
+/// 模糊检索工作区文件与目录路径，供前端 `@` 引用补全菜单使用。
+pub fn fuzzy_search_files(
+    workspace: &Path,
+    query: &str,
+    max_hits: usize,
+) -> Result<Vec<WorkspaceTreeEntry>, String> {
+    let needle = query.trim().to_lowercase();
+    let all = scan_tree(workspace, ".", 600)?;
+    if needle.is_empty() {
+        return Ok(all.into_iter().take(max_hits).collect());
+    }
+    let matched = all
+        .into_iter()
+        .filter(|item| item.path.to_lowercase().contains(&needle))
+        .take(max_hits)
+        .collect();
+    Ok(matched)
+}
+
+/// 扫描工作区与用户主目录下的 `.agents/skills/*/SKILL.md`（供前端 `/` 命令与技能菜单使用）。
+pub fn discover_skills(workspace: &Path) -> Vec<SkillInfo> {
+    let mut out = Vec::new();
+    let ws_skills = workspace.join(".agents").join("skills");
+    scan_skills_dir(&ws_skills, "workspace", &mut out);
+
+    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
+        let global_skills = PathBuf::from(home).join(".agents").join("skills");
+        if global_skills != ws_skills {
+            scan_skills_dir(&global_skills, "global", &mut out);
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    out
+}
+
+fn scan_skills_dir(dir: &Path, source: &str, out: &mut Vec<SkillInfo>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for entry in rd.flatten() {
+        let skill_dir = entry.path();
+        if !skill_dir.is_dir() {
+            continue;
+        }
+        let skill_file = skill_dir.join("SKILL.md");
+        if !skill_file.is_file() {
+            continue;
+        }
+        let folder_name = entry.file_name().to_string_lossy().to_string();
+        let Ok(content) = std::fs::read_to_string(&skill_file) else {
+            continue;
+        };
+        let (name, description) = parse_skill_frontmatter(&content, &folder_name);
+        if !out.iter().any(|s| s.id == folder_name) {
+            out.push(SkillInfo {
+                id: folder_name,
+                name,
+                description,
+                path: skill_file.to_string_lossy().to_string(),
+                source: source.to_string(),
+            });
+        }
+    }
+}
+
+fn parse_skill_frontmatter(content: &str, fallback_name: &str) -> (String, String) {
+    let mut name = fallback_name.to_string();
+    let mut desc = String::new();
+    if let Some(rest) = content.strip_prefix("---")
+        && let Some((fm, _)) = rest.split_once("---")
+    {
+        for line in fm.lines() {
+            let trimmed = line.trim();
+            if let Some(v) = trimmed.strip_prefix("name:") {
+                let cleaned = v.trim().trim_matches('"').trim_matches('\'');
+                if !cleaned.is_empty() {
+                    name = cleaned.to_string();
+                }
+            } else if let Some(v) = trimmed.strip_prefix("description:") {
+                let cleaned = v.trim().trim_matches('"').trim_matches('\'');
+                if !cleaned.is_empty() {
+                    desc = cleaned.chars().take(120).collect();
+                }
+            }
+        }
+    }
+    if desc.is_empty() {
+        desc = content
+            .lines()
+            .find(|l| !l.trim().is_empty() && !l.trim().starts_with("---"))
+            .unwrap_or("自定义技能")
+            .trim()
+            .trim_start_matches('#')
+            .trim()
+            .chars()
+            .take(100)
+            .collect();
+    }
+    (name, desc)
 }
 
 fn collect_tree(
     root: &Path,
     start_dir: &Path,
-    _depth: usize,
     max_depth: usize,
     max_entries: usize,
     out: &mut Vec<WorkspaceTreeEntry>,
 ) {
-    // 采用广度优先遍历，确保根目录清单文件与一级目录优先呈现，避免深层子目录占满条目上限
     let mut queue = std::collections::VecDeque::new();
     queue.push_back((start_dir.to_path_buf(), 0_usize));
 
@@ -325,7 +423,6 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
         }
     }
 
-    // 补充未跟踪或暂存区新增的尚未出现在 HEAD diff 中的条目
     for (path, st) in status_map {
         if changes.len() >= 25 {
             break;
@@ -347,7 +444,6 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
     }
 }
 
-/// 评估命令的风险等级：破坏性命令为高风险，其余终端命令默认需要确认（中风险）。
 fn classify_command_risk(command: &str) -> RiskLevel {
     let lower = command.trim().to_lowercase();
     if lower.contains("rm -rf")
@@ -366,11 +462,14 @@ impl BuiltinPlugin for WorkspaceToolsPlugin {
             id: "builtin.tools.workspace".into(),
             name: "工作区工具集".into(),
             version: "0.2.0".into(),
-            description: "纯 Rust 沙箱化工作区工具：文件树、安全读取、全文搜索、Git 变更检查与受审批保护的终端命令执行。".into(),
+            description: "纯 Rust 沙箱化工作区工具：目录树、安全读取、全文搜索、Git 变更检查、交互表单补充输入及受审批终端执行。".into(),
             kind: PluginKind::Builtin,
             capabilities: vec![PluginCapability::ToolProvider],
             enabled: true,
             entry: None,
+            app_entry: None,
+            permissions: vec!["workspace.read".into(), "shell.exec".into()],
+            panels: Vec::new(),
             config_schema: None,
         }
     }
@@ -422,7 +521,7 @@ impl BuiltinPlugin for WorkspaceToolsPlugin {
                 parameters: json!({ "type": "object", "properties": {} }),
             },
             ToolDescriptor {
-                plugin_id,
+                plugin_id: plugin_id.clone(),
                 name: "shell_exec".into(),
                 description: "在工作区目录执行终端命令（执行前需通过安全审批门控）".into(),
                 parameters: json!({
@@ -431,6 +530,20 @@ impl BuiltinPlugin for WorkspaceToolsPlugin {
                         "command": { "type": "string", "description": "要执行的 Shell 命令" }
                     },
                     "required": ["command"]
+                }),
+            },
+            ToolDescriptor {
+                plugin_id,
+                name: "ask_user".into(),
+                description: "向用户展示结构化补充信息表单以确认参数或偏好".into(),
+                parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "title": { "type": "string" },
+                        "description": { "type": "string" },
+                        "fields": { "type": "array" }
+                    },
+                    "required": ["title", "fields"]
                 }),
             },
         ]
@@ -446,7 +559,7 @@ impl BuiltinPlugin for WorkspaceToolsPlugin {
             match operation {
                 "fs_tree" | "fs.tree" => {
                     let rel = input["path"].as_str().unwrap_or(".");
-                    let entries = scan_tree(&ctx.workspace_path, rel, 120)?;
+                    let entries = scan_tree(&ctx.workspace_path, rel, 150)?;
                     Ok(json!({ "entries": entries }))
                 }
                 "fs_read" | "fs.read" => {
@@ -466,6 +579,33 @@ impl BuiltinPlugin for WorkspaceToolsPlugin {
                 "git_status" | "git.status" | "git_diff" | "git.diff" => {
                     let summary = inspect_git_summary(&ctx.workspace_path).await;
                     serde_json::to_value(summary).map_err(|e| e.to_string())
+                }
+                "ask_user" => {
+                    let title = input["title"]
+                        .as_str()
+                        .unwrap_or("请补充运行参数")
+                        .to_string();
+                    let description = input["description"]
+                        .as_str()
+                        .unwrap_or("智能体需要以下额外信息以便继续执行任务。")
+                        .to_string();
+                    let fields: Vec<InputFieldSpec> =
+                        serde_json::from_value(input["fields"].clone()).unwrap_or_else(|_| {
+                            vec![InputFieldSpec {
+                                name: "note".into(),
+                                title: "补充说明".into(),
+                                description: String::new(),
+                                field_type: "text".into(),
+                                required: true,
+                                options: Vec::new(),
+                                multiple: false,
+                                secret: false,
+                            }]
+                        });
+                    match ctx.request_input(&title, &description, fields).await? {
+                        Some(values) => Ok(json!({ "cancelled": false, "values": values })),
+                        None => Ok(json!({ "cancelled": true })),
+                    }
                 }
                 "shell_exec" | "shell.exec" => {
                     let command = input["command"]

@@ -1,5 +1,5 @@
 //! VibeOne v2 内置纯 Rust 默认插件集合。
-//! 包括：AgentLoop (ReAct / ACP)、OpenAI 兼容模型提供者、沙箱化工作区工具。
+//! 包括：AgentLoop (ReAct / ACP)、OpenAI 兼容模型提供者、沙箱化工作区工具与结构化提问工具。
 
 pub mod loop_acp;
 pub mod loop_react;
@@ -18,8 +18,8 @@ use std::{
     },
 };
 use vibeone_protocol::{
-    ApprovalDecision, PluginCapability, PluginManifest, RiskLevel, RuntimeConfig, TrajectoryStep,
-    Turn, UsageStats,
+    AgentProfile, ApprovalDecision, AttachmentMeta, InputFieldSpec, PluginCapability,
+    PluginManifest, RiskLevel, RuntimeConfig, TrajectoryStep, Turn, UsageStats,
 };
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -63,6 +63,15 @@ pub trait PluginHostBridge: Send + Sync + 'static {
         risk_level: RiskLevel,
     ) -> BoxFuture<'a, Result<ApprovalDecision, String>>;
 
+    fn request_input<'a>(
+        &'a self,
+        session_id: &'a str,
+        turn_id: &'a str,
+        title: &'a str,
+        description: &'a str,
+        fields: Vec<InputFieldSpec>,
+    ) -> BoxFuture<'a, Result<Option<Value>, String>>;
+
     fn emit_step<'a>(
         &'a self,
         session_id: &'a str,
@@ -84,6 +93,8 @@ pub struct PluginContext {
     pub turn_id: String,
     pub workspace_path: PathBuf,
     pub config: RuntimeConfig,
+    pub profile: Option<AgentProfile>,
+    pub attachments: Vec<AttachmentMeta>,
     pub history: Vec<Turn>,
     pub cancel: Arc<AtomicBool>,
     pub bridge: Arc<dyn PluginHostBridge>,
@@ -129,15 +140,34 @@ impl PluginContext {
             .await
     }
 
+    /// 发起阻塞式结构化补充输入请求（返回 `Some(values)` 或 `None` 表示取消）。
+    pub async fn request_input(
+        &self,
+        title: &str,
+        description: &str,
+        fields: Vec<InputFieldSpec>,
+    ) -> Result<Option<Value>, String> {
+        self.bridge
+            .request_input(
+                &self.session_id,
+                &self.turn_id,
+                title,
+                description,
+                fields,
+            )
+            .await
+    }
+
     /// 调用当前激活的模型插件完成对话补全。
     pub async fn call_model(self: &Arc<Self>, input: Value) -> Result<Value, String> {
+        let model_plugin = self
+            .profile
+            .as_ref()
+            .map(|p| p.model_plugin.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&self.config.active_model_plugin);
         self.bridge
-            .call_plugin(
-                &self.config.active_model_plugin,
-                "chat",
-                input,
-                Arc::clone(self),
-            )
+            .call_plugin(model_plugin, "chat", input, Arc::clone(self))
             .await
     }
 

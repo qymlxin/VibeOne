@@ -1,4 +1,59 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// 可复用的 Agent 运行配置档案（如内置 ReAct、DeepSeek、本地 Ollama、Claude Code ACP、Codex ACP 等）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentProfile {
+    pub id: String,
+    pub name: String,
+    pub loop_plugin: String,
+    pub model_plugin: String,
+    #[serde(default)]
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+    #[serde(default)]
+    pub model_name: String,
+    #[serde(default)]
+    pub acp_command: String,
+    #[serde(default)]
+    pub acp_args: Vec<String>,
+    #[serde(default)]
+    pub system_prompt: String,
+    #[serde(default)]
+    pub is_builtin: bool,
+}
+
+/// Provider 连通性与可用模型探测请求。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeRequest {
+    pub loop_plugin: String,
+    #[serde(default)]
+    pub base_url: String,
+    #[serde(default)]
+    pub api_key: String,
+    #[serde(default)]
+    pub model_name: String,
+    #[serde(default)]
+    pub acp_command: String,
+    #[serde(default)]
+    pub acp_args: Vec<String>,
+}
+
+/// Provider 连通性探测结果。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeResult {
+    pub ok: bool,
+    pub latency_ms: u64,
+    pub summary: String,
+    #[serde(default)]
+    pub models: Vec<String>,
+    #[serde(default)]
+    pub raw: Option<Value>,
+}
 
 /// VibeOne 全局运行时配置（由内核持久化到 SQLite）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,6 +68,20 @@ pub struct RuntimeConfig {
     pub acp_args: Vec<String>,
     pub auto_approve_read: bool,
     pub theme: String,
+    #[serde(default = "default_accent_color")]
+    pub accent_color: String,
+    #[serde(default)]
+    pub notifications_enabled: bool,
+    #[serde(default = "default_profile_id")]
+    pub default_profile_id: String,
+}
+
+fn default_accent_color() -> String {
+    "#2563eb".into()
+}
+
+fn default_profile_id() -> String {
+    "builtin-react".into()
 }
 
 impl Default for RuntimeConfig {
@@ -27,6 +96,9 @@ impl Default for RuntimeConfig {
             acp_args: Vec::new(),
             auto_approve_read: true,
             theme: "dark".into(),
+            accent_color: default_accent_color(),
+            notifications_enabled: false,
+            default_profile_id: default_profile_id(),
         }
     }
 }
@@ -44,4 +116,7 @@ pub struct RuntimeConfigPatch {
     pub acp_args: Option<Vec<String>>,
     pub auto_approve_read: Option<bool>,
     pub theme: Option<String>,
+    pub accent_color: Option<String>,
+    pub notifications_enabled: Option<bool>,
+    pub default_profile_id: Option<String>,
 }
