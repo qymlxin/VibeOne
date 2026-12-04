@@ -1,0 +1,20 @@
+[package]
+name = "vibeone-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "vibeone"
+path = "src/main.rs"
+
+[dependencies]
+vibeone-protocol = { path = "../protocol" }
+vibeone-daemon = { path = "../daemon" }
+reqwest.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+clap.workspace = true
