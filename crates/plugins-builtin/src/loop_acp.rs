@@ -4,7 +4,7 @@
 use crate::{BoxFuture, BuiltinPlugin, LoopRunResult, PluginContext};
 use serde_json::{Value, json};
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Instant,
 };
@@ -80,9 +80,11 @@ impl BuiltinPlugin for AcpLoopPlugin {
                                 .collect()
                         })
                         .unwrap_or_else(|| fallback_args.clone());
-                    probe(PathBuf::from(command), args)
+                    let (resolved_cmd, resolved_args) =
+                        resolve_acp_command(command, &args, &ctx.workspace_path)?;
+                    probe(resolved_cmd, resolved_args)
                         .await
-                        .map_err(|code| format!("ACP 探测失败，错误码 {code}"))
+                        .map_err(|code| format!("ACP 探测失败（错误码 {code}），请确认已登录并安装对应 CLI"))
                 }
                 "run" => run_acp_turn(input, ctx, &fallback_cmd, &fallback_args).await,
                 other => Err(format!("ACP 插件不支持操作: {other}")),
@@ -336,14 +338,18 @@ async fn run_acp_turn(
         }
     });
 
+    let (resolved_cmd, resolved_args) =
+        resolve_acp_command(&command, &args, &ctx.workspace_path)?;
+
     let session = AgentSession::connect_with_interactions(
-        PathBuf::from(command),
-        args,
+        resolved_cmd,
+        resolved_args,
         ctx.workspace_path.clone(),
         sink,
         interactions,
     )
-    .await?;
+    .await
+    .map_err(|e| format!("启动 ACP 进程（{command}）失败：{e}"))?;
 
     let prompt_result = session.prompt(&prompt).await;
     if let Err(err) = prompt_result {
@@ -393,4 +399,223 @@ async fn run_acp_turn(
         usage,
     })
     .map_err(|e| e.to_string())
+}
+
+/// 解析外部 ACP 可执行命令路径，兼容以下来源：
+/// 1. 绝对路径或带路径分隔符的相对路径；
+/// 2. 工作区 / 当前目录 / 可执行文件祖先目录中的 `node_modules/.bin/<cmd>`；
+/// 3. `~/.vibeone/node_modules/.bin/<cmd>`；
+/// 4. 系统 `PATH`、NVM (`~/.nvm/versions/node/*/bin`)、`~/.node/node_global/bin`、Homebrew (`/opt/homebrew/bin`)。
+///
+/// 若目标是 Node.js 脚本（如 `.bin/codex-acp`、`.bin/claude-agent-acp`），则自动使用绝对路径的 `node`
+/// 包装启动，避免 macOS GUI 进程未继承 shell PATH 导致 `No such file or directory (os error 2)`。
+pub fn resolve_acp_command(
+    command: &str,
+    args: &[String],
+    workspace: &Path,
+) -> Result<(PathBuf, Vec<String>), String> {
+    let trimmed = command.trim();
+    if trimmed.is_empty() {
+        return Err("ACP 命令不能为空".into());
+    }
+
+    // 1. 若明确是文件路径，直接校验
+    let raw_path = PathBuf::from(trimmed);
+    let candidate = if trimmed.contains(std::path::MAIN_SEPARATOR) || trimmed.contains('/') {
+        let p = if raw_path.is_absolute() {
+            raw_path
+        } else {
+            workspace.join(raw_path)
+        };
+        if p.is_file() {
+            Some(p)
+        } else {
+            None
+        }
+    } else {
+        locate_command_binary(trimmed, workspace)
+    };
+
+    let Some(resolved) = candidate else {
+        return Err(format!(
+            "未找到 ACP 可执行命令 `{trimmed}`。请确认：\n\
+            1) 已在仓库根目录执行 `npm install`（安装 `@agentclientprotocol/codex-acp` / `@agentclientprotocol/claude-agent-acp`）；\n\
+            2) 或已在“设置 -> Agent”中将该档案的 `acpCommand` 设为绝对路径；\n\
+            3) 或切换至内置「ReAct 引擎」直接通过 API Key 对话。"
+        ));
+    };
+
+    // 若目标是 Node 脚本或 npm `.bin` 包装脚本，优先用绝对路径的 `node` 执行
+    if is_node_script(&resolved) {
+        if let Some(node_bin) = find_node_binary() {
+            let mut next_args = Vec::with_capacity(args.len() + 1);
+            next_args.push(resolved.to_string_lossy().to_string());
+            next_args.extend(args.iter().cloned());
+            return Ok((node_bin, next_args));
+        }
+    }
+
+    Ok((resolved, args.to_vec()))
+}
+
+fn locate_command_binary(name: &str, workspace: &Path) -> Option<PathBuf> {
+    let bin_names: Vec<String> = if cfg!(windows) {
+        vec![format!("{name}.cmd"), format!("{name}.exe"), name.to_string()]
+    } else {
+        vec![name.to_string()]
+    };
+
+    // 1. 从工作区、当前目录、当前可执行文件目录向上查找 `node_modules/.bin/<name>`
+    let mut roots = vec![workspace.to_path_buf()];
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.push(cwd);
+    }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(parent) = exe.parent()
+    {
+        roots.push(parent.to_path_buf());
+    }
+
+    for root in roots {
+        for ancestor in root.ancestors() {
+            let nm_bin = ancestor.join("node_modules").join(".bin");
+            for bn in &bin_names {
+                let p = nm_bin.join(bn);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+
+    // 2. 检查 `~/.vibeone/node_modules/.bin`
+    if let Some(home) = home_dir() {
+        let vibeone_bin = home.join(".vibeone").join("node_modules").join(".bin");
+        for bn in &bin_names {
+            let p = vibeone_bin.join(bn);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+
+    // 3. 系统 PATH
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            for bn in &bin_names {
+                let p = dir.join(bn);
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+
+    // 4. 常见用户全局 bin 目录（解决 macOS GUI 应用未继承 shell PATH 的问题）
+    for dir in extra_search_bin_dirs() {
+        for bn in &bin_names {
+            let p = dir.join(bn);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+
+    None
+}
+
+fn find_node_binary() -> Option<PathBuf> {
+    if let Ok(explicit) = std::env::var("VIBEONE_NODE") {
+        let p = PathBuf::from(explicit);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    let node_name = if cfg!(windows) { "node.exe" } else { "node" };
+    if let Some(path_var) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path_var) {
+            let p = dir.join(node_name);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+    }
+    for dir in extra_search_bin_dirs() {
+        let p = dir.join(node_name);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    None
+}
+
+fn extra_search_bin_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(home) = home_dir() {
+        // NVM 版本目录（按版本倒序，优先新版本）
+        let nvm_versions = home.join(".nvm").join("versions").join("node");
+        if let Ok(rd) = std::fs::read_dir(&nvm_versions) {
+            let mut entries: Vec<PathBuf> = rd
+                .flatten()
+                .map(|e| e.path().join("bin"))
+                .filter(|p| p.is_dir())
+                .collect();
+            entries.sort();
+            entries.reverse();
+            dirs.extend(entries);
+        }
+        dirs.push(home.join(".node").join("node_global").join("bin"));
+        dirs.push(home.join(".npm-global").join("bin"));
+        dirs.push(home.join(".volta").join("bin"));
+        dirs.push(home.join(".fnm").join("current").join("bin"));
+        dirs.push(home.join(".local").join("bin"));
+        dirs.push(home.join(".cargo").join("bin"));
+    }
+    dirs.push(PathBuf::from("/opt/homebrew/bin"));
+    dirs.push(PathBuf::from("/usr/local/bin"));
+    dirs
+}
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+}
+
+fn is_node_script(path: &Path) -> bool {
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    if let Some(ext) = target.extension().and_then(|e| e.to_str())
+        && matches!(ext, "js" | "mjs" | "cjs")
+    {
+        return true;
+    }
+    // 读取首行判断是否包含 `#!/usr/bin/env node`
+    if let Ok(mut file) = std::fs::File::open(&target) {
+        use std::io::Read;
+        let mut head = [0_u8; 96];
+        if let Ok(n) = file.read(&mut head) {
+            let first_line = String::from_utf8_lossy(&head[..n]);
+            if first_line.starts_with("#!") && first_line.contains("node") {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_acp_command_returns_actionable_chinese_error() {
+        let err = resolve_acp_command(
+            "definitely-nonexistent-acp-binary-xyz",
+            &[],
+            Path::new("/tmp"),
+        )
+        .unwrap_err();
+        assert!(err.contains("未找到 ACP 可执行命令"));
+        assert!(err.contains("npm install"));
+    }
 }

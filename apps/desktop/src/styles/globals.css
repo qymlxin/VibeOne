@@ -86,6 +86,16 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+
   button,
   [role="button"],
   input,

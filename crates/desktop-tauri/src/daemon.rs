@@ -32,7 +32,7 @@ impl ManagedDaemon {
             return Ok(conn);
         }
 
-        let initial_workspace = std::env::current_dir().ok();
+        let initial_workspace = detect_initial_workspace();
         let running = start_daemon(DaemonOptions {
             data_dir: self.data_dir.clone(),
             initial_workspace,
@@ -51,7 +51,7 @@ impl ManagedDaemon {
         if let Some(existing) = guard.take() {
             existing.shutdown().await;
         }
-        let initial_workspace = std::env::current_dir().ok();
+        let initial_workspace = detect_initial_workspace();
         let running = start_daemon(DaemonOptions {
             data_dir: self.data_dir.clone(),
             initial_workspace,
@@ -63,6 +63,24 @@ impl ManagedDaemon {
         *guard = Some(running);
         Ok(conn)
     }
+}
+
+/// 推导桌面端初始工作区目录：
+/// 当 `tauri dev` 从 `crates/desktop-tauri` 启动时，向上回溯到仓库根目录（包含 `.git`）。
+fn detect_initial_workspace() -> Option<PathBuf> {
+    let cwd = std::env::current_dir().ok()?;
+    let in_desktop_crate = cwd
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n == "desktop-tauri");
+    if in_desktop_crate {
+        for ancestor in cwd.ancestors().skip(1) {
+            if ancestor.join(".git").exists() {
+                return Some(ancestor.to_path_buf());
+            }
+        }
+    }
+    Some(cwd)
 }
 
 async fn probe_health(url: &str) -> bool {

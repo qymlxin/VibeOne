@@ -6200,6 +6200,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-opener",
  "tokio",
+ "url",
  "uuid",
  "vibeone-daemon",
  "vibeone-plugins-builtin",

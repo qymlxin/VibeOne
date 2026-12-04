@@ -1,6 +1,10 @@
 //! Tauri v2 原生桌面命令集（替代 Electron IPC）。
 
-use crate::{daemon::ManagedDaemon, terminal::TerminalManager};
+use crate::{
+    browser::{BrowserBounds, BrowserManager},
+    daemon::ManagedDaemon,
+    terminal::TerminalManager,
+};
 use serde::Serialize;
 use std::path::Path;
 use tauri::{AppHandle, State};
@@ -141,11 +145,12 @@ pub async fn plugin_fetch(repo_url: String) -> Result<String, String> {
 pub fn terminal_open(
     app: AppHandle,
     terminal: State<'_, TerminalManager>,
+    id: Option<String>,
     cwd: String,
     cols: u16,
     rows: u16,
 ) -> Result<String, String> {
-    terminal.open(app, cwd, cols, rows)
+    terminal.open(app, id, cwd, cols, rows)
 }
 
 #[tauri::command]
@@ -170,4 +175,36 @@ pub fn terminal_resize(
 #[tauri::command]
 pub fn terminal_close(terminal: State<'_, TerminalManager>, id: String) -> Result<(), String> {
     terminal.close(&id)
+}
+
+#[tauri::command]
+pub fn browser_open(
+    app: AppHandle,
+    browser: State<'_, BrowserManager>,
+    id: String,
+    address: String,
+    bounds: BrowserBounds,
+) -> Result<(), String> {
+    browser.open(&app, id, address, bounds)
+}
+
+#[tauri::command]
+pub fn browser_layout(
+    browser: State<'_, BrowserManager>,
+    id: String,
+    bounds: BrowserBounds,
+    visible: bool,
+) -> Result<(), String> {
+    browser.layout(&id, bounds, visible)
+}
+
+#[tauri::command]
+pub fn browser_action(
+    app: AppHandle,
+    browser: State<'_, BrowserManager>,
+    id: String,
+    action: String,
+    address: Option<String>,
+) -> Result<(), String> {
+    browser.action(&app, &id, &action, address)
 }
