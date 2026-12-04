@@ -142,17 +142,27 @@ export async function sendDesktopNotification(
 export async function terminalOpen(
   cwd: string,
   cols = 80,
-  rows = 24
+  rows = 24,
+  id?: string
 ): Promise<string> {
   if (!isTauriRuntime()) {
     throw new Error("内置 PTY 终端仅在 Tauri 原生桌面应用中可用，浏览器模式请使用 `vibeone attach`");
   }
-  return invoke<string>("terminal_open", { cwd, cols, rows });
+  return invoke<string>("terminal_open", { id: id ?? null, cwd, cols, rows });
 }
 
 export async function terminalWrite(id: string, data: string): Promise<void> {
   if (!isTauriRuntime()) return;
   await invoke("terminal_write", { id, data });
+}
+
+export async function terminalResize(
+  id: string,
+  cols: number,
+  rows: number
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("terminal_resize", { id, cols, rows }).catch(() => {});
 }
 
 export async function terminalClose(id: string): Promise<void> {
@@ -161,21 +171,67 @@ export async function terminalClose(id: string): Promise<void> {
 }
 
 export async function listenTerminalEvents(
-  onData: (id: string, data: string) => void,
-  onExit: (id: string) => void
+  onData: (id: string, data: string, bytes?: number[]) => void,
+  onExit: (id: string, code?: number) => void
 ): Promise<UnlistenFn> {
   if (!isTauriRuntime()) {
     return () => {};
   }
-  const u1 = await listen<{ id: string; data: string }>(
+  const u1 = await listen<{ id: string; data: string; bytes?: number[] }>(
     "terminal://data",
-    (e) => onData(e.payload.id, e.payload.data)
+    (e) => onData(e.payload.id, e.payload.data, e.payload.bytes)
   );
-  const u2 = await listen<{ id: string }>("terminal://exit", (e) =>
-    onExit(e.payload.id)
+  const u2 = await listen<{ id: string; code?: number }>("terminal://exit", (e) =>
+    onExit(e.payload.id, e.payload.code)
   );
   return () => {
     u1();
     u2();
   };
+}
+
+export interface BrowserBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export async function browserOpen(
+  id: string,
+  address: string,
+  bounds: BrowserBounds
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("browser_open", { id, address, bounds });
+}
+
+export async function browserLayout(
+  id: string,
+  bounds: BrowserBounds,
+  visible: boolean
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("browser_layout", { id, bounds, visible }).catch(() => {});
+}
+
+export async function browserAction(
+  id: string,
+  action: "navigate" | "reload" | "back" | "forward" | "close",
+  address?: string
+): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("browser_action", { id, action, address: address ?? null });
+}
+
+export async function listenBrowserState(
+  onState: (id: string, state: string, url: string) => void
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) {
+    return () => {};
+  }
+  return listen<{ id: string; state: string; url: string }>(
+    "browser://state",
+    (e) => onState(e.payload.id, e.payload.state, e.payload.url)
+  );
 }

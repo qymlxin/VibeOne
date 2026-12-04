@@ -8,11 +8,12 @@ publish.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["unstable"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
 portable-pty = "0.8"
+url = "2"
 vibeone-protocol = { path = "../protocol" }
 vibeone-daemon = { path = "../daemon" }
 vibeone-plugins-builtin = { path = "../plugins-builtin" }

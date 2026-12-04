@@ -450,10 +450,32 @@ fn collect_plugin_dirs(root: &Path, source: &str, out: &mut Vec<(PathBuf, String
     let Ok(rd) = std::fs::read_dir(root) else {
         return;
     };
-    for entry in rd.flatten() {
-        let p = entry.path();
-        if p.is_dir() && p.join("plugin.json").is_file() {
+    let mut entries: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    entries.sort();
+    for p in entries {
+        if p.join("plugin.json").is_file() {
             out.push((p, source.to_string()));
+            continue;
+        }
+        // 兼容 v1 安装目录层级：`~/.vibeone/plugins/<plugin-id>/<install-uuid>/plugin.json`
+        if let Ok(sub_rd) = std::fs::read_dir(&p) {
+            let mut nested: Vec<(std::time::SystemTime, PathBuf)> = sub_rd
+                .flatten()
+                .map(|e| e.path())
+                .filter(|sub| sub.is_dir() && sub.join("plugin.json").is_file())
+                .map(|sub| {
+                    let mtime = sub
+                        .join("plugin.json")
+                        .metadata()
+                        .and_then(|m| m.modified())
+                        .unwrap_or(std::time::UNIX_EPOCH);
+                    (mtime, sub)
+                })
+                .collect();
+            nested.sort_by_key(|(mtime, _)| *mtime);
+            if let Some((_, latest)) = nested.pop() {
+                out.push((latest, source.to_string()));
+            }
         }
     }
 }
@@ -469,25 +491,59 @@ fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
         .as_str()
         .unwrap_or("外部 stdio JSON-RPC 插件")
         .to_string();
-    let entry = val["entry"]
+
+    // 同时支持 v2 (`entry`/`worker`/`main`) 与 v1 (`entrypoints.worker.path`)
+    let raw_entry = val["entry"]
         .as_str()
         .or_else(|| val["worker"].as_str())
         .or_else(|| val["main"].as_str())
+        .or_else(|| val["entrypoints"]["worker"]["path"].as_str())
         .map(str::to_owned);
+    // v1 纯 UI 插件常带 `vibeone-noop.mjs` 占位 worker，不当作 ToolProvider 探测
+    let entry = raw_entry.filter(|e| !e.ends_with("vibeone-noop.mjs"));
+
+    // 同时支持 v2 (`appEntry`/`app`) 与 v1 (`entrypoints.app.path`)
     let app_entry = val["appEntry"]
         .as_str()
         .or_else(|| val["app"].as_str())
+        .or_else(|| val["entrypoints"]["app"]["path"].as_str())
         .map(str::to_owned);
 
-    let panels: Vec<PluginPanelDecl> = val
+    // 同时支持 v2 (`panels`) 与 v1 (`contributions` 中 `kind == "app.panel"`)
+    let mut panels: Vec<PluginPanelDecl> = val
         .get("panels")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
+    if panels.is_empty()
+        && let Some(contribs) = val["contributions"].as_array()
+    {
+        for c in contribs {
+            if c["kind"].as_str() == Some("app.panel")
+                && let Some(cid) = c["id"].as_str()
+            {
+                panels.push(PluginPanelDecl {
+                    id: cid.to_string(),
+                    title: c["title"].as_str().unwrap_or(cid).to_string(),
+                    description: c["description"].as_str().unwrap_or("").to_string(),
+                    icon: c["icon"].as_str().unwrap_or("plug").to_string(),
+                });
+            }
+        }
+    }
 
-    let permissions: Vec<String> = val
+    // 同时支持 v2 (`permissions`) 与 v1 (`hostRequirements`)
+    let mut permissions: Vec<String> = val
         .get("permissions")
         .and_then(|v| serde_json::from_value(v.clone()).ok())
         .unwrap_or_default();
+    if permissions.is_empty()
+        && let Some(reqs) = val["hostRequirements"].as_array()
+    {
+        permissions = reqs
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect();
+    }
 
     let config_schema = if let Some(schema) = val.get("configSchema") {
         Some(schema.clone())

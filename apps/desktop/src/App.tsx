@@ -52,7 +52,7 @@ export function App() {
   const [activeSession, setActiveSession] = useState<SessionDetail | null>(null);
 
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
-  const [panelWidth, setPanelWidth] = useState(340);
+  const [panelWidth, setPanelWidth] = useState(400);
   const [panelExpanded, setPanelExpanded] = useState(false);
   const [requestedTab, setRequestedTab] = useState<{
     kind: string;
@@ -446,6 +446,7 @@ export function App() {
               onConsumeRequestedTab={() => setRequestedTab(null)}
               width={panelWidth}
               expanded={panelExpanded}
+              panelVisible={activeView.kind !== "settings" && !newProjectOpen}
               onToggleExpand={() => setPanelExpanded((v) => !v)}
               onClosePanel={() => setRightPanelOpen(false)}
               onInsertDraft={(txt) => setDraftText(txt)}
