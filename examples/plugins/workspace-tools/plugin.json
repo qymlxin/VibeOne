@@ -1,107 +1,64 @@
 {
-  "manifestVersion": 1,
   "id": "dev.vibeone.workspace-tools",
   "name": "工作区工具",
   "version": "0.1.0",
   "description": "内置全能力插件示例，涵盖面板、设置项、通知渠道、Worker 扫描及声明式示例 Agent。",
   "author": "VibeOne",
-  "engines": {
-    "pluginApi": ">=0.1 <0.2"
-  },
-  "configSchema": {
-    "type": "object",
-    "title": "扫描默认参数",
-    "description": "配置工作区扫描面板与示例设置项的初始行为。",
-    "properties": {
-      "defaultPath": {
-        "type": "string",
-        "title": "默认扫描路径",
-        "default": ".",
-        "placeholder": "."
-      },
-      "maxEntries": {
-        "type": "integer",
-        "title": "最多返回条目数",
-        "default": 50,
-        "minimum": 1,
-        "maximum": 500
-      },
-      "includeHidden": {
-        "type": "boolean",
-        "title": "包含隐藏文件",
-        "description": "扫描目录时保留以点号开头的配置文件。",
-        "default": false
-      }
-    }
-  },
-  "entrypoints": {
-    "worker": {
-      "path": "dist/worker.js",
-      "runtime": "node",
-      "protocolVersion": 1
-    },
-    "app": {
-      "path": "app.mjs"
-    }
-  },
-  "contributions": [
-    {
-      "id": "scan",
-      "kind": "app.command",
-      "kindVersion": 1,
-      "binding": {
-        "type": "worker",
-        "handler": "workspace.scan"
-      }
-    },
-    {
-      "id": "workspace-panel",
-      "kind": "app.panel",
-      "kindVersion": 1,
-      "binding": {
-        "type": "app"
-      },
-      "surface": "workspace.tool",
-      "title": "工作区扫描",
-      "description": "通过插件 Worker 检查授权工作区",
-      "icon": "folder"
-    },
-    {
-      "id": "workspace-settings",
-      "kind": "settings.section",
-      "kindVersion": 1,
-      "binding": {
-        "type": "app"
-      }
-    },
-    {
-      "id": "notify",
-      "kind": "notification.channel",
-      "kindVersion": 1,
-      "binding": {
-        "type": "worker",
-        "handler": "notifications.receive"
-      }
-    },
-    {
-      "id": "demo-agent",
-      "kind": "agent.provider",
-      "kindVersion": 1,
-      "binding": {
-        "type": "declarative",
-        "descriptor": {
-          "name": "插件示例 Agent（不调用模型）",
-          "command": "$node",
-          "args": [
-            "$package/dist/demo-agent.mjs"
-          ]
-        }
-      }
-    }
-  ],
-  "hostRequirements": [
+  "app": "app.mjs",
+  "worker": "dist/worker.js",
+  "permissions": [
     "workspace.read",
     "notifications.send",
     "agent.spawn"
-  ]
+  ],
+  "panels": [
+    {
+      "id": "workspace-panel",
+      "title": "工作区扫描",
+      "description": "通过插件 Worker 检查授权工作区",
+      "icon": "folder"
+    }
+  ],
+  "commands": [
+    {
+      "id": "scan",
+      "handler": "workspace.scan"
+    }
+  ],
+  "settings": ["workspace-settings"],
+  "notifications": [
+    {
+      "id": "notify",
+      "handler": "notifications.receive"
+    }
+  ],
+  "agents": [
+    {
+      "id": "demo-agent",
+      "name": "插件示例 Agent（不调用模型）",
+      "command": "$node",
+      "args": ["$package/dist/demo-agent.mjs"]
+    }
+  ],
+  "config": {
+    "defaultPath": {
+      "type": "string",
+      "title": "默认扫描路径",
+      "default": ".",
+      "placeholder": "."
+    },
+    "maxEntries": {
+      "type": "integer",
+      "title": "最多返回条目数",
+      "default": 50,
+      "minimum": 1,
+      "maximum": 500
+    },
+    "includeHidden": {
+      "type": "boolean",
+      "title": "包含隐藏文件",
+      "description": "扫描目录时保留以点号开头的配置文件。",
+      "default": false
+    }
+  }
 }
