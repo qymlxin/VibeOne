@@ -8,7 +8,7 @@ use vibeone_agent_client::{AgentSession, event_sink};
 
 async fn open(extra: &[&str]) -> (AgentSession, mpsc::UnboundedReceiver<Value>) {
     let (tx, rx) = mpsc::unbounded_channel();
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/demo-agent.mjs");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/demo-agent.ts");
     let mut args = vec![fixture.to_string_lossy().into_owned()];
     args.extend(extra.iter().map(|value| value.to_string()));
     let session = AgentSession::connect(
@@ -87,7 +87,7 @@ async fn permission_selection_and_cancel_work_while_updates_are_pending() {
 
 #[tokio::test]
 async fn v1_response_is_rejected_instead_of_silent_downgrade() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/demo-agent.mjs");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/demo-agent.ts");
     let result = AgentSession::connect(
         "node".into(),
         vec![fixture.to_string_lossy().into_owned(), "--v1".into()],
@@ -100,7 +100,7 @@ async fn v1_response_is_rejected_instead_of_silent_downgrade() {
 
 #[tokio::test]
 async fn malformed_handshake_and_crashed_agent_fail_without_hanging() {
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/demo-agent.mjs");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/demo-agent.ts");
     let result = tokio::time::timeout(
         Duration::from_secs(5),
         AgentSession::connect(
@@ -172,7 +172,7 @@ async fn initialization_allows_human_input_beyond_the_startup_budget() {
         "node".into(),
         vec![
             Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("fixtures/demo-agent.mjs")
+                .join("fixtures/demo-agent.ts")
                 .to_string_lossy()
                 .into_owned(),
             "--input-before-session".into(),
@@ -224,7 +224,7 @@ fn start_initialization(
     let control = std::sync::Arc::new(vibeone_agent_client::AgentInteractions::default());
     let mut args = vec![
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("fixtures/demo-agent.mjs")
+            .join("fixtures/demo-agent.ts")
             .to_string_lossy()
             .into_owned(),
     ];

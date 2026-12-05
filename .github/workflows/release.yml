@@ -1,0 +1,329 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布标签（例如 v0.0.1；留空则按 Cargo.toml 版本自动生成）'
+        required: false
+        type: string
+      draft:
+        description: '创建为草稿 Release（可人工核对后再公开）'
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: '标记为预发布版本（Pre-release）'
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: '仅做全平台构建打包演练（生成 Actions Artifact，不发布 Release）'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}-${{ github.event.inputs.tag || 'auto' }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: 解析发布元信息
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      draft: ${{ steps.meta.outputs.draft }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      dry_run: ${{ steps.meta.outputs.dry_run }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 校验发布来源分支（仅允许 main 触发正式发布）
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main --quiet
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "错误：标签 ${{ github.ref_name }} 不在 main 分支历史中，仅允许从 main 触发 Release。" >&2
+            exit 1
+          fi
+
+      - name: 解析 Tag 与发布参数
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          CARGO_VERSION="$(awk -F'"' '/^version[[:space:]]*=/ { print $2; exit }' Cargo.toml)"
+          if [ -z "$CARGO_VERSION" ]; then
+            echo "无法从 Cargo.toml 解析 version" >&2
+            exit 1
+          fi
+
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+            DRAFT="false"
+            DRY_RUN="false"
+            if [[ "$TAG" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          else
+            INPUT_TAG="${{ inputs.tag }}"
+            if [ -n "$INPUT_TAG" ]; then
+              TAG="$INPUT_TAG"
+            else
+              TAG="v${CARGO_VERSION}"
+            fi
+            DRAFT="${{ inputs.draft }}"
+            PRERELEASE="${{ inputs.prerelease }}"
+            DRY_RUN="${{ inputs.dry_run }}"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${CARGO_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "draft=${DRAFT}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "dry_run=${DRY_RUN}" >> "$GITHUB_OUTPUT"
+          echo "Release 元信息: tag=${TAG}, cargo_version=${CARGO_VERSION}, draft=${DRAFT}, prerelease=${PRERELEASE}, dry_run=${DRY_RUN}"
+
+  build-desktop:
+    name: 打包桌面端 (${{ matrix.label }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            label: macos-arm64
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            label: macos-x64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            label: linux-x64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            label: windows-x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 安装 Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: 安装 Linux Tauri 打包依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            libxdo-dev \
+            rpm \
+            build-essential \
+            curl \
+            wget \
+            file
+
+      - name: 安装 Rust 工具链 (${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: 恢复 Rust 编译缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: release-desktop-${{ matrix.label }}
+
+      - name: 安装前端依赖
+        run: npm ci
+
+      - name: 构建 Tauri 桌面安装包
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+          NO_STRIP: 'true'
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npx tauri build --ci --target ${{ matrix.target }}
+
+      - name: 收集当前平台安装包
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE_DIR="target/${{ matrix.target }}/release/bundle"
+          OUT_DIR="release-assets"
+          mkdir -p "$OUT_DIR"
+
+          shopt -s nullglob
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            for f in "$BUNDLE_DIR"/dmg/*.dmg; do
+              cp -v "$f" "$OUT_DIR/"
+            done
+          elif [ "${{ runner.os }}" = "Linux" ]; then
+            for f in "$BUNDLE_DIR"/deb/*.deb "$BUNDLE_DIR"/rpm/*.rpm "$BUNDLE_DIR"/appimage/*.AppImage; do
+              cp -v "$f" "$OUT_DIR/"
+            done
+          elif [ "${{ runner.os }}" = "Windows" ]; then
+            for f in "$BUNDLE_DIR"/msi/*.msi "$BUNDLE_DIR"/nsis/*.exe; do
+              cp -v "$f" "$OUT_DIR/"
+            done
+          fi
+
+          FILE_COUNT=$(find "$OUT_DIR" -maxdepth 1 -type f | wc -l | tr -d ' ')
+          echo "共收集到 ${FILE_COUNT} 个安装包产物："
+          ls -lh "$OUT_DIR"
+          if [ "$FILE_COUNT" -eq 0 ]; then
+            echo "未在 ${BUNDLE_DIR} 找到任何可发布的桌面安装包" >&2
+            find "$BUNDLE_DIR" -maxdepth 3 || true
+            exit 1
+          fi
+
+      - name: 上传桌面端构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.label }}
+          path: release-assets/*
+          if-no-files-found: error
+
+  build-cli-daemon:
+    name: 打包 CLI 与 Daemon (${{ matrix.label }})
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            label: macos-arm64
+            ext: ''
+            archive: tar.gz
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            label: macos-x64
+            ext: ''
+            archive: tar.gz
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            label: linux-x64
+            ext: ''
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            label: windows-x64
+            ext: '.exe'
+            archive: zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 安装 Rust 工具链 (${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: 恢复 Rust 编译缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: release-cli-${{ matrix.label }}
+
+      - name: 编译 vibeone CLI 与 vibeone-daemon Release 二进制
+        run: cargo build --release --locked --target ${{ matrix.target }} -p vibeone-cli -p vibeone-daemon
+
+      - name: 打包 CLI 与 Daemon 归档
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN_DIR="target/${{ matrix.target }}/release"
+          STAGE_DIR="cli-stage"
+          OUT_DIR="cli-assets"
+          mkdir -p "$STAGE_DIR" "$OUT_DIR"
+
+          cp -v "$BIN_DIR/vibeone${{ matrix.ext }}" "$STAGE_DIR/"
+          cp -v "$BIN_DIR/vibeone-daemon${{ matrix.ext }}" "$STAGE_DIR/"
+
+          ARCHIVE_BASE="vibeone-cli-${{ needs.prepare.outputs.tag }}-${{ matrix.label }}"
+          if [ "${{ matrix.archive }}" = "tar.gz" ]; then
+            tar -czf "$OUT_DIR/${ARCHIVE_BASE}.tar.gz" -C "$STAGE_DIR" .
+          else
+            powershell -NoProfile -Command "Compress-Archive -Path '${STAGE_DIR}/*' -DestinationPath '${OUT_DIR}/${ARCHIVE_BASE}.zip' -Force"
+          fi
+          ls -lh "$OUT_DIR"
+
+      - name: 上传 CLI 与 Daemon 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.label }}
+          path: cli-assets/*
+          if-no-files-found: error
+
+  publish-release:
+    name: 汇总校验并发布 GitHub Release
+    needs: [prepare, build-desktop, build-cli-daemon]
+    if: ${{ needs.prepare.outputs.dry_run != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 下载全部平台构建产物
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-all
+          merge-multiple: true
+
+      - name: 生成 SHA256SUMS.txt 校验清单
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist-all
+          ls -lh
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: 创建或更新 GitHub Release 并上传资产
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: VibeOne ${{ needs.prepare.outputs.tag }}
+          draft: ${{ needs.prepare.outputs.draft == 'true' }}
+          prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist-all/*

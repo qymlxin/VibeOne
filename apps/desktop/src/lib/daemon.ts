@@ -555,10 +555,42 @@ export class DaemonClient {
   workspaceFileContent(
     workspace: string,
     path: string
-  ): Promise<{ path: string; totalLines: number; content: string }> {
+  ): Promise<{ path: string; totalLines: number; content: string; rawContent?: string }> {
     return this.request(
       `/v2/workspace/file?workspace=${encodeURIComponent(workspace)}&path=${encodeURIComponent(path)}`
     );
+  }
+
+  writeWorkspaceFile(
+    workspace: string,
+    path: string,
+    content: string
+  ): Promise<{ ok: boolean; path: string; bytes: number }> {
+    return this.request("/v2/workspace/file", {
+      method: "PUT",
+      body: JSON.stringify({ workspace, path, content }),
+    });
+  }
+
+  revertWorkspaceGitFiles(
+    workspace: string,
+    paths: string[]
+  ): Promise<{ ok: boolean; reverted: string[] }> {
+    return this.request("/v2/workspace/git/revert", {
+      method: "POST",
+      body: JSON.stringify({ workspace, paths }),
+    });
+  }
+
+  openWorkspaceExternal(
+    workspace: string,
+    path?: string,
+    app?: "cursor" | "vscode" | "finder" | "default"
+  ): Promise<{ ok: boolean; target: string }> {
+    return this.request("/v2/workspace/open-external", {
+      method: "POST",
+      body: JSON.stringify({ workspace, path, app }),
+    });
   }
 
   workspaceFilePreview(

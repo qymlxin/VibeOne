@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDown,
   ArrowLeft,
   BookmarkPlus,
   Check,
+  ChevronDown,
   Crown,
+  FileDiff,
   FileText,
   RotateCcw,
   Sparkles,
@@ -16,10 +18,16 @@ import { SessionAvatar } from "@/components/ui/session-avatar";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { TurnSummaryBar } from "@/components/trajectory/TurnSummaryBar";
 import { TurnTrajectory } from "@/components/trajectory/TurnTrajectory";
+import { useTrajectoryDisplayMode } from "@/lib/appearance";
 import type { DaemonClient } from "@/lib/daemon";
 import { openExternalUrl } from "@/lib/native";
+import { parseRoutedUserMessage } from "@/lib/routed-message";
 import { Composer } from "./Composer";
 import { ConversationNav } from "./ConversationNav";
+import {
+  SessionInspectorCard,
+  SessionInspectorTrigger,
+} from "./SessionInspector";
 import type {
   AgentProfile,
   ApprovalDecision,
@@ -29,6 +37,7 @@ import type {
   SpaceAgent,
   WebAnnotationItem,
   WorkspaceGitDiffEntry,
+  WorkspaceGitSummary,
 } from "@/lib/types";
 
 interface ChatViewProps {
@@ -39,8 +48,12 @@ interface ChatViewProps {
   spaceAgents: SpaceAgent[];
   boundAgent?: SpaceAgent | null;
   parentTeam?: { id: string; name: string } | null;
+  rightPanelOpen?: boolean;
+  onOpenProjectOverview?: () => void;
   onBackToTeam?: (groupId: string) => void;
   onPromoteToAgent?: () => void;
+  onOpenPluginsSettings?: () => void;
+  onSelectSession?: (sessionId: string) => void;
   externalDraftText?: string;
   onConsumeExternalDraft?: () => void;
   webAnnotations?: WebAnnotationItem[];
@@ -107,8 +120,12 @@ export function ChatView({
   spaceAgents,
   boundAgent,
   parentTeam,
+  rightPanelOpen = false,
+  onOpenProjectOverview,
   onBackToTeam,
   onPromoteToAgent,
+  onOpenPluginsSettings,
+  onSelectSession,
   externalDraftText,
   onConsumeExternalDraft,
   webAnnotations = [],
@@ -127,10 +144,70 @@ export function ChatView({
   const [savedTipId, setSavedTipId] = useState<string | null>(null);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
   const [showJumpBottom, setShowJumpBottom] = useState(false);
+  const [trajectoryMode] = useTrajectoryDisplayMode();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const pinnedToBottomRef = useRef(true);
   const bottomRef = useRef<HTMLDivElement>(null);
   const turnRefs = useRef<Array<HTMLElement | null>>([]);
+  const [mainWidth, setMainWidth] = useState(960);
+  const [dockVisible, setDockVisible] = useState(true);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [workspaceGit, setWorkspaceGit] = useState<WorkspaceGitSummary | null>(null);
+  const [expandedTurnDiffs, setExpandedTurnDiffs] = useState<Record<string, boolean>>({});
+  const [expandedRoutedMeta, setExpandedRoutedMeta] = useState<Record<string, boolean>>({});
+  const [revertingTurnId, setRevertingTurnId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setMainWidth(w);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const usePopoverMode = rightPanelOpen || mainWidth < 880;
+  useEffect(() => {
+    if (rightPanelOpen) setPopoverOpen(false);
+  }, [rightPanelOpen]);
+
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setPopoverOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [popoverOpen]);
+
+  useEffect(() => {
+    if (!session.workspacePath) return;
+    let alive = true;
+    void client
+      .workspaceGit(session.workspacePath)
+      .then((res) => {
+        if (alive) setWorkspaceGit(res);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [client, session.workspacePath, session.turns.length, session.status]);
+
+  const inspectorItemCount = useMemo(() => {
+    const changes = workspaceGit?.changes?.length ?? 0;
+    const arts = session.artifacts.length;
+    const uploads = session.turns.reduce((sum, t) => sum + (t.attachments?.length ?? 0), 0);
+    return changes + arts + uploads;
+  }, [workspaceGit, session.artifacts.length, session.turns]);
 
   const lastTurn = session.turns[session.turns.length - 1];
   const lastStep = lastTurn?.steps[lastTurn.steps.length - 1];
@@ -226,10 +303,23 @@ export function ChatView({
     session.workspacePath.split("/").filter(Boolean).pop() || session.workspacePath;
 
   return (
-    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+    <main
+      ref={mainRef}
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
+    >
       {/* 清爽可读的 42px 会话标题条：保留简短职能标签与带文字「终端接管」 */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-background px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+          {onOpenProjectOverview && (
+            <button
+              type="button"
+              onClick={onOpenProjectOverview}
+              title="切换到当前项目总览"
+              className="inline-flex h-6 shrink-0 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
+            >
+              总览
+            </button>
+          )}
           {parentTeam && onBackToTeam && (
             <button
               type="button"
@@ -302,6 +392,18 @@ export function ChatView({
               </>
             )}
           </button>
+
+          {/* 融合 Codex × Antigravity：对话信息概览开关（宽屏控常驻，工作台展开时弹 Popover） */}
+          {!isEmptySession && (
+            <SessionInspectorTrigger
+              active={usePopoverMode ? popoverOpen : dockVisible}
+              count={inspectorItemCount}
+              onClick={() => {
+                if (usePopoverMode) setPopoverOpen((v) => !v);
+                else setDockVisible((v) => !v);
+              }}
+            />
+          )}
         </div>
       </header>
 
@@ -371,19 +473,22 @@ export function ChatView({
         </div>
       ) : (
         <>
-          {/* 对话流主区 + 左侧经典阅读刻度尺 */}
-          <div className="relative flex min-h-0 flex-1">
-            <ConversationNav
-              turns={session.turns}
-              activeTurnId={activeTurnId}
-              onJump={jumpToTurn}
-            />
+          {/* 对话流主区 + 左侧经典阅读刻度尺 + 右侧双形态悬浮信息栏 */}
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="relative flex min-h-0 flex-1">
+                <div className="vibe-top-fade" aria-hidden="true" />
+                <ConversationNav
+                  turns={session.turns}
+                  activeTurnId={activeTurnId}
+                  onJump={jumpToTurn}
+                />
 
-            <div
-              ref={scrollContainerRef}
-              onScroll={handleChatScroll}
-              className="flex-1 min-h-0 overflow-y-auto"
-            >
+                <div
+                  ref={scrollContainerRef}
+                  onScroll={handleChatScroll}
+                  className="flex-1 min-h-0 overflow-y-auto"
+                >
               <div
                 className={`mx-auto max-w-[740px] py-3 ${
                   session.turns.length >= 2 ? "pl-10 pr-4" : "px-4"
@@ -438,16 +543,47 @@ export function ChatView({
                             </div>
                           )}
 
-                          {turn.userMessage && (
-                            <div className="max-w-[85%] rounded-xl rounded-tr-sm bg-surface px-3.5 py-2 text-[13px] leading-relaxed text-foreground shadow-[var(--card-shadow)] whitespace-pre-wrap">
-                              {turn.userMessage}
-                            </div>
-                          )}
+                          {turn.userMessage && (() => {
+                            const parsed = parseRoutedUserMessage(turn.userMessage);
+                            const metaOpen = Boolean(expandedRoutedMeta[turn.id]);
+                            return (
+                              <>
+                                {parsed.badge && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedRoutedMeta((prev) => ({
+                                        ...prev,
+                                        [turn.id]: !prev[turn.id],
+                                      }))
+                                    }
+                                    className="inline-flex max-w-[85%] items-center gap-1.5 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                                  >
+                                    <span className="truncate">↳ {parsed.badge}</span>
+                                    <span className="shrink-0 text-[10px] opacity-80">
+                                      {metaOpen ? "收起 ⌃" : "查看上下文 ⌄"}
+                                    </span>
+                                  </button>
+                                )}
+                                {parsed.metaDetail && metaOpen && (
+                                  <div className="max-w-[85%] rounded-xl border border-border bg-background-subtle px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground whitespace-pre-wrap">
+                                    {parsed.metaDetail}
+                                  </div>
+                                )}
+                                <div className="max-w-[85%] rounded-[18px] bg-[var(--user-bubble)] px-4 py-2.5 text-[14px] leading-[1.68] tracking-[0.006em] text-[var(--user-bubble-fg)] whitespace-pre-wrap">
+                                  {parsed.body}
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
 
-                        {/* 统一交错时间线（无框竖线 Trace + 智能探索折叠 + 文件 Diff 右栏联动） */}
+                        {/* 统一交错时间线（方案 A 默认收起为「用时 Xm Xs >」，设置可切换方案 B；支持命令分组、图片缩略图与 ACP 计划卡） */}
                         <TurnTrajectory
                           turn={turn}
+                          client={client}
+                          workspacePath={session.workspacePath}
+                          displayMode={trajectoryMode}
                           defaultExpanded={isLast}
                           onResolveApproval={onResolveApproval}
                           onResolveInput={onResolveInput}
@@ -500,6 +636,127 @@ export function ChatView({
                                 </button>
                               )}
 
+                              {/* Codex 风格：本轮已编辑文件汇总卡（支持一键撤销与直达对应文件 Diff） */}
+                              {turn.changedFiles && turn.changedFiles.length > 0 && (
+                                <div className="mt-3 overflow-hidden rounded-xl border border-border bg-surface shadow-[var(--card-shadow)]">
+                                  <div className="flex items-center justify-between gap-2 border-b border-border bg-background-subtle/70 px-3 py-2">
+                                    <div className="flex items-center gap-2">
+                                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-border bg-surface text-muted-foreground">
+                                        <FileDiff className="h-3.5 w-3.5" />
+                                      </span>
+                                      <div className="leading-tight">
+                                        <div className="text-[12px] font-semibold text-foreground">
+                                          已编辑 {turn.changedFiles.length} 个文件
+                                        </div>
+                                        <div className="flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
+                                          <span className="text-emerald-600 dark:text-emerald-400">
+                                            +
+                                            {turn.changedFiles.reduce(
+                                              (s, f) => s + f.additions,
+                                              0
+                                            )}
+                                          </span>
+                                          <span className="text-rose-600 dark:text-rose-400">
+                                            −
+                                            {turn.changedFiles.reduce(
+                                              (s, f) => s + f.deletions,
+                                              0
+                                            )}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={revertingTurnId === turn.id}
+                                        onClick={async () => {
+                                          setRevertingTurnId(turn.id);
+                                          try {
+                                            await client.revertWorkspaceGitFiles(
+                                              session.workspacePath,
+                                              turn.changedFiles.map((f) => f.path)
+                                            );
+                                            const fresh = await client.workspaceGit(
+                                              session.workspacePath
+                                            );
+                                            setWorkspaceGit(fresh);
+                                          } finally {
+                                            setRevertingTurnId(null);
+                                          }
+                                        }}
+                                        className="inline-flex h-6 items-center gap-1 rounded-lg border border-border bg-surface px-2 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 cursor-pointer"
+                                      >
+                                        <RotateCcw className="h-3 w-3" />
+                                        {revertingTurnId === turn.id ? "撤销中" : "撤销"}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onOpenPanelTab("run-changes", {
+                                            runId: turn.id,
+                                            changes: turn.changedFiles,
+                                          })
+                                        }
+                                        className="inline-flex h-6 items-center rounded-lg bg-foreground px-2.5 text-[11px] font-medium text-background hover:opacity-90 cursor-pointer"
+                                      >
+                                        查看变更
+                                      </button>
+                                    </div>
+                                  </div>
+                                  <div className="p-1">
+                                    {(expandedTurnDiffs[turn.id]
+                                      ? turn.changedFiles
+                                      : turn.changedFiles.slice(0, 3)
+                                    ).map((cf) => (
+                                      <button
+                                        key={cf.path}
+                                        type="button"
+                                        onClick={() =>
+                                          onOpenPanelTab("changes", { filePath: cf.path })
+                                        }
+                                        className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left font-mono text-[11.5px] transition-colors hover:bg-accent cursor-pointer"
+                                      >
+                                        <span className="truncate text-foreground/90">
+                                          {cf.path}
+                                        </span>
+                                        <span className="shrink-0 tabular-nums">
+                                          <span className="text-emerald-600 dark:text-emerald-400">
+                                            +{cf.additions}
+                                          </span>
+                                          <span className="ml-1.5 text-rose-600 dark:text-rose-400">
+                                            −{cf.deletions}
+                                          </span>
+                                        </span>
+                                      </button>
+                                    ))}
+                                    {turn.changedFiles.length > 3 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedTurnDiffs((p) => ({
+                                            ...p,
+                                            [turn.id]: !p[turn.id],
+                                          }))
+                                        }
+                                        className="flex w-full items-center gap-1 px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                                      >
+                                        <span>
+                                          {expandedTurnDiffs[turn.id]
+                                            ? "收起文件列表"
+                                            : `再显示 ${turn.changedFiles.length - 3} 个文件`}
+                                        </span>
+                                        <ChevronDown
+                                          className={`h-3 w-3 transition-transform ${
+                                            expandedTurnDiffs[turn.id] ? "rotate-180" : ""
+                                          }`}
+                                        />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
                               <TurnSummaryBar
                                 usage={turn.usage}
                                 assistantMessage={fullReplyText || null}
@@ -521,43 +778,80 @@ export function ChatView({
               </div>
             </div>
 
-            {/* 防强拉回到底部悬浮圆按钮（用户上滑浏览历史时浮现） */}
-            {showJumpBottom && (
-              <button
-                type="button"
-                onClick={scrollToLatest}
-                aria-label="回到底部最新消息"
-                title="回到底部"
-                className="absolute bottom-3 left-1/2 z-10 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-all hover:bg-accent hover:-translate-y-0.5 cursor-pointer"
+                {/* 防强拉回到底部悬浮圆按钮（用户上滑浏览历史时浮现） */}
+                {showJumpBottom && (
+                  <button
+                    type="button"
+                    onClick={scrollToLatest}
+                    aria-label="回到底部最新消息"
+                    title="回到底部"
+                    className="absolute bottom-3 left-1/2 z-10 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-border-strong bg-popover text-foreground shadow-[var(--popover-shadow)] transition-all hover:bg-accent hover:-translate-y-0.5 cursor-pointer"
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* 底部双层柔和圆角 Composer */}
+              <Composer
+                client={client}
+                sessionId={session.id}
+                workspacePath={session.workspacePath}
+                status={session.status}
+                config={config}
+                profiles={profiles}
+                activeProfile={activeProfile}
+                sessionModel={session.model}
+                queuedMessages={session.queuedMessages ?? []}
+                queuePaused={session.queuePaused}
+                spaceAgents={spaceAgents}
+                externalDraftText={externalDraftText}
+                onConsumeExternalDraft={onConsumeExternalDraft}
+                webAnnotations={webAnnotations}
+                onRemoveWebAnnotation={onRemoveWebAnnotation}
+                onClearWebAnnotations={onClearWebAnnotations}
+                onSend={onSend}
+                onCancel={onCancel}
+                onQueueAction={onQueueAction}
+                onOpenPanelTab={(tab) => onOpenPanelTab(tab)}
+              />
+            </div>
+
+            {/* 形态 A：右侧工作台关闭且宽屏时，圆角悬浮概览卡优雅常驻停靠右侧 */}
+            {!usePopoverMode && dockVisible && (
+              <aside className="flex w-[254px] shrink-0 flex-col overflow-hidden py-3 pr-3.5">
+                <SessionInspectorCard
+                  client={client}
+                  session={session}
+                  git={workspaceGit}
+                  spaceAgents={spaceAgents}
+                  onOpenPanelTab={(kind, opts) => onOpenPanelTab(kind, opts)}
+                  onOpenPluginsSettings={onOpenPluginsSettings}
+                  onSwitchAgentSession={onSelectSession}
+                />
+              </aside>
+            )}
+
+            {/* 形态 B：右侧工作台展开或窄屏时，点击顶栏概览图标弹出悬浮 Popover */}
+            {usePopoverMode && popoverOpen && (
+              <div
+                ref={popoverRef}
+                className="absolute right-3.5 top-2 z-40 flex max-h-[calc(100%-24px)] w-[262px] flex-col animate-in fade-in-0 zoom-in-95 duration-150"
               >
-                <ArrowDown className="h-4 w-4" />
-              </button>
+                <SessionInspectorCard
+                  client={client}
+                  session={session}
+                  git={workspaceGit}
+                  spaceAgents={spaceAgents}
+                  onOpenPanelTab={(kind, opts) => onOpenPanelTab(kind, opts)}
+                  onOpenPluginsSettings={onOpenPluginsSettings}
+                  onSwitchAgentSession={onSelectSession}
+                  onClosePopover={() => setPopoverOpen(false)}
+                  isPopover
+                />
+              </div>
             )}
           </div>
-
-          {/* 底部紧凑单层聚焦 Composer */}
-          <Composer
-            client={client}
-            sessionId={session.id}
-            workspacePath={session.workspacePath}
-            status={session.status}
-            config={config}
-            profiles={profiles}
-            activeProfile={activeProfile}
-            sessionModel={session.model}
-            queuedMessages={session.queuedMessages ?? []}
-            queuePaused={session.queuePaused}
-            spaceAgents={spaceAgents}
-            externalDraftText={externalDraftText}
-            onConsumeExternalDraft={onConsumeExternalDraft}
-            webAnnotations={webAnnotations}
-            onRemoveWebAnnotation={onRemoveWebAnnotation}
-            onClearWebAnnotations={onClearWebAnnotations}
-            onSend={onSend}
-            onCancel={onCancel}
-            onQueueAction={onQueueAction}
-            onOpenPanelTab={(tab) => onOpenPanelTab(tab)}
-          />
         </>
       )}
     </main>

@@ -419,13 +419,13 @@ ipcMain.handle("browser_layout", (_ev, args: BrowserLayoutArgs) => {
   const view = browserViews.get(args.id);
   if (!view) return;
   if (args.visible && args.bounds && args.bounds.width > 8 && args.bounds.height > 8) {
+    const content = mainWindow.getContentBounds();
+    const x = Math.max(0, Math.min(content.width - 1, Math.round(args.bounds.x)));
+    const y = Math.max(0, Math.min(content.height - 1, Math.round(args.bounds.y)));
+    const width = Math.max(1, Math.min(content.width - x, Math.round(args.bounds.width)));
+    const height = Math.max(1, Math.min(content.height - y, Math.round(args.bounds.height)));
     view.setVisible(true);
-    view.setBounds({
-      x: Math.max(0, Math.round(args.bounds.x)),
-      y: Math.max(0, Math.round(args.bounds.y)),
-      width: Math.max(1, Math.round(args.bounds.width)),
-      height: Math.max(1, Math.round(args.bounds.height)),
-    });
+    view.setBounds({ x, y, width, height });
   } else {
     view.setVisible(false);
   }

@@ -142,7 +142,7 @@ export function Choice({
           role="listbox"
           aria-label={label}
           className={cn(
-            "absolute left-0 right-0 z-50 max-h-[220px] overflow-y-auto rounded-[11px] border border-border bg-[var(--sidebar)] p-1 shadow-[0_12px_36px_rgba(0,0,0,0.22)]",
+            "absolute left-0 right-0 z-50 max-h-[220px] overflow-y-auto rounded-xl border border-border-strong bg-popover p-1 shadow-[var(--popover-shadow)]",
             up ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"
           )}
         >

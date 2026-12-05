@@ -125,11 +125,9 @@ export function ContextWorkbench({
     null;
 
   const [tabs, setTabs] = useState<ContextTabItem[]>([
-    { id: "tab-files", kind: "files", title: "文件" },
-    { id: "tab-changes", kind: "changes", title: "变更" },
-    { id: "tab-browser", kind: "browser", title: "网页" },
+    { id: "tab-launcher", kind: "launcher", title: "新标签页" },
   ]);
-  const [activeTabId, setActiveTabId] = useState("tab-files");
+  const [activeTabId, setActiveTabId] = useState("tab-launcher");
   const [launcherQuery, setLauncherQuery] = useState("");
   const [pendingBrowserUrl, setPendingBrowserUrl] = useState<string | null>(null);
 
@@ -210,7 +208,11 @@ export function ContextWorkbench({
           kind: requestedTab.kind as ContextTabItem["kind"],
           title: titles[requestedTab.kind] ?? "新标签",
         };
-        setTabs((prev) => [...prev, newTab]);
+        setTabs((prev) =>
+          prev.length === 1 && prev[0].kind === "launcher"
+            ? [newTab]
+            : [...prev, newTab]
+        );
         setActiveTabId(newTab.id);
       }
       if (requestedTab.kind === "files" && requestedTab.filePath && workspacePath) {
@@ -249,6 +251,15 @@ export function ContextWorkbench({
     void refreshWorkspace();
   }, [refreshWorkspace]);
 
+  // 当右侧工作台从收起状态重新打开且当前无任何标签页时，默认进入「新标签页」选择入口
+  useEffect(() => {
+    if (panelVisible && tabs.length === 0) {
+      const id = `tab-launcher-${Date.now()}`;
+      setTabs([{ id, kind: "launcher", title: "新标签页" }]);
+      setActiveTabId(id);
+    }
+  }, [panelVisible, tabs.length]);
+
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
 
   const openOrAddTab = (
@@ -283,12 +294,18 @@ export function ContextWorkbench({
   };
 
   const closeTab = (id: string) => {
-    setTabs((prev) => {
-      if (prev.length <= 1) return prev;
-      const next = prev.filter((t) => t.id !== id);
-      if (activeTabId === id && next[0]) setActiveTabId(next[0].id);
-      return next;
-    });
+    const next = tabs.filter((t) => t.id !== id);
+    if (next.length === 0) {
+      // 关闭最后一个标签页时清空并自动收起右侧边栏，下次打开将默认进入「新标签页」选择入口
+      setTabs([]);
+      setActiveTabId("");
+      onClosePanel();
+      return;
+    }
+    setTabs(next);
+    if (activeTabId === id && next[0]) {
+      setActiveTabId(next[0].id);
+    }
   };
 
   const inferPreviewType = (filePath: string): WorkspacePreviewFile["previewType"] => {
@@ -424,20 +441,18 @@ export function ContextWorkbench({
                     </Badge>
                   ) : null}
                 </button>
-                {tabs.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => closeTab(tab.id)}
-                    aria-label={`关闭 ${tab.title}`}
-                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded transition-opacity hover:bg-accent cursor-pointer ${
-                      active
-                        ? "opacity-65 hover:opacity-100"
-                        : "opacity-0 group-hover:opacity-65 hover:!opacity-100"
-                    }`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => closeTab(tab.id)}
+                  aria-label={`关闭 ${tab.title}`}
+                  className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded transition-opacity hover:bg-accent cursor-pointer ${
+                    active
+                      ? "opacity-65 hover:opacity-100"
+                      : "opacity-0 group-hover:opacity-65 hover:!opacity-100"
+                  }`}
+                >
+                  <X className="h-3 w-3" />
+                </button>
               </div>
             );
           })}
@@ -650,20 +665,38 @@ export function ContextWorkbench({
             await client.saveArtifact(session.id, { title: path, path, content });
             onNotify(`已将 ${path} 采集为会话产物`);
           }}
+          onSaveFile={
+            workspacePath
+              ? async (path, content) => {
+                  await client.writeWorkspaceFile(workspacePath, path, content);
+                  void refreshWorkspace();
+                  onNotify(`已保存 ${path.split("/").pop() ?? path}`);
+                }
+              : undefined
+          }
         />
       )}
 
-      {/* Git 变更与 Diff（1:1 复刻 @pierre/diffs Virtualizer ChangeStack + @pierre/trees 变更树） */}
+      {/* 代码变更审阅与同文件无缝源码编辑（Codex × Antigravity 融合） */}
       {(activeTab?.kind === "changes" || activeTab?.kind === "run-changes") && (
         <ChangesView
+          client={client}
+          workspacePath={workspacePath}
           git={git}
+          workspaceFiles={files}
           overrideChanges={
             activeTab.kind === "run-changes"
               ? activeTab.changesSnapshot ?? []
               : undefined
           }
-          title={activeTab.kind === "run-changes" ? "本轮变更" : "工作区变更"}
+          lastTurnFiles={
+            (session?.turns?.slice(-1)[0]?.changedFiles ?? []).map((c) => c.path)
+          }
+          title={activeTab.kind === "run-changes" ? "本轮变更" : "所有更改"}
           focusPath={focusedChangePath}
+          onRefreshGit={() => void refreshWorkspace()}
+          onInsertReviewPrompt={(promptText) => onInsertDraft(promptText)}
+          onNotify={onNotify}
         />
       )}
 
@@ -724,7 +757,7 @@ export function ContextWorkbench({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <pre className="max-h-56 overflow-auto p-3 text-[11px] font-mono bg-[#fafbfd] dark:bg-[#0b101b] text-foreground whitespace-pre-wrap">
+                  <pre className="max-h-56 overflow-auto p-3 text-[11px] font-mono bg-code-bg text-code-fg whitespace-pre-wrap">
                     {art.content}
                   </pre>
                 </div>

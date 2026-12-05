@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "VibeOne",
-  "version": "0.2.0",
+  "version": "0.0.1",
   "identifier": "dev.vibeone.desktop",
   "build": {
     "beforeDevCommand": "npm run web -w @vibeone/desktop",
@@ -32,6 +32,7 @@
       "../../apps/desktop/assets/icons/128x128.png",
       "../../apps/desktop/assets/icons/128x128@2x.png",
       "../../apps/desktop/assets/icons/icon.icns",
+      "../../apps/desktop/assets/icons/icon.ico",
       "../../apps/desktop/assets/icons/icon.png"
     ]
   }

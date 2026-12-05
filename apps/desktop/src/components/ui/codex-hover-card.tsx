@@ -10,10 +10,14 @@ import { createPortal } from "react-dom";
 export interface CodexHoverCardContent {
   headIcon?: ReactNode;
   title: string;
+  badgeText?: string;
+  badgeClassName?: string;
   metaIcon?: ReactNode;
   metaText: string;
   detailIcon?: ReactNode;
   detailText?: string;
+  /** 可选富信息区（如群成员列表、所属群组、模型与目录信息） */
+  bodyNode?: ReactNode;
   actionIcon?: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
@@ -64,8 +68,8 @@ export function CodexHoverCard({
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const cardW = 256;
-    const cardH = 166;
+    const cardW = 276;
+    const cardH = 228;
     let left: number;
     let top: number;
     if (placement === "right") {
@@ -113,6 +117,10 @@ export function CodexHoverCard({
       ref={triggerRef}
       onMouseEnter={handleEnterTrigger}
       onMouseLeave={handleLeave}
+      onContextMenu={() => {
+        clearTimers();
+        setOpen(false);
+      }}
       onClick={() => {
         clearTimers();
         setOpen(false);
@@ -126,18 +134,28 @@ export function CodexHoverCard({
             onMouseEnter={handleEnterCard}
             onMouseLeave={handleLeave}
             style={{ left: pos.left, top: pos.top }}
-            className="fixed z-[130] w-[256px] overflow-hidden rounded-[14px] border border-border bg-surface text-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150"
+            className="fixed z-[130] w-[276px] overflow-hidden rounded-[14px] border border-border-strong bg-popover text-foreground shadow-[var(--popover-shadow)] animate-in fade-in-0 zoom-in-95 duration-150"
           >
             <div className="border-b border-border/70 py-1.5">
-              <div className="flex items-center gap-2.5 px-3.5 py-1.5 text-[12.5px] font-semibold">
+              <div className="flex items-center gap-2 px-3.5 py-1.5 text-[12.5px] font-semibold">
                 {content.headIcon && (
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground">
                     {content.headIcon}
                   </span>
                 )}
                 <span className="min-w-0 flex-1 truncate">{content.title}</span>
+                {content.badgeText && (
+                  <span
+                    className={
+                      content.badgeClassName ??
+                      "shrink-0 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                    }
+                  >
+                    {content.badgeText}
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-2.5 px-3.5 py-1 text-[11.5px] text-muted-foreground">
+              <div className="flex items-center gap-2 px-3.5 py-1 text-[11.5px] text-muted-foreground">
                 {content.metaIcon && (
                   <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center">
                     {content.metaIcon}
@@ -146,6 +164,12 @@ export function CodexHoverCard({
                 <span className="min-w-0 flex-1 truncate">{content.metaText}</span>
               </div>
             </div>
+
+            {content.bodyNode && (
+              <div className="border-b border-border/70 px-3.5 py-2.5 text-[11.5px] last:border-b-0">
+                {content.bodyNode}
+              </div>
+            )}
 
             {content.detailText && (
               <div className="border-b border-border/70 py-1.5 last:border-b-0">

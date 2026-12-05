@@ -6123,7 +6123,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vibeone-agent-client"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "agent-client-protocol",
  "jsonschema",
@@ -6134,7 +6134,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-cli"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "clap",
  "futures-util",
@@ -6149,7 +6149,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-core"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "reqwest 0.12.28",
@@ -6166,7 +6166,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-daemon"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -6189,7 +6189,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-desktop-tauri"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "portable-pty",
  "reqwest 0.12.28",
@@ -6210,7 +6210,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-host"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "http-body-util",
  "hyper",
@@ -6223,7 +6223,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-plugin-host"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "dunce",
  "serde",
@@ -6234,7 +6234,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-plugins-builtin"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "reqwest 0.12.28",
@@ -6250,7 +6250,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-protocol"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6260,7 +6260,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-storage"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6273,7 +6273,7 @@ dependencies = [
 
 [[package]]
 name = "vibeone-workbench"
-version = "0.2.0"
+version = "0.0.1"
 dependencies = [
  "axum",
  "axum-server",

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "description": "内置全能力插件示例，涵盖面板、设置项、通知渠道、Worker 扫描及声明式示例 Agent。",
   "author": "VibeOne",
-  "app": "app.mjs",
+  "app": "dist/app.js",
   "worker": "dist/worker.js",
   "permissions": [
     "workspace.read",
@@ -37,7 +37,7 @@
       "id": "demo-agent",
       "name": "插件示例 Agent（不调用模型）",
       "command": "$node",
-      "args": ["$package/dist/demo-agent.mjs"]
+      "args": ["$package/dist/demo-agent.ts"]
     }
   ],
   "config": {

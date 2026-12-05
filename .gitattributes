@@ -2,3 +2,7 @@
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# 第三方 Agent Skills 与内嵌依赖脚本不计入仓库自有语言统计
+.agents/** linguist-vendored
+.claude/** linguist-vendored

@@ -77,6 +77,21 @@ fn default_field_type() -> String {
     "text".into()
 }
 
+/// ACP 标准化计划步骤单条记录（兼容 Codex `plan_update` 与 Claude Code `plan`）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanItem {
+    pub content: String,
+    #[serde(default = "default_plan_status")]
+    pub status: String, // "pending" | "in_progress" | "completed"
+    #[serde(default)]
+    pub priority: Option<String>,
+}
+
+fn default_plan_status() -> String {
+    "pending".into()
+}
+
 /// Codex / Claude Code / Antigravity 风格的统一执行轨迹步骤。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -141,6 +156,17 @@ pub enum TrajectoryStep {
         status: String, // "pending" | "submitted" | "cancelled"
         values: Option<Value>,
     },
+    /// ACP 标准化实时计划步骤卡片（支持结构化 Checklist 与 Markdown 方案文档）。
+    #[serde(rename_all = "camelCase")]
+    Plan {
+        id: String,
+        #[serde(default)]
+        plan_id: String,
+        #[serde(default)]
+        items: Vec<PlanItem>,
+        #[serde(default)]
+        markdown: Option<String>,
+    },
     /// 系统提示或警告节点。
     #[serde(rename_all = "camelCase")]
     Notice {
@@ -160,6 +186,7 @@ impl TrajectoryStep {
             | Self::FileDiff { id, .. }
             | Self::Approval { id, .. }
             | Self::InputRequest { id, .. }
+            | Self::Plan { id, .. }
             | Self::Notice { id, .. } => id,
         }
     }

@@ -24,7 +24,10 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { PRESET_ACCENTS } from "@/lib/appearance";
+import {
+  PRESET_ACCENTS,
+  useTrajectoryDisplayMode,
+} from "@/lib/appearance";
 import {
   APPROVAL_POLICY_OPTIONS,
   ApprovalPolicyIcon,
@@ -93,6 +96,7 @@ export function SettingsCenter({
   const [page, setPage] = useState(initialPage || "general");
   const [query, setQuery] = useState("");
   const [permStatus, setPermStatus] = useState<{ status: string; source: string } | null>(null);
+  const [trajectoryMode, setTrajectoryMode] = useTrajectoryDisplayMode();
   const [diag, setDiag] = useState<DiagnosticsReport | null>(null);
 
   // Agent Profile 编辑与 Probe
@@ -395,6 +399,47 @@ export function SettingsCenter({
                       className="h-7 w-9 rounded border border-border bg-transparent cursor-pointer"
                     />
                   </label>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+                <div>
+                  <div className="text-xs font-semibold">对话执行轨迹默认展示</div>
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
+                    控制一轮对话完成后，命令、文件读取、图片查看与思考过程默认收起还是展开。
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    {
+                      id: "collapsed" as const,
+                      title: "完成后自动收起（推荐）",
+                      desc: "运行中实时展示步骤；完成后收拢为一行「用时 Xm Xs >」，仅露出最终结论与产物。",
+                    },
+                    {
+                      id: "expanded" as const,
+                      title: "完成后保持展开",
+                      desc: "保留同类命令分组、图片缩略图与单行思考，默认展开呈现完整执行时间线。",
+                    },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setTrajectoryMode(opt.id)}
+                      className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                        trajectoryMode === opt.id
+                          ? "border-foreground/40 bg-accent/60"
+                          : "border-border bg-background hover:bg-accent/35"
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-foreground">
+                        {opt.title}
+                      </div>
+                      <div className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                        {opt.desc}
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>

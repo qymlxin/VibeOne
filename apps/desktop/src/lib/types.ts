@@ -42,6 +42,12 @@ export interface InputFieldSpec {
   secret: boolean;
 }
 
+export interface PlanItem {
+  content: string;
+  status: "pending" | "in_progress" | "completed" | string;
+  priority?: string | null;
+}
+
 export type TrajectoryStep =
   | {
       kind: "reasoning";
@@ -96,6 +102,13 @@ export type TrajectoryStep =
       fields: InputFieldSpec[];
       status: string;
       values?: Record<string, unknown> | null;
+    }
+  | {
+      kind: "plan";
+      id: string;
+      planId: string;
+      items: PlanItem[];
+      markdown?: string | null;
     }
   | {
       kind: "notice";

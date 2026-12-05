@@ -17,8 +17,8 @@ use std::{
 use tokio::sync::{Mutex as AsyncMutex, Notify};
 use vibeone_agent_client::{AgentInteractions, AgentSession, event_sink, probe};
 use vibeone_protocol::{
-    ApprovalDecision, InputFieldSpec, PluginCapability, PluginKind, PluginManifest, RiskLevel,
-    StepStatus, ToolCategory, TrajectoryStep, UsageStats,
+    ApprovalDecision, InputFieldSpec, PlanItem, PluginCapability, PluginKind, PluginManifest,
+    RiskLevel, StepStatus, ToolCategory, TrajectoryStep, UsageStats,
 };
 
 pub struct AcpLoopPlugin;
@@ -31,6 +31,8 @@ struct AcpToolState {
     category: ToolCategory,
     input: Value,
     output: String,
+    /// 累积解码后的原始终端字节流，避免多字节 UTF-8 跨分片截断导致乱码或漏解
+    raw_output_bytes: Vec<u8>,
     exit_code: Option<i32>,
     started_at: Instant,
     duration_ms: u64,
@@ -169,26 +171,76 @@ fn is_plausible_terminal_text(raw: &str, decoded: &str) -> bool {
     raw_has_b64_markers || decoded_has_rich_chars
 }
 
-/// 解码 ACP v2 终端输出的 Base64 字节流，并清理 ANSI 控制序列与 CRLF 换行。
-fn decode_terminal_output(raw: &str) -> String {
+/// 将 ACP v2 终端输出的 Base64 分片安全解码为原始字节（保留跨 chunk 的多字节 UTF-8 完整性）。
+fn decode_terminal_bytes(raw: &str) -> Vec<u8> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return String::new();
+        return Vec::new();
     }
-    let decoded = if trimmed.len() >= 4
+    let looks_b64 = trimmed.len() >= 4
         && trimmed.len() % 4 == 0
         && !trimmed.chars().any(char::is_whitespace)
+        && trimmed
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='));
+    if looks_b64
+        && let Ok(bytes) = BASE64.decode(trimmed)
+        && !bytes.is_empty()
     {
-        BASE64
-            .decode(trimmed)
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-            .filter(|text| is_plausible_terminal_text(trimmed, text))
-            .unwrap_or_else(|| raw.to_string())
-    } else {
-        raw.to_string()
-    };
-    strip_ansi_escapes(&decoded).replace("\r\n", "\n").replace('\r', "\n")
+        if let Ok(text) = std::str::from_utf8(&bytes) {
+            if is_plausible_terminal_text(trimmed, text) {
+                return bytes;
+            }
+        } else {
+            // 若单个分片恰好切在 UTF-8 多字节字符中间，只要具备 Base64 特征标记或不含非法控制字节即采信解码字节
+            let raw_has_b64_markers =
+                trimmed.contains('=') || trimmed.contains('+') || trimmed.contains('/');
+            let has_null_byte = bytes.contains(&0);
+            if raw_has_b64_markers && !has_null_byte {
+                return bytes;
+            }
+        }
+    }
+    raw.as_bytes().to_vec()
+}
+
+/// 将累积的终端原始字节转换为干净明文（UTF-8 解码 + 剥离 ANSI 控制序列 + 统一换行符）。
+fn render_terminal_bytes(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        return String::new();
+    }
+    let text = String::from_utf8_lossy(bytes);
+    strip_ansi_escapes(&text)
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+}
+
+/// 解码 ACP v2 终端输出的 Base64 字节流，并清理 ANSI 控制序列与 CRLF 换行。
+#[cfg(test)]
+fn decode_terminal_output(raw: &str) -> String {
+    let bytes = decode_terminal_bytes(raw);
+    render_terminal_bytes(&bytes)
+}
+
+fn is_view_image_tool(raw_name: Option<&str>, title: &str) -> bool {
+    if let Some(n) = raw_name
+        && n.eq_ignore_ascii_case("view_image")
+    {
+        return true;
+    }
+    let lower = title.trim().to_ascii_lowercase();
+    lower.starts_with("view image ") || lower == "view image" || lower == "view_image"
+}
+
+fn extract_view_image_path(title: &str) -> Option<String> {
+    let trimmed = title.trim();
+    if trimmed.len() > 11 && trimmed[..11].eq_ignore_ascii_case("view image ") {
+        let rest = trimmed[11..].trim();
+        if !rest.is_empty() {
+            return Some(rest.to_string());
+        }
+    }
+    None
 }
 
 /// 剥离终端输出中的 ANSI CSI/OSC 转义控制序列，保证阅读清晰无乱码。
@@ -817,6 +869,7 @@ async fn get_or_connect_session(
                                 .unwrap_or("acp-tool")
                                 .to_string();
                             let raw_title = update["title"].as_str();
+                            let raw_name = update["name"].as_str();
                             let kind_str = update["kind"].as_str().unwrap_or("");
                             let location = extract_first_location(update);
                             let raw_input = update.get("rawInput").cloned().unwrap_or(Value::Null);
@@ -852,6 +905,10 @@ async fn get_or_connect_session(
                                         raw_input.clone()
                                     } else if let Some(loc) = &location {
                                         json!({ "path": loc })
+                                    } else if let Some(img_path) =
+                                        raw_title.and_then(extract_view_image_path)
+                                    {
+                                        json!({ "path": img_path })
                                     } else {
                                         Value::Null
                                     };
@@ -862,12 +919,18 @@ async fn get_or_connect_session(
                                         location.as_deref(),
                                     );
                                     let cat = classify_acp_tool(kind_str, &title);
+                                    let resolved_name = if is_view_image_tool(raw_name, &title) {
+                                        "view_image".into()
+                                    } else {
+                                        friendly_tool_label(cat, kind_str)
+                                    };
                                     AcpToolState {
-                                        tool_name: friendly_tool_label(cat, kind_str),
+                                        tool_name: resolved_name,
                                         title,
                                         category: cat,
                                         input: init_input,
                                         output: String::new(),
+                                        raw_output_bytes: Vec::new(),
                                         exit_code: None,
                                         started_at: Instant::now(),
                                         duration_ms: 0,
@@ -877,16 +940,29 @@ async fn get_or_connect_session(
 
                                 if !raw_input.is_null() {
                                     entry.input = raw_input;
-                                } else if entry.input.is_null()
-                                    && let Some(loc) = &location
-                                {
-                                    entry.input = json!({ "path": loc });
+                                } else if entry.input.is_null() {
+                                    if let Some(loc) = &location {
+                                        entry.input = json!({ "path": loc });
+                                    } else if let Some(img_path) =
+                                        raw_title.and_then(extract_view_image_path)
+                                    {
+                                        entry.input = json!({ "path": img_path });
+                                    }
                                 }
                                 if let Some(t) = raw_title.map(str::trim).filter(|s| !s.is_empty())
                                 {
                                     entry.title = t.to_string();
                                 }
-                                if !kind_str.is_empty() {
+                                if is_view_image_tool(raw_name, &entry.title) {
+                                    entry.category = ToolCategory::Read;
+                                    entry.tool_name = "view_image".into();
+                                    if entry.input.is_null()
+                                        && let Some(img_path) =
+                                            extract_view_image_path(&entry.title)
+                                    {
+                                        entry.input = json!({ "path": img_path });
+                                    }
+                                } else if !kind_str.is_empty() {
                                     entry.category = classify_acp_tool(kind_str, &entry.title);
                                     entry.tool_name =
                                         friendly_tool_label(entry.category, kind_str);
@@ -955,9 +1031,9 @@ async fn get_or_connect_session(
                                 .unwrap_or("acp-term")
                                 .to_string();
                             let cmd_text = update["command"].as_str().map(str::trim).filter(|s| !s.is_empty());
-                            let output_data = update["output"]["data"]
+                            let output_bytes = update["output"]["data"]
                                 .as_str()
-                                .map(decode_terminal_output);
+                                .map(decode_terminal_bytes);
                             let exit_code = update["exitStatus"]["exitCode"]
                                 .as_i64()
                                 .map(|v| v as i32);
@@ -972,6 +1048,7 @@ async fn get_or_connect_session(
                                         category: ToolCategory::Command,
                                         input: json!({ "command": title }),
                                         output: String::new(),
+                                        raw_output_bytes: Vec::new(),
                                         exit_code: None,
                                         started_at: Instant::now(),
                                         duration_ms: 0,
@@ -984,10 +1061,11 @@ async fn get_or_connect_session(
                                     entry.title = cmd.to_string();
                                     entry.input = json!({ "command": cmd });
                                 }
-                                if let Some(data) = output_data
-                                    && !data.is_empty()
+                                if let Some(bytes) = output_bytes
+                                    && !bytes.is_empty()
                                 {
-                                    entry.output = data;
+                                    entry.raw_output_bytes = bytes;
+                                    entry.output = render_terminal_bytes(&entry.raw_output_bytes);
                                 }
                                 if let Some(code) = exit_code {
                                     entry.exit_code = Some(code);
@@ -1018,17 +1096,18 @@ async fn get_or_connect_session(
                                 .await;
                         }
                         Some("terminal_output_chunk") => {
+                            finish_active_thought_segment(&router).await;
                             finish_active_message_segment(&router).await;
                             router.observed_active.store(true, Ordering::SeqCst);
                             let term_id = update["terminalId"]
                                 .as_str()
                                 .unwrap_or("acp-term")
                                 .to_string();
-                            let chunk = update["data"]
+                            let chunk_bytes = update["data"]
                                 .as_str()
-                                .map(decode_terminal_output)
+                                .map(decode_terminal_bytes)
                                 .unwrap_or_default();
-                            if !chunk.is_empty() {
+                            if !chunk_bytes.is_empty() {
                                 let snapshot = {
                                     let mut map = router.tools.lock().expect("tools poisoned");
                                     let entry = map.entry(term_id.clone()).or_insert_with(|| {
@@ -1038,13 +1117,15 @@ async fn get_or_connect_session(
                                             category: ToolCategory::Command,
                                             input: Value::Null,
                                             output: String::new(),
+                                            raw_output_bytes: Vec::new(),
                                             exit_code: None,
                                             started_at: Instant::now(),
                                             duration_ms: 0,
                                             status: StepStatus::Running,
                                         }
                                     });
-                                    entry.output.push_str(&chunk);
+                                    entry.raw_output_bytes.extend_from_slice(&chunk_bytes);
+                                    entry.output = render_terminal_bytes(&entry.raw_output_bytes);
                                     entry.duration_ms =
                                         entry.started_at.elapsed().as_millis() as u64;
                                     entry.clone()
@@ -1057,7 +1138,8 @@ async fn get_or_connect_session(
                                         category: snapshot.category,
                                         summary: snapshot.title,
                                         input: snapshot.input,
-                                        output: Some(snapshot.output),
+                                        output: (!snapshot.output.is_empty())
+                                            .then_some(snapshot.output),
                                         exit_code: snapshot.exit_code,
                                         duration_ms: snapshot.duration_ms,
                                         status: snapshot.status,
@@ -1082,6 +1164,7 @@ async fn get_or_connect_session(
                                             category: ToolCategory::Generic,
                                             input: Value::Null,
                                             output: String::new(),
+                                            raw_output_bytes: Vec::new(),
                                             exit_code: None,
                                             started_at: Instant::now(),
                                             duration_ms: 0,
@@ -1110,33 +1193,68 @@ async fn get_or_connect_session(
                             }
                         }
                         Some("plan" | "plan_update") => {
+                            finish_active_thought_segment(&router).await;
                             finish_active_message_segment(&router).await;
+                            router.observed_active.store(true, Ordering::SeqCst);
+
+                            let plan_id = update["plan"]["planId"]
+                                .as_str()
+                                .or_else(|| update["planId"].as_str())
+                                .unwrap_or("default")
+                                .to_string();
+
                             let entries = update["entries"]
                                 .as_array()
                                 .or_else(|| update["plan"]["entries"].as_array());
-                            if let Some(entries) = entries {
-                                let lines: Vec<String> = entries
-                                    .iter()
-                                    .filter_map(|e| {
-                                        let content = e["content"].as_str()?;
-                                        let mark = match e["status"].as_str() {
-                                            Some("completed") => "✓",
-                                            Some("in_progress") => "●",
-                                            _ => "○",
-                                        };
-                                        Some(format!("{mark} {content}"))
-                                    })
-                                    .collect();
-                                if !lines.is_empty() {
-                                    router
-                                        .ctx
-                                        .emit_step(TrajectoryStep::Notice {
-                                            id: "acp-plan".into(),
-                                            level: "info".into(),
-                                            message: format!("执行计划：\n{}", lines.join("\n")),
+                            let items: Vec<PlanItem> = entries
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|e| {
+                                            let content = e["content"]
+                                                .as_str()
+                                                .or_else(|| e["step"].as_str())?
+                                                .trim();
+                                            if content.is_empty() {
+                                                return None;
+                                            }
+                                            let status = match e["status"].as_str() {
+                                                Some("completed" | "done") => "completed",
+                                                Some("in_progress" | "running") => "in_progress",
+                                                _ => "pending",
+                                            }
+                                            .to_string();
+                                            let priority =
+                                                e["priority"].as_str().map(str::to_owned);
+                                            Some(PlanItem {
+                                                content: content.to_string(),
+                                                status,
+                                                priority,
+                                            })
                                         })
-                                        .await;
-                                }
+                                        .collect()
+                                })
+                                .unwrap_or_default();
+
+                            let markdown = if update["plan"]["type"].as_str() == Some("markdown") {
+                                update["plan"]["content"]
+                                    .as_str()
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .map(str::to_owned)
+                            } else {
+                                None
+                            };
+
+                            if !items.is_empty() || markdown.is_some() {
+                                router
+                                    .ctx
+                                    .emit_step(TrajectoryStep::Plan {
+                                        id: format!("acp-plan-{plan_id}"),
+                                        plan_id,
+                                        items,
+                                        markdown,
+                                    })
+                                    .await;
                             }
                         }
                         Some("state_update") => match update["state"].as_str() {

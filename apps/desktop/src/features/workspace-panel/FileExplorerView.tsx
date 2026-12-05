@@ -10,10 +10,12 @@ import {
   FolderOpen,
   PanelRight,
   RotateCw,
+  Save,
   X,
 } from "lucide-react";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { Button } from "@/components/ui/button";
+import { CodeEditor } from "@/components/ui/code-editor";
 import { FileContextMenu, type FileContextMenuState } from "@/components/ui/file-context-menu";
 import { FileTypeIcon } from "@/components/ui/file-type-icon";
 import { PierreCodeView } from "@/components/ui/pierre-code";
@@ -139,6 +141,7 @@ export function FileExplorerView({
   onOpenPath,
   onCloseFile,
   onSaveArtifact,
+  onSaveFile,
 }: {
   workspaceName?: string;
   files: WorkspaceTreeEntry[];
@@ -151,6 +154,7 @@ export function FileExplorerView({
   onOpenPath?: (filePath: string, mode?: "preview" | "source") => void;
   onCloseFile: () => void;
   onSaveArtifact: (path: string, content: string) => Promise<void>;
+  onSaveFile?: (path: string, content: string) => Promise<void>;
 }) {
   const [treeOpen, setTreeOpen] = useState(true);
   const [filter, setFilter] = useState("");
@@ -159,6 +163,9 @@ export function FileExplorerView({
   const [svgBg, setSvgBg] = useState<"checker" | "light" | "dark">("checker");
   const [reloadNonce, setReloadNonce] = useState(0);
   const [ctxMenu, setCtxMenu] = useState<FileContextMenuState | null>(null);
+  const [draftContent, setDraftContent] = useState("");
+  const [savedContent, setSavedContent] = useState("");
+  const [savingFile, setSavingFile] = useState(false);
   const autoOpenedRef = useRef<string | null>(null);
 
   const canRichPreview =
@@ -180,8 +187,11 @@ export function FileExplorerView({
     } else {
       setViewMode(preferredViewMode);
     }
+    const nextText = selectedFile.content ?? "";
+    setDraftContent(nextText);
+    setSavedContent(nextText);
     setReloadNonce((n) => n + 1);
-  }, [selectedFile?.path, selectedFile?.previewType, preferredViewMode]);
+  }, [selectedFile?.path, selectedFile?.previewType, selectedFile?.content, preferredViewMode]);
 
   const pierreTreeEntries = useMemo<PierreTreeEntry[]>(
     () =>
@@ -223,8 +233,22 @@ export function FileExplorerView({
     }
   }, [files, selectedFile, onOpenFile]);
 
-  const rawText = selectedFile?.content ?? "";
-  const lineCount = selectedFile?.totalLines ?? (rawText ? rawText.split("\n").length : 0);
+  const rawText = draftContent;
+  const isDirty = Boolean(
+    selectedFile && hasTextSource && onSaveFile && draftContent !== savedContent
+  );
+  const lineCount = rawText ? rawText.split("\n").length : selectedFile?.totalLines ?? 0;
+
+  const handleSaveCurrentFile = async () => {
+    if (!selectedFile || !onSaveFile || !isDirty || savingFile) return;
+    setSavingFile(true);
+    try {
+      await onSaveFile(selectedFile.path, draftContent);
+      setSavedContent(draftContent);
+    } finally {
+      setSavingFile(false);
+    }
+  };
   const selectedFileName = selectedFile?.path.split("/").pop() ?? "";
   const selectedMeta = selectedFile ? fileBadgeMeta(selectedFile.path) : null;
   const openExternalTarget = selectedFile?.absolutePath || selectedFile?.path || "";
@@ -243,6 +267,12 @@ export function FileExplorerView({
               >
                 {selectedFileName}
               </span>
+              {isDirty && (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+                  title="有未保存改动（⌘S 保存）"
+                />
+              )}
               {selectedMeta && (
                 <span className="hidden md:inline text-[10.5px] text-muted-foreground font-mono shrink-0">
                   {selectedMeta.lang}
@@ -258,6 +288,18 @@ export function FileExplorerView({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {isDirty && (
+            <button
+              type="button"
+              disabled={savingFile}
+              onClick={() => void handleSaveCurrentFile()}
+              className="inline-flex h-6 items-center gap-1 rounded-md bg-foreground px-2 text-[11px] font-medium text-background hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              title="保存修改到磁盘 (⌘S)"
+            >
+              <Save className="h-3 w-3" />
+              <span>{savingFile ? "保存中…" : "保存"}</span>
+            </button>
+          )}
           {/* 预览 / 源码一键切换（对 SVG / HTML / Markdown 文件展示） */}
           {selectedFile && canRichPreview && hasTextSource && (
             <div className="inline-flex items-center rounded-md border border-border bg-background-subtle p-0.5 text-[11px]">
@@ -449,6 +491,15 @@ export function FileExplorerView({
                 src={selectedFile.dataUrl}
                 alt={selectedFileName}
                 className="max-h-full max-w-full rounded-lg border border-border object-contain shadow-sm"
+              />
+            </div>
+          ) : onSaveFile ? (
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <CodeEditor
+                path={selectedFile.path}
+                value={draftContent}
+                onChange={setDraftContent}
+                onSave={() => void handleSaveCurrentFile()}
               />
             </div>
           ) : rawText ? (

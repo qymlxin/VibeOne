@@ -60,7 +60,7 @@ export function FileContextMenu({
       ref={ref}
       role="menu"
       style={{ left, top }}
-      className="fixed z-50 w-[204px] rounded-xl border border-border bg-surface p-1 text-xs text-foreground shadow-xl backdrop-blur"
+      className="fixed z-50 w-[196px] rounded-xl border border-border-strong bg-popover p-1 text-xs text-foreground shadow-[var(--popover-shadow)]"
     >
       <div className="truncate border-b border-border px-2 py-1 text-[10.5px] font-mono text-muted-foreground">
         {menu.filePath.split("/").pop() || menu.filePath}
