@@ -12,9 +12,13 @@ Use the five default triage labels. Before triaging issues, read `docs/agents/tr
 
 Use a single-context layout. Before exploring domain models or recording architecture decisions, read `docs/agents/domain.md`.
 
-## Documentation language
+## Git commits
 
-Write functional design documents in Simplified Chinese. Preserve code identifiers, protocol names, and links; explain domain terms in Chinese on first use. Keep agent configuration documents in English.
+Write every Git commit message in English following Conventional Commits (`<type>(<scope>): <summary>`) across `VibeOne` and companion repositories (`VibeOnePlugin`, `VibeOneDocs`). Use ASCII English only for commit subjects, bodies, and tag messages.
+
+## Documentation & internationalization
+
+Maintain repository READMEs, guides, architecture docs, and functional design docs in both English and Simplified Chinese (paired files or mirrored `en/` and `zh-CN/` trees). When creating or editing a document, update both language versions together so they stay in sync. Preserve code identifiers, protocol names, and links in both versions, and explain domain terms on first use. Keep agent configuration documents (`AGENTS.md`, skills, rules, hooks) in English. Keep new UI copy cleanly structured for internationalization.
 
 ## UI delivery
 
