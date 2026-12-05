@@ -14,8 +14,8 @@
   --surface-elevated: #f3f4f6;
   --collage-bg: #f1f3f6;
   --card-highlight: rgba(255, 255, 255, 0.85);
-  --fg: #111318;
-  --fg-muted: #666e7d;
+  --fg: #0d0f12;
+  --fg-muted: #5c6472;
   --border: rgba(15, 23, 42, 0.072);
   --border-strong: rgba(15, 23, 42, 0.14);
   --user-bubble: #eaf2ff;
@@ -54,8 +54,8 @@
   --surface-elevated: #222630;
   --collage-bg: #14171e;
   --card-highlight: rgba(255, 255, 255, 0.035);
-  --fg: #eef1f6;
-  --fg-muted: #8b93a5;
+  --fg: #eff2f7;
+  --fg-muted: #959db0;
   --border: rgba(255, 255, 255, 0.075);
   --border-strong: rgba(255, 255, 255, 0.145);
   --user-bubble: #1b2a44;
@@ -126,8 +126,14 @@
     background-color: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 13.5px;
     font-variant-numeric: tabular-nums;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: auto;
+  }
+
+  .dark body,
+  .dark #root {
     -webkit-font-smoothing: antialiased;
   }
 
@@ -395,16 +401,17 @@
   }
 }
 
-/* 助手回复 Markdown 紧凑精炼排版 */
+/* 助手回复 Markdown 清晰舒展排版（对齐 Codex 阅读观感） */
 .vibe-prose {
-  font-size: 13.5px;
-  line-height: 1.68;
+  font-size: 14px;
+  line-height: 1.74;
+  letter-spacing: 0.008em;
   color: var(--fg);
   word-break: break-word;
 }
 
 .vibe-prose p {
-  margin: 0.4rem 0;
+  margin: 0.6rem 0;
 }
 
 .vibe-prose p:first-child {
@@ -420,25 +427,26 @@
 .vibe-prose h3 {
   font-weight: 600;
   color: var(--fg);
-  margin: 0.85rem 0 0.35rem;
+  margin: 1rem 0 0.45rem;
+  letter-spacing: 0;
 }
 
 .vibe-prose h1 {
-  font-size: 1.05rem;
+  font-size: 1.16rem;
 }
 
 .vibe-prose h2 {
-  font-size: 0.98rem;
+  font-size: 1.06rem;
 }
 
 .vibe-prose h3 {
-  font-size: 0.92rem;
+  font-size: 0.96rem;
 }
 
 .vibe-prose ul,
 .vibe-prose ol {
-  margin: 0.35rem 0;
-  padding-left: 1.25rem;
+  margin: 0.5rem 0;
+  padding-left: 1.35rem;
 }
 
 .vibe-prose ul {
@@ -450,7 +458,7 @@
 }
 
 .vibe-prose li {
-  margin: 0.15rem 0;
+  margin: 0.28rem 0;
 }
 
 .vibe-prose blockquote {

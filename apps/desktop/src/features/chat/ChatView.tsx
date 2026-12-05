@@ -570,7 +570,7 @@ export function ChatView({
                                     {parsed.metaDetail}
                                   </div>
                                 )}
-                                <div className="max-w-[85%] rounded-[18px] bg-[var(--user-bubble)] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--user-bubble-fg)] whitespace-pre-wrap">
+                                <div className="max-w-[85%] rounded-[18px] bg-[var(--user-bubble)] px-4 py-2.5 text-[14px] leading-[1.68] tracking-[0.006em] text-[var(--user-bubble-fg)] whitespace-pre-wrap">
                                   {parsed.body}
                                 </div>
                               </>

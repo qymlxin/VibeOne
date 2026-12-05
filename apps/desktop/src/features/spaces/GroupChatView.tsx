@@ -531,7 +531,7 @@ export function GroupChatView({
     const fallbackText = msgContent || turn?.assistantMessage?.trim() || "";
 
     return (
-      <div className="space-y-2 text-[13px] leading-relaxed text-foreground">
+      <div className="space-y-2 text-[14px] leading-[1.72] text-foreground">
         {turn ? (
           <TurnTrajectory
             turn={turn}
@@ -747,7 +747,7 @@ export function GroupChatView({
                       {/* 1. 用户群发言：Codex 柔和雾蓝气泡 + @高亮 */}
                       {round.userMessage && (
                         <div className="flex justify-end">
-                          <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[var(--user-bubble)] px-4 py-2.5 text-[13.5px] text-[var(--user-bubble-fg)]">
+                          <div className="max-w-[82%] rounded-2xl rounded-tr-sm bg-[var(--user-bubble)] px-4 py-2.5 text-[14px] leading-[1.68] tracking-[0.006em] text-[var(--user-bubble-fg)]">
                             <UserGroupText
                               content={round.userMessage.content}
                               memberNames={memberNames}

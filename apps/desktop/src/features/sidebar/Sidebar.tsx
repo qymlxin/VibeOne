@@ -1,26 +1,30 @@
 import { useEffect, useMemo, useState, type DragEvent, type MouseEvent } from "react";
 import {
+  ArrowUpRight,
   Bell,
   ChevronDown,
   ChevronRight,
   Copy,
+  Crown,
   Eye,
   EyeOff,
   Folder,
   MessageSquare,
   MessageSquarePlus,
-  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
   Plus,
   Search,
-  Shield,
   Smartphone,
   Trash2,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  CodexHoverCard,
+  type CodexHoverCardContent,
+} from "@/components/ui/codex-hover-card";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { EngineMarkIcon } from "@/components/ui/modern-icons";
 import { SessionAvatar } from "@/components/ui/session-avatar";
 import { TeamCollageAvatar } from "@/components/ui/team-collage-avatar";
 import { parseRoutedUserMessage } from "@/lib/routed-message";
@@ -159,6 +164,7 @@ export function Sidebar({
   sessions,
   spaceAgents,
   groups,
+  profiles = [],
   sidebarSpace,
   activeView,
   remote,
@@ -193,6 +199,8 @@ export function Sidebar({
     x: number;
     y: number;
     item: FlatSidebarItem;
+    mode: "home" | "project";
+    projectId: string;
   } | null>(null);
 
   useEffect(() => {
@@ -229,6 +237,12 @@ export function Sidebar({
     [scopedProjectId, projects]
   );
 
+  const agentById = useMemo(() => {
+    const map = new Map<string, SpaceAgent>();
+    for (const a of spaceAgents) map.set(a.id, a);
+    return map;
+  }, [spaceAgents]);
+
   const agentBySessionId = useMemo(() => {
     const map = new Map<string, SpaceAgent>();
     for (const a of spaceAgents) {
@@ -236,6 +250,25 @@ export function Sidebar({
     }
     return map;
   }, [spaceAgents]);
+
+  // 所有群组的当前负责人（群组主管）ID 集合，用于保护不可删除与徽标展示
+  const groupOwnerAgentIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const g of groups) {
+      if (g.ownerAgentId) {
+        set.add(g.ownerAgentId);
+      } else if (g.memberAgentIds.length > 0) {
+        set.add(g.memberAgentIds[0]);
+      }
+    }
+    return set;
+  }, [groups]);
+
+  const canDeleteItem = (item: FlatSidebarItem): boolean => {
+    if (item.isLeader) return false;
+    if (item.agent && groupOwnerAgentIds.has(item.agent.id)) return false;
+    return true;
+  };
 
   const sessionById = useMemo(() => {
     const map = new Map<string, SessionSummary>();
@@ -349,28 +382,267 @@ export function Sidebar({
     }
   };
 
-  const openMenuAt = (x: number, y: number, item: FlatSidebarItem) => {
+  const openMenuAt = (
+    x: number,
+    y: number,
+    item: FlatSidebarItem,
+    mode: "home" | "project",
+    projectId: string
+  ) => {
     const clampedX = Math.max(8, Math.min(window.innerWidth - 196, x));
     const clampedY = Math.max(8, Math.min(window.innerHeight - 250, y));
-    setContextMenu({ x: clampedX, y: clampedY, item });
-  };
-
-  const handleMoreButtonClick = (
-    e: MouseEvent<HTMLButtonElement>,
-    item: FlatSidebarItem
-  ) => {
-    e.stopPropagation();
-    const rect = e.currentTarget.getBoundingClientRect();
-    openMenuAt(rect.right - 178, rect.bottom + 4, item);
+    setContextMenu({ x: clampedX, y: clampedY, item, mode, projectId });
   };
 
   const handleRowContextMenu = (
     e: MouseEvent<HTMLElement>,
-    item: FlatSidebarItem
+    item: FlatSidebarItem,
+    mode: "home" | "project",
+    projectId: string
   ) => {
     e.preventDefault();
     e.stopPropagation();
-    openMenuAt(e.clientX, e.clientY, item);
+    openMenuAt(e.clientX, e.clientY, item, mode, projectId);
+  };
+
+  const statusMetaForSession = (status?: string) => {
+    if (status === "running") {
+      return {
+        label: "执行中",
+        dot: "bg-blue-500 animate-pulse",
+        badgeCls: "bg-blue-500/12 text-blue-700 dark:text-blue-300",
+      };
+    }
+    if (status === "waiting_approval") {
+      return {
+        label: "待复核",
+        dot: "bg-amber-500 animate-pulse",
+        badgeCls: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+      };
+    }
+    if (status === "error") {
+      return {
+        label: "需处理",
+        dot: "bg-destructive",
+        badgeCls: "bg-destructive/15 text-destructive",
+      };
+    }
+    return {
+      label: "就绪",
+      dot: "bg-emerald-500",
+      badgeCls: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+    };
+  };
+
+  const resolveModelLabel = (agent?: SpaceAgent, sess?: SessionSummary) => {
+    if (sess?.model) return sess.model;
+    if (agent?.model) return agent.model;
+    const pid = sess?.profileId ?? agent?.profileId;
+    const prof = pid ? profiles.find((p) => p.id === pid) : undefined;
+    return prof?.modelName || prof?.name || "默认模型";
+  };
+
+  /** 构建全局首页侧边栏的丰富悬浮详情卡片 */
+  const buildHomeHoverCard = (
+    item: FlatSidebarItem,
+    project: Project
+  ): CodexHoverCardContent => {
+    if (item.kind === "group" && item.group) {
+      const g = item.group;
+      const gMembers = g.memberAgentIds
+        .map((id) => agentById.get(id))
+        .filter((a): a is SpaceAgent => Boolean(a && !a.isMaster));
+      const owner =
+        (g.ownerAgentId ? agentById.get(g.ownerAgentId) : null) ??
+        gMembers[0] ??
+        null;
+      const lastMsg = g.messages[g.messages.length - 1];
+      const cleanedLast = lastMsg
+        ? parseRoutedUserMessage(lastMsg.content)
+            .body.replace(/\[来自[^\]]*\]/g, "")
+            .replace(/\s+/g, " ")
+            .trim()
+        : "";
+
+      return {
+        headIcon: <Users className="h-3.5 w-3.5" />,
+        title: g.name,
+        badgeText: `${gMembers.length} 人`,
+        metaIcon: <Crown className="h-3.5 w-3.5 text-amber-500" />,
+        metaText: owner
+          ? `群主管 @${owner.name} · ${formatCompactAgo(g.updatedAt) || "刚刚"}`
+          : `${project.name} · ${g.messages.length} 条消息`,
+        bodyNode: (
+          <div className="space-y-2">
+            {gMembers.length > 0 ? (
+              <div className="space-y-1">
+                <div className="text-[10.5px] font-medium text-muted-foreground">
+                  群组成员
+                </div>
+                <div className="space-y-1">
+                  {gMembers.slice(0, 5).map((m) => {
+                    const st = statusMetaForSession(
+                      m.sessionId ? sessionById.get(m.sessionId)?.status : undefined
+                    );
+                    const isOwner = owner?.id === m.id;
+                    return (
+                      <div
+                        key={m.id}
+                        className="flex items-center justify-between gap-2 text-[11.5px]"
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <SessionAvatar
+                            label={m.name}
+                            color={m.avatarColor}
+                            shape={m.avatarShape}
+                            size="xs"
+                            variant="agent"
+                            animated={false}
+                            className="!h-4 !w-4"
+                          />
+                          <span className="truncate font-medium text-foreground">
+                            {m.name}
+                          </span>
+                          {isOwner && (
+                            <Crown className="h-2.5 w-2.5 shrink-0 text-amber-500" />
+                          )}
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                          <span className={cn("h-1.5 w-1.5 rounded-full", st.dot)} />
+                          <span>{st.label}</span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {gMembers.length > 5 && (
+                    <div className="text-[10.5px] text-muted-foreground">
+                      还有 {gMembers.length - 5} 位成员…
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="text-[11px] text-muted-foreground">
+                暂无成员，进入项目空间后可直接拖拽 Agent 加入
+              </div>
+            )}
+            {cleanedLast && (
+              <div className="rounded-lg bg-background-subtle px-2.5 py-1.5 text-[11px] leading-[1.45] text-muted-foreground">
+                <p className="line-clamp-2 overflow-hidden">
+                  <span className="font-medium text-foreground/85">
+                    {lastMsg.senderName}：
+                  </span>
+                  {cleanedLast}
+                </p>
+              </div>
+            )}
+          </div>
+        ),
+        actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+        actionLabel: "进入群聊",
+        onAction: () => openItem(item),
+      };
+    }
+
+    if (item.kind === "agent" && item.agent) {
+      const a = item.agent;
+      const sess = item.session;
+      const st = statusMetaForSession(sess?.status);
+      const model = resolveModelLabel(a, sess);
+      const joinedGroups = groups.filter((g) => g.memberAgentIds.includes(a.id));
+      const isGroupOwner = groupOwnerAgentIds.has(a.id);
+
+      return {
+        headIcon: (
+          <EngineMarkIcon
+            loopPlugin={sess?.loopPlugin}
+            className="h-3.5 w-3.5"
+          />
+        ),
+        title: a.isMaster ? "Leader" : a.name,
+        badgeText: st.label,
+        badgeClassName: cn(
+          "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+          st.badgeCls
+        ),
+        metaText: `${model} · ${sess?.turnCount ?? 0} 轮 · ${formatCompactAgo(item.updatedAt) || "刚刚"}`,
+        bodyNode: (
+          <div className="space-y-2">
+            <div className="text-[11.5px] leading-relaxed text-muted-foreground">
+              {a.isMaster
+                ? a.role || "项目唯一总控，统筹任务拆解与跨成员调度"
+                : a.role || "项目协作成员 Agent"}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              {a.isMaster && (
+                <span className="rounded-md bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                  项目总控 · 受保护
+                </span>
+              )}
+              {isGroupOwner && (
+                <span className="rounded-md bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                  群组主管 · 受保护
+                </span>
+              )}
+              {joinedGroups.map((g) => (
+                <span
+                  key={g.id}
+                  className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                >
+                  群 · {g.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        ),
+        actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+        actionLabel: `与 ${a.isMaster ? "Leader" : a.name} 对话`,
+        onAction: () => openItem(item),
+      };
+    }
+
+    // 单聊会话
+    const sess = item.session;
+    const st = statusMetaForSession(sess?.status);
+    const model = resolveModelLabel(undefined, sess);
+    const shortPath = (sess?.workspacePath || project.paths[0] || "").replace(
+      /^\/Users\/[^/]+/,
+      "~"
+    );
+
+    return {
+      headIcon: (
+        <EngineMarkIcon
+          loopPlugin={sess?.loopPlugin}
+          className="h-3.5 w-3.5"
+        />
+      ),
+      title: item.title,
+      badgeText: st.label,
+      badgeClassName: cn(
+        "shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+        st.badgeCls
+      ),
+      metaText: `${model} · ${sess?.turnCount ?? 0} 轮对话 · ${formatCompactAgo(item.updatedAt) || "刚刚"}`,
+      bodyNode: (
+        <div className="space-y-1 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <Folder className="h-3 w-3 shrink-0" />
+            <span className="truncate font-medium text-foreground/85">
+              {project.name}
+            </span>
+          </div>
+          {shortPath && (
+            <div className="truncate font-mono text-[10.5px] opacity-80">
+              {shortPath}
+            </div>
+          )}
+        </div>
+      ),
+      actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+      actionLabel: "继续对话",
+      onAction: () => openItem(item),
+    };
   };
 
   const toggleHidden = (key: string) => {
@@ -563,12 +835,14 @@ export function Sidebar({
                     setDragOverKey(null);
                   }}
                   onClick={() => openItem(item)}
-                  onContextMenu={(e) => handleRowContextMenu(e, item)}
+                  onContextMenu={(e) =>
+                    handleRowContextMenu(e, item, "project", scopedProject.id)
+                  }
                   className={cn(
                     "group relative flex w-full items-center gap-2.5 rounded-xl border px-2 py-2 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                     active
-                      ? "border-primary/35 bg-surface ring-1 ring-primary/15 shadow-2xs"
-                      : "border-transparent hover:border-border/70 hover:bg-accent/80",
+                      ? "border-transparent bg-foreground/[0.075] text-foreground dark:bg-foreground/[0.11]"
+                      : "border-transparent hover:bg-foreground/[0.045] dark:hover:bg-foreground/[0.06]",
                     isDropIntoGroup &&
                       "!border-primary bg-primary/10 ring-2 ring-primary/20",
                     isReorderTarget && "border-t-2 border-t-primary",
@@ -599,17 +873,9 @@ export function Sidebar({
                         {isUnread && !isBusy && (
                           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                         )}
-                        <span className="text-[10.5px] text-muted-foreground tabular-nums group-hover:hidden">
+                        <span className="text-[10.5px] text-muted-foreground tabular-nums">
                           {formatCompactAgo(item.updatedAt)}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(e) => handleMoreButtonClick(e, item)}
-                          aria-label={`更多操作 ${item.title}`}
-                          className="hidden h-5 w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-accent-hover hover:text-foreground group-hover:inline-flex cursor-pointer"
-                        >
-                          <MoreHorizontal className="h-3.5 w-3.5" />
-                        </button>
                       </div>
                     </div>
                     <div className="truncate text-[11px] text-muted-foreground">
@@ -796,46 +1062,46 @@ export function Sidebar({
                         </div>
                       ) : (
                         items.map((item) => (
-                          <div
+                          <CodexHoverCard
                             key={item.key}
-                            onClick={() => openItem(item)}
-                            onContextMenu={(e) => handleRowContextMenu(e, item)}
-                            className={cn(
-                              "group flex w-full items-center gap-2 rounded-lg py-1.5 pl-4 pr-1.5 text-left transition-colors cursor-pointer",
-                              isItemActive(item)
-                                ? "bg-surface text-foreground font-medium shadow-2xs"
-                                : "text-foreground/80 hover:bg-accent hover:text-foreground"
-                            )}
+                            placement="right"
+                            delayMs={320}
+                            content={buildHomeHoverCard(item, proj)}
                           >
-                            {renderAvatar(item, "xs")}
-                            <span className="min-w-0 flex-1 truncate text-[12px]">
-                              {item.title}
-                            </span>
-                            <span
+                            <div
+                              onClick={() => openItem(item)}
+                              onContextMenu={(e) =>
+                                handleRowContextMenu(e, item, "home", proj.id)
+                              }
                               className={cn(
-                                "shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium group-hover:hidden",
-                                item.kind === "group"
-                                  ? "bg-primary/10 text-primary"
-                                  : "bg-accent text-muted-foreground"
+                                "group flex w-full items-center gap-2 rounded-lg py-1.5 pl-4 pr-2 text-left transition-colors cursor-pointer",
+                                isItemActive(item)
+                                  ? "bg-foreground/[0.075] text-foreground font-medium dark:bg-foreground/[0.11]"
+                                  : "text-foreground/85 hover:bg-foreground/[0.045] hover:text-foreground dark:hover:bg-foreground/[0.07]"
                               )}
                             >
-                              {item.kind === "group"
-                                ? `群·${item.memberCount ?? 0}`
-                                : item.isLeader
-                                  ? "总控"
-                                  : item.kind === "agent"
-                                    ? "Agent"
-                                    : "单聊"}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={(e) => handleMoreButtonClick(e, item)}
-                              aria-label={`更多操作 ${item.title}`}
-                              className="hidden h-5 w-5 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent-hover hover:text-foreground group-hover:inline-flex cursor-pointer"
-                            >
-                              <MoreHorizontal className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
+                              {renderAvatar(item, "xs")}
+                              <span className="min-w-0 flex-1 truncate text-[12.5px]">
+                                {item.title}
+                              </span>
+                              <span
+                                className={cn(
+                                  "shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium",
+                                  item.kind === "group"
+                                    ? "bg-primary/10 text-primary"
+                                    : "bg-accent text-muted-foreground"
+                                )}
+                              >
+                                {item.kind === "group"
+                                  ? `群·${item.memberCount ?? 0}`
+                                  : item.isLeader
+                                    ? "总控"
+                                    : item.kind === "agent"
+                                      ? "Agent"
+                                      : "单聊"}
+                              </span>
+                            </div>
+                          </CodexHoverCard>
                         ))
                       ))}
                   </div>
@@ -846,7 +1112,7 @@ export function Sidebar({
         )}
       </aside>
 
-      {/* 固定精准锚点上下文菜单（右键 & … 按钮共用，绝不飘到左上角！） */}
+      {/* 固定精准锚点右键菜单（首页仅跳转项目编辑 + 删除；项目空间提供完整管理；Leader 与群组主管均不显示删除） */}
       {contextMenu && (
         <>
           <div
@@ -862,125 +1128,194 @@ export function Sidebar({
             style={{ left: contextMenu.x, top: contextMenu.y }}
             className="fixed z-[140] w-[178px] rounded-xl border border-border-strong bg-popover p-1 text-[12px] text-foreground shadow-[var(--popover-shadow)]"
           >
-            <button
-              type="button"
-              onClick={() => {
-                const target = contextMenu.item;
-                setContextMenu(null);
-                void togglePinned(target);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
-            >
-              {contextMenu.item.pinned ? (
-                <PinOff className="h-3.5 w-3.5 text-muted-foreground" />
-              ) : (
-                <Pin className="h-3.5 w-3.5 text-muted-foreground" />
-              )}
-              <span>{contextMenu.item.pinned ? "取消置顶" : "置顶"}</span>
-            </button>
+            {contextMenu.mode === "home" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const pid = contextMenu.projectId;
+                    setContextMenu(null);
+                    onSelectProject(pid);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>前往项目编辑</span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                const key = contextMenu.item.key;
-                setContextMenu(null);
-                toggleUnread(key);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
-            >
-              <Bell className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>
-                {unreadSet.has(contextMenu.item.key) ? "标为已读" : "标为未读"}
-              </span>
-            </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rawId =
+                      contextMenu.item.session?.id ??
+                      contextMenu.item.group?.id ??
+                      contextMenu.item.id;
+                    setContextMenu(null);
+                    void navigator.clipboard?.writeText(rawId);
+                    onNotify?.(`已复制 ID：${rawId}`);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>复制对话 ID</span>
+                </button>
 
-            <div className="my-1 h-px bg-border" />
-
-            {(contextMenu.item.session || contextMenu.item.agent?.sessionId) && (
-              <button
-                type="button"
-                onClick={() => {
-                  const sid =
-                    contextMenu.item.session?.id ??
-                    contextMenu.item.agent?.sessionId ??
-                    "";
-                  const title = contextMenu.item.title;
-                  setContextMenu(null);
-                  if (sid) setRenameTarget({ sessionId: sid, title });
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
-              >
-                <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-                <span>
-                  {contextMenu.item.kind === "agent" ? "重命名助手" : "重命名对话"}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                const rawId =
-                  contextMenu.item.session?.id ??
-                  contextMenu.item.group?.id ??
-                  contextMenu.item.id;
-                setContextMenu(null);
-                void navigator.clipboard?.writeText(rawId);
-                onNotify?.(`已复制 ID：${rawId}`);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
-            >
-              <Copy className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>复制对话 ID</span>
-            </button>
-
-            <div className="my-1 h-px bg-border" />
-
-            <button
-              type="button"
-              onClick={() => {
-                const key = contextMenu.item.key;
-                const willHide = !hiddenSet.has(key);
-                setContextMenu(null);
-                toggleHidden(key);
-                onNotify?.(
-                  willHide ? "已收进底部「已隐藏」栏" : "已恢复显示到侧边栏"
-                );
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
-            >
-              {hiddenSet.has(contextMenu.item.key) ? (
-                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-              ) : (
-                <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-              )}
-              <span>
-                {hiddenSet.has(contextMenu.item.key) ? "取消隐藏" : "从侧边栏隐藏"}
-              </span>
-            </button>
-
-            {contextMenu.item.isLeader ? (
-              <div className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-amber-600 dark:text-amber-400">
-                <Shield className="h-3.5 w-3.5 shrink-0" />
-                <span>项目唯一 Leader 不可删除</span>
-              </div>
+                {canDeleteItem(contextMenu.item) && (
+                  <>
+                    <div className="my-1 h-px bg-border" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = contextMenu.item;
+                        setContextMenu(null);
+                        if (
+                          target.kind === "group" &&
+                          target.group &&
+                          onDeleteGroup
+                        ) {
+                          void onDeleteGroup(target.group.id);
+                        } else if (target.session) {
+                          void onDeleteSession(target.session.id);
+                        }
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-destructive hover:bg-destructive/10 cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>
+                        {contextMenu.item.kind === "group" ? "解散群组" : "删除"}
+                      </span>
+                    </button>
+                  </>
+                )}
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  const target = contextMenu.item;
-                  setContextMenu(null);
-                  if (target.kind === "group" && target.group && onDeleteGroup) {
-                    void onDeleteGroup(target.group.id);
-                  } else if (target.session) {
-                    void onDeleteSession(target.session.id);
-                  }
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-destructive hover:bg-destructive/10 cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>删除</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = contextMenu.item;
+                    setContextMenu(null);
+                    void togglePinned(target);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                >
+                  {contextMenu.item.pinned ? (
+                    <PinOff className="h-3.5 w-3.5 text-muted-foreground" />
+                  ) : (
+                    <Pin className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                  <span>{contextMenu.item.pinned ? "取消置顶" : "置顶"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const key = contextMenu.item.key;
+                    setContextMenu(null);
+                    toggleUnread(key);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                >
+                  <Bell className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>
+                    {unreadSet.has(contextMenu.item.key) ? "标为已读" : "标为未读"}
+                  </span>
+                </button>
+
+                <div className="my-1 h-px bg-border" />
+
+                {(contextMenu.item.session || contextMenu.item.agent?.sessionId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const sid =
+                        contextMenu.item.session?.id ??
+                        contextMenu.item.agent?.sessionId ??
+                        "";
+                      const title = contextMenu.item.title;
+                      setContextMenu(null);
+                      if (sid) setRenameTarget({ sessionId: sid, title });
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span>
+                      {contextMenu.item.kind === "agent"
+                        ? "重命名助手"
+                        : "重命名对话"}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rawId =
+                      contextMenu.item.session?.id ??
+                      contextMenu.item.group?.id ??
+                      contextMenu.item.id;
+                    setContextMenu(null);
+                    void navigator.clipboard?.writeText(rawId);
+                    onNotify?.(`已复制 ID：${rawId}`);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                >
+                  <Copy className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>复制对话 ID</span>
+                </button>
+
+                <div className="my-1 h-px bg-border" />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const key = contextMenu.item.key;
+                    const willHide = !hiddenSet.has(key);
+                    setContextMenu(null);
+                    toggleHidden(key);
+                    onNotify?.(
+                      willHide ? "已收进底部「已隐藏」栏" : "已恢复显示到侧边栏"
+                    );
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-accent cursor-pointer"
+                >
+                  {hiddenSet.has(contextMenu.item.key) ? (
+                    <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                  ) : (
+                    <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                  )}
+                  <span>
+                    {hiddenSet.has(contextMenu.item.key)
+                      ? "取消隐藏"
+                      : "从侧边栏隐藏"}
+                  </span>
+                </button>
+
+                {canDeleteItem(contextMenu.item) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = contextMenu.item;
+                      setContextMenu(null);
+                      if (
+                        target.kind === "group" &&
+                        target.group &&
+                        onDeleteGroup
+                      ) {
+                        void onDeleteGroup(target.group.id);
+                      } else if (target.session) {
+                        void onDeleteSession(target.session.id);
+                      }
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-destructive hover:bg-destructive/10 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>
+                      {contextMenu.item.kind === "group" ? "解散群组" : "删除"}
+                    </span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </>
