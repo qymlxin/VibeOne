@@ -1,0 +1,24 @@
+[package]
+name = "vibeone-desktop-tauri"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["unstable"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+portable-pty = "0.8"
+url = "2"
+vibeone-protocol = { path = "../protocol" }
+vibeone-daemon = { path = "../daemon" }
+vibeone-plugins-builtin = { path = "../plugins-builtin" }
+reqwest.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
