@@ -10,6 +10,7 @@ import {
 } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
@@ -54,19 +55,36 @@ const DISCOVERY_FILE = path.join(DATA_DIR, "daemon.json");
 let mainWindow: BrowserWindow | null = null;
 let spawnedDaemon: ChildProcess | null = null;
 let cachedConnection: DaemonConnection | null = null;
+let connectingPromise: Promise<DaemonConnection> | null = null;
 
 const browserViews = new Map<string, WebContentsView>();
 
-async function probeHealth(url: string): Promise<boolean> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 1500);
-    const resp = await fetch(`${url}/v2/health`, { signal: controller.signal });
-    clearTimeout(timer);
-    return resp.ok;
-  } catch {
-    return false;
-  }
+function probeHealth(url: string): Promise<boolean> {
+  // 使用 Node 原生 http.get 直连 127.0.0.1，彻底绕过系统代理/HTTP_PROXY 干扰
+  return new Promise((resolve) => {
+    try {
+      const target = new URL("/v2/health", url);
+      const req = http.get(
+        {
+          hostname: target.hostname,
+          port: target.port,
+          path: target.pathname,
+          timeout: 1200,
+        },
+        (res) => {
+          res.resume();
+          resolve((res.statusCode ?? 0) >= 200 && (res.statusCode ?? 0) < 300);
+        }
+      );
+      req.on("timeout", () => {
+        req.destroy();
+        resolve(false);
+      });
+      req.on("error", () => resolve(false));
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
 function readDiscovery(): DaemonConnection | null {
@@ -92,6 +110,18 @@ function findDaemonBinary(): string | null {
 }
 
 async function ensureDaemonConnected(): Promise<DaemonConnection> {
+  // 单飞并发锁：防止 React 19 StrictMode 首次双挂载并发 spawn 两个 vibeone-daemon 抢写 daemon.json
+  if (connectingPromise) {
+    return connectingPromise;
+  }
+
+  connectingPromise = ensureDaemonConnectedInner().finally(() => {
+    connectingPromise = null;
+  });
+  return connectingPromise;
+}
+
+async function ensureDaemonConnectedInner(): Promise<DaemonConnection> {
   if (cachedConnection && (await probeHealth(cachedConnection.url))) {
     return cachedConnection;
   }
@@ -101,6 +131,15 @@ async function ensureDaemonConnected(): Promise<DaemonConnection> {
   if (existing?.url && (await probeHealth(existing.url))) {
     cachedConnection = existing;
     return existing;
+  }
+
+  // 清理失效的旧 discovery 文件，避免轮询误读死端口
+  try {
+    if (fs.existsSync(DISCOVERY_FILE)) {
+      fs.unlinkSync(DISCOVERY_FILE);
+    }
+  } catch {
+    // 忽略清理失败
   }
 
   const bin = findDaemonBinary();
@@ -141,22 +180,50 @@ async function ensureDaemonConnected(): Promise<DaemonConnection> {
     ])
   ).join(path.delimiter);
 
-  spawnedDaemon = spawn(bin, ["--workspace", REPO_ROOT], {
+  const stderrChunks: string[] = [];
+  let earlyExitCode: number | null = null;
+  let earlyExitSignal: NodeJS.Signals | null = null;
+
+  const child = spawn(bin, ["--workspace", REPO_ROOT], {
     cwd: REPO_ROOT,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
     env: { ...process.env, PATH: mergedPath },
+  });
+  spawnedDaemon = child;
+
+  child.stderr?.on("data", (buf: Buffer) => {
+    const text = buf.toString("utf8").trim();
+    if (text) {
+      stderrChunks.push(text);
+      if (stderrChunks.length > 8) stderrChunks.shift();
+    }
+  });
+  child.once("exit", (code, signal) => {
+    earlyExitCode = code;
+    earlyExitSignal = signal;
   });
 
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
     const conn = readDiscovery();
-    if (conn?.url && (await probeHealth(conn.url))) {
-      cachedConnection = conn;
-      return conn;
+    if (conn?.url && (!child.pid || conn.pid === child.pid)) {
+      if (await probeHealth(conn.url)) {
+        cachedConnection = conn;
+        return conn;
+      }
     }
-    await new Promise((r) => setTimeout(r, 200));
+    if (earlyExitCode !== null || earlyExitSignal !== null) {
+      const detail = stderrChunks.join(" | ");
+      throw new Error(
+        `Rust vibeone-daemon 提前退出 (code=${earlyExitCode}, signal=${earlyExitSignal})${detail ? `：${detail}` : ""}`
+      );
+    }
+    await new Promise((r) => setTimeout(r, 120));
   }
-  throw new Error("启动 Rust vibeone-daemon 超时，请检查本地端口或日志状态");
+  const tail = stderrChunks.join(" | ");
+  throw new Error(
+    `启动 Rust vibeone-daemon 超时，请检查本地端口或日志状态${tail ? `（${tail}）` : ""}`
+  );
 }
 
 function normalizeUrl(raw: string): string {

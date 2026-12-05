@@ -78,7 +78,7 @@ pub fn read_discovery_file(data_dir: &Path) -> Option<DaemonConnection> {
 pub fn write_discovery_file(data_dir: &Path, conn: &DaemonConnection) -> Result<(), String> {
     std::fs::create_dir_all(data_dir).map_err(|e| format!("创建数据目录失败: {e}"))?;
     let target = data_dir.join("daemon.json");
-    let tmp = data_dir.join("daemon.json.tmp");
+    let tmp = data_dir.join(format!("daemon.json.{}.tmp", conn.pid));
     let payload = serde_json::to_string_pretty(conn).map_err(|e| e.to_string())?;
     std::fs::write(&tmp, payload).map_err(|e| format!("写入 daemon.json.tmp 失败: {e}"))?;
     #[cfg(unix)]
