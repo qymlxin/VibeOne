@@ -67,6 +67,7 @@ pub fn default_builtin_profiles() -> Vec<AgentProfile> {
             acp_args: Vec::new(),
             system_prompt: String::new(),
             is_builtin: true,
+            available_models: Vec::new(),
         },
         AgentProfile {
             id: "builtin-claude-acp".into(),
@@ -80,6 +81,7 @@ pub fn default_builtin_profiles() -> Vec<AgentProfile> {
             acp_args: Vec::new(),
             system_prompt: String::new(),
             is_builtin: true,
+            available_models: Vec::new(),
         },
         AgentProfile {
             id: "builtin-codex-acp".into(),
@@ -93,6 +95,7 @@ pub fn default_builtin_profiles() -> Vec<AgentProfile> {
             acp_args: Vec::new(),
             system_prompt: String::new(),
             is_builtin: true,
+            available_models: Vec::new(),
         },
     ]
 }

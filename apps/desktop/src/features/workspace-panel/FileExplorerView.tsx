@@ -133,6 +133,7 @@ export function FileExplorerView({
   selectedFile,
   preferredViewMode = "preview",
   loading,
+  errorMessage,
   canSaveArtifact,
   onOpenFile,
   onOpenPath,
@@ -144,6 +145,7 @@ export function FileExplorerView({
   selectedFile: WorkspacePreviewFile | null;
   preferredViewMode?: "preview" | "source";
   loading: boolean;
+  errorMessage?: string | null;
   canSaveArtifact: boolean;
   onOpenFile: (entry: WorkspaceTreeEntry, mode?: "preview" | "source") => void;
   onOpenPath?: (filePath: string, mode?: "preview" | "source") => void;
@@ -194,9 +196,14 @@ export function FileExplorerView({
     [files]
   );
 
+  // 切换工作区时重置自动打开记录
+  useEffect(() => {
+    autoOpenedRef.current = null;
+  }, [workspaceName]);
+
   // 首次进入工作区自动打开首个核心文件
   useEffect(() => {
-    if (selectedFile || files.length === 0) return;
+    if (selectedFile || files.length === 0 || errorMessage) return;
     const preferred = [
       "README.md",
       "Cargo.toml",
@@ -396,7 +403,17 @@ export function FileExplorerView({
       {/* 左右双栏主体：左侧全能预览/源码主视区，右侧可折叠目录树 */}
       <div className="flex flex-1 min-h-0">
         <div className="flex flex-1 min-w-0 flex-col overflow-hidden bg-code-bg">
-          {!selectedFile ? (
+          {loading && !selectedFile ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-muted-foreground">
+              <RotateCw className="h-4 w-4 animate-spin opacity-60" />
+              <p>正在读取文件内容…</p>
+            </div>
+          ) : errorMessage && !selectedFile ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-xs text-destructive">
+              <FileCode2 className="h-6 w-6 opacity-60" />
+              <p className="max-w-md break-all">{errorMessage}</p>
+            </div>
+          ) : !selectedFile ? (
             <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-muted-foreground">
               <FileCode2 className="mb-2 h-6 w-6 opacity-40" />
               <p>点击对话链接或右侧目录树即可在应用内预览 SVG / HTML / Markdown / 图片与源码</p>

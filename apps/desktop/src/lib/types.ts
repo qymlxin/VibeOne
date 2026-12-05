@@ -219,6 +219,8 @@ export interface AgentProfile {
   acpArgs: string[];
   systemPrompt: string;
   isBuiltin: boolean;
+  /** 从本机 CLI（如 Codex / Claude Code）实时同步的真实可用模型列表 */
+  availableModels?: string[];
 }
 
 export interface ProbeResult {

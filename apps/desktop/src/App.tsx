@@ -346,7 +346,20 @@ export function App() {
     },
     onSelectGroup: (gid: string) => {
       setActiveView({ kind: "group", groupId: gid });
+      setSidebarSpace({ kind: "team", groupId: gid });
       if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onAddAgentToTeam: async (groupId: string, agentId: string) => {
+      const target = snapshot.spaceGroups.find((g) => g.id === groupId);
+      if (!target) return;
+      const next = Array.from(
+        new Set([
+          ...target.memberAgentIds.filter((id) => id !== target.masterAgentId),
+          agentId,
+        ])
+      );
+      await client.updateTeamMembers(groupId, next);
+      showToast(`已将 Agent 加入「${target.name}」`);
     },
     onPromoteSession: (s: {
       id: string;
@@ -733,6 +746,12 @@ export function App() {
                 client={client}
                 snapshot={snapshot}
                 session={activeSession}
+                activeWorkspacePath={
+                  activeGroup
+                    ? snapshot.projects.find((p) => p.id === activeGroup.projectId)
+                        ?.paths[0] ?? activeProject?.paths[0]
+                    : activeProject?.paths[0]
+                }
                 plugins={snapshot.plugins}
                 requestedTab={requestedTab}
                 onConsumeRequestedTab={() => setRequestedTab(null)}

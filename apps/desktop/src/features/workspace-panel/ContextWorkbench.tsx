@@ -81,6 +81,7 @@ export function ContextWorkbench({
   client,
   snapshot,
   session,
+  activeWorkspacePath,
   plugins,
   requestedTab,
   onConsumeRequestedTab,
@@ -95,6 +96,7 @@ export function ContextWorkbench({
   client: DaemonClient;
   snapshot: AppSnapshot;
   session: SessionDetail | null;
+  activeWorkspacePath?: string | null;
   plugins: PluginInfo[];
   requestedTab: {
     kind: string;
@@ -113,7 +115,11 @@ export function ContextWorkbench({
   onInsertDraft: (text: string) => void;
   onNotify: (msg: string) => void;
 }) {
-  const workspacePath = session?.workspacePath ?? snapshot.workspaces[0]?.path ?? null;
+  const workspacePath =
+    session?.workspacePath ??
+    activeWorkspacePath ??
+    snapshot.workspaces[0]?.path ??
+    null;
 
   const [tabs, setTabs] = useState<ContextTabItem[]>([
     { id: "tab-files", kind: "files", title: "文件" },
@@ -128,6 +134,8 @@ export function ContextWorkbench({
   const [git, setGit] = useState<WorkspaceGitSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<WorkspacePreviewFile | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [preferredViewMode, setPreferredViewMode] = useState<"preview" | "source">("preview");
   const [focusedChangePath, setFocusedChangePath] = useState<string | null>(null);
 
@@ -204,13 +212,7 @@ export function ContextWorkbench({
       if (requestedTab.kind === "files" && requestedTab.filePath && workspacePath) {
         const targetRel = requestedTab.filePath;
         const mode = requestedTab.viewMode ?? "preview";
-        setPreferredViewMode(mode);
-        void client
-          .workspaceFilePreview(workspacePath, targetRel)
-          .then((res) => setSelectedFile(res))
-          .catch((err) => {
-            onNotify(`无法预览文件：${err instanceof Error ? err.message : targetRel}`);
-          });
+        void openPathPreview(targetRel, mode);
       } else if (requestedTab.kind === "changes" && requestedTab.filePath) {
         setFocusedChangePath(requestedTab.filePath);
       }
@@ -237,6 +239,7 @@ export function ContextWorkbench({
 
   useEffect(() => {
     setSelectedFile(null);
+    setPreviewError(null);
     void refreshWorkspace();
   }, [refreshWorkspace]);
 
@@ -268,17 +271,47 @@ export function ContextWorkbench({
     });
   };
 
+  const inferPreviewType = (filePath: string): WorkspacePreviewFile["previewType"] => {
+    const ext = filePath.split(".").pop()?.toLowerCase() ?? "";
+    if (ext === "svg") return "svg";
+    if (ext === "html" || ext === "htm") return "html";
+    if (ext === "md" || ext === "markdown" || ext === "mdx") return "markdown";
+    return "code";
+  };
+
   const openPathPreview = async (
     targetPath: string,
     mode: "preview" | "source" = "preview"
   ) => {
     if (!workspacePath) return;
+    const cleanTarget = targetPath.replace(/^\/+/, "");
     setPreferredViewMode(mode);
+    setPreviewLoading(true);
+    setPreviewError(null);
     try {
-      const data = await client.workspaceFilePreview(workspacePath, targetPath);
+      const data = await client.workspaceFilePreview(workspacePath, cleanTarget);
       setSelectedFile(data);
-    } catch (err) {
-      onNotify(`无法预览文件：${err instanceof Error ? err.message : String(err)}`);
+    } catch (primaryErr) {
+      // 容错降级：若旧版 daemon 尚无 `/v2/workspace/preview`，自动降级到 `/v2/workspace/file`
+      try {
+        const fallback = await client.workspaceFileContent(workspacePath, cleanTarget);
+        setSelectedFile({
+          path: fallback.path || cleanTarget,
+          absolutePath: `${workspacePath.replace(/\/+$/, "")}/${cleanTarget}`,
+          previewType: inferPreviewType(cleanTarget),
+          mimeType: "text/plain; charset=utf-8",
+          size: fallback.content.length,
+          totalLines: fallback.totalLines,
+          content: fallback.content,
+        });
+      } catch {
+        const msg =
+          primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
+        setPreviewError(`无法加载 ${cleanTarget}：${msg}`);
+        onNotify(`无法预览文件：${msg}`);
+      }
+    } finally {
+      setPreviewLoading(false);
     }
   };
 
@@ -437,11 +470,15 @@ export function ContextWorkbench({
           files={files}
           selectedFile={selectedFile}
           preferredViewMode={preferredViewMode}
-          loading={loading}
+          loading={loading || previewLoading}
+          errorMessage={previewError}
           canSaveArtifact={Boolean(session)}
           onOpenFile={(entry, mode) => void openFilePreview(entry, mode)}
           onOpenPath={(fp, mode) => void openPathPreview(fp, mode)}
-          onCloseFile={() => setSelectedFile(null)}
+          onCloseFile={() => {
+            setSelectedFile(null);
+            setPreviewError(null);
+          }}
           onSaveArtifact={async (path, content) => {
             if (!session) return;
             await client.saveArtifact(session.id, { title: path, path, content });
