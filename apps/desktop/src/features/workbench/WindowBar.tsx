@@ -3,13 +3,13 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Folder,
   FolderOpen,
   FolderPlus,
   PanelLeft,
   PanelRight,
   Search,
 } from "lucide-react";
+import { BrandMark } from "@/components/ui/brand";
 import { isMacElectron } from "@/lib/native";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/lib/types";
@@ -143,10 +143,12 @@ export function WindowBar({
         <PanelLeft className="h-3.5 w-3.5" />
       </button>
 
-      {/* 面包屑路径：VibeOne › 当前标题 */}
+      {/* 面包屑路径：VibeOne Logo › 当前标题 */}
       <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
-        <Folder className="h-3.5 w-3.5 shrink-0 opacity-75" />
-        <span className="shrink-0 font-medium text-foreground/85">VibeOne</span>
+        <BrandMark className="h-3.5 w-3.5 shrink-0" />
+        <span className="shrink-0 font-semibold text-foreground/90">
+          Vibe<span className="text-primary">One</span>
+        </span>
         <ChevronRight className="h-3 w-3 shrink-0 opacity-60" />
         <span className="max-w-[200px] truncate text-foreground/90">
           {settingsOpen ? "设置" : title}

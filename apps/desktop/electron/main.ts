@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  nativeImage,
   Notification,
   shell,
   WebContentsView,
@@ -174,15 +175,22 @@ function sendToRenderer(channel: string, payload: unknown): void {
   }
 }
 
+function resolveAppIconPath(): string | undefined {
+  const candidate = path.join(__dirname, "../assets/icons/icon.png");
+  return fs.existsSync(candidate) ? candidate : undefined;
+}
+
 function createWindow(): void {
   const isMac = process.platform === "darwin";
+  const iconPath = resolveAppIconPath();
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
     minWidth: 960,
     minHeight: 640,
     title: "VibeOne",
-    backgroundColor: "#f3f4f6",
+    ...(iconPath ? { icon: iconPath } : {}),
+    backgroundColor: "#f6f7f9",
     ...(isMac
       ? {
           titleBarStyle: "hiddenInset",
@@ -384,6 +392,12 @@ ipcMain.handle("browser_action", async (_ev, args: BrowserActionArgs) => {
 });
 
 app.whenReady().then(() => {
+  if (process.platform === "darwin" && app.dock) {
+    const iconPath = resolveAppIconPath();
+    if (iconPath) {
+      app.dock.setIcon(nativeImage.createFromPath(iconPath));
+    }
+  }
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

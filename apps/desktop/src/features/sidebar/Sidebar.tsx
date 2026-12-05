@@ -24,6 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Brand } from "@/components/ui/brand";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -317,16 +318,9 @@ export function Sidebar({
           : "border-r border-border"
       )}
     >
-      {/* 顶部品牌 + 「+」新建菜单（紧凑高度） */}
+      {/* 顶部品牌 + 「+」新建菜单（紧凑高度，使用官方 VibeOne Logo） */}
       <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">
-            V
-          </span>
-          <strong className="truncate text-[14px] font-semibold tracking-tight text-foreground">
-            VibeOne
-          </strong>
-        </div>
+        <Brand markClassName="h-[18px] w-[18px]" />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
