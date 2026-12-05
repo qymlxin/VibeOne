@@ -430,9 +430,10 @@ export function ContextWorkbench({
         />
       )}
 
-      {/* 交互终端（保持挂载保留 Shell 会话） */}
+      {/* 交互终端（直连 Rust Daemon PTY WebSocket，保持挂载保留 Shell 会话） */}
       {hasTerminalTab && (
         <TerminalView
+          client={client}
           workspacePath={workspacePath}
           sessionId={session?.id ?? null}
           visible={panelVisible && activeTab?.kind === "terminal"}

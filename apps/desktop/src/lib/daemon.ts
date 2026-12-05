@@ -343,6 +343,11 @@ export class DaemonClient {
     return `${this.conn.url}/v2/sessions/${encodeURIComponent(sessionId)}/attachments/${encodeURIComponent(attachmentId)}?token=${encodeURIComponent(this.conn.token)}`;
   }
 
+  terminalWsUrl(cwd: string, cols = 80, rows = 24): string {
+    const wsBase = this.conn.url.replace(/^http/, "ws");
+    return `${wsBase}/v2/terminal/ws?cwd=${encodeURIComponent(cwd)}&cols=${cols}&rows=${rows}&token=${encodeURIComponent(this.conn.token)}`;
+  }
+
   inspectPlugin(path: string): Promise<PluginInspectResult> {
     return this.request<PluginInspectResult>("/v2/plugins/inspect", {
       method: "POST",

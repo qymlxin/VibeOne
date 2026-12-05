@@ -6,6 +6,8 @@ import {
   MessageSquarePlus,
   Moon,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Pin,
   PinOff,
@@ -37,6 +39,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { SessionAvatar } from "@/components/ui/session-avatar";
 import { ProjectSwitcher } from "./ProjectSwitcher";
+import { isMacElectron } from "@/lib/native";
 import { cn, formatTimeAgo } from "@/lib/utils";
 import type {
   Project,
@@ -60,6 +63,10 @@ interface SidebarProps {
   remote: RemoteStatus;
   pluginCount: number;
   effectiveTheme: "light" | "dark";
+  width?: number;
+  floating?: boolean;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
   onSelectProject: (projectId: string) => void;
   onOpenNewProject: () => void;
   onOpenHome: () => void;
@@ -86,6 +93,10 @@ export function Sidebar({
   remote,
   pluginCount,
   effectiveTheme,
+  width = 264,
+  floating = false,
+  collapsed = false,
+  onToggleCollapse,
   onSelectProject,
   onOpenNewProject,
   onOpenHome,
@@ -272,10 +283,46 @@ export function Sidebar({
     );
   };
 
+  const macInset = isMacElectron();
+
   return (
-    <aside className="flex h-full w-[268px] shrink-0 flex-col border-r border-border bg-background-subtle select-none">
+    <aside
+      style={{ width }}
+      className={cn(
+        "flex h-full shrink-0 flex-col border-r border-border bg-background-subtle select-none",
+        floating && "rounded-r-2xl shadow-2xl bg-background-subtle/95 backdrop-blur-md"
+      )}
+    >
+      {/* macOS 原生红绿灯拖拽条 + Trae SOLO 风格收起/固定控制 */}
+      <div
+        className={cn(
+          "app-drag-region flex shrink-0 items-center justify-between px-3",
+          macInset ? "h-10 pt-1 pl-20" : "h-9 border-b border-border/50"
+        )}
+      >
+        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground/90">
+          VibeOne
+        </span>
+        {onToggleCollapse && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="app-no-drag h-6 w-6 text-muted-foreground hover:text-foreground"
+            onClick={onToggleCollapse}
+            title={collapsed ? "固定左侧边栏 (⌘B)" : "收起左侧边栏 (⌘B)"}
+            aria-label={collapsed ? "固定左侧边栏" : "收起左侧边栏"}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-3.5 w-3.5" />
+            ) : (
+              <PanelLeftClose className="h-3.5 w-3.5" />
+            )}
+          </Button>
+        )}
+      </div>
+
       {/* 项目切换与多功能新建菜单 */}
-      <div className="p-3 space-y-2.5">
+      <div className="px-3 pb-3 pt-2 space-y-2.5">
         <ProjectSwitcher
           projects={projects}
           activeProject={activeProject}

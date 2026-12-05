@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PierreCodeView } from "@/components/ui/pierre-code";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { WorkspaceTreeEntry } from "@/lib/types";
 
@@ -372,23 +373,10 @@ export function FileExplorerView({
 
           <div className="flex-1 overflow-auto bg-[#fafbfd] dark:bg-[#0b101b]">
             {selectedFile.content ? (
-              <table className="w-full border-collapse font-mono text-[11.5px] leading-[1.6]">
-                <tbody>
-                  {codeLines.map((line, idx) => (
-                    <tr
-                      key={idx}
-                      className="hover:bg-accent/30 transition-colors"
-                    >
-                      <td className="w-10 select-none border-r border-border/60 bg-background-subtle/50 px-2 text-right text-[10.5px] tabular-nums text-muted-foreground/70 align-top">
-                        {idx + 1}
-                      </td>
-                      <td className="px-3 whitespace-pre text-foreground/95 align-top">
-                        {line || " "}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <PierreCodeView
+                path={selectedFile.path}
+                content={codeLines.join("\n")}
+              />
             ) : (
               <div className="p-6 text-center text-xs text-muted-foreground">（空文件）</div>
             )}

@@ -6172,6 +6172,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "futures-util",
+ "portable-pty",
  "qrcode",
  "reqwest 0.12.28",
  "serde",

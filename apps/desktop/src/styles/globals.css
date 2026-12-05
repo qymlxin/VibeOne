@@ -104,6 +104,15 @@
     cursor: col-resize !important;
   }
 
+  /* macOS Electron 原生一体化标题栏拖拽区 */
+  .app-drag-region {
+    -webkit-app-region: drag;
+  }
+
+  .app-no-drag {
+    -webkit-app-region: no-drag;
+  }
+
   button,
   [role="button"],
   input,

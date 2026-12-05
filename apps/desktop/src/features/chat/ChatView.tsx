@@ -141,9 +141,9 @@ export function ChatView({
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col bg-background">
-      {/* 会话顶栏 */}
-      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      {/* 会话顶栏（支持 macOS 原生窗口拖拽） */}
+      <header className="app-drag-region flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
+        <div className="app-no-drag flex min-w-0 items-center gap-2.5">
           <SessionAvatar
             label={session.title}
             color={session.avatarColor}
@@ -162,7 +162,7 @@ export function ChatView({
           </Badge>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="app-no-drag flex items-center gap-1.5 shrink-0">
           <Button
             size="sm"
             variant="outline"
