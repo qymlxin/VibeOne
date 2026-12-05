@@ -10,6 +10,8 @@ import {
   Plug,
   Plus,
   RefreshCw,
+  Search,
+  Sparkles,
   Terminal as TerminalIcon,
   Trash2,
   X,
@@ -22,6 +24,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  BrowserDuotoneIcon,
+  FilesDuotoneIcon,
+  GitDiffDuotoneIcon,
+  TerminalDuotoneIcon,
+} from "@/components/ui/modern-icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DaemonClient } from "@/lib/daemon";
 import { loadPluginPanels, type LoadedPluginPanel } from "@/lib/plugin-runtime";
@@ -30,6 +38,7 @@ import type {
   AppSnapshot,
   PluginInfo,
   SessionDetail,
+  WebAnnotationItem,
   WorkspaceGitDiffEntry,
   WorkspaceGitSummary,
   WorkspacePreviewFile,
@@ -43,6 +52,7 @@ import { TerminalView } from "./TerminalView";
 export interface ContextTabItem {
   id: string;
   kind:
+    | "launcher"
     | "files"
     | "changes"
     | "run-changes"
@@ -59,6 +69,8 @@ export interface ContextTabItem {
 
 function TabIcon({ kind }: { kind: ContextTabItem["kind"] }) {
   switch (kind) {
+    case "launcher":
+      return <Plus className="h-3.5 w-3.5 shrink-0 text-primary" />;
     case "files":
       return <Folder className="h-3.5 w-3.5 shrink-0" />;
     case "changes":
@@ -91,6 +103,7 @@ export function ContextWorkbench({
   onToggleExpand,
   onClosePanel,
   onInsertDraft,
+  onSendWebAnnotations,
   onNotify,
 }: {
   client: DaemonClient;
@@ -113,6 +126,7 @@ export function ContextWorkbench({
   onToggleExpand: () => void;
   onClosePanel: () => void;
   onInsertDraft: (text: string) => void;
+  onSendWebAnnotations?: (items: WebAnnotationItem[]) => void;
   onNotify: (msg: string) => void;
 }) {
   const workspacePath =
@@ -122,12 +136,14 @@ export function ContextWorkbench({
     null;
 
   const [tabs, setTabs] = useState<ContextTabItem[]>([
+    { id: "tab-launcher", kind: "launcher", title: "新标签页" },
     { id: "tab-files", kind: "files", title: "文件" },
-    { id: "tab-changes", kind: "changes", title: "变更" },
-    { id: "tab-terminal", kind: "terminal", title: "终端" },
-    { id: "tab-browser", kind: "browser", title: "网页" },
+    { id: "tab-changes", kind: "changes", title: "Git Diff" },
+    { id: "tab-browser", kind: "browser", title: "浏览器" },
   ]);
-  const [activeTabId, setActiveTabId] = useState("tab-files");
+  const [activeTabId, setActiveTabId] = useState("tab-launcher");
+  const [launcherQuery, setLauncherQuery] = useState("");
+  const [pendingBrowserUrl, setPendingBrowserUrl] = useState<string | null>(null);
 
   // 文件与 Git 状态
   const [files, setFiles] = useState<WorkspaceTreeEntry[]>([]);
@@ -329,29 +345,67 @@ export function ContextWorkbench({
   const workspaceName =
     workspacePath?.split("/").filter(Boolean).pop() ?? "工作区";
 
+  const flatFiles = files.filter((f) => {
+    if (f.isDir) return false;
+    const base = f.path.split("/").pop() ?? f.path;
+    return !base.startsWith(".");
+  });
+  const filteredLauncherFiles = launcherQuery.trim()
+    ? flatFiles
+        .filter((f) =>
+          f.path.toLowerCase().includes(launcherQuery.trim().toLowerCase())
+        )
+        .slice(0, 6)
+    : flatFiles.slice(0, 5);
+
+  const handleLauncherSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = launcherQuery.trim();
+    if (!raw) return;
+    if (
+      raw.includes("://") ||
+      raw.startsWith("localhost") ||
+      raw.startsWith("127.0.0.1") ||
+      /^[a-z0-9-]+\.[a-z]{2,}/i.test(raw)
+    ) {
+      setPendingBrowserUrl(raw);
+      openOrAddTab("browser", "浏览器");
+      setLauncherQuery("");
+      return;
+    }
+    const hit = flatFiles.find((f) =>
+      f.path.toLowerCase().includes(raw.toLowerCase())
+    );
+    if (hit) {
+      openOrAddTab("files", "文件");
+      void openPathPreview(hit.path, "preview");
+      setLauncherQuery("");
+    }
+  };
+
   return (
     <aside
       style={{ width: expanded ? Math.max(width, 640) : width }}
-      className="flex h-full shrink-0 flex-col overflow-hidden border-l border-border bg-surface"
+      className="right-drawer-container flex h-full shrink-0 flex-col overflow-hidden border-l border-border bg-surface"
     >
-      {/* 紧凑 38px 顶部多标签条（Editorial Cobalt 无缝一体化工作区风格） */}
-      <header className="flex h-[38px] shrink-0 items-center justify-between gap-1 border-b border-border bg-[var(--bar)] px-2">
+      {/* 紧凑 40px 顶部多标签条（Codex 风格胶囊标签 + 新增启动器按钮） */}
+      <header className="flex h-[40px] shrink-0 items-center justify-between gap-1 border-b border-border bg-[var(--bar)] px-2">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const active = tab.id === activeTab?.id;
             return (
               <div
                 key={tab.id}
-                className={`group inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors shrink-0 ${
+                className={`group inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-medium transition-colors shrink-0 ${
                   active
-                    ? "bg-surface text-foreground shadow-2xs"
+                    ? "bg-surface text-foreground shadow-2xs ring-1 ring-border/70"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setActiveTabId(tab.id)}
-                  className="inline-flex items-center gap-1 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <TabIcon kind={tab.kind} />
                   <span>{tab.title}</span>
@@ -366,7 +420,7 @@ export function ContextWorkbench({
                     type="button"
                     onClick={() => closeTab(tab.id)}
                     aria-label={`关闭 ${tab.title}`}
-                    className={`${active ? "opacity-50" : "hidden group-hover:inline-flex opacity-50"} hover:opacity-100 cursor-pointer`}
+                    className={`${active ? "opacity-55" : "hidden group-hover:inline-flex opacity-55"} hover:opacity-100 cursor-pointer`}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -380,28 +434,32 @@ export function ContextWorkbench({
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+                className="h-7 w-7 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
                 aria-label="新增工作区标签页"
               >
                 <Plus className="h-3.5 w-3.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="rounded-xl">
+              <DropdownMenuItem onClick={() => openOrAddTab("launcher", "新标签页")}>
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                新标签页启动器
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => openOrAddTab("files", "文件")}>
                 <Folder className="h-3.5 w-3.5" />
-                文件浏览器
+                文件预览
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openOrAddTab("changes", "变更")}>
+              <DropdownMenuItem onClick={() => openOrAddTab("changes", "Git Diff")}>
                 <GitBranch className="h-3.5 w-3.5" />
-                Git 变更与 Diff
+                Git Diff 审阅
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => openOrAddTab("terminal", "终端")}>
                 <TerminalIcon className="h-3.5 w-3.5" />
-                交互终端
+                集成终端
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openOrAddTab("browser", "网页")}>
+              <DropdownMenuItem onClick={() => openOrAddTab("browser", "浏览器")}>
                 <Globe className="h-3.5 w-3.5" />
-                原生网页预览
+                内置浏览器
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => openOrAddTab("artifacts", "产物")}>
                 <Bookmark className="h-3.5 w-3.5" />
@@ -463,6 +521,159 @@ export function ContextWorkbench({
         </div>
       </header>
 
+      {/* Codex 风格「+ 新标签页」现代启动器（定制 Duotone 矢量图标，彻底告别系统 Emoji） */}
+      {activeTab?.kind === "launcher" && (
+        <ScrollArea className="flex-1 bg-background/50">
+          <div className="mx-auto max-w-[520px] space-y-6 px-5 py-7">
+            <form onSubmit={handleLauncherSubmit} className="relative">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/75" />
+              <input
+                value={launcherQuery}
+                onChange={(e) => setLauncherQuery(e.target.value)}
+                placeholder="搜索工作区文件或输入网址（如 localhost:5174）"
+                className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-[13px] text-foreground shadow-xs placeholder:text-muted-foreground/70 transition-all focus:border-primary focus:ring-3 focus:ring-primary/15"
+              />
+            </form>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-0.5 text-[12px] font-medium text-muted-foreground">
+                <span>快速打开</span>
+                <span className="font-mono text-[11px] opacity-75">
+                  {workspaceName}
+                </span>
+              </div>
+
+              <div className="v4-launcher-grid">
+                <button
+                  type="button"
+                  onClick={() => openOrAddTab("files", "文件")}
+                  className="v4-bento-card group flex min-w-0 flex-col items-start gap-3 p-4 text-left cursor-pointer"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary transition-transform group-hover:scale-105">
+                    <FilesDuotoneIcon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 w-full space-y-0.5">
+                    <div className="truncate text-[13.5px] font-semibold text-foreground">
+                      文件预览
+                    </div>
+                    <div className="truncate text-[11.5px] text-muted-foreground">
+                      @pierre/trees · SVG / HTML / 源码
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openOrAddTab("changes", "Git Diff")}
+                  className="v4-bento-card group flex min-w-0 flex-col items-start gap-3 p-4 text-left cursor-pointer"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 transition-transform group-hover:scale-105">
+                    <GitDiffDuotoneIcon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 w-full space-y-0.5">
+                    <div className="truncate text-[13.5px] font-semibold text-foreground">
+                      Git Diff
+                    </div>
+                    <div className="truncate text-[11.5px] text-muted-foreground">
+                      {git
+                        ? `${git.changes.length} 个文件变更 · ${git.branch || "HEAD"}`
+                        : "审阅工作区代码差异"}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openOrAddTab("terminal", "终端")}
+                  className="v4-bento-card group flex min-w-0 flex-col items-start gap-3 p-4 text-left cursor-pointer"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/12 text-amber-600 dark:text-amber-400 transition-transform group-hover:scale-105">
+                    <TerminalDuotoneIcon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 w-full space-y-0.5">
+                    <div className="truncate text-[13.5px] font-semibold text-foreground">
+                      集成终端
+                    </div>
+                    <div className="truncate text-[11.5px] text-muted-foreground">
+                      本地 zsh · 实时 PTY 交互
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => openOrAddTab("browser", "浏览器")}
+                  className="v4-bento-card group flex min-w-0 flex-col items-start gap-3 p-4 text-left cursor-pointer"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/12 text-sky-600 dark:text-sky-400 transition-transform group-hover:scale-105">
+                    <BrowserDuotoneIcon className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0 w-full space-y-0.5">
+                    <div className="truncate text-[13.5px] font-semibold text-foreground">
+                      内置浏览器
+                    </div>
+                    <div className="truncate text-[11.5px] text-muted-foreground">
+                      网页预览与可视化圈选批注
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* 快捷工作区文件 */}
+            {filteredLauncherFiles.length > 0 && (
+              <div className="space-y-2">
+                <div className="px-0.5 text-[11.5px] font-medium text-muted-foreground">
+                  {launcherQuery.trim() ? "匹配文件" : "快速预览工作区文件"}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {filteredLauncherFiles.map((f) => (
+                    <button
+                      key={f.path}
+                      type="button"
+                      onClick={() => {
+                        openOrAddTab("files", "文件");
+                        void openPathPreview(f.path, "preview");
+                      }}
+                      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-[11.5px] font-mono text-foreground/85 transition-colors hover:border-primary/40 hover:text-primary cursor-pointer"
+                    >
+                      <Folder className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{f.path}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 常用本地服务直达 */}
+            <div className="space-y-2">
+              <div className="px-0.5 text-[11.5px] font-medium text-muted-foreground">
+                一键打开本地预览服务
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "http://127.0.0.1:5173",
+                  "http://127.0.0.1:5174",
+                  "http://127.0.0.1:3000",
+                ].map((url) => (
+                  <button
+                    key={url}
+                    type="button"
+                    onClick={() => {
+                      setPendingBrowserUrl(url);
+                      openOrAddTab("browser", "浏览器");
+                    }}
+                    className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-mono text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer"
+                  >
+                    {url}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </ScrollArea>
+      )}
+
       {/* 全能应用内文件预览器（SVG/HTML/Markdown/图片/Shiki 源码 + 右侧目录树） */}
       {activeTab?.kind === "files" && (
         <FileExplorerView
@@ -511,13 +722,16 @@ export function ContextWorkbench({
         />
       )}
 
-      {/* 原生网页预览（保持挂载并通过 visible 同步原生子 Webview 显隐） */}
+      {/* 原生网页预览 + 可视化圈选批注（保持挂载并通过 visible 同步原生子 Webview 显隐） */}
       {hasBrowserTab && (
         <BrowserView
           visible={panelVisible && activeTab?.kind === "browser"}
+          initialUrl={pendingBrowserUrl}
+          onConsumeInitialUrl={() => setPendingBrowserUrl(null)}
+          onSendAnnotations={onSendWebAnnotations}
           onChooseTool={(toolKind) => {
             const labels: Record<string, string> = {
-              changes: "变更",
+              changes: "Git Diff",
               files: "文件",
               terminal: "终端",
             };

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionAvatar } from "@/components/ui/session-avatar";
+import { TeamCollageAvatar } from "@/components/ui/team-collage-avatar";
 import { Textarea } from "@/components/ui/textarea";
 import type {
   AgentProfile,
@@ -44,9 +45,9 @@ export function GroupChatView({
   profiles = [],
   onSendMessage,
   onUpdateMembers,
+  onUpdateOwner,
   onOpenAgentSession,
   onCreateTeamAgent,
-  onEnterTeamSpaceSidebar,
   onDeleteGroup,
 }: {
   group: SpaceGroup;
@@ -55,6 +56,7 @@ export function GroupChatView({
   profiles?: AgentProfile[];
   onSendMessage: (groupId: string, content: string) => Promise<void>;
   onUpdateMembers?: (groupId: string, memberAgentIds: string[]) => Promise<void>;
+  onUpdateOwner?: (groupId: string, ownerAgentId: string) => Promise<void>;
   onOpenAgentSession: (sessionId: string) => void;
   onCreateTeamAgent?: (teamId: string, projectId: string) => void;
   onEnterTeamSpaceSidebar?: (teamId: string) => void;
@@ -65,22 +67,24 @@ export function GroupChatView({
   const [spaceDrawerOpen, setSpaceDrawerOpen] = useState(true);
   const [membersModal, setMembersModal] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [switchingOwnerId, setSwitchingOwnerId] = useState<string | null>(null);
 
-  const masterAgent =
-    agents.find(
-      (a) =>
-        a.id === group.masterAgentId ||
-        (a.isMaster && a.teamId === group.id)
-    ) ??
+  const projectLeader =
     agents.find((a) => a.projectId === group.projectId && a.isMaster && !a.teamId) ??
+    agents.find((a) => a.id === group.masterAgentId) ??
     null;
-  const members = [
-    ...(masterAgent ? [masterAgent] : []),
-    ...agents.filter(
-      (a) => !a.isMaster && group.memberAgentIds.includes(a.id)
-    ),
-  ];
-  const normalMembers = members.filter((m) => !m.isMaster);
+
+  // 群成员由单 Agent 组成（不含项目唯一 Leader）
+  const normalMembers = agents.filter(
+    (a) => !a.isMaster && group.memberAgentIds.includes(a.id)
+  );
+  const ownerAgent =
+    (group.ownerAgentId
+      ? normalMembers.find((m) => m.id === group.ownerAgentId)
+      : null) ??
+    normalMembers[0] ??
+    projectLeader;
+  const members = normalMembers;
   const otherProjectAgents = agents.filter(
     (a) =>
       a.projectId === group.projectId &&
@@ -139,87 +143,85 @@ export function GroupChatView({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-background">
-      <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-        <div className="flex items-center gap-2 min-w-0">
-          <Users className="h-4 w-4 text-primary shrink-0" />
-          <h1 className="text-[13px] font-semibold truncate">{group.name}</h1>
-          <Badge variant="secondary" className="text-[10px] shrink-0">
-            Agent Team
-          </Badge>
-          <div className="hidden md:flex items-center gap-1 min-w-0 overflow-hidden">
-            {members.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => m.sessionId && onOpenAgentSession(m.sessionId)}
-                title={
-                  m.isMaster
-                    ? `Master 总控指挥官（不可删除）· 点击查看专属调度会话`
-                    : `@${m.name}（${m.role}）· 点击查看专属会话`
-                }
-                className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10.5px] transition-colors cursor-pointer ${
-                  m.isMaster
-                    ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium"
-                    : "border-border bg-surface text-foreground/85 hover:bg-accent"
-                }`}
-              >
-                <SessionAvatar
-                  label={m.name}
-                  color={m.avatarColor}
-                  shape={m.avatarShape}
-                  size="xs"
-                  isMaster={m.isMaster}
-                  animated={false}
-                  className="!h-3.5 !w-3.5"
-                />
-                <span>@{m.name}</span>
-              </button>
-            ))}
+      <header className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <TeamCollageAvatar
+            members={normalMembers}
+            ownerAgentId={ownerAgent?.id ?? null}
+            size="sm"
+          />
+          <h1 className="text-[13.5px] font-semibold truncate">{group.name}</h1>
+          {ownerAgent && (
+            <Badge
+              variant="secondary"
+              className="gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10.5px] font-medium text-amber-700 dark:text-amber-300 shrink-0"
+              title="未 @ 指定成员时，群消息默认由群负责人承接处理"
+            >
+              <Crown className="h-2.5 w-2.5" />
+              负责人：@{ownerAgent.name}
+            </Badge>
+          )}
+          <div className="hidden xl:flex items-center gap-1 min-w-0 overflow-hidden">
+            {members.map((m) => {
+              const isOwner = m.id === ownerAgent?.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => m.sessionId && onOpenAgentSession(m.sessionId)}
+                  title={`@${m.name}（${m.role}）${isOwner ? " · 群负责人" : ""} · 点击打开单聊`}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] whitespace-nowrap transition-colors cursor-pointer ${
+                    isOwner
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium"
+                      : "border-border bg-surface text-foreground/85 hover:bg-accent"
+                  }`}
+                >
+                  <SessionAvatar
+                    label={m.name}
+                    color={m.avatarColor}
+                    shape={m.avatarShape}
+                    size="xs"
+                    isMaster={false}
+                    animated={false}
+                    className="!h-3.5 !w-3.5"
+                  />
+                  <span>@{m.name}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {masterAgent?.sessionId && (
+          {projectLeader?.sessionId && (
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 px-2 text-[11px] text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
-              onClick={() => onOpenAgentSession(masterAgent.sessionId!)}
-              title="打开不可删除的 Leader Agent 总控专属会话（仅随 Team 删除）"
+              className="h-7 rounded-lg px-2 text-[11px] text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+              onClick={() => onOpenAgentSession(projectLeader.sessionId!)}
+              title="打开本项目唯一受保护的 Leader Agent 会话"
             >
               <Crown className="h-3 w-3" />
-              Leader Agent
+              项目 Leader
             </Button>
           )}
           <Button
             size="sm"
             variant={spaceDrawerOpen ? "secondary" : "outline"}
-            className="h-7 px-2 text-[11px]"
+            className="h-7 rounded-lg px-2.5 text-[11px]"
             onClick={() => setSpaceDrawerOpen((v) => !v)}
-            title="展开或收起群专属 Agent 空间面板"
+            title="展开或收起群成员与负责人面板"
           >
             <Layers className="h-3 w-3" />
-            Agent 空间 ({members.length})
+            成员 ({normalMembers.length})
           </Button>
-          {onEnterTeamSpaceSidebar && (
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7"
-              onClick={() => onEnterTeamSpaceSidebar(group.id)}
-              title="在左侧栏切换到本群专属 Agent 空间导航"
-              aria-label="在左侧栏进入群空间"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary" />
-            </Button>
-          )}
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7"
+            className="h-7 w-7 rounded-lg"
             onClick={() => void onDeleteGroup(group.id)}
-            aria-label="解散 Agent Team"
-            title="解散该 Agent Team"
+            aria-label="解散 Agent 群组"
+            title="解散该 Agent 群组"
           >
             <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
           </Button>
@@ -232,22 +234,20 @@ export function GroupChatView({
         <div className="mx-auto max-w-[740px] px-4 py-4 space-y-4">
           {group.messages.length === 0 ? (
             <div className="py-10 text-center space-y-3">
-              <div className="flex items-center justify-center gap-2">
-                {members.slice(0, 5).map((m) => (
-                  <SessionAvatar
-                    key={m.id}
-                    label={m.name}
-                    color={m.avatarColor}
-                    shape={m.avatarShape}
-                    size="md"
-                    isMaster={m.isMaster}
-                    animated
-                  />
-                ))}
+              <div className="flex items-center justify-center">
+                <TeamCollageAvatar
+                  members={normalMembers}
+                  ownerAgentId={ownerAgent?.id ?? null}
+                  size="lg"
+                />
               </div>
-              <p className="text-sm font-semibold">Agent Team「{group.name}」已就绪</p>
+              <p className="text-sm font-semibold">Agent 群组「{group.name}」已就绪</p>
               <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
-                直接发送目标指令将默认交由 <strong className="text-foreground">Master 总控指挥官</strong> 拆解并调度团队成员；也可使用 <code className="font-mono">@角色名</code> 指定对应 Agent 执行。
+                在群内直接发言（未 <code className="font-mono">@成员</code> 时）将默认交由群负责人{" "}
+                <strong className="text-foreground">
+                  {ownerAgent ? `@${ownerAgent.name}` : "Leader"}
+                </strong>{" "}
+                承接推进；也可使用 <code className="font-mono">@角色名</code> 精准点名指定成员协作。
               </p>
               <div className="flex flex-wrap justify-center gap-1.5 pt-1">
                 {members.map((m) => (
@@ -344,7 +344,11 @@ export function GroupChatView({
                 void submit();
               }
             }}
-            placeholder="输入团队协作目标（默认由 Master 总控指挥官统筹，或输入 @成员名 精准调度）…"
+            placeholder={
+              ownerAgent
+                ? `输入群协作目标（未 @ 时默认由负责人 @${ownerAgent.name} 承接，或输入 @成员名 精准调度）…`
+                : "输入群协作目标，或输入 @成员名 精准调度…"
+            }
             className="min-h-[42px] border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] shadow-none focus-visible:shadow-none"
           />
           <div className="flex items-center justify-between gap-2 px-2 pb-2 pt-0.5">
@@ -378,19 +382,19 @@ export function GroupChatView({
       </div>
         </div>
 
-        {/* 群专属 Agent 空间侧面板（1:1 对齐原版 .project-space-sidebar 极简静谧美学） */}
+        {/* 群成员与负责人侧面板 */}
         {spaceDrawerOpen && (
-          <aside className="hidden lg:flex w-[240px] shrink-0 flex-col border-l border-border bg-[var(--sidebar)]">
+          <aside className="hidden lg:flex w-[248px] shrink-0 flex-col border-l border-border bg-[var(--sidebar)]">
             <div className="flex items-center justify-between px-3.5 py-3">
               <span className="truncate text-[12px] font-medium text-foreground">
-                群专属 Agent 空间
+                群成员与负责人
               </span>
               {onCreateTeamAgent && (
                 <button
                   type="button"
                   onClick={() => onCreateTeamAgent(group.id, group.projectId)}
-                  title="新建专属 Agent 并加入本群"
-                  aria-label="新建群专属 Agent"
+                  title="新建单 Agent 并加入本群"
+                  aria-label="新建群成员 Agent"
                   className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -399,62 +403,62 @@ export function GroupChatView({
             </div>
 
             <ScrollArea className="flex-1">
-              <div className="px-2.5 pb-3 space-y-2">
-                {/* 复刻原版 `.space-steward`：无边框大留白居中 Leader Agent 卡片（不可删除） */}
-                {masterAgent && (
-                  <div className="group/master relative rounded-[12px] px-2 py-4 text-center transition-colors hover:bg-accent">
+              <div className="px-2.5 pb-3 space-y-2.5">
+                {/* 置顶展示当前群负责人卡片 */}
+                {ownerAgent && (
+                  <div className="rounded-2xl border border-amber-500/30 bg-surface/90 p-3 text-center">
                     <button
                       type="button"
                       onClick={() =>
-                        masterAgent.sessionId &&
-                        onOpenAgentSession(masterAgent.sessionId)
+                        ownerAgent.sessionId &&
+                        onOpenAgentSession(ownerAgent.sessionId)
                       }
-                      title="团队默认 Leader Agent（无法单独删除，仅在解散 Team 时移除）"
+                      title="当前群负责人：未 @ 指定成员时，群消息默认由负责人承接"
                       className="grid w-full justify-items-center gap-1 cursor-pointer"
                     >
                       <SessionAvatar
-                        label={masterAgent.name}
-                        color={masterAgent.avatarColor}
-                        shape={masterAgent.avatarShape}
+                        label={ownerAgent.name}
+                        color={ownerAgent.avatarColor}
+                        shape={ownerAgent.avatarShape}
                         size="lg"
-                        isMaster
+                        isMaster={ownerAgent.isMaster}
                         animated
-                        className="!h-[49px] !w-[49px] mb-1"
+                        className="!h-[46px] !w-[46px] mb-0.5"
                       />
-                      <strong className="text-[14px] font-semibold text-foreground">
-                        Leader Agent
+                      <strong className="text-[13.5px] font-semibold text-foreground">
+                        {ownerAgent.name}
                       </strong>
-                      <small className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
-                        <Shield className="h-2.5 w-2.5 shrink-0" />
-                        <span>团队总控 · 不可删除</span>
+                      <small className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                        <Crown className="h-2.5 w-2.5 shrink-0" />
+                        <span>当前群负责人</span>
                       </small>
                       <small className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground/85">
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${statusMeta(masterAgent).dot}`}
+                          className={`h-1.5 w-1.5 rounded-full ${statusMeta(ownerAgent).dot}`}
                         />
-                        <span className="truncate max-w-[140px]">
-                          {modelLabelForAgent(masterAgent)} ·{" "}
-                          {statusMeta(masterAgent).text}
+                        <span className="truncate max-w-[160px]">
+                          {modelLabelForAgent(ownerAgent)} ·{" "}
+                          {statusMeta(ownerAgent).text}
                         </span>
                       </small>
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        setText((prev) => `${prev}@${masterAgent.name} `)
+                        setText((prev) => `${prev}@${ownerAgent.name} `)
                       }
-                      className="mt-2 inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] text-muted-foreground hover:bg-surface hover:text-foreground cursor-pointer"
+                      className="mt-2 inline-flex items-center gap-1 rounded-lg border border-border/70 px-2.5 py-0.5 text-[10.5px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
                     >
                       <AtSign className="h-2.5 w-2.5" />
-                      点名调度
+                      直接 @负责人
                     </button>
                   </div>
                 )}
 
-                {/* 本群专属成员 Agent 列表（完全对齐 `.space-member`） */}
+                {/* 群成员列表（支持一键切换群负责人） */}
                 <div className="space-y-0.5 pt-1">
                   <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
-                    <span>群专属成员</span>
+                    <span>群成员</span>
                     <div className="flex items-center gap-2">
                       <small className="text-[10px] tabular-nums">
                         {normalMembers.length}
@@ -463,7 +467,7 @@ export function GroupChatView({
                         <button
                           type="button"
                           onClick={openMembersModal}
-                          className="text-[10.5px] text-muted-foreground hover:text-foreground cursor-pointer"
+                          className="text-[10.5px] text-primary hover:underline cursor-pointer"
                         >
                           管理
                         </button>
@@ -473,34 +477,38 @@ export function GroupChatView({
 
                   {normalMembers.length === 0 ? (
                     <p className="px-2 py-2 text-[11px] leading-[1.7] text-muted-foreground">
-                      当前由默认 Leader Agent 统筹，可点击下方添加或一键引入同项目 Agent。
+                      暂无单 Agent 成员，可点击下方添加或引入同项目 Agent。
                     </p>
                   ) : (
                     normalMembers.map((m) => {
                       const st = statusMeta(m);
+                      const isOwner = m.id === ownerAgent?.id;
                       return (
                         <div
                           key={m.id}
-                          className="group/m relative flex items-center rounded-[9px] transition-colors hover:bg-accent"
+                          className="group/m relative flex items-center gap-1 rounded-xl px-1.5 py-1.5 transition-colors hover:bg-accent"
                         >
                           <button
                             type="button"
                             onClick={() =>
                               m.sessionId && onOpenAgentSession(m.sessionId)
                             }
-                            className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2 pr-8 text-left cursor-pointer"
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
                           >
                             <SessionAvatar
                               label={m.name}
                               color={m.avatarColor}
                               shape={m.avatarShape}
                               size="sm"
-                              animated
-                              className="!h-[30px] !w-[30px]"
+                              animated={false}
+                              className="!h-[28px] !w-[28px]"
                             />
                             <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
-                              <strong className="truncate text-[12px] font-medium text-foreground">
-                                {m.name}
+                              <strong className="flex items-center gap-1 truncate text-[12px] font-medium text-foreground">
+                                <span className="truncate">{m.name}</span>
+                                {isOwner && (
+                                  <Crown className="h-2.5 w-2.5 shrink-0 text-amber-500" />
+                                )}
                               </strong>
                               <small className="flex items-center gap-1 truncate text-[10px] text-muted-foreground">
                                 <span
@@ -512,6 +520,26 @@ export function GroupChatView({
                               </small>
                             </span>
                           </button>
+
+                          {!isOwner && onUpdateOwner && (
+                            <button
+                              type="button"
+                              disabled={switchingOwnerId === m.id}
+                              onClick={async () => {
+                                setSwitchingOwnerId(m.id);
+                                try {
+                                  await onUpdateOwner(group.id, m.id);
+                                } finally {
+                                  setSwitchingOwnerId(null);
+                                }
+                              }}
+                              title={`将 @${m.name} 设为群负责人`}
+                              className="shrink-0 rounded-full border border-border bg-surface px-1.5 py-0.5 text-[10px] text-muted-foreground opacity-0 transition-opacity group-hover/m:opacity-100 hover:border-amber-500/40 hover:text-amber-600 dark:hover:text-amber-300 cursor-pointer"
+                            >
+                              {switchingOwnerId === m.id ? "..." : "设负责"}
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() =>
@@ -519,7 +547,7 @@ export function GroupChatView({
                             }
                             title={`在群聊中 @${m.name}`}
                             aria-label={`点名 ${m.name}`}
-                            className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/m:opacity-100 hover:bg-surface hover:text-foreground cursor-pointer"
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover/m:opacity-100 hover:bg-surface hover:text-foreground cursor-pointer"
                           >
                             <AtSign className="h-3 w-3" />
                           </button>
@@ -623,29 +651,29 @@ export function GroupChatView({
             <DialogTitle>管理团队成员</DialogTitle>
           </DialogHeader>
           <div className="px-5 pb-4 space-y-3">
-            {masterAgent && (
-              <div className="flex items-center justify-between gap-2.5 rounded-[9px] border border-border bg-background/60 px-3 py-2.5">
+            {projectLeader && (
+              <div className="flex items-center justify-between gap-2.5 rounded-xl border border-border bg-background/60 px-3 py-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <SessionAvatar
-                    label={masterAgent.name}
-                    color={masterAgent.avatarColor}
-                    shape={masterAgent.avatarShape}
+                    label={projectLeader.name}
+                    color={projectLeader.avatarColor}
+                    shape={projectLeader.avatarShape}
                     size="sm"
                     isMaster
-                    animated
+                    animated={false}
                   />
                   <div className="min-w-0">
                     <div className="text-[12.5px] font-medium text-foreground">
-                      Master
+                      项目唯一 Leader Agent
                     </div>
                     <div className="truncate text-[10.5px] text-muted-foreground">
-                      群总控指挥官 · 固定成员
+                      跨群组项目总控 · 受保护不可删除
                     </div>
                   </div>
                 </div>
                 <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground shrink-0">
                   <Shield className="h-3 w-3" />
-                  不可移出
+                  项目级
                 </span>
               </div>
             )}

@@ -23,6 +23,7 @@ import type {
   SpaceGroup,
   Turn,
   Workspace,
+  WorkspaceCapabilities,
   WorkspaceGitSummary,
   WorkspacePreviewFile,
   WorkspaceTreeEntry,
@@ -127,6 +128,7 @@ export class DaemonClient {
     projectId: string;
     name: string;
     memberAgentIds: string[];
+    ownerAgentId?: string;
     profileId?: string;
     model?: string;
   }): Promise<SpaceGroup> {
@@ -148,6 +150,16 @@ export class DaemonClient {
       {
         method: "PUT",
         body: JSON.stringify({ memberAgentIds }),
+      }
+    );
+  }
+
+  updateTeamOwner(groupId: string, ownerAgentId: string): Promise<SpaceGroup> {
+    return this.request<SpaceGroup>(
+      `/v2/spaces/groups/${encodeURIComponent(groupId)}/owner`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ ownerAgentId }),
       }
     );
   }
@@ -500,6 +512,12 @@ export class DaemonClient {
   workspaceSkills(path: string): Promise<SkillInfo[]> {
     return this.request<SkillInfo[]>(
       `/v2/workspace/skills?path=${encodeURIComponent(path)}`
+    );
+  }
+
+  workspaceCapabilities(path: string): Promise<WorkspaceCapabilities> {
+    return this.request<WorkspaceCapabilities>(
+      `/v2/workspace/capabilities?path=${encodeURIComponent(path)}`
     );
   }
 

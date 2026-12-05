@@ -31,6 +31,7 @@ import type {
   RuntimeConfig,
   SessionDetail,
   SpaceAgent,
+  WebAnnotationItem,
   WorkspaceGitDiffEntry,
 } from "@/lib/types";
 
@@ -46,6 +47,9 @@ interface ChatViewProps {
   onPromoteToAgent?: () => void;
   externalDraftText?: string;
   onConsumeExternalDraft?: () => void;
+  webAnnotations?: WebAnnotationItem[];
+  onRemoveWebAnnotation?: (id: number) => void;
+  onClearWebAnnotations?: () => void;
   onSend: (text: string, attachments: AttachmentMeta[]) => Promise<void>;
   onCancel: () => Promise<void>;
   onResume: () => Promise<void>;
@@ -111,6 +115,9 @@ export function ChatView({
   onPromoteToAgent,
   externalDraftText,
   onConsumeExternalDraft,
+  webAnnotations = [],
+  onRemoveWebAnnotation,
+  onClearWebAnnotations,
   onSend,
   onCancel,
   onResume,
@@ -372,6 +379,9 @@ export function ChatView({
               spaceAgents={spaceAgents}
               externalDraftText={externalDraftText}
               onConsumeExternalDraft={onConsumeExternalDraft}
+              webAnnotations={webAnnotations}
+              onRemoveWebAnnotation={onRemoveWebAnnotation}
+              onClearWebAnnotations={onClearWebAnnotations}
               heroMode
               onSend={onSend}
               onCancel={onCancel}
@@ -569,11 +579,15 @@ export function ChatView({
             config={config}
             profiles={profiles}
             activeProfile={activeProfile}
+            sessionModel={session.model}
             queuedMessages={session.queuedMessages ?? []}
             queuePaused={session.queuePaused}
             spaceAgents={spaceAgents}
             externalDraftText={externalDraftText}
             onConsumeExternalDraft={onConsumeExternalDraft}
+            webAnnotations={webAnnotations}
+            onRemoveWebAnnotation={onRemoveWebAnnotation}
+            onClearWebAnnotations={onClearWebAnnotations}
             onSend={onSend}
             onCancel={onCancel}
             onQueueAction={onQueueAction}

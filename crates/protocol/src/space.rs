@@ -53,7 +53,7 @@ pub struct GroupMessage {
     pub turn_id: Option<String>,
 }
 
-/// 项目空间内的 Agent Team（默认配备不可删除的 Master 指挥官会话与成员 Agent）。
+/// 项目空间内的 Agent 群组（由单角色 Agent 自由组合，指定 1 位群负责人承接未 @ 消息）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpaceGroup {
@@ -61,10 +61,13 @@ pub struct SpaceGroup {
     pub project_id: String,
     pub name: String,
     pub member_agent_ids: Vec<String>,
-    /// 该 Agent Team 的默认 Master 指挥官 Agent ID（不可删除、不可移出）
+    /// 该群组的默认负责人 Agent ID（在群内发消息未显式 @ 成员时默认路由给负责人）
+    #[serde(default)]
+    pub owner_agent_id: Option<String>,
+    /// 兼容字段：关联的 Leader / Master Agent ID
     #[serde(default)]
     pub master_agent_id: Option<String>,
-    /// 该 Agent Team 的默认 Master 指挥官会话 ID（不可删除）
+    /// 兼容字段：关联的 Leader / Master 会话 ID
     #[serde(default)]
     pub master_session_id: Option<String>,
     #[serde(default)]
@@ -96,10 +99,13 @@ pub struct CreateSpaceGroupRequest {
     pub project_id: String,
     pub name: String,
     pub member_agent_ids: Vec<String>,
-    /// 为默认创建的 Master 指挥官指定引擎档案（可选）
+    /// 指定该群组的默认负责人 Agent ID（可选，未指定则默认取首位成员或项目唯一 Leader）
+    #[serde(default)]
+    pub owner_agent_id: Option<String>,
+    /// 兼容字段：引擎档案（可选）
     #[serde(default)]
     pub profile_id: Option<String>,
-    /// 为默认创建的 Master 指挥官指定默认模型（可选）
+    /// 兼容字段：默认模型（可选）
     #[serde(default)]
     pub model: Option<String>,
 }
@@ -132,9 +138,16 @@ pub struct PromoteSessionToAgentRequest {
     pub system_prompt: Option<String>,
 }
 
-/// 更新 Agent Team 的成员列表（后端强制保留 Master 指挥官且仅允许加入已注册 Agent）。
+/// 更新 Agent Team 的成员列表（仅允许加入已注册 Agent）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateTeamMembersRequest {
     pub member_agent_ids: Vec<String>,
+}
+
+/// 切换 Agent 群组的默认负责人（未 @ 成员时消息将默认路由给该负责人）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateTeamOwnerRequest {
+    pub owner_agent_id: String,
 }

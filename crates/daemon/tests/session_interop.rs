@@ -266,7 +266,7 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
     }
     assert_eq!(completed_count, 2, "队列中的消息应在第1轮完成后自动执行");
 
-    // 3. 测试 Agent Team 预设：自动配备默认不可删除 Master 指挥官（1 Master + 3 成员）
+    // 3. 测试 Agent 群组预设：由单 Agent 成员组成（3 名成员），默认指定群负责人 ownerAgentId，并关联项目唯一受保护 Leader
     let group: SpaceGroup = http
         .post(format!("{base}/v2/spaces/presets"))
         .bearer_auth(&token)
@@ -277,12 +277,13 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
         .json()
         .await
         .unwrap();
-    assert_eq!(group.member_agent_ids.len(), 4);
-    let master_agent_id = group.master_agent_id.clone().expect("Agent Team 必须默认配备 Master 指挥官");
-    let master_session_id = group.master_session_id.clone().expect("Master 必须绑定专属持久会话");
-    assert_eq!(group.member_agent_ids[0], master_agent_id);
+    assert_eq!(group.member_agent_ids.len(), 3);
+    let master_agent_id = group.master_agent_id.clone().expect("群组应关联项目唯一 Leader Agent");
+    let master_session_id = group.master_session_id.clone().expect("项目 Leader 必须绑定专属持久会话");
+    let initial_owner_id = group.owner_agent_id.clone().expect("Agent 群组必须默认指定群负责人");
+    assert_eq!(group.member_agent_ids[0], initial_owner_id);
 
-    // 尝试删除 Master Agent 与 Master 会话都必须被后端拦截拒绝
+    // 尝试删除项目唯一 Leader Agent 与 Leader 会话都必须被后端拦截拒绝
     let del_master_agent = http
         .delete(format!("{base}/v2/spaces/agents/{master_agent_id}"))
         .bearer_auth(&token)
@@ -299,7 +300,7 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
         .unwrap();
     assert_eq!(del_master_session.status(), reqwest::StatusCode::BAD_REQUEST);
 
-    // 将单聊会话转为带预设的 Agent，并加入 Agent Team
+    // 将单聊会话转为带预设的 Agent，加入 Agent 群组并切换群负责人
     let promoted: serde_json::Value = http
         .post(format!("{base}/v2/sessions/{}/promote-agent", created.id))
         .bearer_auth(&token)
@@ -322,16 +323,41 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
     let updated_team: SpaceGroup = http
         .put(format!("{base}/v2/spaces/groups/{}/members", group.id))
         .bearer_auth(&token)
-        .json(&json!({ "memberAgentIds": [promoted_id.clone()] }))
+        .json(&json!({ "memberAgentIds": [initial_owner_id.clone(), promoted_id.clone()] }))
         .send()
         .await
         .unwrap()
         .json()
         .await
         .unwrap();
-    // 更新成员后依然强制保留 Master，并成功加入转换后的 Agent
-    assert!(updated_team.member_agent_ids.contains(&master_agent_id));
     assert!(updated_team.member_agent_ids.contains(&promoted_id));
+    assert_eq!(updated_team.owner_agent_id.as_deref(), Some(initial_owner_id.as_str()));
+
+    let switched_owner: SpaceGroup = http
+        .put(format!("{base}/v2/spaces/groups/{}/owner", group.id))
+        .bearer_auth(&token)
+        .json(&json!({ "ownerAgentId": promoted_id.clone() }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(switched_owner.owner_agent_id.as_deref(), Some(promoted_id.as_str()));
+
+    // 验证实时多引擎能力扫描接口 (/v2/workspace/capabilities) 正常返回 skills 与 mcpServers
+    let caps: serde_json::Value = http
+        .get(format!("{base}/v2/workspace/capabilities"))
+        .query(&[("path", workspace_dir.path().to_string_lossy().as_ref())])
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(caps["skills"].is_array());
+    assert!(caps["mcpServers"].is_array());
 
     // 验证：1) 项目默认已存在受保护的项目级 Master（teamId 为 null 且不可删除）；2) 新建群专属 Agent 可通过 joinTeamId 自动入群并保留默认模型
     let snap_after: serde_json::Value = http

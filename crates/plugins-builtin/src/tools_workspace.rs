@@ -12,8 +12,9 @@ use std::{
 };
 use tokio::process::Command;
 use vibeone_protocol::{
-    ApprovalDecision, InputFieldSpec, PluginCapability, PluginKind, PluginManifest, RiskLevel,
-    SkillInfo, WorkspaceGitDiffEntry, WorkspaceGitSummary, WorkspaceTreeEntry,
+    ApprovalDecision, InputFieldSpec, McpServerInfo, PluginCapability, PluginKind, PluginManifest,
+    RiskLevel, SkillInfo, WorkspaceCapabilities, WorkspaceGitDiffEntry, WorkspaceGitSummary,
+    WorkspaceTreeEntry,
 };
 
 pub struct WorkspaceToolsPlugin;
@@ -98,13 +99,169 @@ pub fn discover_skills(workspace: &Path) -> Vec<SkillInfo> {
     scan_skills_dir(&ws_skills, "workspace", &mut out);
 
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-        let global_skills = PathBuf::from(home).join(".agents").join("skills");
-        if global_skills != ws_skills {
-            scan_skills_dir(&global_skills, "global", &mut out);
+        let home_dir = PathBuf::from(home);
+        for (dir, source) in [
+            (home_dir.join(".codex").join("skills"), "codex"),
+            (home_dir.join(".claude").join("skills"), "claude"),
+            (home_dir.join(".agents").join("skills"), "global"),
+        ] {
+            if dir != ws_skills {
+                scan_skills_dir(&dir, source, &mut out);
+            }
         }
     }
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|s| seen.insert(s.name.to_lowercase()));
     out.sort_by(|a, b| a.name.cmp(&b.name));
     out
+}
+
+/// 实时探测本机 Codex (`~/.codex/config.toml`) 与 Claude Code (`~/.claude/settings.json`) 中已配置的 MCP 服务器。
+pub fn discover_mcp_servers() -> Vec<McpServerInfo> {
+    let mut out = Vec::new();
+    let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) else {
+        return out;
+    };
+    let home_dir = PathBuf::from(home);
+
+    // 1. 解析 ~/.codex/config.toml 中的 [mcp_servers.<name>]
+    if let Ok(raw) = std::fs::read_to_string(home_dir.join(".codex").join("config.toml")) {
+        let mut current_name: Option<String> = None;
+        let mut current_cmd = String::new();
+        let mut current_url = String::new();
+        let mut current_enabled = true;
+
+        let flush = |out: &mut Vec<McpServerInfo>,
+                     name: &mut Option<String>,
+                     cmd: &mut String,
+                     url: &mut String,
+                     enabled: &mut bool| {
+            if let Some(n) = name.take() {
+                let transport = if !url.is_empty() { "http" } else { "stdio" };
+                let summary = if !url.is_empty() {
+                    url.clone()
+                } else if !cmd.is_empty() {
+                    format!("命令：{cmd}")
+                } else {
+                    "Codex 已配置 MCP 服务".into()
+                };
+                out.push(McpServerInfo {
+                    id: format!("codex:{n}"),
+                    name: n,
+                    source: "codex".into(),
+                    transport: transport.into(),
+                    summary,
+                    enabled: *enabled,
+                });
+            }
+            cmd.clear();
+            url.clear();
+            *enabled = true;
+        };
+
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('[') && trimmed.ends_with(']') {
+                flush(
+                    &mut out,
+                    &mut current_name,
+                    &mut current_cmd,
+                    &mut current_url,
+                    &mut current_enabled,
+                );
+                let header = &trimmed[1..trimmed.len() - 1];
+                if let Some(rest) = header.strip_prefix("mcp_servers.")
+                    && !rest.contains('.')
+                {
+                    current_name = Some(rest.trim_matches('"').trim_matches('\'').to_string());
+                }
+                continue;
+            }
+            if current_name.is_some()
+                && let Some((k, v)) = trimmed.split_once('=')
+            {
+                let key = k.trim();
+                let val = v
+                    .split('#')
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .trim_matches('"')
+                    .trim_matches('\'');
+                match key {
+                    "command" => current_cmd = val.to_string(),
+                    "url" => current_url = val.to_string(),
+                    "enabled" => current_enabled = val != "false",
+                    _ => {}
+                }
+            }
+        }
+        flush(
+            &mut out,
+            &mut current_name,
+            &mut current_cmd,
+            &mut current_url,
+            &mut current_enabled,
+        );
+    }
+
+    // 2. 解析 ~/.claude/settings.json 中的 mcpServers / enabledPlugins
+    if let Ok(raw) = std::fs::read_to_string(home_dir.join(".claude").join("settings.json"))
+        && let Ok(parsed) = serde_json::from_str::<Value>(&raw)
+    {
+        if let Some(obj) = parsed["mcpServers"].as_object() {
+            for (name, cfg) in obj {
+                let cmd = cfg["command"]
+                    .as_str()
+                    .or_else(|| cfg["url"].as_str())
+                    .unwrap_or("Claude MCP 服务");
+                out.push(McpServerInfo {
+                    id: format!("claude:{name}"),
+                    name: name.clone(),
+                    source: "claude".into(),
+                    transport: if cfg["url"].is_string() { "http" } else { "stdio" }.into(),
+                    summary: cmd.to_string(),
+                    enabled: true,
+                });
+            }
+        }
+        if let Some(plugins) = parsed["enabledPlugins"].as_object() {
+            for (plugin_key, active) in plugins {
+                if active.as_bool() == Some(true) {
+                    let short_name = plugin_key.split('@').next().unwrap_or(plugin_key);
+                    if !out.iter().any(|m| m.name.eq_ignore_ascii_case(short_name)) {
+                        out.push(McpServerInfo {
+                            id: format!("claude-plugin:{short_name}"),
+                            name: short_name.to_string(),
+                            source: "claude".into(),
+                            transport: "plugin".into(),
+                            summary: format!("Claude 已启用插件 ({plugin_key})"),
+                            enabled: true,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
+}
+
+/// 聚合当前工作区与本机引擎的全部可用能力（Skills + MCP + 工具）。
+pub fn discover_workspace_capabilities(workspace: &Path) -> WorkspaceCapabilities {
+    WorkspaceCapabilities {
+        skills: discover_skills(workspace),
+        mcp_servers: discover_mcp_servers(),
+        engine_tools: vec![
+            "workspace.list_files".into(),
+            "workspace.read_file".into(),
+            "workspace.write_file".into(),
+            "workspace.search_text".into(),
+            "workspace.run_command".into(),
+            "browser.annotate_element".into(),
+        ],
+    }
 }
 
 fn scan_skills_dir(dir: &Path, source: &str, out: &mut Vec<SkillInfo>) {
@@ -143,8 +300,17 @@ fn parse_skill_frontmatter(content: &str, fallback_name: &str) -> (String, Strin
     if let Some(rest) = content.strip_prefix("---")
         && let Some((fm, _)) = rest.split_once("---")
     {
+        let mut reading_multiline_desc = false;
         for line in fm.lines() {
             let trimmed = line.trim();
+            if reading_multiline_desc {
+                if !trimmed.is_empty() && (line.starts_with(' ') || line.starts_with('\t')) {
+                    desc = trimmed.trim_matches('"').trim_matches('\'').chars().take(120).collect();
+                    reading_multiline_desc = false;
+                    continue;
+                }
+                reading_multiline_desc = false;
+            }
             if let Some(v) = trimmed.strip_prefix("name:") {
                 let cleaned = v.trim().trim_matches('"').trim_matches('\'');
                 if !cleaned.is_empty() {
@@ -152,7 +318,9 @@ fn parse_skill_frontmatter(content: &str, fallback_name: &str) -> (String, Strin
                 }
             } else if let Some(v) = trimmed.strip_prefix("description:") {
                 let cleaned = v.trim().trim_matches('"').trim_matches('\'');
-                if !cleaned.is_empty() {
+                if matches!(cleaned, ">" | ">-" | "|" | "|-") {
+                    reading_multiline_desc = true;
+                } else if !cleaned.is_empty() {
                     desc = cleaned.chars().take(120).collect();
                 }
             }
