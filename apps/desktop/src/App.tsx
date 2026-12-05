@@ -490,38 +490,44 @@ export function App() {
             />
           ) : activeView.kind === "home" ? (
             <SpaceOverview
-              project={activeProject}
+              projects={snapshot.projects}
+              scopedProject={
+                sidebarSpace?.kind === "project"
+                  ? snapshot.projects.find((p) => p.id === sidebarSpace.projectId) ??
+                    null
+                  : null
+              }
+              sessions={snapshot.sessions}
               agents={snapshot.spaceAgents}
               groups={snapshot.spaceGroups}
               profiles={snapshot.profiles}
-              onSaveAgent={async (body) => {
-                await client.saveSpaceAgent(body);
+              onEnterProject={(proj) => {
+                setActiveProjectId(proj.id);
+                setSidebarSpace({ kind: "project", projectId: proj.id });
+                setActiveView({ kind: "home" });
               }}
-              onDeleteAgent={async (id) => {
-                await client.deleteSpaceAgent(id);
+              onOpenSession={(sid) => void openSession(sid)}
+              onOpenGroup={(gid) => {
+                setActiveView({ kind: "group", groupId: gid });
+                setSidebarSpace({ kind: "team", groupId: gid });
               }}
-              onCreateGroup={async (body) => {
-                const g = await client.createSpaceGroup(body);
-                setActiveView({ kind: "group", groupId: g.id });
+              onOpenCode={() => {
+                setRightPanelOpen(true);
+                setRequestedTab({ kind: "files", key: `files-${Date.now()}` });
               }}
               onApplyPreset={async (pid, presetId) => {
                 const g = await client.applySpacePreset(pid, presetId);
                 setActiveView({ kind: "group", groupId: g.id });
+                setSidebarSpace({ kind: "team", groupId: g.id });
               }}
-              onOpenSession={(sid) => void openSession(sid)}
-              onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-              onEnterTeamSpace={(gid) => {
-                setActiveView({ kind: "group", groupId: gid });
-                setSidebarSpace({ kind: "team", groupId: gid });
-              }}
-              onEnterProjectSpace={(pid) =>
-                setSidebarSpace({ kind: "project", projectId: pid })
-              }
               onNewSession={(kind) =>
                 setCreateDialog({
                   open: true,
                   kind: kind ?? "direct",
-                  projectId: activeProject?.id ?? null,
+                  projectId:
+                    (sidebarSpace?.kind === "project"
+                      ? sidebarSpace.projectId
+                      : activeProject?.id) ?? null,
                 })
               }
               onNewProject={() => setNewProjectOpen(true)}
@@ -668,38 +674,44 @@ export function App() {
             })()
           ) : (
             <SpaceOverview
-              project={activeProject}
+              projects={snapshot.projects}
+              scopedProject={
+                sidebarSpace?.kind === "project"
+                  ? snapshot.projects.find((p) => p.id === sidebarSpace.projectId) ??
+                    null
+                  : null
+              }
+              sessions={snapshot.sessions}
               agents={snapshot.spaceAgents}
               groups={snapshot.spaceGroups}
               profiles={snapshot.profiles}
-              onSaveAgent={async (body) => {
-                await client.saveSpaceAgent(body);
+              onEnterProject={(proj) => {
+                setActiveProjectId(proj.id);
+                setSidebarSpace({ kind: "project", projectId: proj.id });
+                setActiveView({ kind: "home" });
               }}
-              onDeleteAgent={async (id) => {
-                await client.deleteSpaceAgent(id);
+              onOpenSession={(sid) => void openSession(sid)}
+              onOpenGroup={(gid) => {
+                setActiveView({ kind: "group", groupId: gid });
+                setSidebarSpace({ kind: "team", groupId: gid });
               }}
-              onCreateGroup={async (body) => {
-                const g = await client.createSpaceGroup(body);
-                setActiveView({ kind: "group", groupId: g.id });
+              onOpenCode={() => {
+                setRightPanelOpen(true);
+                setRequestedTab({ kind: "files", key: `files-${Date.now()}` });
               }}
               onApplyPreset={async (pid, presetId) => {
                 const g = await client.applySpacePreset(pid, presetId);
                 setActiveView({ kind: "group", groupId: g.id });
+                setSidebarSpace({ kind: "team", groupId: g.id });
               }}
-              onOpenSession={(sid) => void openSession(sid)}
-              onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-              onEnterTeamSpace={(gid) => {
-                setActiveView({ kind: "group", groupId: gid });
-                setSidebarSpace({ kind: "team", groupId: gid });
-              }}
-              onEnterProjectSpace={(pid) =>
-                setSidebarSpace({ kind: "project", projectId: pid })
-              }
               onNewSession={(kind) =>
                 setCreateDialog({
                   open: true,
                   kind: kind ?? "direct",
-                  projectId: activeProject?.id ?? null,
+                  projectId:
+                    (sidebarSpace?.kind === "project"
+                      ? sidebarSpace.projectId
+                      : activeProject?.id) ?? null,
                 })
               }
               onNewProject={() => setNewProjectOpen(true)}

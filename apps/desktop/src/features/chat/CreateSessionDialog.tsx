@@ -1,26 +1,30 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Check,
-  Crown,
+  ArrowRight,
+  ChevronDown,
+  Cpu,
   FolderOpen,
   Loader2,
   MessageSquare,
+  Plus,
   RefreshCw,
-  Shield,
+  Settings2,
+  ShieldCheck,
   Sparkles,
+  Terminal,
   Users,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { AvatarPicker } from "@/components/ui/avatar-picker";
+import { Choice } from "@/components/ui/choice";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { SessionAvatar } from "@/components/ui/session-avatar";
-import { Textarea } from "@/components/ui/textarea";
-import { AVATAR_COLORS, AVATAR_SHAPES } from "@/lib/appearance";
+import { AVATAR_COLORS } from "@/lib/appearance";
+import { cn } from "@/lib/utils";
 import type {
   AgentProfile,
   ProbeResult,
@@ -73,7 +77,7 @@ interface CreateSessionDialogProps {
   }) => Promise<void>;
 }
 
-/** 按引擎档案类型生成默认推荐模型候选列表（避免离线时下拉为空） */
+/** 按引擎档案生成常用推荐模型列表 */
 function suggestedModelsForProfile(profile: AgentProfile | undefined): string[] {
   const list: string[] = [];
   const push = (m?: string) => {
@@ -81,7 +85,8 @@ function suggestedModelsForProfile(profile: AgentProfile | undefined): string[] 
     if (t && !list.includes(t)) list.push(t);
   };
   push(profile?.modelName);
-  const hint = `${profile?.id ?? ""} ${profile?.name ?? ""} ${profile?.acpCommand ?? ""} ${profile?.baseUrl ?? ""}`.toLowerCase();
+  const hint =
+    `${profile?.id ?? ""} ${profile?.name ?? ""} ${profile?.acpCommand ?? ""} ${profile?.baseUrl ?? ""}`.toLowerCase();
   if (hint.includes("codex")) {
     ["gpt-5.3-codex", "gpt-5.2-codex", "o3", "gpt-5"].forEach(push);
   } else if (hint.includes("claude") || hint.includes("anthropic")) {
@@ -93,42 +98,29 @@ function suggestedModelsForProfile(profile: AgentProfile | undefined): string[] 
   } else if (hint.includes("ollama") || hint.includes("11434")) {
     ["qwen2.5-coder:32b", "deepseek-r1:14b", "llama3.3"].forEach(push);
   } else {
-    ["gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini", "o4-mini"].forEach(push);
+    ["gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini", "o4-mini"].forEach(
+      push
+    );
   }
   return list;
 }
 
-const KIND_ITEMS: Array<{
+const SEGMENTS: Array<{
   id: CreateSessionKind;
   label: string;
-  desc: string;
   icon: typeof MessageSquare;
 }> = [
-  {
-    id: "direct",
-    label: "普通单聊",
-    desc: "自由闲聊问答，后续可随时升级为 Agent",
-    icon: MessageSquare,
-  },
-  {
-    id: "agent",
-    label: "预设 Agent",
-    desc: "带角色预设与动态头像，可加入 Agent Team",
-    icon: Sparkles,
-  },
-  {
-    id: "team",
-    label: "Agent Team",
-    desc: "自动配备不可删除的 Master 指挥官协同",
-    icon: Users,
-  },
+  { id: "direct", label: "单聊", icon: MessageSquare },
+  { id: "agent", label: "预设 Agent", icon: Sparkles },
+  { id: "team", label: "Agent Team", icon: Users },
 ];
 
 /**
- * 统一新建会话小窗：
- * - 第一步选择会话类型（普通单聊 / 预设 Agent / Agent Team）；
- * - 第二步选择归属项目、引擎配置档案与默认模型（支持实时探测与自定义输入）；
- * - 按类型展开对应参数，统一承接侧边栏 `+`、`⌘N`、首页与群专属空间的新建入口。
+ * 1:1 复刻原版 Editorial Cobalt 极简高定「新建会话」小窗：
+ * - 顶部精致分段切换（单聊 / 预设 Agent / Agent Team）；
+ * - 行式表单 + 1px 极细分隔线 + 全自定义 Choice 下拉（零原生 select）；
+ * - 左侧 52px 拟人头像 + 颜色/形状 Tab 切换；
+ * - 底部左侧轻巧状态提示 + 右侧高对比主操作按钮。
  */
 export function CreateSessionDialog({
   open,
@@ -157,6 +149,7 @@ export function CreateSessionDialog({
   const [probedModels, setProbedModels] = useState<string[]>([]);
   const [probing, setProbing] = useState(false);
   const [probeNote, setProbeNote] = useState<string | null>(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // 单聊字段
   const [directTitle, setDirectTitle] = useState("");
@@ -176,7 +169,6 @@ export function CreateSessionDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // 弹窗打开时重置表单并应用初始预设
   useEffect(() => {
     if (!open) return;
     setKind(initialKind);
@@ -198,6 +190,7 @@ export function CreateSessionDialog({
     setCustomModelMode(false);
     setProbedModels([]);
     setProbeNote(null);
+    setShowAdvanced(false);
 
     setDirectTitle("");
     setAgentName("");
@@ -232,17 +225,17 @@ export function CreateSessionDialog({
 
   const modelCandidates = useMemo(() => {
     const merged: string[] = [];
-    for (const m of [...probedModels, ...suggestedModelsForProfile(currentProfile)]) {
+    for (const m of [
+      ...probedModels,
+      ...suggestedModelsForProfile(currentProfile),
+    ]) {
       if (m && !merged.includes(m)) merged.push(m);
     }
     return merged;
   }, [probedModels, currentProfile]);
 
   const projectNormalAgents = useMemo(
-    () =>
-      spaceAgents.filter(
-        (a) => a.projectId === projectId && !a.isMaster
-      ),
+    () => spaceAgents.filter((a) => a.projectId === projectId && !a.isMaster),
     [spaceAgents, projectId]
   );
 
@@ -263,9 +256,7 @@ export function CreateSessionDialog({
   const handleProjectChange = (nextProjId: string) => {
     setProjectId(nextProjId);
     const proj = projects.find((p) => p.id === nextProjId);
-    if (proj?.paths[0]) {
-      setCustomWorkspace(proj.paths[0]);
-    }
+    if (proj?.paths[0]) setCustomWorkspace(proj.paths[0]);
     setSelectedMemberIds([]);
     setJoinTeamId("");
   };
@@ -278,12 +269,10 @@ export function CreateSessionDialog({
       const res = await onProbeProfile(currentProfile);
       if (res.models && res.models.length > 0) {
         setProbedModels(res.models);
-        if (!model.trim()) {
-          setModel(res.models[0]);
-        }
-        setProbeNote(`已获取 ${res.models.length} 个可用模型`);
+        if (!model.trim()) setModel(res.models[0]);
+        setProbeNote(`已探测 ${res.models.length} 个模型`);
       } else {
-        setProbeNote(res.summary || "该引擎使用内置默认模型");
+        setProbeNote(res.summary || "使用引擎默认模型");
       }
     } catch (e) {
       setProbeNote(e instanceof Error ? e.message : "探测失败");
@@ -298,21 +287,37 @@ export function CreateSessionDialog({
     );
   };
 
+  const canSubmit = useMemo(() => {
+    if (submitting) return false;
+    if (kind === "direct") {
+      return Boolean(currentProject?.paths[0] || customWorkspace.trim());
+    }
+    if (!currentProject) return false;
+    if (kind === "agent") {
+      return Boolean(agentName.trim() && agentRole.trim());
+    }
+    return Boolean(teamName.trim());
+  }, [
+    submitting,
+    kind,
+    currentProject,
+    customWorkspace,
+    agentName,
+    agentRole,
+    teamName,
+  ]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (!canSubmit) return;
     setError(null);
 
     const workspacePath = currentProject?.paths[0] ?? customWorkspace.trim();
     const resolvedModel = model.trim() || undefined;
 
-    if (kind === "direct") {
-      if (!workspacePath) {
-        setError("请先选择一个项目或工作区目录");
-        return;
-      }
-      setSubmitting(true);
-      try {
+    setSubmitting(true);
+    try {
+      if (kind === "direct") {
         await onCreateDirect({
           workspacePath,
           projectId: currentProject?.id,
@@ -320,31 +325,7 @@ export function CreateSessionDialog({
           model: resolvedModel,
           title: directTitle.trim() || undefined,
         });
-        onClose();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (!currentProject) {
-      setError("创建 Agent 或 Agent Team 前请先创建一个项目");
-      return;
-    }
-
-    if (kind === "agent") {
-      if (!agentName.trim()) {
-        setError("请输入 Agent 名称");
-        return;
-      }
-      if (!agentRole.trim()) {
-        setError("请输入 Agent 的职责或角色预设");
-        return;
-      }
-      setSubmitting(true);
-      try {
+      } else if (kind === "agent" && currentProject) {
         await onCreateAgent({
           projectId: currentProject.id,
           name: agentName.trim(),
@@ -358,28 +339,15 @@ export function CreateSessionDialog({
             `你是团队中的【${agentName.trim()}】，专注于：${agentRole.trim()}。`,
           joinTeamId: joinTeamId || undefined,
         });
-        onClose();
-      } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
-      } finally {
-        setSubmitting(false);
+      } else if (kind === "team" && currentProject) {
+        await onCreateTeam({
+          projectId: currentProject.id,
+          name: teamName.trim(),
+          memberAgentIds: selectedMemberIds,
+          profileId: currentProfile?.id,
+          model: resolvedModel,
+        });
       }
-      return;
-    }
-
-    if (!teamName.trim()) {
-      setError("请输入 Agent Team 名称");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await onCreateTeam({
-        projectId: currentProject.id,
-        name: teamName.trim(),
-        memberAgentIds: selectedMemberIds,
-        profileId: currentProfile?.id,
-        model: resolvedModel,
-      });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -388,454 +356,429 @@ export function CreateSessionDialog({
     }
   };
 
+  const dialogTitle =
+    kind === "direct"
+      ? "新建对话"
+      : kind === "agent"
+        ? "新建 Agent"
+        : "新建 Agent Team";
+
+  const footerHint =
+    kind === "direct"
+      ? model
+        ? `默认模型 ${model} 将在首轮连接时应用`
+        : "自由闲聊模式，后续可随时在顶栏一键「设为 Agent」"
+      : kind === "agent"
+        ? joinTeamId
+          ? "创建后将自动加入所选 Agent Team 专属空间"
+          : "具备预设角色与动态图标，可随时加入任意 Agent Team"
+        : "自动配备不可删除的 Master 总控指挥官";
+
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !submitting && onClose()}>
-      <DialogContent className="max-w-[540px] max-h-[88vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[15px]">
-            <Sparkles className="h-4 w-4 text-primary" />
-            新建会话
-          </DialogTitle>
+      <DialogContent className="w-[min(92vw,500px)] p-0 gap-0">
+        <DialogHeader className="px-5 pt-4 pb-2.5">
+          <DialogTitle>{dialogTitle}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 第一步：选择创建类型 */}
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-medium text-muted-foreground">
-              选择会话类型
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {KIND_ITEMS.map((item) => {
-                const Icon = item.icon;
-                const active = kind === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setKind(item.id);
-                      setError(null);
-                    }}
-                    className={`flex flex-col items-start gap-1 rounded-xl border p-2.5 text-left transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-primary ${
-                      active
-                        ? "border-primary bg-primary/8 shadow-xs"
-                        : "border-border bg-surface hover:bg-accent/60"
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between">
-                      <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-lg ${
-                          active
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        <Icon className="h-3.5 w-3.5" />
-                      </span>
-                      {active && <Check className="h-3.5 w-3.5 text-primary" />}
-                    </div>
-                    <div className="text-[12px] font-semibold text-foreground">
-                      {item.label}
-                    </div>
-                    <div className="text-[10px] leading-snug text-muted-foreground line-clamp-2">
-                      {item.desc}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 第二步：归属项目 / 工作区 + 引擎档案 + 默认模型 */}
-          <div className="rounded-xl border border-border/80 bg-muted/25 p-3 space-y-2.5">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  归属项目
-                </label>
-                {projects.length > 0 ? (
-                  <select
-                    value={projectId}
-                    onChange={(e) => handleProjectChange(e.target.value)}
-                    className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    {projects.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <div className="flex gap-1.5">
-                    <Input
-                      value={customWorkspace}
-                      onChange={(e) => setCustomWorkspace(e.target.value)}
-                      placeholder="/path/to/workspace"
-                      className="h-8 text-xs font-mono"
-                    />
-                    {onChooseFolder && (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        className="h-8 w-8 shrink-0"
-                        onClick={async () => {
-                          const picked = await onChooseFolder();
-                          if (picked) setCustomWorkspace(picked);
-                        }}
-                        title="选择本地目录"
-                      >
-                        <FolderOpen className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  引擎配置档案
-                </label>
-                <select
-                  value={profileId}
-                  onChange={(e) => handleProfileChange(e.target.value)}
-                  className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
-                >
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* 默认模型选择 */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  默认模型
-                </label>
-                <div className="flex items-center gap-2">
-                  {onProbeProfile && currentProfile && (
-                    <button
-                      type="button"
-                      onClick={() => void handleProbeModels()}
-                      disabled={probing}
-                      className="inline-flex items-center gap-1 text-[10.5px] text-primary hover:underline disabled:opacity-50 cursor-pointer"
-                    >
-                      <RefreshCw
-                        className={`h-2.5 w-2.5 ${probing ? "animate-spin" : ""}`}
-                      />
-                      {probing ? "探测中…" : "拉取模型"}
-                    </button>
+        {/* 极简分段类型切换（克制柔和，零厚重卡片堆砌） */}
+        <div className="px-5 pb-3">
+          <div className="grid grid-cols-3 gap-1 rounded-[10px] border border-border/80 bg-background/70 p-1">
+            {SEGMENTS.map((seg) => {
+              const Icon = seg.icon;
+              const active = kind === seg.id;
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  onClick={() => {
+                    setKind(seg.id);
+                    setError(null);
+                  }}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 rounded-[7px] py-1.5 text-[12px] transition-all cursor-pointer",
+                    active
+                      ? "bg-surface text-foreground font-medium shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setCustomModelMode((v) => !v)}
-                    className="text-[10.5px] text-muted-foreground hover:text-foreground cursor-pointer"
-                  >
-                    {customModelMode ? "改用下拉选择" : "手动输入模型"}
-                  </button>
-                </div>
-              </div>
-
-              {customModelMode ? (
-                <Input
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder={
-                    currentProfile?.modelName
-                      ? `留空使用档案默认：${currentProfile.modelName}`
-                      : "输入模型 ID，例如 gpt-5.3-codex / claude-sonnet-4-5"
-                  }
-                  className="h-8 text-xs font-mono bg-background"
-                />
-              ) : (
-                <select
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary"
                 >
-                  <option value="">
-                    跟随档案默认
-                    {currentProfile?.modelName
-                      ? ` (${currentProfile.modelName})`
-                      : " (由引擎自动选择)"}
-                  </option>
-                  {modelCandidates.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {probeNote && (
-                <div className="text-[10.5px] text-muted-foreground">
-                  {probeNote}
-                </div>
-              )}
-            </div>
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <span>{seg.label}</span>
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          {/* 第三步：按所选类型展示专属配置 */}
-          {kind === "direct" && (
-            <div className="space-y-2.5">
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  会话标题（可选）
-                </label>
-                <Input
-                  value={directTitle}
-                  onChange={(e) => setDirectTitle(e.target.value)}
-                  placeholder="留空将在发送首条消息后自动生成标题"
-                  className="h-8 text-xs"
-                />
-              </div>
-              <p className="rounded-lg border border-border/70 bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
-                普通单聊用于自由闲聊与临时任务，不绑定角色预设，无法直接加入 Agent Team；后续可随时在对话顶栏点击
-                <strong className="text-foreground">「设为 Agent」</strong>
-                一键升级并保留全部历史记录。
-              </p>
-            </div>
-          )}
-
-          {kind === "agent" && (
-            <div className="space-y-3">
-              {/* 动态拟人头像实时预览 */}
-              <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-muted/30 px-3 py-2.5">
-                <SessionAvatar
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 overflow-y-auto px-5">
+            {/* 预设 Agent 专属：顶部拟人头像选择器（完全复刻原版 .new-avatar-setting） */}
+            {kind === "agent" && (
+              <div className="border-b border-border/70 pb-3.5 mb-1">
+                <AvatarPicker
                   label={agentName || "Agent"}
                   color={avatarColor}
                   shape={avatarShape}
-                  size="lg"
-                  animated
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold">
-                    @{agentName.trim() || "未命名 Agent"}
-                  </div>
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    {agentRole.trim() || "设置职责与预设后，可独立对话或加入任意 Agent Team"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    Agent 名称（必填）
-                  </label>
-                  <Input
-                    value={agentName}
-                    onChange={(e) => setAgentName(e.target.value)}
-                    placeholder="例如：架构师 / 前端专家"
-                    className="h-8 text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    加入 Agent Team（可选）
-                  </label>
-                  <select
-                    value={joinTeamId}
-                    onChange={(e) => setJoinTeamId(e.target.value)}
-                    className="h-8 w-full rounded-lg border border-border bg-background px-2 text-xs"
-                  >
-                    <option value="">暂不加入（独立 Agent）</option>
-                    {projectTeams.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        加入「{g.name}」专属空间
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  职责 / 角色预设（必填）
-                </label>
-                <Input
-                  value={agentRole}
-                  onChange={(e) => setAgentRole(e.target.value)}
-                  placeholder="例如：负责技术方案拆解、代码审查与性能优化"
-                  className="h-8 text-xs"
+                  onColorChange={setAvatarColor}
+                  onShapeChange={setAvatarShape}
+                  title="成员图标"
                 />
               </div>
+            )}
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  系统预设提示词（可选）
-                </label>
-                <Textarea
-                  value={agentPrompt}
-                  onChange={(e) => setAgentPrompt(e.target.value)}
-                  placeholder="留空将根据名称与职责自动生成预设提示词"
-                  className="min-h-[60px] text-xs"
+            {/* 名称行（Agent / Team 置顶） */}
+            {kind === "agent" && (
+              <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-b border-border/70 py-2.5">
+                <label className="text-[12px] text-muted-foreground">名称</label>
+                <input
+                  autoFocus
+                  value={agentName}
+                  onChange={(e) => setAgentName(e.target.value)}
+                  placeholder="例如：前端工程师 / 架构师"
+                  className="w-full min-w-0 rounded-[8px] border border-border bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground/65 outline-none focus:border-muted-foreground/60"
                 />
               </div>
+            )}
 
-              {/* 配色与动态拟人形态 */}
-              <div className="grid grid-cols-2 gap-3 pt-0.5">
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    头像配色
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {AVATAR_COLORS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        aria-label={`配色 ${c}`}
-                        onClick={() => setAvatarColor(c)}
-                        className={`h-5 w-5 rounded-full transition-transform cursor-pointer ${
-                          avatarColor === c
-                            ? "ring-2 ring-foreground ring-offset-2 ring-offset-background scale-105"
-                            : "hover:scale-105"
-                        }`}
-                        style={{ backgroundColor: c }}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    拟人形态
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {AVATAR_SHAPES.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        title={s.label}
-                        onClick={() => setAvatarShape(s.id)}
-                        className={`flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-                          avatarShape === s.id
-                            ? "border-primary bg-primary/10"
-                            : "border-transparent hover:bg-accent"
-                        }`}
-                      >
-                        <SessionAvatar
-                          label={s.label}
-                          color={avatarColor}
-                          shape={s.id}
-                          size="xs"
-                          animated={false}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {kind === "team" && (
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <label className="text-[11px] font-medium text-muted-foreground">
-                  Agent Team 名称（必填）
+            {kind === "team" && (
+              <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-b border-border/70 py-2.5">
+                <label className="text-[12px] text-muted-foreground">
+                  团队名称
                 </label>
-                <Input
+                <input
+                  autoFocus
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
-                  placeholder="例如：核心研发 Team / 发版评审小组"
-                  className="h-8 text-xs"
+                  placeholder="例如：核心研发 Team / 页面改版协作"
+                  className="w-full min-w-0 rounded-[8px] border border-border bg-background px-2.5 py-1.5 text-[12.5px] text-foreground placeholder:text-muted-foreground/65 outline-none focus:border-muted-foreground/60"
                 />
               </div>
+            )}
 
-              <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
-                <Crown className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            {/* 所属项目行 */}
+            <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-b border-border/70 py-1.5">
+              <label className="text-[12px] text-muted-foreground">项目</label>
+              {projects.length > 0 ? (
+                <Choice
+                  label="所属项目"
+                  value={projectId}
+                  icon={FolderOpen}
+                  options={projects.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    description: p.paths[0] ?? "未绑定目录",
+                  }))}
+                  onChange={handleProjectChange}
+                />
+              ) : (
+                <div className="flex items-center gap-1.5 py-1">
+                  <input
+                    value={customWorkspace}
+                    onChange={(e) => setCustomWorkspace(e.target.value)}
+                    placeholder="选择或输入本地工作区目录路径"
+                    className="w-full min-w-0 rounded-[8px] border border-border bg-background px-2.5 py-1.5 font-mono text-[12px] text-foreground outline-none focus:border-muted-foreground/60"
+                  />
+                  {onChooseFolder && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const picked = await onChooseFolder();
+                        if (picked) setCustomWorkspace(picked);
+                      }}
+                      title="浏览目录"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border border-border text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 引擎工具（Profile）行 */}
+            <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-b border-border/70 py-1.5">
+              <label className="text-[12px] text-muted-foreground">
+                Agent 工具
+              </label>
+              <Choice
+                label="Agent 工具"
+                value={profileId}
+                icon={Terminal}
+                options={profiles.map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                  description:
+                    p.loopPlugin === "builtin.loop.acp"
+                      ? `ACP · ${p.acpCommand || "本地桥接"}`
+                      : p.baseUrl || p.loopPlugin,
+                }))}
+                onChange={handleProfileChange}
+              />
+            </div>
+
+            {/* 默认模型行（复刻原版模型 Choice + 刷新按钮 + 手动输入切换） */}
+            <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-b border-border/70 py-1.5">
+              <label className="text-[12px] text-muted-foreground">
+                默认模型
+              </label>
+              <div className="flex min-w-0 items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  {customModelMode ? (
+                    <input
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                      placeholder={
+                        currentProfile?.modelName
+                          ? `留空默认：${currentProfile.modelName}`
+                          : "输入模型 ID，例如 gpt-5.3-codex"
+                      }
+                      className="w-full min-w-0 rounded-[8px] border border-border bg-background px-2.5 py-1.5 font-mono text-[12px] text-foreground outline-none focus:border-muted-foreground/60"
+                    />
+                  ) : (
+                    <Choice
+                      label="默认模型"
+                      value={model}
+                      icon={Cpu}
+                      mono
+                      options={[
+                        {
+                          value: "",
+                          label: currentProfile?.modelName
+                            ? `默认 (${currentProfile.modelName})`
+                            : "跟随引擎默认",
+                          description: "使用当前配置档案的默认模型",
+                        },
+                        ...modelCandidates.map((m) => ({
+                          value: m,
+                          label: m,
+                        })),
+                      ]}
+                      onChange={setModel}
+                    />
+                  )}
+                </div>
+                {onProbeProfile && currentProfile && (
+                  <button
+                    type="button"
+                    disabled={probing}
+                    onClick={() => void handleProbeModels()}
+                    title="探测并刷新可用模型列表"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] border border-border text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50 cursor-pointer"
+                  >
+                    <RefreshCw
+                      className={cn("h-3.5 w-3.5", probing && "animate-spin")}
+                    />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCustomModelMode((v) => !v)}
+                  title={customModelMode ? "切回模型列表选择" : "手动输入自定义模型 ID"}
+                  className="shrink-0 rounded-[8px] border border-border px-2 h-8 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                >
+                  {customModelMode ? "列表" : "自定义"}
+                </button>
+              </div>
+            </div>
+
+            {probeNote && (
+              <p className="pt-1.5 text-[10.5px] text-muted-foreground">
+                {probeNote}
+              </p>
+            )}
+
+            {/* 单聊：可折叠「更多选项」（自定义标题） */}
+            {kind === "direct" && (
+              <div className="py-2">
+                <button
+                  type="button"
+                  aria-expanded={showAdvanced}
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="inline-flex items-center gap-1.5 py-1 text-[11.5px] text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <Settings2 className="h-3.5 w-3.5" />
+                  <span>更多选项</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-3 w-3 transition-transform",
+                      showAdvanced && "rotate-180"
+                    )}
+                  />
+                </button>
+                {showAdvanced && (
+                  <div className="mt-2 grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-t border-border/60 pt-2.5">
+                    <label className="text-[12px] text-muted-foreground">
+                      对话标题
+                    </label>
+                    <input
+                      value={directTitle}
+                      onChange={(e) => setDirectTitle(e.target.value)}
+                      placeholder="留空将在发送首条消息后自动命名"
+                      className="w-full min-w-0 rounded-[8px] border border-border bg-background px-2.5 py-1.5 text-[12px] text-foreground outline-none focus:border-muted-foreground/60"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 预设 Agent：职责与角色 + 加入团队 + 可折叠提示词 */}
+            {kind === "agent" && (
+              <div className="space-y-3 py-3">
+                <div className="grid gap-1.5">
+                  <label className="text-[11.5px] text-muted-foreground">
+                    职责与角色
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={agentRole}
+                    onChange={(e) => setAgentRole(e.target.value)}
+                    placeholder="描述这个 Agent 擅长什么、在项目中的职责…"
+                    className="w-full min-w-0 resize-none rounded-[8px] border border-border bg-background px-2.5 py-2 text-[12px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 outline-none focus:border-muted-foreground/60"
+                  />
+                </div>
+
+                {projectTeams.length > 0 && (
+                  <div className="grid grid-cols-[68px_minmax(0,1fr)] items-center gap-3 border-t border-border/70 pt-2">
+                    <label className="text-[12px] text-muted-foreground">
+                      加入团队
+                    </label>
+                    <Choice
+                      label="加入 Agent Team"
+                      value={joinTeamId}
+                      icon={Users}
+                      up
+                      options={[
+                        {
+                          value: "",
+                          label: "独立 Agent（暂不加入团队）",
+                        },
+                        ...projectTeams.map((g) => ({
+                          value: g.id,
+                          label: g.name,
+                          description: "创建后自动进入该群专属 Agent 空间",
+                        })),
+                      ]}
+                      onChange={setJoinTeamId}
+                    />
+                  </div>
+                )}
+
                 <div>
-                  创建后将自动配备默认 <strong className="font-semibold">Master 总控指挥官</strong>（受系统保护，不可删除）及该群专属的 Agent 空间，Master 将采用上方所选档案与默认模型。
+                  <button
+                    type="button"
+                    aria-expanded={showAdvanced}
+                    onClick={() => setShowAdvanced((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <Settings2 className="h-3.5 w-3.5" />
+                    <span>自定义系统提示词</span>
+                    <ChevronDown
+                      className={cn(
+                        "h-3 w-3 transition-transform",
+                        showAdvanced && "rotate-180"
+                      )}
+                    />
+                  </button>
+                  {showAdvanced && (
+                    <textarea
+                      rows={3}
+                      value={agentPrompt}
+                      onChange={(e) => setAgentPrompt(e.target.value)}
+                      placeholder="留空将根据名称与职责自动生成预设提示词…"
+                      className="mt-2 w-full min-w-0 resize-none rounded-[8px] border border-border bg-background px-2.5 py-2 text-[12px] leading-relaxed text-foreground placeholder:text-muted-foreground/65 outline-none focus:border-muted-foreground/60"
+                    />
+                  )}
                 </div>
               </div>
+            )}
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-medium text-muted-foreground">
-                    勾选初始成员 Agent（仅显示已设预设的 Agent）
-                  </span>
-                  <span className="text-muted-foreground">
-                    已选 {selectedMemberIds.length} 名
+            {/* Agent Team：成员勾选列表（1:1 复刻原版 .space-member-picker） */}
+            {kind === "team" && (
+              <div className="space-y-2.5 py-3">
+                <div className="flex items-center justify-between text-[11.5px] text-muted-foreground">
+                  <span>选择初始成员 Agent</span>
+                  <span className="inline-flex items-center gap-1 text-[11px]">
+                    <ShieldCheck className="h-3 w-3" />
+                    默认内置 Master
                   </span>
                 </div>
                 {projectNormalAgents.length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-border px-3 py-3 text-center text-[11px] text-muted-foreground">
-                    当前项目暂无其他预设 Agent。可直接创建仅含 Master 的 Team，进入群内专属 Agent 空间后随时补充成员。
-                  </div>
+                  <p className="rounded-[9px] border border-dashed border-border px-3 py-3 text-[11.5px] leading-relaxed text-muted-foreground">
+                    当前项目暂无其他预设 Agent。可直接创建团队（自带 Master），随后在群专属 Agent 空间中随时补充成员。
+                  </p>
                 ) : (
-                  <div className="grid max-h-[150px] grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
+                  <div className="max-h-[168px] overflow-y-auto rounded-[9px] border border-border p-1 space-y-0.5">
                     {projectNormalAgents.map((a) => {
                       const checked = selectedMemberIds.includes(a.id);
                       return (
-                        <button
+                        <label
                           key={a.id}
-                          type="button"
-                          onClick={() => toggleMember(a.id)}
-                          className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer ${
-                            checked
-                              ? "border-primary bg-primary/10"
-                              : "border-border bg-surface hover:bg-accent"
-                          }`}
+                          className="flex min-h-[38px] items-center gap-2.5 rounded-[6px] px-2 py-1 hover:bg-accent cursor-pointer transition-colors"
                         >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleMember(a.id)}
+                            className="h-3.5 w-3.5 accent-primary"
+                          />
                           <SessionAvatar
                             label={a.name}
                             color={a.avatarColor}
                             shape={a.avatarShape}
                             size="xs"
                             animated={false}
+                            className="!h-[22px] !w-[22px]"
                           />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[11.5px] font-medium">
-                              @{a.name}
-                            </div>
-                            <div className="truncate text-[10px] text-muted-foreground">
-                              {a.role}
-                            </div>
-                          </div>
-                          {checked && (
-                            <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
-                          )}
-                        </button>
+                          <span className="truncate flex-1 text-[12.5px] text-foreground">
+                            @{a.name}
+                          </span>
+                          <small className="max-w-[140px] truncate text-[10.5px] text-muted-foreground">
+                            {a.role}
+                          </small>
+                        </label>
                       );
                     })}
                   </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
 
-          {error && (
-            <div className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              <Shield className="h-3.5 w-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={submitting}
-              onClick={onClose}
-            >
-              取消
-            </Button>
-            <Button type="submit" size="sm" disabled={submitting}>
-              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {kind === "direct"
-                ? "创建单聊"
-                : kind === "agent"
-                  ? joinTeamId
-                    ? "创建并加入 Team"
-                    : "创建 Agent"
-                  : "创建 Agent Team"}
-            </Button>
+            {error && (
+              <p role="alert" className="pb-3 text-[11.5px] text-destructive">
+                {error}
+              </p>
+            )}
           </div>
+
+          {/* 底部极简操作条（1:1 复刻原版 .new-session-actions 高对比主按钮） */}
+          <footer className="flex items-center justify-between gap-3 border-t border-border/80 px-5 py-3.5">
+            <span className="min-w-0 truncate text-[11px] text-muted-foreground">
+              {footerHint}
+            </span>
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-[8px] bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90 disabled:bg-accent disabled:text-muted-foreground disabled:opacity-70 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {submitting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {submitting
+                  ? "正在创建…"
+                  : kind === "direct"
+                    ? "创建会话"
+                    : kind === "agent"
+                      ? joinTeamId
+                        ? "创建并加入"
+                        : "创建 Agent"
+                      : "创建 Team"}
+              </span>
+              {!submitting && <ArrowRight className="h-3.5 w-3.5" />}
+            </button>
+          </footer>
         </form>
       </DialogContent>
     </Dialog>

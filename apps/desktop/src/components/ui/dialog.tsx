@@ -14,10 +14,10 @@ export function DialogContent({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[3px] transition-opacity" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-[min(92vw,760px)] max-h-[85vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-surface text-foreground shadow-2xl flex flex-col overflow-hidden",
+          "fixed left-1/2 top-1/2 z-50 w-[min(92vw,520px)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-surface text-foreground shadow-[0_24px_70px_rgba(0,0,0,0.3)] flex flex-col overflow-hidden focus:outline-none",
           className
         )}
         {...props}
@@ -25,7 +25,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           aria-label="关闭窗口"
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-muted-foreground hover:bg-surface-elevated hover:text-foreground cursor-pointer"
+          className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
         >
           <X className="h-4 w-4" />
         </DialogPrimitive.Close>
@@ -40,7 +40,7 @@ export function DialogHeader({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col gap-1 border-b border-border px-6 py-4 pr-12", className)}
+      className={cn("flex flex-col gap-0.5 px-5 pt-4 pb-3 pr-12", className)}
       {...props}
     />
   );
@@ -52,7 +52,7 @@ export function DialogTitle({
 }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-base font-semibold tracking-tight", className)}
+      className={cn("text-[16px] font-semibold tracking-[-0.02em] text-foreground", className)}
       {...props}
     />
   );
