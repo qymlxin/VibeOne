@@ -5,8 +5,10 @@ import {
   ChevronDown,
   ChevronRight,
   Crown,
+  Folder,
   FolderPlus,
   Home,
+  MessageSquare,
   MessageSquarePlus,
   MoreHorizontal,
   Pencil,
@@ -22,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CodexHoverCard } from "@/components/ui/codex-hover-card";
 import {
   Dialog,
   DialogContent,
@@ -340,22 +343,12 @@ export function Sidebar({
     </DropdownMenu>
   );
 
-  // 渲染全局模式下的单条状态流会话（左侧 3px 彩色竖条 + 引擎标记 + 流向语义 + 相对时间）
-  const renderFeedRow = (session: SessionSummary, barColorOverride?: string) => {
+  // 渲染全局模式下的单条状态流会话（纯色引擎标记 + 专属 Agent 头像 + 相对时间，去掉多余彩条）
+  const renderFeedRow = (session: SessionSummary) => {
     const isActive =
       activeView.kind === "session" && activeView.sessionId === session.id;
     const boundAgent = agentBySessionId.get(session.id) ?? null;
     const isProtectedMaster = Boolean(boundAgent?.isMaster);
-    const proj = session.projectId ? projectById.get(session.projectId) : null;
-    const indicatorColor =
-      barColorOverride ||
-      boundAgent?.avatarColor ||
-      proj?.color ||
-      (session.status === "waiting_approval"
-        ? "#e5a93b"
-        : session.status === "running"
-          ? "#5b82ff"
-          : "#64748b");
 
     return (
       <div
@@ -376,13 +369,6 @@ export function Sidebar({
             : "text-foreground/82 hover:bg-accent hover:text-foreground"
         )}
       >
-        {/* 左侧 3px 彩色竖条胶囊指示器 */}
-        <span
-          className="h-4 w-[3px] shrink-0 rounded-full opacity-90"
-          style={{ backgroundColor: indicatorColor }}
-          aria-hidden="true"
-        />
-
         {/* 引擎矢量标记 */}
         <EngineMarkIcon
           loopPlugin={session.loopPlugin}
@@ -392,9 +378,7 @@ export function Sidebar({
         {/* 标题或 User -> Agent 流向语法 */}
         <div className="min-w-0 flex-1 flex items-center gap-1.5 text-[12.5px]">
           {boundAgent ? (
-            <span className="flex min-w-0 items-center gap-1 truncate">
-              <span className="text-muted-foreground/80">User</span>
-              <span className="text-muted-foreground/50">→</span>
+            <span className="flex min-w-0 items-center gap-1.5 truncate">
               <SessionAvatar
                 label={boundAgent.name}
                 color={boundAgent.avatarColor}
@@ -435,8 +419,7 @@ export function Sidebar({
     key: string,
     title: string,
     dotClass: string,
-    items: SessionSummary[],
-    defaultBarColor?: string
+    items: SessionSummary[]
   ) => {
     if (items.length === 0) return null;
     const isCollapsed = collapsedGroups.has(key);
@@ -463,7 +446,7 @@ export function Sidebar({
 
         {!isCollapsed && (
           <div className="space-y-0.5 pl-0.5">
-            {items.map((item) => renderFeedRow(item, defaultBarColor))}
+            {items.map((item) => renderFeedRow(item))}
           </div>
         )}
       </div>
@@ -537,7 +520,7 @@ export function Sidebar({
                 type="button"
                 aria-label="在当前项目新建"
                 title="新建 Agent 群组 / 单 Agent / 单聊"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground shadow-2xs transition-colors hover:border-primary/40 hover:text-primary cursor-pointer"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground shadow-2xs transition-colors hover:border-foreground/30 hover:bg-accent cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -548,7 +531,7 @@ export function Sidebar({
                   onOpenNewSession({ projectId: project.id, kind: "team" })
                 }
               >
-                <Users className="h-3.5 w-3.5 text-primary" />
+                <Users className="h-3.5 w-3.5 text-muted-foreground" />
                 新建 Agent 群组
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -556,7 +539,7 @@ export function Sidebar({
                   onOpenNewSession({ projectId: project.id, kind: "agent" })
                 }
               >
-                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
                 新建单 Agent 成员
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -580,7 +563,7 @@ export function Sidebar({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索群组、Agent 或单聊..."
-              className="h-8 w-full rounded-xl border border-border/80 bg-surface/80 pl-8 pr-7 text-[12px] text-foreground placeholder:text-muted-foreground/70 focus:border-primary/50"
+              className="h-8 w-full rounded-xl border border-border/80 bg-surface/80 pl-8 pr-7 text-[12px] text-foreground placeholder:text-muted-foreground/70 focus:border-foreground/40"
             />
             {query && (
               <button
@@ -596,52 +579,84 @@ export function Sidebar({
 
         <ScrollArea className="flex-1 px-2.5 pb-3">
           <div className="space-y-4 pt-1">
-            {/* 1. 项目唯一固定 Leader（极简清爽不截断，详细说明悬停可见） */}
+            {/* 1. 项目唯一固定 Leader（整行停留 420ms 弹出 Codex 分割线详情卡） */}
             {projectLeader && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (projectLeader.sessionId) {
-                    onSelectSession(projectLeader.sessionId);
-                  }
+              <CodexHoverCard
+                placement="right"
+                delayMs={420}
+                content={{
+                  headIcon: (
+                    <EngineMarkIcon
+                      loopPlugin={leaderSession?.loopPlugin}
+                      className="h-3.5 w-3.5"
+                    />
+                  ),
+                  title: "Leader · 项目总控",
+                  metaText: `${
+                    projectLeader.model ||
+                    profiles.find((p) => p.id === projectLeader.profileId)?.modelName ||
+                    "默认模型"
+                  } · ${
+                    leaderSession?.status === "running"
+                      ? "执行中"
+                      : leaderSession?.status === "waiting_approval"
+                        ? "待复核"
+                        : "就绪"
+                  }`,
+                  detailText:
+                    projectLeader.role ||
+                    "项目唯一固定总控，负责统筹需求、拆解任务与协调成员（受保护不可删除）",
+                  actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+                  actionLabel: "与 Leader 对话",
+                  onAction: projectLeader.sessionId
+                    ? () => onSelectSession(projectLeader.sessionId!)
+                    : undefined,
                 }}
-                title={`项目总控 Leader · ${projectLeader.model || profiles.find((p) => p.id === projectLeader.profileId)?.modelName || "默认模型"}（受保护不可删除）`}
-                className={cn(
-                  "group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer",
-                  isLeaderActive
-                    ? "bg-surface text-foreground shadow-2xs ring-1 ring-border/80"
-                    : "bg-surface/60 hover:bg-surface"
-                )}
               >
-                <SessionAvatar
-                  label={projectLeader.name}
-                  color={projectLeader.avatarColor || "#3564f5"}
-                  shape={projectLeader.avatarShape || "hexagon"}
-                  size="sm"
-                  variant="agent"
-                  isMaster
-                  animated
-                />
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">
-                  Leader
-                </span>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full",
-                      leaderSession?.status === "running"
-                        ? "bg-primary animate-pulse"
-                        : leaderSession?.status === "waiting_approval"
-                          ? "bg-amber-500 animate-pulse"
-                          : "bg-emerald-500"
-                    )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (projectLeader.sessionId) {
+                      onSelectSession(projectLeader.sessionId);
+                    }
+                  }}
+                  className={cn(
+                    "group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer",
+                    isLeaderActive
+                      ? "bg-surface text-foreground shadow-2xs ring-1 ring-border/80"
+                      : "bg-surface/60 hover:bg-surface"
+                  )}
+                >
+                  <SessionAvatar
+                    label={projectLeader.name}
+                    color={projectLeader.avatarColor || "#3564f5"}
+                    shape={projectLeader.avatarShape || "hexagon"}
+                    size="sm"
+                    variant="agent"
+                    isMaster
+                    animated
                   />
-                  总控
-                </span>
-              </button>
+                  <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">
+                    Leader
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    <span
+                      className={cn(
+                        "h-1.5 w-1.5 rounded-full",
+                        leaderSession?.status === "running"
+                          ? "bg-foreground animate-pulse"
+                          : leaderSession?.status === "waiting_approval"
+                            ? "bg-amber-500 animate-pulse"
+                            : "bg-emerald-500"
+                      )}
+                    />
+                    总控
+                  </span>
+                </button>
+              </CodexHoverCard>
             )}
 
-            {/* 2. 协作群组（皇冠图标直接表意负责人，去掉重复文字） */}
+            {/* 2. 协作群组（整行停留 420ms 弹出 Codex 分割线详情卡） */}
             <div className="space-y-0.5">
               <div className="flex items-center justify-between px-1.5 pb-0.5 text-[11px] font-medium text-muted-foreground">
                 <span>群组</span>
@@ -674,46 +689,65 @@ export function Sidebar({
                       : null) ??
                     members[0] ??
                     null;
+                  const memberNames = members
+                    .map((m) => (m.isMaster ? "Leader" : m.name))
+                    .join("、");
 
                   return (
-                    <button
+                    <CodexHoverCard
                       key={group.id}
-                      type="button"
-                      onClick={() => onSelectGroup(group.id)}
-                      title={owner ? `${group.name} · 负责人 ${owner.name}` : group.name}
-                      className={cn(
-                        "group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer",
-                        isActive
-                          ? "bg-surface text-foreground font-medium shadow-2xs ring-1 ring-border/70"
-                          : "text-foreground/85 hover:bg-accent"
-                      )}
+                      placement="right"
+                      delayMs={420}
+                      content={{
+                        headIcon: <Users className="h-3.5 w-3.5" />,
+                        title: group.name,
+                        metaIcon: <Crown className="h-3.5 w-3.5" />,
+                        metaText: `${members.length} 位成员${owner ? ` · 负责人 ${owner.name}` : ""}`,
+                        detailText: memberNames
+                          ? `成员：${memberNames}`
+                          : "暂未添加成员",
+                        actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+                        actionLabel: "进入群聊",
+                        onAction: () => onSelectGroup(group.id),
+                      }}
                     >
-                      <TeamCollageAvatar
-                        members={members}
-                        ownerAgentId={owner?.id ?? null}
-                        size="sm"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[12.5px] font-medium">
-                          {group.name}
-                        </div>
-                        {owner && (
-                          <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground">
-                            <Crown className="h-2.5 w-2.5 shrink-0 text-amber-500" />
-                            <span className="truncate">{owner.name}</span>
-                          </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectGroup(group.id)}
+                        className={cn(
+                          "group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer",
+                          isActive
+                            ? "bg-surface text-foreground font-medium shadow-2xs ring-1 ring-border/70"
+                            : "text-foreground/85 hover:bg-accent"
                         )}
-                      </div>
-                      <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground/75">
-                        {members.length}
-                      </span>
-                    </button>
+                      >
+                        <TeamCollageAvatar
+                          members={members}
+                          ownerAgentId={owner?.id ?? null}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[12.5px] font-medium">
+                            {group.name}
+                          </div>
+                          {owner && (
+                            <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground">
+                              <Crown className="h-2.5 w-2.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate">{owner.name}</span>
+                            </div>
+                          )}
+                        </div>
+                        <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground/75">
+                          {members.length}
+                        </span>
+                      </button>
+                    </CodexHoverCard>
                   );
                 })
               )}
             </div>
 
-            {/* 3. 成员（单行极简，去掉被截断的冗长技术职责，悬停可见详情） */}
+            {/* 3. 成员（保留专属 Agent 头像，去掉多余彩色竖条；整行停留 420ms 弹出 Codex 详情卡） */}
             <div className="space-y-0.5">
               <div className="flex items-center justify-between px-1.5 pb-0.5 text-[11px] font-medium text-muted-foreground">
                 <span>成员</span>
@@ -738,45 +772,71 @@ export function Sidebar({
                   const modelLabel =
                     agent.model ||
                     profiles.find((p) => p.id === agent.profileId)?.modelName ||
-                    "";
+                    "默认模型";
+                  const statusLabel =
+                    sess?.status === "running"
+                      ? "执行中"
+                      : sess?.status === "waiting_approval"
+                        ? "待复核"
+                        : "就绪";
 
                   return (
-                    <button
+                    <CodexHoverCard
                       key={agent.id}
-                      type="button"
-                      onClick={() => {
-                        if (agent.sessionId) onSelectSession(agent.sessionId);
+                      placement="right"
+                      delayMs={420}
+                      content={{
+                        headIcon: (
+                          <EngineMarkIcon
+                            loopPlugin={sess?.loopPlugin}
+                            className="h-3.5 w-3.5"
+                          />
+                        ),
+                        title: agent.name,
+                        metaText: `${modelLabel} · ${statusLabel}`,
+                        detailText: agent.role || "项目协作成员",
+                        actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+                        actionLabel: `与 ${agent.name} 对话`,
+                        onAction: agent.sessionId
+                          ? () => onSelectSession(agent.sessionId!)
+                          : undefined,
                       }}
-                      title={[agent.name, agent.role, modelLabel].filter(Boolean).join(" · ")}
-                      className={cn(
-                        "group flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer",
-                        isActive
-                          ? "bg-surface text-foreground font-medium shadow-2xs ring-1 ring-border/70"
-                          : "text-foreground/85 hover:bg-accent"
-                      )}
                     >
-                      <span
-                        className="h-4 w-[3px] shrink-0 rounded-full"
-                        style={{ backgroundColor: agent.avatarColor || "#3564f5" }}
-                        aria-hidden="true"
-                      />
-                      <SessionAvatar
-                        label={agent.name}
-                        color={agent.avatarColor}
-                        shape={agent.avatarShape}
-                        size="xs"
-                        variant="agent"
-                        animated={false}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[12.5px]">
-                        {agent.name}
-                      </span>
-                      {sess?.status === "running" ? (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary animate-pulse" />
-                      ) : sess?.status === "waiting_approval" ? (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" />
-                      ) : null}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (agent.sessionId) onSelectSession(agent.sessionId);
+                        }}
+                        className={cn(
+                          "group flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer",
+                          isActive
+                            ? "bg-surface text-foreground font-medium shadow-2xs ring-1 ring-border/70"
+                            : "text-foreground/85 hover:bg-accent"
+                        )}
+                      >
+                        <SessionAvatar
+                          label={agent.name}
+                          color={agent.avatarColor}
+                          shape={agent.avatarShape}
+                          size="xs"
+                          variant="agent"
+                          animated={false}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-[12.5px]">
+                          {agent.name}
+                        </span>
+                        {sess?.status === "running" ? (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground animate-pulse" />
+                        ) : sess?.status === "waiting_approval" ? (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" />
+                        ) : (
+                          <EngineMarkIcon
+                            loopPlugin={sess?.loopPlugin}
+                            className="h-3 w-3 shrink-0 text-muted-foreground/65"
+                          />
+                        )}
+                      </button>
+                    </CodexHoverCard>
                   );
                 })
               )}
@@ -888,15 +948,13 @@ export function Sidebar({
             "review",
             "待复核",
             "bg-amber-400",
-            feedBuckets.review,
-            "#e5a93b"
+            feedBuckets.review
           )}
           {renderFeedGroup(
             "running",
             "进行中",
-            "bg-primary animate-pulse",
-            feedBuckets.running,
-            "#5b82ff"
+            "bg-foreground animate-pulse",
+            feedBuckets.running
           )}
           {renderFeedGroup(
             "done",
@@ -911,7 +969,7 @@ export function Sidebar({
             </div>
           )}
 
-          {/* 精简项目快捷入口 */}
+          {/* 精简项目快捷入口（纯色文件夹图标 + 整行悬停 Codex 详情卡） */}
           {projects.length > 0 && (
             <div className="pt-2">
               <div className="mb-1 flex items-center justify-between px-1.5 text-[11px] font-medium text-muted-foreground">
@@ -929,24 +987,40 @@ export function Sidebar({
                 {projects.map((proj) => {
                   const gCount = groups.filter((g) => g.projectId === proj.id).length;
                   const aCount = spaceAgents.filter((a) => a.projectId === proj.id).length;
+                  const shortPath = (proj.paths[0] || "未绑定本地目录").replace(
+                    /^\/Users\/[^/]+/,
+                    "~"
+                  );
                   return (
-                    <button
+                    <CodexHoverCard
                       key={proj.id}
-                      type="button"
-                      onClick={() => onSelectProject(proj.id)}
-                      className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[12px] text-foreground/85 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                      placement="right"
+                      delayMs={420}
+                      content={{
+                        headIcon: <Folder className="h-3.5 w-3.5" />,
+                        title: proj.name,
+                        metaText: `${gCount} 个群组 · ${aCount} 位成员`,
+                        detailIcon: <Folder className="h-3.5 w-3.5" />,
+                        detailText: shortPath,
+                        actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+                        actionLabel: "进入项目空间",
+                        onAction: () => onSelectProject(proj.id),
+                      }}
                     >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: proj.color || "#3564f5" }}
-                        />
-                        <span className="truncate font-medium">{proj.name}</span>
-                      </span>
-                      <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">
-                        {gCount}群 · {aCount}人
-                      </span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => onSelectProject(proj.id)}
+                        className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-[12px] text-foreground/85 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                          <span className="truncate font-medium">{proj.name}</span>
+                        </span>
+                        <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">
+                          {gCount}群 · {aCount}人
+                        </span>
+                      </button>
+                    </CodexHoverCard>
                   );
                 })}
               </div>

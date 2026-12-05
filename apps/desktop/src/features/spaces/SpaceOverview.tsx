@@ -2,18 +2,16 @@ import { useMemo, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
-  CheckCircle2,
-  Clock,
   Crown,
+  Folder,
   FolderPlus,
   MessageSquare,
   MessageSquarePlus,
-  PanelRightOpen,
   Plus,
-  Shield,
   Sparkles,
   Users,
 } from "lucide-react";
+import { CodexHoverCard } from "@/components/ui/codex-hover-card";
 import { EngineMarkIcon } from "@/components/ui/modern-icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionAvatar } from "@/components/ui/session-avatar";
@@ -182,8 +180,8 @@ export function SpaceOverview({
     if (status === "running") {
       return {
         label: "执行中",
-        cls: "bg-primary/12 text-primary",
-        dot: "bg-primary animate-pulse",
+        cls: "bg-accent text-foreground",
+        dot: "bg-foreground animate-pulse",
       };
     }
     if (status === "waiting_approval") {
@@ -209,22 +207,14 @@ export function SpaceOverview({
 
   const renderSessionRowCard = (s: SessionSummary) => {
     const bound = agentBySessionId.get(s.id) ?? null;
-    const proj = s.projectId ? projectById.get(s.projectId) : null;
     const st = sessionStatusBadge(s.status);
     return (
       <button
         key={s.id}
         type="button"
         onClick={() => onOpenSession(s.id)}
-        className="group flex w-full items-center gap-3 rounded-xl border border-border/70 bg-background/50 px-3 py-2.5 text-left transition-all hover:border-primary/35 hover:bg-surface cursor-pointer"
+        className="group flex w-full items-center gap-3 rounded-xl border border-border/70 bg-background/50 px-3 py-2.5 text-left transition-all hover:border-foreground/25 hover:bg-surface cursor-pointer"
       >
-        <span
-          className="h-7 w-[3px] shrink-0 rounded-full"
-          style={{
-            backgroundColor:
-              bound?.avatarColor || proj?.color || "#3564f5",
-          }}
-        />
         <SessionAvatar
           label={bound?.name || s.title}
           color={bound?.avatarColor || s.avatarColor}
@@ -260,133 +250,162 @@ export function SpaceOverview({
             </span>
           </div>
         </div>
-        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
       </button>
     );
   };
 
+  const shortenPath = (p?: string | null) =>
+    p ? p.replace(/^\/Users\/[^/]+/, "~") : "未绑定本地目录";
+
   return (
     <ScrollArea className="h-full flex-1 bg-background">
       <div className="mx-auto max-w-[1100px] space-y-5 px-5 py-5">
-        {/* ==================== 顶部极简标题栏（去除冗余大段技术说明书） ==================== */}
+        {/* ==================== 顶部标题 + 单行精炼状态摘要（去掉臃肿四宫格 KPI 墙） ==================== */}
         {scopedProject ? (
-          <section className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span
-                className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: scopedProject.color || "#3f3f46" }}
-              />
-              <h1 className="truncate text-[19px] font-bold tracking-tight text-foreground">
-                {scopedProject.name}
-              </h1>
-            </div>
+          <section className="space-y-2.5 px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-foreground">
+                  <Folder className="h-3.5 w-3.5" />
+                </span>
+                <h1 className="truncate text-[19px] font-bold tracking-tight text-foreground">
+                  {scopedProject.name}
+                </h1>
+              </div>
 
-            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-              {onEnterProjectIm && (
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                {onEnterProjectIm && (
+                  <button
+                    type="button"
+                    onClick={() => onEnterProjectIm(scopedProject)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    开始对话
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => onEnterProjectIm(scopedProject)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
+                  onClick={() => onNewSession("team")}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
                 >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  开始对话
+                  <Users className="h-3.5 w-3.5" />
+                  新建群组
                 </button>
+                <button
+                  type="button"
+                  onClick={() => onNewSession("agent")}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  添加成员
+                </button>
+              </div>
+            </div>
+
+            {/* 单行舒展状态摘要条 */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    pendingSessions.length > 0
+                      ? "bg-amber-500 animate-pulse"
+                      : runningSessions.length > 0
+                        ? "bg-foreground animate-pulse"
+                        : "bg-emerald-500"
+                  )}
+                />
+                {pendingSessions.length > 0
+                  ? `${pendingSessions.length} 项待处理`
+                  : runningSessions.length > 0
+                    ? `${runningSessions.length} 项进行中`
+                    : "全部就绪"}
+              </span>
+              <span className="opacity-40">·</span>
+              <span className="tabular-nums">
+                {uniqueLeaders.length + memberAgents.length} 位成员
+              </span>
+              <span className="opacity-40">·</span>
+              <span className="tabular-nums">{visibleGroups.length} 个群组</span>
+              {scopedProject.paths[0] && (
+                <>
+                  <span className="opacity-40">·</span>
+                  <span
+                    className="min-w-0 truncate font-mono text-[11.5px] opacity-80"
+                    title={scopedProject.paths[0]}
+                  >
+                    {shortenPath(scopedProject.paths[0])}
+                  </span>
+                </>
               )}
-              <button
-                type="button"
-                onClick={() => onNewSession("team")}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
-              >
-                <Users className="h-3.5 w-3.5" />
-                新建群组
-              </button>
-              <button
-                type="button"
-                onClick={() => onNewSession("agent")}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                添加成员
-              </button>
             </div>
           </section>
         ) : (
-          <section className="flex flex-wrap items-center justify-between gap-3 px-0.5">
-            <h1 className="text-[19px] font-bold tracking-tight text-foreground">
-              首页
-            </h1>
+          <section className="space-y-2.5 px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1 className="text-[19px] font-bold tracking-tight text-foreground">
+                首页
+              </h1>
 
-            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onNewSession("direct")}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
-              >
-                <MessageSquarePlus className="h-3.5 w-3.5" />
-                新会话
-              </button>
-              <button
-                type="button"
-                onClick={() => onNewSession("team")}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
-              >
-                <Users className="h-3.5 w-3.5" />
-                新建群组
-              </button>
-              <button
-                type="button"
-                onClick={onNewProject}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-                新建项目
-              </button>
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNewSession("direct")}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[12px] font-medium text-background transition-opacity hover:opacity-90 whitespace-nowrap cursor-pointer"
+                >
+                  <MessageSquarePlus className="h-3.5 w-3.5" />
+                  新会话
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNewSession("team")}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  新建群组
+                </button>
+                <button
+                  type="button"
+                  onClick={onNewProject}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-[12px] font-medium text-foreground transition-colors hover:bg-accent whitespace-nowrap cursor-pointer"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                  新建项目
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground/85">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    pendingSessions.length > 0
+                      ? "bg-amber-500 animate-pulse"
+                      : runningSessions.length > 0
+                        ? "bg-foreground animate-pulse"
+                        : "bg-emerald-500"
+                  )}
+                />
+                {pendingSessions.length > 0
+                  ? `${pendingSessions.length} 项待处理`
+                  : runningSessions.length > 0
+                    ? `${runningSessions.length} 项进行中`
+                    : "全部就绪"}
+              </span>
+              <span className="opacity-40">·</span>
+              <span className="tabular-nums">{projects.length} 个项目空间</span>
+              <span className="opacity-40">·</span>
+              <span className="tabular-nums">
+                {uniqueLeaders.length + memberAgents.length} 位成员
+              </span>
+              <span className="opacity-40">·</span>
+              <span className="tabular-nums">{visibleGroups.length} 个群组</span>
             </div>
           </section>
         )}
-
-        {/* ==================== 4 格极简指标卡（去废话、一眼直观） ==================== */}
-        <section className="v4-kpi-grid">
-          <div className="v4-bento-card flex min-w-0 items-center justify-between px-4 py-3.5">
-            <div>
-              <div className="text-[11.5px] text-muted-foreground">成员</div>
-              <div className="mt-1 text-[22px] font-bold leading-none tabular-nums text-foreground">
-                {uniqueLeaders.length + memberAgents.length}
-              </div>
-            </div>
-            <Crown className="h-4 w-4 shrink-0 text-muted-foreground/55" />
-          </div>
-
-          <div className="v4-bento-card flex min-w-0 items-center justify-between px-4 py-3.5">
-            <div>
-              <div className="text-[11.5px] text-muted-foreground">群组</div>
-              <div className="mt-1 text-[22px] font-bold leading-none tabular-nums text-foreground">
-                {visibleGroups.length}
-              </div>
-            </div>
-            <Users className="h-4 w-4 shrink-0 text-muted-foreground/55" />
-          </div>
-
-          <div className="v4-bento-card flex min-w-0 items-center justify-between px-4 py-3.5">
-            <div>
-              <div className="text-[11.5px] text-muted-foreground">进行中</div>
-              <div className="mt-1 text-[22px] font-bold leading-none tabular-nums text-foreground">
-                {runningSessions.length}
-              </div>
-            </div>
-            <Clock className="h-4 w-4 shrink-0 text-muted-foreground/55" />
-          </div>
-
-          <div className="v4-bento-card flex min-w-0 items-center justify-between px-4 py-3.5">
-            <div>
-              <div className="text-[11.5px] text-muted-foreground">待处理</div>
-              <div className="mt-1 text-[22px] font-bold leading-none tabular-nums text-amber-600 dark:text-amber-400">
-                {pendingSessions.length}
-              </div>
-            </div>
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground/55" />
-          </div>
-        </section>
 
         {/* ==================== 全局模式：项目空间 Bento 网格 ==================== */}
         {!scopedProject && (
@@ -398,7 +417,7 @@ export function SpaceOverview({
               <button
                 type="button"
                 onClick={onNewProject}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
                 新建项目空间
@@ -416,7 +435,7 @@ export function SpaceOverview({
                 <button
                   type="button"
                   onClick={onNewProject}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-[12px] font-medium text-primary-foreground cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-foreground px-4 text-[12px] font-medium text-background cursor-pointer"
                 >
                   <FolderPlus className="h-3.5 w-3.5" />
                   创建项目
@@ -459,35 +478,27 @@ export function SpaceOverview({
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold text-white shadow-2xs"
-                              style={{
-                                backgroundColor: proj.color || "#3564f5",
-                              }}
-                            >
-                              {proj.name
-                                .replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, "")
-                                .slice(0, 2)
-                                .toUpperCase() || "PR"}
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-accent/70 text-foreground">
+                              <Folder className="h-4 w-4" />
                             </span>
                             <div className="min-w-0">
                               <div className="truncate text-[13.5px] font-semibold text-foreground">
                                 {proj.name}
                               </div>
-                              <div className="truncate text-[11px] text-muted-foreground">
-                                {proj.paths[0] || "未绑定本地目录"}
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                {shortenPath(proj.paths[0])}
                               </div>
                             </div>
                           </div>
-                          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
                         </div>
 
                         {/* Leader 状态条 */}
                         {pLeader && (
                           <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-elevated px-2.5 py-1.5 text-[11px]">
                             <span className="flex min-w-0 items-center gap-1.5">
-                              <Crown className="h-3 w-3 shrink-0 text-amber-500" />
+                              <Crown className="h-3 w-3 shrink-0 text-muted-foreground" />
                               <span className="truncate font-medium text-foreground">
                                 Leader
                               </span>
@@ -520,7 +531,7 @@ export function SpaceOverview({
                           </span>
                         </div>
                         {pRunning > 0 && (
-                          <span className="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-medium text-primary">
+                          <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-medium text-foreground">
                             {pRunning} 运行中
                           </span>
                         )}
@@ -533,13 +544,13 @@ export function SpaceOverview({
           </section>
         )}
 
-        {/* ==================== 项目模式：唯一 Leader + 单 Agent 阵容 + Agent 群组 ==================== */}
+        {/* ==================== 项目模式：成员矩阵 + 群组（全卡延迟触发 Codex 分割线详情卡） ==================== */}
         {scopedProject && (
           <>
             <section className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <h2 className="text-[13.5px] font-semibold text-foreground">
-                  成员 ({uniqueLeaders.length + memberAgents.length})
+                  项目成员 ({uniqueLeaders.length + memberAgents.length})
                 </h2>
                 <div className="flex items-center gap-2">
                   {visibleGroups.length === 0 && (
@@ -577,40 +588,75 @@ export function SpaceOverview({
                     ? sessions.find((s) => s.id === agent.sessionId)
                     : null;
                   const st = sessionStatusBadge(sess?.status);
+                  const displayName = agent.isMaster ? "Leader" : agent.name;
+                  const modelName = modelForAgent(agent);
+                  const roleText = agent.isMaster
+                    ? agent.role || "统筹项目需求、任务拆解与跨角色协作"
+                    : agent.role || "协作成员";
+                  const subtitle = agent.isMaster
+                    ? `项目总控 · ${roleText}`
+                    : roleText;
+
                   return (
-                    <button
+                    <CodexHoverCard
                       key={agent.id}
-                      type="button"
-                      onClick={() => {
-                        if (agent.sessionId) onOpenSession(agent.sessionId);
-                      }}
-                      title={`${agent.isMaster ? "Leader" : agent.name} · ${modelForAgent(agent)}`}
-                      className="v4-bento-card group flex min-w-0 items-center gap-3 p-3.5 text-left cursor-pointer"
-                    >
-                      <SessionAvatar
-                        label={agent.name}
-                        color={agent.avatarColor}
-                        shape={agent.avatarShape}
-                        size="md"
-                        variant="agent"
-                        isMaster={agent.isMaster}
-                        animated
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="truncate text-[13px] font-semibold text-foreground">
-                            {agent.isMaster ? "Leader" : agent.name}
-                          </span>
-                          <span
-                            className={cn("h-2 w-2 shrink-0 rounded-full", st.dot)}
-                            title={st.label}
+                      placement="bottom"
+                      delayMs={480}
+                      content={{
+                        headIcon: (
+                          <EngineMarkIcon
+                            loopPlugin={sess?.loopPlugin}
+                            className="h-3.5 w-3.5"
                           />
+                        ),
+                        title: displayName,
+                        metaText: `${modelName} · ${st.label}`,
+                        detailText: roleText,
+                        actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+                        actionLabel: `与 ${displayName} 对话`,
+                        onAction: agent.sessionId
+                          ? () => onOpenSession(agent.sessionId!)
+                          : undefined,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (agent.sessionId) onOpenSession(agent.sessionId);
+                        }}
+                        className="v4-bento-card group flex w-full min-w-0 items-center gap-3 p-3.5 text-left cursor-pointer"
+                      >
+                        <SessionAvatar
+                          label={agent.name}
+                          color={agent.avatarColor}
+                          shape={agent.avatarShape}
+                          size="md"
+                          variant="agent"
+                          isMaster={agent.isMaster}
+                          animated
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[13.5px] font-semibold text-foreground whitespace-nowrap">
+                              {displayName}
+                            </span>
+                            <span className="inline-flex shrink-0 items-center gap-1.5 text-muted-foreground">
+                              <EngineMarkIcon
+                                loopPlugin={sess?.loopPlugin}
+                                className="h-3.5 w-3.5 opacity-80"
+                              />
+                              <span
+                                className={cn("h-1.5 w-1.5 rounded-full", st.dot)}
+                                title={st.label}
+                              />
+                            </span>
+                          </div>
+                          <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground whitespace-nowrap">
+                            {subtitle}
+                          </p>
                         </div>
-                        <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
-                          {agent.isMaster ? "项目总控" : agent.role || "协作成员"}
-                        </p>
-                      </div>
-                    </button>
+                      </button>
+                    </CodexHoverCard>
                   );
                 })}
               </div>
@@ -620,7 +666,7 @@ export function SpaceOverview({
             <section className="space-y-2.5">
               <div className="flex items-center justify-between px-0.5">
                 <h2 className="text-[13.5px] font-semibold text-foreground">
-                  群组 ({visibleGroups.length})
+                  协作群组 ({visibleGroups.length})
                 </h2>
                 <button
                   type="button"
@@ -658,43 +704,61 @@ export function SpaceOverview({
                         : null) ??
                       gMembers[0] ??
                       null;
+                    const memberNames = gMembers
+                      .map((m) => (m.isMaster ? "Leader" : m.name))
+                      .join("、");
+
                     return (
-                      <button
+                      <CodexHoverCard
                         key={group.id}
-                        type="button"
-                        onClick={() => onOpenGroup(group.id)}
-                        className="v4-bento-card group flex min-w-0 items-center gap-3.5 p-4 text-left cursor-pointer"
+                        placement="bottom"
+                        delayMs={480}
+                        content={{
+                          headIcon: <Users className="h-3.5 w-3.5" />,
+                          title: group.name,
+                          metaIcon: <Crown className="h-3.5 w-3.5" />,
+                          metaText: `${gMembers.length} 位成员${owner ? ` · 负责人 ${owner.name}` : ""}`,
+                          detailText: memberNames
+                            ? `成员：${memberNames}`
+                            : "暂未添加成员，进入后可随时拉入项目成员",
+                          actionIcon: <MessageSquare className="h-3.5 w-3.5" />,
+                          actionLabel: "进入群聊",
+                          onAction: () => onOpenGroup(group.id),
+                        }}
                       >
-                        <TeamCollageAvatar
-                          members={gMembers}
-                          ownerAgentId={owner?.id ?? null}
-                          size="lg"
-                        />
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[13.5px] font-semibold text-foreground">
-                              {group.name}
-                            </span>
-                            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                              {gMembers.length} 人
-                            </span>
+                        <button
+                          type="button"
+                          onClick={() => onOpenGroup(group.id)}
+                          className="v4-bento-card group flex w-full min-w-0 items-center gap-3.5 p-4 text-left cursor-pointer"
+                        >
+                          <TeamCollageAvatar
+                            members={gMembers}
+                            ownerAgentId={owner?.id ?? null}
+                            size="lg"
+                          />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-[13.5px] font-semibold text-foreground">
+                                {group.name}
+                              </span>
+                              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                                {gMembers.length} 人
+                              </span>
+                            </div>
+                            {owner ? (
+                              <div className="flex items-center gap-1 text-[11.5px] text-muted-foreground">
+                                <Crown className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                <span className="truncate">负责人 · {owner.name}</span>
+                              </div>
+                            ) : (
+                              <div className="truncate text-[11.5px] text-muted-foreground/75">
+                                暂未添加成员
+                              </div>
+                            )}
                           </div>
-                          {owner ? (
-                            <div
-                              className="flex items-center gap-1 text-[11.5px] text-muted-foreground"
-                              title={`群负责人：${owner.name}`}
-                            >
-                              <Crown className="h-3 w-3 shrink-0 text-amber-500" />
-                              <span className="truncate">{owner.name}</span>
-                            </div>
-                          ) : (
-                            <div className="truncate text-[11.5px] text-muted-foreground/75">
-                              暂未添加成员
-                            </div>
-                          )}
-                        </div>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
-                      </button>
+                          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+                        </button>
+                      </CodexHoverCard>
                     );
                   })}
                 </div>

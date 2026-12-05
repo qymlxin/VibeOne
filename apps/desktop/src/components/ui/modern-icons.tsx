@@ -195,7 +195,7 @@ export function EngineMarkIcon({
       <svg viewBox="0 0 24 24" fill="none" className={cn("h-3.5 w-3.5 shrink-0", className)} aria-hidden="true">
         <path
           d="M12 2.2v6.6M12 15.2v6.6M2.2 12h6.6M15.2 12h6.6M5.1 5.1l4.6 4.6M14.3 14.3l4.6 4.6M18.9 5.1l-4.6 4.6M9.7 14.3l-4.6 4.6"
-          stroke="#D97757"
+          stroke="currentColor"
           strokeWidth="2.1"
           strokeLinecap="round"
         />

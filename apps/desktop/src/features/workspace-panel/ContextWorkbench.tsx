@@ -19,12 +19,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  BrowserDuotoneIcon,
-  FilesDuotoneIcon,
-  GitDiffDuotoneIcon,
-  TerminalDuotoneIcon,
-} from "@/components/ui/modern-icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { DaemonClient } from "@/lib/daemon";
 import { loadPluginPanels, type LoadedPluginPanel } from "@/lib/plugin-runtime";
@@ -80,7 +74,7 @@ function TabIcon({ kind }: { kind: ContextTabItem["kind"] }) {
     case "runs":
       return <Activity className="h-3.5 w-3.5 shrink-0" />;
     case "plugin":
-      return <Plug className="h-3.5 w-3.5 shrink-0 text-primary" />;
+      return <Plug className="h-3.5 w-3.5 shrink-0" />;
   }
 }
 
@@ -402,7 +396,7 @@ export function ContextWorkbench({
           : "right-drawer-container flex h-full shrink-0 flex-col overflow-hidden border-l border-border bg-surface"
       }
     >
-      {/* 紧凑 40px 顶部多标签条：只保留一个简洁「+」点击即开「新标签页」，彻底消除重复 */}
+      {/* 紧凑 40px 顶部多标签条：固定预留 16px 关闭槽位，悬停 0px 挤压 */}
       <header className="flex h-[40px] shrink-0 items-center justify-between gap-1.5 border-b border-border bg-[var(--bar)] px-2">
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
@@ -410,7 +404,8 @@ export function ContextWorkbench({
             return (
               <div
                 key={tab.id}
-                className={`group inline-flex h-[28px] items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-medium transition-colors shrink-0 ${
+                data-right-tab={tab.kind}
+                className={`group inline-flex h-[28px] items-center gap-1 rounded-lg pl-2.5 pr-1.5 text-[11.5px] font-medium transition-colors shrink-0 ${
                   active
                     ? "bg-surface text-foreground shadow-2xs ring-1 ring-border/70"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -419,7 +414,7 @@ export function ContextWorkbench({
                 <button
                   type="button"
                   onClick={() => setActiveTabId(tab.id)}
-                  className="inline-flex items-center gap-1.5 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
                   <TabIcon kind={tab.kind} />
                   <span>{tab.title}</span>
@@ -434,7 +429,11 @@ export function ContextWorkbench({
                     type="button"
                     onClick={() => closeTab(tab.id)}
                     aria-label={`关闭 ${tab.title}`}
-                    className={`${active ? "opacity-55" : "hidden group-hover:inline-flex opacity-55"} hover:opacity-100 cursor-pointer`}
+                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded transition-opacity hover:bg-accent cursor-pointer ${
+                      active
+                        ? "opacity-65 hover:opacity-100"
+                        : "opacity-0 group-hover:opacity-65 hover:!opacity-100"
+                    }`}
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -522,38 +521,38 @@ export function ContextWorkbench({
               />
             </form>
 
-            {/* 统一单色高定 2×2 紧凑圆角卡片（小白友好表达，零技术黑话） */}
+            {/* 统一纯色现代 2×2 圆角卡片（保留小白友好 1 句说明，无彩色杂块） */}
             <div className="v4-launcher-grid">
               {[
                 {
                   kind: "files" as const,
                   tabTitle: "文件",
                   title: "文件",
-                  meta: "浏览与预览项目文件",
-                  Icon: FilesDuotoneIcon,
+                  meta: "浏览目录树、查看代码与图片",
+                  Icon: Folder,
                 },
                 {
                   kind: "changes" as const,
                   tabTitle: "变更",
                   title: "变更",
                   meta: git?.changes.length
-                    ? `${git.changes.length} 个文件有改动`
-                    : "查看最近修改记录",
-                  Icon: GitDiffDuotoneIcon,
+                    ? `${git.changes.length} 个文件有改动 · 查看差异`
+                    : "查看本轮修改与对比差异",
+                  Icon: GitBranch,
                 },
                 {
                   kind: "terminal" as const,
                   tabTitle: "终端",
                   title: "终端",
-                  meta: "运行命令",
-                  Icon: TerminalDuotoneIcon,
+                  meta: `自动切换到当前项目目录（${workspaceName}）`,
+                  Icon: TerminalIcon,
                 },
                 {
                   kind: "browser" as const,
                   tabTitle: "网页",
                   title: "网页",
-                  meta: "浏览并圈选批注页面",
-                  Icon: BrowserDuotoneIcon,
+                  meta: "预览页面并圈选元素直接对话",
+                  Icon: Globe,
                 },
               ].map(({ kind, tabTitle, title, meta, Icon }) => (
                 <button
@@ -562,7 +561,7 @@ export function ContextWorkbench({
                   onClick={() => openOrAddTab(kind, tabTitle)}
                   className="group flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border border-border bg-surface p-3.5 text-left transition-all hover:border-foreground/25 hover:bg-surface-elevated cursor-pointer"
                 >
-                  <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/80 bg-background-subtle text-foreground/85 transition-transform group-hover:scale-105">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border bg-accent/70 text-foreground transition-transform group-hover:scale-105">
                     <Icon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 w-full">
@@ -788,7 +787,7 @@ export function ContextWorkbench({
                           );
                           setActiveTabId(id);
                         }}
-                        className="text-primary hover:underline cursor-pointer"
+                        className="text-foreground underline-offset-2 hover:underline cursor-pointer"
                       >
                         查看 {turn.changedFiles.length} 处变更
                       </button>
