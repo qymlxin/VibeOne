@@ -1,11 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
-import { File, FileDiff } from "@pierre/diffs/react";
-import { parsePatchFiles } from "@pierre/diffs";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
+import {
+  File,
+  FileDiff,
+  MultiFileDiff,
+  Virtualizer,
+} from "@pierre/diffs/react";
+
+export { Virtualizer };
 
 function readThemeMode(): "light" | "dark" {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
+/** 自动监听工作台亮/暗色主题切换并同步给 Pierre Shadow DOM */
 export function usePierreTheme(): "light" | "dark" {
   const [mode, setMode] = useState<"light" | "dark">(readThemeMode);
   useEffect(() => {
@@ -19,11 +27,19 @@ export function usePierreTheme(): "light" | "dark" {
   return mode;
 }
 
-const SHARED_CSS =
-  ":host { --diffs-dark-bg: #0b101b; --diffs-light-bg: #fafbfd; font-size: 12px; }";
+const SHARED_OPTIONS = {
+  theme: { dark: "pierre-dark", light: "pierre-light" },
+  diffStyle: "unified" as const,
+  diffIndicators: "bars" as const,
+  hunkSeparators: "line-info" as const,
+  overflow: "scroll" as const,
+  stickyHeader: true,
+  unsafeCSS:
+    ":host { --diffs-dark-bg: var(--bg, #111318); --diffs-light-bg: var(--bg, #ffffff); --diffs-font-size: 12px; --diffs-line-height: 21px; }",
+};
 
 /**
- * 基于 @pierre/diffs (Shiki) 的真实语法高亮代码阅读器，自动适配亮/暗双色主题。
+ * 1:1 复刻原版 `PierreFile`：基于 `@pierre/diffs` `<File>` 的只读语法高亮代码视图。
  */
 export function PierreCodeView({
   path,
@@ -34,49 +50,58 @@ export function PierreCodeView({
 }) {
   const themeType = usePierreTheme();
   const options = useMemo(
-    () => ({
-      theme: { dark: "pierre-dark", light: "pierre-light" },
-      themeType,
-      overflow: "scroll" as const,
-      disableFileHeader: true,
-      unsafeCSS: SHARED_CSS,
-    }),
+    () => ({ ...SHARED_OPTIONS, themeType, disableFileHeader: true }),
     [themeType]
   );
   const file = useMemo(() => ({ name: path, contents: content }), [path, content]);
 
-  return <File file={file} options={options} disableWorkerPool className="w-full" />;
+  return (
+    <File
+      file={file}
+      options={options}
+      disableWorkerPool
+      className="block w-full min-w-0"
+    />
+  );
 }
 
 /**
- * 基于 @pierre/diffs (Shiki) 的专业 Diff 审阅视图，支持 Unified / Split 分栏切换。
+ * 1:1 复刻原版 `PierreDiff`：基于 `@pierre/diffs` `<FileDiff>` / `<MultiFileDiff>` 的专业 Diff 视图。
+ * 支持 Unified / Split 切换、折叠、sticky header 与自定义头部前缀（折叠箭头）。
  */
 export function PierrePatchView({
   patch,
   path,
+  oldText,
+  newText,
   diffStyle = "unified",
+  collapsed = false,
+  disableFileHeader = false,
+  renderHeaderPrefix,
 }: {
-  patch: string;
+  patch?: string;
   path: string;
+  oldText?: string | null;
+  newText?: string | null;
   diffStyle?: "unified" | "split";
+  collapsed?: boolean;
+  disableFileHeader?: boolean;
+  renderHeaderPrefix?: (fileDiff: FileDiffMetadata) => ReactNode;
 }) {
   const themeType = usePierreTheme();
   const options = useMemo(
     () => ({
-      theme: { dark: "pierre-dark", light: "pierre-light" },
+      ...SHARED_OPTIONS,
       themeType,
       diffStyle,
-      diffIndicators: "bars" as const,
-      hunkSeparators: "line-info" as const,
-      overflow: "scroll" as const,
-      disableFileHeader: true,
-      unsafeCSS: SHARED_CSS,
+      collapsed,
+      disableFileHeader,
     }),
-    [themeType, diffStyle]
+    [themeType, diffStyle, collapsed, disableFileHeader]
   );
 
   const parsed = useMemo(() => {
-    if (!patch.trim()) return { files: [], error: false };
+    if (!patch || !patch.trim()) return { files: [] as FileDiffMetadata[], error: false };
     try {
       const normalized = patch.startsWith("@@")
         ? `--- a/${path}\n+++ b/${path}\n${patch}`
@@ -84,29 +109,82 @@ export function PierrePatchView({
       const files = parsePatchFiles(normalized).flatMap((group) => group.files);
       return { files, error: false };
     } catch {
-      return { files: [], error: true };
+      return { files: [] as FileDiffMetadata[], error: true };
     }
   }, [patch, path]);
 
-  if (parsed.error || parsed.files.length === 0) {
+  if (patch && parsed.files.length > 0) {
     return (
-      <pre className="p-3 text-[11px] font-mono text-foreground/90 whitespace-pre overflow-x-auto bg-[#fafbfd] dark:bg-[#0b101b]">
-        {patch || "暂无文本 Diff 内容"}
-      </pre>
+      <div className="w-full min-w-0">
+        {parsed.files.map((fileDiff, index) => (
+          <FileDiff
+            key={`${fileDiff.name}:${index}`}
+            fileDiff={fileDiff}
+            options={options}
+            renderHeaderPrefix={renderHeaderPrefix}
+            disableWorkerPool
+            className="block w-full min-w-0"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (oldText != null && newText != null) {
+    return (
+      <MultiFileDiff
+        oldFile={{ name: path, contents: oldText }}
+        newFile={{ name: path, contents: newText }}
+        options={options}
+        renderHeaderPrefix={renderHeaderPrefix}
+        disableWorkerPool
+        className="block w-full min-w-0"
+      />
+    );
+  }
+
+  if (newText != null) {
+    return (
+      <MultiFileDiff
+        oldFile={null}
+        newFile={{ name: path, contents: newText }}
+        options={options}
+        renderHeaderPrefix={renderHeaderPrefix}
+        disableWorkerPool
+        className="block w-full min-w-0"
+      />
+    );
+  }
+
+  if (oldText != null) {
+    return (
+      <MultiFileDiff
+        oldFile={{ name: path, contents: oldText }}
+        newFile={null}
+        options={options}
+        renderHeaderPrefix={renderHeaderPrefix}
+        disableWorkerPool
+        className="block w-full min-w-0"
+      />
+    );
+  }
+
+  if (parsed.error && patch) {
+    return (
+      <details className="px-3 py-2 text-xs text-muted-foreground">
+        <summary className="cursor-pointer hover:text-foreground">
+          差异格式无法解析，查看原始文本
+        </summary>
+        <pre className="mt-2 overflow-x-auto whitespace-pre font-mono text-[11px] text-foreground/90">
+          {patch}
+        </pre>
+      </details>
     );
   }
 
   return (
-    <div className="w-full">
-      {parsed.files.map((fileDiff, index) => (
-        <FileDiff
-          key={`${fileDiff.name}:${index}`}
-          fileDiff={fileDiff}
-          options={options}
-          disableWorkerPool
-          className="w-full"
-        />
-      ))}
-    </div>
+    <p className="px-3.5 py-3 text-xs text-muted-foreground">
+      当前范围暂无文本差异。
+    </p>
   );
 }

@@ -177,6 +177,48 @@
   box-shadow: var(--card-shadow);
 }
 
+/* 原版 diff-treatment 统一色彩变量与 Shimmer 扫光动画（对齐 Vercel ai-elements） */
+:root {
+  --diff-green: #18763b;
+  --diff-red: #c62d29;
+}
+
+.dark {
+  --diff-green: #38c66b;
+  --diff-red: #ff5c57;
+}
+
+.vibe-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--foreground) 48%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: vibeone-shimmer 2.1s linear infinite;
+}
+
+@keyframes vibeone-shimmer {
+  0% {
+    background-position: 140% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vibe-shimmer {
+    animation: none;
+    background: none;
+    color: var(--foreground);
+  }
+}
+
 /* 原版 Agent 动态拟人图标动画（温柔眨眼 + 悬停歪头打招呼，遵循减弱动态偏好） */
 .agent-avatar-eyes {
   transform-box: fill-box;

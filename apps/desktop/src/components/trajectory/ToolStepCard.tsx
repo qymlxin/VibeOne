@@ -1,20 +1,20 @@
 import { useState } from "react";
 import {
   AlertCircle,
+  ArrowUpRight,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Circle,
   Copy,
-  FileCode2,
-  FileDiff as FileDiffIcon,
   FilePenLine,
   FolderSearch,
   Info,
   ListChecks,
   Loader2,
   Plug,
+  Search,
   Terminal,
   Wrench,
   XCircle,
@@ -25,6 +25,7 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { FileContextMenu, type FileContextMenuState } from "@/components/ui/file-context-menu";
+import { FileTypeIcon } from "@/components/ui/file-type-icon";
 import { PierrePatchView } from "@/components/ui/pierre-code";
 import { cn, formatDuration } from "@/lib/utils";
 import type { TrajectoryStep } from "@/lib/types";
@@ -45,8 +46,9 @@ function formatInputPreview(input: unknown): string {
 }
 
 /**
- * 连续文件读取聚合条（Trae / Dimo 极简胶囊行）：
- * - 点击优先展示已捕获的读取内容；无内容时若提供 onOpenFile 则直接在右侧工作区打开该文件。
+ * 智能探索折叠组（1:1 复刻批准稿，参考 Cursor / assistant-ui GroupedParts）：
+ * - 自动归组连续的文件读取（read）与代码检索（search）操作，单行呈现汇总，展开后每行带彩色 FileTypeIcon 与耗时；
+ * - 点击任意文件行左键直接在右侧 @pierre/diffs 文件预览打开，右键唤出多方式打开菜单。
  */
 export function FileReadCluster({
   steps,
@@ -55,68 +57,120 @@ export function FileReadCluster({
   steps: ToolCallStep[];
   onOpenFile?: (path: string, mode?: "preview" | "source") => void;
 }) {
+  const hasRunning = steps.some((s) => s.status === "running");
+  const [open, setOpen] = useState(hasRunning || steps.length <= 2);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [ctxMenu, setCtxMenu] = useState<FileContextMenuState | null>(null);
+
+  const readCount = steps.filter((s) => s.category === "read").length;
+  const searchCount = steps.filter((s) => s.category === "search").length;
+  const totalDuration = steps.reduce((acc, s) => acc + (s.durationMs || 0), 0);
+
+  const summaryBits: string[] = [];
+  if (readCount > 0) summaryBits.push(`读取 ${readCount} 个文件`);
+  if (searchCount > 0) summaryBits.push(`搜索 ${searchCount} 次`);
+  const summaryLabel = summaryBits.join("、") || `探索 ${steps.length} 项`;
+
   const selected = steps.find((s) => s.id === selectedId) ?? null;
   const selectedText = selected ? selected.output?.trim() || "" : "";
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <FileCode2 className="h-3.5 w-3.5 text-muted-foreground" />
-          已读取 {steps.length} 个文件
+    <div className="space-y-1">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="group flex w-full items-center gap-2 rounded-[7px] px-1.5 py-0.5 text-left text-[12px] text-muted-foreground hover:bg-accent/60 hover:text-foreground cursor-pointer transition-colors"
+      >
+        <span className={cn("truncate flex-1", hasRunning && "vibe-shimmer")}>
+          <strong className="font-medium text-foreground/85">
+            {hasRunning ? "正在检索代码库" : "已检索代码库"}
+          </strong>
+          {" · "}
+          {summaryLabel}
         </span>
-        {steps.map((step) => {
-          const inputObj =
-            typeof step.input === "object" && step.input !== null
-              ? (step.input as Record<string, unknown>)
-              : {};
-          const rawPath = String(inputObj.path ?? step.summary);
-          const display = rawPath.replace(/^读取\s+/, "");
-          const isActive = selectedId === step.id;
-          const hasOutput = Boolean(step.output?.trim());
+        {totalDuration > 0 && (
+          <span className="text-[10.5px] font-mono text-muted-foreground/75 tabular-nums shrink-0">
+            {formatDuration(totalDuration)}
+          </span>
+        )}
+        <ChevronRight
+          className={cn(
+            "h-3 w-3 shrink-0 text-muted-foreground/70 transition-transform duration-150",
+            open && "rotate-90"
+          )}
+        />
+      </button>
 
-          return (
-            <button
-              key={step.id}
-              type="button"
-              onClick={() => {
-                if (onOpenFile && display) {
-                  onOpenFile(display, "preview");
-                } else if (hasOutput) {
-                  setSelectedId(isActive ? null : step.id);
+      {open && (
+        <div className="ml-1 border-l-[1.5px] border-border/80 pl-2.5 py-0.5 space-y-0.5">
+          {steps.map((step) => {
+            const inputObj =
+              typeof step.input === "object" && step.input !== null
+                ? (step.input as Record<string, unknown>)
+                : {};
+            const isSearch = step.category === "search";
+            const rawTarget = String(
+              inputObj.path ?? inputObj.query ?? inputObj.pattern ?? step.summary
+            );
+            const display = rawTarget.replace(/^(读取|搜索)\s+/, "");
+            const isActive = selectedId === step.id;
+            const hasOutput = Boolean(step.output?.trim());
+
+            return (
+              <button
+                key={step.id}
+                type="button"
+                onClick={() => {
+                  if (!isSearch && onOpenFile && display) {
+                    onOpenFile(display, "preview");
+                  } else if (hasOutput) {
+                    setSelectedId(isActive ? null : step.id);
+                  }
+                }}
+                onContextMenu={(e) => {
+                  if (isSearch || !display) return;
+                  e.preventDefault();
+                  setCtxMenu({ x: e.clientX, y: e.clientY, filePath: display });
+                }}
+                title={
+                  isSearch
+                    ? display
+                    : `${display}\n左键：应用内打开预览 · 右键：选择其他方式打开`
                 }
-              }}
-              onContextMenu={(e) => {
-                if (!display) return;
-                e.preventDefault();
-                setCtxMenu({ x: e.clientX, y: e.clientY, filePath: display });
-              }}
-              title={`${display}\n左键：应用内打开预览 · 右键：选择其他方式打开`}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11.5px] font-mono transition-colors cursor-pointer",
-                isActive
-                  ? "border-foreground/25 bg-accent text-foreground"
-                  : "border-border bg-background-subtle/70 hover:bg-accent text-foreground/85"
-              )}
-            >
-              {step.status === "running" && (
-                <Loader2 className="h-3 w-3 animate-spin text-primary" />
-              )}
-              <span className="max-w-[240px] truncate">{display}</span>
-              {step.status === "completed" && step.durationMs > 0 && (
-                <span className="text-[10px] text-muted-foreground tabular-nums">
-                  {formatDuration(step.durationMs)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-[6px] px-2 py-1 text-left text-[11.5px] transition-colors cursor-pointer",
+                  isActive
+                    ? "bg-[var(--selected)] text-foreground"
+                    : "text-foreground/85 hover:bg-accent/70"
+                )}
+              >
+                {step.status === "running" ? (
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />
+                ) : isSearch ? (
+                  <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                ) : (
+                  <FileTypeIcon path={display} size={14} />
+                )}
+                <span className="min-w-0 flex-1 truncate font-mono text-[11px]">
+                  {display}
                 </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+                <span className="shrink-0 text-[10.5px] text-muted-foreground tabular-nums">
+                  {step.status === "running"
+                    ? "进行中"
+                    : step.durationMs > 0
+                      ? formatDuration(step.durationMs)
+                      : isSearch
+                        ? "检索"
+                        : "读取"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {selected && selectedText && (
-        <pre className="rounded-lg border border-border bg-code-bg text-code-fg p-2.5 text-[11px] font-mono max-h-56 overflow-auto whitespace-pre-wrap break-all">
+        <pre className="ml-3 rounded-lg border border-border bg-[var(--sidebar)] text-foreground/90 p-2.5 text-[11px] font-mono max-h-56 overflow-auto whitespace-pre-wrap break-all">
           {selectedText}
         </pre>
       )}
@@ -359,32 +413,60 @@ export function GenericToolCard({ step }: { step: ToolCallStep }) {
   );
 }
 
-/** 文件 Diff 展示卡片（接入 @pierre/diffs Shiki 语法高亮） */
-export function FileDiffCard({ step }: { step: FileDiffStep }) {
+/** 文件变更交互卡（1:1 复刻批准稿：彩色图标 + 统计 + 折叠内嵌 Diff + 一键联动右栏 Diff） */
+export function FileDiffCard({
+  step,
+  onOpenDiff,
+}: {
+  step: FileDiffStep;
+  onOpenDiff?: (path: string) => void;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="rounded-lg border border-border bg-surface text-xs overflow-hidden"
+      className="rounded-[9px] border border-border bg-surface text-xs overflow-hidden"
     >
-      <CollapsibleTrigger className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left hover:bg-accent/60 cursor-pointer">
-        <FileDiffIcon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        <span className="font-mono text-foreground truncate">{step.path}</span>
-        <div className="ml-auto flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
-          <span className="text-emerald-600 dark:text-emerald-400">+{step.additions}</span>
-          <span className="text-rose-600 dark:text-rose-400">-{step.deletions}</span>
+      <div className="flex items-center gap-2 px-2.5 py-1.5">
+        <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 text-left hover:text-primary cursor-pointer transition-colors">
+          <FileTypeIcon path={step.path} size={14} />
+          <span className="truncate font-mono text-[11.5px] text-foreground">
+            {step.path}
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] tabular-nums">
+            <span style={{ color: "var(--diff-green)" }}>+{step.additions}</span>
+            <span style={{ color: "var(--diff-red)" }}>−{step.deletions}</span>
+          </span>
           <ChevronRight
             className={cn(
-              "h-3.5 w-3.5 text-muted-foreground transition-transform",
+              "h-3 w-3 shrink-0 text-muted-foreground transition-transform",
               open && "rotate-90"
             )}
           />
-        </div>
-      </CollapsibleTrigger>
+        </CollapsibleTrigger>
+
+        {onOpenDiff && (
+          <button
+            type="button"
+            onClick={() => onOpenDiff(step.path)}
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-[5px] border border-border px-1.5 py-0.5 text-[10.5px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer transition-colors"
+            title="在右侧 Git Diff 面板中定位审阅"
+          >
+            右栏 Diff
+            <ArrowUpRight className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+
       <CollapsibleContent className="border-t border-border max-h-64 overflow-auto">
-        <PierrePatchView patch={step.diff} path={step.path} diffStyle="unified" />
+        <PierrePatchView
+          patch={step.diff}
+          path={step.path}
+          diffStyle="unified"
+          disableFileHeader
+        />
       </CollapsibleContent>
     </Collapsible>
   );

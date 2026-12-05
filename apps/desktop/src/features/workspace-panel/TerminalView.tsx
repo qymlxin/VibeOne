@@ -20,20 +20,29 @@ interface TermTab {
 }
 
 function getXtermTheme(isDark: boolean) {
+  const styles =
+    typeof window !== "undefined"
+      ? getComputedStyle(document.documentElement)
+      : null;
+  const bgVar = styles?.getPropertyValue("--bg").trim();
+  const fgVar = styles?.getPropertyValue("--fg").trim();
+
   if (isDark) {
+    const bg = bgVar || "#111318";
+    const fg = fgVar || "#edf0f5";
     return {
-      background: "#0b101b",
-      foreground: "#e2e8f0",
-      cursor: "#60a5fa",
-      cursorAccent: "#0b101b",
-      selectionBackground: "rgba(79, 134, 247, 0.35)",
-      black: "#1e293b",
-      red: "#f87171",
-      green: "#4ade80",
-      yellow: "#fbbf24",
-      blue: "#60a5fa",
+      background: bg,
+      foreground: fg,
+      cursor: fg,
+      cursorAccent: bg,
+      selectionBackground: "#3564f566",
+      black: "#1e2430",
+      red: "#ff5c57",
+      green: "#38c66b",
+      yellow: "#f5b449",
+      blue: "#527dff",
       magenta: "#c084fc",
-      cyan: "#22d3ee",
+      cyan: "#38bdf8",
       white: "#e2e8f0",
       brightBlack: "#64748b",
       brightRed: "#fca5a5",
@@ -45,17 +54,19 @@ function getXtermTheme(isDark: boolean) {
       brightWhite: "#f8fafc",
     };
   }
+  const bg = bgVar || "#ffffff";
+  const fg = fgVar || "#111827";
   return {
-    background: "#f8fafc",
-    foreground: "#0f172a",
-    cursor: "#2563eb",
-    cursorAccent: "#ffffff",
-    selectionBackground: "rgba(37, 99, 235, 0.22)",
-    black: "#0f172a",
-    red: "#dc2626",
-    green: "#16a34a",
+    background: bg,
+    foreground: fg,
+    cursor: fg,
+    cursorAccent: bg,
+    selectionBackground: "rgba(53, 100, 245, 0.22)",
+    black: "#111827",
+    red: "#c62d29",
+    green: "#18763b",
     yellow: "#b45309",
-    blue: "#2563eb",
+    blue: "#3564f5",
     magenta: "#7c3aed",
     cyan: "#0891b2",
     white: "#e2e8f0",
@@ -239,11 +250,11 @@ function XtermWsPane({
 
   return (
     <div className={visible ? "flex flex-1 min-h-0 flex-col" : "hidden"}>
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-surface/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+      <div className="flex h-[29px] shrink-0 items-center justify-between gap-2 border-b border-border bg-[var(--sidebar)] px-3 text-[10.5px] text-muted-foreground">
         <span className="truncate font-mono" title={workspacePath}>
           {workspacePath}
         </span>
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           <Button
             size="icon"
             variant="ghost"
@@ -290,7 +301,7 @@ function XtermWsPane({
 
       <div
         ref={containerRef}
-        className="flex-1 min-h-0 w-full overflow-hidden p-2 bg-[#f8fafc] dark:bg-[#0b101b]"
+        className="flex-1 min-h-0 w-full overflow-hidden px-3 py-2.5 bg-background"
         aria-label="交互式终端画布"
       />
     </div>

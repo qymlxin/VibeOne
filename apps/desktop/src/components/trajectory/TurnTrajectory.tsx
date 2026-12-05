@@ -58,28 +58,81 @@ function segmentTurnSteps(steps: TrajectoryStep[]): TimelineBlock[] {
   return blocks;
 }
 
-/** 聚合同一执行段中连续的文件读取步骤 */
+/** 聚合同一执行段中连续的只读探索步骤（File Read + File Search，对齐 Cursor / assistant-ui GroupedParts） */
 function groupExecutionSteps(steps: ExecutionStep[]): GroupedExecutionItem[] {
   const items: GroupedExecutionItem[] = [];
-  let readBuffer: ToolCallStep[] = [];
+  let exploreBuffer: ToolCallStep[] = [];
 
-  const flushReads = () => {
-    if (readBuffer.length > 0) {
-      items.push({ kind: "read_cluster", steps: readBuffer });
-      readBuffer = [];
+  const flushExplore = () => {
+    if (exploreBuffer.length > 0) {
+      items.push({ kind: "read_cluster", steps: exploreBuffer });
+      exploreBuffer = [];
     }
   };
 
   for (const step of steps) {
-    if (step.kind === "tool_call" && step.category === "read") {
-      readBuffer.push(step);
+    if (
+      step.kind === "tool_call" &&
+      (step.category === "read" || step.category === "search")
+    ) {
+      exploreBuffer.push(step);
     } else {
-      flushReads();
+      flushExplore();
       items.push({ kind: "single", step });
     }
   }
-  flushReads();
+  flushExplore();
   return items;
+}
+
+function dotToneForStep(step: ExecutionStep): "active" | "ok" | "err" | "warn" {
+  if (step.kind === "reasoning") return step.finished ? "ok" : "active";
+  if (step.kind === "tool_call") {
+    if (step.status === "running") return "active";
+    if (step.status === "failed" || (step.exitCode != null && step.exitCode !== 0)) {
+      return "err";
+    }
+    return "ok";
+  }
+  if (step.kind === "approval" || step.kind === "input_request") {
+    return step.status === "pending" ? "warn" : "ok";
+  }
+  if (step.kind === "notice") {
+    if (step.level === "error") return "err";
+    if (step.level === "warn" || step.level === "warning") return "warn";
+    return "ok";
+  }
+  return "ok";
+}
+
+function TraceNodeWrapper({
+  tone,
+  children,
+}: {
+  tone: "active" | "ok" | "err" | "warn";
+  children: React.ReactNode;
+}) {
+  const dotClass =
+    tone === "active"
+      ? "border-primary bg-primary shadow-[0_0_0_3px_var(--selected)]"
+      : tone === "err"
+        ? "border-destructive bg-destructive"
+        : tone === "warn"
+          ? "border-amber-500 bg-amber-500"
+          : "border-[var(--diff-green)] bg-[var(--diff-green)]";
+
+  return (
+    <div className="relative">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute -left-[16px] top-[8px] h-[7px] w-[7px] rounded-full border-[1.5px] z-[1]",
+          dotClass
+        )}
+      />
+      {children}
+    </div>
+  );
 }
 
 function ExecutionSegment({
@@ -92,6 +145,7 @@ function ExecutionSegment({
   onResolveApproval,
   onResolveInput,
   onOpenFile,
+  onOpenDiff,
 }: {
   steps: ExecutionStep[];
   isTurnActive: boolean;
@@ -106,6 +160,7 @@ function ExecutionSegment({
     values?: Record<string, unknown>
   ) => Promise<void>;
   onOpenFile?: (path: string, mode?: "preview" | "source") => void;
+  onOpenDiff?: (path: string) => void;
 }) {
   const hasRunningStep =
     isTurnActive &&
@@ -171,22 +226,24 @@ function ExecutionSegment({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors cursor-pointer",
+            "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px] transition-colors cursor-pointer",
             isSegmentActive
-              ? "border-border bg-accent/80 text-foreground"
+              ? "border-border bg-[var(--sidebar)] text-foreground"
               : turnStatus === "error" && isLastBlock
                 ? "border-destructive/35 bg-destructive/10 text-destructive"
-                : "border-border/80 bg-surface text-muted-foreground hover:text-foreground hover:bg-accent/50"
+                : "border-border bg-[var(--sidebar)] text-muted-foreground hover:text-foreground hover:bg-accent/60"
           )}
         >
           {isSegmentActive ? (
-            <span className="h-1.5 w-1.5 rounded-full bg-[#2f74ff] animate-pulse" />
+            <span className="h-[7px] w-[7px] rounded-full bg-primary animate-pulse" />
           ) : turnStatus === "error" && isLastBlock ? (
             <AlertCircle className="h-3 w-3 text-destructive" />
           ) : (
-            <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+            <CheckCircle2 className="h-3 w-3 text-[var(--diff-green)]" />
           )}
-          <span>{summaryParts.join(" · ")}</span>
+          <span className={cn(isSegmentActive && "vibe-shimmer font-medium")}>
+            {summaryParts.join(" · ")}
+          </span>
           {expanded ? (
             <ChevronDown className="h-3 w-3 opacity-70" />
           ) : (
@@ -198,51 +255,86 @@ function ExecutionSegment({
       {expanded && grouped.length > 0 && (
         <div
           className={cn(
-            "space-y-1.5",
-            showHeaderToggle && "mt-2 ml-2 border-l border-border/80 pl-3"
+            "relative space-y-2",
+            showHeaderToggle &&
+              "mt-2.5 pl-[20px] before:content-[''] before:absolute before:left-[7px] before:top-[6px] before:bottom-[8px] before:w-px before:bg-border/80"
           )}
         >
           {grouped.map((item, idx) => {
             if (item.kind === "read_cluster") {
-              return (
+              const clusterTone = item.steps.some((s) => s.status === "running")
+                ? "active"
+                : item.steps.some((s) => s.status === "failed")
+                  ? "err"
+                  : "ok";
+              const el = (
                 <FileReadCluster
                   key={`cluster-${idx}`}
                   steps={item.steps}
                   onOpenFile={onOpenFile}
                 />
               );
+              return showHeaderToggle ? (
+                <TraceNodeWrapper key={`cluster-wrap-${idx}`} tone={clusterTone}>
+                  {el}
+                </TraceNodeWrapper>
+              ) : (
+                el
+              );
             }
             const step = item.step;
+            let content: React.ReactNode = null;
             switch (step.kind) {
               case "reasoning":
-                return <ReasoningBlock key={step.id} step={step} />;
+                content = <ReasoningBlock key={step.id} step={step} />;
+                break;
               case "tool_call":
-                return step.category === "command" ? (
-                  <CommandToolCard key={step.id} step={step} />
-                ) : (
-                  <GenericToolCard key={step.id} step={step} />
-                );
+                content =
+                  step.category === "command" ? (
+                    <CommandToolCard key={step.id} step={step} />
+                  ) : (
+                    <GenericToolCard key={step.id} step={step} />
+                  );
+                break;
               case "file_diff":
-                return <FileDiffCard key={step.id} step={step} />;
+                content = (
+                  <FileDiffCard
+                    key={step.id}
+                    step={step}
+                    onOpenDiff={onOpenDiff}
+                  />
+                );
+                break;
               case "approval":
-                return (
+                content = (
                   <ApprovalInlineCard
                     key={step.id}
                     step={step}
                     onResolve={onResolveApproval}
                   />
                 );
+                break;
               case "input_request":
-                return (
+                content = (
                   <InputRequestCard
                     key={step.id}
                     step={step}
                     onResolve={onResolveInput}
                   />
                 );
+                break;
               case "notice":
-                return <NoticeStepCard key={step.id} step={step} />;
+                content = <NoticeStepCard key={step.id} step={step} />;
+                break;
             }
+            if (!content) return null;
+            return showHeaderToggle ? (
+              <TraceNodeWrapper key={step.id} tone={dotToneForStep(step)}>
+                {content}
+              </TraceNodeWrapper>
+            ) : (
+              content
+            );
           })}
         </div>
       )}
@@ -261,6 +353,7 @@ export function TurnTrajectory({
   onResolveApproval,
   onResolveInput,
   onOpenFile,
+  onOpenDiff,
 }: {
   turn: Turn;
   defaultExpanded: boolean;
@@ -271,6 +364,7 @@ export function TurnTrajectory({
     values?: Record<string, unknown>
   ) => Promise<void>;
   onOpenFile?: (path: string, mode?: "preview" | "source") => void;
+  onOpenDiff?: (path: string) => void;
 }) {
   const isActive = turn.status === "running" || turn.status === "waiting_approval";
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -290,8 +384,8 @@ export function TurnTrajectory({
     if (turn.assistantMessage) return null;
     return (
       <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
-        <span className="h-2 w-2 rounded-full bg-[#2f74ff] animate-pulse" />
-        <span>正在思考并准备执行…</span>
+        <span className="h-[7px] w-[7px] rounded-full bg-primary animate-pulse" />
+        <span className="vibe-shimmer font-medium">正在思考并准备执行…</span>
         {elapsedMs > 500 && (
           <span className="font-mono text-[11px] tabular-nums opacity-75">
             {formatDuration(elapsedMs)}
@@ -328,6 +422,7 @@ export function TurnTrajectory({
             onResolveApproval={onResolveApproval}
             onResolveInput={onResolveInput}
             onOpenFile={onOpenFile}
+            onOpenDiff={onOpenDiff}
           />
         );
       })}
