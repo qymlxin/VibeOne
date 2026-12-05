@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 export const PRESET_ACCENTS = [
-  { name: "钴蓝", color: "#2563eb" },
+  { name: "钴蓝", color: "#3564f5" },
   { name: "靛青", color: "#4f46e5" },
   { name: "翠绿", color: "#059669" },
   { name: "琥珀", color: "#d97706" },
@@ -10,7 +10,7 @@ export const PRESET_ACCENTS = [
 ];
 
 export const AVATAR_COLORS = [
-  "#2563eb",
+  "#3564f5",
   "#059669",
   "#7c3aed",
   "#d97706",
@@ -40,13 +40,31 @@ export function applyThemeAndAccent(themeMode: string, accentColor: string) {
   } else {
     root.classList.remove("dark");
   }
-  const color = accentColor?.trim() || "#2f74ff";
-  root.style.setProperty("--ring", color);
-  root.style.setProperty("--brand-blue", color);
-  // 保持 Trae SOLO 中性通透悬浮底色（--accent / --primary 交由 globals.css 精确色板管理）
-  root.style.removeProperty("--primary");
-  root.style.removeProperty("--accent");
-  root.style.removeProperty("--accent-fg");
+
+  const trimmed = accentColor?.trim();
+  const isDefaultBlue =
+    !trimmed ||
+    trimmed.toLowerCase() === "#2563eb" ||
+    trimmed.toLowerCase() === "#3564f5" ||
+    trimmed.toLowerCase() === "#2f74ff";
+
+  if (isDefaultBlue) {
+    // 使用 Editorial Cobalt 亮/暗双模式精心校准的钴蓝色板
+    root.style.removeProperty("--primary");
+    root.style.removeProperty("--ring");
+    root.style.removeProperty("--brand-blue");
+    root.style.removeProperty("--selected");
+    root.style.removeProperty("--selected-fg");
+  } else {
+    root.style.setProperty("--primary", trimmed);
+    root.style.setProperty("--ring", trimmed);
+    root.style.setProperty("--brand-blue", trimmed);
+    root.style.setProperty(
+      "--selected",
+      `color-mix(in srgb, ${trimmed} ${effective === "dark" ? "18%" : "11%"}, transparent)`
+    );
+    root.style.setProperty("--selected-fg", trimmed);
+  }
 }
 
 export function useThemeSync(themeMode: string, accentColor: string) {

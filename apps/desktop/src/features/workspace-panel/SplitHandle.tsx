@@ -1,28 +1,35 @@
 import { useEffect, useRef } from "react";
 
 /**
- * 原生级零重渲染分隔条：
- * - 拖动期间直接修改相邻右侧面板 DOM 宽度（0 次 React 重渲染、0 次 Tauri IPC），在 macOS WKWebView 上保持 120fps 丝滑跟手；
- * - 通过 `html[data-panel-resizing="true"]` 彻底锁定全局 `user-select: none` 与 `col-resize` 光标，杜绝误选中间对话文本；
- * - 松手瞬间再同步一次最终宽度给 React 状态，并通知终端与原生 Webview 完成重排。
+ * 经典 Editorial Cobalt 零重渲染分隔条：
+ * - 拖动期间直接修改相邻面板 DOM 宽度（0 次 React 重渲染），保持 120fps 丝滑跟手；
+ * - 还原重构前手势：向内拖过最小宽度一半自动收起；双击把手快速切换展开/收起；
+ * - 视觉克制：1px 极细分割线 + 5px 宽命中热区，悬停/拖拽时泛出钴蓝指示线。
  */
 export function SplitHandle({
   width,
-  min = 320,
+  min = 200,
   max = 820,
   side = "right",
+  collapsed = false,
   onResize,
+  onCollapse,
+  onExpand,
 }: {
   width: number;
   min?: number;
   max?: number;
   side?: "left" | "right";
+  collapsed?: boolean;
   onResize: (nextWidth: number) => void;
+  onCollapse?: () => void;
+  onExpand?: () => void;
 }) {
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
     startWidth: number;
+    rawWidth: number;
     currentWidth: number;
     panelEl: HTMLElement | null;
   } | null>(null);
@@ -35,8 +42,17 @@ export function SplitHandle({
     window.dispatchEvent(
       new CustomEvent("vibeone:panel-resize", { detail: { active: false } })
     );
+
     if (commit) {
-      onResize(active.currentWidth);
+      // 向内拖过最小宽度 55% 时自动折叠
+      if (onCollapse && active.rawWidth < min * 0.55) {
+        if (active.panelEl) {
+          active.panelEl.style.width = `${active.startWidth}px`;
+        }
+        onCollapse();
+      } else {
+        onResize(active.currentWidth);
+      }
     } else if (active.panelEl) {
       active.panelEl.style.width = `${active.startWidth}px`;
     }
@@ -48,8 +64,16 @@ export function SplitHandle({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={side === "left" ? "拖拽调节左侧边栏宽度" : "拖拽调节工作区面板宽度"}
+      aria-label={side === "left" ? "拖拽调节左侧会话栏宽度" : "拖拽调节右侧工作区宽度"}
+      title="拖动调整宽度；向内拖过一半自动收起；双击切换"
       tabIndex={0}
+      onDoubleClick={() => {
+        if (collapsed) {
+          onExpand?.();
+        } else {
+          onCollapse?.();
+        }
+      }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -69,6 +93,7 @@ export function SplitHandle({
           pointerId: e.pointerId,
           startX: e.clientX,
           startWidth: measuredWidth,
+          rawWidth: measuredWidth,
           currentWidth: measuredWidth,
           panelEl,
         };
@@ -91,11 +116,13 @@ export function SplitHandle({
         const delta =
           side === "left" ? e.clientX - active.startX : active.startX - e.clientX;
         const raw = active.startWidth + delta;
+        active.rawWidth = raw;
         const clamped = Math.round(Math.max(min, Math.min(max, raw)));
-        if (clamped === active.currentWidth) return;
-        active.currentWidth = clamped;
-        if (active.panelEl) {
-          active.panelEl.style.width = `${clamped}px`;
+        if (clamped !== active.currentWidth) {
+          active.currentWidth = clamped;
+          if (active.panelEl) {
+            active.panelEl.style.width = `${clamped}px`;
+          }
         }
       }}
       onPointerUp={(e) => {
@@ -119,9 +146,9 @@ export function SplitHandle({
           if (e.key === "ArrowRight") onResize(Math.max(min, width - 24));
         }
       }}
-      className="group relative flex w-2 shrink-0 cursor-col-resize select-none items-center justify-center bg-transparent"
+      className="group relative z-10 w-[5px] -mx-[2px] shrink-0 cursor-col-resize select-none"
     >
-      <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-foreground/25 group-active:bg-foreground/45" />
+      <div className="mx-auto h-full w-px bg-border transition-all group-hover:w-[2px] group-hover:bg-primary/70 group-active:w-[2px] group-active:bg-primary" />
     </div>
   );
 }

@@ -15,7 +15,6 @@ import {
   Folder,
   GitBranch,
   Image as ImageIcon,
-  Laptop,
   Pause,
   Play,
   Plus,
@@ -329,8 +328,8 @@ export function Composer({
   const canSubmit = (Boolean(text.trim()) || attachments.length > 0) && !sending;
 
   return (
-    <div className={heroMode ? "w-full" : "px-4 pb-4 pt-2 bg-surface"}>
-      <div className={`relative mx-auto ${heroMode ? "max-w-2xl" : "max-w-3xl"} space-y-2`}>
+    <div className={heroMode ? "w-full" : "px-4 pb-3 pt-1.5 bg-background"}>
+      <div className={`relative mx-auto ${heroMode ? "max-w-2xl" : "max-w-[740px]"} space-y-1.5`}>
         {queuedMessages.length > 0 && (
           <div className="rounded-xl border border-border bg-background-subtle px-3 py-2 text-xs space-y-1.5">
             <div className="flex items-center justify-between">
@@ -451,13 +450,14 @@ export function Composer({
             </div>
           )}
 
-        <div className="relative z-10 rounded-2xl border border-border bg-surface shadow-xs focus-within:border-foreground/25 transition-colors">
+        {/* 重构前经典单层 Editorial Cobalt 聚焦光环输入卡片（紧凑高效版） */}
+        <div className="rounded-xl border border-border bg-surface shadow-[var(--card-shadow)] transition-all focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
           {attachments.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-1.5 px-1">
+            <div className="flex flex-wrap gap-1.5 px-3 pt-2">
               {attachments.map((att) => (
                 <div
                   key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background-subtle px-2 py-1 text-[11px]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background-subtle px-2 py-0.5 text-[11px]"
                 >
                   {att.kind === "image" ? (
                     <ImageIcon className="h-3 w-3 text-primary" />
@@ -481,7 +481,7 @@ export function Composer({
 
           <Textarea
             ref={textareaRef}
-            rows={heroMode ? 3 : 2}
+            rows={2}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -491,10 +491,10 @@ export function Composer({
             onPaste={handlePaste}
             placeholder={
               isBusy
-                ? "当前正在执行：现在发送的消息将自动进入排队…"
-                : "@ 引用上下文，/ 呼出命令与技能"
+                ? "当前正在执行：新发送的消息将自动进入排队…"
+                : "输入任务或问题，@ 引用上下文，/ 呼出命令与技能"
             }
-            className={`${heroMode ? "min-h-[76px]" : "min-h-[48px]"} max-h-44 border-0 bg-transparent px-3 pt-3 pb-1 text-sm shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
+            className={`${heroMode ? "min-h-[60px]" : "min-h-[42px]"} max-h-40 border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
           />
 
           <input
@@ -510,31 +510,30 @@ export function Composer({
             }}
           />
 
-          {/* 上层卡片底部工具栏：+ / 权限策略下拉 / @ / / / 右侧模型引擎下拉 + 薄荷绿发送键 */}
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          {/* 紧凑单行工具栏：附件 / 权限策略 / @ / / / 工作区菜单 + 右侧档案切换与钴蓝发送键 */}
+          <div className="flex items-center justify-between gap-1.5 px-2 pb-2 pt-0.5">
+            <div className="flex min-w-0 items-center gap-0.5 text-xs text-muted-foreground">
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
+                className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
                 disabled={uploading || attachments.length >= 5}
                 onClick={() => fileInputRef.current?.click()}
                 title="上传文件或图片附件"
                 aria-label="上传附件"
               >
-                <Plus className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" />
               </Button>
 
-              {/* 真正可点击切换的权限审批策略下拉菜单（对齐 Trae CN Full Access ∨） */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors cursor-pointer ${
                       config.autoApproveRead
                         ? "text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/18"
-                        : "text-foreground/80 bg-accent hover:bg-accent/80"
+                        : "text-foreground/80 hover:bg-accent"
                     }`}
                   >
                     {config.autoApproveRead ? (
@@ -584,7 +583,7 @@ export function Composer({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
+                className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   const next = `${text}${text && !text.endsWith(" ") ? " " : ""}@`;
                   setText(next);
@@ -601,7 +600,7 @@ export function Composer({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
+                className="h-7 w-7 rounded-md text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   const next = `${text}${text && !text.endsWith(" ") ? " " : ""}/`;
                   setText(next);
@@ -614,18 +613,47 @@ export function Composer({
               >
                 <Slash className="h-3.5 w-3.5" />
               </Button>
-            </div>
 
-            <div className="flex items-center gap-1.5">
-              {/* 真正可点击切换的 Agent/模型档案下拉菜单 */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                    className="hidden sm:inline-flex h-7 max-w-[160px] items-center gap-1 rounded-md px-2 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                    title={workspacePath}
+                  >
+                    <Folder className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{workspaceName}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                  <div className="px-2 py-1.5 text-[10.5px] font-mono text-muted-foreground truncate border-b border-border">
+                    {workspacePath}
+                  </div>
+                  <DropdownMenuItem onClick={() => onOpenPanelTab("files")}>
+                    <Folder className="h-3.5 w-3.5" />
+                    打开工作区文件树
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onOpenPanelTab("changes")}>
+                    <GitBranch className="h-3.5 w-3.5" />
+                    查看 Git 变更 Diff
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => onOpenPanelTab("terminal")}>
+                    <TerminalIcon className="h-3.5 w-3.5" />
+                    在工作区打开终端
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
                     title="切换 Agent 引擎或模型配置档案"
                   >
-                    <span className="max-w-[140px] truncate">{modelLabel}</span>
+                    <span className="max-w-[125px] truncate">{modelLabel}</span>
                     <ChevronDown className="h-3 w-3 opacity-70" />
                   </button>
                 </DropdownMenuTrigger>
@@ -648,7 +676,7 @@ export function Composer({
                               : prof.modelName || "ReAct"}
                           </div>
                         </div>
-                        {selected && <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
+                        {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
                       </DropdownMenuItem>
                     );
                   })}
@@ -659,10 +687,10 @@ export function Composer({
                 <Button
                   size="sm"
                   variant="destructive"
-                  className="h-8 rounded-lg px-2.5 text-xs"
+                  className="h-7 rounded-md px-2 text-[11.5px]"
                   onClick={() => void onCancel()}
                 >
-                  <Square className="h-3 w-3 fill-current" />
+                  <Square className="h-2.5 w-2.5 fill-current" />
                   停止
                 </Button>
               )}
@@ -673,62 +701,16 @@ export function Composer({
                 onClick={() => void handleSubmit()}
                 aria-label={isBusy ? "加入队列" : "发送消息"}
                 title={isBusy ? "加入队列" : "发送消息 (Enter)"}
-                style={
+                className={`flex h-7 w-7 items-center justify-center rounded-md transition-all ${
                   canSubmit
-                    ? {
-                        backgroundColor: "var(--mint-bg)",
-                        color: "var(--mint-fg)",
-                      }
-                    : undefined
-                }
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all ${
-                  canSubmit
-                    ? "cursor-pointer hover:brightness-95 shadow-2xs"
+                    ? "bg-primary text-primary-foreground cursor-pointer hover:brightness-105 active:scale-95 shadow-2xs"
                     : "bg-accent text-muted-foreground/45 cursor-not-allowed"
                 }`}
               >
-                <ArrowUp className="h-4 w-4 stroke-[2.2]" />
+                <ArrowUp className="h-3.5 w-3.5 stroke-[2.3]" />
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Trae SOLO 标志性下层柔和灰底托盘（运行环境 + 可点击工作区快捷菜单） */}
-        <div className="-mt-3.5 rounded-b-2xl border border-t-0 border-border bg-background-subtle px-3.5 pb-2 pt-3.5 flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5 font-medium text-foreground/80">
-            <Laptop className="h-3.5 w-3.5 text-muted-foreground" />
-            本地 Local
-          </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                title={workspacePath}
-              >
-                <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="truncate max-w-[240px]">{workspaceName}</span>
-                <ChevronDown className="h-3 w-3 opacity-65 shrink-0" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <div className="px-2 py-1.5 text-[10.5px] font-mono text-muted-foreground truncate border-b border-border">
-                {workspacePath}
-              </div>
-              <DropdownMenuItem onClick={() => onOpenPanelTab("files")}>
-                <Folder className="h-3.5 w-3.5" />
-                打开工作区文件树
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onOpenPanelTab("changes")}>
-                <GitBranch className="h-3.5 w-3.5" />
-                查看 Git 变更 Diff
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onOpenPanelTab("terminal")}>
-                <TerminalIcon className="h-3.5 w-3.5" />
-                在工作区打开终端
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       </div>
     </div>

@@ -1,25 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Archive,
+  Bell,
   Bookmark,
-  ChevronDown,
   ChevronRight,
-  Folder,
   FolderOpen,
   FolderPlus,
+  Home,
+  Monitor,
   Moon,
   MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
   Pencil,
   Pin,
   PinOff,
   Plug,
   Plus,
-  PlusCircle,
   Search,
-  Settings,
+  Settings2,
   Sun,
   Terminal,
   Trash2,
@@ -41,7 +39,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { isMacElectron } from "@/lib/native";
+import { SessionAvatar } from "@/components/ui/session-avatar";
 import { cn } from "@/lib/utils";
 import type {
   Project,
@@ -64,18 +62,15 @@ interface SidebarProps {
   wsConnected: boolean;
   remote: RemoteStatus;
   pluginCount: number;
+  themeMode: string;
   effectiveTheme: "light" | "dark";
   width?: number;
   floating?: boolean;
-  collapsed?: boolean;
-  onToggleCollapse?: () => void;
   onSelectProject: (projectId: string) => void;
   onOpenNewProject: () => void;
   onOpenHome: () => void;
-  onOpenNewSession: () => void;
+  onOpenNewSession: (projectId?: string) => void;
   onOpenArtifacts?: () => void;
-  onCreateQuickAgent: () => void;
-  onCreateQuickGroup: () => void;
   onSelectSession: (id: string) => void;
   onSelectGroup: (id: string) => void;
   onRenameSession: (id: string, title: string) => Promise<void>;
@@ -83,9 +78,16 @@ interface SidebarProps {
   onArchiveSession: (id: string) => Promise<void>;
   onDeleteSession: (id: string) => Promise<void>;
   onOpenSettings: (page?: string) => void;
-  onToggleTheme: () => void;
+  onChangeTheme: (theme: string) => void;
 }
 
+/**
+ * 重构前经典左侧会话栏（Editorial Cobalt 紧凑优化版）：
+ * - 顶部：品牌名 + 「+」新建下拉（新对话 / 新项目 / 项目空间）
+ * - 快捷区：固定首页按钮 + 内联 `⌘K` 搜索框 + 待审批/产物/插件单行紧凑入口
+ * - 主列表：按项目分组的可折叠会话树（带 22px SessionAvatar 彩色头像与柔和钴蓝选中态）+ 未归类最近会话
+ * - 底部：工作主机在线状态 + 设置入口 + 亮/暗/跟随系统主题选择器
+ */
 export function Sidebar({
   projects,
   activeProject,
@@ -95,11 +97,10 @@ export function Sidebar({
   wsConnected,
   remote,
   pluginCount,
+  themeMode,
   effectiveTheme,
-  width = 252,
+  width = 228,
   floating = false,
-  collapsed = false,
-  onToggleCollapse,
   onSelectProject,
   onOpenNewProject,
   onOpenHome,
@@ -112,19 +113,26 @@ export function Sidebar({
   onArchiveSession,
   onDeleteSession,
   onOpenSettings,
-  onToggleTheme,
+  onChangeTheme,
 }: SidebarProps) {
-  const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [projectsOpen, setProjectsOpen] = useState(true);
-  const [recentOpen, setRecentOpen] = useState(true);
-  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(() =>
-    new Set(activeProject ? [activeProject.id] : [])
-  );
+  const [collapsedProjects, setCollapsedProjects] = useState<Set<string>>(() => new Set());
   const [renameTarget, setRenameTarget] = useState<SessionSummary | null>(null);
   const [renameText, setRenameText] = useState("");
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const macInset = isMacElectron();
+  // ⌘K 全局聚焦侧边栏搜索框（还原原版快捷键）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const nonArchivedSessions = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -138,8 +146,30 @@ export function Sidebar({
     });
   }, [sessions, query]);
 
-  const toggleProjectExpand = (pid: string) => {
-    setExpandedProjects((prev) => {
+  const waitingSessions = useMemo(
+    () => nonArchivedSessions.filter((s) => s.status === "waiting_approval"),
+    [nonArchivedSessions]
+  );
+
+  // 按项目归组会话 + 收集未归属任何项目的独立会话
+  const { projectGroups, orphanSessions } = useMemo(() => {
+    const assigned = new Set<string>();
+    const pg = projects.map((proj) => {
+      const list = nonArchivedSessions.filter((s) => {
+        const hit =
+          s.projectId === proj.id ||
+          proj.paths.some((p) => s.workspacePath === p);
+        if (hit) assigned.add(s.id);
+        return hit;
+      });
+      return { project: proj, sessions: list };
+    });
+    const orphans = nonArchivedSessions.filter((s) => !assigned.has(s.id));
+    return { projectGroups: pg, orphanSessions: orphans };
+  }, [projects, nonArchivedSessions]);
+
+  const toggleProjectCollapse = (pid: string) => {
+    setCollapsedProjects((prev) => {
       const next = new Set(prev);
       if (next.has(pid)) next.delete(pid);
       else next.add(pid);
@@ -147,9 +177,18 @@ export function Sidebar({
     });
   };
 
-  const renderSessionRow = (session: SessionSummary, indented = false) => {
+  const renderSessionRow = (session: SessionSummary) => {
     const isActive =
       activeView.kind === "session" && activeView.sessionId === session.id;
+    const statusLabel =
+      session.status === "running"
+        ? "执行中"
+        : session.status === "waiting_approval"
+          ? "待确认"
+          : session.status === "error"
+            ? "异常"
+            : `${session.turnCount} 轮`;
+
     return (
       <div
         key={session.id}
@@ -163,24 +202,33 @@ export function Sidebar({
           }
         }}
         className={cn(
-          "group relative flex items-center gap-2 rounded-lg py-1.5 text-[13px] transition-colors cursor-pointer",
-          indented ? "pl-7 pr-2" : "px-2.5",
+          "group relative flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors cursor-pointer",
           isActive
-            ? "bg-surface text-foreground font-medium shadow-2xs"
-            : "text-foreground/80 hover:bg-accent"
+            ? "bg-[var(--selected)] text-foreground font-medium"
+            : "text-foreground/80 hover:bg-accent hover:text-foreground"
         )}
       >
-        <span className="truncate flex-1">{session.title}</span>
+        <SessionAvatar
+          label={session.title}
+          color={session.avatarColor}
+          shape={session.avatarShape}
+          size="sm"
+        />
+        <div className="min-w-0 flex-1 leading-tight">
+          <div className="truncate text-[12px]">{session.title}</div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted-foreground">
+            <span className="truncate">{statusLabel}</span>
+            {session.pinned && <Pin className="h-2.5 w-2.5 shrink-0 opacity-75" />}
+          </div>
+        </div>
 
-        {/* Trae 风格极简右侧状态指示（运行中蓝点 / 异常红圈叹号 / 置顶图标） */}
         <div className="flex items-center gap-1 shrink-0">
-          {session.pinned && (
-            <Pin className="h-3 w-3 text-muted-foreground/70 group-hover:hidden" />
-          )}
-          {session.status === "running" || session.status === "waiting_approval" ? (
-            <span className="h-1.5 w-1.5 rounded-full bg-[#2f74ff] animate-pulse group-hover:hidden" />
+          {session.status === "running" ? (
+            <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse group-hover:hidden" />
+          ) : session.status === "waiting_approval" ? (
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse group-hover:hidden" />
           ) : session.status === "error" ? (
-            <AlertCircle className="h-3.5 w-3.5 text-rose-500/85 group-hover:hidden" />
+            <AlertCircle className="h-3 w-3 text-destructive group-hover:hidden" />
           ) : null}
 
           <DropdownMenu>
@@ -263,232 +311,232 @@ export function Sidebar({
     <aside
       style={{ width }}
       className={cn(
-        "flex h-full shrink-0 flex-col select-none bg-background text-foreground",
-        floating &&
-          "rounded-r-2xl border-r border-border bg-background/95 shadow-2xl backdrop-blur-md"
+        "flex h-full shrink-0 flex-col select-none bg-[var(--sidebar)] text-foreground",
+        floating
+          ? "border-r border-border shadow-2xl"
+          : "border-r border-border"
       )}
     >
-      {/* 顶栏：macOS 红绿灯留白 + 收起/固定图标 + 全局搜索切换 */}
-      <div
-        className={cn(
-          "app-drag-region flex shrink-0 items-center gap-1 px-3",
-          macInset ? "h-11 pt-1 pl-20" : "h-10 pt-1"
-        )}
-      >
-        {onToggleCollapse && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="app-no-drag h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={onToggleCollapse}
-            title={collapsed ? "固定左侧边栏 (⌘B)" : "收起左侧边栏 (⌘B)"}
-            aria-label={collapsed ? "固定左侧边栏" : "收起左侧边栏"}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" />
-            )}
-          </Button>
-        )}
-        <Button
-          size="icon"
-          variant="ghost"
-          className={cn(
-            "app-no-drag h-7 w-7 text-muted-foreground hover:text-foreground",
-            searchOpen && "bg-accent text-foreground"
-          )}
-          onClick={() => {
-            setSearchOpen((v) => !v);
-            if (searchOpen) setQuery("");
-          }}
-          title="搜索对话与项目"
-          aria-label="搜索对话与项目"
-        >
-          <Search className="h-4 w-4" />
-        </Button>
+      {/* 顶部品牌 + 「+」新建菜单（紧凑高度） */}
+      <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-[11px] font-bold text-primary-foreground">
+            V
+          </span>
+          <strong className="truncate text-[14px] font-semibold tracking-tight text-foreground">
+            VibeOne
+          </strong>
+        </div>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="新建会话或项目"
+              title="新建会话或项目"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuItem onClick={() => onOpenNewSession()}>
+              <Plus className="h-3.5 w-3.5" />
+              <span>新建对话</span>
+              <span className="ml-auto font-mono text-[10px] text-muted-foreground">⌘N</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenNewProject}>
+              <FolderPlus className="h-3.5 w-3.5" />
+              <span>新建项目</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onOpenHome}>
+              <Users className="h-3.5 w-3.5" />
+              <span>项目空间与协作</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
-      {/* 按需展开的搜索框 */}
-      {searchOpen && (
-        <div className="px-3 pb-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜索任务、项目或路径…"
-              className="h-8 bg-surface pl-8 pr-7 text-xs rounded-lg"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                aria-label="清除搜索"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 顶部快捷操作区（1:1 复刻 Trae CN Agent 左侧顶部结构） */}
-      <div className="px-2.5 pb-2 space-y-1">
-        <button
-          type="button"
-          onClick={onOpenNewSession}
-          className={cn(
-            "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors cursor-pointer",
-            activeView.kind === "new_session"
-              ? "bg-surface text-foreground shadow-2xs"
-              : "bg-accent/70 text-foreground hover:bg-accent"
-          )}
-        >
-          <span className="inline-flex items-center gap-2">
-            <PlusCircle className="h-4 w-4 text-foreground/85" />
-            新建任务
-          </span>
-          <span className="font-mono text-[11px] text-muted-foreground">⌘N</span>
-        </button>
-
+      {/* 固定首页 + 内联 ⌘K 搜索框 + 紧凑快捷导航 */}
+      <div className="px-2.5 pb-1.5 space-y-1">
         <button
           type="button"
           onClick={onOpenHome}
           className={cn(
-            "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer",
+            "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12.5px] font-medium transition-colors cursor-pointer",
             activeView.kind === "home"
-              ? "bg-surface text-foreground font-medium shadow-2xs"
-              : "text-foreground/85 hover:bg-accent"
+              ? "bg-[var(--selected)] text-[var(--selected-fg)]"
+              : "text-foreground/80 hover:bg-accent hover:text-foreground"
           )}
         >
-          <Users className="h-4 w-4 text-muted-foreground" />
-          <span>项目空间</span>
+          <Home className="h-3.5 w-3.5 shrink-0" />
+          <span>首页</span>
           {groups.length > 0 && (
-            <span className="ml-auto text-[11px] text-muted-foreground tabular-nums">
-              {groups.length}
+            <span className="ml-auto text-[10.5px] text-muted-foreground tabular-nums">
+              {groups.length} 群组
             </span>
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={() => onOpenArtifacts?.()}
-          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] text-foreground/85 hover:bg-accent transition-colors cursor-pointer"
-        >
-          <Bookmark className="h-4 w-4 text-muted-foreground" />
-          <span>我的产物</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenSettings("plugins")}
-          className={cn(
-            "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer",
-            activeView.kind === "settings" && activeView.page === "plugins"
-              ? "bg-surface text-foreground font-medium shadow-2xs"
-              : "text-foreground/85 hover:bg-accent"
+        {/* 经典内联 ⌘K 搜索框 */}
+        <label className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-muted-foreground focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all">
+          <Search className="h-3.5 w-3.5 shrink-0 opacity-75" />
+          <input
+            ref={searchInputRef}
+            aria-label="搜索会话"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索会话"
+            className="w-full min-w-0 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus-visible:shadow-none"
+          />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label="清除搜索"
+              className="text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          ) : (
+            <kbd className="shrink-0 font-mono text-[10px] text-muted-foreground/75">⌘K</kbd>
           )}
-        >
-          <Plug className="h-4 w-4 text-muted-foreground" />
-          <span>插件中心</span>
-          <span
-            style={{
-              backgroundColor: "var(--mint-bg)",
-              color: "var(--mint-fg)",
-            }}
-            className="ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none"
+        </label>
+
+        {/* 紧凑快捷工具条（待确认审批 + 产物 + 插件中心） */}
+        <div className="flex items-center gap-1 pt-0.5">
+          {waitingSessions.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectSession(waitingSessions[0].id)}
+              className="flex flex-1 items-center justify-center gap-1 rounded-md bg-amber-500/12 px-1.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 cursor-pointer transition-colors"
+              title="跳转至待确认审批的会话"
+            >
+              <Bell className="h-3 w-3 shrink-0" />
+              <span>待审批 {waitingSessions.length}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenArtifacts?.()}
+            className="flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer transition-colors"
+            title="打开已保存的产物面板"
           >
-            {pluginCount} 活跃
-          </span>
-        </button>
+            <Bookmark className="h-3 w-3 shrink-0" />
+            <span>产物</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenSettings("plugins")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1 rounded-md px-1.5 py-1 text-[11px] cursor-pointer transition-colors",
+              activeView.kind === "settings" && activeView.page === "plugins"
+                ? "bg-[var(--selected)] text-[var(--selected-fg)] font-medium"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            )}
+            title="打开插件中心"
+          >
+            <Plug className="h-3 w-3 shrink-0" />
+            <span>插件</span>
+            {pluginCount > 0 && (
+              <span className="font-mono text-[10px] opacity-80">{pluginCount}</span>
+            )}
+          </button>
+        </div>
       </div>
 
-      {/* 主滚动列表区：Projects 项目树 + 最近对话 */}
-      <ScrollArea className="flex-1 px-2.5">
-        <div className="space-y-4 py-1.5">
-          {/* Projects 项目树区块 */}
-          <section className="space-y-0.5">
-            <div className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground">
-              <button
-                type="button"
-                onClick={() => setProjectsOpen((v) => !v)}
-                className="inline-flex items-center gap-1 font-medium hover:text-foreground cursor-pointer"
-              >
-                <span>项目</span>
-                {projectsOpen ? (
-                  <ChevronDown className="h-3 w-3" />
-                ) : (
-                  <ChevronRight className="h-3 w-3" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenNewProject}
-                title="添加项目目录"
-                aria-label="添加项目目录"
-                className="rounded p-0.5 hover:bg-accent hover:text-foreground cursor-pointer"
-              >
-                <FolderPlus className="h-3.5 w-3.5" />
-              </button>
-            </div>
+      {/* 主会话列表滚动区：按项目分组 + 协作群聊 + 独立最近会话 */}
+      <ScrollArea className="flex-1 px-2">
+        <div className="space-y-2.5 py-1.5">
+          {/* 按项目归组 */}
+          {projectGroups.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between px-1.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground">
+                <span>项目与会话</span>
+                <button
+                  type="button"
+                  onClick={onOpenNewProject}
+                  title="新建或导入项目"
+                  aria-label="新建项目"
+                  className="rounded p-0.5 hover:bg-accent hover:text-foreground cursor-pointer"
+                >
+                  <FolderPlus className="h-3 w-3" />
+                </button>
+              </div>
 
-            {projectsOpen && (
-              <div className="space-y-0.5">
-                {projects.map((proj) => {
-                  const isExpanded = expandedProjects.has(proj.id);
-                  const isSelected = activeProject?.id === proj.id;
-                  const projSessions = nonArchivedSessions.filter(
-                    (s) =>
-                      s.projectId === proj.id ||
-                      proj.paths.some((p) => s.workspacePath === p)
-                  );
-                  return (
-                    <div key={proj.id}>
+              {projectGroups.map(({ project, sessions: projSessions }) => {
+                const expanded =
+                  Boolean(query.trim()) || !collapsedProjects.has(project.id);
+                const isSelectedProject = activeProject?.id === project.id;
+
+                return (
+                  <section key={project.id} className="space-y-0.5">
+                    <div className="group/proj flex items-center gap-0.5 rounded-md pr-1 hover:bg-accent/70 transition-colors">
                       <button
                         type="button"
-                        onClick={() => {
-                          onSelectProject(proj.id);
-                          toggleProjectExpand(proj.id);
-                        }}
+                        onClick={() => toggleProjectCollapse(project.id)}
+                        aria-expanded={expanded}
+                        title={project.paths.join("\n")}
                         className={cn(
-                          "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer",
-                          isSelected
-                            ? "text-foreground font-medium hover:bg-accent"
-                            : "text-foreground/80 hover:bg-accent"
+                          "flex flex-1 min-w-0 items-center gap-1.5 px-1.5 py-1 text-left text-[12px] font-medium cursor-pointer",
+                          isSelectedProject ? "text-foreground" : "text-foreground/80"
                         )}
                       >
-                        {isExpanded ? (
-                          <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="truncate flex-1 text-left">{proj.name}</span>
-                        {projSessions.length > 0 && (
-                          <span className="text-[11px] text-muted-foreground/70 tabular-nums">
-                            {projSessions.length}
-                          </span>
-                        )}
+                        <ChevronRight
+                          className={cn(
+                            "h-3 w-3 shrink-0 text-muted-foreground transition-transform duration-150",
+                            expanded && "rotate-90"
+                          )}
+                        />
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate flex-1">{project.name}</span>
+                        <span className="text-[10.5px] font-normal text-muted-foreground tabular-nums">
+                          {projSessions.length}
+                        </span>
                       </button>
-                      {isExpanded && projSessions.length > 0 && (
-                        <div className="mt-0.5 space-y-0.5">
-                          {projSessions.slice(0, 8).map((s) => renderSessionRow(s, true))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
 
-          {/* 多 Agent 群聊（若存在） */}
+                      <button
+                        type="button"
+                        onClick={() => onSelectProject(project.id)}
+                        title={`进入项目空间「${project.name}」`}
+                        aria-label={`进入项目空间 ${project.name}`}
+                        className="hidden group-hover/proj:inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-surface hover:text-foreground cursor-pointer"
+                      >
+                        <Users className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenNewSession(project.id)}
+                        title={`在「${project.name}」中新建对话`}
+                        aria-label={`在项目 ${project.name} 新建对话`}
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-surface hover:text-foreground cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+
+                    {expanded && (
+                      <div className="space-y-0.5 pl-1.5">
+                        {projSessions.length > 0 ? (
+                          projSessions.map(renderSessionRow)
+                        ) : (
+                          <div className="px-2.5 py-1 text-[11px] text-muted-foreground/75">
+                            暂无对话，点击 + 开始
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 协作群聊（如有） */}
           {groups.length > 0 && (
             <section className="space-y-0.5">
-              <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-                协作群聊
+              <div className="px-1.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground">
+                协作群组
               </div>
               {groups.map((g) => {
                 const active =
@@ -499,9 +547,9 @@ export function Sidebar({
                     type="button"
                     onClick={() => onSelectGroup(g.id)}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors cursor-pointer",
+                      "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] transition-colors cursor-pointer",
                       active
-                        ? "bg-surface text-foreground font-medium shadow-2xs"
+                        ? "bg-[var(--selected)] text-foreground font-medium"
                         : "text-foreground/80 hover:bg-accent"
                     )}
                   >
@@ -513,95 +561,92 @@ export function Sidebar({
             </section>
           )}
 
-          {/* 最近对话（对应截图 Default 分组） */}
-          <section className="space-y-0.5">
-            <div className="flex items-center justify-between px-2 py-1 text-xs text-muted-foreground">
-              <button
-                type="button"
-                onClick={() => setRecentOpen((v) => !v)}
-                className="inline-flex items-center gap-1 font-medium hover:text-foreground cursor-pointer"
-              >
-                <span>最近对话</span>
-                {recentOpen ? (
-                  <ChevronDown className="h-3 w-3" />
-                ) : (
-                  <ChevronRight className="h-3 w-3" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={onOpenNewSession}
-                title="新建对话"
-                aria-label="新建对话"
-                className="rounded p-0.5 hover:bg-accent hover:text-foreground cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {recentOpen && (
-              <div className="space-y-0.5">
-                {nonArchivedSessions.length === 0 ? (
-                  <div className="px-2.5 py-4 text-xs text-muted-foreground">
-                    暂无历史对话
-                  </div>
-                ) : (
-                  nonArchivedSessions.map((s) => renderSessionRow(s, false))
-                )}
+          {/* 未归属具体项目的最近会话 */}
+          {orphanSessions.length > 0 && (
+            <section className="space-y-0.5">
+              <div className="flex items-center justify-between px-1.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground">
+                <span>其他对话</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenNewSession()}
+                  title="新建对话"
+                  className="rounded p-0.5 hover:bg-accent hover:text-foreground cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
               </div>
-            )}
-          </section>
+              <div className="space-y-0.5">
+                {orphanSessions.map(renderSessionRow)}
+              </div>
+            </section>
+          )}
+
+          {nonArchivedSessions.length === 0 && projectGroups.length === 0 && (
+            <p className="px-2.5 py-6 text-center text-xs text-muted-foreground">
+              {query ? "没有匹配的会话" : "点击右上角 + 开始新任务"}
+            </p>
+          )}
         </div>
       </ScrollArea>
 
-      {/* 底部极简工作台栏（对应截图左下角用户与设置区） */}
-      <div className="mt-auto flex items-center justify-between gap-2 px-3 py-2.5 border-t border-border/60">
-        <button
-          type="button"
-          onClick={() => onOpenSettings("general")}
-          className="flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-accent transition-colors cursor-pointer"
-          title="打开设置中心"
-        >
-          <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-            V
-            <span
-              className={cn(
-                "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-background",
-                wsConnected ? "bg-emerald-500" : "bg-amber-500"
-              )}
-            />
-          </span>
-          <span className="truncate text-xs font-medium text-foreground">VibeOne</span>
-          <span className="rounded bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground">
-            {remote.config.enabled ? "远程" : "Rust"}
-          </span>
-        </button>
-
-        <div className="flex items-center gap-0.5 shrink-0">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={onToggleTheme}
-            title={effectiveTheme === "dark" ? "切换浅色模式" : "切换深色模式"}
-            aria-label="切换主题"
-          >
-            {effectiveTheme === "dark" ? (
-              <Sun className="h-3.5 w-3.5" />
-            ) : (
-              <Moon className="h-3.5 w-3.5" />
+      {/* 底部经典工作主机状态 + 设置与主题选择（紧凑双行） */}
+      <div className="mt-auto border-t border-border px-2.5 py-2 space-y-1.5">
+        <div className="flex items-center gap-2 px-1">
+          <span
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              wsConnected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
             )}
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+          />
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-[11.5px] font-medium text-foreground">
+              工作主机
+            </div>
+            <div className="truncate text-[10px] text-muted-foreground">
+              {wsConnected
+                ? remote.config.enabled
+                  ? "本机 · 远程已开启"
+                  : "本机 · 已连接"
+                : "正在重连…"}
+            </div>
+          </div>
+          <Monitor className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        </div>
+
+        <div className="flex items-center justify-between gap-1">
+          <button
+            type="button"
             onClick={() => onOpenSettings("general")}
+            aria-label="连接与设置"
             title="设置中心"
-            aria-label="设置"
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[11.5px] transition-colors cursor-pointer",
+              activeView.kind === "settings"
+                ? "bg-[var(--selected)] text-[var(--selected-fg)] font-medium"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            )}
           >
-            <Settings className="h-3.5 w-3.5" />
-          </Button>
+            <Settings2 className="h-3.5 w-3.5" />
+            <span>设置</span>
+          </button>
+
+          <label className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer">
+            {effectiveTheme === "dark" ? (
+              <Moon className="h-3 w-3 shrink-0" />
+            ) : (
+              <Sun className="h-3 w-3 shrink-0" />
+            )}
+            <select
+              aria-label="主题模式"
+              value={themeMode}
+              onChange={(e) => onChangeTheme(e.target.value)}
+              className="bg-transparent text-[11px] text-inherit focus:outline-none focus-visible:shadow-none cursor-pointer"
+            >
+              <option value="system">跟随系统</option>
+              <option value="light">亮色</option>
+              <option value="dark">暗色</option>
+            </select>
+          </label>
         </div>
       </div>
 
