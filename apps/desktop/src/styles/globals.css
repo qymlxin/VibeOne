@@ -565,16 +565,18 @@
 .vibe-inline-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4.5px;
-  height: 23px;
-  padding: 0 4px 0 6px;
+  gap: 4px;
+  height: 20px;
+  padding: 0 3.5px 0 5px;
   margin: 0 2px;
-  border-radius: 7px;
+  border-radius: 5.5px;
   border: 1px solid transparent;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 1;
-  vertical-align: -3px;
+  vertical-align: middle;
+  position: relative;
+  top: -1.8px;
   user-select: none;
   white-space: nowrap;
 }
@@ -625,29 +627,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 4.5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
   flex-shrink: 0;
 }
 
 .vibe-inline-pill-ava::before,
 .vibe-inline-pill-ava::after {
   content: "";
-  width: 1.6px;
-  height: 4.5px;
+  width: 1.5px;
+  height: 4px;
   border-radius: 99px;
   background: #ffffff;
-  margin: 0 1.1px;
+  margin: 0 1px;
 }
 
 .vibe-inline-pill-x {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 3.5px;
   border: none;
   background: transparent;
   color: inherit;

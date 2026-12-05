@@ -115,7 +115,7 @@ function UserGroupText({
         idx % 2 === 1 ? (
           <span
             key={idx}
-            className="mx-0.5 inline-flex items-center rounded-md bg-blue-500/15 px-1.5 py-0.2 text-[12px] font-medium text-blue-700 dark:text-blue-300"
+            className="mx-0.5 inline-flex h-[19px] items-center rounded-[5px] bg-blue-500/15 px-1.5 text-[12px] font-medium leading-none text-blue-700 dark:text-blue-300 align-middle relative -top-[1.5px]"
           >
             {part}
           </span>
