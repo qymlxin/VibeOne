@@ -1,362 +1,149 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertCircle, ChevronRight } from "lucide-react";
 import { ApprovalInlineCard } from "./ApprovalInlineCard";
 import { InputRequestCard } from "./InputRequestCard";
 import { MarkdownContent } from "./MarkdownContent";
+import { PlanStepCard } from "./PlanStepCard";
 import { ReasoningBlock } from "./ReasoningBlock";
 import {
-  CommandToolCard,
+  CommandClusterCard,
   FileDiffCard,
   FileReadCluster,
   GenericToolCard,
+  ImageViewCluster,
   NoticeStepCard,
+  isImageViewStep,
   type ToolCallStep,
 } from "./ToolStepCard";
+import type { TrajectoryDisplayMode } from "@/lib/appearance";
+import type { DaemonClient } from "@/lib/daemon";
 import { cn, formatDuration } from "@/lib/utils";
 import type { ApprovalDecision, TrajectoryStep, Turn } from "@/lib/types";
 
-type AssistantMessageStep = Extract<TrajectoryStep, { kind: "assistant_message" }>;
-type ExecutionStep = Exclude<TrajectoryStep, { kind: "assistant_message" }>;
+type GroupedTimelineItem =
+  | { kind: "command_cluster"; id: string; steps: ToolCallStep[] }
+  | { kind: "image_cluster"; id: string; steps: ToolCallStep[] }
+  | { kind: "read_cluster"; id: string; steps: ToolCallStep[] }
+  | { kind: "single"; id: string; step: TrajectoryStep };
 
-type TimelineBlock =
-  | { kind: "message"; step: AssistantMessageStep }
-  | { kind: "execution"; id: string; steps: ExecutionStep[] };
+/**
+ * 严格按事件真实发生顺序对步骤做同类相邻聚合（Codex 1:1 对齐）：
+ * - 相邻命令 → 合并为「运行了 N 条命令」（CommandClusterCard）
+ * - 相邻图片查看 → 合并为「已查看 N 张图像」（ImageViewCluster，带真实缩略图）
+ * - 相邻文件读取/搜索 → 合并为「已检索代码库」（FileReadCluster）
+ * - 思考、计划卡、助手中间说明、文件 Diff、审批卡均严格停留在其原始时间位置
+ */
+function groupStepsInOrder(steps: TrajectoryStep[]): GroupedTimelineItem[] {
+  const result: GroupedTimelineItem[] = [];
+  let cmdBuf: ToolCallStep[] = [];
+  let imgBuf: ToolCallStep[] = [];
+  let readBuf: ToolCallStep[] = [];
 
-type GroupedExecutionItem =
-  | { kind: "read_cluster"; steps: ToolCallStep[] }
-  | { kind: "single"; step: ExecutionStep };
-
-/** 按真实事件发生顺序将一轮 trajectory 切分为「助手消息段」与「连续执行段」 */
-function segmentTurnSteps(steps: TrajectoryStep[]): TimelineBlock[] {
-  const blocks: TimelineBlock[] = [];
-  let execBuf: ExecutionStep[] = [];
-  let execIndex = 0;
-
-  const flushExec = () => {
-    if (execBuf.length > 0) {
-      blocks.push({
-        kind: "execution",
-        id: `exec-${execIndex}-${execBuf[0].id}`,
-        steps: execBuf,
+  const flushCmd = () => {
+    if (cmdBuf.length > 0) {
+      result.push({
+        kind: "command_cluster",
+        id: `cmd-${cmdBuf[0].id}`,
+        steps: cmdBuf,
       });
-      execIndex += 1;
-      execBuf = [];
+      cmdBuf = [];
     }
+  };
+  const flushImg = () => {
+    if (imgBuf.length > 0) {
+      result.push({
+        kind: "image_cluster",
+        id: `img-${imgBuf[0].id}`,
+        steps: imgBuf,
+      });
+      imgBuf = [];
+    }
+  };
+  const flushRead = () => {
+    if (readBuf.length > 0) {
+      result.push({
+        kind: "read_cluster",
+        id: `read-${readBuf[0].id}`,
+        steps: readBuf,
+      });
+      readBuf = [];
+    }
+  };
+  const flushAll = () => {
+    flushCmd();
+    flushImg();
+    flushRead();
   };
 
   for (const step of steps) {
-    if (step.kind === "assistant_message") {
-      flushExec();
-      if (step.content.trim().length > 0 || !step.finished) {
-        blocks.push({ kind: "message", step });
+    if (step.kind === "tool_call") {
+      if (isImageViewStep(step)) {
+        flushCmd();
+        flushRead();
+        imgBuf.push(step);
+        continue;
       }
-    } else {
-      execBuf.push(step);
+      if (step.category === "command") {
+        flushImg();
+        flushRead();
+        cmdBuf.push(step);
+        continue;
+      }
+      if (step.category === "read" || step.category === "search") {
+        flushCmd();
+        flushImg();
+        readBuf.push(step);
+        continue;
+      }
     }
-  }
-  flushExec();
-  return blocks;
-}
-
-/** 聚合同一执行段中连续的只读探索步骤（File Read + File Search，对齐 Cursor / assistant-ui GroupedParts） */
-function groupExecutionSteps(steps: ExecutionStep[]): GroupedExecutionItem[] {
-  const items: GroupedExecutionItem[] = [];
-  let exploreBuffer: ToolCallStep[] = [];
-
-  const flushExplore = () => {
-    if (exploreBuffer.length > 0) {
-      items.push({ kind: "read_cluster", steps: exploreBuffer });
-      exploreBuffer = [];
-    }
-  };
-
-  for (const step of steps) {
+    flushAll();
     if (
-      step.kind === "tool_call" &&
-      (step.category === "read" || step.category === "search")
+      step.kind === "assistant_message" &&
+      step.content.trim().length === 0 &&
+      step.finished
     ) {
-      exploreBuffer.push(step);
-    } else {
-      flushExplore();
-      items.push({ kind: "single", step });
+      continue;
     }
+    result.push({ kind: "single", id: step.id, step });
   }
-  flushExplore();
-  return items;
+  flushAll();
+  return result;
 }
 
-function dotToneForStep(step: ExecutionStep): "active" | "ok" | "err" | "warn" {
-  if (step.kind === "reasoning") return step.finished ? "ok" : "active";
-  if (step.kind === "tool_call") {
-    if (step.status === "running") return "active";
-    if (step.status === "failed" || (step.exitCode != null && step.exitCode !== 0)) {
-      return "err";
-    }
-    return "ok";
-  }
-  if (step.kind === "approval" || step.kind === "input_request") {
-    return step.status === "pending" ? "warn" : "ok";
-  }
-  if (step.kind === "notice") {
-    if (step.level === "error") return "err";
-    if (step.level === "warn" || step.level === "warning") return "warn";
-    return "ok";
-  }
-  return "ok";
-}
-
-function TraceNodeWrapper({
-  tone,
-  children,
-}: {
-  tone: "active" | "ok" | "err" | "warn";
-  children: React.ReactNode;
-}) {
-  const dotClass =
-    tone === "active"
-      ? "border-primary bg-primary shadow-[0_0_0_3px_var(--selected)]"
-      : tone === "err"
-        ? "border-destructive bg-destructive"
-        : tone === "warn"
-          ? "border-amber-500 bg-amber-500"
-          : "border-[var(--diff-green)] bg-[var(--diff-green)]";
-
-  return (
-    <div className="relative">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "absolute -left-[16px] top-[8px] h-[7px] w-[7px] rounded-full border-[1.5px] z-[1]",
-          dotClass
-        )}
-      />
-      {children}
-    </div>
-  );
-}
-
-function ExecutionSegment({
-  steps,
-  isTurnActive,
-  isLastBlock,
-  turnStatus,
-  elapsedMs,
-  defaultExpanded,
-  onResolveApproval,
-  onResolveInput,
-  onOpenFile,
-  onOpenDiff,
-}: {
-  steps: ExecutionStep[];
-  isTurnActive: boolean;
-  isLastBlock: boolean;
-  turnStatus: Turn["status"];
-  elapsedMs: number;
-  defaultExpanded: boolean;
-  onResolveApproval: (approvalId: string, decision: ApprovalDecision) => Promise<void>;
-  onResolveInput: (
-    inputId: string,
-    cancelled: boolean,
-    values?: Record<string, unknown>
-  ) => Promise<void>;
-  onOpenFile?: (path: string, mode?: "preview" | "source") => void;
-  onOpenDiff?: (path: string) => void;
-}) {
-  const hasRunningStep =
-    isTurnActive &&
-    isLastBlock &&
-    steps.some(
-      (s) =>
-        (s.kind === "reasoning" && !s.finished) ||
-        (s.kind === "tool_call" && s.status === "running")
-    );
-  const hasPendingAction = steps.some(
-    (s) =>
-      (s.kind === "approval" && s.status === "pending") ||
-      (s.kind === "input_request" && s.status === "pending")
-  );
-  const isSegmentActive = hasRunningStep || hasPendingAction || (isTurnActive && isLastBlock);
-
-  const [expanded, setExpanded] = useState(
-    defaultExpanded || isSegmentActive || hasPendingAction
-  );
-
-  useEffect(() => {
-    if (isSegmentActive || hasPendingAction) {
-      setExpanded(true);
-    }
-  }, [isSegmentActive, hasPendingAction]);
-
-  const toolSteps = steps.filter((s): s is ToolCallStep => s.kind === "tool_call");
-  const readCount = toolSteps.filter((t) => t.category === "read").length;
-  const cmdCount = toolSteps.filter((t) => t.category === "command").length;
-  const editCount =
-    toolSteps.filter((t) => t.category === "edit").length +
-    steps.filter((s) => s.kind === "file_diff").length;
-  const thoughtCount = steps.filter((s) => s.kind === "reasoning").length;
-
-  const summaryParts: string[] = [];
-  if (isSegmentActive) {
-    summaryParts.push(
-      turnStatus === "waiting_approval" || hasPendingAction
-        ? "等待人工确认或补充信息"
-        : `正在执行 · ${formatDuration(elapsedMs)}`
-    );
-  } else {
-    const details: string[] = [];
-    if (cmdCount > 0) details.push(`执行 ${cmdCount} 条命令`);
-    if (readCount > 0) details.push(`读取 ${readCount} 个文件`);
-    if (editCount > 0) details.push(`修改 ${editCount} 处文件`);
-    if (details.length === 0 && thoughtCount > 0) {
-      details.push(`思考 ${thoughtCount} 次`);
-    }
-    summaryParts.push(
-      details.length > 0 ? details.join(" · ") : `已完成 ${steps.length} 个执行步骤`
-    );
-  }
-
-  const grouped = groupExecutionSteps(steps);
-  // 只有单条思考或单条简单卡片时，直接轻量化展示，减少视觉套娃
-  const showHeaderToggle = steps.length > 1 || isSegmentActive || !defaultExpanded;
-
-  return (
-    <div className="my-1.5">
-      {showHeaderToggle && (
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px] transition-colors cursor-pointer",
-            isSegmentActive
-              ? "border-border bg-[var(--sidebar)] text-foreground"
-              : turnStatus === "error" && isLastBlock
-                ? "border-destructive/35 bg-destructive/10 text-destructive"
-                : "border-border bg-[var(--sidebar)] text-muted-foreground hover:text-foreground hover:bg-accent/60"
-          )}
-        >
-          {isSegmentActive ? (
-            <span className="h-[7px] w-[7px] rounded-full bg-primary animate-pulse" />
-          ) : turnStatus === "error" && isLastBlock ? (
-            <AlertCircle className="h-3 w-3 text-destructive" />
-          ) : (
-            <CheckCircle2 className="h-3 w-3 text-[var(--diff-green)]" />
-          )}
-          <span className={cn(isSegmentActive && "vibe-shimmer font-medium")}>
-            {summaryParts.join(" · ")}
-          </span>
-          {expanded ? (
-            <ChevronDown className="h-3 w-3 opacity-70" />
-          ) : (
-            <ChevronRight className="h-3 w-3 opacity-70" />
-          )}
-        </button>
-      )}
-
-      {expanded && grouped.length > 0 && (
-        <div
-          className={cn(
-            "relative space-y-2",
-            showHeaderToggle &&
-              "mt-2.5 pl-[20px] before:content-[''] before:absolute before:left-[7px] before:top-[6px] before:bottom-[8px] before:w-px before:bg-border/80"
-          )}
-        >
-          {grouped.map((item, idx) => {
-            if (item.kind === "read_cluster") {
-              const clusterTone = item.steps.some((s) => s.status === "running")
-                ? "active"
-                : item.steps.some((s) => s.status === "failed")
-                  ? "err"
-                  : "ok";
-              const el = (
-                <FileReadCluster
-                  key={`cluster-${idx}`}
-                  steps={item.steps}
-                  onOpenFile={onOpenFile}
-                />
-              );
-              return showHeaderToggle ? (
-                <TraceNodeWrapper key={`cluster-wrap-${idx}`} tone={clusterTone}>
-                  {el}
-                </TraceNodeWrapper>
-              ) : (
-                el
-              );
-            }
-            const step = item.step;
-            let content: React.ReactNode = null;
-            switch (step.kind) {
-              case "reasoning":
-                content = <ReasoningBlock key={step.id} step={step} />;
-                break;
-              case "tool_call":
-                content =
-                  step.category === "command" ? (
-                    <CommandToolCard key={step.id} step={step} />
-                  ) : (
-                    <GenericToolCard key={step.id} step={step} />
-                  );
-                break;
-              case "file_diff":
-                content = (
-                  <FileDiffCard
-                    key={step.id}
-                    step={step}
-                    onOpenDiff={onOpenDiff}
-                  />
-                );
-                break;
-              case "approval":
-                content = (
-                  <ApprovalInlineCard
-                    key={step.id}
-                    step={step}
-                    onResolve={onResolveApproval}
-                  />
-                );
-                break;
-              case "input_request":
-                content = (
-                  <InputRequestCard
-                    key={step.id}
-                    step={step}
-                    onResolve={onResolveInput}
-                  />
-                );
-                break;
-              case "notice":
-                content = <NoticeStepCard key={step.id} step={step} />;
-                break;
-            }
-            if (!content) return null;
-            return showHeaderToggle ? (
-              <TraceNodeWrapper key={step.id} tone={dotToneForStep(step)}>
-                {content}
-              </TraceNodeWrapper>
-            ) : (
-              content
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
+/** 格式化类似 Codex 的精炼时长：`1m 7s` / `12s` / `850ms` */
+function formatCodexElapsed(ms: number): string {
+  if (ms <= 0) return "";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  const totalSec = Math.round(ms / 1000);
+  if (totalSec < 60) return `${totalSec}s`;
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
 }
 
 /**
- * 统一交错时间线组件（Codex / Dimo / Trae 对齐）：
- * - 按事件真实发生的先后顺序交错渲染「助手消息段」与「思考/工具/命令/Diff 执行段」；
- * - 助手中间说明与最终总结均自然呈现为全宽正文，不被关进折叠盒子里。
+ * 统一对话执行轨迹组件（支持设置中切换 方案 A / 方案 B）：
+ * - 方案 A（`collapsed`，默认 · 1:1 贴近 Codex）：
+ *   运行中实时展开步骤与 ACP 计划卡；一轮完成后自动收拢为极简一行 `用时 Xm Xs >`，
+ *   仅在主区域露出最终交付答复，点开即可按真实发生时间顺序回溯中间说明、合并命令组、图片缩略图与思考。
+ * - 方案 B（`expanded`）：
+ *   完成后默认保持展开态，同样具备命令合并分组、图片缩略图与极简单行思考。
  */
 export function TurnTrajectory({
   turn,
-  defaultExpanded,
+  client,
+  workspacePath,
+  displayMode = "collapsed",
   onResolveApproval,
   onResolveInput,
   onOpenFile,
   onOpenDiff,
 }: {
   turn: Turn;
-  defaultExpanded: boolean;
+  client?: DaemonClient;
+  workspacePath?: string;
+  displayMode?: TrajectoryDisplayMode;
+  defaultExpanded?: boolean;
   onResolveApproval: (approvalId: string, decision: ApprovalDecision) => Promise<void>;
   onResolveInput: (
     inputId: string,
@@ -367,27 +154,171 @@ export function TurnTrajectory({
   onOpenDiff?: (path: string) => void;
 }) {
   const isActive = turn.status === "running" || turn.status === "waiting_approval";
-  const [elapsedMs, setElapsedMs] = useState(0);
+  const hasPendingAction = turn.steps.some(
+    (s) =>
+      (s.kind === "approval" && s.status === "pending") ||
+      (s.kind === "input_request" && s.status === "pending")
+  );
+
+  const [elapsedMs, setElapsedMs] = useState(() =>
+    turn.endedAt && turn.startedAt
+      ? Math.max(0, turn.endedAt - turn.startedAt)
+      : turn.usage?.durationMs ?? 0
+  );
 
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive) {
+      const doneMs =
+        turn.usage?.durationMs ||
+        (turn.endedAt && turn.startedAt ? Math.max(0, turn.endedAt - turn.startedAt) : 0);
+      setElapsedMs(doneMs);
+      return;
+    }
     const update = () => setElapsedMs(Math.max(0, Date.now() - turn.startedAt));
     update();
-    const timer = window.setInterval(update, 200);
+    const timer = window.setInterval(update, 250);
     return () => window.clearInterval(timer);
-  }, [isActive, turn.startedAt]);
+  }, [isActive, turn.startedAt, turn.endedAt, turn.usage?.durationMs]);
 
-  const blocks = segmentTurnSteps(turn.steps);
+  // 区分「执行过程步骤（可收起）」与「最终交付回复（始终露出）」
+  const { processSteps, finalMessageStep } = useMemo(() => {
+    if (isActive) {
+      return { processSteps: turn.steps, finalMessageStep: null };
+    }
+    // 找出最后一条非空助手消息：如果它位于轨迹末尾，则视作最终交付回复露在折叠区外
+    let lastMsgIdx = -1;
+    for (let i = turn.steps.length - 1; i >= 0; i -= 1) {
+      const s = turn.steps[i];
+      if (s.kind === "assistant_message" && s.content.trim().length > 0) {
+        lastMsgIdx = i;
+        break;
+      }
+    }
+    const hasToolsAfterLastMsg =
+      lastMsgIdx >= 0 &&
+      turn.steps.slice(lastMsgIdx + 1).some((s) => s.kind !== "assistant_message");
 
-  if (blocks.length === 0) {
-    if (!isActive) return null;
-    if (turn.assistantMessage) return null;
+    if (lastMsgIdx >= 0 && !hasToolsAfterLastMsg) {
+      const finalStep = turn.steps[lastMsgIdx] as Extract<
+        TrajectoryStep,
+        { kind: "assistant_message" }
+      >;
+      return {
+        processSteps: turn.steps.slice(0, lastMsgIdx),
+        finalMessageStep: finalStep,
+      };
+    }
+    return { processSteps: turn.steps, finalMessageStep: null };
+  }, [turn.steps, isActive]);
+
+  const [expanded, setExpanded] = useState<boolean>(
+    isActive || hasPendingAction || displayMode === "expanded"
+  );
+
+  // 响应运行态结束（方案 A 自动收起）或用户在设置中切换默认模式
+  useEffect(() => {
+    if (isActive || hasPendingAction) {
+      setExpanded(true);
+    } else {
+      setExpanded(displayMode === "expanded");
+    }
+  }, [isActive, hasPendingAction, displayMode, turn.id]);
+
+  const groupedProcess = useMemo(
+    () => groupStepsInOrder(processSteps),
+    [processSteps]
+  );
+
+  const renderItem = (item: GroupedTimelineItem) => {
+    if (item.kind === "command_cluster") {
+      return <CommandClusterCard key={item.id} steps={item.steps} />;
+    }
+    if (item.kind === "image_cluster") {
+      return (
+        <ImageViewCluster
+          key={item.id}
+          steps={item.steps}
+          client={client}
+          workspacePath={workspacePath}
+          onOpenFile={onOpenFile}
+        />
+      );
+    }
+    if (item.kind === "read_cluster") {
+      return (
+        <FileReadCluster
+          key={item.id}
+          steps={item.steps}
+          onOpenFile={onOpenFile}
+        />
+      );
+    }
+
+    const step = item.step;
+    switch (step.kind) {
+      case "assistant_message":
+        return (
+          <div key={step.id} className="py-0.5">
+            <MarkdownContent
+              content={step.content}
+              streaming={isActive && !step.finished}
+              onOpenFile={onOpenFile}
+            />
+          </div>
+        );
+      case "plan":
+        return (
+          <PlanStepCard
+            key={step.id}
+            step={step}
+            elapsedMs={elapsedMs}
+            onOpenFile={onOpenFile}
+          />
+        );
+      case "reasoning":
+        return <ReasoningBlock key={step.id} step={step} />;
+      case "tool_call":
+        return <GenericToolCard key={step.id} step={step} />;
+      case "file_diff":
+        return (
+          <FileDiffCard
+            key={step.id}
+            step={step}
+            onOpenDiff={onOpenDiff}
+          />
+        );
+      case "approval":
+        return (
+          <ApprovalInlineCard
+            key={step.id}
+            step={step}
+            onResolve={onResolveApproval}
+          />
+        );
+      case "input_request":
+        return (
+          <InputRequestCard
+            key={step.id}
+            step={step}
+            onResolve={onResolveInput}
+          />
+        );
+      case "notice":
+        return <NoticeStepCard key={step.id} step={step} />;
+      default:
+        return null;
+    }
+  };
+
+  // 空步骤且正在运行：给出高对比清晰加载提示（彻底告别透明隐身文字）
+  if (turn.steps.length === 0) {
+    if (!isActive || turn.assistantMessage) return null;
     return (
-      <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
-        <span className="h-[7px] w-[7px] rounded-full bg-primary animate-pulse" />
+      <div className="flex items-center gap-2 py-1 text-[12.5px] text-foreground">
+        <span className="h-[7px] w-[7px] rounded-full bg-foreground animate-pulse" />
         <span className="vibe-shimmer font-medium">正在思考并准备执行…</span>
         {elapsedMs > 500 && (
-          <span className="font-mono text-[11px] tabular-nums opacity-75">
+          <span className="font-mono text-[11.5px] tabular-nums text-muted-foreground">
             {formatDuration(elapsedMs)}
           </span>
         )}
@@ -395,37 +326,69 @@ export function TurnTrajectory({
     );
   }
 
+  // 顶行精炼摘要文案（运行中：`正在执行 · Xs`；完成后：`用时 1m 7s` 或步数摘要）
+  const elapsedLabel = formatCodexElapsed(elapsedMs);
+  const completedLabel = elapsedLabel
+    ? `用时 ${elapsedLabel}`
+    : `已完成 ${processSteps.length} 个步骤`;
+  const runningLabel =
+    turn.status === "waiting_approval" || hasPendingAction
+      ? "等待确认或补充信息"
+      : elapsedLabel
+        ? `正在执行 · ${elapsedLabel}`
+        : "正在执行…";
+
   return (
-    <div className="space-y-3">
-      {blocks.map((block, idx) => {
-        const isLastBlock = idx === blocks.length - 1;
-        if (block.kind === "message") {
-          return (
-            <div key={block.step.id} className="py-0.5">
-              <MarkdownContent
-                content={block.step.content}
-                streaming={isActive && !block.step.finished}
-                onOpenFile={onOpenFile}
-              />
+    <div className="space-y-2.5">
+      {groupedProcess.length > 0 && (
+        <div className="space-y-2">
+          {/* Codex 风格极简顶行汇总开关（彻底修掉空白胶囊 Bug） */}
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[12.5px] transition-colors cursor-pointer",
+              isActive
+                ? "text-foreground hover:bg-accent/70"
+                : turn.status === "error"
+                  ? "text-destructive hover:bg-destructive/10"
+                  : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+            )}
+          >
+            {isActive ? (
+              <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-foreground animate-pulse" />
+            ) : turn.status === "error" ? (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
+            ) : null}
+            <span className={cn(isActive && "vibe-shimmer font-medium")}>
+              {isActive ? runningLabel : completedLabel}
+            </span>
+            <ChevronRight
+              className={cn(
+                "h-3.5 w-3.5 shrink-0 opacity-70 transition-transform duration-150",
+                expanded && "rotate-90"
+              )}
+            />
+          </button>
+
+          {expanded && (
+            <div className="space-y-2.5">
+              {groupedProcess.map(renderItem)}
             </div>
-          );
-        }
-        return (
-          <ExecutionSegment
-            key={block.id}
-            steps={block.steps}
-            isTurnActive={isActive}
-            isLastBlock={isLastBlock}
-            turnStatus={turn.status}
-            elapsedMs={elapsedMs}
-            defaultExpanded={defaultExpanded}
-            onResolveApproval={onResolveApproval}
-            onResolveInput={onResolveInput}
+          )}
+        </div>
+      )}
+
+      {/* 最终交付正文：无论方案 A（默认收起）还是方案 B（保持展开），始终清晰呈现在外 */}
+      {finalMessageStep && (
+        <div className="py-0.5">
+          <MarkdownContent
+            content={finalMessageStep.content}
+            streaming={isActive && !finalMessageStep.finished}
             onOpenFile={onOpenFile}
-            onOpenDiff={onOpenDiff}
           />
-        );
-      })}
+        </div>
+      )}
     </div>
   );
 }

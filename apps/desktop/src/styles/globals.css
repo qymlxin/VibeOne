@@ -271,34 +271,65 @@
   --diff-red: #ff5c57;
 }
 
+/* 彻底修复 background-clip:text + color:transparent 在浅色模式 / inline-flex 下文字隐身问题：改用稳定高对比文字 + 温和呼吸动画 */
 .vibe-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--muted-foreground) 0%,
-    var(--foreground) 48%,
-    var(--muted-foreground) 100%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: vibeone-shimmer 2.1s linear infinite;
+  color: var(--foreground);
+  animation: vibeone-shimmer-pulse 1.8s ease-in-out infinite;
 }
 
-@keyframes vibeone-shimmer {
-  0% {
-    background-position: 140% 0;
-  }
+@keyframes vibeone-shimmer-pulse {
+  0%,
   100% {
-    background-position: -80% 0;
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.52;
+  }
+}
+
+/* Antigravity 风格 2×2 动态点阵加载指示器（用于 ACP 计划步骤进行中条目） */
+.vibe-dots-2x2 {
+  width: 14px;
+  height: 14px;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.5px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.vibe-dots-2x2 > i {
+  display: block;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: vibeone-dot-wave 1.2s ease-in-out infinite;
+}
+
+.vibe-dots-2x2 > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.vibe-dots-2x2 > i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.vibe-dots-2x2 > i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+@keyframes vibeone-dot-wave {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vibe-shimmer {
+  .vibe-shimmer,
+  .vibe-dots-2x2 > i {
     animation: none;
-    background: none;
-    color: var(--foreground);
+    opacity: 1;
   }
 }
 

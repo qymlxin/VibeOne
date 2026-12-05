@@ -407,6 +407,21 @@ fn print_step(step: &TrajectoryStep) {
                 println!("{content}");
             }
         }
+        TrajectoryStep::Plan { items, markdown, .. } => {
+            if !items.is_empty() {
+                println!("  \x1b[36m[执行计划]\x1b[0m");
+                for item in items {
+                    let mark = match item.status.as_str() {
+                        "completed" => "✓",
+                        "in_progress" => "●",
+                        _ => "○",
+                    };
+                    println!("    {mark} {}", item.content);
+                }
+            } else if let Some(md) = markdown {
+                println!("  \x1b[36m[执行计划]\x1b[0m\n{md}");
+            }
+        }
         TrajectoryStep::Notice { level, message, .. } => {
             println!("  [{level}] {message}");
         }

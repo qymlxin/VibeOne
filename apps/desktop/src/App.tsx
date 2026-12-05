@@ -1171,63 +1171,64 @@ export function App() {
           </div>
           </div>
 
-          {/* 右侧 Codex 风格无缝工作台抽屉（受最大宽度保护不压扁中间；支持一键全屏与退出全屏） */}
-          {rightPanelOpen && (
-            <div
-              className={activeView.kind === "settings" ? "hidden" : "contents"}
-            >
-              {!panelExpanded && (
-                <SplitHandle
-                  width={clampedPanelWidth}
-                  min={300}
-                  max={maxRightPanelWidth}
-                  onResize={(w) => setPanelWidth(Math.min(w, maxRightPanelWidth))}
-                  onCollapse={() => setRightPanelOpen(false)}
-                  onExpand={() => setRightPanelOpen(true)}
-                />
-              )}
-              {/* 按当前项目空间独立挂载右侧工作台：切换项目时文件树、变更、网页与终端工作目录全部独立切换 */}
-              <ContextWorkbench
-                key={activeProject?.id ?? "__global__"}
-                client={client}
-                snapshot={snapshot}
-                session={
-                  activeSession &&
-                  (!activeProject || activeSession.projectId === activeProject.id)
-                    ? activeSession
-                    : null
-                }
-                activeWorkspacePath={
-                  activeProject?.paths[0] ??
-                  (activeGroup
-                    ? snapshot.projects.find(
-                        (p) => p.id === activeGroup.projectId
-                      )?.paths[0]
-                    : null)
-                }
-                plugins={snapshot.plugins}
-                requestedTab={requestedTab}
-                onConsumeRequestedTab={() => setRequestedTab(null)}
+          {/* 右侧 Codex 风格无缝工作台抽屉：保持挂载保留已开标签与终端，关空最后一个标签时自动收起并在重开时默认进入「新标签页」 */}
+          <div
+            className={
+              !rightPanelOpen || activeView.kind === "settings" ? "hidden" : "contents"
+            }
+          >
+            {!panelExpanded && (
+              <SplitHandle
                 width={clampedPanelWidth}
-                expanded={panelExpanded}
-                panelVisible={
-                  activeView.kind !== "settings" &&
-                  !newProjectOpen &&
-                  !createDialog.open &&
-                  !promoteTarget &&
-                  !onboardingOpen
-                }
-                onToggleExpand={() => setPanelExpanded((v) => !v)}
-                onClosePanel={() => {
-                  setPanelExpanded(false);
-                  setRightPanelOpen(false);
-                }}
-                onInsertDraft={(txt) => setDraftText(txt)}
-                onSendWebAnnotations={handleReceiveWebAnnotations}
-                onNotify={showToast}
+                min={300}
+                max={maxRightPanelWidth}
+                onResize={(w) => setPanelWidth(Math.min(w, maxRightPanelWidth))}
+                onCollapse={() => setRightPanelOpen(false)}
+                onExpand={() => setRightPanelOpen(true)}
               />
-            </div>
-          )}
+            )}
+            {/* 按当前项目空间独立挂载右侧工作台：切换项目时文件树、变更、网页与终端工作目录全部独立切换 */}
+            <ContextWorkbench
+              key={activeProject?.id ?? "__global__"}
+              client={client}
+              snapshot={snapshot}
+              session={
+                activeSession &&
+                (!activeProject || activeSession.projectId === activeProject.id)
+                  ? activeSession
+                  : null
+              }
+              activeWorkspacePath={
+                activeProject?.paths[0] ??
+                (activeGroup
+                  ? snapshot.projects.find(
+                      (p) => p.id === activeGroup.projectId
+                    )?.paths[0]
+                  : null)
+              }
+              plugins={snapshot.plugins}
+              requestedTab={requestedTab}
+              onConsumeRequestedTab={() => setRequestedTab(null)}
+              width={clampedPanelWidth}
+              expanded={panelExpanded}
+              panelVisible={
+                rightPanelOpen &&
+                activeView.kind !== "settings" &&
+                !newProjectOpen &&
+                !createDialog.open &&
+                !promoteTarget &&
+                !onboardingOpen
+              }
+              onToggleExpand={() => setPanelExpanded((v) => !v)}
+              onClosePanel={() => {
+                setPanelExpanded(false);
+                setRightPanelOpen(false);
+              }}
+              onInsertDraft={(txt) => setDraftText(txt)}
+              onSendWebAnnotations={handleReceiveWebAnnotations}
+              onNotify={showToast}
+            />
+          </div>
         </div>
 
         <CreateSessionDialog

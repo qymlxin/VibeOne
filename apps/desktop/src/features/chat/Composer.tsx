@@ -7,22 +7,20 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
-  ArrowUp,
+  ArrowRight,
   AtSign,
   Check,
   ChevronDown,
-  Cpu,
   FileText,
   Folder,
-  GitBranch,
   Image as ImageIcon,
   Paperclip,
   Pause,
+  Pencil,
   Play,
+  Plus,
   RefreshCw,
   Slash,
-  Square,
-  Terminal as TerminalIcon,
   Trash2,
   X,
 } from "lucide-react";
@@ -134,6 +132,7 @@ export function Composer({
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [mcpServers, setMcpServers] = useState<McpServerInfo[]>([]);
   const [annotationsExpanded, setAnnotationsExpanded] = useState(false);
+  const [queueCollapsed, setQueueCollapsed] = useState(false);
   const [probedModels, setProbedModels] = useState<string[]>([]);
   const [probingModels, setProbingModels] = useState(false);
   const [customModelDraft, setCustomModelDraft] = useState("");
@@ -440,67 +439,133 @@ export function Composer({
     }
   };
 
+  const handleEditQueued = (item: QueuedMessage) => {
+    setText((prev) => (prev.trim() ? `${prev}\n${item.content}` : item.content));
+    if (item.attachments?.length) {
+      setAttachments((prev) => [...prev, ...item.attachments].slice(0, 5));
+    }
+    void onQueueAction("remove", item.id);
+    window.setTimeout(() => textareaRef.current?.focus(), 20);
+  };
+
+  const handleSendQueuedNow = async (item: QueuedMessage) => {
+    await onQueueAction("remove", item.id);
+    if (isBusy) {
+      await onCancel();
+    }
+    await onSend(item.content, item.attachments ?? []);
+  };
+
   return (
-    <div className={heroMode ? "w-full" : "px-4 pb-3 pt-1.5 bg-background"}>
-      <div className={`relative mx-auto ${heroMode ? "max-w-2xl" : "max-w-[740px]"} space-y-1.5`}>
+    <div className={heroMode ? "w-full" : "px-4 pb-3.5 pt-2 bg-background"}>
+      <div className={`relative mx-auto ${heroMode ? "max-w-2xl" : "max-w-[740px]"} space-y-2`}>
+        {/* ==================== 排队消息悬浮圆角卡片（对齐 Antigravity 排队态） ==================== */}
         {queuedMessages.length > 0 && (
-          <div className="rounded-xl border border-border bg-background-subtle px-3 py-2 text-xs space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-foreground">
-                排队队列 ({queuedMessages.length}){" "}
-                {queuePaused ? "· 已暂停" : "· 当前轮次完成后自动发送"}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 px-2 text-[11px]"
-                  onClick={() =>
-                    void onQueueAction(queuePaused ? "resume" : "pause")
-                  }
+          <div className="overflow-hidden rounded-[18px] border border-border bg-surface shadow-2xs">
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-semibold text-foreground">排队消息</span>
+                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold tabular-nums text-foreground">
+                  {queuedMessages.length}
+                </span>
+                <span className="truncate text-[11.5px] text-muted-foreground">
+                  {queuePaused ? "已暂停" : "当前任务完成后自动发送"}
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => void onQueueAction(queuePaused ? "resume" : "pause")}
+                  title={queuePaused ? "继续自动发送队列" : "暂停自动发送队列"}
+                  className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
                 >
-                  {queuePaused ? (
-                    <>
-                      <Play className="h-3 w-3" />
-                      继续
-                    </>
-                  ) : (
-                    <>
-                      <Pause className="h-3 w-3" />
-                      暂停
-                    </>
-                  )}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 px-2 text-[11px] text-destructive"
-                  onClick={() => void onQueueAction("clear")}
+                  {queuePaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
+                  <span>{queuePaused ? "继续" : "暂停"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQueueCollapsed((v) => !v)}
+                  aria-label={queueCollapsed ? "展开排队消息" : "收起排队消息"}
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
                 >
-                  <Trash2 className="h-3 w-3" />
-                  清空
-                </Button>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      queueCollapsed ? "-rotate-90" : ""
+                    }`}
+                  />
+                </button>
               </div>
             </div>
 
-            <div className="space-y-1">
-              {queuedMessages.map((q) => (
-                <div
-                  key={q.id}
-                  className="flex items-center justify-between gap-2 rounded-lg bg-background-subtle px-2.5 py-1 text-[11px]"
-                >
-                  <span className="truncate text-muted-foreground">{q.content}</span>
-                  <button
-                    type="button"
-                    onClick={() => void onQueueAction("remove", q.id)}
-                    className="text-muted-foreground hover:text-destructive cursor-pointer"
-                    aria-label="撤回排队消息"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
+            {!queueCollapsed && (
+              <div className="space-y-1 border-t border-border/80 px-2.5 py-2">
+                {queuedMessages.map((q) => {
+                  const imgAtts = (q.attachments ?? []).filter((a) => a.kind === "image");
+                  const otherCount = (q.attachments ?? []).length - imgAtts.length;
+                  return (
+                    <div
+                      key={q.id}
+                      className="group flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-accent/65"
+                    >
+                      {(q.attachments?.length ?? 0) > 0 && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          {imgAtts.slice(0, 2).map((att) => (
+                            <img
+                              key={att.id}
+                              src={client.attachmentUrl(sessionId, att.id)}
+                              alt={att.name}
+                              className="h-7 w-7 rounded-lg border border-border object-cover"
+                            />
+                          ))}
+                          {imgAtts.length === 0 && otherCount > 0 && (
+                            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-border bg-background-subtle text-muted-foreground">
+                              <FileText className="h-3.5 w-3.5" />
+                            </span>
+                          )}
+                          {q.attachments.length > 2 && (
+                            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg border border-border bg-background-subtle px-1 text-[10px] font-semibold text-muted-foreground">
+                              +{q.attachments.length - 2}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 line-clamp-2 text-[12.5px] leading-snug text-foreground">
+                        {q.content || "（附件消息）"}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => void handleSendQueuedNow(q)}
+                          title="立即发送"
+                          aria-label="立即发送排队消息"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                        >
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEditQueued(q)}
+                          title="编辑回填到输入框"
+                          aria-label="编辑排队消息"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void onQueueAction("remove", q.id)}
+                          title="删除排队消息"
+                          aria-label="删除排队消息"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -527,7 +592,7 @@ export function Composer({
                         }}
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
                           slashCategory === cat.id
-                            ? "bg-primary text-primary-foreground"
+                            ? "bg-foreground text-background"
                             : "bg-surface-elevated text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -660,488 +725,482 @@ export function Composer({
           </div>
         )}
 
-        {/* 现代圆角单层聚焦输入卡片 */}
-        <div className="rounded-2xl border border-border bg-surface shadow-[var(--card-shadow)] transition-all focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
-          {/* 网页可视化批注胶囊条（来自右侧内置浏览器「圈选批注」） */}
-          {webAnnotations.length > 0 && (
-            <div className="border-b border-border/60 px-3 pt-2.5 pb-2 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setAnnotationsExpanded((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/15 cursor-pointer"
-                >
-                  <AnnotateDuotoneIcon className="h-3.5 w-3.5" />
-                  <span>{webAnnotations.length} 条网页批注</span>
-                  <ChevronDown
-                    className={`h-3 w-3 transition-transform ${annotationsExpanded ? "rotate-180" : ""}`}
-                  />
-                </button>
-                {onClearWebAnnotations && (
+        {/* ==================== Antigravity 风格双层柔和圆角 4 态输入框 ==================== */}
+        <div className="rounded-[22px] border border-border bg-accent/55 p-1 transition-colors focus-within:border-foreground/30">
+          <div className="overflow-hidden rounded-[18px] border border-border/90 bg-surface shadow-2xs">
+            {/* 网页可视化批注胶囊条（来自右侧内置浏览器「圈选批注」） */}
+            {webAnnotations.length > 0 && (
+              <div className="space-y-1.5 border-b border-border/70 px-3.5 pt-2.5 pb-2">
+                <div className="flex items-center justify-between gap-2">
                   <button
                     type="button"
-                    onClick={onClearWebAnnotations}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] text-muted-foreground hover:bg-accent hover:text-destructive cursor-pointer"
+                    onClick={() => setAnnotationsExpanded((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-border bg-accent px-2.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:bg-accent/80 cursor-pointer"
                   >
-                    <X className="h-3 w-3" />
-                    清空批注
-                  </button>
-                )}
-              </div>
-
-              {annotationsExpanded && (
-                <div className="space-y-1">
-                  {webAnnotations.map((ann, idx) => (
-                    <div
-                      key={ann.id}
-                      className="flex items-start justify-between gap-2 rounded-xl bg-surface-elevated px-2.5 py-1.5 text-[11px]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9.5px] font-bold text-white">
-                          {idx + 1}
-                        </span>
-                        <span className="font-medium text-foreground">
-                          {ann.label}
-                        </span>
-                        {ann.note && (
-                          <span className="ml-1.5 text-muted-foreground">
-                            — {ann.note}
-                          </span>
-                        )}
-                      </div>
-                      {onRemoveWebAnnotation && (
-                        <button
-                          type="button"
-                          onClick={() => onRemoveWebAnnotation(ann.id)}
-                          className="shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
-                          aria-label="移除该条批注"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 px-3 pt-2">
-              {attachments.map((att) => (
-                <div
-                  key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background-subtle px-2 py-0.5 text-[11px]"
-                >
-                  {att.kind === "image" ? (
-                    <ImageIcon className="h-3 w-3 text-primary" />
-                  ) : (
-                    <FileText className="h-3 w-3 text-primary" />
-                  )}
-                  <span className="max-w-[140px] truncate">{att.name}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setAttachments((prev) => prev.filter((a) => a.id !== att.id))
-                    }
-                    className="text-muted-foreground hover:text-destructive cursor-pointer"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <Textarea
-            ref={textareaRef}
-            rows={2}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              updatePickerTrigger(e.target.value, e.target.selectionStart ?? e.target.value.length);
-            }}
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            placeholder={
-              isBusy
-                ? "当前正在执行：新发送的消息将自动进入排队…"
-                : "输入任务或问题，@ 引用上下文，/ 呼出命令与技能"
-            }
-            className={`${heroMode ? "min-h-[60px]" : "min-h-[42px]"} max-h-40 border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
-          />
-
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(e: ChangeEvent<HTMLInputElement>) => {
-              if (e.target.files?.length) {
-                void uploadFiles(e.target.files);
-                e.target.value = "";
-              }
-            }}
-          />
-
-          {/* 极简现代输入卡底栏（对标参考图：左回形针/@//，右官方引擎图标 + 模型选择器 + 圆形发送键，永不重叠） */}
-          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
-            <div className="flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
-                disabled={uploading || attachments.length >= 5}
-                onClick={() => fileInputRef.current?.click()}
-                title="上传文件或图片附件"
-                aria-label="上传附件"
-              >
-                <Paperclip className="h-3.5 w-3.5" />
-              </Button>
-
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  const next = `${text}${text && !text.endsWith(" ") ? " " : ""}@`;
-                  setText(next);
-                  setPickerMode("@");
-                  setPickerQuery("");
-                  textareaRef.current?.focus();
-                }}
-                title="引用文件或 Agent (@)"
-                aria-label="引用文件"
-              >
-                <AtSign className="h-3.5 w-3.5" />
-              </Button>
-
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  const next = `${text}${text && !text.endsWith(" ") ? " " : ""}/`;
-                  setText(next);
-                  setPickerMode("/");
-                  setPickerQuery("");
-                  textareaRef.current?.focus();
-                }}
-                title="命令、Skills 与 MCP (/)"
-                aria-label="命令与技能"
-              >
-                <Slash className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-
-            <div className="flex min-w-0 items-center gap-1.5">
-              {/* 执行引擎与模型合并精简入口：窄宽不重叠，点引擎标切引擎，点模型名切模型 */}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[11.5px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors whitespace-nowrap cursor-pointer"
-                    title={`切换执行引擎（当前：${engineLabel}）`}
-                  >
-                    <EngineMarkIcon
-                      loopPlugin={activeProfile?.loopPlugin}
-                      name={activeProfile?.name}
-                      className="h-3.5 w-3.5"
+                    <AnnotateDuotoneIcon className="h-3.5 w-3.5" />
+                    <span>{webAnnotations.length} 条网页批注</span>
+                    <ChevronDown
+                      className={`h-3 w-3 transition-transform ${annotationsExpanded ? "rotate-180" : ""}`}
                     />
-                    <span className="hidden md:inline max-w-[92px] truncate">
-                      {engineLabel}
-                    </span>
                   </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60 rounded-xl">
-                  <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground">
-                    执行引擎
-                  </div>
-                  {profiles.map((prof) => {
-                    const selected = activeProfile?.id === prof.id;
-                    return (
-                      <DropdownMenuItem
-                        key={prof.id}
-                        onClick={() =>
-                          void client.patchSessionMeta(sessionId, { profileId: prof.id })
-                        }
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <EngineMarkIcon loopPlugin={prof.loopPlugin} name={prof.name} />
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-medium">{prof.name}</div>
-                            <div className="truncate font-mono text-[10px] text-muted-foreground">
-                              {prof.modelName ||
-                                (prof.loopPlugin === "builtin.loop.acp"
-                                  ? prof.acpCommand || "ACP"
-                                  : "ReAct")}
-                            </div>
-                          </div>
-                        </div>
-                        {selected && <Check className="h-3.5 w-3.5 text-foreground shrink-0" />}
-                      </DropdownMenuItem>
-                    );
-                  })}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex h-7 min-w-0 max-w-[165px] items-center gap-1 rounded-lg px-2 text-[11.5px] font-medium text-foreground/85 hover:bg-accent hover:text-foreground transition-colors whitespace-nowrap cursor-pointer"
-                    title={`选择模型（当前：${effectiveModel || "默认模型"}）`}
-                  >
-                    <span className="truncate font-mono">
-                      {effectiveModel || "默认模型"}
-                    </span>
-                    <ChevronDown className="h-3 w-3 shrink-0 opacity-65" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64 rounded-xl">
-                  <div className="flex items-center justify-between px-2 py-1 text-[10px] font-medium text-muted-foreground">
-                    <span>
-                      模型列表
-                      {activeProfile?.availableModels?.length
-                        ? ` · 已同步 ${activeProfile.availableModels.length}`
-                        : ""}
-                    </span>
+                  {onClearWebAnnotations && (
                     <button
                       type="button"
-                      disabled={probingModels}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void handleProbeEngineModels();
-                      }}
-                      className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-foreground hover:bg-accent cursor-pointer disabled:opacity-50"
-                      title="同步探测本机/远程可用模型"
+                      onClick={onClearWebAnnotations}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] text-muted-foreground hover:bg-accent hover:text-destructive cursor-pointer"
                     >
-                      <RefreshCw
-                        className={`h-2.5 w-2.5 ${probingModels ? "animate-spin" : ""}`}
-                      />
-                      <span>同步</span>
+                      <X className="h-3 w-3" />
+                      清空批注
                     </button>
+                  )}
+                </div>
+
+                {annotationsExpanded && (
+                  <div className="space-y-1">
+                    {webAnnotations.map((ann, idx) => (
+                      <div
+                        key={ann.id}
+                        className="flex items-start justify-between gap-2 rounded-xl bg-surface-elevated px-2.5 py-1.5 text-[11px]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-[9.5px] font-bold text-background">
+                            {idx + 1}
+                          </span>
+                          <span className="font-medium text-foreground">
+                            {ann.label}
+                          </span>
+                          {ann.note && (
+                            <span className="ml-1.5 text-muted-foreground">
+                              — {ann.note}
+                            </span>
+                          )}
+                        </div>
+                        {onRemoveWebAnnotation && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveWebAnnotation(ann.id)}
+                            className="shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
+                            aria-label="移除该条批注"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      void client.patchSessionMeta(sessionId, { model: "" })
-                    }
-                    className="flex items-center justify-between gap-2 text-xs"
-                  >
-                    <span className="truncate">
-                      跟随引擎默认
-                      {activeProfile?.modelName ? ` (${activeProfile.modelName})` : ""}
-                    </span>
-                    {!sessionModel?.trim() && (
-                      <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
-                    )}
-                  </DropdownMenuItem>
-                  <div className="my-1 h-px bg-border" />
-                  <div className="max-h-52 overflow-y-auto">
-                    {modelOptions.map((m) => {
-                      const selected =
-                        sessionModel?.trim() === m ||
-                        (!sessionModel?.trim() && activeProfile?.modelName === m);
+                )}
+              </div>
+            )}
+
+            {/* 顶部独立细分割线附件缩略图条（对齐 Antigravity 有输入含附件态） */}
+            {attachments.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-3.5 py-2.5">
+                {attachments.map((att) =>
+                  att.kind === "image" ? (
+                    <div
+                      key={att.id}
+                      className="relative h-11 w-11 shrink-0 rounded-xl border border-border bg-background-subtle"
+                      title={att.name}
+                    >
+                      <img
+                        src={client.attachmentUrl(sessionId, att.id)}
+                        alt={att.name}
+                        className="h-full w-full rounded-[11px] object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                        }
+                        aria-label={`移除 ${att.name}`}
+                        className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] w-[18px] items-center justify-center rounded-full border border-border bg-surface text-muted-foreground shadow-sm transition-colors hover:border-destructive hover:text-destructive cursor-pointer"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      key={att.id}
+                      className="relative inline-flex h-9 max-w-[160px] items-center gap-1.5 rounded-xl border border-border bg-background-subtle px-2.5 text-[11.5px] text-foreground"
+                      title={att.name}
+                    >
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{att.name}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                        }
+                        aria-label={`移除 ${att.name}`}
+                        className="shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+
+            <Textarea
+              ref={textareaRef}
+              rows={1}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                updatePickerTrigger(e.target.value, e.target.selectionStart ?? e.target.value.length);
+              }}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              placeholder={
+                isBusy
+                  ? "正在执行中，输入内容回车将自动加入排队…"
+                  : "输入任何问题，@ 引用文件或成员，/ 呼出技能与命令"
+              }
+              className={`${heroMode ? "min-h-[54px]" : "min-h-[44px]"} max-h-40 border-0 bg-transparent px-4 pt-3 pb-1 text-[13.5px] leading-relaxed shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
+            />
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                if (e.target.files?.length) {
+                  void uploadFiles(e.target.files);
+                  e.target.value = "";
+                }
+              }}
+            />
+
+            {/* 底栏：左（+ 快捷添加 + 引擎/模型选择器），右（审批策略 + 4 态圆钮：发送 / 停止） */}
+            <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="添加附件、引用或技能"
+                      title="添加附件、引用 @ 或调用技能 /"
+                      className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-52 rounded-xl">
+                    <DropdownMenuItem
+                      disabled={uploading || attachments.length >= 5}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
+                      上传文件或图片附件
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const next = `${text}${text && !text.endsWith(" ") ? " " : ""}@`;
+                        setText(next);
+                        setPickerMode("@");
+                        setPickerQuery("");
+                        textareaRef.current?.focus();
+                      }}
+                    >
+                      <AtSign className="h-3.5 w-3.5 text-muted-foreground" />
+                      引用文件或成员 (@)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        const next = `${text}${text && !text.endsWith(" ") ? " " : ""}/`;
+                        setText(next);
+                        setPickerMode("/");
+                        setPickerQuery("");
+                        textareaRef.current?.focus();
+                      }}
+                    >
+                      <Slash className="h-3.5 w-3.5 text-muted-foreground" />
+                      调用技能、MCP 与命令 (/)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* 执行引擎选择 */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
+                      title={`切换执行引擎（当前：${engineLabel}）`}
+                    >
+                      <EngineMarkIcon
+                        loopPlugin={activeProfile?.loopPlugin}
+                        name={activeProfile?.name}
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="max-w-[96px] truncate">{engineLabel}</span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-60 rounded-xl">
+                    <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                      执行引擎
+                    </div>
+                    {profiles.map((prof) => {
+                      const selected = activeProfile?.id === prof.id;
                       return (
                         <DropdownMenuItem
-                          key={m}
+                          key={prof.id}
                           onClick={() =>
-                            void client.patchSessionMeta(sessionId, { model: m })
+                            void client.patchSessionMeta(sessionId, { profileId: prof.id })
                           }
-                          className="flex items-center justify-between gap-2 font-mono text-[11.5px]"
+                          className="flex items-center justify-between gap-2"
                         >
-                          <span className="truncate">{m}</span>
-                          {selected && (
-                            <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
-                          )}
+                          <div className="flex min-w-0 items-center gap-2">
+                            <EngineMarkIcon loopPlugin={prof.loopPlugin} name={prof.name} />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-medium">{prof.name}</div>
+                              <div className="truncate font-mono text-[10px] text-muted-foreground">
+                                {prof.modelName ||
+                                  (prof.loopPlugin === "builtin.loop.acp"
+                                    ? prof.acpCommand || "ACP"
+                                    : "ReAct")}
+                              </div>
+                            </div>
+                          </div>
+                          {selected && <Check className="h-3.5 w-3.5 text-foreground shrink-0" />}
                         </DropdownMenuItem>
                       );
                     })}
-                  </div>
-                  <div
-                    className="mt-1 border-t border-border p-1.5"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <input
-                      value={customModelDraft}
-                      onChange={(e) => setCustomModelDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        e.stopPropagation();
-                        if (e.key === "Enter" && customModelDraft.trim()) {
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* 模型选择 */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex h-[30px] min-w-0 max-w-[160px] items-center gap-1 rounded-full px-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
+                      title={`选择模型（当前：${effectiveModel || "默认模型"}）`}
+                    >
+                      <span className="truncate font-mono">
+                        {effectiveModel || "默认模型"}
+                      </span>
+                      <ChevronDown className="h-3 w-3 shrink-0 opacity-65" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-64 rounded-xl">
+                    <div className="flex items-center justify-between px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                      <span>
+                        模型列表
+                        {activeProfile?.availableModels?.length
+                          ? ` · 已同步 ${activeProfile.availableModels.length}`
+                          : ""}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={probingModels}
+                        onClick={(e) => {
                           e.preventDefault();
-                          void client.patchSessionMeta(sessionId, {
-                            model: customModelDraft.trim(),
-                          });
-                          setCustomModelDraft("");
-                        }
-                      }}
-                      placeholder="输入自定义模型 ID 回车应用…"
-                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/50"
-                    />
-                  </div>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              {isBusy && (
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  className="h-7 shrink-0 rounded-full px-2.5 text-[11px]"
-                  onClick={() => void onCancel()}
-                >
-                  <Square className="h-2.5 w-2.5 fill-current" />
-                  停止
-                </Button>
-              )}
-
-              <button
-                type="button"
-                disabled={!canSubmit}
-                onClick={() => void handleSubmit()}
-                aria-label={isBusy ? "加入队列" : "发送消息"}
-                title={isBusy ? "加入队列" : "发送消息 (Enter)"}
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-all ${
-                  canSubmit
-                    ? "bg-foreground text-background cursor-pointer hover:opacity-90 active:scale-95"
-                    : "bg-accent text-muted-foreground/45 cursor-not-allowed"
-                }`}
-              >
-                <ArrowUp className="h-3.5 w-3.5 stroke-[2.3]" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* 输入卡外部底行（1:1 对齐参考图：左下工作区目录，右下权限策略，零挤压零重叠） */}
-        <div className="flex items-center justify-between gap-2 px-1.5 pt-1 text-[11.5px] text-muted-foreground">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex min-w-0 max-w-[60%] items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors whitespace-nowrap cursor-pointer"
-                title={workspacePath}
-              >
-                <Folder className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                <span className="truncate">{workspaceName}</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56 rounded-xl">
-              <div className="px-2 py-1.5 text-[10.5px] font-mono text-muted-foreground truncate border-b border-border">
-                {workspacePath}
-              </div>
-              <DropdownMenuItem onClick={() => onOpenPanelTab("files")}>
-                <Folder className="h-3.5 w-3.5" />
-                打开工作区文件树
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onOpenPanelTab("changes")}>
-                <GitBranch className="h-3.5 w-3.5" />
-                查看 Git 变更 Diff
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => onOpenPanelTab("terminal")}>
-                <TerminalIcon className="h-3.5 w-3.5" />
-                在工作区打开终端
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {(() => {
-            const activePolicy = resolveApprovalPolicy(config);
-            const activeMeta = getApprovalPolicyMeta(activePolicy);
-            const isDanger = Boolean(activeMeta.danger);
-            return (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] transition-colors whitespace-nowrap cursor-pointer ${
-                      isDanger
-                        ? "text-orange-500 hover:bg-orange-500/10 dark:text-orange-400"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                    }`}
-                  >
-                    <ApprovalPolicyIcon
-                      policy={activePolicy}
-                      className="h-3.5 w-3.5 shrink-0"
-                    />
-                    <span>{activeMeta.shortLabel}</span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-[330px] rounded-2xl p-1.5 shadow-xl"
-                >
-                  <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11.5px] text-muted-foreground">
-                    <span>应如何批准操作？</span>
-                  </div>
-                  <div className="space-y-0.5">
-                    {APPROVAL_POLICY_OPTIONS.map((opt) => {
-                      const selected = activePolicy === opt.id;
-                      const danger = Boolean(opt.danger);
-                      return (
-                        <DropdownMenuItem
-                          key={opt.id}
-                          onClick={() =>
-                            void client.updateConfig({
-                              approvalPolicy: opt.id,
-                              autoApproveRead: opt.id !== "request_approval",
-                            })
+                          e.stopPropagation();
+                          void handleProbeEngineModels();
+                        }}
+                        className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-foreground hover:bg-accent cursor-pointer disabled:opacity-50"
+                        title="同步探测本机/远程可用模型"
+                      >
+                        <RefreshCw
+                          className={`h-2.5 w-2.5 ${probingModels ? "animate-spin" : ""}`}
+                        />
+                        <span>同步</span>
+                      </button>
+                    </div>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void client.patchSessionMeta(sessionId, { model: "" })
+                      }
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="truncate">
+                        跟随引擎默认
+                        {activeProfile?.modelName ? ` (${activeProfile.modelName})` : ""}
+                      </span>
+                      {!sessionModel?.trim() && (
+                        <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
+                      )}
+                    </DropdownMenuItem>
+                    <div className="my-1 h-px bg-border" />
+                    <div className="max-h-52 overflow-y-auto">
+                      {modelOptions.map((m) => {
+                        const selected =
+                          sessionModel?.trim() === m ||
+                          (!sessionModel?.trim() && activeProfile?.modelName === m);
+                        return (
+                          <DropdownMenuItem
+                            key={m}
+                            onClick={() =>
+                              void client.patchSessionMeta(sessionId, { model: m })
+                            }
+                            className="flex items-center justify-between gap-2 font-mono text-[11.5px]"
+                          >
+                            <span className="truncate">{m}</span>
+                            {selected && (
+                              <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
+                            )}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </div>
+                    <div
+                      className="mt-1 border-t border-border p-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <input
+                        value={customModelDraft}
+                        onChange={(e) => setCustomModelDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === "Enter" && customModelDraft.trim()) {
+                            e.preventDefault();
+                            void client.patchSessionMeta(sessionId, {
+                              model: customModelDraft.trim(),
+                            });
+                            setCustomModelDraft("");
                           }
-                          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 cursor-pointer ${
-                            danger
-                              ? "text-orange-500 focus:bg-orange-500/10 focus:text-orange-500 dark:text-orange-400 dark:focus:text-orange-400"
-                              : ""
+                        }}
+                        placeholder="输入自定义模型 ID 回车应用…"
+                        className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/50"
+                      />
+                    </div>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {/* 三档审批策略（请求批准 / 帮我批准 / 橙色完全访问权限） */}
+                {(() => {
+                  const activePolicy = resolveApprovalPolicy(config);
+                  const activeMeta = getApprovalPolicyMeta(activePolicy);
+                  const isDanger = Boolean(activeMeta.danger);
+                  return (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          title={`当前工作区：${workspaceName}`}
+                          className={`inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12px] transition-colors whitespace-nowrap cursor-pointer ${
+                            isDanger
+                              ? "text-orange-500 hover:bg-orange-500/10 dark:text-orange-400"
+                              : "text-muted-foreground hover:bg-accent hover:text-foreground"
                           }`}
                         >
                           <ApprovalPolicyIcon
-                            policy={opt.id}
-                            className={`h-4 w-4 shrink-0 ${
-                              danger
-                                ? "text-orange-500 dark:text-orange-400"
-                                : "text-muted-foreground"
-                            }`}
+                            policy={activePolicy}
+                            className="h-3.5 w-3.5 shrink-0"
                           />
-                          <div className="min-w-0 flex-1">
-                            <div
-                              className={`text-[12.5px] font-medium leading-snug ${
-                                danger
-                                  ? "text-orange-500 dark:text-orange-400"
-                                  : "text-foreground"
-                              }`}
-                            >
-                              {opt.label}
-                            </div>
-                            <p
-                              className={`mt-0.5 text-[11px] leading-snug ${
-                                danger
-                                  ? "text-orange-500/85 dark:text-orange-400/85"
-                                  : "text-muted-foreground"
-                              }`}
-                            >
-                              {opt.description}
-                            </p>
-                          </div>
-                          {selected && (
-                            <Check
-                              className={`h-4 w-4 shrink-0 ${
-                                danger
-                                  ? "text-orange-500 dark:text-orange-400"
-                                  : "text-foreground"
-                              }`}
-                            />
-                          )}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                  </div>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            );
-          })()}
+                          <span>{activeMeta.shortLabel}</span>
+                          <ChevronDown className="h-3 w-3 shrink-0 opacity-65" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent
+                        align="end"
+                        className="w-[330px] rounded-2xl p-1.5 shadow-xl"
+                      >
+                        <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11.5px] text-muted-foreground">
+                          <span>应如何批准操作？</span>
+                        </div>
+                        <div className="space-y-0.5">
+                          {APPROVAL_POLICY_OPTIONS.map((opt) => {
+                            const selected = activePolicy === opt.id;
+                            const danger = Boolean(opt.danger);
+                            return (
+                              <DropdownMenuItem
+                                key={opt.id}
+                                onClick={() =>
+                                  void client.updateConfig({
+                                    approvalPolicy: opt.id,
+                                    autoApproveRead: opt.id !== "request_approval",
+                                  })
+                                }
+                                className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 cursor-pointer ${
+                                  danger
+                                    ? "text-orange-500 focus:bg-orange-500/10 focus:text-orange-500 dark:text-orange-400 dark:focus:text-orange-400"
+                                    : ""
+                                }`}
+                              >
+                                <ApprovalPolicyIcon
+                                  policy={opt.id}
+                                  className={`h-4 w-4 shrink-0 ${
+                                    danger
+                                      ? "text-orange-500 dark:text-orange-400"
+                                      : "text-muted-foreground"
+                                  }`}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div
+                                    className={`text-[12.5px] font-medium leading-snug ${
+                                      danger
+                                        ? "text-orange-500 dark:text-orange-400"
+                                        : "text-foreground"
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </div>
+                                  <p
+                                    className={`mt-0.5 text-[11px] leading-snug ${
+                                      danger
+                                        ? "text-orange-500/85 dark:text-orange-400/85"
+                                        : "text-muted-foreground"
+                                    }`}
+                                  >
+                                    {opt.description}
+                                  </p>
+                                </div>
+                                {selected && (
+                                  <Check
+                                    className={`h-4 w-4 shrink-0 ${
+                                      danger
+                                        ? "text-orange-500 dark:text-orange-400"
+                                        : "text-foreground"
+                                    }`}
+                                  />
+                                )}
+                              </DropdownMenuItem>
+                            );
+                          })}
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  );
+                })()}
+
+                {/* 4 态动作圆钮：空闲无输入(灰) / 有输入(高对比黑或白) / 运行中(柔和圆底红方停止，有输入时并列显示入队箭头) */}
+                {(!isBusy || canSubmit) && (
+                  <button
+                    type="button"
+                    disabled={!canSubmit}
+                    onClick={() => void handleSubmit()}
+                    aria-label={isBusy ? "加入队列" : "发送消息"}
+                    title={isBusy ? "加入排队队列 (Enter)" : "发送消息 (Enter)"}
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all ${
+                      canSubmit
+                        ? "bg-foreground text-background cursor-pointer hover:opacity-90 active:scale-95"
+                        : "bg-accent text-muted-foreground/45 cursor-not-allowed"
+                    }`}
+                  >
+                    <ArrowRight className="h-4 w-4 stroke-[2.2]" />
+                  </button>
+                )}
+
+                {isBusy && (
+                  <button
+                    type="button"
+                    onClick={() => void onCancel()}
+                    aria-label="停止当前执行"
+                    title="停止当前执行"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-accent transition-all hover:bg-destructive/15 active:scale-95 cursor-pointer"
+                  >
+                    <span className="h-2.5 w-2.5 rounded-[2.5px] bg-destructive" />
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

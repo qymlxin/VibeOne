@@ -89,3 +89,61 @@ export function useThemeSync(themeMode: string, accentColor: string) {
 
   return effective;
 }
+
+export type TrajectoryDisplayMode = "collapsed" | "expanded";
+
+const TRAJECTORY_MODE_KEY = "vibeone:trajectory-display-mode";
+const TRAJECTORY_MODE_EVENT = "vibeone:trajectory-display-mode-changed";
+
+/** 读取对话执行轨迹默认展示模式：collapsed = 方案 A（完成后自动收起，默认），expanded = 方案 B（完成后保持展开） */
+export function getTrajectoryDisplayMode(): TrajectoryDisplayMode {
+  try {
+    const raw = window.localStorage.getItem(TRAJECTORY_MODE_KEY);
+    if (raw === "expanded" || raw === "collapsed") return raw;
+  } catch {
+    // 忽略受限存储异常
+  }
+  return "collapsed";
+}
+
+export function setTrajectoryDisplayMode(mode: TrajectoryDisplayMode) {
+  try {
+    window.localStorage.setItem(TRAJECTORY_MODE_KEY, mode);
+  } catch {
+    // 忽略受限存储异常
+  }
+  window.dispatchEvent(new CustomEvent(TRAJECTORY_MODE_EVENT, { detail: mode }));
+}
+
+export function useTrajectoryDisplayMode(): [
+  TrajectoryDisplayMode,
+  (mode: TrajectoryDisplayMode) => void,
+] {
+  const [mode, setMode] = useState<TrajectoryDisplayMode>(() =>
+    getTrajectoryDisplayMode()
+  );
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const next = (e as CustomEvent<TrajectoryDisplayMode>).detail;
+      if (next === "collapsed" || next === "expanded") {
+        setMode(next);
+      } else {
+        setMode(getTrajectoryDisplayMode());
+      }
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === TRAJECTORY_MODE_KEY) {
+        setMode(getTrajectoryDisplayMode());
+      }
+    };
+    window.addEventListener(TRAJECTORY_MODE_EVENT, onChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(TRAJECTORY_MODE_EVENT, onChange);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  return [mode, setTrajectoryDisplayMode];
+}

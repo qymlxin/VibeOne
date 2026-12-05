@@ -16,6 +16,7 @@ import { SessionAvatar } from "@/components/ui/session-avatar";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { TurnSummaryBar } from "@/components/trajectory/TurnSummaryBar";
 import { TurnTrajectory } from "@/components/trajectory/TurnTrajectory";
+import { useTrajectoryDisplayMode } from "@/lib/appearance";
 import type { DaemonClient } from "@/lib/daemon";
 import { openExternalUrl } from "@/lib/native";
 import { Composer } from "./Composer";
@@ -127,6 +128,7 @@ export function ChatView({
   const [savedTipId, setSavedTipId] = useState<string | null>(null);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
   const [showJumpBottom, setShowJumpBottom] = useState(false);
+  const [trajectoryMode] = useTrajectoryDisplayMode();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const pinnedToBottomRef = useRef(true);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -445,9 +447,12 @@ export function ChatView({
                           )}
                         </div>
 
-                        {/* 统一交错时间线（无框竖线 Trace + 智能探索折叠 + 文件 Diff 右栏联动） */}
+                        {/* 统一交错时间线（方案 A 默认收起为「用时 Xm Xs >」，设置可切换方案 B；支持命令分组、图片缩略图与 ACP 计划卡） */}
                         <TurnTrajectory
                           turn={turn}
+                          client={client}
+                          workspacePath={session.workspacePath}
+                          displayMode={trajectoryMode}
                           defaultExpanded={isLast}
                           onResolveApproval={onResolveApproval}
                           onResolveInput={onResolveInput}
