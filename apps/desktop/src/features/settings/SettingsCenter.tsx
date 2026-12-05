@@ -80,6 +80,7 @@ export function SettingsCenter({
   onBack,
   onOpenSession,
   onNewProject,
+  onOpenOnboarding,
 }: {
   client: DaemonClient;
   snapshot: AppSnapshot;
@@ -87,6 +88,7 @@ export function SettingsCenter({
   onBack: () => void;
   onOpenSession: (id: string) => void;
   onNewProject: () => void;
+  onOpenOnboarding?: () => void;
 }) {
   const [page, setPage] = useState(initialPage || "general");
   const [query, setQuery] = useState("");
@@ -233,6 +235,24 @@ export function SettingsCenter({
           {page === "general" && (
             <div className="space-y-5">
               <h1 className="text-lg font-semibold">常规与共享 Daemon</h1>
+              {onOpenOnboarding && (
+                <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface p-4 text-xs">
+                  <div>
+                    <div className="font-semibold">初始化引导与本机 Agent 检测</div>
+                    <div className="mt-0.5 text-muted-foreground">
+                      自动扫描本机已安装的 CLI Agent，或安装插件扩展更多检测支持
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0 rounded-full"
+                    onClick={onOpenOnboarding}
+                  >
+                    打开引导
+                  </Button>
+                </div>
+              )}
               <div className="rounded-xl border border-border bg-surface p-4 space-y-2.5 text-xs">
                 <div className="font-semibold">应如何批准操作？</div>
                 <div className="divide-y divide-border/70 rounded-xl border border-border overflow-hidden">

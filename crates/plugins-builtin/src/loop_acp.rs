@@ -91,6 +91,7 @@ impl BuiltinPlugin for AcpLoopPlugin {
                     "acpArgs": { "type": "array", "items": { "type": "string" }, "title": "命令行参数" }
                 }
             })),
+            agent_adapter: None,
         }
     }
 

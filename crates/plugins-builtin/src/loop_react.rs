@@ -55,6 +55,7 @@ impl BuiltinPlugin for ReactLoopPlugin {
             permissions: Vec::new(),
             panels: Vec::new(),
             config_schema: None,
+            agent_adapter: None,
         }
     }
 

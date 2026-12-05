@@ -24,6 +24,7 @@ import type {
 const CAPABILITY_LABELS: Record<PluginCapability, string> = {
   agent_loop: "Agent 引擎",
   agent_acp: "ACP 协议",
+  agent_detector: "Agent 检测",
   model_provider: "模型提供者",
   tool_provider: "工具集",
   ui_panel: "界面扩展",

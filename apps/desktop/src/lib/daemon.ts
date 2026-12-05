@@ -1,4 +1,5 @@
 import type {
+  AgentAdapterCatalogItem,
   AgentProfile,
   AppSnapshot,
   ApprovalDecision,
@@ -6,6 +7,7 @@ import type {
   AttachmentMeta,
   DaemonConnection,
   DaemonEvent,
+  DetectedAgentInfo,
   DiagnosticsReport,
   GroupMessage,
   PairedDevice,
@@ -453,6 +455,29 @@ export class DaemonClient {
     return this.request<PluginInfo>("/v2/plugins/install-git", {
       method: "POST",
       body: JSON.stringify({ repoUrl }),
+    });
+  }
+
+  detectLocalAgents(): Promise<DetectedAgentInfo[]> {
+    return this.request<DetectedAgentInfo[]>("/v2/onboarding/detect-agents");
+  }
+
+  onboardingCatalog(): Promise<AgentAdapterCatalogItem[]> {
+    return this.request<AgentAdapterCatalogItem[]>("/v2/onboarding/catalog");
+  }
+
+  installAgentAdapter(body: {
+    pluginId?: string;
+    repoUrl?: string;
+    localPath?: string;
+  }): Promise<{
+    plugin: PluginInfo;
+    detectedAgents: DetectedAgentInfo[];
+    catalog: AgentAdapterCatalogItem[];
+  }> {
+    return this.request("/v2/onboarding/install-adapter", {
+      method: "POST",
+      body: JSON.stringify(body),
     });
   }
 

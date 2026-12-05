@@ -746,6 +746,7 @@ impl BuiltinPlugin for WorkspaceToolsPlugin {
             permissions: vec!["workspace.read".into(), "shell.exec".into()],
             panels: Vec::new(),
             config_schema: None,
+            agent_adapter: None,
         }
     }
 

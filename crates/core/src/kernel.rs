@@ -2499,7 +2499,12 @@ impl VibeOneKernel {
         if trimmed.is_empty() {
             return Err("Git 仓库地址不能为空".into());
         }
-        let repo_name = trimmed
+        // 支持 `https://github.com/org/repo#subdir` 语法直接安装单仓子目录插件
+        let (clean_url, subdir) = match trimmed.split_once('#') {
+            Some((u, sub)) if !sub.trim().is_empty() => (u.trim(), Some(sub.trim().trim_matches('/'))),
+            _ => (trimmed, None),
+        };
+        let repo_name = clean_url
             .trim_end_matches('/')
             .rsplit('/')
             .next()
@@ -2507,8 +2512,14 @@ impl VibeOneKernel {
             .trim_end_matches(".git")
             .to_string();
         let plugins_dir = self.data_dir.join("plugins");
-        std::fs::create_dir_all(&plugins_dir).map_err(|e| e.to_string())?;
-        let target = plugins_dir.join(&repo_name);
+        let target = if subdir.is_some() {
+            let repos_dir = plugins_dir.join(".repos");
+            std::fs::create_dir_all(&repos_dir).map_err(|e| e.to_string())?;
+            repos_dir.join(&repo_name)
+        } else {
+            std::fs::create_dir_all(&plugins_dir).map_err(|e| e.to_string())?;
+            plugins_dir.join(&repo_name)
+        };
 
         let out = if target.join(".git").is_dir() {
             Command::new("git")
@@ -2519,7 +2530,7 @@ impl VibeOneKernel {
                 .map_err(|e| format!("执行 git pull 失败: {e}"))?
         } else {
             Command::new("git")
-                .args(["clone", "--depth", "1", trimmed])
+                .args(["clone", "--depth", "1", clean_url])
                 .arg(&target)
                 .output()
                 .await
@@ -2531,7 +2542,57 @@ impl VibeOneKernel {
                 String::from_utf8_lossy(&out.stderr)
             ));
         }
-        self.install_local_plugin(&target.to_string_lossy()).await
+        let install_dir = match subdir {
+            Some(sub) => target.join(sub),
+            None => target,
+        };
+        self.install_local_plugin(&install_dir.to_string_lossy()).await
+    }
+
+    /// 扫描所有已启用 Agent 检测适配器插件，实时探测本机已安装的 CLI Agent。
+    pub async fn detect_local_agents(&self) -> Vec<vibeone_protocol::DetectedAgentInfo> {
+        crate::onboarding::detect_local_agents(&self.registry).await
+    }
+
+    /// 获取官方 `VibeOnePlugin` 仓库维护的 Agent 检测适配器目录。
+    pub fn official_agent_adapter_catalog(&self) -> Vec<vibeone_protocol::AgentAdapterCatalogItem> {
+        crate::onboarding::official_adapter_catalog(&self.registry)
+    }
+
+    /// 安装一个 Agent 检测适配器插件（支持官方目录 ID、Git URL `#subdir` 或本地目录）。
+    pub async fn install_agent_adapter(
+        &self,
+        plugin_id: Option<&str>,
+        repo_url: Option<&str>,
+        local_path: Option<&str>,
+    ) -> Result<PluginInfo, String> {
+        let info = if let Some(pid) = plugin_id.filter(|s| !s.trim().is_empty()) {
+            let installed = crate::onboarding::install_catalog_adapter(
+                &self.data_dir,
+                &self.registry,
+                pid.trim(),
+            )
+            .await?;
+            self.store
+                .save_plugin_state(&self.registry.persist_snapshot())
+                .await
+                .map_err(|e| e.to_string())?;
+            self.emit_event(
+                None,
+                DaemonEventKind::PluginChanged {
+                    plugin: installed.clone(),
+                },
+            )
+            .await;
+            installed
+        } else if let Some(url) = repo_url.filter(|s| !s.trim().is_empty()) {
+            self.install_git_plugin(url).await?
+        } else if let Some(path) = local_path.filter(|s| !s.trim().is_empty()) {
+            self.install_local_plugin(path).await?
+        } else {
+            return Err("请提供 pluginId、repoUrl 或 localPath 之一".into());
+        };
+        Ok(info)
     }
 
     pub fn read_plugin_app_bundle(&self, id: &str) -> Result<String, String> {
@@ -2594,6 +2655,9 @@ impl VibeOneKernel {
             }
             if let Some(v) = patch.default_profile_id {
                 guard.default_profile_id = v;
+            }
+            if let Some(v) = patch.onboarding_completed {
+                guard.onboarding_completed = v;
             }
             guard.clone()
         };
