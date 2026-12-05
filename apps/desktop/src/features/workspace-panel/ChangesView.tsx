@@ -3,57 +3,18 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Columns2,
   Copy,
   GitBranch,
+  Rows2,
   Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PierrePatchView } from "@/components/ui/pierre-code";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { WorkspaceGitDiffEntry, WorkspaceGitSummary } from "@/lib/types";
-
-interface ParsedDiffRow {
-  kind: "hunk" | "add" | "del" | "ctx" | "meta";
-  oldLine: number | null;
-  newLine: number | null;
-  text: string;
-}
-
-function parseUnifiedDiff(raw: string): ParsedDiffRow[] {
-  if (!raw.trim()) return [];
-  const rows: ParsedDiffRow[] = [];
-  let oldNum = 0;
-  let newNum = 0;
-
-  for (const line of raw.split("\n")) {
-    if (line.startsWith("@@")) {
-      const m = /@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
-      if (m) {
-        oldNum = Number(m[1]);
-        newNum = Number(m[2]);
-      }
-      rows.push({ kind: "hunk", oldLine: null, newLine: null, text: line });
-    } else if (
-      line.startsWith("diff --git") ||
-      line.startsWith("index ") ||
-      line.startsWith("--- ") ||
-      line.startsWith("+++ ")
-    ) {
-      // 跳过冗余头部元信息，文件名已在卡片头部展示
-      continue;
-    } else if (line.startsWith("+")) {
-      rows.push({ kind: "add", oldLine: null, newLine: newNum++, text: line.slice(1) });
-    } else if (line.startsWith("-")) {
-      rows.push({ kind: "del", oldLine: oldNum++, newLine: null, text: line.slice(1) });
-    } else if (line.startsWith(" ")) {
-      rows.push({ kind: "ctx", oldLine: oldNum++, newLine: newNum++, text: line.slice(1) });
-    } else if (line.length > 0) {
-      rows.push({ kind: "meta", oldLine: null, newLine: null, text: line });
-    }
-  }
-  return rows;
-}
 
 function statusMeta(status: string): { label: string; className: string } {
   const s = status.trim().toUpperCase();
@@ -81,14 +42,15 @@ function statusMeta(status: string): { label: string; className: string } {
 function DiffFileCard({
   entry,
   defaultExpanded,
+  diffStyle,
 }: {
   entry: WorkspaceGitDiffEntry;
   defaultExpanded: boolean;
+  diffStyle: "unified" | "split";
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [copied, setCopied] = useState(false);
 
-  const rows = useMemo(() => parseUnifiedDiff(entry.diff), [entry.diff]);
   const badge = statusMeta(entry.status);
   const slashIdx = entry.path.lastIndexOf("/");
   const fileName = slashIdx >= 0 ? entry.path.slice(slashIdx + 1) : entry.path;
@@ -161,60 +123,17 @@ function DiffFileCard({
       </div>
 
       {expanded && (
-        <div className="border-t border-border bg-[#fafbfd] dark:bg-[#0b101b] overflow-x-auto max-h-80 overflow-y-auto">
-          {rows.length === 0 ? (
+        <div className="border-t border-border bg-[#fafbfd] dark:bg-[#0b101b] overflow-x-auto max-h-96 overflow-y-auto">
+          {entry.diff ? (
+            <PierrePatchView
+              patch={entry.diff}
+              path={entry.path}
+              diffStyle={diffStyle}
+            />
+          ) : (
             <div className="px-3 py-4 text-center text-[11px] text-muted-foreground">
               暂无文本 Diff 内容（可能是二进制文件或新未追踪文件）
             </div>
-          ) : (
-            <table className="w-full border-collapse font-mono text-[11px] leading-[1.55]">
-              <tbody>
-                {rows.map((row, idx) => {
-                  if (row.kind === "hunk") {
-                    return (
-                      <tr key={idx} className="bg-accent/55 text-accent-foreground">
-                        <td
-                          colSpan={3}
-                          className="px-3 py-1 text-[10.5px] font-medium select-none"
-                        >
-                          {row.text}
-                        </td>
-                      </tr>
-                    );
-                  }
-                  const rowBg =
-                    row.kind === "add"
-                      ? "bg-emerald-500/12 dark:bg-emerald-500/14"
-                      : row.kind === "del"
-                        ? "bg-rose-500/12 dark:bg-rose-500/15"
-                        : "";
-                  const signColor =
-                    row.kind === "add"
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : row.kind === "del"
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-muted-foreground/40";
-                  const sign = row.kind === "add" ? "+" : row.kind === "del" ? "-" : " ";
-
-                  return (
-                    <tr key={idx} className={rowBg}>
-                      <td className="w-9 select-none border-r border-border/50 px-1.5 text-right text-[10px] tabular-nums text-muted-foreground/65">
-                        {row.oldLine ?? ""}
-                      </td>
-                      <td className="w-9 select-none border-r border-border/50 px-1.5 text-right text-[10px] tabular-nums text-muted-foreground/65">
-                        {row.newLine ?? ""}
-                      </td>
-                      <td className="px-2 whitespace-pre text-foreground/95">
-                        <span className={`inline-block w-3.5 select-none font-semibold ${signColor}`}>
-                          {sign}
-                        </span>
-                        {row.text}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           )}
         </div>
       )}
@@ -232,6 +151,7 @@ export function ChangesView({
   isRunSnapshot?: boolean;
 }) {
   const [filter, setFilter] = useState("");
+  const [diffStyle, setDiffStyle] = useState<"unified" | "split">("unified");
   const [expandVersion, setExpandVersion] = useState<{ key: number; expanded: boolean }>({
     key: 0,
     expanded: true,
@@ -257,7 +177,7 @@ export function ChangesView({
 
   return (
     <div className="flex flex-1 min-h-0 flex-col">
-      {/* 顶部摘要与筛选条 */}
+      {/* 顶部摘要、Unified/Split 视图切换与筛选条 */}
       <div className="border-b border-border bg-surface/60 px-3 py-2 space-y-2">
         <div className="flex items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0">
@@ -294,6 +214,34 @@ export function ChangesView({
                 className="h-7 bg-surface pl-7 text-xs"
               />
             </div>
+            <div className="inline-flex items-center rounded-md border border-border bg-surface p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setDiffStyle("unified")}
+                title="统一 Diff 视图"
+                aria-label="统一 Diff 视图"
+                className={`rounded px-1.5 py-0.5 text-[10.5px] cursor-pointer transition-colors ${
+                  diffStyle === "unified"
+                    ? "bg-accent text-accent-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Rows2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiffStyle("split")}
+                title="左右分栏 Diff 视图"
+                aria-label="左右分栏 Diff 视图"
+                className={`rounded px-1.5 py-0.5 text-[10.5px] cursor-pointer transition-colors ${
+                  diffStyle === "split"
+                    ? "bg-accent text-accent-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Columns2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
             <Button
               size="sm"
               variant="outline"
@@ -308,7 +256,6 @@ export function ChangesView({
         )}
       </div>
 
-      {/* 变更文件 Diff 列表 */}
       <ScrollArea className="flex-1">
         <div className="p-3 space-y-2.5">
           {filtered.length === 0 ? (
@@ -319,7 +266,7 @@ export function ChangesView({
               </p>
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {changes.length === 0
-                  ? "当 Agent 或你在工作区修改代码后，这里将实时呈现逐行 Diff。"
+                  ? "当 Agent 或你在工作区修改代码后，这里将实时呈现语法高亮 Diff。"
                   : "尝试清除筛选关键词以查看全部变更。"}
               </p>
             </div>
@@ -328,7 +275,8 @@ export function ChangesView({
               <DiffFileCard
                 key={`${ch.path}-${expandVersion.key}`}
                 entry={ch}
-                defaultExpanded={expandVersion.expanded && filtered.length <= 12}
+                defaultExpanded={expandVersion.expanded && filtered.length <= 8}
+                diffStyle={diffStyle}
               />
             ))
           )}

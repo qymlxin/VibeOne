@@ -17,7 +17,8 @@
     "typecheck": "npm run typecheck -w @vibeone/desktop",
     "build": "npm run build:web -w @vibeone/desktop",
     "desktop:web": "npm run web -w @vibeone/desktop",
-    "desktop:dev": "tauri dev",
+    "desktop:dev": "node scripts/dev-electron.mjs",
+    "desktop:tauri:dev": "tauri dev",
     "desktop:bundle": "tauri build",
     "test:rust": "cargo test -p vibeone-protocol -p vibeone-plugins-builtin -p vibeone-core -p vibeone-daemon -p vibeone-cli",
     "check": "npm run typecheck && npm run build && npm run test:rust && cargo check -p vibeone-desktop-tauri"

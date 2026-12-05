@@ -8,18 +8,10 @@ import {
   Eraser,
   Plus,
   RotateCcw,
-  Terminal as TerminalIcon,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  isTauriRuntime,
-  listenTerminalEvents,
-  terminalClose,
-  terminalOpen,
-  terminalResize,
-  terminalWrite,
-} from "@/lib/native";
+import type { DaemonClient } from "@/lib/daemon";
 
 interface TermTab {
   id: string;
@@ -78,13 +70,15 @@ function getXtermTheme(isDark: boolean) {
   };
 }
 
-function XtermPane({
+function XtermWsPane({
+  client,
   tabId,
   attempt,
   workspacePath,
   visible,
   onRestart,
 }: {
+  client: DaemonClient;
   tabId: string;
   attempt: number;
   workspacePath: string;
@@ -94,20 +88,17 @@ function XtermPane({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
-  const ptyIdRef = useRef<string | null>(null);
+  const wsRef = useRef<WebSocket | null>(null);
   const [error, setError] = useState("");
-  const [exited, setExited] = useState<number | null>(null);
+  const [closed, setClosed] = useState(false);
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     let disposed = false;
-    let started = false;
-    const ptyId = `${tabId}-${attempt}`;
-    ptyIdRef.current = ptyId;
     setError("");
-    setExited(null);
+    setClosed(false);
 
     const isDark = document.documentElement.classList.contains("dark");
     const term = new Terminal({
@@ -125,13 +116,18 @@ function XtermPane({
     termRef.current = term;
     fitRef.current = fit;
 
+    const sendResize = () => {
+      const ws = wsRef.current;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
+      }
+    };
+
     const doFit = () => {
       if (disposed || el.clientWidth < 32 || el.clientHeight < 32) return;
       try {
         fit.fit();
-        if (started) {
-          void terminalResize(ptyId, term.cols, term.rows);
-        }
+        sendResize();
       } catch {
         // 忽略隐藏态尺寸计算异常
       }
@@ -139,47 +135,39 @@ function XtermPane({
 
     const rafId = requestAnimationFrame(doFit);
 
-    let unlisten: (() => void) | null = null;
-    const setup = async () => {
-      try {
-        unlisten = await listenTerminalEvents(
-          (id, data, bytes) => {
-            if (disposed || id !== ptyId) return;
-            if (bytes && bytes.length > 0) {
-              term.write(new Uint8Array(bytes));
-            } else if (data) {
-              term.write(data);
-            }
-          },
-          (id, code) => {
-            if (disposed || id !== ptyId) return;
-            setExited(code ?? 0);
-          }
-        );
-        if (disposed) return;
-        await terminalOpen(workspacePath, Math.max(40, term.cols), Math.max(12, term.rows), ptyId);
-        started = true;
-        if (!disposed) {
-          doFit();
-          term.focus();
-        }
-      } catch (err) {
-        if (!disposed) setError(String(err));
+    const wsUrl = client.terminalWsUrl(
+      workspacePath,
+      Math.max(40, term.cols || 80),
+      Math.max(12, term.rows || 24)
+    );
+    const ws = new WebSocket(wsUrl);
+    ws.binaryType = "arraybuffer";
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      if (disposed) return;
+      doFit();
+      term.focus();
+    };
+    ws.onmessage = (ev) => {
+      if (disposed) return;
+      if (ev.data instanceof ArrayBuffer) {
+        term.write(new Uint8Array(ev.data));
+      } else if (typeof ev.data === "string") {
+        term.write(ev.data);
       }
     };
-    void setup();
+    ws.onerror = () => {
+      if (!disposed) setError("Rust PTY WebSocket 连接异常，请确认 vibeone-daemon 运行正常");
+    };
+    ws.onclose = () => {
+      if (!disposed) setClosed(true);
+    };
 
-    let writeQueue = Promise.resolve();
     const dataDisposable = term.onData((chunk) => {
-      writeQueue = writeQueue
-        .then(async () => {
-          if (started && !disposed) {
-            await terminalWrite(ptyId, chunk);
-          }
-        })
-        .catch((err) => {
-          if (!disposed) setError(String(err));
-        });
+      if (!disposed && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "input", data: chunk }));
+      }
     });
 
     let resizingPanel = false;
@@ -211,25 +199,34 @@ function XtermPane({
       window.removeEventListener("vibeone:panel-resize", onPanelResize);
       themeObserver.disconnect();
       dataDisposable.dispose();
-      unlisten?.();
+      wsRef.current = null;
+      try {
+        ws.close();
+      } catch {}
       termRef.current = null;
       fitRef.current = null;
-      void terminalClose(ptyId);
       term.dispose();
     };
-  }, [tabId, attempt, workspacePath]);
+  }, [client, tabId, attempt, workspacePath]);
 
   useEffect(() => {
     if (visible && fitRef.current && termRef.current) {
       requestAnimationFrame(() => {
         try {
           fitRef.current?.fit();
-          if (ptyIdRef.current && termRef.current) {
-            void terminalResize(ptyIdRef.current, termRef.current.cols, termRef.current.rows);
+          const ws = wsRef.current;
+          if (ws && ws.readyState === WebSocket.OPEN && termRef.current) {
+            ws.send(
+              JSON.stringify({
+                type: "resize",
+                cols: termRef.current.cols,
+                rows: termRef.current.rows,
+              })
+            );
           }
           termRef.current?.focus();
         } catch {
-          // 忽略切换时暂态
+          // 忽略切换暂态
         }
       });
     }
@@ -277,14 +274,14 @@ function XtermPane({
         >
           <span className="truncate">{error}</span>
           <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={onRestart}>
-            重试
+            重连
           </Button>
         </div>
       )}
 
-      {exited !== null && (
+      {closed && !error && (
         <div className="flex items-center justify-between gap-2 border-b border-border bg-surface px-3 py-1.5 text-xs text-muted-foreground">
-          <span>Shell 会话已退出（退出码 {exited}）</span>
+          <span>Shell 会话已结束</span>
           <Button size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={onRestart}>
             重新打开
           </Button>
@@ -301,15 +298,16 @@ function XtermPane({
 }
 
 export function TerminalView({
+  client,
   workspacePath,
   sessionId,
   visible,
 }: {
+  client: DaemonClient;
   workspacePath: string | null;
   sessionId: string | null;
   visible: boolean;
 }) {
-  const tauriMode = isTauriRuntime();
   const [tabs, setTabs] = useState<TermTab[]>([
     { id: "term-1", title: "zsh · 1", attempt: 0 },
   ]);
@@ -340,47 +338,6 @@ export function TerminalView({
     );
   };
 
-  if (!tauriMode) {
-    return (
-      <div className={visible ? "flex flex-1 min-h-0 flex-col p-4" : "hidden"}>
-        <div className="rounded-xl border border-border bg-surface p-5 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-              <TerminalIcon className="h-4 w-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">桌面与 CLI 实时互通终端</h3>
-              <p className="text-xs text-muted-foreground">
-                在 Tauri 桌面客户端中提供内置 `portable-pty` 交互终端；当前处于浏览器预览模式。
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>在系统终端中附着到当前会话：</span>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard.writeText(attachCmd);
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1800);
-                }}
-                className="inline-flex items-center gap-1 text-primary hover:underline cursor-pointer"
-              >
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                {copied ? "已复制" : "复制命令"}
-              </button>
-            </div>
-            <pre className="rounded-lg border border-border bg-code-bg px-3 py-2.5 text-xs font-mono text-code-fg overflow-x-auto">
-              {attachCmd}
-            </pre>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (!workspacePath) {
     return (
       <div className={visible ? "flex flex-1 items-center justify-center p-6 text-xs text-muted-foreground" : "hidden"}>
@@ -391,59 +348,75 @@ export function TerminalView({
 
   return (
     <div className={visible ? "flex flex-1 min-h-0 flex-col" : "hidden"}>
-      {/* 终端多实例标签条 */}
-      <div className="flex items-center gap-1 border-b border-border bg-background-subtle px-2 py-1.5 overflow-x-auto">
-        {tabs.map((tab) => {
-          const active = tab.id === activeId;
-          return (
-            <div
-              key={tab.id}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors shrink-0 ${
-                active
-                  ? "bg-surface text-foreground border border-border shadow-2xs"
-                  : "text-muted-foreground hover:bg-surface/60"
-              }`}
-            >
-              <button
-                type="button"
-                onClick={() => setActiveId(tab.id)}
-                className="inline-flex items-center gap-1.5 cursor-pointer"
+      {/* 终端多实例标签条 + CLI 互通快捷复制 */}
+      <div className="flex items-center justify-between gap-1 border-b border-border bg-background-subtle px-2 py-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          {tabs.map((tab) => {
+            const active = tab.id === activeId;
+            return (
+              <div
+                key={tab.id}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors shrink-0 ${
+                  active
+                    ? "bg-surface text-foreground border border-border shadow-2xs"
+                    : "text-muted-foreground hover:bg-surface/60"
+                }`}
               >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    active ? "bg-emerald-500" : "bg-muted-foreground/40"
-                  }`}
-                />
-                {tab.title}
-              </button>
-              {tabs.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => closeTab(tab.id)}
-                  aria-label={`关闭 ${tab.title}`}
-                  className="opacity-60 hover:opacity-100 hover:text-destructive cursor-pointer"
+                  onClick={() => setActiveId(tab.id)}
+                  className="inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <X className="h-3 w-3" />
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      active ? "bg-emerald-500" : "bg-muted-foreground/40"
+                    }`}
+                  />
+                  {tab.title}
                 </button>
-              )}
-            </div>
-          );
-        })}
-        <Button
-          size="sm"
-          variant="ghost"
-          className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground shrink-0"
-          onClick={addTab}
+                {tabs.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => closeTab(tab.id)}
+                    aria-label={`关闭 ${tab.title}`}
+                    className="opacity-60 hover:opacity-100 hover:text-destructive cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground shrink-0"
+            onClick={addTab}
+          >
+            <Plus className="h-3 w-3" />
+            新建
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(attachCmd);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          }}
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10.5px] font-mono text-muted-foreground hover:bg-surface hover:text-foreground transition-colors shrink-0 cursor-pointer"
+          title={`复制终端互通命令：${attachCmd}`}
         >
-          <Plus className="h-3 w-3" />
-          新建终端
-        </Button>
+          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          {copied ? "已复制" : "CLI 互通"}
+        </button>
       </div>
 
-      {/* 各终端实例保持挂载以保留 Shell 状态 */}
       {tabs.map((tab) => (
-        <XtermPane
+        <XtermWsPane
           key={tab.id}
+          client={client}
           tabId={tab.id}
           attempt={tab.attempt}
           workspacePath={workspacePath}

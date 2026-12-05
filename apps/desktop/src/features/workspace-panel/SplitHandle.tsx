@@ -10,11 +10,13 @@ export function SplitHandle({
   width,
   min = 320,
   max = 820,
+  side = "right",
   onResize,
 }: {
   width: number;
   min?: number;
   max?: number;
+  side?: "left" | "right";
   onResize: (nextWidth: number) => void;
 }) {
   const dragRef = useRef<{
@@ -46,7 +48,7 @@ export function SplitHandle({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="拖拽调节工作区面板宽度"
+      aria-label={side === "left" ? "拖拽调节左侧边栏宽度" : "拖拽调节工作区面板宽度"}
       tabIndex={0}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -54,7 +56,11 @@ export function SplitHandle({
         window.getSelection()?.removeAllRanges();
 
         const handleEl = e.currentTarget;
-        const panelEl = handleEl.nextElementSibling as HTMLElement | null;
+        const panelEl = (
+          side === "left"
+            ? handleEl.previousElementSibling
+            : handleEl.nextElementSibling
+        ) as HTMLElement | null;
         const measuredWidth = panelEl
           ? Math.round(panelEl.getBoundingClientRect().width)
           : width;
@@ -82,7 +88,9 @@ export function SplitHandle({
         const active = dragRef.current;
         if (!active || e.pointerId !== active.pointerId) return;
         e.preventDefault();
-        const raw = active.startWidth + (active.startX - e.clientX);
+        const delta =
+          side === "left" ? e.clientX - active.startX : active.startX - e.clientX;
+        const raw = active.startWidth + delta;
         const clamped = Math.round(Math.max(min, Math.min(max, raw)));
         if (clamped === active.currentWidth) return;
         active.currentWidth = clamped;
@@ -103,10 +111,15 @@ export function SplitHandle({
       onPointerCancel={() => finishDrag(false)}
       onLostPointerCapture={() => finishDrag(true)}
       onKeyDown={(e) => {
-        if (e.key === "ArrowLeft") onResize(Math.min(max, width + 24));
-        if (e.key === "ArrowRight") onResize(Math.max(min, width - 24));
+        if (side === "left") {
+          if (e.key === "ArrowRight") onResize(Math.min(max, width + 24));
+          if (e.key === "ArrowLeft") onResize(Math.max(min, width - 24));
+        } else {
+          if (e.key === "ArrowLeft") onResize(Math.min(max, width + 24));
+          if (e.key === "ArrowRight") onResize(Math.max(min, width - 24));
+        }
       }}
-      className="relative w-1.5 shrink-0 cursor-col-resize select-none bg-border/60 hover:bg-primary/60 active:bg-primary transition-colors"
+      className="relative w-1 shrink-0 cursor-col-resize select-none bg-border/60 hover:bg-primary/70 active:bg-primary transition-colors"
     />
   );
 }

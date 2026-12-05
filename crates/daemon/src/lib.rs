@@ -2,6 +2,7 @@
 //! 提供统一的本地 HTTP + WebSocket 控制面及局域网远程访问服务。
 
 pub mod remote;
+pub mod terminal_ws;
 
 use axum::{
     Json, Router,
@@ -210,6 +211,7 @@ fn build_router(state: AppState) -> Router {
         .route("/v2/workspace/git", get(handle_workspace_git))
         .route("/v2/workspace/file", get(handle_workspace_file))
         .route("/v2/events", get(handle_events_ws))
+        .route("/v2/terminal/ws", get(terminal_ws::handle_terminal_ws))
         .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
 
     Router::new()

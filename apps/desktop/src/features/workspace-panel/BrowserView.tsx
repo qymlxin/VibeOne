@@ -13,7 +13,7 @@ import {
   browserAction,
   browserLayout,
   browserOpen,
-  isTauriRuntime,
+  isDesktopRuntime,
   listenBrowserState,
   openExternalUrl,
   type BrowserBounds,
@@ -37,7 +37,7 @@ function normalizeDisplayUrl(raw: string): string {
 }
 
 export function BrowserView({ visible }: { visible: boolean }) {
-  const tauriMode = isTauriRuntime();
+  const nativeMode = isDesktopRuntime();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const viewIdRef = useRef<string>(`webview-${crypto.randomUUID().slice(0, 8)}`);
   const openedRef = useRef(false);
@@ -60,17 +60,17 @@ export function BrowserView({ visible }: { visible: boolean }) {
 
   const syncLayout = useCallback(
     (isVisible: boolean) => {
-      if (!tauriMode || !openedRef.current) return;
+      if (!nativeMode || !openedRef.current) return;
       const el = surfaceRef.current;
       const shown = isVisible && Boolean(el && el.offsetWidth > 8 && el.offsetHeight > 8);
       void browserLayout(viewIdRef.current, measureBounds(), shown);
     },
-    [tauriMode, measureBounds]
+    [nativeMode, measureBounds]
   );
 
   // 监听原生 Webview 导航与加载状态
   useEffect(() => {
-    if (!tauriMode) return;
+    if (!nativeMode) return;
     let disposed = false;
     const p = listenBrowserState((id, state, url) => {
       if (disposed || id !== viewIdRef.current) return;
@@ -85,11 +85,11 @@ export function BrowserView({ visible }: { visible: boolean }) {
       disposed = true;
       void p.then((u) => u());
     };
-  }, [tauriMode]);
+  }, [nativeMode]);
 
-  // 监听尺寸、窗口变化及侧栏拖拽事件，精准同步原生子 Webview 坐标
+  // 监听尺寸、窗口变化及侧栏拖拽事件，精准同步原生 WebContentsView 坐标
   useEffect(() => {
-    if (!tauriMode || !surfaceRef.current) return;
+    if (!nativeMode || !surfaceRef.current) return;
     let dragging = false;
     const update = () => syncLayout(visible && !dragging);
     const observer = new ResizeObserver(update);
@@ -107,18 +107,18 @@ export function BrowserView({ visible }: { visible: boolean }) {
       window.removeEventListener("resize", update);
       window.removeEventListener("vibeone:panel-resize", onResizeGesture);
     };
-  }, [tauriMode, visible, syncLayout]);
+  }, [nativeMode, visible, syncLayout]);
 
-  // 组件卸载时释放原生子 Webview
+  // 组件卸载时释放原生 WebContentsView
   useEffect(() => {
     const id = viewIdRef.current;
     return () => {
-      if (tauriMode && openedRef.current) {
+      if (nativeMode && openedRef.current) {
         void browserAction(id, "close").catch(() => {});
         openedRef.current = false;
       }
     };
-  }, [tauriMode]);
+  }, [nativeMode]);
 
   const navigateTo = useCallback(
     async (raw: string) => {
@@ -129,7 +129,7 @@ export function BrowserView({ visible }: { visible: boolean }) {
       setCurrentUrl(normalized);
       setLoadState("loading");
 
-      if (tauriMode) {
+      if (nativeMode) {
         try {
           if (!openedRef.current) {
             await browserOpen(viewIdRef.current, normalized, measureBounds());
@@ -148,12 +148,12 @@ export function BrowserView({ visible }: { visible: boolean }) {
         setLoadState("ready");
       }
     },
-    [tauriMode, measureBounds, syncLayout, visible]
+    [nativeMode, measureBounds, syncLayout, visible]
   );
 
   const handleAction = async (action: "back" | "forward" | "reload") => {
     if (!currentUrl) return;
-    if (tauriMode && openedRef.current) {
+    if (nativeMode && openedRef.current) {
       await browserAction(viewIdRef.current, action).catch((err) => {
         setErrorMsg(String(err));
       });
@@ -254,8 +254,8 @@ export function BrowserView({ visible }: { visible: boolean }) {
             </div>
             <h3 className="text-sm font-semibold">内嵌网页预览</h3>
             <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              {tauriMode
-                ? "基于 Tauri 原生子 Webview 渲染，可直接访问本地开发服务与任意外部网页，无 iframe 跨域限制。"
+              {nativeMode
+                ? "基于原生 Chromium WebContentsView 渲染，1:1 自适应容器宽高，无 iframe 跨域限制。"
                 : "输入本地开发服务器地址快速预览页面效果。"}
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
@@ -271,7 +271,7 @@ export function BrowserView({ visible }: { visible: boolean }) {
               ))}
             </div>
           </div>
-        ) : tauriMode ? (
+        ) : nativeMode ? (
           <div
             ref={surfaceRef}
             className="flex-1 min-h-0 w-full bg-surface"

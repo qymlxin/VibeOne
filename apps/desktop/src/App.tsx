@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertCircle, PanelLeft, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -51,8 +51,13 @@ export function App() {
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "home" });
   const [activeSession, setActiveSession] = useState<SessionDetail | null>(null);
 
+  const [sidebarWidth, setSidebarWidth] = useState(264);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const hoverCloseTimer = useRef<number | null>(null);
+
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
-  const [panelWidth, setPanelWidth] = useState(400);
+  const [panelWidth, setPanelWidth] = useState(420);
   const [panelExpanded, setPanelExpanded] = useState(false);
   const [requestedTab, setRequestedTab] = useState<{
     kind: string;
@@ -113,6 +118,40 @@ export function App() {
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
+
+  // ⌘B / Ctrl+B 快捷键收起或固定左侧边栏（对齐 Trae SOLO / VS Code 习惯）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        setSidebarCollapsed((prev) => {
+          const next = !prev;
+          if (!next) setSidebarHovered(false);
+          return next;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const openHoverDrawer = () => {
+    if (hoverCloseTimer.current !== null) {
+      window.clearTimeout(hoverCloseTimer.current);
+      hoverCloseTimer.current = null;
+    }
+    setSidebarHovered(true);
+  };
+
+  const scheduleCloseHoverDrawer = () => {
+    if (hoverCloseTimer.current !== null) {
+      window.clearTimeout(hoverCloseTimer.current);
+    }
+    hoverCloseTimer.current = window.setTimeout(() => {
+      setSidebarHovered(false);
+      hoverCloseTimer.current = null;
+    }, 180);
+  };
 
   useEffect(() => {
     if (!client) return;
@@ -225,58 +264,119 @@ export function App() {
       ? snapshot.spaceGroups.find((g) => g.id === activeView.groupId) ?? null
       : null;
 
+  const sidebarProps = {
+    projects: snapshot.projects,
+    activeProject,
+    sessions: snapshot.sessions,
+    groups: snapshot.spaceGroups,
+    activeView,
+    wsConnected,
+    remote: snapshot.remote,
+    pluginCount: snapshot.plugins.filter((p) => p.manifest.enabled).length,
+    effectiveTheme,
+    width: sidebarWidth,
+    collapsed: sidebarCollapsed,
+    onToggleCollapse: () => {
+      setSidebarCollapsed((prev) => !prev);
+      setSidebarHovered(false);
+    },
+    onSelectProject: (pid: string) => {
+      setActiveProjectId(pid);
+      setActiveView({ kind: "home" });
+    },
+    onOpenNewProject: () => setNewProjectOpen(true),
+    onOpenHome: () => setActiveView({ kind: "home" }),
+    onOpenNewSession: () => setActiveView({ kind: "new_session" }),
+    onCreateQuickAgent: () => setActiveView({ kind: "home" }),
+    onCreateQuickGroup: () => setActiveView({ kind: "home" }),
+    onSelectSession: (id: string) => {
+      void openSession(id);
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onSelectGroup: (gid: string) => {
+      setActiveView({ kind: "group", groupId: gid });
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onRenameSession: async (id: string, title: string) => {
+      await client.patchSessionMeta(id, { title });
+    },
+    onTogglePinSession: async (id: string, pinned: boolean) => {
+      await client.patchSessionMeta(id, { pinned });
+    },
+    onArchiveSession: async (id: string) => {
+      await client.patchSessionMeta(id, { archived: true });
+      if (activeView.kind === "session" && activeView.sessionId === id) {
+        setActiveView({ kind: "home" });
+      }
+    },
+    onDeleteSession: async (id: string) => {
+      await client.deleteSession(id);
+      if (activeView.kind === "session" && activeView.sessionId === id) {
+        setActiveSession(null);
+        setActiveView({ kind: "home" });
+      }
+    },
+    onOpenSettings: (page = "general") => {
+      setActiveView({ kind: "settings", page });
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onToggleTheme: () =>
+      void client.updateConfig({
+        theme: effectiveTheme === "dark" ? "light" : "dark",
+      }),
+  };
+
   return (
     <TooltipProvider>
       <div className="relative flex h-full w-full overflow-hidden bg-background text-foreground">
-        <Sidebar
-          projects={snapshot.projects}
-          activeProject={activeProject}
-          sessions={snapshot.sessions}
-          groups={snapshot.spaceGroups}
-          activeView={activeView}
-          wsConnected={wsConnected}
-          remote={snapshot.remote}
-          pluginCount={snapshot.plugins.filter((p) => p.manifest.enabled).length}
-          effectiveTheme={effectiveTheme}
-          onSelectProject={(pid) => {
-            setActiveProjectId(pid);
-            setActiveView({ kind: "home" });
-          }}
-          onOpenNewProject={() => setNewProjectOpen(true)}
-          onOpenHome={() => setActiveView({ kind: "home" })}
-          onOpenNewSession={() => setActiveView({ kind: "new_session" })}
-          onCreateQuickAgent={() => setActiveView({ kind: "home" })}
-          onCreateQuickGroup={() => setActiveView({ kind: "home" })}
-          onSelectSession={(id) => void openSession(id)}
-          onSelectGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-          onRenameSession={async (id, title) => {
-            await client.patchSessionMeta(id, { title });
-          }}
-          onTogglePinSession={async (id, pinned) => {
-            await client.patchSessionMeta(id, { pinned });
-          }}
-          onArchiveSession={async (id) => {
-            await client.patchSessionMeta(id, { archived: true });
-            if (activeView.kind === "session" && activeView.sessionId === id) {
-              setActiveView({ kind: "home" });
-            }
-          }}
-          onDeleteSession={async (id) => {
-            await client.deleteSession(id);
-            if (activeView.kind === "session" && activeView.sessionId === id) {
-              setActiveSession(null);
-              setActiveView({ kind: "home" });
-            }
-          }}
-          onOpenSettings={(page = "general") =>
-            setActiveView({ kind: "settings", page })
-          }
-          onToggleTheme={() =>
-            void client.updateConfig({
-              theme: effectiveTheme === "dark" ? "light" : "dark",
-            })
-          }
-        />
+        {/* 常驻左侧边栏 + 零重渲染拖拽分隔条 */}
+        {!sidebarCollapsed && (
+          <>
+            <Sidebar {...sidebarProps} />
+            <SplitHandle
+              side="left"
+              width={sidebarWidth}
+              min={210}
+              max={360}
+              onResize={setSidebarWidth}
+            />
+          </>
+        )}
+
+        {/* 收起态下的左边缘悬浮触发热区与抽屉（对齐 Trae SOLO 交互） */}
+        {sidebarCollapsed && (
+          <>
+            <div
+              onMouseEnter={openHoverDrawer}
+              className="fixed left-0 top-0 bottom-0 z-30 w-3.5 cursor-pointer"
+              aria-label="移至左边缘展开侧边栏"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarCollapsed(false);
+                setSidebarHovered(false);
+              }}
+              onMouseEnter={openHoverDrawer}
+              title="展开并固定左侧边栏 (⌘B)"
+              aria-label="展开左侧边栏"
+              className="app-no-drag fixed left-3 bottom-3.5 z-30 flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface/95 text-muted-foreground shadow-md backdrop-blur hover:text-foreground cursor-pointer transition-colors"
+            >
+              <PanelLeft className="h-4 w-4" />
+            </button>
+            <div
+              onMouseEnter={openHoverDrawer}
+              onMouseLeave={scheduleCloseHoverDrawer}
+              className={`fixed left-0 top-0 bottom-0 z-40 transition-transform duration-200 ease-out ${
+                sidebarHovered
+                  ? "translate-x-0 pointer-events-auto"
+                  : "-translate-x-full pointer-events-none"
+              }`}
+            >
+              <Sidebar {...sidebarProps} floating />
+            </div>
+          </>
+        )}
 
         {/* 中央主视图路由 */}
         {activeView.kind === "settings" ? (

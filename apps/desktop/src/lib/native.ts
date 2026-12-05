@@ -2,29 +2,51 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { DaemonConnection } from "./types";
 
+interface ElectronBridge {
+  platform: string;
+  invoke: (channel: string, ...args: unknown[]) => Promise<unknown>;
+  on: (channel: string, listener: (payload: unknown) => void) => () => void;
+}
+
 declare global {
   interface Window {
     __TAURI_INTERNALS__?: unknown;
+    __VIBEONE_ELECTRON__?: ElectronBridge;
   }
+}
+
+export function isElectronRuntime(): boolean {
+  return typeof window !== "undefined" && Boolean(window.__VIBEONE_ELECTRON__);
 }
 
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
 }
 
+export function isDesktopRuntime(): boolean {
+  return isElectronRuntime() || isTauriRuntime();
+}
+
+export function isMacElectron(): boolean {
+  return isElectronRuntime() && window.__VIBEONE_ELECTRON__?.platform === "darwin";
+}
+
 export function isRemoteBrowserMode(): boolean {
-  if (isTauriRuntime()) return false;
+  if (isDesktopRuntime()) return false;
   const params = new URLSearchParams(window.location.search);
   return params.get("remote") === "1";
 }
 
 /**
  * 获取当前共享 Daemon 连接凭证：
- * - 在 Tauri 桌面应用中，调用 Rust 命令拉起或附着 `~/.vibeone/daemon.json`
- * - 在浏览器/Playwright 预览环境中，支持通过 URL 参数或 localStorage 直连
- * - 在局域网手机端 (?remote=1)，复用当前 origin 与配对凭据
+ * - Electron / Tauri 桌面端：拉起或附着 `~/.vibeone/daemon.json`
+ * - 局域网手机端 (?remote=1)：复用当前 origin 与配对凭据
+ * - 浏览器预览模式：支持 URL 参数或 localStorage 直连
  */
 export async function getDaemonConnection(): Promise<DaemonConnection> {
+  if (isElectronRuntime()) {
+    return window.__VIBEONE_ELECTRON__!.invoke("daemon_connection") as Promise<DaemonConnection>;
+  }
   if (isTauriRuntime()) {
     return invoke<DaemonConnection>("daemon_connection");
   }
@@ -57,7 +79,7 @@ export async function getDaemonConnection(): Promise<DaemonConnection> {
 
   if (!url || !token) {
     throw new Error(
-      "未检测到 Tauri 运行时，也未提供 Daemon 连接参数（可通过 ?daemonUrl=...&token=... 连接本地 vibeone-daemon）。"
+      "未检测到桌面运行时，也未提供 Daemon 连接参数（可通过 ?daemonUrl=...&token=... 连接本地 vibeone-daemon）。"
     );
   }
   localStorage.setItem("vibeone.daemonUrl", url);
@@ -75,6 +97,9 @@ export async function getDaemonConnection(): Promise<DaemonConnection> {
 }
 
 export async function restartDaemon(): Promise<DaemonConnection> {
+  if (isElectronRuntime()) {
+    return window.__VIBEONE_ELECTRON__!.invoke("restart_daemon") as Promise<DaemonConnection>;
+  }
   if (isTauriRuntime()) {
     return invoke<DaemonConnection>("restart_daemon");
   }
@@ -82,6 +107,9 @@ export async function restartDaemon(): Promise<DaemonConnection> {
 }
 
 export async function chooseWorkspaceFolder(): Promise<string | null> {
+  if (isElectronRuntime()) {
+    return window.__VIBEONE_ELECTRON__!.invoke("choose_workspace") as Promise<string | null>;
+  }
   if (isTauriRuntime()) {
     return invoke<string | null>("choose_workspace");
   }
@@ -105,7 +133,9 @@ export async function queryProjectDetails(path: string): Promise<{
 }
 
 export async function openExternalUrl(url: string): Promise<void> {
-  if (isTauriRuntime()) {
+  if (isElectronRuntime()) {
+    await window.__VIBEONE_ELECTRON__!.invoke("open_external", url);
+  } else if (isTauriRuntime()) {
     await invoke("open_external", { url });
   } else {
     window.open(url, "_blank", "noopener,noreferrer");
@@ -116,6 +146,12 @@ export async function checkNotificationPermission(): Promise<{
   status: string;
   source: string;
 }> {
+  if (isElectronRuntime()) {
+    return window.__VIBEONE_ELECTRON__!.invoke("notification_permission") as Promise<{
+      status: string;
+      source: string;
+    }>;
+  }
   if (isTauriRuntime()) {
     return invoke("notification_permission");
   }
@@ -129,7 +165,9 @@ export async function sendDesktopNotification(
   title: string,
   body: string
 ): Promise<void> {
-  if (isTauriRuntime()) {
+  if (isElectronRuntime()) {
+    await window.__VIBEONE_ELECTRON__!.invoke("desktop_notify", title, body).catch(() => {});
+  } else if (isTauriRuntime()) {
     await invoke("desktop_notify", { title, body }).catch(() => {});
   } else if (
     typeof Notification !== "undefined" &&
@@ -146,7 +184,7 @@ export async function terminalOpen(
   id?: string
 ): Promise<string> {
   if (!isTauriRuntime()) {
-    throw new Error("内置 PTY 终端仅在 Tauri 原生桌面应用中可用，浏览器模式请使用 `vibeone attach`");
+    throw new Error("Tauri 本地 PTY 命令不可用");
   }
   return invoke<string>("terminal_open", { id: id ?? null, cwd, cols, rows });
 }
@@ -202,8 +240,13 @@ export async function browserOpen(
   address: string,
   bounds: BrowserBounds
 ): Promise<void> {
-  if (!isTauriRuntime()) return;
-  await invoke("browser_open", { id, address, bounds });
+  if (isElectronRuntime()) {
+    await window.__VIBEONE_ELECTRON__!.invoke("browser_open", { id, address, bounds });
+    return;
+  }
+  if (isTauriRuntime()) {
+    await invoke("browser_open", { id, address, bounds });
+  }
 }
 
 export async function browserLayout(
@@ -211,8 +254,13 @@ export async function browserLayout(
   bounds: BrowserBounds,
   visible: boolean
 ): Promise<void> {
-  if (!isTauriRuntime()) return;
-  await invoke("browser_layout", { id, bounds, visible }).catch(() => {});
+  if (isElectronRuntime()) {
+    await window.__VIBEONE_ELECTRON__!.invoke("browser_layout", { id, bounds, visible }).catch(() => {});
+    return;
+  }
+  if (isTauriRuntime()) {
+    await invoke("browser_layout", { id, bounds, visible }).catch(() => {});
+  }
 }
 
 export async function browserAction(
@@ -220,18 +268,33 @@ export async function browserAction(
   action: "navigate" | "reload" | "back" | "forward" | "close",
   address?: string
 ): Promise<void> {
-  if (!isTauriRuntime()) return;
-  await invoke("browser_action", { id, action, address: address ?? null });
+  if (isElectronRuntime()) {
+    await window.__VIBEONE_ELECTRON__!.invoke("browser_action", {
+      id,
+      action,
+      address: address ?? null,
+    });
+    return;
+  }
+  if (isTauriRuntime()) {
+    await invoke("browser_action", { id, action, address: address ?? null });
+  }
 }
 
 export async function listenBrowserState(
   onState: (id: string, state: string, url: string) => void
 ): Promise<UnlistenFn> {
-  if (!isTauriRuntime()) {
-    return () => {};
+  if (isElectronRuntime()) {
+    return window.__VIBEONE_ELECTRON__!.on("browser://state", (raw) => {
+      const p = raw as { id: string; state: string; url: string };
+      if (p?.id) onState(p.id, p.state, p.url);
+    });
   }
-  return listen<{ id: string; state: string; url: string }>(
-    "browser://state",
-    (e) => onState(e.payload.id, e.payload.state, e.payload.url)
-  );
+  if (isTauriRuntime()) {
+    return listen<{ id: string; state: string; url: string }>(
+      "browser://state",
+      (e) => onState(e.payload.id, e.payload.state, e.payload.url)
+    );
+  }
+  return () => {};
 }
