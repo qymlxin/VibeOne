@@ -90,6 +90,9 @@ export function App() {
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [panelWidth, setPanelWidth] = useState(440);
   const [panelExpanded, setPanelExpanded] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1440
+  );
   const [requestedTab, setRequestedTab] = useState<{
     kind: string;
     key: string;
@@ -177,9 +180,20 @@ export function App() {
     void bootstrap();
   }, [bootstrap]);
 
-  // ⌘B 收起/固定左侧边栏，⌘N 快速新建任务
+  // 监听窗口宽度变化，动态限制右侧面板最大宽度以保证中央对话区始终有充足可读空间；Esc 退出右侧全屏
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // ⌘B 收起/固定左侧边栏，⌘N 快速新建任务，Esc 退出右侧工作台全屏
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && panelExpanded) {
+        setPanelExpanded(false);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
         e.preventDefault();
         setSidebarCollapsed((prev) => {
@@ -194,7 +208,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [panelExpanded]);
 
   const openHoverDrawer = () => {
     if (hoverCloseTimer.current !== null) {
@@ -549,6 +563,17 @@ export function App() {
     }
   };
 
+  // 动态计算右侧工作台最大可拖拽宽度：确保中央对话区始终至少保留 460px 舒适宽度，彻底防止挤压错乱
+  const MIN_CENTER_WIDTH = 460;
+  const leftOccupiedWidth = 48 + (sidebarCollapsed ? 0 : sidebarWidth);
+  const maxRightPanelWidth = Math.max(
+    300,
+    Math.min(720, viewportWidth - leftOccupiedWidth - MIN_CENTER_WIDTH)
+  );
+  const clampedPanelWidth = Math.max(300, Math.min(panelWidth, maxRightPanelWidth));
+  const isRightFullscreen =
+    rightPanelOpen && panelExpanded && activeView.kind !== "settings";
+
   return (
     <TooltipProvider>
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
@@ -562,6 +587,7 @@ export function App() {
           wsConnected={wsConnected}
           settingsOpen={activeView.kind === "settings"}
           onToggleSidebar={() => {
+            if (panelExpanded) setPanelExpanded(false);
             setSidebarCollapsed((prev) => !prev);
             setSidebarHovered(false);
           }}
@@ -574,6 +600,7 @@ export function App() {
               );
               setRightPanelOpen(true);
             } else {
+              if (rightPanelOpen && panelExpanded) setPanelExpanded(false);
               setRightPanelOpen((v) => !v);
             }
           }}
@@ -583,7 +610,8 @@ export function App() {
 
         {/* 下方主体：48px 极简空间导航条 + 双模式侧边栏 + 中央多标签舞台 + 右侧 Codex 工作台 */}
         <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          {/* 最左侧 48px 极简空间与会话导航栏（严格不含文件/diff/浏览器图标） */}
+          {/* 最左侧 48px 极简空间与会话导航栏（右侧全屏时临时隐藏） */}
+          <div className={isRightFullscreen ? "hidden" : "contents"}>
           <ActivityRail
             projects={snapshot.projects}
             activeProject={activeProject}
@@ -675,8 +703,8 @@ export function App() {
             </>
           )}
 
-          {/* 中央容器查询舞台（含 VS Code 胶囊多标签栏） */}
-          <div className="center-stage-container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+          {/* 中央容器查询舞台（含 VS Code 胶囊多标签栏，右侧全屏时临时隐藏） */}
+          <div className={isRightFullscreen ? "hidden" : "center-stage-container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"}>
             {showCenterTabs && (
               <div className="flex h-[40px] shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-[var(--bar)] px-2.5 select-none">
                 {openTabs.map((tab) => {
@@ -1081,20 +1109,23 @@ export function App() {
               />
             )}
           </div>
+          </div>
 
-          {/* 右侧 Codex 风格无缝工作台抽屉（文件预览 / Git Diff / 终端 / 内置浏览器 + 圈选批注） */}
+          {/* 右侧 Codex 风格无缝工作台抽屉（受最大宽度保护不压扁中间；支持一键全屏与退出全屏） */}
           {rightPanelOpen && (
             <div
               className={activeView.kind === "settings" ? "hidden" : "contents"}
             >
-              <SplitHandle
-                width={panelWidth}
-                min={300}
-                max={820}
-                onResize={setPanelWidth}
-                onCollapse={() => setRightPanelOpen(false)}
-                onExpand={() => setRightPanelOpen(true)}
-              />
+              {!panelExpanded && (
+                <SplitHandle
+                  width={clampedPanelWidth}
+                  min={300}
+                  max={maxRightPanelWidth}
+                  onResize={(w) => setPanelWidth(Math.min(w, maxRightPanelWidth))}
+                  onCollapse={() => setRightPanelOpen(false)}
+                  onExpand={() => setRightPanelOpen(true)}
+                />
+              )}
               <ContextWorkbench
                 client={client}
                 snapshot={snapshot}
@@ -1109,7 +1140,7 @@ export function App() {
                 plugins={snapshot.plugins}
                 requestedTab={requestedTab}
                 onConsumeRequestedTab={() => setRequestedTab(null)}
-                width={panelWidth}
+                width={clampedPanelWidth}
                 expanded={panelExpanded}
                 panelVisible={
                   activeView.kind !== "settings" &&
@@ -1118,7 +1149,10 @@ export function App() {
                   !promoteTarget
                 }
                 onToggleExpand={() => setPanelExpanded((v) => !v)}
-                onClosePanel={() => setRightPanelOpen(false)}
+                onClosePanel={() => {
+                  setPanelExpanded(false);
+                  setRightPanelOpen(false);
+                }}
                 onInsertDraft={(txt) => setDraftText(txt)}
                 onSendWebAnnotations={handleReceiveWebAnnotations}
                 onNotify={showToast}
