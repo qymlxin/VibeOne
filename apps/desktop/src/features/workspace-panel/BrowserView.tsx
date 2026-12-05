@@ -80,27 +80,35 @@ export function BrowserView({
   } | null>(null);
 
   const measureBounds = useCallback((): BrowserBounds => {
-    const rect = surfaceRef.current?.getBoundingClientRect();
+    const el = surfaceRef.current;
+    if (!el) return { x: 0, y: 0, width: 1, height: 1 };
+    const rect = el.getBoundingClientRect();
     return {
-      x: Math.max(0, rect?.x ?? 0),
-      y: Math.max(0, rect?.y ?? 0),
-      width: Math.max(1, rect?.width ?? 1),
-      height: Math.max(1, rect?.height ?? 1),
+      x: Math.max(0, Math.round(rect.left)),
+      y: Math.max(0, Math.round(rect.top)),
+      width: Math.max(1, Math.round(rect.width)),
+      height: Math.max(1, Math.round(rect.height)),
     };
   }, []);
 
+  const lastSentRef = useRef<string>("");
+
   const syncLayout = useCallback(
-    (isVisible: boolean) => {
+    (isVisible: boolean, force = false) => {
       if (!nativeMode || !openedRef.current) return;
       const el = surfaceRef.current;
-      // 批注模式下隐藏原生顶层 WebContentsView 或保持可标注（Web 模式下通过 iframe + 叠加层完美呈现）
+      const bounds = measureBounds();
       const shown =
         isVisible &&
+        Boolean(currentUrl) &&
         !annotateMode &&
-        Boolean(el && el.offsetWidth > 8 && el.offsetHeight > 8);
-      void browserLayout(viewIdRef.current, measureBounds(), shown);
+        Boolean(el && bounds.width > 8 && bounds.height > 8);
+      const sig = `${shown}:${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
+      if (!force && lastSentRef.current === sig) return;
+      lastSentRef.current = sig;
+      void browserLayout(viewIdRef.current, bounds, shown);
     },
-    [nativeMode, measureBounds, annotateMode]
+    [nativeMode, measureBounds, annotateMode, currentUrl]
   );
 
   // 监听原生 Webview 导航与加载状态
@@ -122,27 +130,76 @@ export function BrowserView({
     };
   }, [nativeMode]);
 
-  // 监听尺寸、窗口变化及侧栏拖拽事件，精准同步原生 WebContentsView 坐标
+  // 永久监听容器尺寸、窗口缩放、侧栏拖拽及位置偏移（不仅 ResizeObserver，拖拽期间和坐标变化也实时跟手更新！）
   useEffect(() => {
-    if (!nativeMode || !surfaceRef.current) return;
-    let dragging = false;
-    const update = () => syncLayout(visible && !dragging);
-    const observer = new ResizeObserver(update);
-    observer.observe(surfaceRef.current);
+    if (!nativeMode) return;
+    const el = surfaceRef.current;
+    if (!el) return;
+
+    let rafId = 0;
+    const scheduleSync = (force = false) => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        syncLayout(visible, force);
+      });
+    };
+
+    const observer = new ResizeObserver(() => scheduleSync(false));
+    observer.observe(el);
+    // 同时观察 body 与父级容器，捕获左侧栏收起/展开导致的纯 x 坐标位移
+    observer.observe(document.body);
+    if (el.parentElement) observer.observe(el.parentElement);
+
+    // 拖拽分屏条期间通过 rAF 连续跟手同步坐标，避免原生 WebContentsView 滞后或溢出左边界
+    let dragLoopId = 0;
+    const startDragLoop = () => {
+      const tick = () => {
+        syncLayout(visible, false);
+        dragLoopId = window.requestAnimationFrame(tick);
+      };
+      if (!dragLoopId) dragLoopId = window.requestAnimationFrame(tick);
+    };
+    const stopDragLoop = () => {
+      if (dragLoopId) {
+        window.cancelAnimationFrame(dragLoopId);
+        dragLoopId = 0;
+      }
+      scheduleSync(true);
+    };
+
     const onResizeGesture = (ev: Event) => {
       const detail = (ev as CustomEvent<{ active?: boolean }>).detail;
-      dragging = Boolean(detail?.active);
-      update();
+      if (detail?.active) {
+        startDragLoop();
+      } else {
+        stopDragLoop();
+      }
     };
-    window.addEventListener("resize", update);
+
+    const onWindowResize = () => scheduleSync(true);
+
+    // 额外通过 MutationObserver 监听祖先 class/style 变化（如切换全屏、隐藏面板、收起左侧栏）
+    const mutObs = new MutationObserver(() => scheduleSync(false));
+    mutObs.observe(document.body, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["style", "class"],
+    });
+
+    window.addEventListener("resize", onWindowResize);
     window.addEventListener("vibeone:panel-resize", onResizeGesture);
-    update();
+    scheduleSync(true);
+
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (dragLoopId) window.cancelAnimationFrame(dragLoopId);
       observer.disconnect();
-      window.removeEventListener("resize", update);
+      mutObs.disconnect();
+      window.removeEventListener("resize", onWindowResize);
       window.removeEventListener("vibeone:panel-resize", onResizeGesture);
     };
-  }, [nativeMode, visible, syncLayout]);
+  }, [nativeMode, visible, currentUrl, annotateMode, syncLayout]);
 
   // 组件卸载时释放原生 WebContentsView
   useEffect(() => {
@@ -170,11 +227,13 @@ export function BrowserView({
           if (!openedRef.current) {
             await browserOpen(viewIdRef.current, normalized, measureBounds());
             openedRef.current = true;
-            syncLayout(visible);
           } else {
             await browserAction(viewIdRef.current, "navigate", normalized);
-            syncLayout(visible);
           }
+          // 等 React 渲染完状态栏（h-7）后再强制重算一次精准坐标，避免顶部差 28px 偏移
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => syncLayout(visible, true));
+          });
         } catch (err) {
           setLoadState("error");
           setErrorMsg(String(err));
@@ -359,8 +418,11 @@ export function BrowserView({
         </div>
       )}
 
-      {/* 视图容器 */}
-      <div className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+      {/* 视图容器：surfaceRef 永久挂载在外层容器，彻底解决条件渲染导致 ResizeObserver 未注册的自适应 Bug */}
+      <div
+        ref={surfaceRef}
+        className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-background"
+      >
         {!currentUrl ? (
           <section className="flex-1 overflow-auto px-5 py-6">
             <div className="mx-auto max-w-[460px] space-y-4">
@@ -379,7 +441,7 @@ export function BrowserView({
                     key={item.url}
                     type="button"
                     onClick={() => void navigateTo(item.url)}
-                    className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-mono text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors cursor-pointer"
+                    className="rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-mono text-muted-foreground hover:border-foreground/30 hover:text-foreground transition-colors cursor-pointer"
                   >
                     {item.url}
                   </button>
@@ -395,23 +457,20 @@ export function BrowserView({
                     {
                       id: "files" as const,
                       title: "文件预览",
-                      desc: "@pierre/trees 目录树 · SVG / HTML / Markdown 与源码高亮",
+                      desc: "浏览目录树、查看代码与图片",
                       icon: FilesDuotoneIcon,
-                      tint: "bg-primary/10 text-primary",
                     },
                     {
                       id: "changes" as const,
-                      title: "Git Diff",
-                      desc: "@pierre/diffs 实时代码差异审阅与文件统计",
+                      title: "变更",
+                      desc: "查看本轮修改与对比差异",
                       icon: GitDiffDuotoneIcon,
-                      tint: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
                     },
                     {
                       id: "terminal" as const,
                       title: "集成终端",
-                      desc: "本地交互式 PTY Shell，实时与工作区联动",
+                      desc: "自动切换到当前项目目录",
                       icon: TerminalDuotoneIcon,
-                      tint: "bg-amber-500/12 text-amber-600 dark:text-amber-400",
                     },
                   ].map((tool) => {
                     const Icon = tool.icon;
@@ -420,11 +479,9 @@ export function BrowserView({
                         key={tool.id}
                         type="button"
                         onClick={() => onChooseTool?.(tool.id)}
-                        className="group flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-left transition-all hover:border-primary/35 hover:bg-surface-elevated cursor-pointer"
+                        className="group flex min-h-[60px] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-left transition-all hover:border-foreground/25 hover:bg-surface-elevated cursor-pointer"
                       >
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tool.tint}`}
-                        >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-accent/70 text-foreground">
                           <Icon className="h-4.5 w-4.5" />
                         </span>
                         <span className="grid min-w-0 flex-1 gap-0.5">
@@ -435,7 +492,7 @@ export function BrowserView({
                             {tool.desc}
                           </small>
                         </span>
-                        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+                        <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
                       </button>
                     );
                   })}
@@ -445,7 +502,6 @@ export function BrowserView({
           </section>
         ) : nativeMode && !annotateMode ? (
           <div
-            ref={surfaceRef}
             className="flex-1 min-h-0 w-full bg-surface"
             aria-label="原生内嵌网页视图"
           />

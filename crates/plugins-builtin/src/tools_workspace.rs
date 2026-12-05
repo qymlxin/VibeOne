@@ -638,9 +638,24 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
         };
     }
     let branch = String::from_utf8_lossy(&branch_out.stdout).trim().to_string();
-    let status_out = Command::new("git")
-        .args(["status", "--porcelain=v1"])
+
+    // 关键修复：git diff --numstat 返回的路径始终相对于仓库根目录（--show-toplevel）。
+    // 若当前 workspace 是仓库子目录（如 crates/desktop-tauri），必须在 repo_root 下执行 diff，
+    // 否则 `git diff HEAD -- <repo_relative_path>` 会因路径拼错返回空字符串！
+    let repo_root: PathBuf = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
         .current_dir(workspace)
+        .output()
+        .await
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| PathBuf::from(String::from_utf8_lossy(&o.stdout).trim()))
+        .filter(|p| p.is_dir())
+        .unwrap_or_else(|| workspace.to_path_buf());
+
+    let status_out = Command::new("git")
+        .args(["-c", "core.quotepath=false", "status", "--porcelain=v1"])
+        .current_dir(&repo_root)
         .output()
         .await
         .ok();
@@ -652,15 +667,41 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
             if line.len() >= 4 {
                 dirty = true;
                 let code = line[..2].trim().to_string();
-                let path = line[3..].trim().trim_matches('"').to_string();
+                let raw_path = line[3..].trim().trim_matches('"');
+                // 重命名行格式为 `old -> new`，取新路径
+                let path = raw_path
+                    .rsplit_once(" -> ")
+                    .map(|(_, new_p)| new_p.trim_matches('"'))
+                    .unwrap_or(raw_path)
+                    .to_string();
                 status_map.insert(path, if code.is_empty() { "M".into() } else { code });
             }
         }
     }
 
+    let truncate_patch = |raw: String| -> String {
+        const MAX_CHARS: usize = 64_000;
+        if raw.chars().count() <= MAX_CHARS {
+            return raw;
+        }
+        // 在完整换行处安全截断，避免腰斩 Unified Diff hunk 导致前端解析失败
+        let mut cut = String::with_capacity(MAX_CHARS);
+        let mut count = 0usize;
+        for line in raw.lines() {
+            let line_len = line.chars().count() + 1;
+            if count + line_len > MAX_CHARS {
+                break;
+            }
+            cut.push_str(line);
+            cut.push('\n');
+            count += line_len;
+        }
+        cut
+    };
+
     let numstat_out = Command::new("git")
-        .args(["diff", "--numstat", "HEAD"])
-        .current_dir(workspace)
+        .args(["-c", "core.quotepath=false", "diff", "--numstat", "HEAD"])
+        .current_dir(&repo_root)
         .output()
         .await
         .ok();
@@ -671,15 +712,15 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
             if parts.len() == 3 {
                 let additions = parts[0].parse::<u32>().unwrap_or(0);
                 let deletions = parts[1].parse::<u32>().unwrap_or(0);
-                let path = parts[2].to_string();
+                let path = parts[2].trim_matches('"').to_string();
                 let diff_out = Command::new("git")
-                    .args(["diff", "HEAD", "--", &path])
-                    .current_dir(workspace)
+                    .args(["-c", "core.quotepath=false", "diff", "HEAD", "--", &path])
+                    .current_dir(&repo_root)
                     .output()
                     .await
                     .ok();
                 let diff = diff_out
-                    .map(|d| String::from_utf8_lossy(&d.stdout).chars().take(6000).collect())
+                    .map(|d| truncate_patch(String::from_utf8_lossy(&d.stdout).into_owned()))
                     .unwrap_or_default();
                 let st = status_map
                     .remove(&path)
@@ -691,7 +732,7 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
                     deletions,
                     diff,
                 });
-                if changes.len() >= 25 {
+                if changes.len() >= 40 {
                     break;
                 }
             }
@@ -699,15 +740,42 @@ pub async fn inspect_git_summary(workspace: &Path) -> WorkspaceGitSummary {
     }
 
     for (path, st) in status_map {
-        if changes.len() >= 25 {
+        if changes.len() >= 40 {
             break;
+        }
+        // 为未追踪新文本文件构造标准 Unified Diff，支持在 @pierre/diffs 中直接高亮审阅
+        let mut additions = 0u32;
+        let mut diff = String::new();
+        if st == "??" {
+            let full = repo_root.join(&path);
+            if let Ok(meta) = std::fs::metadata(&full)
+                && meta.is_file()
+                && meta.len() <= 256 * 1024
+                && let Ok(bytes) = std::fs::read(&full)
+                && let Ok(text) = String::from_utf8(bytes)
+            {
+                let lines: Vec<&str> = text.lines().collect();
+                additions = lines.len() as u32;
+                if !lines.is_empty() {
+                    let mut patch = format!(
+                        "diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1,{} @@\n",
+                        lines.len()
+                    );
+                    for l in lines {
+                        patch.push('+');
+                        patch.push_str(l);
+                        patch.push('\n');
+                    }
+                    diff = truncate_patch(patch);
+                }
+            }
         }
         changes.push(WorkspaceGitDiffEntry {
             path,
             status: st,
-            additions: 0,
+            additions,
             deletions: 0,
-            diff: String::new(),
+            diff,
         });
     }
 
