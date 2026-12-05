@@ -1,5 +1,11 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
+/**
+ * 原生级零重渲染分隔条：
+ * - 拖动期间直接修改相邻右侧面板 DOM 宽度（0 次 React 重渲染、0 次 Tauri IPC），在 macOS WKWebView 上保持 120fps 丝滑跟手；
+ * - 通过 `html[data-panel-resizing="true"]` 彻底锁定全局 `user-select: none` 与 `col-resize` 光标，杜绝误选中间对话文本；
+ * - 松手瞬间再同步一次最终宽度给 React 状态，并通知终端与原生 Webview 完成重排。
+ */
 export function SplitHandle({
   width,
   min = 320,
@@ -11,97 +17,96 @@ export function SplitHandle({
   max?: number;
   onResize: (nextWidth: number) => void;
 }) {
-  const [dragging, setDragging] = useState(false);
-  const rafRef = useRef<number | null>(null);
-  const latestWidthRef = useRef(width);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    currentWidth: number;
+    panelEl: HTMLElement | null;
+  } | null>(null);
+
+  const finishDrag = (commit: boolean) => {
+    const active = dragRef.current;
+    if (!active) return;
+    dragRef.current = null;
+    delete document.documentElement.dataset.panelResizing;
+    window.dispatchEvent(
+      new CustomEvent("vibeone:panel-resize", { detail: { active: false } })
+    );
+    if (commit) {
+      onResize(active.currentWidth);
+    } else if (active.panelEl) {
+      active.panelEl.style.width = `${active.startWidth}px`;
+    }
+  };
+
+  useEffect(() => () => finishDrag(false), []);
 
   return (
-    <>
-      {dragging && (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-50 cursor-col-resize select-none"
-        />
-      )}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="拖拽调节工作区面板宽度"
-        tabIndex={0}
-        onPointerDown={(e) => {
-          // 阻止默认文本选中行为，避免拖动时误选中间对话内容
-          e.preventDefault();
-          window.getSelection()?.removeAllRanges();
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="拖拽调节工作区面板宽度"
+      tabIndex={0}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        window.getSelection()?.removeAllRanges();
 
-          const startX = e.clientX;
-          const startWidth = width;
-          latestWidthRef.current = startWidth;
-          setDragging(true);
+        const handleEl = e.currentTarget;
+        const panelEl = handleEl.nextElementSibling as HTMLElement | null;
+        const measuredWidth = panelEl
+          ? Math.round(panelEl.getBoundingClientRect().width)
+          : width;
 
-          const prevUserSelect = document.body.style.userSelect;
-          const prevWebkitUserSelect = document.body.style.webkitUserSelect;
-          const prevCursor = document.body.style.cursor;
-          document.body.style.userSelect = "none";
-          document.body.style.webkitUserSelect = "none";
-          document.body.style.cursor = "col-resize";
+        dragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startWidth: measuredWidth,
+          currentWidth: measuredWidth,
+          panelEl,
+        };
 
-          window.dispatchEvent(
-            new CustomEvent("vibeone:panel-resize", { detail: { active: true } })
-          );
+        document.documentElement.dataset.panelResizing = "true";
+        window.dispatchEvent(
+          new CustomEvent("vibeone:panel-resize", { detail: { active: true } })
+        );
 
-          const target = e.currentTarget;
-          try {
-            target.setPointerCapture(e.pointerId);
-          } catch {
-            // 忽略不支持指针捕获的环境
-          }
-
-          const flush = () => {
-            rafRef.current = null;
-            onResize(latestWidthRef.current);
-          };
-
-          const onMove = (ev: PointerEvent) => {
-            ev.preventDefault();
-            const delta = startX - ev.clientX;
-            latestWidthRef.current = Math.max(min, Math.min(max, startWidth + delta));
-            if (rafRef.current === null) {
-              rafRef.current = requestAnimationFrame(flush);
-            }
-          };
-
-          const cleanup = () => {
-            if (rafRef.current !== null) {
-              cancelAnimationFrame(rafRef.current);
-              rafRef.current = null;
-              onResize(latestWidthRef.current);
-            }
-            setDragging(false);
-            document.body.style.userSelect = prevUserSelect;
-            document.body.style.webkitUserSelect = prevWebkitUserSelect;
-            document.body.style.cursor = prevCursor;
-            window.dispatchEvent(
-              new CustomEvent("vibeone:panel-resize", { detail: { active: false } })
-            );
-            window.removeEventListener("pointermove", onMove);
-            window.removeEventListener("pointerup", cleanup);
-            window.removeEventListener("pointercancel", cleanup);
-            window.removeEventListener("blur", cleanup);
-          };
-
-          window.addEventListener("pointermove", onMove, { passive: false });
-          window.addEventListener("pointerup", cleanup);
-          window.addEventListener("pointercancel", cleanup);
-          window.addEventListener("blur", cleanup);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") onResize(Math.min(max, width + 24));
-          if (e.key === "ArrowRight") onResize(Math.max(min, width - 24));
-        }}
-        className={`relative w-1.5 shrink-0 cursor-col-resize select-none transition-colors ${
-          dragging ? "bg-primary" : "bg-border/60 hover:bg-primary/60"
-        }`}
-      />
-    </>
+        try {
+          handleEl.setPointerCapture(e.pointerId);
+        } catch {
+          // 忽略不支持 pointer capture 的环境
+        }
+      }}
+      onPointerMove={(e) => {
+        const active = dragRef.current;
+        if (!active || e.pointerId !== active.pointerId) return;
+        e.preventDefault();
+        const raw = active.startWidth + (active.startX - e.clientX);
+        const clamped = Math.round(Math.max(min, Math.min(max, raw)));
+        if (clamped === active.currentWidth) return;
+        active.currentWidth = clamped;
+        if (active.panelEl) {
+          active.panelEl.style.width = `${clamped}px`;
+        }
+      }}
+      onPointerUp={(e) => {
+        const active = dragRef.current;
+        if (!active || e.pointerId !== active.pointerId) return;
+        try {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        } catch {
+          // 忽略已释放
+        }
+        finishDrag(true);
+      }}
+      onPointerCancel={() => finishDrag(false)}
+      onLostPointerCapture={() => finishDrag(true)}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") onResize(Math.min(max, width + 24));
+        if (e.key === "ArrowRight") onResize(Math.max(min, width - 24));
+      }}
+      className="relative w-1.5 shrink-0 cursor-col-resize select-none bg-border/60 hover:bg-primary/60 active:bg-primary transition-colors"
+    />
   );
 }

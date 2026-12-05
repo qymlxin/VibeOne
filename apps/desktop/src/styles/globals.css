@@ -96,6 +96,14 @@
     caret-color: var(--primary);
   }
 
+  /* 拖拽调节侧边栏宽度期间全局禁止文本选中，避免误选中中间对话内容 */
+  html[data-panel-resizing="true"],
+  html[data-panel-resizing="true"] * {
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    cursor: col-resize !important;
+  }
+
   button,
   [role="button"],
   input,
