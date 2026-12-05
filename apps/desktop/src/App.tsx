@@ -64,6 +64,7 @@ export function App() {
     key: string;
     runId?: string;
     changes?: WorkspaceGitDiffEntry[];
+    filePath?: string;
   } | null>(null);
 
   const [newProjectOpen, setNewProjectOpen] = useState(false);

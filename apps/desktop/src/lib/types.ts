@@ -52,6 +52,12 @@ export type TrajectoryStep =
       finished: boolean;
     }
   | {
+      kind: "assistant_message";
+      id: string;
+      content: string;
+      finished: boolean;
+    }
+  | {
       kind: "tool_call";
       id: string;
       toolName: string;

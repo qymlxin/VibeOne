@@ -1,14 +1,18 @@
 import { useState } from "react";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Circle,
   Copy,
   FileCode2,
   FileDiff as FileDiffIcon,
   FilePenLine,
   FolderSearch,
+  Info,
+  ListChecks,
   Loader2,
   Plug,
   Terminal,
@@ -26,6 +30,7 @@ import type { TrajectoryStep } from "@/lib/types";
 
 export type ToolCallStep = Extract<TrajectoryStep, { kind: "tool_call" }>;
 export type FileDiffStep = Extract<TrajectoryStep, { kind: "file_diff" }>;
+export type NoticeStep = Extract<TrajectoryStep, { kind: "notice" }>;
 
 function formatInputPreview(input: unknown): string {
   if (input === null || input === undefined) return "";
@@ -40,14 +45,18 @@ function formatInputPreview(input: unknown): string {
 
 /**
  * 连续文件读取聚合条（Trae / Dimo 极简胶囊行）：
- * 仅在有实际内容或参数时允许展开查看，避免空壳 “(暂无读取内容)” 刷屏。
+ * - 点击优先展示已捕获的读取内容；无内容时若提供 onOpenFile 则直接在右侧工作区打开该文件。
  */
-export function FileReadCluster({ steps }: { steps: ToolCallStep[] }) {
+export function FileReadCluster({
+  steps,
+  onOpenFile,
+}: {
+  steps: ToolCallStep[];
+  onOpenFile?: (path: string) => void;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = steps.find((s) => s.id === selectedId) ?? null;
-  const selectedText = selected
-    ? selected.output?.trim() || formatInputPreview(selected.input)
-    : "";
+  const selectedText = selected ? selected.output?.trim() || "" : "";
 
   return (
     <div className="space-y-1.5">
@@ -64,11 +73,20 @@ export function FileReadCluster({ steps }: { steps: ToolCallStep[] }) {
           const rawPath = String(inputObj.path ?? step.summary);
           const display = rawPath.replace(/^读取\s+/, "");
           const isActive = selectedId === step.id;
+          const hasOutput = Boolean(step.output?.trim());
+
           return (
             <button
               key={step.id}
               type="button"
-              onClick={() => setSelectedId(isActive ? null : step.id)}
+              onClick={() => {
+                if (hasOutput) {
+                  setSelectedId(isActive ? null : step.id);
+                } else if (onOpenFile && display) {
+                  onOpenFile(display);
+                }
+              }}
+              title={display}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11.5px] font-mono transition-colors cursor-pointer",
                 isActive
@@ -91,7 +109,7 @@ export function FileReadCluster({ steps }: { steps: ToolCallStep[] }) {
       </div>
 
       {selected && selectedText && (
-        <pre className="rounded-lg border border-border bg-code-bg text-code-fg p-2.5 text-[11px] font-mono max-h-56 overflow-auto whitespace-pre-wrap">
+        <pre className="rounded-lg border border-border bg-code-bg text-code-fg p-2.5 text-[11px] font-mono max-h-56 overflow-auto whitespace-pre-wrap break-all">
           {selectedText}
         </pre>
       )}
@@ -99,18 +117,27 @@ export function FileReadCluster({ steps }: { steps: ToolCallStep[] }) {
   );
 }
 
-/** 终端命令执行卡片（Trae / Dimo 极简双主题自适应样式） */
+/**
+ * 终端命令执行卡片（Trae / Dimo 极简单行 + 按需展开）：
+ * - 头部仅展示第一行命令，多行脚本显示 `+N 行` 徽标，彻底避免多行 heredoc 撑爆标题；
+ * - 默认收起（仅用户点击展开），展开后展示完整多行命令与解码净化后的清晰终端输出。
+ */
 export function CommandToolCard({ step }: { step: ToolCallStep }) {
-  const [open, setOpen] = useState(Boolean(step.output));
+  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const inputObj =
     typeof step.input === "object" && step.input !== null
       ? (step.input as Record<string, unknown>)
       : {};
-  const cmdText = String(inputObj.command ?? inputObj.cmd ?? step.summary);
+  const cmdText = String(inputObj.command ?? inputObj.cmd ?? step.summary).trim();
+  const cmdLines = cmdText.split("\n");
+  const firstLine = cmdLines[0]?.trim() || cmdText;
+  const extraLineCount = Math.max(0, cmdLines.length - 1);
+
   const exitOk = step.exitCode === 0;
-  const details = step.output?.trim() || formatInputPreview(step.input);
+  const outputText = step.output?.trim() ?? "";
+  const hasDetails = Boolean(outputText || extraLineCount > 0);
 
   const copyCmd = async () => {
     await navigator.clipboard?.writeText(cmdText).catch(() => {});
@@ -121,10 +148,12 @@ export function CommandToolCard({ step }: { step: ToolCallStep }) {
   return (
     <Collapsible
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(next) => {
+        if (hasDetails) setOpen(next);
+      }}
       className="rounded-lg border border-border bg-background-subtle/50 overflow-hidden text-xs"
     >
-      <div className="flex items-center gap-2 px-2.5 py-1.5">
+      <div className="flex items-center gap-2 px-2.5 py-1.5 min-w-0">
         {step.status === "running" ? (
           <Loader2 className="h-3.5 w-3.5 text-[#2f74ff] animate-spin shrink-0" />
         ) : step.status === "failed" ? (
@@ -132,14 +161,26 @@ export function CommandToolCard({ step }: { step: ToolCallStep }) {
         ) : (
           <Terminal className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
         )}
-        <CollapsibleTrigger className="flex-1 min-w-0 text-left font-mono text-[11.5px] text-foreground truncate cursor-pointer">
-          <span className="text-muted-foreground mr-1.5">$</span>
-          {cmdText}
+        <CollapsibleTrigger
+          disabled={!hasDetails}
+          className={cn(
+            "flex flex-1 min-w-0 items-center gap-1.5 text-left font-mono text-[11.5px] text-foreground",
+            hasDetails ? "cursor-pointer" : "cursor-default"
+          )}
+          title={firstLine}
+        >
+          <span className="text-muted-foreground shrink-0">$</span>
+          <span className="truncate">{firstLine}</span>
+          {extraLineCount > 0 && (
+            <span className="shrink-0 rounded bg-accent px-1.5 py-0.2 text-[10px] font-sans text-muted-foreground">
+              +{extraLineCount} 行
+            </span>
+          )}
         </CollapsibleTrigger>
         {step.exitCode !== undefined && step.exitCode !== null && (
           <span
             className={cn(
-              "rounded px-1.5 py-0.5 font-mono text-[10px]",
+              "shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px]",
               exitOk
                 ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
                 : "bg-rose-500/12 text-rose-600 dark:text-rose-400"
@@ -149,29 +190,55 @@ export function CommandToolCard({ step }: { step: ToolCallStep }) {
           </span>
         )}
         {step.durationMs > 0 && (
-          <span className="text-[10.5px] text-muted-foreground font-mono tabular-nums">
+          <span className="shrink-0 text-[10.5px] text-muted-foreground font-mono tabular-nums">
             {formatDuration(step.durationMs)}
           </span>
         )}
         <button
           type="button"
-          onClick={copyCmd}
-          title="复制命令"
-          className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            void copyCmd();
+          }}
+          title="复制完整命令"
+          className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
         >
           {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
         </button>
-        {details && (
-          <CollapsibleTrigger className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer">
-            {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        {hasDetails && (
+          <CollapsibleTrigger
+            aria-label={open ? "收起命令详情" : "展开命令详情"}
+            className="shrink-0 rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent cursor-pointer"
+          >
+            {open ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
           </CollapsibleTrigger>
         )}
       </div>
-      {details && (
-        <CollapsibleContent>
-          <pre className="border-t border-border bg-code-bg text-code-fg p-2.5 text-[11px] leading-relaxed font-mono max-h-56 overflow-auto whitespace-pre-wrap">
-            {details}
-          </pre>
+
+      {hasDetails && (
+        <CollapsibleContent className="border-t border-border bg-code-bg text-code-fg">
+          {extraLineCount > 0 && (
+            <div className="border-b border-border/60 px-2.5 py-2">
+              <div className="mb-1 text-[10px] font-sans text-muted-foreground">完整命令</div>
+              <pre className="max-h-40 overflow-auto font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-all">
+                {cmdText}
+              </pre>
+            </div>
+          )}
+          {outputText && (
+            <div className="px-2.5 py-2">
+              {extraLineCount > 0 && (
+                <div className="mb-1 text-[10px] font-sans text-muted-foreground">终端输出</div>
+              )}
+              <pre className="max-h-56 overflow-auto font-mono text-[11px] leading-relaxed whitespace-pre-wrap break-words">
+                {outputText}
+              </pre>
+            </div>
+          )}
         </CollapsibleContent>
       )}
     </Collapsible>
@@ -235,7 +302,9 @@ export function GenericToolCard({ step }: { step: ToolCallStep }) {
               <div className="mb-1 text-[10px] font-sans uppercase tracking-wider text-muted-foreground">
                 输入参数
               </div>
-              <pre className="max-h-36 overflow-auto whitespace-pre-wrap">{inputPreview}</pre>
+              <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-all">
+                {inputPreview}
+              </pre>
             </div>
           )}
           {outputPreview && (
@@ -243,7 +312,9 @@ export function GenericToolCard({ step }: { step: ToolCallStep }) {
               <div className="mb-1 text-[10px] font-sans uppercase tracking-wider text-muted-foreground">
                 执行结果
               </div>
-              <pre className="max-h-52 overflow-auto whitespace-pre-wrap">{outputPreview}</pre>
+              <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words">
+                {outputPreview}
+              </pre>
             </div>
           )}
         </CollapsibleContent>
@@ -280,5 +351,83 @@ export function FileDiffCard({ step }: { step: FileDiffStep }) {
         <PierrePatchView patch={step.diff} path={step.path} diffStyle="unified" />
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+/** 执行计划 / 系统提示卡片（自动识别 ACP `plan` 清单与常规提示） */
+export function NoticeStepCard({ step }: { step: NoticeStep }) {
+  const trimmed = step.message.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith("执行计划：")) {
+    const items = trimmed
+      .replace(/^执行计划：\s*/, "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    return (
+      <div className="rounded-xl border border-border bg-background-subtle/60 px-3 py-2 text-xs">
+        <div className="mb-1.5 flex items-center gap-1.5 font-medium text-foreground/90">
+          <ListChecks className="h-3.5 w-3.5 text-muted-foreground" />
+          <span>执行计划</span>
+          <span className="ml-auto text-[10.5px] font-mono text-muted-foreground tabular-nums">
+            {items.filter((i) => i.startsWith("✓")).length}/{items.length}
+          </span>
+        </div>
+        <ul className="space-y-1">
+          {items.map((raw, idx) => {
+            const done = raw.startsWith("✓");
+            const active = raw.startsWith("●");
+            const label = raw.replace(/^[✓●○]\s*/, "");
+            return (
+              <li key={idx} className="flex items-start gap-2 text-[12px] leading-snug">
+                {done ? (
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                ) : active ? (
+                  <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#2f74ff]" />
+                ) : (
+                  <Circle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
+                )}
+                <span
+                  className={cn(
+                    done
+                      ? "text-muted-foreground line-through decoration-muted-foreground/40"
+                      : active
+                        ? "text-foreground font-medium"
+                        : "text-foreground/80"
+                  )}
+                >
+                  {label}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
+
+  const isWarn = step.level === "warn" || step.level === "warning";
+  const isErr = step.level === "error";
+
+  return (
+    <div
+      className={cn(
+        "flex items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs whitespace-pre-wrap",
+        isErr
+          ? "border-destructive/35 bg-destructive/10 text-destructive"
+          : isWarn
+            ? "border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+            : "border-border bg-background-subtle/50 text-muted-foreground"
+      )}
+    >
+      {isErr || isWarn ? (
+        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-75" />
+      )}
+      <span className="min-w-0 flex-1">{trimmed}</span>
+    </div>
   );
 }
