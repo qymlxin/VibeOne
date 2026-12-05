@@ -94,6 +94,8 @@ interface ComposerProps {
   onRemoveWebAnnotation?: (id: number) => void;
   onClearWebAnnotations?: () => void;
   heroMode?: boolean;
+  /** 自定义输入框占位引导语（如群组模式提示默认负责人与 @ 成员） */
+  placeholder?: string;
   onSend: (text: string, attachments: AttachmentMeta[]) => Promise<void>;
   onCancel: () => Promise<void>;
   onQueueAction: (
@@ -159,6 +161,7 @@ export function Composer({
   onRemoveWebAnnotation,
   onClearWebAnnotations,
   heroMode = false,
+  placeholder,
   onSend,
   onCancel,
   onQueueAction,
@@ -190,7 +193,14 @@ export function Composer({
 
   useEffect(() => {
     if (externalDraftText) {
-      setText((prev) => (prev ? `${prev}\n${externalDraftText}` : externalDraftText));
+      setText((prev) => {
+        if (!prev) return externalDraftText;
+        if (externalDraftText.startsWith("@")) {
+          const sep = prev.endsWith(" ") || prev.endsWith("\n") ? "" : " ";
+          return `${prev}${sep}${externalDraftText}`;
+        }
+        return `${prev}\n${externalDraftText}`;
+      });
       onConsumeExternalDraft?.();
       textareaRef.current?.focus();
     }
@@ -1157,9 +1167,10 @@ export function Composer({
               onKeyDown={handleKeyDown}
               onPaste={handlePaste}
               placeholder={
-                isBusy
+                placeholder ??
+                (isBusy
                   ? "正在执行中，输入内容回车将自动加入排队…"
-                  : "输入任何问题，@ 引用文件或成员，/ 呼出技能与命令"
+                  : "输入任何问题，@ 引用文件或成员，/ 呼出技能与命令")
               }
               className={`${heroMode ? "min-h-[54px]" : "min-h-[44px]"} max-h-40 border-0 bg-transparent px-4 pt-3 pb-1 text-[13.5px] leading-relaxed shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
             />

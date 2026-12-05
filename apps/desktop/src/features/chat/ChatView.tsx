@@ -21,6 +21,7 @@ import { TurnTrajectory } from "@/components/trajectory/TurnTrajectory";
 import { useTrajectoryDisplayMode } from "@/lib/appearance";
 import type { DaemonClient } from "@/lib/daemon";
 import { openExternalUrl } from "@/lib/native";
+import { parseRoutedUserMessage } from "@/lib/routed-message";
 import { Composer } from "./Composer";
 import { ConversationNav } from "./ConversationNav";
 import {
@@ -48,6 +49,7 @@ interface ChatViewProps {
   boundAgent?: SpaceAgent | null;
   parentTeam?: { id: string; name: string } | null;
   rightPanelOpen?: boolean;
+  onOpenProjectOverview?: () => void;
   onBackToTeam?: (groupId: string) => void;
   onPromoteToAgent?: () => void;
   onOpenPluginsSettings?: () => void;
@@ -119,6 +121,7 @@ export function ChatView({
   boundAgent,
   parentTeam,
   rightPanelOpen = false,
+  onOpenProjectOverview,
   onBackToTeam,
   onPromoteToAgent,
   onOpenPluginsSettings,
@@ -153,6 +156,7 @@ export function ChatView({
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [workspaceGit, setWorkspaceGit] = useState<WorkspaceGitSummary | null>(null);
   const [expandedTurnDiffs, setExpandedTurnDiffs] = useState<Record<string, boolean>>({});
+  const [expandedRoutedMeta, setExpandedRoutedMeta] = useState<Record<string, boolean>>({});
   const [revertingTurnId, setRevertingTurnId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -306,6 +310,16 @@ export function ChatView({
       {/* 清爽可读的 42px 会话标题条：保留简短职能标签与带文字「终端接管」 */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-background px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+          {onOpenProjectOverview && (
+            <button
+              type="button"
+              onClick={onOpenProjectOverview}
+              title="切换到当前项目总览"
+              className="inline-flex h-6 shrink-0 items-center rounded-md border border-border bg-surface px-2 text-[11px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
+            >
+              总览
+            </button>
+          )}
           {parentTeam && onBackToTeam && (
             <button
               type="button"
@@ -463,6 +477,7 @@ export function ChatView({
           <div className="relative flex min-h-0 flex-1 overflow-hidden">
             <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
               <div className="relative flex min-h-0 flex-1">
+                <div className="vibe-top-fade" aria-hidden="true" />
                 <ConversationNav
                   turns={session.turns}
                   activeTurnId={activeTurnId}
@@ -528,11 +543,39 @@ export function ChatView({
                             </div>
                           )}
 
-                          {turn.userMessage && (
-                            <div className="max-w-[85%] rounded-xl rounded-tr-sm bg-surface px-3.5 py-2 text-[13px] leading-relaxed text-foreground shadow-[var(--card-shadow)] whitespace-pre-wrap">
-                              {turn.userMessage}
-                            </div>
-                          )}
+                          {turn.userMessage && (() => {
+                            const parsed = parseRoutedUserMessage(turn.userMessage);
+                            const metaOpen = Boolean(expandedRoutedMeta[turn.id]);
+                            return (
+                              <>
+                                {parsed.badge && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedRoutedMeta((prev) => ({
+                                        ...prev,
+                                        [turn.id]: !prev[turn.id],
+                                      }))
+                                    }
+                                    className="inline-flex max-w-[85%] items-center gap-1.5 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+                                  >
+                                    <span className="truncate">↳ {parsed.badge}</span>
+                                    <span className="shrink-0 text-[10px] opacity-80">
+                                      {metaOpen ? "收起 ⌃" : "查看上下文 ⌄"}
+                                    </span>
+                                  </button>
+                                )}
+                                {parsed.metaDetail && metaOpen && (
+                                  <div className="max-w-[85%] rounded-xl border border-border bg-background-subtle px-3 py-2 text-[11.5px] leading-relaxed text-muted-foreground whitespace-pre-wrap">
+                                    {parsed.metaDetail}
+                                  </div>
+                                )}
+                                <div className="max-w-[85%] rounded-[18px] bg-[var(--user-bubble)] px-3.5 py-2 text-[13.5px] leading-relaxed text-[var(--user-bubble-fg)] whitespace-pre-wrap">
+                                  {parsed.body}
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
 
                         {/* 统一交错时间线（方案 A 默认收起为「用时 Xm Xs >」，设置可切换方案 B；支持命令分组、图片缩略图与 ACP 计划卡） */}

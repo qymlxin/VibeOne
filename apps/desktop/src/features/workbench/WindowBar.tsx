@@ -156,10 +156,17 @@ export function WindowBar({
         </button>
 
         {menuOpen && (
-          <div
-            role="menu"
-            className="absolute left-1/2 top-[calc(100%+7px)] z-50 w-[300px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-strong bg-popover shadow-[var(--popover-shadow)]"
-          >
+          <>
+            {/* 全屏透明遮罩：穿透 macOS 标题栏拖拽区，确保点击窗口任意外部位置立即关闭 */}
+            <div
+              className="fixed inset-0 z-40"
+              onMouseDown={() => setMenuOpen(false)}
+              aria-hidden="true"
+            />
+            <div
+              role="menu"
+              className="absolute left-1/2 top-[calc(100%+7px)] z-50 w-[300px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-strong bg-popover shadow-[var(--popover-shadow)]"
+            >
             {onOpenNewProject && (
               <div className="border-b border-border/70 p-1.5">
                 <button
@@ -245,7 +252,8 @@ export function WindowBar({
                 </button>
               </div>
             )}
-          </div>
+            </div>
+          </>
         )}
       </div>
 

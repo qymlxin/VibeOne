@@ -16,8 +16,12 @@
   --card-highlight: rgba(255, 255, 255, 0.85);
   --fg: #111318;
   --fg-muted: #666e7d;
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.15);
+  --border: rgba(15, 23, 42, 0.072);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --user-bubble: #eaf2ff;
+  --user-bubble-fg: #10203a;
+  --tree-wire: rgba(15, 23, 42, 0.14);
+  --top-fade: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.72) 50%, rgba(255, 255, 255, 0) 100%);
   --primary: #3564f5;
   --primary-fg: #ffffff;
   --accent: rgba(15, 23, 42, 0.05);
@@ -52,8 +56,12 @@
   --card-highlight: rgba(255, 255, 255, 0.035);
   --fg: #eef1f6;
   --fg-muted: #8b93a5;
-  --border: rgba(255, 255, 255, 0.085);
-  --border-strong: rgba(255, 255, 255, 0.15);
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.145);
+  --user-bubble: #1b2a44;
+  --user-bubble-fg: #e7f0ff;
+  --tree-wire: rgba(255, 255, 255, 0.16);
+  --top-fade: linear-gradient(180deg, rgba(17, 18, 21, 0.96) 0%, rgba(17, 18, 21, 0.72) 50%, rgba(17, 18, 21, 0) 100%);
   --primary: #5b82ff;
   --primary-fg: #ffffff;
   --accent: rgba(255, 255, 255, 0.055);
@@ -469,4 +477,65 @@
 .vibe-prose th {
   background-color: var(--surface-elevated);
   font-weight: 600;
+}
+
+/* Codex 风格顶部渐变柔光遮罩：滚动消息自然淡出，拒绝生硬硬切 */
+.vibe-top-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
+  z-index: 15;
+  background: var(--top-fade);
+  pointer-events: none;
+}
+
+/* 群组多 Agent 树形主干细线（无外层大卡片套娃，开放呼吸感） */
+.vibe-tree-spine {
+  position: relative;
+  margin-left: 11px;
+  padding-left: 18px;
+  border-left: 1.5px solid var(--tree-wire);
+}
+
+.vibe-tree-spine-live {
+  border-left-color: color-mix(in srgb, var(--primary) 42%, transparent);
+}
+
+.vibe-tree-node {
+  position: relative;
+}
+
+.vibe-tree-node::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 11px;
+  width: 12px;
+  height: 10px;
+  border-left: 1.5px solid var(--tree-wire);
+  border-bottom: 1.5px solid var(--tree-wire);
+  border-bottom-left-radius: 6px;
+  transform: translateY(-9px);
+}
+
+@keyframes vibe-stream-glide {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.vibe-stream-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  background-size: 200% 100%;
+  animation: vibe-stream-glide 1.8s linear infinite;
 }

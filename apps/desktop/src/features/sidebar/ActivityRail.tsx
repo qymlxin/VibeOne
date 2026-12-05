@@ -1,9 +1,8 @@
 import {
   Home,
-  LayoutGrid,
-  MessageSquare,
   Moon,
   Plug,
+  Plus,
   SlidersHorizontal,
   Sun,
 } from "lucide-react";
@@ -29,8 +28,8 @@ interface ActivityRailProps {
   effectiveTheme: "light" | "dark";
   onOpenGlobalHome: () => void;
   onSelectProject: (projectId: string) => void;
-  onOpenProjectOverview: () => void;
-  onOpenProjectIm: () => void;
+  onOpenProjectOverview?: () => void;
+  onOpenProjectIm?: () => void;
   onOpenNewProject: () => void;
   onToggleTheme: () => void;
   onOpenSettings: (page?: string) => void;
@@ -38,62 +37,33 @@ interface ActivityRailProps {
   onLeaveRail?: () => void;
 }
 
+function projectAbbr(name: string): string {
+  const cleaned = name.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, "");
+  return cleaned.slice(0, 2).toUpperCase() || "PR";
+}
+
 /**
- * 最左侧 48px 极简纯色导航轨（对标已批准的 v5 原型）：
- * - 去掉难懂的项目首字母方块（项目切换统一归口顶部居中切换器）；
- * - 顶部：首页 / 项目总览 / 对话与协作（悬停图标支持收起态 Codex 浮出圆角侧边栏）；
- * - 底部：明暗主题、插件中心、系统设置。
+ * 最左侧 48px 极简导航轨（对标已批准的 v9.2 原型）：
+ * - 顶部只留「首页」+ 细分割线 + 各项目空间双字母缩写徽标 + 新建项目「+」；
+ * - 彻底取消总览/协作双轨分裂，项目内总览与对话统一在侧栏与顶栏「总览」按钮无缝互切；
+ * - 底部保留主题、插件与设置极简纯色图标。
  */
 export function ActivityRail({
+  projects,
   activeProject,
   section,
   pendingCount,
   pluginCount,
   effectiveTheme,
   onOpenGlobalHome,
-  onOpenProjectOverview,
-  onOpenProjectIm,
+  onSelectProject,
+  onOpenNewProject,
   onToggleTheme,
   onOpenSettings,
   onHoverScope,
   onLeaveRail,
 }: ActivityRailProps) {
-  const railButton = (
-    active: boolean,
-    label: string,
-    onClick: () => void,
-    children: React.ReactNode,
-    badge?: number,
-    onHover?: () => void
-  ) => (
-    <button
-      type="button"
-      onClick={onClick}
-      onMouseEnter={onHover}
-      title={label}
-      aria-label={label}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "group relative flex h-8 w-8 items-center justify-center rounded-xl transition-all cursor-pointer",
-        active
-          ? "bg-accent text-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-foreground"
-      )}
-    >
-      {active && (
-        <span
-          className="absolute -left-[8px] top-1.5 bottom-1.5 w-[2.5px] rounded-r-full bg-foreground"
-          aria-hidden="true"
-        />
-      )}
-      {children}
-      {badge && badge > 0 ? (
-        <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold text-background ring-2 ring-[var(--rail-bg)]">
-          {badge > 9 ? "9+" : badge}
-        </span>
-      ) : null}
-    </button>
-  );
+  const inProject = section === "project_overview" || section === "project_im";
 
   return (
     <nav
@@ -101,44 +71,82 @@ export function ActivityRail({
       onMouseLeave={onLeaveRail}
       className="relative z-30 flex h-full w-[48px] shrink-0 flex-col items-center justify-between border-r border-border bg-[var(--rail-bg)] py-2.5 select-none"
     >
-      {/* 顶部：清晰纯粹的三项导航 */}
-      <div className="flex flex-col items-center gap-1.5">
-        {railButton(
-          section === "global_home",
-          "首页（全部项目）",
-          onOpenGlobalHome,
-          <Home className="h-[17px] w-[17px]" strokeWidth={1.75} />,
-          undefined,
-          () => onHoverScope?.({ kind: "global" })
-        )}
+      {/* 顶部：首页 + 各项目双字母缩写徽标 */}
+      <div className="flex flex-col items-center gap-1.5 overflow-y-auto px-1">
+        <button
+          type="button"
+          onClick={onOpenGlobalHome}
+          onMouseEnter={() => onHoverScope?.({ kind: "global" })}
+          title="首页（全局状态看板与全部项目）"
+          aria-label="首页"
+          aria-current={section === "global_home" ? "page" : undefined}
+          className={cn(
+            "relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] transition-all cursor-pointer",
+            section === "global_home"
+              ? "border border-border bg-surface text-foreground shadow-2xs"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground"
+          )}
+        >
+          {section === "global_home" && (
+            <span
+              className="absolute -left-[7px] top-2 bottom-2 w-[2.5px] rounded-r-full bg-foreground"
+              aria-hidden="true"
+            />
+          )}
+          <Home className="h-[16px] w-[16px]" strokeWidth={1.8} />
+          {pendingCount > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold text-background ring-2 ring-[var(--rail-bg)]">
+              {pendingCount > 9 ? "9+" : pendingCount}
+            </span>
+          )}
+        </button>
 
-        {activeProject && (
-          <>
-            <div className="my-1 h-px w-6 bg-border" />
+        <div className="my-0.5 h-px w-5 shrink-0 bg-border-strong" />
 
-            {railButton(
-              section === "project_overview",
-              "项目总览",
-              onOpenProjectOverview,
-              <LayoutGrid className="h-[17px] w-[17px]" strokeWidth={1.75} />,
-              undefined,
-              () => onHoverScope?.({ kind: "project", projectId: activeProject.id })
-            )}
+        {projects.map((proj) => {
+          const isCurrent = inProject && activeProject?.id === proj.id;
+          return (
+            <button
+              key={proj.id}
+              type="button"
+              onClick={() => onSelectProject(proj.id)}
+              onMouseEnter={() =>
+                onHoverScope?.({ kind: "project", projectId: proj.id })
+              }
+              title={`进入项目空间：${proj.name}`}
+              aria-label={`项目空间 ${proj.name}`}
+              aria-current={isCurrent ? "page" : undefined}
+              className={cn(
+                "relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] text-[11px] font-bold tracking-wide transition-all cursor-pointer",
+                isCurrent
+                  ? "border border-border bg-surface text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+              )}
+            >
+              {isCurrent && (
+                <span
+                  className="absolute -left-[7px] top-2 bottom-2 w-[2.5px] rounded-r-full bg-foreground"
+                  aria-hidden="true"
+                />
+              )}
+              <span>{projectAbbr(proj.name)}</span>
+            </button>
+          );
+        })}
 
-            {railButton(
-              section === "project_im",
-              "对话与协作",
-              onOpenProjectIm,
-              <MessageSquare className="h-[17px] w-[17px]" strokeWidth={1.75} />,
-              pendingCount,
-              () => onHoverScope?.({ kind: "project", projectId: activeProject.id })
-            )}
-          </>
-        )}
+        <button
+          type="button"
+          onClick={onOpenNewProject}
+          title="新建项目空间"
+          aria-label="新建项目空间"
+          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+        >
+          <Plus className="h-4 w-4" strokeWidth={1.85} />
+        </button>
       </div>
 
       {/* 底部：主题切换、插件中心、系统设置 */}
-      <div className="flex flex-col items-center gap-1.5">
+      <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
         <button
           type="button"
           onClick={onToggleTheme}
