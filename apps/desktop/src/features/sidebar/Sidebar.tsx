@@ -3,7 +3,6 @@ import {
   AlertCircle,
   Archive,
   ArrowLeft,
-  Bell,
   Bookmark,
   ChevronRight,
   Crown,
@@ -847,19 +846,43 @@ export function Sidebar({
           )}
         </label>
 
-        {/* 紧凑快捷工具条（待确认审批 + 产物 + 插件中心） */}
-        <div className="flex items-center gap-1 pt-0.5">
-          {waitingSessions.length > 0 && (
-            <button
-              type="button"
-              onClick={() => onSelectSession(waitingSessions[0].id)}
-              className="flex flex-1 items-center justify-center gap-1 rounded-md bg-amber-500/12 px-1.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 cursor-pointer transition-colors"
-              title="跳转至待确认审批的会话"
-            >
-              <Bell className="h-3 w-3 shrink-0" />
-              <span>待审批 {waitingSessions.length}</span>
-            </button>
+        {/* 原版独立「待处理」计数导航行 + 紧凑产物/插件入口 */}
+        <button
+          type="button"
+          onClick={() => {
+            if (waitingSessions.length > 0) {
+              onSelectSession(waitingSessions[0].id);
+            } else {
+              onOpenHome();
+            }
+          }}
+          className={cn(
+            "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] transition-colors cursor-pointer",
+            waitingSessions.length > 0
+              ? "text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 font-medium"
+              : "text-foreground/75 hover:bg-accent hover:text-foreground"
           )}
+          title={
+            waitingSessions.length > 0
+              ? "跳转至待处理审批的会话"
+              : "当前没有待处理审批，点击查看总览"
+          }
+        >
+          <Shield className="h-3.5 w-3.5 shrink-0 opacity-80" />
+          <span>待处理</span>
+          <span
+            className={cn(
+              "ml-auto rounded-full px-1.5 py-0.2 text-[10px] tabular-nums",
+              waitingSessions.length > 0
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+                : "bg-accent text-muted-foreground"
+            )}
+          >
+            {waitingSessions.length}
+          </span>
+        </button>
+
+        <div className="flex items-center gap-1 pt-0.5">
           <button
             type="button"
             onClick={() => onOpenArtifacts?.()}
@@ -947,9 +970,9 @@ export function Sidebar({
                         }}
                         title={`进入「${project.name}」专属 Agent 空间`}
                         aria-label={`进入项目空间 ${project.name}`}
-                        className="hidden group-hover/proj:inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-surface hover:text-primary cursor-pointer"
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-60 hover:opacity-100 hover:bg-surface hover:text-foreground transition-opacity cursor-pointer"
                       >
-                        <Layers className="h-3 w-3" />
+                        <ChevronRight className="h-3 w-3" />
                       </button>
                       <button
                         type="button"

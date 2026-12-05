@@ -129,6 +129,7 @@ export function ContextWorkbench({
   const [loading, setLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<WorkspacePreviewFile | null>(null);
   const [preferredViewMode, setPreferredViewMode] = useState<"preview" | "source">("preview");
+  const [focusedChangePath, setFocusedChangePath] = useState<string | null>(null);
 
   // 外部插件 UI 面板（包含 `~/.vibeone/plugins` 已安装插件）
   const [pluginPanels, setPluginPanels] = useState<LoadedPluginPanel[]>([]);
@@ -210,6 +211,8 @@ export function ContextWorkbench({
           .catch((err) => {
             onNotify(`无法预览文件：${err instanceof Error ? err.message : targetRel}`);
           });
+      } else if (requestedTab.kind === "changes" && requestedTab.filePath) {
+        setFocusedChangePath(requestedTab.filePath);
       }
     }
     onConsumeRequestedTab();
@@ -447,16 +450,17 @@ export function ContextWorkbench({
         />
       )}
 
-      {/* Git 变更与 Diff */}
+      {/* Git 变更与 Diff（1:1 复刻 @pierre/diffs Virtualizer ChangeStack + @pierre/trees 变更树） */}
       {(activeTab?.kind === "changes" || activeTab?.kind === "run-changes") && (
         <ChangesView
           git={git}
-          changes={
+          overrideChanges={
             activeTab.kind === "run-changes"
               ? activeTab.changesSnapshot ?? []
-              : git?.changes ?? []
+              : undefined
           }
-          isRunSnapshot={activeTab.kind === "run-changes"}
+          title={activeTab.kind === "run-changes" ? "本轮变更" : "工作区变更"}
+          focusPath={focusedChangePath}
         />
       )}
 
@@ -472,7 +476,17 @@ export function ContextWorkbench({
 
       {/* 原生网页预览（保持挂载并通过 visible 同步原生子 Webview 显隐） */}
       {hasBrowserTab && (
-        <BrowserView visible={panelVisible && activeTab?.kind === "browser"} />
+        <BrowserView
+          visible={panelVisible && activeTab?.kind === "browser"}
+          onChooseTool={(toolKind) => {
+            const labels: Record<string, string> = {
+              changes: "变更",
+              files: "文件",
+              terminal: "终端",
+            };
+            openOrAddTab(toolKind, labels[toolKind] ?? "工具");
+          }}
+        />
       )}
 
       {/* 已保存产物 */}

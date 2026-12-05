@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
   ExternalLink,
-  Globe,
+  Folder,
+  GitBranch,
   Loader2,
   RotateCw,
+  Terminal,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   browserAction,
   browserLayout,
@@ -36,7 +37,13 @@ function normalizeDisplayUrl(raw: string): string {
   return `https://${trimmed}`;
 }
 
-export function BrowserView({ visible }: { visible: boolean }) {
+export function BrowserView({
+  visible,
+  onChooseTool,
+}: {
+  visible: boolean;
+  onChooseTool?: (kind: "changes" | "files" | "terminal") => void;
+}) {
   const nativeMode = isDesktopRuntime();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const viewIdRef = useRef<string>(`webview-${crypto.randomUUID().slice(0, 8)}`);
@@ -164,77 +171,87 @@ export function BrowserView({ visible }: { visible: boolean }) {
 
   return (
     <div className={visible ? "flex flex-1 min-h-0 flex-col bg-background" : "hidden"}>
-      {/* 浏览器地址栏 */}
-      <div className="flex items-center gap-1 border-b border-border bg-surface px-2 py-1.5">
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 shrink-0"
+      {/* 1:1 复刻原版 `.browser-toolbar`（胶囊圆角地址栏 + 极简按钮） */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void navigateTo(inputUrl);
+        }}
+        className="flex items-center gap-1.5 border-b border-border bg-background px-3 py-2 shrink-0"
+      >
+        <button
+          type="button"
           disabled={!currentUrl}
           onClick={() => void handleAction("back")}
           aria-label="后退"
           title="后退"
+          className="inline-flex h-[30px] w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 shrink-0"
+        </button>
+        <button
+          type="button"
           disabled={!currentUrl}
           onClick={() => void handleAction("forward")}
           aria-label="前进"
           title="前进"
+          className="inline-flex h-[30px] w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
         >
           <ArrowRight className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 shrink-0"
+        </button>
+
+        <input
+          aria-label="预览网址"
+          value={inputUrl}
+          onChange={(e) => setInputUrl(e.target.value)}
+          placeholder="搜索或输入网址（如 localhost:5174）"
+          className="min-w-0 flex-1 h-[33px] rounded-[18px] border border-border bg-accent/60 px-3.5 text-[12px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-primary focus:bg-background transition-colors"
+        />
+
+        <button
+          type="submit"
+          className="inline-flex h-[30px] shrink-0 items-center justify-center rounded-lg px-2.5 text-[11.5px] text-foreground hover:bg-accent cursor-pointer"
+        >
+          打开
+        </button>
+
+        <button
+          type="button"
           disabled={!currentUrl}
           onClick={() => void handleAction("reload")}
           aria-label="刷新页面"
           title="刷新页面"
+          className="inline-flex h-[30px] w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
         >
           {loadState === "loading" ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
           ) : (
             <RotateCw className="h-3.5 w-3.5" />
           )}
-        </Button>
+        </button>
+      </form>
 
-        <div className="relative flex-1 min-w-0">
-          <Input
-            value={inputUrl}
-            onChange={(e) => setInputUrl(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void navigateTo(inputUrl);
-            }}
-            placeholder="输入本地服务或网页地址（如 localhost:5173）"
-            className="h-7 bg-background-subtle pl-2.5 pr-12 text-xs font-mono"
-          />
+      {currentUrl && (
+        <div className="flex h-7 shrink-0 items-center justify-between border-b border-border bg-[var(--sidebar)] px-3.5 text-[11px] text-muted-foreground">
+          <span>
+            {loadState === "loading"
+              ? "正在加载网页…"
+              : loadState === "error"
+                ? "网页加载失败"
+                : nativeMode
+                  ? "加载完成 · Electron 原生 WebContentsView 承载"
+                  : "已加载预览"}
+          </span>
           <button
             type="button"
-            onClick={() => void navigateTo(inputUrl)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[10px] font-medium text-primary hover:bg-accent cursor-pointer"
+            onClick={() => void openExternalUrl(currentUrl)}
+            className="inline-flex items-center gap-1 text-primary hover:underline cursor-pointer"
           >
-            前往
+            在浏览器打开
+            <ExternalLink className="h-3 w-3" />
           </button>
         </div>
-
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 shrink-0"
-          disabled={!currentUrl}
-          onClick={() => currentUrl && void openExternalUrl(currentUrl)}
-          aria-label="在系统浏览器中打开"
-          title="在系统浏览器中打开"
-        >
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Button>
-      </div>
+      )}
 
       {errorMsg && (
         <div
@@ -245,32 +262,74 @@ export function BrowserView({ visible }: { visible: boolean }) {
         </div>
       )}
 
-      {/* 视图容器 */}
+      {/* 视图容器：空地址态 1:1 复刻原版 `ContextStart` 工具启动卡片 */}
       <div className="relative flex-1 min-h-0 flex flex-col">
         {!currentUrl ? (
-          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-border bg-surface text-primary shadow-xs">
-              <Globe className="h-5 w-5" />
+          <section className="flex-1 overflow-auto px-6 py-7">
+            <div className="max-w-[460px] space-y-4">
+              <h2 className="text-[13px] font-semibold tracking-tight text-foreground">
+                工具
+              </h2>
+              <div className="grid gap-2.5">
+                {[
+                  {
+                    id: "changes" as const,
+                    title: "变更",
+                    desc: "使用 @pierre/diffs 审阅工作区真实 Git 差异与统计",
+                    icon: GitBranch,
+                  },
+                  {
+                    id: "files" as const,
+                    title: "文件",
+                    desc: "使用 @pierre/trees 浏览项目目录，应用内预览代码、SVG、HTML 与 Markdown",
+                    icon: Folder,
+                  },
+                  {
+                    id: "terminal" as const,
+                    title: "终端",
+                    desc: "使用 @xterm/xterm 打开与当前工作区绑定的原生交互 Shell",
+                    icon: Terminal,
+                  },
+                ].map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => onChooseTool?.(tool.id)}
+                      className="group flex min-h-[72px] w-full items-center gap-3.5 rounded-xl border border-border bg-[var(--sidebar)] px-4 py-3 text-left text-foreground transition-colors hover:bg-accent cursor-pointer"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground group-hover:text-foreground">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="grid min-w-0 flex-1 gap-0.5">
+                        <strong className="truncate text-[13.5px] font-medium text-foreground">
+                          {tool.title}
+                        </strong>
+                        <small className="truncate text-[11px] text-muted-foreground">
+                          {tool.desc}
+                        </small>
+                      </span>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                {QUICK_URLS.map((item) => (
+                  <button
+                    key={item.url}
+                    type="button"
+                    onClick={() => void navigateTo(item.url)}
+                    className="rounded-full border border-border px-2.5 py-1 text-[11px] font-mono text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                  >
+                    {item.url}
+                  </button>
+                ))}
+              </div>
             </div>
-            <h3 className="text-sm font-semibold">内嵌网页预览</h3>
-            <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
-              {nativeMode
-                ? "基于原生 Chromium WebContentsView 渲染，1:1 自适应容器宽高，无 iframe 跨域限制。"
-                : "输入本地开发服务器地址快速预览页面效果。"}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-              {QUICK_URLS.map((item) => (
-                <button
-                  key={item.url}
-                  type="button"
-                  onClick={() => void navigateTo(item.url)}
-                  className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-mono text-foreground hover:border-primary/50 hover:bg-accent/50 transition-colors cursor-pointer"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          </section>
         ) : nativeMode ? (
           <div
             ref={surfaceRef}

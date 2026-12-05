@@ -2,94 +2,27 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookmarkPlus,
   Check,
-  ChevronDown,
-  ChevronRight,
   Code2,
   Copy,
   ExternalLink,
   Eye,
   FileCode2,
-  FileJson,
-  FileText,
-  Folder,
   FolderOpen,
-  Globe,
-  Image as ImageIcon,
   PanelRight,
   RotateCw,
-  Search,
   X,
 } from "lucide-react";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { Button } from "@/components/ui/button";
 import { FileContextMenu, type FileContextMenuState } from "@/components/ui/file-context-menu";
-import { Input } from "@/components/ui/input";
+import { FileTypeIcon } from "@/components/ui/file-type-icon";
 import { PierreCodeView } from "@/components/ui/pierre-code";
+import { PierreFileTree, type PierreTreeEntry } from "@/components/ui/pierre-file-tree";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { openExternalUrl, revealInFolder } from "@/lib/native";
 import type { WorkspacePreviewFile, WorkspaceTreeEntry } from "@/lib/types";
 
-interface TreeNode {
-  name: string;
-  path: string;
-  isDir: boolean;
-  children: TreeNode[];
-}
-
 const IGNORED_NAMES = new Set([".DS_Store", "Thumbs.db", ".git"]);
-
-function buildTree(entries: WorkspaceTreeEntry[]): TreeNode[] {
-  const root: TreeNode = { name: "", path: "", isDir: true, children: [] };
-  const dirMap = new Map<string, TreeNode>([["", root]]);
-
-  const ensureDir = (dirPath: string): TreeNode => {
-    const existing = dirMap.get(dirPath);
-    if (existing) return existing;
-    const parts = dirPath.split("/");
-    const name = parts[parts.length - 1] ?? dirPath;
-    const parentPath = parts.slice(0, -1).join("/");
-    const parent = ensureDir(parentPath);
-    const node: TreeNode = { name, path: dirPath, isDir: true, children: [] };
-    parent.children.push(node);
-    dirMap.set(dirPath, node);
-    return node;
-  };
-
-  for (const entry of entries) {
-    const cleanPath = entry.path.replace(/^\/+|\/+$/g, "");
-    if (!cleanPath) continue;
-    const parts = cleanPath.split("/");
-    if (parts.some((p) => IGNORED_NAMES.has(p))) continue;
-
-    if (entry.isDir) {
-      ensureDir(cleanPath);
-    } else {
-      const name = parts[parts.length - 1] ?? cleanPath;
-      const parentPath = parts.slice(0, -1).join("/");
-      const parent = ensureDir(parentPath);
-      if (!parent.children.some((c) => c.path === cleanPath)) {
-        parent.children.push({
-          name,
-          path: cleanPath,
-          isDir: false,
-          children: [],
-        });
-      }
-    }
-  }
-
-  const sortNodes = (nodes: TreeNode[]) => {
-    nodes.sort((a, b) => {
-      if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-    });
-    for (const n of nodes) {
-      if (n.children.length > 0) sortNodes(n.children);
-    }
-  };
-  sortNodes(root.children);
-  return root.children;
-}
 
 function fileBadgeMeta(filename: string): {
   lang: string;
@@ -142,23 +75,6 @@ function fileBadgeMeta(filename: string): {
     default:
       return { lang: ext ? ext.toUpperCase() : "TEXT", colorClass: "text-muted-foreground", kind: "text" };
   }
-}
-
-function FileIcon({ name }: { name: string }) {
-  const meta = fileBadgeMeta(name);
-  if (meta.kind === "json") {
-    return <FileJson className={`h-3.5 w-3.5 shrink-0 ${meta.colorClass}`} />;
-  }
-  if (meta.kind === "html") {
-    return <Globe className={`h-3.5 w-3.5 shrink-0 ${meta.colorClass}`} />;
-  }
-  if (meta.kind === "image") {
-    return <ImageIcon className={`h-3.5 w-3.5 shrink-0 ${meta.colorClass}`} />;
-  }
-  if (meta.kind === "code") {
-    return <FileCode2 className={`h-3.5 w-3.5 shrink-0 ${meta.colorClass}`} />;
-  }
-  return <FileText className={`h-3.5 w-3.5 shrink-0 ${meta.colorClass}`} />;
 }
 
 /** 构造安全自适应 SVG 渲染画布文档（完整支持 SMIL / CSS / 内嵌 JS 动画） */
@@ -235,17 +151,13 @@ export function FileExplorerView({
   onSaveArtifact: (path: string, content: string) => Promise<void>;
 }) {
   const [treeOpen, setTreeOpen] = useState(true);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [filter, setFilter] = useState("");
-  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() => new Set());
   const [copied, setCopied] = useState(false);
   const [viewMode, setViewMode] = useState<"preview" | "source">(preferredViewMode);
   const [svgBg, setSvgBg] = useState<"checker" | "light" | "dark">("checker");
   const [reloadNonce, setReloadNonce] = useState(0);
   const [ctxMenu, setCtxMenu] = useState<FileContextMenuState | null>(null);
   const autoOpenedRef = useRef<string | null>(null);
-
-  const tree = useMemo(() => buildTree(files), [files]);
 
   const canRichPreview =
     selectedFile !== null &&
@@ -269,6 +181,19 @@ export function FileExplorerView({
     setReloadNonce((n) => n + 1);
   }, [selectedFile?.path, selectedFile?.previewType, preferredViewMode]);
 
+  const pierreTreeEntries = useMemo<PierreTreeEntry[]>(
+    () =>
+      files
+        .filter(
+          (f) => !f.path.split("/").some((p) => IGNORED_NAMES.has(p))
+        )
+        .map((f) => ({
+          path: f.path,
+          isDir: f.isDir,
+        })),
+    [files]
+  );
+
   // 首次进入工作区自动打开首个核心文件
   useEffect(() => {
     if (selectedFile || files.length === 0) return;
@@ -291,82 +216,6 @@ export function FileExplorerView({
     }
   }, [files, selectedFile, onOpenFile]);
 
-  const flatMatches = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return null;
-    return files
-      .filter((f) => !f.isDir && !f.path.split("/").some((p) => IGNORED_NAMES.has(p)))
-      .filter((f) => f.path.toLowerCase().includes(q))
-      .slice(0, 120);
-  }, [files, filter]);
-
-  const toggleDir = (path: string) => {
-    setExpandedDirs((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  };
-
-  const renderNodes = (nodes: TreeNode[], depth: number) =>
-    nodes.map((node) => {
-      const isExpanded = expandedDirs.has(node.path);
-      const isSelected = !node.isDir && selectedFile?.path === node.path;
-      return (
-        <div key={node.path}>
-          <button
-            type="button"
-            onClick={() => {
-              if (node.isDir) toggleDir(node.path);
-              else onOpenFile({ path: node.path, name: node.name, isDir: false, size: 0 }, "preview");
-            }}
-            onContextMenu={(e) => {
-              if (node.isDir) return;
-              e.preventDefault();
-              setCtxMenu({ x: e.clientX, y: e.clientY, filePath: node.path });
-            }}
-            style={{ paddingLeft: `${depth * 12 + 8}px` }}
-            className={`group flex w-full items-center gap-1.5 rounded-md pr-2 py-1 text-left text-[12px] transition-colors cursor-pointer ${
-              isSelected
-                ? "bg-[var(--selected)] text-foreground font-medium"
-                : "text-foreground/80 hover:bg-accent/60"
-            }`}
-          >
-            {node.isDir ? (
-              <>
-                {isExpanded ? (
-                  <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
-                )}
-                {isExpanded ? (
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                ) : (
-                  <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                )}
-              </>
-            ) : (
-              <>
-                <span className="w-3 shrink-0" />
-                <FileIcon name={node.name} />
-              </>
-            )}
-            <span className="truncate">{node.name}</span>
-          </button>
-          {node.isDir && isExpanded && node.children.length > 0 && (
-            <div className="relative">
-              <div
-                style={{ left: `${depth * 12 + 13}px` }}
-                className="pointer-events-none absolute top-0 bottom-0 w-px bg-border/60"
-              />
-              {renderNodes(node.children, depth + 1)}
-            </div>
-          )}
-        </div>
-      );
-    });
-
   const rawText = selectedFile?.content ?? "";
   const lineCount = selectedFile?.totalLines ?? (rawText ? rawText.split("\n").length : 0);
   const selectedFileName = selectedFile?.path.split("/").pop() ?? "";
@@ -374,13 +223,13 @@ export function FileExplorerView({
   const openExternalTarget = selectedFile?.absolutePath || selectedFile?.path || "";
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col bg-surface">
-      {/* 次级文件操作栏：文件名 + 预览/源码分段切换 + 外部打开 + 目录树开关 */}
-      <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b border-border px-2.5 text-xs">
+    <div className="flex flex-1 min-h-0 flex-col bg-background">
+      {/* 次级文件操作栏：原版 .file-tabbar + 预览/源码分段切换 + 外部打开 + 目录树开关 */}
+      <div className="flex h-[34px] shrink-0 items-center justify-between gap-2 border-b border-border px-3 text-xs">
         <div className="flex min-w-0 items-center gap-1.5">
           {selectedFile ? (
             <>
-              <FileIcon name={selectedFileName} />
+              <FileTypeIcon path={selectedFileName} size={13} />
               <span
                 className="truncate font-medium text-foreground"
                 title={selectedFile.absolutePath || selectedFile.path}
@@ -596,87 +445,39 @@ export function FileExplorerView({
           )}
         </div>
 
-        {/* 右侧项目目录树 */}
+        {/* 右侧 1:1 原版 `@pierre/trees` 专业彩色图标文件树 */}
         {treeOpen && (
-          <div className="flex w-[196px] shrink-0 flex-col border-l border-border bg-surface">
-            <div className="flex h-8 shrink-0 items-center justify-between gap-1 px-2.5 text-xs">
-              <span className="truncate font-medium text-foreground/90">
-                {workspaceName || "工作区文件"}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchOpen((v) => !v);
-                  if (searchOpen) setFilter("");
-                }}
-                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
-                title="搜索文件"
-                aria-label="搜索文件"
-              >
-                <Search className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
-            {searchOpen && (
-              <div className="px-2 pb-1.5">
-                <Input
-                  autoFocus
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  placeholder="过滤文件…"
-                  className="h-7 bg-background-subtle text-xs"
-                />
-              </div>
-            )}
-
-            <ScrollArea className="flex-1">
-              <div className="px-1.5 pb-2">
-                {loading && files.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-muted-foreground">
-                    正在索引目录…
-                  </div>
-                ) : flatMatches ? (
-                  flatMatches.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-muted-foreground">
-                      未找到匹配文件
-                    </div>
-                  ) : (
-                    <div className="space-y-0.5">
-                      {flatMatches.map((entry) => {
-                        const name = entry.path.split("/").pop() ?? entry.path;
-                        const active = selectedFile?.path === entry.path;
-                        return (
-                          <button
-                            key={entry.path}
-                            type="button"
-                            onClick={() => onOpenFile(entry, "preview")}
-                            onContextMenu={(e) => {
-                              e.preventDefault();
-                              setCtxMenu({ x: e.clientX, y: e.clientY, filePath: entry.path });
-                            }}
-                            className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
-                              active ? "bg-[var(--selected)] text-foreground font-medium" : "hover:bg-accent/60"
-                            }`}
-                          >
-                            <FileIcon name={name} />
-                            <span className="truncate">{name}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )
-                ) : tree.length === 0 ? (
-                  <div className="py-8 text-center text-xs text-muted-foreground">
-                    暂无文件
-                  </div>
-                ) : (
-                  <div className="space-y-0.5">{renderNodes(tree, 0)}</div>
-                )}
-              </div>
-            </ScrollArea>
-          </div>
+          <PierreFileTree
+            entries={pierreTreeEntries}
+            selectedPath={selectedFile?.path ?? null}
+            filter={filter}
+            onFilterChange={setFilter}
+            onSelectFile={(entry) =>
+              onOpenFile(
+                {
+                  path: entry.path,
+                  name: entry.path.split("/").pop() ?? entry.path,
+                  isDir: false,
+                  size: 0,
+                },
+                "preview"
+              )
+            }
+            heading={workspaceName || "项目文件"}
+            width={208}
+          />
         )}
       </div>
+
+      {/* 底部原版 `.panel-status` */}
+      <footer className="flex h-[26px] shrink-0 items-center justify-between border-t border-border bg-[var(--sidebar)] px-3 text-[10.5px] text-muted-foreground">
+        <span className="truncate font-mono">
+          {selectedFile ? selectedFile.path : workspaceName || "工作区文件"}
+        </span>
+        <span className="shrink-0">
+          {selectedFile ? "只读预览 · @pierre/diffs" : "工作区文件"}
+        </span>
+      </footer>
 
       <FileContextMenu
         menu={ctxMenu}

@@ -1,161 +1,113 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Check,
   ChevronDown,
   ChevronRight,
   Columns2,
-  Copy,
   GitBranch,
+  PanelRight,
   Rows2,
-  Search,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PierrePatchView } from "@/components/ui/pierre-code";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { FileTypeIcon } from "@/components/ui/file-type-icon";
+import { PierrePatchView, Virtualizer } from "@/components/ui/pierre-code";
+import { PierreFileTree, type PierreTreeEntry } from "@/components/ui/pierre-file-tree";
 import type { WorkspaceGitDiffEntry, WorkspaceGitSummary } from "@/lib/types";
 
-function statusMeta(status: string): { label: string; className: string } {
-  const s = status.trim().toUpperCase();
-  if (s.includes("A") || s === "??") {
-    return {
-      label: s === "??" ? "新增" : "A",
-      className:
-        "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
-    };
-  }
-  if (s.includes("D")) {
-    return {
-      label: "D",
-      className:
-        "bg-rose-500/12 text-rose-700 dark:text-rose-400 border-rose-500/25",
-    };
-  }
-  return {
-    label: "M",
-    className:
-      "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/25",
-  };
-}
-
-function DiffFileCard({
+function ChangeFileItem({
   entry,
-  defaultExpanded,
   diffStyle,
+  selected,
+  initialOpen,
+  onSelect,
 }: {
   entry: WorkspaceGitDiffEntry;
-  defaultExpanded: boolean;
   diffStyle: "unified" | "split";
+  selected: boolean;
+  initialOpen: boolean;
+  onSelect: () => void;
 }) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
-  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
+  const cardRef = useRef<HTMLElement>(null);
 
-  const badge = statusMeta(entry.status);
-  const slashIdx = entry.path.lastIndexOf("/");
-  const fileName = slashIdx >= 0 ? entry.path.slice(slashIdx + 1) : entry.path;
-  const dirName = slashIdx >= 0 ? entry.path.slice(0, slashIdx) : "";
-  const totalDelta = Math.max(1, entry.additions + entry.deletions);
-  const addPct = Math.round((entry.additions / totalDelta) * 100);
+  useEffect(() => {
+    if (selected) {
+      setOpen(true);
+      cardRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [selected]);
 
   return (
-    <article className="overflow-hidden rounded-xl border border-border bg-surface transition-colors">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 bg-surface hover:bg-background-subtle/60 transition-colors">
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
-        >
-          {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          )}
-          <span
-            className={`inline-flex h-4.5 min-w-5 items-center justify-center rounded border px-1 font-mono text-[10px] font-semibold shrink-0 ${badge.className}`}
-          >
-            {badge.label}
-          </span>
-          <div className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
-            <span className="font-mono text-xs font-medium text-foreground shrink-0">
-              {fileName}
-            </span>
-            {dirName && (
-              <span className="font-mono text-[10.5px] text-muted-foreground truncate">
-                {dirName}
-              </span>
-            )}
-          </div>
-        </button>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
-            <span className="text-emerald-600 dark:text-emerald-400">+{entry.additions}</span>
-            <span className="text-rose-600 dark:text-rose-400">-{entry.deletions}</span>
-            <div className="hidden sm:flex h-1.5 w-10 overflow-hidden rounded-full bg-rose-500/35">
-              <div
-                style={{ width: `${addPct}%` }}
-                className="h-full bg-emerald-500"
-              />
-            </div>
-          </div>
-          {entry.diff && (
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-6 w-6"
-              onClick={() => {
-                void navigator.clipboard.writeText(entry.diff);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
+    <article
+      ref={cardRef}
+      className="min-w-0 border-b border-border bg-background"
+    >
+      {entry.diff && entry.diff.trim() ? (
+        <PierrePatchView
+          patch={entry.diff}
+          path={entry.path}
+          diffStyle={diffStyle}
+          collapsed={!open}
+          disableFileHeader={false}
+          renderHeaderPrefix={() => (
+            <button
+              type="button"
+              aria-label={`${open ? "收起" : "展开"} ${entry.path}`}
+              aria-expanded={open}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen((v) => !v);
+                if (!open) onSelect();
               }}
-              title="复制 Diff"
-              aria-label="复制 Diff"
+              className="inline-flex h-5 w-5 items-center justify-center rounded text-inherit hover:bg-accent cursor-pointer"
             >
-              {copied ? (
-                <Check className="h-3 w-3 text-emerald-500" />
-              ) : (
-                <Copy className="h-3 w-3" />
-              )}
-            </Button>
+              {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            </button>
           )}
-        </div>
-      </div>
-
-      {expanded && (
-        <div className="border-t border-border bg-[#fafbfd] dark:bg-[#0b101b] overflow-x-auto max-h-96 overflow-y-auto">
-          {entry.diff ? (
-            <PierrePatchView
-              patch={entry.diff}
-              path={entry.path}
-              diffStyle={diffStyle}
-            />
-          ) : (
-            <div className="px-3 py-4 text-center text-[11px] text-muted-foreground">
-              暂无文本 Diff 内容（可能是二进制文件或新未追踪文件）
-            </div>
-          )}
+        />
+      ) : (
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+          <div className="flex min-w-0 items-center gap-2">
+            <FileTypeIcon path={entry.path} size={14} />
+            <span className="truncate font-mono text-[11.5px] text-foreground">
+              {entry.path}
+            </span>
+          </div>
+          <span className="shrink-0 text-[11px] text-muted-foreground">
+            {entry.status === "??" ? "未追踪新文件" : "无文本差异（可能为二进制文件）"}
+          </span>
         </div>
       )}
     </article>
   );
 }
 
+/**
+ * 1:1 复刻原版 `dev.vibeone.changes` Git Diff 审阅视图：
+ * - 顶部原版双层极简头（文件头 + 工作区分支/统计工具条 + Unified/Split 切换 + 右侧树开关）；
+ * - 左侧基于 `@pierre/diffs` `Virtualizer` 的可折叠 `ChangeStack`（bars 指示条 + line-info hunk 分隔）；
+ * - 右侧基于 `@pierre/trees` 的专业变更文件树（带彩色 `+N −M` 与 Git 状态着色，点击自动滚动定位并展开）；
+ * - 底部 `.panel-status` 统计状态栏。
+ */
 export function ChangesView({
   git,
-  changes,
-  isRunSnapshot = false,
+  overrideChanges,
+  title = "工作区变更",
+  focusPath,
 }: {
   git: WorkspaceGitSummary | null;
-  changes: WorkspaceGitDiffEntry[];
-  isRunSnapshot?: boolean;
+  overrideChanges?: WorkspaceGitDiffEntry[];
+  title?: string;
+  focusPath?: string | null;
 }) {
   const [filter, setFilter] = useState("");
   const [diffStyle, setDiffStyle] = useState<"unified" | "split">("unified");
-  const [expandVersion, setExpandVersion] = useState<{ key: number; expanded: boolean }>({
-    key: 0,
-    expanded: true,
-  });
+  const [showTree, setShowTree] = useState(true);
+  const [selectedPath, setSelectedPath] = useState<string | null>(focusPath ?? null);
+
+  useEffect(() => {
+    if (focusPath) setSelectedPath(focusPath);
+  }, [focusPath]);
+
+  const changes = overrideChanges ?? git?.changes ?? [];
 
   const filtered = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -163,125 +115,161 @@ export function ChangesView({
     return changes.filter((c) => c.path.toLowerCase().includes(q));
   }, [changes, filter]);
 
-  const totals = useMemo(
-    () =>
-      changes.reduce(
-        (acc, c) => ({
-          additions: acc.additions + c.additions,
-          deletions: acc.deletions + c.deletions,
-        }),
-        { additions: 0, deletions: 0 }
-      ),
-    [changes]
-  );
+  const treeEntries = useMemo<PierreTreeEntry[]>(() => {
+    const dirs = new Set<string>();
+    const list: PierreTreeEntry[] = [];
+    for (const c of changes) {
+      const parts = c.path.split("/").filter(Boolean);
+      for (let i = 1; i < parts.length; i++) {
+        const d = parts.slice(0, i).join("/");
+        if (!dirs.has(d)) {
+          dirs.add(d);
+          list.push({ path: d, isDir: true });
+        }
+      }
+      list.push({
+        path: c.path,
+        isDir: false,
+        status: c.status,
+        additions: c.additions,
+        deletions: c.deletions,
+      });
+    }
+    return list;
+  }, [changes]);
+
+  const totalAdd = changes.reduce((sum, c) => sum + c.additions, 0);
+  const totalDel = changes.reduce((sum, c) => sum + c.deletions, 0);
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col">
-      {/* 顶部摘要、Unified/Split 视图切换与筛选条 */}
-      <div className="border-b border-border bg-surface/60 px-3 py-2 space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <GitBranch className="h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="truncate font-mono font-medium">
-              {isRunSnapshot
-                ? "本轮执行变更快照"
-                : git?.isRepo
-                  ? git.branch
-                  : "非 Git 仓库"}
-            </span>
-            {!isRunSnapshot && git?.isRepo && (
-              <Badge variant={git.dirty ? "warning" : "success"} className="text-[10px]">
-                {git.dirty ? `${changes.length} 个文件待提交` : "工作区干净"}
-              </Badge>
-            )}
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      {/* 顶部 1:1 原版 `.file-tabbar` */}
+      <div className="flex h-[34px] shrink-0 items-center justify-between gap-2 border-b border-border px-3 text-[12px]">
+        <div className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+          {selectedPath ? (
+            <FileTypeIcon path={selectedPath} size={13} />
+          ) : (
+            <GitBranch className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          )}
+          <span className="truncate">
+            {selectedPath ? selectedPath.split("/").pop() : title}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="inline-flex items-center rounded-[6px] border border-border bg-[var(--sidebar)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setDiffStyle("unified")}
+              title="统一视图"
+              className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-[10.5px] transition-colors cursor-pointer ${
+                diffStyle === "unified"
+                  ? "bg-background text-foreground font-medium shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Rows2 className="h-3 w-3" />
+              统一
+            </button>
+            <button
+              type="button"
+              onClick={() => setDiffStyle("split")}
+              title="双栏对比"
+              className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 text-[10.5px] transition-colors cursor-pointer ${
+                diffStyle === "split"
+                  ? "bg-background text-foreground font-medium shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Columns2 className="h-3 w-3" />
+              双栏
+            </button>
           </div>
-          {changes.length > 0 && (
-            <div className="flex items-center gap-2 shrink-0 font-mono text-[11px] tabular-nums">
-              <span className="text-emerald-600 dark:text-emerald-400">+{totals.additions}</span>
-              <span className="text-rose-600 dark:text-rose-400">-{totals.deletions}</span>
+          <button
+            type="button"
+            onClick={() => setShowTree((v) => !v)}
+            title={showTree ? "收起变更文件树" : "显示变更文件树"}
+            aria-label="切换变更文件树"
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors cursor-pointer ${
+              showTree
+                ? "bg-accent text-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground"
+            }`}
+          >
+            <PanelRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* 原版 `.file-toolbar` */}
+      <div className="flex h-[29px] shrink-0 items-center justify-between gap-2 border-b border-border bg-[var(--sidebar)] px-3 text-[10.5px] text-muted-foreground">
+        <span className="truncate font-mono">
+          {selectedPath ?? (git?.branch ? `${git.branch} · ${changes.length} 个变更文件` : title)}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-2 font-mono">
+          <span style={{ color: "var(--diff-green)" }}>+{totalAdd}</span>
+          <span style={{ color: "var(--diff-red)" }}>−{totalDel}</span>
+        </span>
+      </div>
+
+      {/* 主体：左侧 @pierre/diffs Virtualizer ChangeStack + 右侧 @pierre/trees 变更树 */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="min-w-0 flex-1 overflow-auto bg-background">
+          {!overrideChanges && git && !git.isRepo ? (
+            <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">
+              当前工作区未初始化 Git 仓库。
             </div>
+          ) : filtered.length === 0 ? (
+            <div className="flex h-full items-center justify-center p-6 text-center text-xs text-muted-foreground">
+              {changes.length === 0 ? "当前工作区干净，暂无未提交变更。" : "没有匹配的变更文件。"}
+            </div>
+          ) : (
+            <Virtualizer className="min-h-0 h-full w-full">
+              {filtered.map((entry, idx) => (
+                <ChangeFileItem
+                  key={entry.path}
+                  entry={entry}
+                  diffStyle={diffStyle}
+                  selected={selectedPath === entry.path}
+                  initialOpen={idx === 0 || selectedPath === entry.path}
+                  onSelect={() => setSelectedPath(entry.path)}
+                />
+              ))}
+            </Virtualizer>
           )}
         </div>
 
-        {changes.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder="筛选变更文件…"
-                className="h-7 bg-surface pl-7 text-xs"
-              />
-            </div>
-            <div className="inline-flex items-center rounded-md border border-border bg-surface p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setDiffStyle("unified")}
-                title="统一 Diff 视图"
-                aria-label="统一 Diff 视图"
-                className={`rounded px-1.5 py-0.5 text-[10.5px] cursor-pointer transition-colors ${
-                  diffStyle === "unified"
-                    ? "bg-accent text-accent-foreground font-medium"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Rows2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setDiffStyle("split")}
-                title="左右分栏 Diff 视图"
-                aria-label="左右分栏 Diff 视图"
-                className={`rounded px-1.5 py-0.5 text-[10.5px] cursor-pointer transition-colors ${
-                  diffStyle === "split"
-                    ? "bg-accent text-accent-foreground font-medium"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Columns2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-[11px] shrink-0"
-              onClick={() =>
-                setExpandVersion((v) => ({ key: v.key + 1, expanded: !v.expanded }))
-              }
-            >
-              {expandVersion.expanded ? "全部折叠" : "全部展开"}
-            </Button>
-          </div>
+        {showTree && changes.length > 0 && (
+          <PierreFileTree
+            entries={treeEntries}
+            selectedPath={selectedPath}
+            filter={filter}
+            onFilterChange={setFilter}
+            onSelectFile={(entry) => setSelectedPath(entry.path)}
+            changesMode
+            heading={`已更改文件 · ${changes.length}`}
+            width={216}
+          />
         )}
       </div>
 
-      <ScrollArea className="flex-1">
-        <div className="p-3 space-y-2.5">
-          {filtered.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 px-4 text-center">
-              <GitBranch className="h-5 w-5 text-muted-foreground/60 mb-2" />
-              <p className="text-xs font-medium text-foreground">
-                {changes.length === 0 ? "当前工作区暂无未提交变更" : "没有匹配的变更文件"}
-              </p>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                {changes.length === 0
-                  ? "当 Agent 或你在工作区修改代码后，这里将实时呈现语法高亮 Diff。"
-                  : "尝试清除筛选关键词以查看全部变更。"}
-              </p>
-            </div>
-          ) : (
-            filtered.map((ch) => (
-              <DiffFileCard
-                key={`${ch.path}-${expandVersion.key}`}
-                entry={ch}
-                defaultExpanded={expandVersion.expanded && filtered.length <= 8}
-                diffStyle={diffStyle}
-              />
-            ))
+      {/* 底部原版 `.panel-status` */}
+      <footer className="flex h-[26px] shrink-0 items-center justify-between border-t border-border bg-[var(--sidebar)] px-3 text-[10.5px] text-muted-foreground">
+        <span>
+          {changes.length} 个文件变更
+          {changes.length > 0 && (
+            <span className="ml-2 font-mono">
+              <em className="not-italic" style={{ color: "var(--diff-green)" }}>
+                +{totalAdd}
+              </em>{" "}
+              <em className="not-italic" style={{ color: "var(--diff-red)" }}>
+                −{totalDel}
+              </em>
+            </span>
           )}
-        </div>
-      </ScrollArea>
+        </span>
+        <span>只读审阅 · @pierre/diffs</span>
+      </footer>
     </div>
   );
 }

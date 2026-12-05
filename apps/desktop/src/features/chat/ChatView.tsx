@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowLeft,
   BookmarkPlus,
   Bot,
@@ -15,7 +16,6 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionAvatar } from "@/components/ui/session-avatar";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { TurnSummaryBar } from "@/components/trajectory/TurnSummaryBar";
@@ -123,6 +123,9 @@ export function ChatView({
   const [copiedCli, setCopiedCli] = useState(false);
   const [savedTipId, setSavedTipId] = useState<string | null>(null);
   const [activeTurnId, setActiveTurnId] = useState<string | null>(null);
+  const [showJumpBottom, setShowJumpBottom] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const pinnedToBottomRef = useRef(true);
   const bottomRef = useRef<HTMLDivElement>(null);
   const turnRefs = useRef<Array<HTMLElement | null>>([]);
 
@@ -140,9 +143,13 @@ export function ChatView({
 
   useEffect(() => {
     setActiveTurnId(lastTurn?.id ?? null);
+    pinnedToBottomRef.current = true;
+    setShowJumpBottom(false);
   }, [session.id, lastTurn?.id]);
 
+  // 智能自动滚动：仅当用户停留在底部时跟随新事件；向上翻看历史时绝不强拉
   useEffect(() => {
+    if (!pinnedToBottomRef.current) return;
     const streaming = lastTurn?.status === "running";
     bottomRef.current?.scrollIntoView({
       behavior: streaming ? "auto" : "smooth",
@@ -156,6 +163,21 @@ export function ChatView({
     lastTurn?.status,
     lastTurn?.assistantMessage?.length,
   ]);
+
+  const handleChatScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = distance < 72;
+    pinnedToBottomRef.current = atBottom;
+    setShowJumpBottom(!atBottom);
+  };
+
+  const scrollToLatest = () => {
+    pinnedToBottomRef.current = true;
+    setShowJumpBottom(false);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  };
 
   const handleOpenChatFile = (
     rawPath: string,
@@ -378,7 +400,11 @@ export function ChatView({
               onJump={jumpToTurn}
             />
 
-            <ScrollArea className="flex-1">
+            <div
+              ref={scrollContainerRef}
+              onScroll={handleChatScroll}
+              className="flex-1 min-h-0 overflow-y-auto"
+            >
               <div
                 className={`mx-auto max-w-[740px] py-3 ${
                   session.turns.length >= 2 ? "pl-10 pr-4" : "px-4"
@@ -440,13 +466,16 @@ export function ChatView({
                           )}
                         </div>
 
-                        {/* 统一交错时间线 */}
+                        {/* 统一交错时间线（无框竖线 Trace + 智能探索折叠 + 文件 Diff 右栏联动） */}
                         <TurnTrajectory
                           turn={turn}
                           defaultExpanded={isLast}
                           onResolveApproval={onResolveApproval}
                           onResolveInput={onResolveInput}
                           onOpenFile={handleOpenChatFile}
+                          onOpenDiff={(filePath) =>
+                            onOpenPanelTab("changes", { filePath })
+                          }
                         />
 
                         {/* 错误提示卡片 */}
@@ -511,7 +540,20 @@ export function ChatView({
                   <div ref={bottomRef} />
                 </div>
               </div>
-            </ScrollArea>
+            </div>
+
+            {/* 防强拉回到底部悬浮圆按钮（用户上滑浏览历史时浮现） */}
+            {showJumpBottom && (
+              <button
+                type="button"
+                onClick={scrollToLatest}
+                aria-label="回到底部最新消息"
+                title="回到底部"
+                className="absolute bottom-3 left-1/2 z-10 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border border-border bg-surface text-foreground shadow-lg transition-all hover:bg-accent hover:-translate-y-0.5 cursor-pointer"
+              >
+                <ArrowDown className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           {/* 底部紧凑单层聚焦 Composer */}

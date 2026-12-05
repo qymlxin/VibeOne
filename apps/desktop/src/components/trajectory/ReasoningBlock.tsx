@@ -41,17 +41,23 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
       }}
       className="py-0.5 text-xs"
     >
-      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:bg-accent/60 hover:text-foreground cursor-pointer transition-colors">
+      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-[7px] px-1.5 py-0.5 text-left text-muted-foreground hover:bg-accent/60 hover:text-foreground cursor-pointer transition-colors">
         <span
           className={cn(
-            "h-1.5 w-1.5 rounded-full shrink-0",
+            "truncate text-[12px] font-medium",
             step.finished
-              ? "bg-muted-foreground/45"
-              : "bg-muted-foreground animate-pulse"
+              ? "text-muted-foreground group-hover:text-foreground/90"
+              : "vibe-shimmer"
           )}
-        />
-        <span className="truncate text-[12.5px] font-medium text-muted-foreground group-hover:text-foreground/90">
-          {step.finished ? step.title : `思考中 · ${step.title}`}
+        >
+          {step.finished ? (
+            <>
+              <strong className="font-medium text-foreground/85">已思考</strong>
+              {step.title && step.title !== "思考过程" ? ` · ${step.title}` : ""}
+            </>
+          ) : (
+            `正在思考 · ${step.title}`
+          )}
         </span>
         {step.durationMs > 0 && (
           <span className="ml-auto text-[10.5px] text-muted-foreground/75 font-mono tabular-nums shrink-0">
@@ -61,14 +67,14 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
         {step.finished && (
           <ChevronRight
             className={cn(
-              "h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150",
+              "h-3 w-3 shrink-0 text-muted-foreground/70 transition-transform duration-150",
               open && "rotate-90"
             )}
           />
         )}
       </CollapsibleTrigger>
 
-      <CollapsibleContent className="ml-2.5 mt-1 mb-1.5 border-l border-border/70 pl-3 text-[12.5px] leading-[1.65] text-muted-foreground/85 max-h-64 overflow-y-auto">
+      <CollapsibleContent className="ml-1 mt-1 mb-1 border-l-[1.5px] border-border/80 pl-3 text-[12px] leading-[1.68] text-muted-foreground/90 max-h-64 overflow-y-auto">
         <div className="space-y-1.5 [&_strong]:font-medium [&_strong]:text-foreground/75 [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-4 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px]">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>
             {cleanedContent || "正在分析问题…"}
