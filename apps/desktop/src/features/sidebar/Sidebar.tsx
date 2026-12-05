@@ -5,6 +5,7 @@ import {
   Bell,
   Bookmark,
   ChevronRight,
+  Crown,
   FolderOpen,
   FolderPlus,
   Home,
@@ -18,6 +19,8 @@ import {
   Plus,
   Search,
   Settings2,
+  Shield,
+  Sparkles,
   Sun,
   Terminal,
   Trash2,
@@ -46,6 +49,7 @@ import type {
   Project,
   RemoteStatus,
   SessionSummary,
+  SpaceAgent,
   SpaceGroup,
 } from "@/lib/types";
 
@@ -53,6 +57,7 @@ interface SidebarProps {
   projects: Project[];
   activeProject: Project | null;
   sessions: SessionSummary[];
+  spaceAgents: SpaceAgent[];
   groups: SpaceGroup[];
   activeView:
     | { kind: "home" }
@@ -74,6 +79,7 @@ interface SidebarProps {
   onOpenArtifacts?: () => void;
   onSelectSession: (id: string) => void;
   onSelectGroup: (id: string) => void;
+  onPromoteSession?: (session: SessionSummary) => void;
   onRenameSession: (id: string, title: string) => Promise<void>;
   onTogglePinSession: (id: string, pinned: boolean) => Promise<void>;
   onArchiveSession: (id: string) => Promise<void>;
@@ -93,6 +99,7 @@ export function Sidebar({
   projects,
   activeProject,
   sessions,
+  spaceAgents,
   groups,
   activeView,
   wsConnected,
@@ -109,6 +116,7 @@ export function Sidebar({
   onOpenArtifacts,
   onSelectSession,
   onSelectGroup,
+  onPromoteSession,
   onRenameSession,
   onTogglePinSession,
   onArchiveSession,
@@ -178,9 +186,24 @@ export function Sidebar({
     });
   };
 
+  const agentBySessionId = useMemo(() => {
+    const map = new Map<string, SpaceAgent>();
+    for (const a of spaceAgents) {
+      if (a.sessionId) map.set(a.sessionId, a);
+    }
+    return map;
+  }, [spaceAgents]);
+
   const renderSessionRow = (session: SessionSummary) => {
     const isActive =
       activeView.kind === "session" && activeView.sessionId === session.id;
+    const boundAgent = agentBySessionId.get(session.id) ?? null;
+    const isProtectedMaster = Boolean(boundAgent?.isMaster);
+    const kindPrefix = boundAgent
+      ? boundAgent.isMaster
+        ? "Master"
+        : "Agent"
+      : "单聊";
     const statusLabel =
       session.status === "running"
         ? "执行中"
@@ -188,7 +211,7 @@ export function Sidebar({
           ? "待确认"
           : session.status === "error"
             ? "异常"
-            : `${session.turnCount} 轮`;
+            : `${kindPrefix} · ${session.turnCount} 轮`;
 
     return (
       <div
@@ -210,10 +233,13 @@ export function Sidebar({
         )}
       >
         <SessionAvatar
-          label={session.title}
-          color={session.avatarColor}
-          shape={session.avatarShape}
+          label={boundAgent?.name || session.title}
+          color={boundAgent?.avatarColor || session.avatarColor}
+          shape={boundAgent?.avatarShape || session.avatarShape}
           size="sm"
+          variant={boundAgent ? "agent" : "direct"}
+          isMaster={isProtectedMaster}
+          animated={Boolean(boundAgent)}
         />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-[12px]">{session.title}</div>
@@ -243,7 +269,22 @@ export function Sidebar({
                 <MoreHorizontal className="h-3.5 w-3.5" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuContent align="end" className="w-44">
+              {!boundAgent && onPromoteSession && (
+                <>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPromoteSession(session);
+                    }}
+                    className="text-primary"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    转为 Agent（设置预设）
+                  </DropdownMenuItem>
+                  <div className="my-1 h-px bg-border" />
+                </>
+              )}
               <DropdownMenuItem
                 onClick={(e) => {
                   e.stopPropagation();
@@ -281,26 +322,38 @@ export function Sidebar({
                 <Terminal className="h-3.5 w-3.5" />
                 复制 CLI 接管命令
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onArchiveSession(session.id);
-                }}
-              >
-                <Archive className="h-3.5 w-3.5" />
-                归档会话
-              </DropdownMenuItem>
-              <div className="my-1 h-px bg-border" />
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void onDeleteSession(session.id);
-                }}
-                className="text-destructive"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                彻底删除
-              </DropdownMenuItem>
+              {isProtectedMaster ? (
+                <>
+                  <div className="my-1 h-px bg-border" />
+                  <div className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                    <Shield className="h-3.5 w-3.5 shrink-0" />
+                    <span>Master 会话不可删除</span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void onArchiveSession(session.id);
+                    }}
+                  >
+                    <Archive className="h-3.5 w-3.5" />
+                    归档会话
+                  </DropdownMenuItem>
+                  <div className="my-1 h-px bg-border" />
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void onDeleteSession(session.id);
+                    }}
+                    className="text-destructive"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    彻底删除
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -367,7 +420,7 @@ export function Sidebar({
           <span>首页</span>
           {groups.length > 0 && (
             <span className="ml-auto text-[10.5px] text-muted-foreground tabular-nums">
-              {groups.length} 群组
+              {groups.length} Team
             </span>
           )}
         </button>
@@ -526,11 +579,11 @@ export function Sidebar({
             </div>
           )}
 
-          {/* 协作群聊（如有） */}
+          {/* Agent Team 列表（如有） */}
           {groups.length > 0 && (
             <section className="space-y-0.5">
               <div className="px-1.5 text-[10.5px] font-semibold tracking-wide text-muted-foreground">
-                协作群组
+                Agent Team
               </div>
               {groups.map((g) => {
                 const active =
@@ -547,8 +600,9 @@ export function Sidebar({
                         : "text-foreground/80 hover:bg-accent"
                     )}
                   >
-                    <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <Users className="h-3.5 w-3.5 shrink-0 text-primary" />
                     <span className="truncate flex-1 text-left">{g.name}</span>
+                    <Crown className="h-3 w-3 shrink-0 text-amber-500/80" />
                   </button>
                 );
               })}

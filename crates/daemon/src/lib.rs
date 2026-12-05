@@ -32,10 +32,10 @@ use vibeone_protocol::{
     AgentProfile, ApplyPresetRequest, ClaimPairingRequest, CreateArtifactRequest,
     CreateSessionRequest, CreateSpaceGroupRequest, CreateWorkspaceRequest, DaemonConnection,
     DaemonEventKind, InstallGitPluginRequest, InstallPluginRequest, ProbeRequest,
-    QueueActionRequest, RemoteConfig, ResolveApprovalRequest, ResolveInputRequest,
-    RuntimeConfigPatch, SaveProjectRequest, SaveSpaceAgentRequest, SendGroupMessageRequest,
-    SendMessageRequest, SessionMetaPatch, TogglePluginRequest, UpdatePluginConfigRequest,
-    UploadAttachmentRequest,
+    PromoteSessionToAgentRequest, QueueActionRequest, RemoteConfig, ResolveApprovalRequest,
+    ResolveInputRequest, RuntimeConfigPatch, SaveProjectRequest, SaveSpaceAgentRequest,
+    SendGroupMessageRequest, SendMessageRequest, SessionMetaPatch, TogglePluginRequest,
+    UpdatePluginConfigRequest, UpdateTeamMembersRequest, UploadAttachmentRequest,
 };
 
 #[derive(Clone)]
@@ -148,6 +148,10 @@ fn build_router(state: AppState) -> Router {
         .route("/v2/spaces/groups", post(handle_create_space_group))
         .route("/v2/spaces/groups/{id}", delete(handle_delete_space_group))
         .route(
+            "/v2/spaces/groups/{id}/members",
+            put(handle_update_team_members),
+        )
+        .route(
             "/v2/spaces/groups/{id}/messages",
             post(handle_send_group_message),
         )
@@ -169,6 +173,10 @@ fn build_router(state: AppState) -> Router {
                 .delete(handle_delete_session),
         )
         .route("/v2/sessions/{id}/resume", post(handle_resume_session))
+        .route(
+            "/v2/sessions/{id}/promote-agent",
+            post(handle_promote_session_to_agent),
+        )
         .route("/v2/sessions/{id}/messages", post(handle_send_message))
         .route("/v2/sessions/{id}/queue", post(handle_manage_queue))
         .route(
@@ -407,6 +415,32 @@ async fn handle_delete_space_group(
 ) -> Response {
     match state.kernel.delete_space_group(&id).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_update_team_members(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<UpdateTeamMembersRequest>,
+) -> Response {
+    match state
+        .kernel
+        .update_team_members(&id, body.member_agent_ids)
+        .await
+    {
+        Ok(group) => Json(group).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_promote_session_to_agent(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<PromoteSessionToAgentRequest>,
+) -> Response {
+    match state.kernel.promote_session_to_agent(&id, body).await {
+        Ok(agent) => (StatusCode::CREATED, Json(agent)).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
 }

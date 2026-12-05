@@ -177,6 +177,52 @@
   box-shadow: var(--card-shadow);
 }
 
+/* 原版 Agent 动态拟人图标动画（温柔眨眼 + 悬停歪头打招呼，遵循减弱动态偏好） */
+.agent-avatar-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.agent-avatar-animated .agent-avatar-eyes {
+  animation: vibeone-avatar-blink 5.8s ease-in-out infinite;
+}
+
+.agent-avatar-root:hover .agent-avatar-body,
+.group:hover .agent-avatar-body {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vibeone-avatar-greet 420ms cubic-bezier(0.16, 1, 0.3, 1) 1;
+}
+
+@keyframes vibeone-avatar-blink {
+  0%, 44%, 48%, 100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes vibeone-avatar-greet {
+  0% {
+    transform: rotate(0deg);
+  }
+  40% {
+    transform: rotate(-9deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-avatar-animated .agent-avatar-eyes,
+  .agent-avatar-root:hover .agent-avatar-body,
+  .group:hover .agent-avatar-body {
+    animation: none;
+  }
+}
+
 /* 助手回复 Markdown 紧凑精炼排版 */
 .vibe-prose {
   font-size: 13.5px;
