@@ -5,31 +5,35 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
-async function waitForUrl(url, timeoutMs = 20000) {
+async function runStep(cmd: string, args: string[]): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const p = spawn(cmd, args, { cwd: REPO_ROOT, stdio: "inherit" });
+    p.on("exit", (code) =>
+      code === 0 ? resolve() : reject(new Error(`${cmd} ${args.join(" ")} 失败: ${code}`))
+    );
+  });
+}
+
+async function waitForUrl(url: string, timeoutMs = 20_000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     try {
       const r = await fetch(url);
       if (r.ok) return;
-    } catch {}
+    } catch {
+      // 等待 Vite 就绪
+    }
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error(`等待 ${url} 超时`);
 }
 
-async function main() {
-  // 1. 构建 Rust vibeone-daemon
-  await new Promise((resolve, reject) => {
-    const p = spawn("cargo", ["build", "-p", "vibeone-daemon"], {
-      cwd: REPO_ROOT,
-      stdio: "inherit",
-    });
-    p.on("exit", (code) =>
-      code === 0 ? resolve() : reject(new Error(`cargo build 失败: ${code}`))
-    );
-  });
+async function main(): Promise<void> {
+  // 1. 编译纯 Rust vibeone-daemon 与 TypeScript Electron 展示壳
+  await runStep("cargo", ["build", "-p", "vibeone-daemon"]);
+  await runStep("npm", ["run", "build:electron", "-w", "@vibeone/desktop"]);
 
-  // 2. 启动 Vite 开发服务器
+  // 2. 启动 Vite 前端热更新服务
   const vite = spawn("npm", ["run", "desktop:web"], {
     cwd: REPO_ROOT,
     stdio: "inherit",
@@ -38,11 +42,11 @@ async function main() {
   const devUrl = "http://127.0.0.1:5174";
   await waitForUrl(devUrl);
 
-  // 3. 启动精简 Electron 展示壳
+  // 3. 拉起编译后的 Electron TypeScript 展示壳
   const electronBin = path.join(REPO_ROOT, "node_modules", ".bin", "electron");
   const electron = spawn(
     electronBin,
-    [path.join(REPO_ROOT, "apps", "desktop", "electron", "main.mjs")],
+    [path.join(REPO_ROOT, "apps", "desktop", "dist-electron", "main.js")],
     {
       cwd: REPO_ROOT,
       stdio: "inherit",
@@ -50,7 +54,7 @@ async function main() {
     }
   );
 
-  const shutdown = () => {
+  const shutdown = (): void => {
     vite.kill("SIGTERM");
     electron.kill("SIGTERM");
   };
@@ -63,7 +67,7 @@ async function main() {
   });
 }
 
-main().catch((err) => {
+main().catch((err: unknown) => {
   console.error(err);
   process.exit(1);
 });

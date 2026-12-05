@@ -119,7 +119,9 @@ export function SplitHandle({
           if (e.key === "ArrowRight") onResize(Math.max(min, width - 24));
         }
       }}
-      className="relative w-1 shrink-0 cursor-col-resize select-none bg-border/60 hover:bg-primary/70 active:bg-primary transition-colors"
-    />
+      className="group relative flex w-2 shrink-0 cursor-col-resize select-none items-center justify-center bg-transparent"
+    >
+      <span className="h-10 w-0.5 rounded-full bg-transparent transition-colors group-hover:bg-foreground/25 group-active:bg-foreground/45" />
+    </div>
   );
 }

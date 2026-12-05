@@ -64,18 +64,19 @@ interface ChatViewProps {
 
 const QUICK_PROMPTS = [
   {
-    title: "分析当前工作区架构",
-    desc: "扫描目录树、Git 分支与核心清单文件",
+    title: "项目理解",
     prompt: "请扫描当前工作区目录结构，分析技术栈与核心文件组成。",
   },
   {
-    title: "命令审批门控演示",
-    desc: "触发高辨识度内联审批与终端输出轨迹",
-    prompt: "run: echo VibeOne_v2_Ready && uname -a",
+    title: "功能开发",
+    prompt: "请帮我评估当前模块并规划下一步核心功能实现方案。",
   },
   {
-    title: "结构化提问表单演示",
-    desc: "演示阻塞等待用户填写选择与确认参数",
+    title: "命令调试",
+    prompt: "run: echo VibeOne_Ready && uname -a",
+  },
+  {
+    title: "结构化表单",
     prompt: "ask: 确认运行参数",
   },
 ];
@@ -139,40 +140,46 @@ export function ChatView({
     turnRefs.current[bounded]?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const isEmptySession = session.turns.length === 0;
+
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col bg-background">
-      {/* 会话顶栏（支持 macOS 原生窗口拖拽） */}
-      <header className="app-drag-region flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
-        <div className="app-no-drag flex min-w-0 items-center gap-2.5">
-          <SessionAvatar
-            label={session.title}
-            color={session.avatarColor}
-            shape={session.avatarShape}
-            size="sm"
-          />
-          <h1 className="truncate text-sm font-semibold text-foreground">
-            {session.title}
-          </h1>
-          <Badge variant="secondary" className="hidden md:inline-flex font-mono">
-            <FolderOpen className="h-3 w-3" />
-            <span className="max-w-[160px] truncate">{session.workspacePath}</span>
-          </Badge>
-          <Badge variant="default" className="hidden lg:inline-flex font-mono">
-            {activeProfile?.name ?? session.loopPlugin}
-          </Badge>
+    <main className="trae-card relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      {/* 极简顶部栏（对齐 Trae CN Agent 右上角轻量控制区） */}
+      <header className="app-drag-region flex h-11 shrink-0 items-center justify-between gap-3 px-4">
+        <div className="app-no-drag flex min-w-0 items-center gap-2">
+          {!isEmptySession && (
+            <>
+              <SessionAvatar
+                label={session.title}
+                color={session.avatarColor}
+                shape={session.avatarShape}
+                size="sm"
+              />
+              <h1 className="truncate text-[13.5px] font-semibold text-foreground">
+                {session.title}
+              </h1>
+              <Badge variant="secondary" className="hidden md:inline-flex font-mono text-[11px]">
+                <FolderOpen className="h-3 w-3" />
+                <span className="max-w-[140px] truncate">
+                  {session.workspacePath.split("/").filter(Boolean).pop() || session.workspacePath}
+                </span>
+              </Badge>
+            </>
+          )}
         </div>
 
         <div className="app-no-drag flex items-center gap-1.5 shrink-0">
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
+            className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
             onClick={copyCliAttach}
             title="复制终端实时互通命令"
           >
             {copiedCli ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-500" />
-                已复制 CLI 命令
+                已复制 CLI
               </>
             ) : (
               <>
@@ -184,6 +191,7 @@ export function ChatView({
           <Button
             size="icon"
             variant={rightPanelOpen ? "secondary" : "ghost"}
+            className="h-7 w-7 text-muted-foreground hover:text-foreground"
             onClick={onToggleRightPanel}
             aria-label="切换右侧工作区面板"
             title="切换右侧工作区面板"
@@ -195,7 +203,7 @@ export function ChatView({
 
       {/* 会话中断恢复提示条 */}
       {(session.status === "cancelled" || session.status === "error") && (
-        <div className="flex items-center justify-between border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs">
+        <div className="flex items-center justify-between border-y border-amber-500/25 bg-amber-500/10 px-4 py-2 text-xs">
           <span className="text-foreground">
             当前会话处于{session.status === "cancelled" ? "已中断" : "异常"}状态，历史上下文已完整保留。
           </span>
@@ -206,44 +214,54 @@ export function ChatView({
         </div>
       )}
 
-      {/* 对话流与执行轨迹区 */}
-      <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-3xl px-5 py-6">
-          {session.turns.length === 0 ? (
-            <div className="py-10 space-y-6">
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted-foreground">
-                  <Sparkles className="h-3.5 w-3.5 text-primary" />
-                  支持 @文件引用、/技能命令、附件上传、排队与 CLI 双端互通
-                </div>
-                <h2 className="text-xl font-semibold tracking-tight">
-                  想让我在这个工作区帮你完成什么？
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  当前工作区：<code className="font-mono text-xs">{session.workspacePath}</code>
-                </p>
-              </div>
+      {/* 空会话：1:1 复刻 Trae CN Agent「Build With VibeOne」居中欢迎页 */}
+      {isEmptySession ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-6 pb-16">
+          <div className="w-full max-w-2xl space-y-6">
+            <h2 className="text-center text-[30px] font-semibold tracking-tight text-foreground">
+              Build With VibeOne
+            </h2>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                {QUICK_PROMPTS.map((item) => (
-                  <button
-                    key={item.title}
-                    type="button"
-                    onClick={() => void onSend(item.prompt, [])}
-                    className="flex flex-col items-start gap-1.5 rounded-xl border border-border bg-surface p-3.5 text-left transition-all hover:border-primary/50 hover:bg-surface-elevated cursor-pointer"
-                  >
-                    <span className="text-xs font-semibold text-foreground">
-                      {item.title}
-                    </span>
-                    <span className="text-[11px] leading-relaxed text-muted-foreground">
-                      {item.desc}
-                    </span>
-                  </button>
-                ))}
-              </div>
+            <Composer
+              client={client}
+              sessionId={session.id}
+              workspacePath={session.workspacePath}
+              status={session.status}
+              config={config}
+              activeProfile={activeProfile}
+              queuedMessages={session.queuedMessages ?? []}
+              queuePaused={session.queuePaused}
+              spaceAgents={spaceAgents}
+              externalDraftText={externalDraftText}
+              onConsumeExternalDraft={onConsumeExternalDraft}
+              heroMode
+              onSend={onSend}
+              onCancel={onCancel}
+              onQueueAction={onQueueAction}
+              onOpenPanelTab={(tab) => onOpenPanelTab(tab)}
+            />
+
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {QUICK_PROMPTS.map((item) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  onClick={() => void onSend(item.prompt, [])}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs font-medium text-foreground/85 hover:bg-accent/70 hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-muted-foreground" />
+                  {item.title}
+                </button>
+              ))}
             </div>
-          ) : (
-            <div className="space-y-8">
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* 对话流与执行轨迹区 */}
+          <ScrollArea className="flex-1">
+            <div className="mx-auto max-w-3xl px-5 py-4">
+              <div className="space-y-7">
               {session.turns.map((turn, idx) => {
                 const isLast = idx === session.turns.length - 1;
                 return (
@@ -365,50 +383,51 @@ export function ChatView({
               })}
               <div ref={bottomRef} />
             </div>
-          )}
-        </div>
-      </ScrollArea>
+          </div>
+        </ScrollArea>
 
-      {/* 右下角多轮快速导航悬浮条 */}
-      {session.turns.length > 1 && (
-        <div className="pointer-events-auto absolute bottom-32 right-5 z-20 flex flex-col gap-1 rounded-xl border border-border bg-surface/95 p-1 shadow-md backdrop-blur">
-          <button
-            type="button"
-            onClick={() => jumpToTurn(navIdx - 1)}
-            title="上一轮对话"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-elevated hover:text-foreground cursor-pointer"
-          >
-            <ArrowUp className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => jumpToTurn(session.turns.length - 1)}
-            title="跳到最新"
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-elevated hover:text-foreground cursor-pointer"
-          >
-            <ArrowDown className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {/* 右下角多轮快速导航悬浮条 */}
+        {session.turns.length > 1 && (
+          <div className="pointer-events-auto absolute bottom-32 right-5 z-20 flex flex-col gap-1 rounded-xl border border-border bg-surface/95 p-1 shadow-md backdrop-blur">
+            <button
+              type="button"
+              onClick={() => jumpToTurn(navIdx - 1)}
+              title="上一轮对话"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+            >
+              <ArrowUp className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpToTurn(session.turns.length - 1)}
+              title="跳到最新"
+              className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* 底部双层复合 Composer */}
+        <Composer
+          client={client}
+          sessionId={session.id}
+          workspacePath={session.workspacePath}
+          status={session.status}
+          config={config}
+          activeProfile={activeProfile}
+          queuedMessages={session.queuedMessages ?? []}
+          queuePaused={session.queuePaused}
+          spaceAgents={spaceAgents}
+          externalDraftText={externalDraftText}
+          onConsumeExternalDraft={onConsumeExternalDraft}
+          onSend={onSend}
+          onCancel={onCancel}
+          onQueueAction={onQueueAction}
+          onOpenPanelTab={(tab) => onOpenPanelTab(tab)}
+        />
+        </>
       )}
-
-      {/* 底部富交互 Composer */}
-      <Composer
-        client={client}
-        sessionId={session.id}
-        workspacePath={session.workspacePath}
-        status={session.status}
-        config={config}
-        activeProfile={activeProfile}
-        queuedMessages={session.queuedMessages ?? []}
-        queuePaused={session.queuePaused}
-        spaceAgents={spaceAgents}
-        externalDraftText={externalDraftText}
-        onConsumeExternalDraft={onConsumeExternalDraft}
-        onSend={onSend}
-        onCancel={onCancel}
-        onQueueAction={onQueueAction}
-        onOpenPanelTab={(tab) => onOpenPanelTab(tab)}
-      />
     </main>
   );
 }
