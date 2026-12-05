@@ -69,7 +69,7 @@ pub fn providers(data_dir: &Path) -> Vec<Provider> {
         command: node.clone().unwrap_or_default(),
         args: vec![
             data_dir
-                .join("demo-agent.mjs")
+                .join("demo-agent.ts")
                 .to_string_lossy()
                 .into_owned(),
         ],

@@ -1,19 +1,11 @@
 node_modules/
 packages/*/dist/
-dist-electron/
-apps/desktop/dist-electron/
 examples/plugins/*/dist/
 dist-electron/
+apps/desktop/dist/
 apps/desktop/dist-electron/
 target/
 *.tsbuildinfo
-apps/desktop/dist/
-dist-electron/
-apps/desktop/dist-electron/
-apps/desktop/dist-electron/
-prototype-dist/
-dist-electron/
-apps/desktop/dist-electron/
 .impeccable/review/
 
 # Platform-specific Impeccable engine; skill sources remain portable.

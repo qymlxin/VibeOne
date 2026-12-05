@@ -173,7 +173,7 @@ export async function loadWorkerPackage(directory: string): Promise<WorkerPackag
   const worker = asObject(asObject(manifest.entrypoints).worker);
   if (worker.runtime !== 'node' || worker.protocolVersion !== 1) throw new PluginError('runtime_incompatible', 'Expected node worker protocol 1');
   const entrypoint = await contained(requiredString(worker.path, 'worker.path'));
-  if (!/\.(mjs|js)$/.test(entrypoint)) throw new PluginError('invalid_manifest', 'Worker must be JavaScript ESM');
+  if (!/\.(mjs|js|ts)$/.test(entrypoint)) throw new PluginError('invalid_manifest', 'Worker must be JavaScript or TypeScript ESM');
   if (!(await stat(entrypoint)).isFile()) throw new PluginError('invalid_manifest', 'Worker entry must be a file');
   if (!Array.isArray(manifest.contributions)) throw new PluginError('invalid_manifest', 'contributions must be an array');
   const ids = new Set<string>();

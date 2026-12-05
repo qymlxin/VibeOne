@@ -45,4 +45,4 @@ jobs:
       - name: Build standalone Host
         run: cargo build -p vibeone-host --locked
       - name: Isolated Host transport, ACP, approvals and restart
-        run: node --test tests/ci-host.test.mjs
+        run: node --test tests/ci-host.test.ts

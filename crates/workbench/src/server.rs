@@ -72,8 +72,8 @@ pub async fn serve(data_dir: PathBuf) -> Result<(), Box<dyn std::error::Error + 
         .open(data_dir.join("host.lock"))?;
     lock.try_lock().map_err(|_| "此数据目录已有 Host 运行")?;
     std::fs::write(
-        data_dir.join("demo-agent.mjs"),
-        include_str!("../../agent-client/fixtures/demo-agent.mjs"),
+        data_dir.join("demo-agent.ts"),
+        include_str!("../../agent-client/fixtures/demo-agent.ts"),
     )?;
     let workbench = Workbench::open(&data_dir, providers(&data_dir)).await?;
     workbench.plugins.restore(&workbench).await;
