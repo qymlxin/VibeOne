@@ -130,6 +130,7 @@ impl BuiltinPlugin for ReactLoopPlugin {
             messages.push(json!({ "role": "user", "content": enriched_prompt }));
 
             let mut final_text = String::new();
+            let mut already_streamed = false;
 
             for step_idx in 1..=8 {
                 if ctx.is_cancelled() {
@@ -137,14 +138,15 @@ impl BuiltinPlugin for ReactLoopPlugin {
                 }
 
                 let reason_id = format!("reason-{step_idx}");
+                let reason_title = if step_idx == 1 {
+                    "分析请求并规划步骤".to_string()
+                } else {
+                    format!("综合工具反馈（第 {step_idx} 轮）")
+                };
                 let reason_start = Instant::now();
                 ctx.emit_step(TrajectoryStep::Reasoning {
                     id: reason_id.clone(),
-                    title: if step_idx == 1 {
-                        "分析请求并规划步骤".into()
-                    } else {
-                        format!("综合工具反馈（第 {step_idx} 轮）")
-                    },
+                    title: reason_title.clone(),
                     content: "正在分析上下文与可用工具...".into(),
                     duration_ms: 0,
                     finished: false,
@@ -155,6 +157,8 @@ impl BuiltinPlugin for ReactLoopPlugin {
                     .call_model(json!({
                         "messages": messages,
                         "tools": openai_tools,
+                        "reasonStepId": reason_id,
+                        "reasonTitle": reason_title,
                     }))
                     .await?;
 
@@ -167,11 +171,7 @@ impl BuiltinPlugin for ReactLoopPlugin {
 
                 ctx.emit_step(TrajectoryStep::Reasoning {
                     id: reason_id,
-                    title: if step_idx == 1 {
-                        "分析请求并规划步骤".into()
-                    } else {
-                        format!("综合工具反馈（第 {step_idx} 轮）")
-                    },
+                    title: reason_title,
                     content: thought,
                     duration_ms: reason_ms,
                     finished: true,
@@ -188,6 +188,7 @@ impl BuiltinPlugin for ReactLoopPlugin {
 
                 if tool_calls.is_empty() {
                     final_text = model_resp["content"].as_str().unwrap_or("").to_string();
+                    already_streamed = model_resp["streamed"].as_bool().unwrap_or(false);
                     break;
                 }
 
@@ -328,15 +329,19 @@ impl BuiltinPlugin for ReactLoopPlugin {
 
             if final_text.is_empty() {
                 final_text = "已完成工具调研与执行，请查看上方执行轨迹详情。".into();
+                already_streamed = false;
             }
 
-            let chars: Vec<char> = final_text.chars().collect();
-            for chunk in chars.chunks(24) {
-                if ctx.is_cancelled() {
-                    break;
+            if !already_streamed {
+                let chars: Vec<char> = final_text.chars().collect();
+                for chunk in chars.chunks(10) {
+                    if ctx.is_cancelled() {
+                        break;
+                    }
+                    let text_chunk: String = chunk.iter().collect();
+                    ctx.emit_assistant_delta(text_chunk).await;
+                    tokio::time::sleep(std::time::Duration::from_millis(14)).await;
                 }
-                let text_chunk: String = chunk.iter().collect();
-                ctx.emit_assistant_delta(text_chunk).await;
             }
 
             usage.duration_ms = turn_start.elapsed().as_millis() as u64;

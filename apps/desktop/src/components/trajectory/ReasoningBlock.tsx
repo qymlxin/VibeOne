@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brain, ChevronRight, Loader2 } from "lucide-react";
 import {
   Collapsible,
@@ -12,6 +12,17 @@ type ReasoningStep = Extract<TrajectoryStep, { kind: "reasoning" }>;
 
 export function ReasoningBlock({ step }: { step: ReasoningStep }) {
   const [open, setOpen] = useState(!step.finished);
+  const wasUnfinishedRef = useRef(!step.finished);
+
+  // 思考中实时展开；思考完成瞬间自动优雅收拢，保持轨迹简洁（用户仍可随时展开回看）
+  useEffect(() => {
+    if (wasUnfinishedRef.current && step.finished) {
+      setOpen(false);
+      wasUnfinishedRef.current = false;
+    } else if (!step.finished) {
+      wasUnfinishedRef.current = true;
+    }
+  }, [step.finished]);
 
   return (
     <Collapsible
@@ -28,9 +39,13 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
           <Loader2 className="h-3.5 w-3.5 text-primary animate-spin shrink-0" />
         )}
         <span className="font-medium text-foreground/90 truncate">{step.title}</span>
-        {step.finished && (
-          <span className="ml-auto text-[11px] text-muted-foreground font-mono">
+        {step.finished ? (
+          <span className="ml-auto text-[11px] text-muted-foreground font-mono tabular-nums">
             {formatDuration(step.durationMs)}
+          </span>
+        ) : (
+          <span className="ml-auto text-[10.5px] text-primary font-mono animate-pulse">
+            思考中…
           </span>
         )}
         {step.finished && (
@@ -42,8 +57,11 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
           />
         )}
       </CollapsibleTrigger>
-      <CollapsibleContent className="border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap">
+      <CollapsibleContent className="border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap max-h-60 overflow-y-auto">
         {step.content}
+        {!step.finished && (
+          <span className="ml-0.5 inline-block h-3.5 w-1.5 align-middle bg-primary/70 animate-pulse rounded-xs" />
+        )}
       </CollapsibleContent>
     </Collapsible>
   );

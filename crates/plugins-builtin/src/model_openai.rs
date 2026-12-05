@@ -95,10 +95,20 @@ impl BuiltinPlugin for OpenAiModelPlugin {
             }
 
             let endpoint = format!("{base_url}/chat/completions");
+            let reason_step_id = input["reasonStepId"]
+                .as_str()
+                .unwrap_or("reason-stream")
+                .to_string();
+            let reason_title = input["reasonTitle"]
+                .as_str()
+                .unwrap_or("分析请求并思考")
+                .to_string();
             let mut body = json!({
                 "model": model_name,
                 "messages": input["messages"],
                 "temperature": 0.2,
+                "stream": true,
+                "stream_options": { "include_usage": true },
             });
             if let Some(tools) = input["tools"].as_array()
                 && !tools.is_empty()
@@ -111,39 +121,176 @@ impl BuiltinPlugin for OpenAiModelPlugin {
                 req = req.bearer_auth(raw_api_key);
             }
 
-            let resp = req
+            let mut resp = req
                 .send()
                 .await
                 .map_err(|e| format!("请求模型接口失败 ({endpoint}): {e}"))?;
             let status = resp.status();
-            let payload: Value = resp
-                .json()
-                .await
-                .map_err(|e| format!("解析模型响应失败: {e}"))?;
             if !status.is_success() {
-                let err_msg = payload["error"]["message"]
-                    .as_str()
-                    .unwrap_or("模型服务返回异常状态");
+                let text = resp.text().await.unwrap_or_default();
+                let err_msg = serde_json::from_str::<Value>(&text)
+                    .ok()
+                    .and_then(|v| v["error"]["message"].as_str().map(str::to_owned))
+                    .unwrap_or_else(|| {
+                        if text.is_empty() {
+                            "模型服务返回异常状态".into()
+                        } else {
+                            text.chars().take(300).collect()
+                        }
+                    });
                 return Err(format!("模型服务错误 ({status}): {err_msg}"));
             }
 
-            let choice = payload["choices"]
-                .as_array()
-                .and_then(|arr| arr.first())
-                .ok_or_else(|| "模型未返回有效 choice".to_string())?;
-            let msg = &choice["message"];
-            let content = msg["content"].as_str().unwrap_or("").to_string();
-            let tool_calls = normalize_openai_tool_calls(&msg["tool_calls"]);
-            let usage = json!({
-                "inputTokens": payload["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
-                "outputTokens": payload["usage"]["completion_tokens"].as_u64().unwrap_or(0),
-            });
+            let is_sse = resp
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|ct| ct.contains("text/event-stream"));
+
+            if !is_sse {
+                // 兼容个别不支持 SSE 的代理接口
+                let payload: Value = resp
+                    .json()
+                    .await
+                    .map_err(|e| format!("解析模型响应失败: {e}"))?;
+                let choice = payload["choices"]
+                    .as_array()
+                    .and_then(|arr| arr.first())
+                    .ok_or_else(|| "模型未返回有效 choice".to_string())?;
+                let msg = &choice["message"];
+                let thought = msg["reasoning_content"]
+                    .as_str()
+                    .or_else(|| msg["reasoning"].as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let content = msg["content"].as_str().unwrap_or("").to_string();
+                let tool_calls = normalize_openai_tool_calls(&msg["tool_calls"]);
+                let usage = json!({
+                    "inputTokens": payload["usage"]["prompt_tokens"].as_u64().unwrap_or(0),
+                    "outputTokens": payload["usage"]["completion_tokens"].as_u64().unwrap_or(0),
+                });
+                return Ok(json!({
+                    "thought": thought,
+                    "content": content,
+                    "toolCalls": tool_calls,
+                    "usage": usage,
+                    "streamed": false,
+                }));
+            }
+
+            // 真正 SSE 逐块流式解析：边收边推思考流与正文 delta
+            let stream_start = std::time::Instant::now();
+            let mut buffer = String::new();
+            let mut thought = String::new();
+            let mut content = String::new();
+            let mut input_tokens = 0_u64;
+            let mut output_tokens = 0_u64;
+            let mut tool_acc: std::collections::BTreeMap<usize, (String, String, String)> =
+                std::collections::BTreeMap::new();
+
+            while let Some(chunk) = resp
+                .chunk()
+                .await
+                .map_err(|e| format!("读取模型流式响应失败: {e}"))?
+            {
+                if ctx.is_cancelled() {
+                    return Err("任务已取消".into());
+                }
+                buffer.push_str(&String::from_utf8_lossy(&chunk));
+                while let Some(nl_idx) = buffer.find('\n') {
+                    let line = buffer[..nl_idx].trim().to_string();
+                    buffer.drain(..=nl_idx);
+                    if line.is_empty() || line.starts_with(':') {
+                        continue;
+                    }
+                    let Some(data) = line.strip_prefix("data:") else {
+                        continue;
+                    };
+                    let data = data.trim();
+                    if data == "[DONE]" {
+                        break;
+                    }
+                    let Ok(frame) = serde_json::from_str::<Value>(data) else {
+                        continue;
+                    };
+                    if let Some(u) = frame.get("usage").filter(|v| v.is_object()) {
+                        input_tokens = u["prompt_tokens"].as_u64().unwrap_or(input_tokens);
+                        output_tokens = u["completion_tokens"].as_u64().unwrap_or(output_tokens);
+                    }
+                    let Some(delta) = frame["choices"]
+                        .as_array()
+                        .and_then(|arr| arr.first())
+                        .and_then(|c| c.get("delta"))
+                    else {
+                        continue;
+                    };
+
+                    if let Some(rc) = delta["reasoning_content"]
+                        .as_str()
+                        .or_else(|| delta["reasoning"].as_str())
+                        .filter(|s| !s.is_empty())
+                    {
+                        thought.push_str(rc);
+                        ctx.emit_step(vibeone_protocol::TrajectoryStep::Reasoning {
+                            id: reason_step_id.clone(),
+                            title: reason_title.clone(),
+                            content: thought.clone(),
+                            duration_ms: stream_start.elapsed().as_millis() as u64,
+                            finished: false,
+                        })
+                        .await;
+                    }
+
+                    if let Some(text) = delta["content"].as_str().filter(|s| !s.is_empty()) {
+                        content.push_str(text);
+                        ctx.emit_assistant_delta(text).await;
+                    }
+
+                    if let Some(tc_arr) = delta["tool_calls"].as_array() {
+                        for tc in tc_arr {
+                            let idx = tc["index"].as_u64().unwrap_or(0) as usize;
+                            let entry = tool_acc.entry(idx).or_insert_with(|| {
+                                (format!("call-{idx}"), String::new(), String::new())
+                            });
+                            if let Some(id) = tc["id"].as_str().filter(|s| !s.is_empty()) {
+                                entry.0 = id.to_string();
+                            }
+                            if let Some(name) =
+                                tc["function"]["name"].as_str().filter(|s| !s.is_empty())
+                            {
+                                entry.1.push_str(name);
+                            }
+                            if let Some(args_chunk) = tc["function"]["arguments"].as_str() {
+                                entry.2.push_str(args_chunk);
+                            }
+                        }
+                    }
+                }
+            }
+
+            let tool_calls: Vec<Value> = tool_acc
+                .into_values()
+                .filter(|(_, name, _)| !name.is_empty())
+                .map(|(id, name, args_str)| {
+                    let parsed_args = serde_json::from_str::<Value>(&args_str)
+                        .unwrap_or_else(|_| json!({ "raw": args_str }));
+                    json!({
+                        "id": id,
+                        "name": name,
+                        "arguments": parsed_args,
+                    })
+                })
+                .collect();
 
             Ok(json!({
-                "thought": "",
+                "thought": thought,
                 "content": content,
                 "toolCalls": tool_calls,
-                "usage": usage,
+                "usage": {
+                    "inputTokens": input_tokens,
+                    "outputTokens": output_tokens,
+                },
+                "streamed": !content.is_empty(),
             }))
         })
     }
