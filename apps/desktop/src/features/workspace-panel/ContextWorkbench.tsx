@@ -208,7 +208,11 @@ export function ContextWorkbench({
           kind: requestedTab.kind as ContextTabItem["kind"],
           title: titles[requestedTab.kind] ?? "新标签",
         };
-        setTabs((prev) => [...prev, newTab]);
+        setTabs((prev) =>
+          prev.length === 1 && prev[0].kind === "launcher"
+            ? [newTab]
+            : [...prev, newTab]
+        );
         setActiveTabId(newTab.id);
       }
       if (requestedTab.kind === "files" && requestedTab.filePath && workspacePath) {
