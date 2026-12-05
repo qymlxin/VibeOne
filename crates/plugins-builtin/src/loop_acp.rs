@@ -3,6 +3,7 @@
 //! 完整支持工具增量状态合并、真实耗时统计、多段思考/消息换行、流式工具输出与可靠完成检测。
 
 use crate::{BoxFuture, BuiltinPlugin, LoopRunResult, PluginContext};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -40,7 +41,9 @@ struct AcpToolState {
 struct ActiveTurnRouter {
     ctx: Arc<PluginContext>,
     reply_buf: Mutex<String>,
-    last_message_id: Mutex<Option<String>>,
+    /// 当前活跃的助手消息段 `(step_id, raw_msg_id, content)`，用于在时间线中按真实顺序交错渲染
+    active_msg: Mutex<Option<(String, String, String)>>,
+    msg_seq: AtomicU32,
     thought_buf: Mutex<String>,
     thought_seq: AtomicU32,
     thought_started: Mutex<Instant>,
@@ -143,23 +146,150 @@ impl BuiltinPlugin for AcpLoopPlugin {
     }
 }
 
-/// 兼容 ACP v2 所有文本/diff/嵌套内容载荷结构
+/// 判断解码后的终端字节是否为可安全展示的文本（避免误将普通英文单词当 Base64 解码）。
+fn is_plausible_terminal_text(raw: &str, decoded: &str) -> bool {
+    if decoded.is_empty() {
+        return false;
+    }
+    let has_invalid_ctrl = decoded.chars().any(|c| {
+        let code = c as u32;
+        code < 0x20 && !matches!(c, '\n' | '\r' | '\t' | '\x1b' | '\x07' | '\x08')
+    });
+    if has_invalid_ctrl {
+        return false;
+    }
+    // 若原始字符串含 Base64 填充或特殊字符，或解码后出现空白/换行/路径/标点/非 ASCII 字符，则确认为 Base64
+    let raw_has_b64_markers = raw.contains('=') || raw.contains('+') || raw.contains('/');
+    let decoded_has_rich_chars = decoded
+        .chars()
+        .any(|c| !c.is_ascii_alphanumeric());
+    raw_has_b64_markers || decoded_has_rich_chars
+}
+
+/// 解码 ACP v2 终端输出的 Base64 字节流，并清理 ANSI 控制序列与 CRLF 换行。
+fn decode_terminal_output(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    let decoded = if trimmed.len() >= 4
+        && trimmed.len() % 4 == 0
+        && !trimmed.chars().any(char::is_whitespace)
+    {
+        BASE64
+            .decode(trimmed)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .filter(|text| is_plausible_terminal_text(trimmed, text))
+            .unwrap_or_else(|| raw.to_string())
+    } else {
+        raw.to_string()
+    };
+    strip_ansi_escapes(&decoded).replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// 剥离终端输出中的 ANSI CSI/OSC 转义控制序列，保证阅读清晰无乱码。
+fn strip_ansi_escapes(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '\x1b' {
+            match chars.peek() {
+                Some('[') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if ('@'..='~').contains(&c) {
+                            break;
+                        }
+                    }
+                }
+                Some(']') => {
+                    chars.next();
+                    while let Some(c) = chars.next() {
+                        if c == '\x07' {
+                            break;
+                        }
+                        if c == '\x1b' && chars.peek() == Some(&'\\') {
+                            chars.next();
+                            break;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        } else {
+            out.push(ch);
+        }
+    }
+    out
+}
+
+/// 兼容 ACP v2 全部 ContentBlock 类型（text / resource_link / image / resource / diff / skill）
 fn extract_acp_text(value: &Value) -> String {
     if let Some(s) = value.as_str() {
         return s.to_string();
     }
+    match value["type"].as_str() {
+        Some("text") => {
+            if let Some(s) = value["text"].as_str() {
+                return s.to_string();
+            }
+        }
+        Some("resource_link") => {
+            let uri = value["uri"].as_str().unwrap_or("");
+            let name = value["name"]
+                .as_str()
+                .or_else(|| value["title"].as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| uri.rsplit('/').next().unwrap_or(uri));
+            if !uri.is_empty() {
+                return format!("[{name}]({uri})");
+            }
+            return name.to_string();
+        }
+        Some("image") => {
+            if let Some(data) = value["data"].as_str()
+                && !data.is_empty()
+            {
+                let mime = value["mimeType"].as_str().unwrap_or("image/png");
+                return format!("\n\n![预览图](data:{mime};base64,{data})\n\n");
+            }
+            if let Some(uri) = value["uri"].as_str()
+                && !uri.is_empty()
+            {
+                return format!("\n\n![预览图]({uri})\n\n");
+            }
+        }
+        Some("resource") => {
+            let res = &value["resource"];
+            if let Some(text) = res["text"].as_str() {
+                let uri = res["uri"].as_str().unwrap_or("");
+                if !uri.is_empty() {
+                    return format!("\n```\n// {uri}\n{text}\n```\n");
+                }
+                return text.to_string();
+            }
+        }
+        Some("diff") => {
+            let p = value["path"].as_str().unwrap_or("");
+            let new_text = value["newText"].as_str().unwrap_or("");
+            if !new_text.is_empty() {
+                return format!("[编辑 {p}]\n{new_text}");
+            }
+        }
+        Some("skill") => {
+            if let Some(name) = value["name"].as_str() {
+                return format!("`/{name}`");
+            }
+        }
+        _ => {}
+    }
+
     if let Some(s) = value["text"].as_str() {
         return s.to_string();
     }
     if let Some(s) = value["content"]["text"].as_str() {
         return s.to_string();
-    }
-    if value["type"].as_str() == Some("diff") {
-        let p = value["path"].as_str().unwrap_or("");
-        let new_text = value["newText"].as_str().unwrap_or("");
-        if !new_text.is_empty() {
-            return format!("[编辑 {p}]\n{new_text}");
-        }
     }
     if let Some(inner) = value.get("content")
         && !inner.is_null()
@@ -175,7 +305,7 @@ fn extract_acp_text(value: &Value) -> String {
             .map(extract_acp_text)
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
-            .join("\n");
+            .join("");
     }
     String::new()
 }
@@ -393,6 +523,26 @@ async fn finish_active_thought_segment(router: &ActiveTurnRouter) {
         .await;
 }
 
+/// 结束当前正在进行的助手消息段并持久化，确保交错时间线顺序与持久化完全一致。
+async fn finish_active_message_segment(router: &ActiveTurnRouter) {
+    let finished_seg = {
+        let mut guard = router.active_msg.lock().expect("active_msg poisoned");
+        guard.take()
+    };
+    if let Some((step_id, _raw_id, content)) = finished_seg
+        && !content.is_empty()
+    {
+        router
+            .ctx
+            .emit_step(TrajectoryStep::AssistantMessage {
+                id: step_id,
+                content,
+                finished: true,
+            })
+            .await;
+    }
+}
+
 async fn get_or_connect_session(
     session_id: &str,
     command: &str,
@@ -400,6 +550,7 @@ async fn get_or_connect_session(
     workspace: &Path,
     ctx: &Arc<PluginContext>,
 ) -> Result<Arc<PooledAcpSession>, String> {
+    let _ = ctx;
     let pool_key = format!(
         "{}|{}|{}|{}",
         session_id,
@@ -417,13 +568,6 @@ async fn get_or_connect_session(
             return Ok(Arc::clone(existing));
         }
     }
-
-    ctx.emit_step(TrajectoryStep::Notice {
-        id: "acp-connect".into(),
-        level: "info".into(),
-        message: format!("正在建立 {command} 长驻会话连接…"),
-    })
-    .await;
 
     let (resolved_cmd, resolved_args) = resolve_acp_command(command, args, workspace)?;
     let interactions = Arc::new(AgentInteractions::default());
@@ -450,6 +594,7 @@ async fn get_or_connect_session(
                         Some("agent_thought_chunk" | "agent_thought") => {
                             let text = extract_acp_text(&update["content"]);
                             if !text.is_empty() {
+                                finish_active_message_segment(&router).await;
                                 router.observed_active.store(true, Ordering::SeqCst);
                                 let (accumulated, seq, dur) = {
                                     let mut guard =
@@ -496,29 +641,80 @@ async fn get_or_connect_session(
                             if !text.is_empty() {
                                 finish_active_thought_segment(&router).await;
                                 router.observed_active.store(true, Ordering::SeqCst);
-                                let msg_id = update["messageId"].as_str().map(str::to_owned);
-                                let emit_chunk = {
-                                    let mut last_id =
-                                        router.last_message_id.lock().expect("msg_id poisoned");
+                                let incoming_id = update["messageId"]
+                                    .as_str()
+                                    .unwrap_or("")
+                                    .to_string();
+
+                                let (closed_prev, cur_step_id, cur_content, delta_for_reply) = {
+                                    let mut active =
+                                        router.active_msg.lock().expect("active_msg poisoned");
                                     let mut reply =
                                         router.reply_buf.lock().expect("reply poisoned");
-                                    let need_break = msg_id.is_some()
-                                        && last_id.is_some()
-                                        && *last_id != msg_id
-                                        && !reply.is_empty()
-                                        && !reply.ends_with('\n');
-                                    if msg_id.is_some() {
-                                        *last_id = msg_id;
+
+                                    let mut closed: Option<(String, String)> = None;
+                                    let switched = match active.as_ref() {
+                                        Some((_, prev_raw, _)) => {
+                                            !incoming_id.is_empty()
+                                                && !prev_raw.is_empty()
+                                                && *prev_raw != incoming_id
+                                        }
+                                        None => false,
+                                    };
+                                    if switched && let Some((pid, _, pcontent)) = active.take() {
+                                        closed = Some((pid, pcontent));
                                     }
-                                    let mut chunk = String::new();
-                                    if need_break {
-                                        chunk.push_str("\n\n");
+
+                                    let is_new_seg = active.is_none();
+                                    let (step_id, content) = match active.as_mut() {
+                                        Some((sid, raw_id, buf)) => {
+                                            if raw_id.is_empty() && !incoming_id.is_empty() {
+                                                *raw_id = incoming_id;
+                                            }
+                                            buf.push_str(&text);
+                                            (sid.clone(), buf.clone())
+                                        }
+                                        None => {
+                                            let seq =
+                                                router.msg_seq.fetch_add(1, Ordering::SeqCst);
+                                            let sid = format!("acp-msg-{seq}");
+                                            *active =
+                                                Some((sid.clone(), incoming_id, text.clone()));
+                                            (sid, text.clone())
+                                        }
+                                    };
+
+                                    let mut delta = String::new();
+                                    if is_new_seg && !reply.is_empty() && !reply.ends_with('\n') {
+                                        delta.push_str("\n\n");
                                     }
-                                    chunk.push_str(&text);
-                                    reply.push_str(&chunk);
-                                    chunk
+                                    delta.push_str(&text);
+                                    reply.push_str(&delta);
+                                    (closed, step_id, content, delta)
                                 };
-                                router.ctx.emit_assistant_delta(emit_chunk).await;
+
+                                if let Some((prev_id, prev_content)) = closed_prev
+                                    && !prev_content.is_empty()
+                                {
+                                    router
+                                        .ctx
+                                        .emit_step(TrajectoryStep::AssistantMessage {
+                                            id: prev_id,
+                                            content: prev_content,
+                                            finished: true,
+                                        })
+                                        .await;
+                                }
+
+                                router
+                                    .ctx
+                                    .emit_step(TrajectoryStep::AssistantMessage {
+                                        id: cur_step_id,
+                                        content: cur_content,
+                                        finished: false,
+                                    })
+                                    .await;
+                                router.ctx.emit_assistant_delta(delta_for_reply).await;
                             }
                         }
                         Some("agent_message") => {
@@ -526,38 +722,83 @@ async fn get_or_connect_session(
                             if !full_text.is_empty() {
                                 finish_active_thought_segment(&router).await;
                                 router.observed_active.store(true, Ordering::SeqCst);
-                                let msg_id = update["messageId"].as_str().map(str::to_owned);
-                                let delta_to_emit = {
-                                    let mut last_id =
-                                        router.last_message_id.lock().expect("msg_id poisoned");
-                                    let mut guard =
+                                let incoming_id = update["messageId"]
+                                    .as_str()
+                                    .unwrap_or("")
+                                    .to_string();
+
+                                let (closed_prev, step_id, final_seg_content, delta_to_emit) = {
+                                    let mut active =
+                                        router.active_msg.lock().expect("active_msg poisoned");
+                                    let mut reply =
                                         router.reply_buf.lock().expect("reply poisoned");
-                                    let same_msg = msg_id.is_some() && *last_id == msg_id;
-                                    if msg_id.is_some() {
-                                        *last_id = msg_id;
-                                    }
-                                    if same_msg {
-                                        if let Some(rest) = full_text.strip_prefix(guard.as_str()) {
-                                            let r = rest.to_string();
-                                            guard.push_str(&r);
-                                            r
+
+                                    let mut closed: Option<(String, String)> = None;
+                                    let same_seg = match active.as_ref() {
+                                        Some((_, prev_raw, prev_buf)) => {
+                                            (!incoming_id.is_empty() && *prev_raw == incoming_id)
+                                                || full_text.starts_with(prev_buf.as_str())
+                                        }
+                                        None => false,
+                                    };
+
+                                    if same_seg {
+                                        let (sid, _, prev_buf) =
+                                            active.take().expect("checked above");
+                                        let delta = if let Some(rest) =
+                                            full_text.strip_prefix(prev_buf.as_str())
+                                        {
+                                            reply.push_str(rest);
+                                            rest.to_string()
                                         } else {
                                             String::new()
-                                        }
-                                    } else if guard.ends_with(&full_text) {
-                                        String::new()
+                                        };
+                                        (closed, sid, full_text.clone(), delta)
                                     } else {
-                                        let prefix =
-                                            if !guard.is_empty() && !guard.ends_with('\n') {
+                                        if let Some((pid, _, pcontent)) = active.take() {
+                                            closed = Some((pid, pcontent));
+                                        }
+                                        let seq = router.msg_seq.fetch_add(1, Ordering::SeqCst);
+                                        let sid = format!("acp-msg-{seq}");
+                                        let delta = if reply.ends_with(&full_text) {
+                                            String::new()
+                                        } else {
+                                            let prefix = if !reply.is_empty()
+                                                && !reply.ends_with('\n')
+                                            {
                                                 "\n\n"
                                             } else {
                                                 ""
                                             };
-                                        let out = format!("{prefix}{full_text}");
-                                        guard.push_str(&out);
-                                        out
+                                            let out = format!("{prefix}{full_text}");
+                                            reply.push_str(&out);
+                                            out
+                                        };
+                                        (closed, sid, full_text.clone(), delta)
                                     }
                                 };
+
+                                if let Some((prev_id, prev_content)) = closed_prev
+                                    && !prev_content.is_empty()
+                                {
+                                    router
+                                        .ctx
+                                        .emit_step(TrajectoryStep::AssistantMessage {
+                                            id: prev_id,
+                                            content: prev_content,
+                                            finished: true,
+                                        })
+                                        .await;
+                                }
+
+                                router
+                                    .ctx
+                                    .emit_step(TrajectoryStep::AssistantMessage {
+                                        id: step_id,
+                                        content: final_seg_content,
+                                        finished: true,
+                                    })
+                                    .await;
                                 if !delta_to_emit.is_empty() {
                                     router.ctx.emit_assistant_delta(delta_to_emit).await;
                                 }
@@ -565,6 +806,7 @@ async fn get_or_connect_session(
                         }
                         Some("tool_call" | "tool_call_update") => {
                             finish_active_thought_segment(&router).await;
+                            finish_active_message_segment(&router).await;
                             router.observed_active.store(true, Ordering::SeqCst);
 
                             let call_id = update["toolCallId"]
@@ -701,15 +943,18 @@ async fn get_or_connect_session(
                             }
                         }
                         Some("terminal_update") => {
-                            // Codex ACP v2 原生终端命令事件：携带 command、cwd、exitStatus、output.data
+                            // Codex ACP v2 原生终端命令事件：携带 command、cwd、exitStatus、output.data（Base64 编码）
                             finish_active_thought_segment(&router).await;
+                            finish_active_message_segment(&router).await;
                             router.observed_active.store(true, Ordering::SeqCst);
                             let term_id = update["terminalId"]
                                 .as_str()
                                 .unwrap_or("acp-term")
                                 .to_string();
                             let cmd_text = update["command"].as_str().map(str::trim).filter(|s| !s.is_empty());
-                            let output_data = update["output"]["data"].as_str();
+                            let output_data = update["output"]["data"]
+                                .as_str()
+                                .map(decode_terminal_output);
                             let exit_code = update["exitStatus"]["exitCode"]
                                 .as_i64()
                                 .map(|v| v as i32);
@@ -739,7 +984,7 @@ async fn get_or_connect_session(
                                 if let Some(data) = output_data
                                     && !data.is_empty()
                                 {
-                                    entry.output = data.to_string();
+                                    entry.output = data;
                                 }
                                 if let Some(code) = exit_code {
                                     entry.exit_code = Some(code);
@@ -770,12 +1015,16 @@ async fn get_or_connect_session(
                                 .await;
                         }
                         Some("terminal_output_chunk") => {
+                            finish_active_message_segment(&router).await;
                             router.observed_active.store(true, Ordering::SeqCst);
                             let term_id = update["terminalId"]
                                 .as_str()
                                 .unwrap_or("acp-term")
                                 .to_string();
-                            let chunk = update["data"].as_str().unwrap_or("");
+                            let chunk = update["data"]
+                                .as_str()
+                                .map(decode_terminal_output)
+                                .unwrap_or_default();
                             if !chunk.is_empty() {
                                 let snapshot = {
                                     let mut map = router.tools.lock().expect("tools poisoned");
@@ -792,7 +1041,7 @@ async fn get_or_connect_session(
                                             status: StepStatus::Running,
                                         }
                                     });
-                                    entry.output.push_str(chunk);
+                                    entry.output.push_str(&chunk);
                                     entry.duration_ms =
                                         entry.started_at.elapsed().as_millis() as u64;
                                     entry.clone()
@@ -858,6 +1107,7 @@ async fn get_or_connect_session(
                             }
                         }
                         Some("plan" | "plan_update") => {
+                            finish_active_message_segment(&router).await;
                             let entries = update["entries"]
                                 .as_array()
                                 .or_else(|| update["plan"]["entries"].as_array());
@@ -1019,13 +1269,6 @@ async fn get_or_connect_session(
     .await
     .map_err(|e| format!("启动 ACP 进程（{command}）失败：{e}"))?;
 
-    ctx.emit_step(TrajectoryStep::Notice {
-        id: "acp-connect".into(),
-        level: "info".into(),
-        message: format!("已连接 {command} 长驻会话"),
-    })
-    .await;
-
     let pooled = Arc::new(PooledAcpSession {
         key: pool_key,
         session,
@@ -1082,7 +1325,8 @@ async fn run_acp_turn(
     let router = Arc::new(ActiveTurnRouter {
         ctx: Arc::clone(&ctx),
         reply_buf: Mutex::new(String::new()),
-        last_message_id: Mutex::new(None),
+        active_msg: Mutex::new(None),
+        msg_seq: AtomicU32::new(0),
         thought_buf: Mutex::new(String::new()),
         thought_seq: AtomicU32::new(0),
         thought_started: Mutex::new(Instant::now()),
@@ -1128,6 +1372,7 @@ async fn run_acp_turn(
     }
 
     finish_active_thought_segment(&router).await;
+    finish_active_message_segment(&router).await;
     *pooled.active_turn.lock().expect("active_turn poisoned") = None;
     let _ = &pooled.interactions;
 
@@ -1356,7 +1601,7 @@ mod tests {
     }
 
     #[test]
-    fn extract_acp_text_supports_object_and_array_content() {
+    fn extract_acp_text_supports_object_array_resource_link_and_image() {
         assert_eq!(
             extract_acp_text(&json!({"type": "text", "text": "hello"})),
             "hello"
@@ -1366,7 +1611,35 @@ mod tests {
                 {"type": "text", "text": "你好"},
                 {"type": "text", "text": "世界"}
             ])),
-            "你好\n世界"
+            "你好世界"
         );
+        assert_eq!(
+            extract_acp_text(&json!({
+                "type": "resource_link",
+                "name": "pelican-cyclist.svg",
+                "uri": "file:///tmp/pelican-cyclist.svg"
+            })),
+            "[pelican-cyclist.svg](file:///tmp/pelican-cyclist.svg)"
+        );
+        assert!(
+            extract_acp_text(&json!({
+                "type": "image",
+                "mimeType": "image/png",
+                "data": "iVBORw0KGgo="
+            }))
+            .contains("data:image/png;base64,iVBORw0KGgo=")
+        );
+    }
+
+    #[test]
+    fn decode_terminal_output_decodes_base64_and_strips_ansi() {
+        // "/Users/test\n" 的 Base64
+        assert_eq!(decode_terminal_output("L1VzZXJzL3Rlc3QK"), "/Users/test\n");
+        // 带 ANSI 颜色转义的 Base64 输出
+        let ansi_b64 = BASE64.encode("\x1b[32mOK\x1b[0m\r\n");
+        assert_eq!(decode_terminal_output(&ansi_b64), "OK\n");
+        // 普通明文不应被误解码
+        assert_eq!(decode_terminal_output("done"), "done");
+        assert_eq!(decode_terminal_output("plain line 1\r\nline 2"), "plain line 1\nline 2");
     }
 }

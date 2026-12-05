@@ -2206,12 +2206,13 @@ impl PluginHostBridge for VibeOneKernel {
                 },
             )
             .await;
-            // 流式思考过程中跳过每次 chunk 写盘，仅在步骤完成或非流式思考时持久化
-            let is_streaming_reasoning = matches!(
+            // 流式思考或流式正文增量跳过每次 chunk 写盘，在节点完成或本轮结束时统一落盘
+            let is_streaming_step = matches!(
                 step,
                 TrajectoryStep::Reasoning { finished: false, .. }
+                    | TrajectoryStep::AssistantMessage { finished: false, .. }
             );
-            if !is_streaming_reasoning
+            if !is_streaming_step
                 && let Some(detail) = saved
             {
                 let _ = self.store.save_session(&detail).await;

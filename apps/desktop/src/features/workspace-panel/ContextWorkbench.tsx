@@ -100,6 +100,7 @@ export function ContextWorkbench({
     key: string;
     runId?: string;
     changes?: WorkspaceGitDiffEntry[];
+    filePath?: string;
   } | null;
   onConsumeRequestedTab: () => void;
   width: number;
@@ -199,9 +200,18 @@ export function ContextWorkbench({
         setTabs((prev) => [...prev, newTab]);
         setActiveTabId(newTab.id);
       }
+      if (requestedTab.kind === "files" && requestedTab.filePath && workspacePath) {
+        const targetRel = requestedTab.filePath;
+        void client
+          .workspaceFileContent(workspacePath, targetRel)
+          .then((res) => setSelectedFile({ path: targetRel, content: res.content }))
+          .catch(() => {
+            onNotify(`无法读取工作区文件：${targetRel}`);
+          });
+      }
     }
     onConsumeRequestedTab();
-  }, [requestedTab, tabs, onConsumeRequestedTab]);
+  }, [requestedTab, tabs, workspacePath, client, onNotify, onConsumeRequestedTab]);
 
   const refreshWorkspace = useCallback(async () => {
     if (!workspacePath) return;

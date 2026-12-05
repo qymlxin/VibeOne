@@ -400,6 +400,13 @@ fn print_step(step: &TrajectoryStep) {
         } => {
             println!("  \x1b[36m[补充输入 {status}]\x1b[0m {title} ({id})");
         }
+        TrajectoryStep::AssistantMessage {
+            content, finished, ..
+        } => {
+            if *finished && !content.is_empty() {
+                println!("{content}");
+            }
+        }
         TrajectoryStep::Notice { level, message, .. } => {
             println!("  [{level}] {message}");
         }

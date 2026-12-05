@@ -90,6 +90,13 @@ pub enum TrajectoryStep {
         duration_ms: u64,
         finished: bool,
     },
+    /// 穿插在执行流中的助手自然语言消息（支持中间播报与最终回复按真实时间顺序交错渲染）。
+    #[serde(rename_all = "camelCase")]
+    AssistantMessage {
+        id: String,
+        content: String,
+        finished: bool,
+    },
     /// 工具调用节点（读文件、搜索、终端命令、编辑、MCP 或外部插件工具）。
     #[serde(rename_all = "camelCase")]
     ToolCall {
@@ -148,6 +155,7 @@ impl TrajectoryStep {
     pub fn id(&self) -> &str {
         match self {
             Self::Reasoning { id, .. }
+            | Self::AssistantMessage { id, .. }
             | Self::ToolCall { id, .. }
             | Self::FileDiff { id, .. }
             | Self::Approval { id, .. }

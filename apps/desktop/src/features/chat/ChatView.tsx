@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   AlertTriangle,
   ArrowDown,
@@ -18,9 +16,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionAvatar } from "@/components/ui/session-avatar";
+import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { TurnSummaryBar } from "@/components/trajectory/TurnSummaryBar";
 import { TurnTrajectory } from "@/components/trajectory/TurnTrajectory";
 import type { DaemonClient } from "@/lib/daemon";
+import { openExternalUrl } from "@/lib/native";
 import { Composer } from "./Composer";
 import type {
   AgentProfile,
@@ -58,7 +58,10 @@ interface ChatViewProps {
     cancelled: boolean,
     values?: Record<string, unknown>
   ) => Promise<void>;
-  onOpenPanelTab: (tabKind: string, extra?: { runId?: string; changes?: WorkspaceGitDiffEntry[] }) => void;
+  onOpenPanelTab: (
+    tabKind: string,
+    extra?: { runId?: string; changes?: WorkspaceGitDiffEntry[]; filePath?: string }
+  ) => void;
   onSaveArtifact: (title: string, content: string, turnId?: string) => Promise<void>;
 }
 
@@ -107,6 +110,14 @@ export function ChatView({
   const [navIdx, setNavIdx] = useState(0);
 
   const lastTurn = session.turns[session.turns.length - 1];
+  const lastStep = lastTurn?.steps[lastTurn.steps.length - 1];
+  const lastStepFingerprint = lastStep
+    ? lastStep.kind === "assistant_message" || lastStep.kind === "reasoning"
+      ? `${lastStep.id}:${lastStep.content.length}:${lastStep.finished}`
+      : lastStep.kind === "tool_call"
+        ? `${lastStep.id}:${lastStep.status}:${lastStep.output?.length ?? 0}`
+        : lastStep.id
+    : "";
   const activeProfile =
     profiles.find((p) => p.id === session.profileId) ?? null;
 
@@ -121,9 +132,26 @@ export function ChatView({
     session.id,
     session.turns.length,
     lastTurn?.steps.length,
+    lastStepFingerprint,
     lastTurn?.status,
     lastTurn?.assistantMessage?.length,
   ]);
+
+  /** 点击对话流中的本地文件链接：工作区内文件直达右侧文件浏览器，工作区外文件调用系统打开 */
+  const handleOpenChatFile = (rawPath: string) => {
+    const cleaned = rawPath.replace(/^file:\/\//, "");
+    const ws = session.workspacePath.replace(/\/+$/, "");
+    if (!cleaned.startsWith("/")) {
+      onOpenPanelTab("files", { filePath: cleaned });
+      return;
+    }
+    if (cleaned === ws || cleaned.startsWith(`${ws}/`)) {
+      const rel = cleaned.slice(ws.length).replace(/^\/+/, "");
+      onOpenPanelTab("files", { filePath: rel });
+      return;
+    }
+    void openExternalUrl(`file://${cleaned}`);
+  };
 
   const copyCliAttach = async () => {
     await navigator.clipboard
@@ -265,6 +293,19 @@ export function ChatView({
               <div className="space-y-7">
               {session.turns.map((turn, idx) => {
                 const isLast = idx === session.turns.length - 1;
+                const hasInterleavedMessages = turn.steps.some(
+                  (s) => s.kind === "assistant_message"
+                );
+                const fullReplyText =
+                  turn.assistantMessage?.trim() ||
+                  turn.steps
+                    .filter(
+                      (s): s is Extract<typeof s, { kind: "assistant_message" }> =>
+                        s.kind === "assistant_message"
+                    )
+                    .map((s) => s.content)
+                    .join("\n\n");
+
                 return (
                   <section
                     key={turn.id}
@@ -305,12 +346,13 @@ export function ChatView({
                       )}
                     </div>
 
-                    {/* 执行轨迹 */}
+                    {/* 统一交错时间线（按真实顺序交错渲染助手说明、实时灰色思考链、命令、读写与 Diff） */}
                     <TurnTrajectory
                       turn={turn}
                       defaultExpanded={isLast}
                       onResolveApproval={onResolveApproval}
                       onResolveInput={onResolveInput}
+                      onOpenFile={handleOpenChatFile}
                     />
 
                     {/* 错误提示卡片 */}
@@ -321,53 +363,44 @@ export function ChatView({
                       </div>
                     )}
 
-                    {/* 助手流式 / 完整 Markdown 回复（Trae / Dimo 极简无套娃正文排版） */}
-                    {(turn.assistantMessage ||
-                      (turn.status === "running" && turn.steps.length === 0)) && (
-                      <div className="group/reply relative py-1">
-                        {turn.assistantMessage && turn.status !== "running" && (
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await onSaveArtifact(
-                                `${session.title} · 第 ${idx + 1} 轮回复`,
-                                turn.assistantMessage ?? "",
-                                turn.id
-                              );
-                              setSavedTipId(turn.id);
-                              setTimeout(() => setSavedTipId(null), 1500);
-                            }}
-                            className="absolute right-0 top-0 inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[10.5px] text-muted-foreground opacity-0 group-hover/reply:opacity-100 focus:opacity-100 hover:text-foreground cursor-pointer transition-opacity"
-                            title="将本轮输出采集保存为产物快照"
-                          >
-                            <BookmarkPlus className="h-3 w-3" />
-                            {savedTipId === turn.id ? "已保存产物" : "存为产物"}
-                          </button>
-                        )}
+                    {/* 兜底渲染（ReAct 引擎或不含交错消息段的历史记录） */}
+                    {!hasInterleavedMessages && turn.assistantMessage && (
+                      <div className="py-0.5">
+                        <MarkdownContent
+                          content={turn.assistantMessage}
+                          streaming={turn.status === "running"}
+                          onOpenFile={handleOpenChatFile}
+                        />
+                      </div>
+                    )}
 
-                        {turn.assistantMessage ? (
-                          <div className="vibe-prose">
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                              {turn.assistantMessage}
-                            </ReactMarkdown>
-                            {turn.status === "running" && (
-                              <span
-                                aria-label="正在流式生成"
-                                className="ml-1 inline-block h-4 w-1.5 align-middle rounded-xs bg-[#2f74ff] animate-pulse"
-                              />
-                            )}
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
-                            <span className="h-2 w-2 rounded-full bg-[#2f74ff] animate-pulse" />
-                            <span>正在思考并准备执行…</span>
-                          </div>
-                        )}
+                    {/* 轮次结束汇总栏 + 存为产物入口 */}
+                    {turn.status !== "running" &&
+                      (fullReplyText || (turn.changedFiles?.length ?? 0) > 0 || turn.usage) && (
+                        <div className="group/reply relative">
+                          {fullReplyText && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await onSaveArtifact(
+                                  `${session.title} · 第 ${idx + 1} 轮回复`,
+                                  fullReplyText,
+                                  turn.id
+                                );
+                                setSavedTipId(turn.id);
+                                setTimeout(() => setSavedTipId(null), 1500);
+                              }}
+                              className="absolute right-20 top-2.5 inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[10.5px] text-muted-foreground opacity-0 group-hover/reply:opacity-100 focus:opacity-100 hover:text-foreground cursor-pointer transition-opacity"
+                              title="将本轮输出采集保存为产物快照"
+                            >
+                              <BookmarkPlus className="h-3 w-3" />
+                              {savedTipId === turn.id ? "已保存产物" : "存为产物"}
+                            </button>
+                          )}
 
-                        {turn.status !== "running" && turn.assistantMessage && (
                           <TurnSummaryBar
                             usage={turn.usage}
-                            assistantMessage={turn.assistantMessage}
+                            assistantMessage={fullReplyText || null}
                             changedFiles={turn.changedFiles}
                             onViewTurnChanges={() =>
                               onOpenPanelTab("run-changes", {
@@ -376,9 +409,8 @@ export function ChatView({
                               })
                             }
                           />
-                        )}
-                      </div>
-                    )}
+                        </div>
+                      )}
                   </section>
                 );
               })}
