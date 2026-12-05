@@ -269,7 +269,7 @@ export function ContextWorkbench({
   return (
     <aside
       style={{ width: expanded ? Math.max(width, 580) : width }}
-      className="flex h-full shrink-0 flex-col border-l border-border bg-background-subtle transition-[width] duration-150"
+      className="flex h-full shrink-0 flex-col border-l border-border bg-background-subtle"
     >
       {/* 顶部多标签条 */}
       <header className="flex h-12 shrink-0 items-center justify-between gap-1 border-b border-border bg-surface/60 px-2">

@@ -87,17 +87,25 @@ export function BrowserView({ visible }: { visible: boolean }) {
     };
   }, [tauriMode]);
 
-  // 监听尺寸和窗口变化，精准同步原生子 Webview 坐标
+  // 监听尺寸、窗口变化及侧栏拖拽事件，精准同步原生子 Webview 坐标
   useEffect(() => {
     if (!tauriMode || !surfaceRef.current) return;
-    const observer = new ResizeObserver(() => syncLayout(visible));
+    let dragging = false;
+    const update = () => syncLayout(visible && !dragging);
+    const observer = new ResizeObserver(update);
     observer.observe(surfaceRef.current);
-    const onResize = () => syncLayout(visible);
-    window.addEventListener("resize", onResize);
-    syncLayout(visible);
+    const onResizeGesture = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ active?: boolean }>).detail;
+      dragging = Boolean(detail?.active);
+      update();
+    };
+    window.addEventListener("resize", update);
+    window.addEventListener("vibeone:panel-resize", onResizeGesture);
+    update();
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("vibeone:panel-resize", onResizeGesture);
     };
   }, [tauriMode, visible, syncLayout]);
 

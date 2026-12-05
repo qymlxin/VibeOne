@@ -110,7 +110,12 @@ export function ChatView({
     profiles.find((p) => p.id === session.profileId) ?? null;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    // 流式输出期间使用 auto 即时吸底，避免高频 token 打断 smooth 动画导致页面卡顿
+    const streaming = lastTurn?.status === "running";
+    bottomRef.current?.scrollIntoView({
+      behavior: streaming ? "auto" : "smooth",
+      block: "end",
+    });
   }, [
     session.id,
     session.turns.length,
@@ -297,43 +302,62 @@ export function ChatView({
                       </div>
                     )}
 
-                    {/* 助手 Markdown 回复 */}
-                    {turn.assistantMessage && (
+                    {/* 助手流式 / 完整 Markdown 回复 */}
+                    {(turn.assistantMessage ||
+                      (turn.status === "running" && turn.steps.length === 0)) && (
                       <div className="group/reply relative rounded-2xl border border-border/70 bg-surface px-4 py-3.5 shadow-xs">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await onSaveArtifact(
-                              `${session.title} · 第 ${idx + 1} 轮回复`,
-                              turn.assistantMessage ?? "",
-                              turn.id
-                            );
-                            setSavedTipId(turn.id);
-                            setTimeout(() => setSavedTipId(null), 1500);
-                          }}
-                          className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md border border-border bg-background-subtle px-2 py-0.5 text-[10px] text-muted-foreground opacity-0 group-hover/reply:opacity-100 focus:opacity-100 hover:text-foreground cursor-pointer transition-opacity"
-                          title="将本轮输出采集保存为产物快照"
-                        >
-                          <BookmarkPlus className="h-3 w-3" />
-                          {savedTipId === turn.id ? "已保存产物" : "存为产物"}
-                        </button>
+                        {turn.assistantMessage && turn.status !== "running" && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await onSaveArtifact(
+                                `${session.title} · 第 ${idx + 1} 轮回复`,
+                                turn.assistantMessage ?? "",
+                                turn.id
+                              );
+                              setSavedTipId(turn.id);
+                              setTimeout(() => setSavedTipId(null), 1500);
+                            }}
+                            className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md border border-border bg-background-subtle px-2 py-0.5 text-[10px] text-muted-foreground opacity-0 group-hover/reply:opacity-100 focus:opacity-100 hover:text-foreground cursor-pointer transition-opacity"
+                            title="将本轮输出采集保存为产物快照"
+                          >
+                            <BookmarkPlus className="h-3 w-3" />
+                            {savedTipId === turn.id ? "已保存产物" : "存为产物"}
+                          </button>
+                        )}
 
-                        <div className="vibe-prose">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {turn.assistantMessage}
-                          </ReactMarkdown>
-                        </div>
-                        <TurnSummaryBar
-                          usage={turn.usage}
-                          assistantMessage={turn.assistantMessage}
-                          changedFiles={turn.changedFiles}
-                          onViewTurnChanges={() =>
-                            onOpenPanelTab("run-changes", {
-                              runId: turn.id,
-                              changes: turn.changedFiles,
-                            })
-                          }
-                        />
+                        {turn.assistantMessage ? (
+                          <div className="vibe-prose">
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {turn.assistantMessage}
+                            </ReactMarkdown>
+                            {turn.status === "running" && (
+                              <span
+                                aria-label="正在流式生成"
+                                className="ml-1 inline-block h-4 w-1.5 align-middle rounded-xs bg-primary animate-pulse"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-2 py-0.5 text-xs text-muted-foreground">
+                            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+                            <span>正在连接模型并实时流式思考…</span>
+                          </div>
+                        )}
+
+                        {turn.status !== "running" && turn.assistantMessage && (
+                          <TurnSummaryBar
+                            usage={turn.usage}
+                            assistantMessage={turn.assistantMessage}
+                            changedFiles={turn.changedFiles}
+                            onViewTurnChanges={() =>
+                              onOpenPanelTab("run-changes", {
+                                runId: turn.id,
+                                changes: turn.changedFiles,
+                              })
+                            }
+                          />
+                        )}
                       </div>
                     )}
                   </section>

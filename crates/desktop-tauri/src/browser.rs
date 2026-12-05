@@ -49,21 +49,20 @@ impl BrowserManager {
         }
 
         let label = format!("browser-{}", sanitize_label(&id));
-        let app_for_nav = app.clone();
-        let id_for_nav = id.clone();
+        let profile_dir = vibeone_daemon::default_data_dir().join("browser-profile");
+        let _ = std::fs::create_dir_all(&profile_dir);
+
+        // 使用标准桌面版 Safari User-Agent 与持久化 Cookie 目录，
+        // 避免百度等站点将裸 WKWebView 识别为异常爬虫而反复跳转弹出安全验证
+        let desktop_ua = if cfg!(target_os = "macos") {
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15"
+        } else {
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+        };
 
         let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed_url.clone()))
-            .on_navigation(move |nav_url| {
-                let _ = app_for_nav.emit(
-                    "browser://state",
-                    json!({
-                        "id": id_for_nav,
-                        "state": "loading",
-                        "url": nav_url.as_str(),
-                    }),
-                );
-                true
-            })
+            .user_agent(desktop_ua)
+            .data_directory(profile_dir)
             .on_page_load({
                 let app_for_load = app.clone();
                 let id_for_load = id.clone();

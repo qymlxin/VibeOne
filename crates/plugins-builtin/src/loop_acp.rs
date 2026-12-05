@@ -205,9 +205,9 @@ async fn run_acp_turn(
                                 };
                                 ctx.emit_step(TrajectoryStep::Reasoning {
                                     id: "acp-thought".into(),
-                                    title: "ACP Agent 思考过程".into(),
+                                    title: "思考过程".into(),
                                     content: accumulated,
-                                    duration_ms: 0,
+                                    duration_ms: started.elapsed().as_millis() as u64,
                                     finished: false,
                                 })
                                 .await;
@@ -226,8 +226,33 @@ async fn run_acp_turn(
                                 .to_string();
                             let title = update["title"]
                                 .as_str()
-                                .unwrap_or("ACP 工具调用")
+                                .unwrap_or("工具调用")
                                 .to_string();
+                            let kind_str = update["kind"].as_str().unwrap_or("");
+                            let category = match kind_str {
+                                "read" => ToolCategory::Read,
+                                "search" => ToolCategory::Search,
+                                "execute" => ToolCategory::Command,
+                                "edit" | "delete" | "move" => ToolCategory::Edit,
+                                _ => {
+                                    let lower = title.to_lowercase();
+                                    if lower.contains("read") || lower.contains("查看") {
+                                        ToolCategory::Read
+                                    } else if lower.contains("bash")
+                                        || lower.contains("shell")
+                                        || lower.contains("command")
+                                        || lower.contains("exec")
+                                    {
+                                        ToolCategory::Command
+                                    } else if lower.contains("edit") || lower.contains("write") {
+                                        ToolCategory::Edit
+                                    } else if lower.contains("search") || lower.contains("grep") {
+                                        ToolCategory::Search
+                                    } else {
+                                        ToolCategory::Generic
+                                    }
+                                }
+                            };
                             let status = match update["status"].as_str() {
                                 Some("completed") => StepStatus::Completed,
                                 Some("failed") => StepStatus::Failed,
@@ -236,24 +261,62 @@ async fn run_acp_turn(
                             if update["sessionUpdate"] == "tool_call" {
                                 *tools.lock().expect("tools poisoned") += 1;
                             }
+                            // 优先提取 rawOutput，若为空则提取 ACP content 数组中的文本/终端输出
+                            let output = update["rawOutput"]
+                                .as_str()
+                                .map(str::to_owned)
+                                .or_else(|| {
+                                    (!update["rawOutput"].is_null())
+                                        .then(|| update["rawOutput"].to_string())
+                                })
+                                .or_else(|| {
+                                    update["content"].as_array().map(|arr| {
+                                        arr.iter()
+                                            .filter_map(|item| {
+                                                item["content"]["text"]
+                                                    .as_str()
+                                                    .or_else(|| item["text"].as_str())
+                                            })
+                                            .collect::<Vec<_>>()
+                                            .join("\n")
+                                    }).filter(|s| !s.is_empty())
+                                });
                             ctx.emit_step(TrajectoryStep::ToolCall {
                                 id: call_id,
                                 tool_name: title.clone(),
-                                category: ToolCategory::Generic,
+                                category,
                                 summary: title,
                                 input: update["rawInput"].clone(),
-                                output: update["rawOutput"]
-                                    .as_str()
-                                    .map(str::to_owned)
-                                    .or_else(|| {
-                                        (!update["rawOutput"].is_null())
-                                            .then(|| update["rawOutput"].to_string())
-                                    }),
+                                output,
                                 exit_code: None,
                                 duration_ms: 0,
                                 status,
                             })
                             .await;
+                        }
+                        Some("plan") => {
+                            if let Some(entries) = update["entries"].as_array() {
+                                let lines: Vec<String> = entries
+                                    .iter()
+                                    .filter_map(|e| {
+                                        let content = e["content"].as_str()?;
+                                        let mark = match e["status"].as_str() {
+                                            Some("completed") => "✓",
+                                            Some("in_progress") => "●",
+                                            _ => "○",
+                                        };
+                                        Some(format!("{mark} {content}"))
+                                    })
+                                    .collect();
+                                if !lines.is_empty() {
+                                    ctx.emit_step(TrajectoryStep::Notice {
+                                        id: "acp-plan".into(),
+                                        level: "info".into(),
+                                        message: format!("执行计划：\n{}", lines.join("\n")),
+                                    })
+                                    .await;
+                                }
+                            }
                         }
                         Some("state_update") if update["state"] == "idle" => {
                             done.notify_one();

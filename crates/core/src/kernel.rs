@@ -172,13 +172,18 @@ impl VibeOneKernel {
     }
 
     async fn emit_event(&self, session_id: Option<&str>, kind: DaemonEventKind) {
+        let is_high_freq_delta = matches!(kind, DaemonEventKind::AssistantDelta { .. });
         let evt = DaemonEvent {
             seq: self.seq.fetch_add(1, Ordering::SeqCst),
             timestamp: now_millis(),
             payload: kind,
         };
-        let _ = self.store.append_event(session_id, &evt).await;
-        let _ = self.events_tx.send(evt);
+        // 先实时广播到 WebSocket，确保前端毫秒级收到流式帧，绝不被 SQLite 写入阻塞
+        let _ = self.events_tx.send(evt.clone());
+        // 高频逐 token 增量已实时累积在内存并在 turn_completed 完整落盘，跳过逐帧写盘避免 I/O 抖动
+        if !is_high_freq_delta {
+            let _ = self.store.append_event(session_id, &evt).await;
+        }
     }
 
     pub fn snapshot(&self) -> AppSnapshot {
@@ -2192,18 +2197,25 @@ impl PluginHostBridge for VibeOneKernel {
                     None
                 }
             };
-            if let Some(detail) = saved {
-                let _ = self.store.save_session(&detail).await;
-            }
             self.emit_event(
                 Some(session_id),
                 DaemonEventKind::StepUpserted {
                     session_id: session_id.to_string(),
                     turn_id: turn_id.to_string(),
-                    step,
+                    step: step.clone(),
                 },
             )
             .await;
+            // 流式思考过程中跳过每次 chunk 写盘，仅在步骤完成或非流式思考时持久化
+            let is_streaming_reasoning = matches!(
+                step,
+                TrajectoryStep::Reasoning { finished: false, .. }
+            );
+            if !is_streaming_reasoning
+                && let Some(detail) = saved
+            {
+                let _ = self.store.save_session(&detail).await;
+            }
         })
     }
 
