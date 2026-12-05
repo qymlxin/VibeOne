@@ -2568,8 +2568,20 @@ impl VibeOneKernel {
             if let Some(v) = patch.acp_args {
                 guard.acp_args = v;
             }
-            if let Some(v) = patch.auto_approve_read {
+            if let Some(v) = patch.approval_policy {
+                let normalized = match v.as_str() {
+                    "request_approval" | "auto_approve" | "full_access" => v,
+                    _ => "auto_approve".to_string(),
+                };
+                guard.auto_approve_read = normalized != "request_approval";
+                guard.approval_policy = normalized;
+            } else if let Some(v) = patch.auto_approve_read {
                 guard.auto_approve_read = v;
+                guard.approval_policy = if v {
+                    "auto_approve".to_string()
+                } else {
+                    "request_approval".to_string()
+                };
             }
             if let Some(v) = patch.theme {
                 guard.theme = v;
@@ -2748,13 +2760,22 @@ impl PluginHostBridge for VibeOneKernel {
         risk_level: RiskLevel,
     ) -> BoxFuture<'a, Result<ApprovalDecision, String>> {
         Box::pin(async move {
-            let auto_read = self.config.read().expect("config poisoned").auto_approve_read;
+            let (policy, auto_read) = {
+                let cfg = self.config.read().expect("config poisoned");
+                (cfg.approval_policy.clone(), cfg.auto_approve_read)
+            };
             let already_always = self
                 .always_approved
                 .lock()
                 .expect("always poisoned")
                 .contains(&(session_id.to_string(), command_or_target.to_string()));
-            if already_always || (auto_read && risk_level == RiskLevel::Low) {
+            let allow_by_policy = match policy.as_str() {
+                "full_access" => true,
+                "request_approval" => false,
+                "auto_approve" => risk_level == RiskLevel::Low,
+                _ => auto_read && risk_level == RiskLevel::Low,
+            };
+            if already_always || allow_by_policy {
                 return Ok(ApprovalDecision::ApproveOnce);
             }
 

@@ -20,14 +20,18 @@ import {
   Pause,
   Play,
   RefreshCw,
-  Shield,
-  ShieldCheck,
   Slash,
   Square,
   Terminal as TerminalIcon,
   Trash2,
   X,
 } from "lucide-react";
+import {
+  APPROVAL_POLICY_OPTIONS,
+  ApprovalPolicyIcon,
+  getApprovalPolicyMeta,
+  resolveApprovalPolicy,
+} from "@/lib/approval-policy";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -1045,53 +1049,99 @@ export function Composer({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors whitespace-nowrap cursor-pointer"
-              >
-                {config.autoApproveRead ? (
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                ) : (
-                  <Shield className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                )}
-                <span>{config.autoApproveRead ? "只读免审" : "严格审批"}</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-60 rounded-xl">
-              <DropdownMenuItem
-                onClick={() => void client.updateConfig({ autoApproveRead: true })}
-                className="flex items-start gap-2 py-2"
-              >
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 text-foreground shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between text-xs font-medium">
-                    <span>只读免审（推荐）</span>
-                    {config.autoApproveRead && <Check className="h-3.5 w-3.5 text-emerald-500" />}
+          {(() => {
+            const activePolicy = resolveApprovalPolicy(config);
+            const activeMeta = getApprovalPolicyMeta(activePolicy);
+            const isDanger = Boolean(activeMeta.danger);
+            return (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] transition-colors whitespace-nowrap cursor-pointer ${
+                      isDanger
+                        ? "text-orange-500 hover:bg-orange-500/10 dark:text-orange-400"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    }`}
+                  >
+                    <ApprovalPolicyIcon
+                      policy={activePolicy}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
+                    <span>{activeMeta.shortLabel}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-[330px] rounded-2xl p-1.5 shadow-xl"
+                >
+                  <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11.5px] text-muted-foreground">
+                    <span>应如何批准操作？</span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    读取与搜索自动放行，修改文件与终端命令需确认
-                  </p>
-                </div>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => void client.updateConfig({ autoApproveRead: false })}
-                className="flex items-start gap-2 py-2"
-              >
-                <Shield className="mt-0.5 h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between text-xs font-medium">
-                    <span>严格审批</span>
-                    {!config.autoApproveRead && <Check className="h-3.5 w-3.5 text-emerald-500" />}
+                  <div className="space-y-0.5">
+                    {APPROVAL_POLICY_OPTIONS.map((opt) => {
+                      const selected = activePolicy === opt.id;
+                      const danger = Boolean(opt.danger);
+                      return (
+                        <DropdownMenuItem
+                          key={opt.id}
+                          onClick={() =>
+                            void client.updateConfig({
+                              approvalPolicy: opt.id,
+                              autoApproveRead: opt.id !== "request_approval",
+                            })
+                          }
+                          className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 cursor-pointer ${
+                            danger
+                              ? "text-orange-500 focus:bg-orange-500/10 focus:text-orange-500 dark:text-orange-400 dark:focus:text-orange-400"
+                              : ""
+                          }`}
+                        >
+                          <ApprovalPolicyIcon
+                            policy={opt.id}
+                            className={`h-4 w-4 shrink-0 ${
+                              danger
+                                ? "text-orange-500 dark:text-orange-400"
+                                : "text-muted-foreground"
+                            }`}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div
+                              className={`text-[12.5px] font-medium leading-snug ${
+                                danger
+                                  ? "text-orange-500 dark:text-orange-400"
+                                  : "text-foreground"
+                              }`}
+                            >
+                              {opt.label}
+                            </div>
+                            <p
+                              className={`mt-0.5 text-[11px] leading-snug ${
+                                danger
+                                  ? "text-orange-500/85 dark:text-orange-400/85"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {opt.description}
+                            </p>
+                          </div>
+                          {selected && (
+                            <Check
+                              className={`h-4 w-4 shrink-0 ${
+                                danger
+                                  ? "text-orange-500 dark:text-orange-400"
+                                  : "text-foreground"
+                              }`}
+                            />
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    每次工具调用均由人工确认后再执行
-                  </p>
-                </div>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            );
+          })()}
         </div>
       </div>
     </div>

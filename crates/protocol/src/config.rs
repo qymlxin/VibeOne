@@ -70,6 +70,8 @@ pub struct RuntimeConfig {
     pub acp_command: String,
     pub acp_args: Vec<String>,
     pub auto_approve_read: bool,
+    #[serde(default = "default_approval_policy")]
+    pub approval_policy: String,
     pub theme: String,
     #[serde(default = "default_accent_color")]
     pub accent_color: String,
@@ -87,6 +89,10 @@ fn default_profile_id() -> String {
     "builtin-react".into()
 }
 
+fn default_approval_policy() -> String {
+    "auto_approve".into()
+}
+
 impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
@@ -98,6 +104,7 @@ impl Default for RuntimeConfig {
             acp_command: String::new(),
             acp_args: Vec::new(),
             auto_approve_read: true,
+            approval_policy: default_approval_policy(),
             theme: "dark".into(),
             accent_color: default_accent_color(),
             notifications_enabled: false,
@@ -118,6 +125,7 @@ pub struct RuntimeConfigPatch {
     pub acp_command: Option<String>,
     pub acp_args: Option<Vec<String>>,
     pub auto_approve_read: Option<bool>,
+    pub approval_policy: Option<String>,
     pub theme: Option<String>,
     pub accent_color: Option<String>,
     pub notifications_enabled: Option<bool>,

@@ -25,6 +25,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { PRESET_ACCENTS } from "@/lib/appearance";
+import {
+  APPROVAL_POLICY_OPTIONS,
+  ApprovalPolicyIcon,
+  resolveApprovalPolicy,
+} from "@/lib/approval-policy";
 import type { DaemonClient } from "@/lib/daemon";
 import {
   checkNotificationPermission,
@@ -228,20 +233,66 @@ export function SettingsCenter({
           {page === "general" && (
             <div className="space-y-5">
               <h1 className="text-lg font-semibold">常规与共享 Daemon</h1>
-              <div className="rounded-xl border border-border bg-surface p-4 space-y-3 text-xs">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-semibold">自动放行低风险只读操作</div>
-                    <div className="text-muted-foreground">
-                      Shell 命令等高/中风险动作仍会保留内联审批确认
-                    </div>
-                  </div>
-                  <Switch
-                    checked={snapshot.config.autoApproveRead}
-                    onCheckedChange={(checked) =>
-                      void client.updateConfig({ autoApproveRead: checked })
-                    }
-                  />
+              <div className="rounded-xl border border-border bg-surface p-4 space-y-2.5 text-xs">
+                <div className="font-semibold">应如何批准操作？</div>
+                <div className="divide-y divide-border/70 rounded-xl border border-border overflow-hidden">
+                  {APPROVAL_POLICY_OPTIONS.map((opt) => {
+                    const active = resolveApprovalPolicy(snapshot.config) === opt.id;
+                    const danger = Boolean(opt.danger);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          void client.updateConfig({
+                            approvalPolicy: opt.id,
+                            autoApproveRead: opt.id !== "request_approval",
+                          })
+                        }
+                        className={`flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                          active ? "bg-accent/70" : "hover:bg-accent/40"
+                        }`}
+                      >
+                        <ApprovalPolicyIcon
+                          policy={opt.id}
+                          className={`h-4 w-4 shrink-0 ${
+                            danger
+                              ? "text-orange-500 dark:text-orange-400"
+                              : "text-muted-foreground"
+                          }`}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div
+                            className={`text-[12.5px] font-medium ${
+                              danger
+                                ? "text-orange-500 dark:text-orange-400"
+                                : "text-foreground"
+                            }`}
+                          >
+                            {opt.label}
+                          </div>
+                          <div
+                            className={`text-[11px] ${
+                              danger
+                                ? "text-orange-500/80 dark:text-orange-400/80"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {opt.description}
+                          </div>
+                        </div>
+                        {active && (
+                          <Check
+                            className={`h-4 w-4 shrink-0 ${
+                              danger
+                                ? "text-orange-500 dark:text-orange-400"
+                                : "text-foreground"
+                            }`}
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

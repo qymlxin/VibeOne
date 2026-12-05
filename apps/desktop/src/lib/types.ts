@@ -317,6 +317,8 @@ export interface PluginInspectResult {
   warnings: string[];
 }
 
+export type ApprovalPolicy = "request_approval" | "auto_approve" | "full_access";
+
 export interface RuntimeConfig {
   activeLoopPlugin: string;
   activeModelPlugin: string;
@@ -326,6 +328,7 @@ export interface RuntimeConfig {
   acpCommand: string;
   acpArgs: string[];
   autoApproveRead: boolean;
+  approvalPolicy?: ApprovalPolicy;
   theme: string;
   accentColor: string;
   notificationsEnabled: boolean;
