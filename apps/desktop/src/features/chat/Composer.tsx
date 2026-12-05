@@ -7,20 +7,29 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  Activity,
   ArrowRight,
   AtSign,
+  Bookmark,
   Check,
   ChevronDown,
+  ChevronRight,
   FileText,
   Folder,
-  Image as ImageIcon,
+  GitBranch,
+  Globe,
+  HelpCircle,
+  Lightbulb,
+  MessageSquare,
   Paperclip,
   Pause,
   Pencil,
   Play,
   Plus,
   RefreshCw,
-  Slash,
+  Scan,
+  SquareSlash,
+  Terminal as TerminalIcon,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,19 +39,18 @@ import {
   getApprovalPolicyMeta,
   resolveApprovalPolicy,
 } from "@/lib/approval-policy";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FileTypeIcon } from "@/components/ui/file-type-icon";
 import {
   AnnotateDuotoneIcon,
   EngineMarkIcon,
-  McpDuotoneIcon,
-  SkillsDuotoneIcon,
 } from "@/components/ui/modern-icons";
+import { SessionAvatar } from "@/components/ui/session-avatar";
 import { Textarea } from "@/components/ui/textarea";
 import type { DaemonClient } from "@/lib/daemon";
 import { modelsForProfile } from "@/lib/models";
@@ -87,14 +95,42 @@ interface ComposerProps {
 }
 
 const BUILTIN_SLASH_COMMANDS = [
-  { id: "files", label: "/files", desc: "打开右侧工作区文件浏览器" },
-  { id: "changes", label: "/changes", desc: "查看当前 Git 分支与变更 Diff" },
-  { id: "terminal", label: "/terminal", desc: "打开交互式 Rust 终端" },
-  { id: "browser", label: "/browser", desc: "打开内置网页预览标签" },
-  { id: "artifacts", label: "/artifacts", desc: "查看已保存的代码/文本产物" },
-  { id: "runs", label: "/runs", desc: "查看本会话工具与执行明细记录" },
-  { id: "ask", label: "/ask", desc: "插入结构化补充表单示例指令 (ask:)" },
+  { id: "plan", label: "plan", desc: "先梳理实现步骤与计划清单，确认后再动手" },
+  { id: "init", label: "init", desc: "分析当前项目并生成或更新 AGENTS.md 规范" },
+  { id: "files", label: "files", desc: "打开右侧工作区文件浏览器", panel: true },
+  { id: "changes", label: "changes", desc: "查看当前 Git 分支与代码差异", panel: true },
+  { id: "terminal", label: "terminal", desc: "打开当前项目目录的交互式终端", panel: true },
+  { id: "browser", label: "browser", desc: "打开内置网页预览与圈选批注", panel: true },
+  { id: "artifacts", label: "artifacts", desc: "查看本会话已保存的代码与文本产物", panel: true },
+  { id: "runs", label: "runs", desc: "查看本会话的工具调用与执行明细", panel: true },
+  { id: "ask", label: "ask", desc: "发起结构化补充信息表单" },
 ];
+
+function SlashCommandIcon({ id }: { id: string }) {
+  const cls = "h-4 w-4 shrink-0 text-muted-foreground";
+  switch (id) {
+    case "plan":
+      return <Lightbulb className={cls} strokeWidth={1.75} />;
+    case "init":
+      return <FileText className={cls} strokeWidth={1.75} />;
+    case "files":
+      return <Folder className={cls} strokeWidth={1.75} />;
+    case "changes":
+      return <GitBranch className={cls} strokeWidth={1.75} />;
+    case "terminal":
+      return <TerminalIcon className={cls} strokeWidth={1.75} />;
+    case "browser":
+      return <Globe className={cls} strokeWidth={1.75} />;
+    case "artifacts":
+      return <Bookmark className={cls} strokeWidth={1.75} />;
+    case "runs":
+      return <Activity className={cls} strokeWidth={1.75} />;
+    case "ask":
+      return <HelpCircle className={cls} strokeWidth={1.75} />;
+    default:
+      return <SquareSlash className={cls} strokeWidth={1.75} />;
+  }
+}
 
 export function Composer({
   client,
@@ -202,28 +238,69 @@ export function Composer({
     };
   }, [client, pickerMode, workspacePath]);
 
-  const atOptions = [
-    ...spaceAgents
-      .filter((a) =>
-        a.name.toLowerCase().includes(pickerQuery.toLowerCase())
-      )
-      .map((a) => ({
-        kind: "agent" as const,
-        value: `@${a.name} `,
-        title: `@${a.name}`,
-        desc: a.role,
-        badge: a.isMaster ? "Leader" : "Agent",
-      })),
-    ...refFiles.map((f) => ({
+  const atAgentOptions = spaceAgents
+    .filter((a) =>
+      `${a.name} ${a.role}`.toLowerCase().includes(pickerQuery.toLowerCase())
+    )
+    .map((a) => ({
+      kind: "agent" as const,
+      key: `agent-${a.id}`,
+      value: `@${a.name} `,
+      title: a.isMaster ? "Leader" : a.name,
+      desc: a.isMaster ? "项目总控" : a.role || "协作成员",
+      agent: a,
+    }));
+
+  const atFileOptions = refFiles.slice(0, 12).map((f) => {
+    const parts = f.path.split("/");
+    const name = parts.pop() || f.path;
+    const parent = parts.join("/");
+    return {
       kind: f.isDir ? ("dir" as const) : ("file" as const),
+      key: `file-${f.path}`,
       value: `@${f.path} `,
-      title: f.path,
-      desc: f.isDir ? "工作区目录" : "工作区文件",
-      badge: f.isDir ? "目录" : "文件",
-    })),
-  ].slice(0, 14);
+      title: name,
+      fullPath: f.path,
+      desc: parent || (f.isDir ? "工作区目录" : "工作区根目录"),
+    };
+  });
+
+  const atToolOptions = [
+    {
+      kind: "tool" as const,
+      key: "tool-browser",
+      panelKind: "browser",
+      value: "",
+      title: "内置浏览器",
+      desc: "打开网页预览并圈选页面元素直接对话",
+    },
+    {
+      kind: "tool" as const,
+      key: "tool-changes",
+      panelKind: "changes",
+      value: "",
+      title: "Git 变更",
+      desc: "查看当前分支修改与代码差异",
+    },
+  ].filter(
+    (t) =>
+      !pickerQuery.trim() ||
+      `${t.title} ${t.desc}`.toLowerCase().includes(pickerQuery.toLowerCase())
+  );
+
+  const atOptions = [...atAgentOptions, ...atFileOptions, ...atToolOptions];
 
   const allSlashOptions = [
+    ...BUILTIN_SLASH_COMMANDS.filter((c) =>
+      `${c.label} ${c.desc}`.toLowerCase().includes(pickerQuery.toLowerCase())
+    ).map((c) => ({
+      kind: "command" as const,
+      id: c.id,
+      title: c.label,
+      desc: c.desc,
+      hasArrow: Boolean(c.panel),
+      source: "常用操作",
+    })),
     ...skills
       .filter((s) =>
         `${s.name} ${s.description} ${s.source}`.toLowerCase().includes(pickerQuery.toLowerCase())
@@ -231,16 +308,17 @@ export function Composer({
       .map((s) => ({
         kind: "skill" as const,
         id: s.id,
-        title: `/${s.name}`,
+        title: `prompts:${s.name}`,
         desc: s.description || "本地已安装技能",
+        hasArrow: false,
         source:
           s.source === "codex"
-            ? "Codex Skill"
+            ? "Codex"
             : s.source === "claude"
-              ? "Claude Skill"
+              ? "Claude"
               : s.source === "workspace"
-                ? "项目 Skill"
-                : "全局 Skill",
+                ? "项目"
+                : "全局",
       })),
     ...mcpServers
       .filter((m) =>
@@ -251,22 +329,14 @@ export function Composer({
         id: m.id,
         title: `mcp:${m.name}`,
         desc: m.summary || `${m.transport} MCP 工具服务`,
+        hasArrow: false,
         source: m.source === "codex" ? "Codex MCP" : "Claude MCP",
       })),
-    ...BUILTIN_SLASH_COMMANDS.filter((c) =>
-      `${c.label} ${c.desc}`.toLowerCase().includes(pickerQuery.toLowerCase())
-    ).map((c) => ({
-      kind: "command" as const,
-      id: c.id,
-      title: c.label,
-      desc: c.desc,
-      source: "内置命令",
-    })),
   ];
 
   const slashOptions = allSlashOptions
     .filter((item) => slashCategory === "all" || item.kind === slashCategory)
-    .slice(0, 16);
+    .slice(0, 24);
 
   const applySelection = (idx: number) => {
     const caret = textareaRef.current?.selectionStart ?? text.length;
@@ -276,6 +346,14 @@ export function Composer({
     if (pickerMode === "@") {
       const opt = atOptions[idx];
       if (!opt) return;
+      if (opt.kind === "tool") {
+        const cleaned = before.replace(/([@])([^\s]*)$/, "") + after;
+        setText(cleaned);
+        setPickerMode(null);
+        onOpenPanelTab(opt.panelKind);
+        textareaRef.current?.focus();
+        return;
+      }
       const replaced = before.replace(/([@])([^\s]*)$/, opt.value);
       setText(replaced + after);
       setPickerMode(null);
@@ -287,6 +365,18 @@ export function Composer({
         const cleaned = before.replace(/([/])([^\s]*)$/, "") + after;
         if (opt.id === "ask") {
           setText("ask: 确认运行参数");
+        } else if (opt.id === "plan") {
+          const next = before.replace(
+            /([/])([^\s]*)$/,
+            "请先列出清晰的执行计划步骤，等我确认后再开始修改："
+          );
+          setText(next + after);
+        } else if (opt.id === "init") {
+          const next = before.replace(
+            /([/])([^\s]*)$/,
+            "请分析当前项目的目录结构、技术栈与开发规范，并创建或更新 AGENTS.md 文件。"
+          );
+          setText(next + after);
         } else {
           setText(cleaned);
           onOpenPanelTab(opt.id);
@@ -300,7 +390,7 @@ export function Composer({
       } else {
         const replaced = before.replace(
           /([/])([^\s]*)$/,
-          `请使用技能「${opt.title.slice(1)}」完成：`
+          `请使用技能「${opt.title.replace(/^prompts:/, "")}」完成：`
         );
         setText(replaced + after);
       }
@@ -569,154 +659,212 @@ export function Composer({
           </div>
         )}
 
+        {/* ==================== 极简单列浮窗：/ Actions（Antigravity & Codex 风格）与 @ Mentions ==================== */}
         {pickerMode && (
-          <div className="absolute bottom-full left-0 right-0 z-30 mb-2.5 overflow-hidden rounded-2xl border border-border bg-surface/98 shadow-2xl backdrop-blur-md">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3.5 py-2.5">
-              <div className="flex items-center gap-1.5">
-                {pickerMode === "/" ? (
-                  <>
-                    {(
-                      [
-                        { id: "all", label: `全部 (${allSlashOptions.length})` },
-                        { id: "skill", label: `Skills (${skills.length})` },
-                        { id: "mcp", label: `MCP 工具 (${mcpServers.length})` },
-                        { id: "command", label: "内置命令" },
-                      ] as const
-                    ).map((cat) => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => {
-                          setSlashCategory(cat.id);
-                          setPickerIndex(0);
-                        }}
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
-                          slashCategory === cat.id
-                            ? "bg-foreground text-background"
-                            : "bg-surface-elevated text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    ))}
-                  </>
-                ) : (
-                  <span className="text-[11.5px] font-semibold text-foreground">
-                    @ 引用成员 Agent 或工作区文件
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {pickerMode === "/" && (
-                  <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    实时同步 Codex / Claude
-                  </span>
-                )}
+          <div
+            data-composer-picker={pickerMode}
+            className="absolute bottom-full left-0 right-0 z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+          >
+            {pickerMode === "/" && (skills.length > 0 || mcpServers.length > 0) && (
+              <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { id: "all", label: "全部" },
+                      { id: "command", label: "操作" },
+                      ...(skills.length > 0 ? [{ id: "skill" as const, label: `技能 (${skills.length})` }] : []),
+                      ...(mcpServers.length > 0 ? [{ id: "mcp" as const, label: `MCP (${mcpServers.length})` }] : []),
+                    ] as const
+                  ).map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setSlashCategory(cat.id);
+                        setPickerIndex(0);
+                      }}
+                      className={`rounded-lg px-2 py-0.5 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                        slashCategory === cat.id
+                          ? "bg-accent text-foreground"
+                          : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={() => setPickerMode(null)}
-                  className="rounded-md p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
-                  aria-label="关闭抽屉"
+                  className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                  aria-label="关闭菜单"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-            </div>
+            )}
 
-            <div className="max-h-72 overflow-y-auto p-2.5">
+            <div className="max-h-[296px] overflow-y-auto p-1.5">
               {pickerMode === "@" ? (
                 atOptions.length === 0 ? (
                   <div className="py-6 text-center text-xs text-muted-foreground">
-                    未找到匹配的 Agent 或工作区文件
+                    未找到匹配的成员或工作区文件
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {atOptions.map((item, idx) => (
-                      <button
-                        key={`${item.kind}-${item.title}`}
-                        type="button"
-                        onClick={() => applySelection(idx)}
-                        className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
-                          idx === pickerIndex
-                            ? "border-primary/50 bg-[var(--selected)] shadow-2xs"
-                            : "border-border/60 bg-background/40 hover:border-primary/30 hover:bg-surface-elevated"
-                        }`}
-                      >
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          {item.kind === "dir" ? (
-                            <Folder className="h-3.5 w-3.5" />
-                          ) : item.kind === "agent" ? (
-                            <AtSign className="h-3.5 w-3.5" />
-                          ) : (
-                            <FileText className="h-3.5 w-3.5" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <span className="truncate font-mono text-[11.5px] font-medium text-foreground">
-                              {item.title}
-                            </span>
-                            <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
-                              {item.badge}
-                            </span>
-                          </div>
-                          <div className="mt-0.5 truncate text-[10.5px] text-muted-foreground">
-                            {item.desc}
-                          </div>
+                  <div className="space-y-1">
+                    {atAgentOptions.length > 0 && (
+                      <div>
+                        <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
+                          成员
                         </div>
-                      </button>
-                    ))}
+                        {atAgentOptions.map((item) => {
+                          const idx = atOptions.indexOf(item);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onMouseEnter={() => setPickerIndex(idx)}
+                              onClick={() => applySelection(idx)}
+                              className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors cursor-pointer ${
+                                idx === pickerIndex
+                                  ? "bg-accent text-foreground"
+                                  : "text-foreground/90 hover:bg-accent/60"
+                              }`}
+                            >
+                              <SessionAvatar
+                                label={item.agent.name}
+                                color={item.agent.avatarColor}
+                                shape={item.agent.avatarShape}
+                                size="xs"
+                                variant="agent"
+                                isMaster={item.agent.isMaster}
+                                animated={false}
+                                className="h-5 w-5"
+                              />
+                              <span className="shrink-0 font-medium text-foreground">
+                                @{item.title}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                                {item.desc}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {atFileOptions.length > 0 && (
+                      <div>
+                        <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
+                          工作区文件
+                        </div>
+                        {atFileOptions.map((item) => {
+                          const idx = atOptions.indexOf(item);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onMouseEnter={() => setPickerIndex(idx)}
+                              onClick={() => applySelection(idx)}
+                              className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition-colors cursor-pointer ${
+                                idx === pickerIndex
+                                  ? "bg-accent text-foreground"
+                                  : "text-foreground/90 hover:bg-accent/60"
+                              }`}
+                            >
+                              {item.kind === "dir" ? (
+                                <Folder className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                              ) : (
+                                <FileTypeIcon path={item.fullPath} size={15} />
+                              )}
+                              <span className="shrink-0 font-medium text-foreground">
+                                {item.title}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground">
+                                {item.desc}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {atToolOptions.length > 0 && (
+                      <div>
+                        <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
+                          工作台工具
+                        </div>
+                        {atToolOptions.map((item) => {
+                          const idx = atOptions.indexOf(item);
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onMouseEnter={() => setPickerIndex(idx)}
+                              onClick={() => applySelection(idx)}
+                              className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors cursor-pointer ${
+                                idx === pickerIndex
+                                  ? "bg-accent text-foreground"
+                                  : "text-foreground/90 hover:bg-accent/60"
+                              }`}
+                            >
+                              {item.panelKind === "browser" ? (
+                                <Globe className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                              ) : (
+                                <GitBranch className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                              )}
+                              <span className="shrink-0 font-medium text-foreground">
+                                {item.title}
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                                {item.desc}
+                              </span>
+                              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 )
               ) : slashOptions.length === 0 ? (
                 <div className="py-6 text-center text-xs text-muted-foreground">
-                  暂无匹配的命令、Skill 或 MCP 工具
+                  未找到匹配的操作、技能或 MCP 工具
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="space-y-0.5">
                   {slashOptions.map((item, idx) => (
                     <button
                       key={`${item.kind}-${item.id}`}
                       type="button"
+                      onMouseEnter={() => setPickerIndex(idx)}
                       onClick={() => applySelection(idx)}
-                      className={`flex items-start gap-2.5 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors cursor-pointer ${
                         idx === pickerIndex
-                          ? "border-primary/50 bg-[var(--selected)] shadow-2xs"
-                          : "border-border/60 bg-background/40 hover:border-primary/30 hover:bg-surface-elevated"
+                          ? "bg-accent text-foreground"
+                          : "text-foreground/90 hover:bg-accent/60"
                       }`}
                     >
-                      <span
-                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
-                          item.kind === "mcp"
-                            ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                            : item.kind === "skill"
-                              ? "bg-amber-500/12 text-amber-600 dark:text-amber-400"
-                              : "bg-primary/12 text-primary"
-                        }`}
-                      >
-                        {item.kind === "mcp" ? (
-                          <McpDuotoneIcon className="h-4 w-4" />
-                        ) : item.kind === "skill" ? (
-                          <SkillsDuotoneIcon className="h-4 w-4" />
-                        ) : (
-                          <Slash className="h-3.5 w-3.5" />
-                        )}
+                      {item.kind === "mcp" ? (
+                        <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                      ) : item.kind === "skill" ? (
+                        <Scan className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                      ) : (
+                        <SlashCommandIcon id={item.id} />
+                      )}
+                      <span className="shrink-0 font-medium text-foreground">
+                        {item.title}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="truncate font-mono text-[11.5px] font-semibold text-foreground">
-                            {item.title}
-                          </span>
-                          <span className="shrink-0 rounded-md bg-accent px-1.5 py-0.5 text-[9.5px] font-medium text-muted-foreground">
-                            {item.source}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 line-clamp-1 text-[10.5px] text-muted-foreground">
-                          {item.desc}
-                        </div>
-                      </div>
+                      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                        {item.desc}
+                      </span>
+                      {item.hasArrow ? (
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
+                      ) : item.kind !== "command" ? (
+                        <span className="shrink-0 text-[11px] text-muted-foreground/70">
+                          {item.source}
+                        </span>
+                      ) : null}
                     </button>
                   ))}
                 </div>
@@ -880,20 +1028,35 @@ export function Composer({
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      aria-label="添加附件、引用或技能"
-                      title="添加附件、引用 @ 或调用技能 /"
+                      aria-label="添加上下文"
+                      title="添加上下文（文件、引用 @、操作 /、浏览器）"
                       className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-52 rounded-xl">
+                  <DropdownMenuContent
+                    align="start"
+                    sideOffset={8}
+                    className="w-[216px] rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
+                  >
+                    <div className="px-2.5 pb-1.5 pt-1 text-[11.5px] font-medium text-muted-foreground">
+                      添加上下文
+                    </div>
                     <DropdownMenuItem
                       disabled={uploading || attachments.length >= 5}
                       onClick={() => fileInputRef.current?.click()}
+                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
                     >
-                      <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
-                      上传文件或图片附件
+                      <Paperclip className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <span>文件与图片</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => onOpenPanelTab("files")}
+                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                    >
+                      <Folder className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <span>工作区文件</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
@@ -901,11 +1064,13 @@ export function Composer({
                         setText(next);
                         setPickerMode("@");
                         setPickerQuery("");
-                        textareaRef.current?.focus();
+                        setPickerIndex(0);
+                        window.setTimeout(() => textareaRef.current?.focus(), 20);
                       }}
+                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
                     >
-                      <AtSign className="h-3.5 w-3.5 text-muted-foreground" />
-                      引用文件或成员 (@)
+                      <AtSign className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <span>引用</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
@@ -913,11 +1078,28 @@ export function Composer({
                         setText(next);
                         setPickerMode("/");
                         setPickerQuery("");
-                        textareaRef.current?.focus();
+                        setSlashCategory("all");
+                        setPickerIndex(0);
+                        window.setTimeout(() => textareaRef.current?.focus(), 20);
                       }}
+                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
                     >
-                      <Slash className="h-3.5 w-3.5 text-muted-foreground" />
-                      调用技能、MCP 与命令 (/)
+                      <SquareSlash className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <span>操作与技能</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => onOpenPanelTab("browser")}
+                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                    >
+                      <Globe className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <span>内置浏览器</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => onOpenPanelTab("terminal")}
+                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                    >
+                      <TerminalIcon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <span>集成终端</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
