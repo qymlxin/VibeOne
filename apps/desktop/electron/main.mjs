@@ -6,7 +6,7 @@ import {
   Notification,
   shell,
   WebContentsView,
-} from "node:electron";
+} from "electron";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
