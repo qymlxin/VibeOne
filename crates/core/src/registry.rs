@@ -18,8 +18,8 @@ use vibeone_plugins_builtin::{
     BuiltinPlugin, PluginContext, ToolDescriptor, default_builtin_plugins,
 };
 use vibeone_protocol::{
-    PluginCapability, PluginInfo, PluginInspectResult, PluginKind, PluginManifest, PluginPanelDecl,
-    PluginRpcRequest, PluginRpcResponse,
+    AgentAdapterSpec, PluginCapability, PluginInfo, PluginInspectResult, PluginKind,
+    PluginManifest, PluginPanelDecl, PluginRpcRequest, PluginRpcResponse,
 };
 
 struct RegisteredExternal {
@@ -260,6 +260,22 @@ impl PluginRegistry {
             return Err("安全拦截：面板路径越出插件目录".into());
         }
         std::fs::read_to_string(&target).map_err(|e| format!("读取面板脚本失败: {e}"))
+    }
+
+    /// 列出所有已注册且声明了 `agentAdapter` 的外部插件（返回 manifest、来源、启用状态）。
+    pub fn list_external_agent_adapters(&self) -> Vec<(PluginManifest, String, bool)> {
+        let externals = self.externals.read().expect("externals poisoned");
+        let mut out = Vec::new();
+        for ext in externals.values() {
+            if ext.manifest.agent_adapter.is_some() {
+                let enabled = self.is_enabled(&ext.manifest.id, ext.manifest.enabled);
+                let mut manifest = ext.manifest.clone();
+                manifest.enabled = enabled;
+                out.push((manifest, ext.source.clone(), enabled));
+            }
+        }
+        out.sort_by(|a, b| a.0.id.cmp(&b.0.id));
+        out
     }
 
     pub fn get_plugin_info(&self, id: &str) -> Option<PluginInfo> {
@@ -568,6 +584,12 @@ fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
             }
         }
     }
+    let agent_adapter: Option<AgentAdapterSpec> = val
+        .get("agentAdapter")
+        .and_then(|v| serde_json::from_value(v.clone()).ok());
+    if agent_adapter.is_some() && !caps.contains(&PluginCapability::AgentDetector) {
+        caps.push(PluginCapability::AgentDetector);
+    }
     if caps.is_empty() {
         if !panels.is_empty() || app_entry.is_some() {
             caps.push(PluginCapability::UiPanel);
@@ -593,6 +615,7 @@ fn parse_external_manifest(val: &Value) -> Result<PluginManifest, String> {
         permissions,
         panels,
         config_schema,
+        agent_adapter,
     })
 }
 

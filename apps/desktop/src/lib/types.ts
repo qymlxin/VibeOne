@@ -276,9 +276,57 @@ export type PluginKind = "builtin" | "stdio_rpc";
 export type PluginCapability =
   | "agent_loop"
   | "agent_acp"
+  | "agent_detector"
   | "model_provider"
   | "tool_provider"
   | "ui_panel";
+
+export interface AgentAdapterSpec {
+  adapterId: string;
+  displayName: string;
+  vendor: string;
+  brandIcon: string;
+  binaries: string[];
+  versionArgs: string[];
+  acpCommand: string;
+  acpArgs: string[];
+  authFiles: string[];
+  authEnvVars: string[];
+  skillsPaths: string[];
+  defaultModels: string[];
+  installHint: string;
+}
+
+export interface DetectedAgentInfo {
+  pluginId: string;
+  pluginName: string;
+  source: string;
+  adapterId: string;
+  displayName: string;
+  vendor: string;
+  brandIcon: string;
+  installed: boolean;
+  binaryPath?: string | null;
+  version?: string | null;
+  authStatus: "authenticated" | "needs_login" | "not_installed" | string;
+  authDetail?: string | null;
+  acpCommand: string;
+  acpArgs: string[];
+  models: string[];
+  skillsCount: number;
+  installHint: string;
+  enabled: boolean;
+}
+
+export interface AgentAdapterCatalogItem {
+  pluginId: string;
+  subdir: string;
+  name: string;
+  description: string;
+  repoUrl: string;
+  installed: boolean;
+  adapter: AgentAdapterSpec;
+}
 
 export interface PluginPanelDecl {
   id: string;
@@ -300,6 +348,7 @@ export interface PluginManifest {
   permissions: string[];
   panels: PluginPanelDecl[];
   configSchema?: Record<string, unknown> | null;
+  agentAdapter?: AgentAdapterSpec | null;
 }
 
 export interface PluginInfo {
@@ -333,6 +382,7 @@ export interface RuntimeConfig {
   accentColor: string;
   notificationsEnabled: boolean;
   defaultProfileId: string;
+  onboardingCompleted?: boolean;
 }
 
 export interface RemoteConfig {

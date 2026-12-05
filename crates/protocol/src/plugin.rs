@@ -17,9 +17,82 @@ pub enum PluginKind {
 pub enum PluginCapability {
     AgentLoop,
     AgentAcp,
+    AgentDetector,
     ModelProvider,
     ToolProvider,
     UiPanel,
+}
+
+/// 声明式本机 Agent 检测与 ACP 适配规范（定义在插件 `plugin.json` 的 `agentAdapter` 字段）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentAdapterSpec {
+    pub adapter_id: String,
+    pub display_name: String,
+    #[serde(default)]
+    pub vendor: String,
+    #[serde(default)]
+    pub brand_icon: String,
+    #[serde(default)]
+    pub binaries: Vec<String>,
+    #[serde(default = "default_version_args")]
+    pub version_args: Vec<String>,
+    #[serde(default)]
+    pub acp_command: String,
+    #[serde(default)]
+    pub acp_args: Vec<String>,
+    #[serde(default)]
+    pub auth_files: Vec<String>,
+    #[serde(default)]
+    pub auth_env_vars: Vec<String>,
+    #[serde(default)]
+    pub skills_paths: Vec<String>,
+    #[serde(default)]
+    pub default_models: Vec<String>,
+    #[serde(default)]
+    pub install_hint: String,
+}
+
+fn default_version_args() -> Vec<String> {
+    vec!["--version".to_string()]
+}
+
+/// 单个 Agent 检测适配器插件对本机环境的实时扫描结果。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedAgentInfo {
+    pub plugin_id: String,
+    pub plugin_name: String,
+    pub source: String,
+    pub adapter_id: String,
+    pub display_name: String,
+    pub vendor: String,
+    pub brand_icon: String,
+    pub installed: bool,
+    pub binary_path: Option<String>,
+    pub version: Option<String>,
+    /// `authenticated` | `needs_login` | `not_installed`
+    pub auth_status: String,
+    pub auth_detail: Option<String>,
+    pub acp_command: String,
+    pub acp_args: Vec<String>,
+    pub models: Vec<String>,
+    pub skills_count: usize,
+    pub install_hint: String,
+    pub enabled: bool,
+}
+
+/// 官方插件目录中可一键安装的 Agent 检测适配器条目。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentAdapterCatalogItem {
+    pub plugin_id: String,
+    pub subdir: String,
+    pub name: String,
+    pub description: String,
+    pub repo_url: String,
+    pub installed: bool,
+    pub adapter: AgentAdapterSpec,
 }
 
 /// 插件提供的 UI 面板声明。
@@ -56,6 +129,8 @@ pub struct PluginManifest {
     pub panels: Vec<PluginPanelDecl>,
     #[serde(default)]
     pub config_schema: Option<Value>,
+    #[serde(default)]
+    pub agent_adapter: Option<AgentAdapterSpec>,
 }
 
 fn default_true() -> bool {

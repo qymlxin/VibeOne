@@ -20,6 +20,7 @@ import {
   type CreateSessionKind,
 } from "@/features/chat/CreateSessionDialog";
 import { NewSessionView } from "@/features/chat/NewSessionView";
+import { OnboardingModal } from "@/features/onboarding/OnboardingModal";
 import { PhoneGate } from "@/features/remote/PhoneGate";
 import { SettingsCenter } from "@/features/settings/SettingsCenter";
 import {
@@ -104,6 +105,10 @@ export function App() {
   } | null>(null);
 
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(() =>
+    new URLSearchParams(window.location.search).get("onboarding") === "1"
+  );
+  const autoOnboardingCheckedRef = useRef(false);
   const [sidebarSpace, setSidebarSpace] = useState<SidebarSpaceScope>(null);
   const [createDialog, setCreateDialog] = useState<{
     open: boolean;
@@ -187,6 +192,14 @@ export function App() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+
+  useEffect(() => {
+    if (!snapshot || autoOnboardingCheckedRef.current) return;
+    autoOnboardingCheckedRef.current = true;
+    if (!snapshot.config.onboardingCompleted && snapshot.projects.length === 0) {
+      setOnboardingOpen(true);
+    }
+  }, [snapshot]);
 
   // ⌘B 收起/固定左侧边栏，⌘N 快速新建任务，Esc 退出右侧工作台全屏
   useEffect(() => {
@@ -861,6 +874,7 @@ export function App() {
                 }
                 onOpenSession={(id) => void openSession(id)}
                 onNewProject={() => setNewProjectOpen(true)}
+                onOpenOnboarding={() => setOnboardingOpen(true)}
               />
             ) : activeView.kind === "home" ||
               activeView.kind === "project_overview" ? (
@@ -1157,7 +1171,8 @@ export function App() {
                   activeView.kind !== "settings" &&
                   !newProjectOpen &&
                   !createDialog.open &&
-                  !promoteTarget
+                  !promoteTarget &&
+                  !onboardingOpen
                 }
                 onToggleExpand={() => setPanelExpanded((v) => !v)}
                 onClosePanel={() => {
@@ -1250,6 +1265,22 @@ export function App() {
             const agent = await client.promoteSessionToAgent(sid, body);
             showToast(`已将单聊转为单 Agent @${agent.name}，现在可加入任意群组`);
           }}
+        />
+
+        <OnboardingModal
+          open={onboardingOpen}
+          client={client}
+          config={snapshot.config}
+          profiles={snapshot.profiles}
+          projects={snapshot.projects}
+          onCompleted={({ createdProjectId, toast: msg } = {}) => {
+            setOnboardingOpen(false);
+            if (createdProjectId) {
+              openProjectOverview(createdProjectId);
+            }
+            if (msg) showToast(msg);
+          }}
+          onSkip={() => setOnboardingOpen(false)}
         />
 
         {toast && (

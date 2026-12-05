@@ -213,6 +213,12 @@ fn build_router(state: AppState) -> Router {
         .route("/v2/plugins/{id}/app", get(handle_read_plugin_app))
         .route("/v2/plugins/install", post(handle_install_plugin))
         .route("/v2/plugins/install-git", post(handle_install_git_plugin))
+        .route("/v2/onboarding/detect-agents", get(handle_detect_local_agents))
+        .route("/v2/onboarding/catalog", get(handle_onboarding_catalog))
+        .route(
+            "/v2/onboarding/install-adapter",
+            post(handle_install_agent_adapter),
+        )
         .route("/v2/config", get(handle_get_config).put(handle_update_config))
         .route("/v2/remote", get(handle_remote_status).post(handle_remote_configure))
         .route("/v2/remote/pairing-code", post(handle_remote_pairing_code))
@@ -770,6 +776,52 @@ async fn handle_install_git_plugin(
 ) -> Response {
     match state.kernel.install_git_plugin(&body.repo_url).await {
         Ok(info) => (StatusCode::CREATED, Json(info)).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InstallAgentAdapterRequest {
+    plugin_id: Option<String>,
+    repo_url: Option<String>,
+    local_path: Option<String>,
+}
+
+async fn handle_detect_local_agents(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.kernel.detect_local_agents().await)
+}
+
+async fn handle_onboarding_catalog(State(state): State<AppState>) -> impl IntoResponse {
+    Json(state.kernel.official_agent_adapter_catalog())
+}
+
+async fn handle_install_agent_adapter(
+    State(state): State<AppState>,
+    Json(body): Json<InstallAgentAdapterRequest>,
+) -> Response {
+    match state
+        .kernel
+        .install_agent_adapter(
+            body.plugin_id.as_deref(),
+            body.repo_url.as_deref(),
+            body.local_path.as_deref(),
+        )
+        .await
+    {
+        Ok(plugin) => {
+            let detected_agents = state.kernel.detect_local_agents().await;
+            let catalog = state.kernel.official_agent_adapter_catalog();
+            (
+                StatusCode::CREATED,
+                Json(json!({
+                    "plugin": plugin,
+                    "detectedAgents": detected_agents,
+                    "catalog": catalog,
+                })),
+            )
+                .into_response()
+        }
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
 }

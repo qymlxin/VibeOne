@@ -79,6 +79,8 @@ pub struct RuntimeConfig {
     pub notifications_enabled: bool,
     #[serde(default = "default_profile_id")]
     pub default_profile_id: String,
+    #[serde(default)]
+    pub onboarding_completed: bool,
 }
 
 fn default_accent_color() -> String {
@@ -109,6 +111,7 @@ impl Default for RuntimeConfig {
             accent_color: default_accent_color(),
             notifications_enabled: false,
             default_profile_id: default_profile_id(),
+            onboarding_completed: false,
         }
     }
 }
@@ -130,4 +133,5 @@ pub struct RuntimeConfigPatch {
     pub accent_color: Option<String>,
     pub notifications_enabled: Option<bool>,
     pub default_profile_id: Option<String>,
+    pub onboarding_completed: Option<bool>,
 }

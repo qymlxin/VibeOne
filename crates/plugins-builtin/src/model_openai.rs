@@ -54,6 +54,7 @@ impl BuiltinPlugin for OpenAiModelPlugin {
                     "modelName": { "type": "string", "title": "模型名称" }
                 }
             })),
+            agent_adapter: None,
         }
     }
 
