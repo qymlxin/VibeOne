@@ -182,8 +182,18 @@ function XtermPane({
         });
     });
 
-    const resizeObserver = new ResizeObserver(() => doFit());
+    let resizingPanel = false;
+    const resizeObserver = new ResizeObserver(() => {
+      if (!resizingPanel) doFit();
+    });
     resizeObserver.observe(el);
+
+    const onPanelResize = (ev: Event) => {
+      const active = Boolean((ev as CustomEvent<{ active?: boolean }>).detail?.active);
+      resizingPanel = active;
+      if (!active) doFit();
+    };
+    window.addEventListener("vibeone:panel-resize", onPanelResize);
 
     const themeObserver = new MutationObserver(() => {
       const darkNow = document.documentElement.classList.contains("dark");
@@ -198,6 +208,7 @@ function XtermPane({
       disposed = true;
       cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
+      window.removeEventListener("vibeone:panel-resize", onPanelResize);
       themeObserver.disconnect();
       dataDisposable.dispose();
       unlisten?.();
