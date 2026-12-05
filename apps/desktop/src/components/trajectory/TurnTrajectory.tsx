@@ -105,7 +105,7 @@ function ExecutionSegment({
     cancelled: boolean,
     values?: Record<string, unknown>
   ) => Promise<void>;
-  onOpenFile?: (path: string) => void;
+  onOpenFile?: (path: string, mode?: "preview" | "source") => void;
 }) {
   const hasRunningStep =
     isTurnActive &&
@@ -270,7 +270,7 @@ export function TurnTrajectory({
     cancelled: boolean,
     values?: Record<string, unknown>
   ) => Promise<void>;
-  onOpenFile?: (path: string) => void;
+  onOpenFile?: (path: string, mode?: "preview" | "source") => void;
 }) {
   const isActive = turn.status === "running" || turn.status === "waiting_approval";
   const [elapsedMs, setElapsedMs] = useState(0);

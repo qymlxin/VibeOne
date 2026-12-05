@@ -24,6 +24,7 @@ import type {
   Turn,
   Workspace,
   WorkspaceGitSummary,
+  WorkspacePreviewFile,
   WorkspaceTreeEntry,
 } from "./types";
 
@@ -476,6 +477,15 @@ export class DaemonClient {
   ): Promise<{ path: string; totalLines: number; content: string }> {
     return this.request(
       `/v2/workspace/file?workspace=${encodeURIComponent(workspace)}&path=${encodeURIComponent(path)}`
+    );
+  }
+
+  workspaceFilePreview(
+    workspace: string,
+    path: string
+  ): Promise<WorkspacePreviewFile> {
+    return this.request<WorkspacePreviewFile>(
+      `/v2/workspace/preview?workspace=${encodeURIComponent(workspace)}&path=${encodeURIComponent(path)}`
     );
   }
 

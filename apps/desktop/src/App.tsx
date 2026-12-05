@@ -66,6 +66,7 @@ export function App() {
     runId?: string;
     changes?: WorkspaceGitDiffEntry[];
     filePath?: string;
+    viewMode?: "preview" | "source";
   } | null>(null);
 
   const [newProjectOpen, setNewProjectOpen] = useState(false);

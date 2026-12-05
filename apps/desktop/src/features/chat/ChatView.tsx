@@ -56,7 +56,12 @@ interface ChatViewProps {
   ) => Promise<void>;
   onOpenPanelTab: (
     tabKind: string,
-    extra?: { runId?: string; changes?: WorkspaceGitDiffEntry[]; filePath?: string }
+    extra?: {
+      runId?: string;
+      changes?: WorkspaceGitDiffEntry[];
+      filePath?: string;
+      viewMode?: "preview" | "source";
+    }
   ) => void;
   onSaveArtifact: (title: string, content: string, turnId?: string) => Promise<void>;
 }
@@ -140,16 +145,24 @@ export function ChatView({
     lastTurn?.assistantMessage?.length,
   ]);
 
-  const handleOpenChatFile = (rawPath: string) => {
-    const cleaned = rawPath.replace(/^file:\/\//, "");
+  const handleOpenChatFile = (
+    rawPath: string,
+    mode: "preview" | "source" = "preview"
+  ) => {
+    const cleaned = rawPath.replace(/^file:\/\//, "").trim();
     const ws = session.workspacePath.replace(/\/+$/, "");
     if (!cleaned.startsWith("/")) {
-      onOpenPanelTab("files", { filePath: cleaned });
+      onOpenPanelTab("files", { filePath: cleaned, viewMode: mode });
       return;
     }
     if (cleaned === ws || cleaned.startsWith(`${ws}/`)) {
       const rel = cleaned.slice(ws.length).replace(/^\/+/, "");
-      onOpenPanelTab("files", { filePath: rel });
+      onOpenPanelTab("files", { filePath: rel, viewMode: mode });
+      return;
+    }
+    // 系统临时目录 (/tmp / /private/tmp) 中由 Agent 生成的预览产物也直接支持应用内打开预览
+    if (cleaned.startsWith("/tmp/") || cleaned.startsWith("/private/tmp/")) {
+      onOpenPanelTab("files", { filePath: cleaned, viewMode: mode });
       return;
     }
     void openExternalUrl(`file://${cleaned}`);

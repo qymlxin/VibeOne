@@ -24,6 +24,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { FileContextMenu, type FileContextMenuState } from "@/components/ui/file-context-menu";
 import { PierrePatchView } from "@/components/ui/pierre-code";
 import { cn, formatDuration } from "@/lib/utils";
 import type { TrajectoryStep } from "@/lib/types";
@@ -52,9 +53,10 @@ export function FileReadCluster({
   onOpenFile,
 }: {
   steps: ToolCallStep[];
-  onOpenFile?: (path: string) => void;
+  onOpenFile?: (path: string, mode?: "preview" | "source") => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<FileContextMenuState | null>(null);
   const selected = steps.find((s) => s.id === selectedId) ?? null;
   const selectedText = selected ? selected.output?.trim() || "" : "";
 
@@ -80,13 +82,18 @@ export function FileReadCluster({
               key={step.id}
               type="button"
               onClick={() => {
-                if (hasOutput) {
+                if (onOpenFile && display) {
+                  onOpenFile(display, "preview");
+                } else if (hasOutput) {
                   setSelectedId(isActive ? null : step.id);
-                } else if (onOpenFile && display) {
-                  onOpenFile(display);
                 }
               }}
-              title={display}
+              onContextMenu={(e) => {
+                if (!display) return;
+                e.preventDefault();
+                setCtxMenu({ x: e.clientX, y: e.clientY, filePath: display });
+              }}
+              title={`${display}\n左键：应用内打开预览 · 右键：选择其他方式打开`}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11.5px] font-mono transition-colors cursor-pointer",
                 isActive
@@ -95,7 +102,7 @@ export function FileReadCluster({
               )}
             >
               {step.status === "running" && (
-                <Loader2 className="h-3 w-3 animate-spin text-[#2f74ff]" />
+                <Loader2 className="h-3 w-3 animate-spin text-primary" />
               )}
               <span className="max-w-[240px] truncate">{display}</span>
               {step.status === "completed" && step.durationMs > 0 && (
@@ -113,8 +120,32 @@ export function FileReadCluster({
           {selectedText}
         </pre>
       )}
+
+      <FileContextMenu
+        menu={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onOpenInApp={onOpenFile}
+      />
     </div>
   );
+}
+
+function explainExitCode(code: number | null | undefined): string | null {
+  if (code === null || code === undefined || code === 0) return null;
+  switch (code) {
+    case 1:
+      return "命令返回退出码 1（常见于环境探测未命中如 command -v / rg 无匹配，或脚本断言未通过；且无标准输出）";
+    case 2:
+      return "命令返回退出码 2（命令行参数语法错误或目标文件不存在）";
+    case 126:
+      return "命令返回退出码 126（目标程序无可执行权限）";
+    case 127:
+      return "命令返回退出码 127（未找到可执行命令：该工具未安装或不在当前子进程 PATH 中）";
+    case 128:
+      return "命令返回退出码 128（常见于非 Git 仓库目录执行 git 命令）";
+    default:
+      return `命令以非零退出码 ${code} 结束（标准输出为空，错误流可能已被重定向到日志文件）`;
+  }
 }
 
 /**
@@ -137,7 +168,8 @@ export function CommandToolCard({ step }: { step: ToolCallStep }) {
 
   const exitOk = step.exitCode === 0;
   const outputText = step.output?.trim() ?? "";
-  const hasDetails = Boolean(outputText || extraLineCount > 0);
+  const exitHint = !outputText ? explainExitCode(step.exitCode) : null;
+  const hasDetails = Boolean(outputText || extraLineCount > 0 || exitHint);
 
   const copyCmd = async () => {
     await navigator.clipboard?.writeText(cmdText).catch(() => {});
@@ -229,7 +261,7 @@ export function CommandToolCard({ step }: { step: ToolCallStep }) {
               </pre>
             </div>
           )}
-          {outputText && (
+          {outputText ? (
             <div className="px-2.5 py-2">
               {extraLineCount > 0 && (
                 <div className="mb-1 text-[10px] font-sans text-muted-foreground">终端输出</div>
@@ -238,7 +270,11 @@ export function CommandToolCard({ step }: { step: ToolCallStep }) {
                 {outputText}
               </pre>
             </div>
-          )}
+          ) : exitHint ? (
+            <div className="px-2.5 py-2 text-[11px] text-muted-foreground font-sans">
+              {exitHint}
+            </div>
+          ) : null}
         </CollapsibleContent>
       )}
     </Collapsible>

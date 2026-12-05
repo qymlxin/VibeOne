@@ -1,7 +1,8 @@
 import { useState } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, Copy, ExternalLink, FileCode2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, FileCode2, FileText, Globe, Image as ImageIcon } from "lucide-react";
+import { FileContextMenu, type FileContextMenuState } from "@/components/ui/file-context-menu";
 import { openExternalUrl } from "@/lib/native";
 import { cn } from "@/lib/utils";
 
@@ -73,11 +74,24 @@ function normalizeLocalHref(href: string): string | null {
   return null;
 }
 
+function getFileLinkMeta(localPath: string): { previewable: boolean; icon: "svg" | "html" | "md" | "img" | "code" } {
+  const ext = localPath.includes(".")
+    ? localPath.slice(localPath.lastIndexOf(".") + 1).toLowerCase()
+    : "";
+  if (ext === "svg") return { previewable: true, icon: "svg" };
+  if (ext === "html" || ext === "htm") return { previewable: true, icon: "html" };
+  if (ext === "md" || ext === "markdown" || ext === "mdx") return { previewable: true, icon: "md" };
+  if (["png", "jpg", "jpeg", "gif", "webp", "ico", "bmp"].includes(ext)) {
+    return { previewable: true, icon: "img" };
+  }
+  return { previewable: false, icon: "code" };
+}
+
 /**
  * 统一的对话流 Markdown 渲染器：
- * - 优雅支持 GFM 表格、列表、任务清单、代码块一键复制；
- * - 智能拦截 `file://` 与工作区文件链接，点击直达右侧文件浏览器或系统打开；
- * - 安全渲染内嵌 base64 / 本地 / 远程预览图。
+ * - 左键点击本地/产物文件链接：默认直接在 APP 内右侧工作区打开预览（SVG/HTML/Markdown/图片/源码）；
+ * - 右键点击文件链接：弹出「应用内预览 / 查看源码 / 使用其他应用打开 / 在访达中显示 / 复制路径」菜单；
+ * - 支持内嵌 base64 / 本地 / 远程预览图与代码块一键复制。
  */
 export function MarkdownContent({
   content,
@@ -88,8 +102,10 @@ export function MarkdownContent({
   content: string;
   streaming?: boolean;
   className?: string;
-  onOpenFile?: (filePath: string) => void;
+  onOpenFile?: (filePath: string, mode?: "preview" | "source") => void;
 }) {
+  const [ctxMenu, setCtxMenu] = useState<FileContextMenuState | null>(null);
+
   return (
     <div className={cn("vibe-prose break-words", className)}>
       <ReactMarkdown
@@ -109,6 +125,16 @@ export function MarkdownContent({
             const targetHref = href ?? "";
             const localPath = normalizeLocalHref(targetHref);
             if (localPath) {
+              const meta = getFileLinkMeta(localPath);
+              const Icon =
+                meta.icon === "html"
+                  ? Globe
+                  : meta.icon === "img" || meta.icon === "svg"
+                    ? ImageIcon
+                    : meta.icon === "md"
+                      ? FileText
+                      : FileCode2;
+
               return (
                 <a
                   {...props}
@@ -116,16 +142,27 @@ export function MarkdownContent({
                   onClick={(e) => {
                     e.preventDefault();
                     if (onOpenFile) {
-                      onOpenFile(localPath);
+                      onOpenFile(localPath, "preview");
                     } else {
                       void openExternalUrl(targetHref);
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-background-subtle/80 px-1.5 py-0.5 text-[12.5px] font-medium text-foreground no-underline hover:bg-accent transition-colors align-baseline"
-                  title={localPath}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setCtxMenu({
+                      x: e.clientX,
+                      y: e.clientY,
+                      filePath: localPath,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-1.5 py-0.5 text-[12px] font-medium text-foreground no-underline shadow-2xs hover:border-primary/50 hover:bg-surface-elevated transition-colors align-baseline"
+                  title={`${localPath}\n左键：应用内打开预览 · 右键：选择其他方式打开`}
                 >
-                  <FileCode2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  <Icon className="h-3.5 w-3.5 text-primary shrink-0" />
                   <span>{children}</span>
+                  {meta.previewable && (
+                    <Eye className="h-3 w-3 text-muted-foreground/80 shrink-0" />
+                  )}
                 </a>
               );
             }
@@ -139,7 +176,7 @@ export function MarkdownContent({
                     void openExternalUrl(targetHref);
                   }
                 }}
-                className="inline-flex items-center gap-0.5 text-[#2f74ff] hover:underline"
+                className="inline-flex items-center gap-0.5 text-primary hover:underline"
               >
                 <span>{children}</span>
                 <ExternalLink className="h-3 w-3 opacity-70" />
@@ -181,9 +218,15 @@ export function MarkdownContent({
       {streaming && (
         <span
           aria-label="正在流式生成"
-          className="ml-1 inline-block h-4 w-1.5 align-middle rounded-xs bg-[#2f74ff] animate-pulse"
+          className="ml-1 inline-block h-4 w-1.5 align-middle rounded-xs bg-primary animate-pulse"
         />
       )}
+
+      <FileContextMenu
+        menu={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onOpenInApp={onOpenFile}
+      />
     </div>
   );
 }
