@@ -479,45 +479,86 @@ export function Sidebar({
 
           return (
             <>
-              <div className="flex items-center gap-1.5 px-2.5 pt-2.5 pb-1.5">
-                <button
-                  type="button"
-                  onClick={() => onEnterSpace?.(null)}
-                  title="返回全局工作台"
-                  aria-label="返回全局工作台"
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+              {/* 1:1 复刻原版 .space-sidebar-heading：空间名 + 极简「+」新建菜单 */}
+              <div className="flex items-center gap-2 px-3.5 pt-3.5 pb-2">
+                <strong
+                  title={spaceTitle}
+                  className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-foreground"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[12.5px] font-semibold leading-tight">
-                    {spaceTitle}
-                  </div>
-                  <div className="truncate text-[10px] text-muted-foreground">
-                    {isTeamSpace ? "群专属 Agent 空间" : "项目专属空间"}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onOpenNewSession({
-                      projectId: scopedProject?.id,
-                      kind: "agent",
-                      joinTeamId: isTeamSpace ? scopedTeam?.id : undefined,
-                    })
-                  }
-                  title={
-                    isTeamSpace ? "新建本群专属 Agent" : "在该空间新建会话 / Agent"
-                  }
-                  aria-label="新建空间成员"
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
+                  {spaceTitle}
+                </strong>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      title="新建空间成员或团队"
+                      aria-label="新建空间成员"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44">
+                    <DropdownMenuItem
+                      onClick={() =>
+                        onOpenNewSession({
+                          projectId: scopedProject?.id,
+                          kind: "agent",
+                          joinTeamId: isTeamSpace ? scopedTeam?.id : undefined,
+                        })
+                      }
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>{isTeamSpace ? "新建群专属 Agent" : "新建 Agent"}</span>
+                    </DropdownMenuItem>
+                    {!isTeamSpace && (
+                      <DropdownMenuItem
+                        onClick={() =>
+                          onOpenNewSession({
+                            projectId: scopedProject?.id,
+                            kind: "team",
+                          })
+                        }
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        <span>新建 Agent Team</span>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                      onClick={() =>
+                        onOpenNewSession({
+                          projectId: scopedProject?.id,
+                          kind: "direct",
+                        })
+                      }
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      <span>新建单聊</span>
+                    </DropdownMenuItem>
+                    <div className="my-1 h-px bg-border" />
+                    <DropdownMenuItem onClick={onOpenNewProject}>
+                      <FolderPlus className="h-3.5 w-3.5" />
+                      <span>新建项目</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
 
-              {/* 搜索空间成员 */}
-              <div className="px-2.5 pb-2 space-y-1.5">
+              {/* 原版经典「首页」返回入口 + 搜索成员 */}
+              <div className="px-2.5 pb-1.5 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onEnterSpace?.(null);
+                    onOpenHome();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <Home className="h-3.5 w-3.5 shrink-0" />
+                  <span>首页</span>
+                  <ArrowLeft className="ml-auto h-3 w-3 opacity-60" />
+                </button>
+
                 <label className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1 text-muted-foreground focus-within:border-primary transition-all">
                   <Search className="h-3.5 w-3.5 shrink-0 opacity-75" />
                   <input
@@ -525,7 +566,7 @@ export function Sidebar({
                     aria-label="搜索空间成员"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="搜索空间 Agent"
+                    placeholder="搜索 Agent 与 Agent Team"
                     className="w-full min-w-0 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
                   />
                   {query && (
@@ -538,32 +579,11 @@ export function Sidebar({
                     </button>
                   )}
                 </label>
-
-                {/* 若当前为群专属空间，置顶群聊主频道入口 */}
-                {isTeamSpace && scopedTeam && (
-                  <button
-                    type="button"
-                    onClick={() => onSelectGroup(scopedTeam.id)}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors cursor-pointer",
-                      activeView.kind === "group" &&
-                        activeView.groupId === scopedTeam.id
-                        ? "bg-[var(--selected)] text-[var(--selected-fg)]"
-                        : "bg-surface/60 text-foreground/85 hover:bg-accent"
-                    )}
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 text-primary shrink-0" />
-                    <span className="truncate flex-1 text-left">群聊主频道</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      {scopedTeam.messages.length}
-                    </span>
-                  </button>
-                )}
               </div>
 
-              {/* 复刻原版置顶固定 Master 大卡片（不可删除） */}
+              {/* 1:1 复刻原版 `.space-steward`：无边框大留白居中 Master 卡片（极简克制） */}
               {spaceMaster && (
-                <div className="px-2.5 pb-2.5">
+                <div className="px-3 py-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -571,10 +591,10 @@ export function Sidebar({
                       onSelectSession(spaceMaster.sessionId)
                     }
                     className={cn(
-                      "flex w-full flex-col items-center gap-1 rounded-xl border px-3 py-3 text-center transition-colors cursor-pointer",
+                      "grid w-full justify-items-center gap-1 rounded-[12px] px-2 py-4 text-center transition-colors cursor-pointer",
                       masterActive
-                        ? "border-primary/40 bg-[var(--selected)]"
-                        : "border-amber-500/25 bg-amber-500/[0.06] hover:bg-amber-500/[0.11]"
+                        ? "bg-[var(--selected)]"
+                        : "hover:bg-accent"
                     )}
                   >
                     <SessionAvatar
@@ -584,54 +604,65 @@ export function Sidebar({
                       size="lg"
                       isMaster
                       animated
+                      className="!h-[49px] !w-[49px] mb-1"
                     />
-                    <div className="mt-1 flex items-center gap-1 text-[13px] font-semibold">
-                      <span>Master</span>
-                    </div>
-                    <div className="flex items-center gap-1 text-[10px] text-amber-700 dark:text-amber-400">
+                    <strong className="text-[14px] font-semibold text-foreground">
+                      Master
+                    </strong>
+                    <small className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
                       <Shield className="h-2.5 w-2.5 shrink-0" />
                       <span>
                         {isTeamSpace ? "群总控" : "项目总控"} · 固定成员
                       </span>
-                    </div>
-                    <div className="truncate max-w-full text-[10px] font-mono text-muted-foreground">
-                      {modelLabelFor(spaceMaster)} · {statusTextFor(spaceMaster)}
-                    </div>
+                    </small>
                   </button>
                 </div>
               )}
 
-              {/* 空间专属成员列表 */}
+              {/* 空间专属成员列表（完全复刻原版 30px 头像行 .space-member） */}
               <ScrollArea className="flex-1 px-2">
-                <div className="space-y-3 py-1">
-                  <section className="space-y-1">
-                    <div className="flex items-center justify-between px-1.5 text-[10.5px] font-semibold text-muted-foreground">
-                      <span>
-                        {isTeamSpace ? "群专属 Agent" : "预设 Agent"} (
-                        {spaceMembers.length})
+                <div className="space-y-2.5 py-1">
+                  {isTeamSpace && scopedTeam && (
+                    <button
+                      type="button"
+                      onClick={() => onSelectGroup(scopedTeam.id)}
+                      className={cn(
+                        "flex w-full items-center gap-2.5 rounded-[9px] px-2 py-2 text-left transition-colors cursor-pointer",
+                        activeView.kind === "group" &&
+                          activeView.groupId === scopedTeam.id
+                          ? "bg-[var(--selected)] text-foreground"
+                          : "hover:bg-accent text-foreground/90"
+                      )}
+                    >
+                      <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-lg text-muted-foreground">
+                        <Users className="h-[19px] w-[19px]" />
                       </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenNewSession({
-                            projectId: scopedProject?.id,
-                            kind: "agent",
-                            joinTeamId: isTeamSpace
-                              ? scopedTeam?.id
-                              : undefined,
-                          })
-                        }
-                        className="rounded p-0.5 hover:bg-accent hover:text-foreground cursor-pointer"
-                        title="新建 Agent"
-                      >
-                        <Plus className="h-3 w-3" />
-                      </button>
+                      <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
+                        <strong className="truncate text-[12px] font-medium">
+                          群聊主频道
+                          <small className="ml-1.5 font-normal text-muted-foreground">
+                            {scopedTeam.memberAgentIds.length}
+                          </small>
+                        </strong>
+                        <small className="truncate text-[10px] text-muted-foreground">
+                          Agent Team · {scopedTeam.messages.length} 条消息
+                        </small>
+                      </span>
+                    </button>
+                  )}
+
+                  <section className="space-y-0.5">
+                    <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
+                      <span>{isTeamSpace ? "群专属 Agent" : "成员 Agent"}</span>
+                      <small className="text-[10px] tabular-nums">
+                        {spaceMembers.length}
+                      </small>
                     </div>
                     {spaceMembers.length === 0 ? (
-                      <p className="px-2 py-2 text-[11px] leading-relaxed text-muted-foreground">
+                      <p className="px-2.5 py-1.5 text-[11px] leading-[1.7] text-muted-foreground">
                         {isTeamSpace
-                          ? "点击上方 + 为该群创建专属 Agent 成员。"
-                          : "暂无预设 Agent，点击 + 创建或在单聊顶栏「设为 Agent」。"}
+                          ? "点击右上角 + 为该群添加专属 Agent 成员。"
+                          : "为项目添加有名字的 Agent，或创建一个协作 Agent Team。"}
                       </p>
                     ) : (
                       spaceMembers.map((agent) => {
@@ -647,10 +678,10 @@ export function Sidebar({
                               onSelectSession(agent.sessionId)
                             }
                             className={cn(
-                              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer",
+                              "flex w-full items-center gap-2.5 rounded-[9px] px-2 py-2 text-left transition-colors cursor-pointer",
                               active
-                                ? "bg-[var(--selected)] text-foreground font-medium"
-                                : "text-foreground/85 hover:bg-accent"
+                                ? "bg-[var(--selected)] text-foreground"
+                                : "text-foreground/90 hover:bg-accent"
                             )}
                           >
                             <SessionAvatar
@@ -659,15 +690,16 @@ export function Sidebar({
                               shape={agent.avatarShape}
                               size="sm"
                               animated
+                              className="!h-[30px] !w-[30px]"
                             />
-                            <div className="min-w-0 flex-1 leading-tight">
-                              <div className="truncate text-[12px] font-medium">
-                                @{agent.name}
-                              </div>
-                              <div className="mt-0.5 truncate text-[10px] text-muted-foreground">
+                            <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
+                              <strong className="truncate text-[12px] font-medium">
+                                {agent.name}
+                              </strong>
+                              <small className="truncate text-[10px] text-muted-foreground">
                                 {modelLabelFor(agent)} · {statusTextFor(agent)}
-                              </div>
-                            </div>
+                              </small>
+                            </span>
                           </button>
                         );
                       })
@@ -675,63 +707,58 @@ export function Sidebar({
                   </section>
 
                   {!isTeamSpace && spaceTeams.length > 0 && (
-                    <section className="space-y-1">
-                      <div className="flex items-center justify-between px-1.5 text-[10.5px] font-semibold text-muted-foreground">
-                        <span>Agent Team ({spaceTeams.length})</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenNewSession({
-                              projectId: scopedProject?.id,
-                              kind: "team",
-                            })
-                          }
-                          className="rounded p-0.5 hover:bg-accent hover:text-foreground cursor-pointer"
-                          title="新建 Agent Team"
-                        >
-                          <Plus className="h-3 w-3" />
-                        </button>
+                    <section className="space-y-0.5">
+                      <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
+                        <span>Agent Team</span>
+                        <small className="text-[10px] tabular-nums">
+                          {spaceTeams.length}
+                        </small>
                       </div>
                       {spaceTeams.map((g) => (
-                        <div
+                        <button
                           key={g.id}
-                          className="group/team flex items-center gap-1 rounded-lg hover:bg-accent"
+                          type="button"
+                          onClick={() => {
+                            onSelectGroup(g.id);
+                            onEnterSpace?.({ kind: "team", groupId: g.id });
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-[9px] px-2 py-2 text-left transition-colors hover:bg-accent cursor-pointer"
                         >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onSelectGroup(g.id);
-                              onEnterSpace?.({ kind: "team", groupId: g.id });
-                            }}
-                            className="flex flex-1 min-w-0 items-center gap-2 px-2 py-1.5 text-left text-[12px] cursor-pointer"
-                          >
-                            <Users className="h-3.5 w-3.5 text-primary shrink-0" />
-                            <span className="truncate flex-1">{g.name}</span>
-                            <span className="text-[10px] text-muted-foreground">
-                              {g.memberAgentIds.length}
-                            </span>
-                          </button>
-                        </div>
+                          <span className="grid h-[30px] w-[30px] shrink-0 place-items-center text-muted-foreground">
+                            <Users className="h-[19px] w-[19px]" />
+                          </span>
+                          <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
+                            <strong className="truncate text-[12px] font-medium text-foreground">
+                              {g.name}
+                              <small className="ml-1.5 font-normal text-muted-foreground">
+                                {g.memberAgentIds.length}
+                              </small>
+                            </strong>
+                            <small className="truncate text-[10px] text-muted-foreground">
+                              Agent Team · 含 Master
+                            </small>
+                          </span>
+                        </button>
                       ))}
                     </section>
                   )}
                 </div>
               </ScrollArea>
 
-              {/* 空间底部快捷栏（复刻原版查看项目代码） */}
-              <div className="border-t border-border px-2.5 py-2 flex items-center justify-between gap-2">
+              {/* 1:1 复刻原版 `.space-sidebar-footer` */}
+              <footer className="grid gap-1.5 border-t border-border px-4 py-3.5">
                 <button
                   type="button"
                   onClick={() => onOpenCode?.()}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] text-foreground/85 hover:bg-accent cursor-pointer"
+                  className="inline-flex items-center gap-2 text-left text-[12px] text-foreground hover:opacity-80 cursor-pointer"
                 >
                   <FolderOpen className="h-3.5 w-3.5 text-muted-foreground" />
                   <span>查看项目代码</span>
                 </button>
                 <span className="text-[10px] text-muted-foreground">
-                  {scopedProject?.paths.length ?? 0} 目录
+                  {scopedProject?.paths.length ?? 0} 个工作目录
                 </span>
-              </div>
+              </footer>
             </>
           );
         })()
