@@ -132,8 +132,8 @@ export function ContextWorkbench({
 
   const [tabs, setTabs] = useState<ContextTabItem[]>([
     { id: "tab-files", kind: "files", title: "文件" },
-    { id: "tab-changes", kind: "changes", title: "Git Diff" },
-    { id: "tab-browser", kind: "browser", title: "浏览器" },
+    { id: "tab-changes", kind: "changes", title: "变更" },
+    { id: "tab-browser", kind: "browser", title: "网页" },
   ]);
   const [activeTabId, setActiveTabId] = useState("tab-files");
   const [launcherQuery, setLauncherQuery] = useState("");
@@ -248,6 +248,8 @@ export function ContextWorkbench({
   }, [client, workspacePath]);
 
   useEffect(() => {
+    setFiles([]);
+    setGit(null);
     setSelectedFile(null);
     setPreviewError(null);
     void refreshWorkspace();
@@ -520,40 +522,44 @@ export function ContextWorkbench({
               />
             </form>
 
-            {/* 统一单色高定 2×2 紧凑圆角卡片 */}
+            {/* 统一单色高定 2×2 紧凑圆角卡片（小白友好表达，零技术黑话） */}
             <div className="v4-launcher-grid">
               {[
                 {
                   kind: "files" as const,
-                  title: "文件预览",
-                  meta: `${flatFiles.length} 个工作区文件`,
+                  tabTitle: "文件",
+                  title: "文件",
+                  meta: "浏览与预览项目文件",
                   Icon: FilesDuotoneIcon,
                 },
                 {
                   kind: "changes" as const,
-                  title: "Git Diff",
-                  meta: git
-                    ? `${git.changes.length} 处变更 · ${git.branch || "HEAD"}`
-                    : "代码差异审阅",
+                  tabTitle: "变更",
+                  title: "变更",
+                  meta: git?.changes.length
+                    ? `${git.changes.length} 个文件有改动`
+                    : "查看最近修改记录",
                   Icon: GitDiffDuotoneIcon,
                 },
                 {
                   kind: "terminal" as const,
-                  title: "集成终端",
-                  meta: "本机 zsh · 实时 PTY",
+                  tabTitle: "终端",
+                  title: "终端",
+                  meta: "运行命令",
                   Icon: TerminalDuotoneIcon,
                 },
                 {
                   kind: "browser" as const,
-                  title: "内置浏览器",
-                  meta: "预览网页与圈选批注",
+                  tabTitle: "网页",
+                  title: "网页",
+                  meta: "浏览并圈选批注页面",
                   Icon: BrowserDuotoneIcon,
                 },
-              ].map(({ kind, title, meta, Icon }) => (
+              ].map(({ kind, tabTitle, title, meta, Icon }) => (
                 <button
                   key={kind}
                   type="button"
-                  onClick={() => openOrAddTab(kind, title === "文件预览" ? "文件" : title === "集成终端" ? "终端" : title === "内置浏览器" ? "浏览器" : title)}
+                  onClick={() => openOrAddTab(kind, tabTitle)}
                   className="group flex min-w-0 flex-col items-start gap-2.5 rounded-2xl border border-border bg-surface p-3.5 text-left transition-all hover:border-foreground/25 hover:bg-surface-elevated cursor-pointer"
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/80 bg-background-subtle text-foreground/85 transition-transform group-hover:scale-105">
@@ -571,50 +577,34 @@ export function ContextWorkbench({
               ))}
             </div>
 
-            {/* 统一长条列表：快速直达最近文件与常用本地服务（替代杂乱胶囊群） */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between px-1 text-[11px] font-medium text-muted-foreground">
-                <span>{launcherQuery.trim() ? "匹配结果" : "快速直达"}</span>
-                <span className="font-mono opacity-75">{workspaceName}</span>
+            {/* 极简最近文件长条列表（移除冗余端口胶囊） */}
+            {filteredLauncherFiles.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="px-1 text-[11px] font-medium text-muted-foreground">
+                  {launcherQuery.trim() ? "匹配文件" : "最近文件"}
+                </div>
+                <div className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/60">
+                  {filteredLauncherFiles.slice(0, 4).map((f) => (
+                    <button
+                      key={f.path}
+                      type="button"
+                      onClick={() => {
+                        openOrAddTab("files", "文件");
+                        void openPathPreview(f.path, "preview");
+                      }}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] transition-colors hover:bg-accent cursor-pointer"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        <span className="truncate font-mono text-foreground/90">{f.path}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="overflow-hidden rounded-xl border border-border bg-surface divide-y divide-border/60">
-                {filteredLauncherFiles.slice(0, 3).map((f) => (
-                  <button
-                    key={f.path}
-                    type="button"
-                    onClick={() => {
-                      openOrAddTab("files", "文件");
-                      void openPathPreview(f.path, "preview");
-                    }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] transition-colors hover:bg-accent cursor-pointer"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate font-mono text-foreground/90">{f.path}</span>
-                    </span>
-                    <span className="shrink-0 text-[10.5px] text-muted-foreground">预览</span>
-                  </button>
-                ))}
-                {!launcherQuery.trim() && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPendingBrowserUrl("http://127.0.0.1:5174");
-                      openOrAddTab("browser", "浏览器");
-                    }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[12px] transition-colors hover:bg-accent cursor-pointer"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate font-mono text-foreground/90">http://127.0.0.1:5174</span>
-                    </span>
-                    <span className="shrink-0 text-[10.5px] text-muted-foreground">本地服务</span>
-                  </button>
-                )}
-              </div>
-            </div>
+            )}
 
-            {/* 底部极简附加工具行（产物 / 执行记录 / 已安装插件面板） */}
+            {/* 底部极简附加入口 */}
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-1 text-[11.5px] text-muted-foreground">
               <button
                 type="button"
@@ -623,14 +613,6 @@ export function ContextWorkbench({
               >
                 <Bookmark className="h-3 w-3" />
                 已保存产物
-              </button>
-              <button
-                type="button"
-                onClick={() => openOrAddTab("runs", "执行记录")}
-                className="inline-flex items-center gap-1 hover:text-foreground cursor-pointer"
-              >
-                <Activity className="h-3 w-3" />
-                执行记录
               </button>
               {pluginPanels.map((pp) => (
                 <button

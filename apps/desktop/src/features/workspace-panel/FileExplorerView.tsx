@@ -492,7 +492,7 @@ export function FileExplorerView({
           {selectedFile ? selectedFile.path : workspaceName || "工作区文件"}
         </span>
         <span className="shrink-0">
-          {selectedFile ? "只读预览 · @pierre/diffs" : "工作区文件"}
+          {selectedFile ? "只读预览" : "项目文件"}
         </span>
       </footer>
 

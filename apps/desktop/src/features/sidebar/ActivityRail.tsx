@@ -27,6 +27,8 @@ interface ActivityRailProps {
   onOpenNewProject: () => void;
   onToggleTheme: () => void;
   onOpenSettings: (page?: string) => void;
+  onHoverScope?: (scope: { kind: "global" } | { kind: "project"; projectId: string }) => void;
+  onLeaveRail?: () => void;
 }
 
 /**
@@ -48,29 +50,33 @@ export function ActivityRail({
   onOpenNewProject,
   onToggleTheme,
   onOpenSettings,
+  onHoverScope,
+  onLeaveRail,
 }: ActivityRailProps) {
   const railButton = (
     active: boolean,
     label: string,
     onClick: () => void,
     children: React.ReactNode,
-    badge?: number
+    badge?: number,
+    onHover?: () => void
   ) => (
     <button
       type="button"
       onClick={onClick}
+      onMouseEnter={onHover}
       title={label}
       aria-label={label}
       className={cn(
         "group relative flex h-9 w-9 items-center justify-center rounded-xl transition-all cursor-pointer",
         active
-          ? "bg-[var(--selected)] text-primary shadow-2xs"
+          ? "bg-accent text-foreground shadow-2xs"
           : "text-muted-foreground hover:bg-accent hover:text-foreground"
       )}
     >
       {active && (
         <span
-          className="absolute -left-[6px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
+          className="absolute -left-[6px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-foreground"
           aria-hidden="true"
         />
       )}
@@ -86,36 +92,42 @@ export function ActivityRail({
   return (
     <nav
       aria-label="主空间导航"
-      className="flex h-full w-[48px] shrink-0 flex-col items-center justify-between border-r border-border bg-[var(--rail-bg)] py-2.5 select-none"
+      onMouseLeave={onLeaveRail}
+      className="relative z-30 flex h-full w-[48px] shrink-0 flex-col items-center justify-between border-r border-border bg-[var(--rail-bg)] py-2.5 select-none"
     >
       {/* 顶部：全局首页 + 项目空间导航 */}
       <div className="flex flex-col items-center gap-1.5">
         {railButton(
           section === "global_home",
-          "全局首页（所有项目与动态）",
+          "首页",
           onOpenGlobalHome,
-          <Home className="h-[17px] w-[17px]" strokeWidth={1.75} />
+          <Home className="h-[17px] w-[17px]" strokeWidth={1.75} />,
+          undefined,
+          () => onHoverScope?.({ kind: "global" })
         )}
 
         <div className="my-1 h-px w-6 bg-border" />
 
-        {/* 项目徽章切换列表（最多显示前 4 个，当前激活项目高亮） */}
+        {/* 项目徽章切换列表 */}
         {projects.slice(0, 4).map((project) => {
           const isCurrentProj = activeProject?.id === project.id;
           const initials = project.name.replace(/[^a-zA-Z0-9\u4e00-\u9fa5]/g, "").slice(0, 2).toUpperCase() || "PR";
-          const projColor = project.color || "#3564f5";
+          const projColor = project.color || "#3f3f46";
           return (
             <button
               key={project.id}
               type="button"
               onClick={() => onSelectProject(project.id)}
-              title={`进入项目：${project.name}`}
+              onMouseEnter={() =>
+                onHoverScope?.({ kind: "project", projectId: project.id })
+              }
+              title={project.name}
               aria-label={`进入项目 ${project.name}`}
               className={cn(
                 "relative flex h-8 w-8 items-center justify-center rounded-xl text-[10.5px] font-bold tracking-tight transition-all cursor-pointer",
                 isCurrentProj && section !== "global_home"
-                  ? "text-white shadow-sm ring-2 ring-primary/35 ring-offset-1 ring-offset-[var(--rail-bg)]"
-                  : "border border-border bg-surface text-foreground/80 hover:border-primary/40 hover:text-foreground"
+                  ? "text-white shadow-sm ring-2 ring-foreground/20 ring-offset-1 ring-offset-[var(--rail-bg)]"
+                  : "border border-border bg-surface text-foreground/80 hover:border-foreground/30 hover:text-foreground"
               )}
               style={
                 isCurrentProj && section !== "global_home"
@@ -137,8 +149,8 @@ export function ActivityRail({
         <button
           type="button"
           onClick={onOpenNewProject}
-          title="新建项目空间"
-          aria-label="新建项目空间"
+          title="新建项目"
+          aria-label="新建项目"
           className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -150,17 +162,20 @@ export function ActivityRail({
 
             {railButton(
               section === "project_overview",
-              `${activeProject.name} · 项目总览`,
+              "项目总览",
               onOpenProjectOverview,
-              <LayoutGrid className="h-[17px] w-[17px]" strokeWidth={1.75} />
+              <LayoutGrid className="h-[17px] w-[17px]" strokeWidth={1.75} />,
+              undefined,
+              () => onHoverScope?.({ kind: "project", projectId: activeProject.id })
             )}
 
             {railButton(
               section === "project_im",
-              `${activeProject.name} · 协作空间（群组与 Agent）`,
+              "协作空间",
               onOpenProjectIm,
               <MessageSquare className="h-[17px] w-[17px]" strokeWidth={1.75} />,
-              pendingCount
+              pendingCount,
+              () => onHoverScope?.({ kind: "project", projectId: activeProject.id })
             )}
           </>
         )}

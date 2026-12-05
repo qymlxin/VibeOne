@@ -512,8 +512,8 @@ export function Sidebar({
 
     return (
       <>
-        {/* 顶部项目头部 + 新建菜单 */}
-        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/70 px-3">
+        {/* 顶部项目名 + 新建菜单（极简清爽，无技术副标） */}
+        <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-3">
           <div className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -521,18 +521,13 @@ export function Sidebar({
                 onEnterSpace?.(null);
                 onOpenHome();
               }}
-              title="返回全局首页"
+              title="返回首页"
               className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
             >
               <Home className="h-3.5 w-3.5" />
             </button>
-            <div className="min-w-0">
-              <div className="truncate text-[13px] font-semibold leading-tight text-foreground">
-                {project.name}
-              </div>
-              <div className="text-[10.5px] text-muted-foreground">
-                统一协作空间 · IM
-              </div>
+            <div className="truncate text-[13.5px] font-semibold text-foreground">
+              {project.name}
             </div>
           </div>
 
@@ -601,7 +596,7 @@ export function Sidebar({
 
         <ScrollArea className="flex-1 px-2.5 pb-3">
           <div className="space-y-4 pt-1">
-            {/* 1. 项目唯一固定 Leader Agent（置顶卡片 · 不可删除） */}
+            {/* 1. 项目唯一固定 Leader（极简清爽不截断，详细说明悬停可见） */}
             {projectLeader && (
               <button
                 type="button"
@@ -610,60 +605,47 @@ export function Sidebar({
                     onSelectSession(projectLeader.sessionId);
                   }
                 }}
+                title={`项目总控 Leader · ${projectLeader.model || profiles.find((p) => p.id === projectLeader.profileId)?.modelName || "默认模型"}（受保护不可删除）`}
                 className={cn(
-                  "group flex w-full items-center gap-2.5 rounded-2xl border p-2.5 text-left transition-all cursor-pointer",
+                  "group flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer",
                   isLeaderActive
-                    ? "border-primary/50 bg-[var(--selected)] shadow-xs"
-                    : "border-primary/20 bg-surface/90 hover:border-primary/40 hover:bg-surface"
+                    ? "bg-surface text-foreground shadow-2xs ring-1 ring-border/80"
+                    : "bg-surface/60 hover:bg-surface"
                 )}
               >
                 <SessionAvatar
                   label={projectLeader.name}
                   color={projectLeader.avatarColor || "#3564f5"}
                   shape={projectLeader.avatarShape || "hexagon"}
-                  size="md"
+                  size="sm"
                   variant="agent"
                   isMaster
                   animated
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[12.5px] font-semibold text-foreground">
-                      Leader Agent
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-700 dark:text-amber-300">
-                      <Crown className="h-2.5 w-2.5" />
-                      唯一总控
-                    </span>
-                  </div>
-                  <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 shrink-0 rounded-full",
-                        leaderSession?.status === "running"
-                          ? "bg-primary animate-pulse"
-                          : leaderSession?.status === "waiting_approval"
-                            ? "bg-amber-500 animate-pulse"
-                            : "bg-emerald-500"
-                      )}
-                    />
-                    <span className="truncate">
-                      {projectLeader.model ||
-                        profiles.find((p) => p.id === projectLeader.profileId)
-                          ?.modelName ||
-                        "项目统筹"}
-                      {" · 不可删除"}
-                    </span>
-                  </div>
-                </div>
+                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-foreground">
+                  Leader
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      leaderSession?.status === "running"
+                        ? "bg-primary animate-pulse"
+                        : leaderSession?.status === "waiting_approval"
+                          ? "bg-amber-500 animate-pulse"
+                          : "bg-emerald-500"
+                    )}
+                  />
+                  总控
+                </span>
               </button>
             )}
 
-            {/* 2. Agent 群组（缩略图拼贴图标 + 负责人标签；点击直接打开群聊，去掉冗余的「群聊主频道」） */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between px-1.5 text-[11px] font-medium text-muted-foreground">
-                <span>Agent 群组</span>
-                <span className="tabular-nums opacity-80">
+            {/* 2. 协作群组（皇冠图标直接表意负责人，去掉重复文字） */}
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between px-1.5 pb-0.5 text-[11px] font-medium text-muted-foreground">
+                <span>群组</span>
+                <span className="tabular-nums opacity-70">
                   {filteredGroups.length}
                 </span>
               </div>
@@ -674,10 +656,10 @@ export function Sidebar({
                   onClick={() =>
                     onOpenNewSession({ projectId: project.id, kind: "team" })
                   }
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-[11.5px] text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary cursor-pointer"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2 text-[11.5px] text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  组建第一个 Agent 群组
+                  新建群组
                 </button>
               ) : (
                 filteredGroups.map((group) => {
@@ -698,52 +680,51 @@ export function Sidebar({
                       key={group.id}
                       type="button"
                       onClick={() => onSelectGroup(group.id)}
+                      title={owner ? `${group.name} · 负责人 ${owner.name}` : group.name}
                       className={cn(
-                        "group flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors cursor-pointer",
+                        "group flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer",
                         isActive
-                          ? "bg-[var(--selected)] text-foreground font-medium shadow-2xs"
+                          ? "bg-surface text-foreground font-medium shadow-2xs ring-1 ring-border/70"
                           : "text-foreground/85 hover:bg-accent"
                       )}
                     >
                       <TeamCollageAvatar
                         members={members}
                         ownerAgentId={owner?.id ?? null}
-                        size="md"
+                        size="sm"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="truncate text-[12.5px] font-medium">
-                            {group.name}
-                          </span>
-                          <span className="shrink-0 rounded-full bg-surface/80 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
-                            {members.length}人
-                          </span>
+                        <div className="truncate text-[12.5px] font-medium">
+                          {group.name}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground">
-                          <Crown className="h-2.5 w-2.5 shrink-0 text-amber-500" />
-                          <span className="truncate">
-                            负责人：{owner ? `@${owner.name}` : "未指定"}
-                          </span>
-                        </div>
+                        {owner && (
+                          <div className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground">
+                            <Crown className="h-2.5 w-2.5 shrink-0 text-amber-500" />
+                            <span className="truncate">{owner.name}</span>
+                          </div>
+                        )}
                       </div>
+                      <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground/75">
+                        {members.length}
+                      </span>
                     </button>
                   );
                 })
               )}
             </div>
 
-            {/* 3. 单 Agent 成员（含左侧 3px 角色彩色竖条） */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between px-1.5 text-[11px] font-medium text-muted-foreground">
-                <span>单 Agent 成员</span>
-                <span className="tabular-nums opacity-80">
+            {/* 3. 成员（单行极简，去掉被截断的冗长技术职责，悬停可见详情） */}
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between px-1.5 pb-0.5 text-[11px] font-medium text-muted-foreground">
+                <span>成员</span>
+                <span className="tabular-nums opacity-70">
                   {filteredMembers.length}
                 </span>
               </div>
 
               {filteredMembers.length === 0 ? (
-                <div className="rounded-xl px-2 py-2 text-[11.5px] text-muted-foreground/80">
-                  暂无单 Agent，可点击右上角 + 添加产品/研发/测试角色
+                <div className="px-2 py-1.5 text-[11px] text-muted-foreground/75">
+                  暂无成员
                 </div>
               ) : (
                 filteredMembers.map((agent) => {
@@ -757,7 +738,7 @@ export function Sidebar({
                   const modelLabel =
                     agent.model ||
                     profiles.find((p) => p.id === agent.profileId)?.modelName ||
-                    "默认模型";
+                    "";
 
                   return (
                     <button
@@ -766,15 +747,16 @@ export function Sidebar({
                       onClick={() => {
                         if (agent.sessionId) onSelectSession(agent.sessionId);
                       }}
+                      title={[agent.name, agent.role, modelLabel].filter(Boolean).join(" · ")}
                       className={cn(
                         "group flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left transition-colors cursor-pointer",
                         isActive
-                          ? "bg-[var(--selected)] text-foreground font-medium"
+                          ? "bg-surface text-foreground font-medium shadow-2xs ring-1 ring-border/70"
                           : "text-foreground/85 hover:bg-accent"
                       )}
                     >
                       <span
-                        className="h-5 w-[3px] shrink-0 rounded-full"
+                        className="h-4 w-[3px] shrink-0 rounded-full"
                         style={{ backgroundColor: agent.avatarColor || "#3564f5" }}
                         aria-hidden="true"
                       />
@@ -782,42 +764,35 @@ export function Sidebar({
                         label={agent.name}
                         color={agent.avatarColor}
                         shape={agent.avatarShape}
-                        size="sm"
+                        size="xs"
                         variant="agent"
                         animated={false}
                       />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[12.5px]">
-                            {agent.name}
-                          </span>
-                          {sess?.status === "running" ? (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary animate-pulse" />
-                          ) : sess?.status === "waiting_approval" ? (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" />
-                          ) : null}
-                        </div>
-                        <div className="truncate text-[10.5px] text-muted-foreground">
-                          {agent.role || modelLabel}
-                        </div>
-                      </div>
+                      <span className="min-w-0 flex-1 truncate text-[12.5px]">
+                        {agent.name}
+                      </span>
+                      {sess?.status === "running" ? (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary animate-pulse" />
+                      ) : sess?.status === "waiting_approval" ? (
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500 animate-pulse" />
+                      ) : null}
                     </button>
                   );
                 })
               )}
             </div>
 
-            {/* 4. 项目单聊（已去重，仅纯单聊） */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between px-1.5 text-[11px] font-medium text-muted-foreground">
-                <span>项目单聊</span>
-                <span className="tabular-nums opacity-80">
+            {/* 4. 对话（普通单聊） */}
+            <div className="space-y-0.5">
+              <div className="flex items-center justify-between px-1.5 pb-0.5 text-[11px] font-medium text-muted-foreground">
+                <span>对话</span>
+                <span className="tabular-nums opacity-70">
                   {directSessions.length}
                 </span>
               </div>
               {directSessions.length === 0 ? (
-                <div className="rounded-xl px-2 py-1.5 text-[11px] text-muted-foreground/75">
-                  暂无普通单聊
+                <div className="px-2 py-1 text-[11px] text-muted-foreground/70">
+                  暂无对话
                 </div>
               ) : (
                 directSessions.map((session) => renderFeedRow(session))
@@ -991,20 +966,6 @@ export function Sidebar({
       )}
     >
       {scopedProject ? renderProjectImSidebar(scopedProject) : renderGlobalFeedSidebar()}
-
-      {/* 极简底部工作主机状态栏 */}
-      <div className="flex h-9 shrink-0 items-center justify-between border-t border-border/70 px-3 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span
-            className={cn(
-              "h-2 w-2 rounded-full",
-              wsConnected ? "bg-emerald-500" : "bg-amber-500 animate-pulse"
-            )}
-          />
-          <span>{wsConnected ? "本机守护进程在线" : "正在重连守护进程..."}</span>
-        </span>
-        <span className="text-[10.5px] opacity-75">v2</span>
-      </div>
 
       {/* 重命名弹窗 */}
       <Dialog
