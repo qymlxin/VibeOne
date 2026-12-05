@@ -177,6 +177,7 @@ export interface SpaceAgent {
   avatarColor: string;
   avatarShape: string;
   profileId: string;
+  model?: string | null;
   systemPrompt: string;
   sessionId?: string | null;
   isMaster?: boolean;
@@ -234,6 +235,7 @@ export interface SessionSummary {
   workspacePath: string;
   projectId?: string | null;
   profileId?: string | null;
+  model?: string | null;
   loopPlugin: string;
   status: SessionStatus;
   pinned: boolean;
@@ -251,6 +253,7 @@ export interface SessionDetail {
   workspacePath: string;
   projectId?: string | null;
   profileId?: string | null;
+  model?: string | null;
   loopPlugin: string;
   status: SessionStatus;
   pinned: boolean;

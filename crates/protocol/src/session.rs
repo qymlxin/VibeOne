@@ -98,6 +98,9 @@ pub struct SessionSummary {
     pub project_id: Option<String>,
     #[serde(default)]
     pub profile_id: Option<String>,
+    /// 该会话指定的默认模型（可选，未设置时继承所属 Profile / 全局默认模型）
+    #[serde(default)]
+    pub model: Option<String>,
     pub loop_plugin: String,
     pub status: SessionStatus,
     #[serde(default)]
@@ -133,6 +136,9 @@ pub struct SessionDetail {
     pub project_id: Option<String>,
     #[serde(default)]
     pub profile_id: Option<String>,
+    /// 该会话指定的默认模型（可选，未设置时继承所属 Profile / 全局默认模型）
+    #[serde(default)]
+    pub model: Option<String>,
     pub loop_plugin: String,
     pub status: SessionStatus,
     #[serde(default)]
@@ -163,6 +169,7 @@ impl SessionDetail {
             workspace_path: self.workspace_path.clone(),
             project_id: self.project_id.clone(),
             profile_id: self.profile_id.clone(),
+            model: self.model.clone(),
             loop_plugin: self.loop_plugin.clone(),
             status: self.status,
             pinned: self.pinned,

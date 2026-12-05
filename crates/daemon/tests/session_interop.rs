@@ -333,6 +333,75 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
     assert!(updated_team.member_agent_ids.contains(&master_agent_id));
     assert!(updated_team.member_agent_ids.contains(&promoted_id));
 
+    // 验证：1) 项目默认已存在受保护的项目级 Master（teamId 为 null 且不可删除）；2) 新建群专属 Agent 可通过 joinTeamId 自动入群并保留默认模型
+    let snap_after: serde_json::Value = http
+        .get(format!("{base}/v2/snapshot"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let project_master_id = snap_after["spaceAgents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| {
+            a["projectId"].as_str() == Some(project_id.as_str())
+                && a["isMaster"].as_bool() == Some(true)
+                && a["teamId"].is_null()
+        })
+        .and_then(|a| a["id"].as_str())
+        .expect("每个项目默认必须自动拥有受保护的项目级 Master 指挥官")
+        .to_string();
+    let del_proj_master = http
+        .delete(format!("{base}/v2/spaces/agents/{project_master_id}"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(del_proj_master.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    let team_exclusive_agent: serde_json::Value = http
+        .post(format!("{base}/v2/spaces/agents"))
+        .bearer_auth(&token)
+        .json(&json!({
+            "projectId": project_id,
+            "name": "群专属架构助手",
+            "role": "负责群内方案细化",
+            "model": "gpt-4.1-mini",
+            "joinTeamId": group.id
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(team_exclusive_agent["model"].as_str(), Some("gpt-4.1-mini"));
+    let joined_agent_id = team_exclusive_agent["id"].as_str().unwrap().to_string();
+    let snap_joined: serde_json::Value = http
+        .get(format!("{base}/v2/snapshot"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let team_members_now = snap_joined["spaceGroups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|g| g["id"].as_str() == Some(group.id.as_str()))
+        .and_then(|g| g["memberAgentIds"].as_array())
+        .unwrap();
+    assert!(
+        team_members_now.iter().any(|v| v.as_str() == Some(joined_agent_id.as_str())),
+        "带 joinTeamId 创建的群专属 Agent 应自动加入目标 Agent Team"
+    );
+
     // 4. 测试远程配对码生成 -> 移动设备领取 -> 桌面端批准
     let remote_status: RemoteStatus = http
         .post(format!("{base}/v2/remote/pairing-code"))

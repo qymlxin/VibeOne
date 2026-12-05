@@ -1,5 +1,18 @@
 import { useState } from "react";
-import { ArrowUp, ArrowUpRight, AtSign, Crown, Shield, Trash2, UserPlus, Users } from "lucide-react";
+import {
+  ArrowUp,
+  ArrowUpRight,
+  AtSign,
+  Crown,
+  Layers,
+  MessageSquare,
+  Plus,
+  Shield,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,31 +25,45 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SessionAvatar } from "@/components/ui/session-avatar";
 import { Textarea } from "@/components/ui/textarea";
-import type { SpaceAgent, SpaceGroup } from "@/lib/types";
+import type {
+  AgentProfile,
+  SessionSummary,
+  SpaceAgent,
+  SpaceGroup,
+} from "@/lib/types";
 
 /**
- * Agent Team 协作主视图：
- * - 顶部固定展示默认 Master 总控指挥官（带皇冠标识、不可移出/不可删除）及团队成员动态拟人头像；
- * - 未显式 `@成员名` 时默认由 Master 指挥官拆解任务并调度成员；
- * - 支持在线增删普通 Agent 成员（普通闲聊单聊需先转为 Agent 后方可加入）。
+ * Agent Team 协作主视图 + 群专属 Agent 空间：
+ * - 左侧/主区：多 Agent 协作对话主线，未显式 `@成员名` 时默认交由 Master 总控指挥官统筹调度；
+ * - 右侧可折叠「群专属 Agent 空间」：置顶展示受保护的 Master 指挥官大卡片、本群成员动态头像/模型/实时状态，
+ *   支持一键切入任意成员专属 1v1 会话、一键 `@点名`，以及直接新建该群专属 Agent 并自动入群。
  */
 export function GroupChatView({
   group,
   agents,
+  sessions = [],
+  profiles = [],
   onSendMessage,
   onUpdateMembers,
   onOpenAgentSession,
+  onCreateTeamAgent,
+  onEnterTeamSpaceSidebar,
   onDeleteGroup,
 }: {
   group: SpaceGroup;
   agents: SpaceAgent[];
+  sessions?: SessionSummary[];
+  profiles?: AgentProfile[];
   onSendMessage: (groupId: string, content: string) => Promise<void>;
   onUpdateMembers?: (groupId: string, memberAgentIds: string[]) => Promise<void>;
   onOpenAgentSession: (sessionId: string) => void;
+  onCreateTeamAgent?: (teamId: string, projectId: string) => void;
+  onEnterTeamSpaceSidebar?: (teamId: string) => void;
   onDeleteGroup: (groupId: string) => Promise<void>;
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [spaceDrawerOpen, setSpaceDrawerOpen] = useState(true);
   const [membersModal, setMembersModal] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -44,6 +71,32 @@ export function GroupChatView({
     .filter((a) => group.memberAgentIds.includes(a.id))
     .sort((a, b) => Number(Boolean(b.isMaster)) - Number(Boolean(a.isMaster)));
   const masterAgent = members.find((m) => m.isMaster) ?? null;
+  const normalMembers = members.filter((m) => !m.isMaster);
+
+  const sessionForAgent = (agent: SpaceAgent) =>
+    agent.sessionId ? sessions.find((s) => s.id === agent.sessionId) : undefined;
+
+  const modelLabelForAgent = (agent: SpaceAgent) => {
+    const sess = sessionForAgent(agent);
+    if (sess?.model) return sess.model;
+    if (agent.model) return agent.model;
+    const prof = profiles.find((p) => p.id === agent.profileId);
+    return prof?.modelName || prof?.name || agent.profileId;
+  };
+
+  const statusMeta = (agent: SpaceAgent) => {
+    const sess = sessionForAgent(agent);
+    if (sess?.status === "running") {
+      return { text: "执行中", dot: "bg-primary animate-pulse" };
+    }
+    if (sess?.status === "waiting_approval") {
+      return { text: "待确认", dot: "bg-amber-500 animate-pulse" };
+    }
+    if (sess?.status === "error") {
+      return { text: "需检查", dot: "bg-destructive" };
+    }
+    return { text: "就绪", dot: "bg-emerald-500" };
+  };
 
   // 同一项目内可加入团队的普通预设 Agent（不含其他 Team 的 Master）
   const candidateAgents = agents.filter(
@@ -123,15 +176,26 @@ export function GroupChatView({
               Master 会话
             </Button>
           )}
-          {onUpdateMembers && (
+          <Button
+            size="sm"
+            variant={spaceDrawerOpen ? "secondary" : "outline"}
+            className="h-7 px-2 text-[11px]"
+            onClick={() => setSpaceDrawerOpen((v) => !v)}
+            title="展开或收起群专属 Agent 空间面板"
+          >
+            <Layers className="h-3 w-3" />
+            Agent 空间 ({members.length})
+          </Button>
+          {onEnterTeamSpaceSidebar && (
             <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-[11px]"
-              onClick={openMembersModal}
+              size="icon"
+              variant="ghost"
+              className="h-7 w-7"
+              onClick={() => onEnterTeamSpaceSidebar(group.id)}
+              title="在左侧栏切换到本群专属 Agent 空间导航"
+              aria-label="在左侧栏进入群空间"
             >
-              <UserPlus className="h-3 w-3" />
-              成员 ({members.length})
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
             </Button>
           )}
           <Button
@@ -147,6 +211,8 @@ export function GroupChatView({
         </div>
       </header>
 
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col">
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-[740px] px-4 py-4 space-y-4">
           {group.messages.length === 0 ? (
@@ -294,6 +360,211 @@ export function GroupChatView({
             </Button>
           </div>
         </div>
+      </div>
+        </div>
+
+        {/* 群专属 Agent 空间侧面板（复刻项目/群专属空间交互，内置 Master 置顶大卡片与专属成员 Agent 列表） */}
+        {spaceDrawerOpen && (
+          <aside className="hidden lg:flex w-[252px] shrink-0 flex-col border-l border-border bg-[var(--sidebar)]">
+            <div className="flex items-center justify-between border-b border-border px-3 py-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Layers className="h-3.5 w-3.5 text-primary shrink-0" />
+                <span className="truncate text-[12px] font-semibold">
+                  群专属 Agent 空间
+                </span>
+              </div>
+              {onCreateTeamAgent && (
+                <button
+                  type="button"
+                  onClick={() => onCreateTeamAgent(group.id, group.projectId)}
+                  title="新建专属 Agent 并加入本群"
+                  aria-label="新建群专属 Agent"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <ScrollArea className="flex-1">
+              <div className="p-2.5 space-y-3">
+                {/* 置顶固定 Master 总控指挥官大卡片 */}
+                {masterAgent && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-3 text-center space-y-2">
+                    <div className="flex justify-center">
+                      <SessionAvatar
+                        label={masterAgent.name}
+                        color={masterAgent.avatarColor}
+                        shape={masterAgent.avatarShape}
+                        size="lg"
+                        isMaster
+                        animated
+                      />
+                    </div>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <span className="text-[13px] font-semibold text-foreground">
+                          @Master
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-700 dark:text-amber-400">
+                          <Shield className="h-2.5 w-2.5" />
+                          固定总控
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-center gap-1.5 text-[10.5px] text-muted-foreground">
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${statusMeta(masterAgent).dot}`}
+                        />
+                        <span>{statusMeta(masterAgent).text}</span>
+                        <span>·</span>
+                        <span className="truncate max-w-[120px] font-mono">
+                          {modelLabelForAgent(masterAgent)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[11px]"
+                        onClick={() =>
+                          masterAgent.sessionId &&
+                          onOpenAgentSession(masterAgent.sessionId)
+                        }
+                      >
+                        <MessageSquare className="h-3 w-3" />
+                        专属会话
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-[11px] text-amber-700 dark:text-amber-400 hover:bg-amber-500/12"
+                        onClick={() =>
+                          setText((prev) => `${prev}@${masterAgent.name} `)
+                        }
+                      >
+                        <AtSign className="h-3 w-3" />
+                        点名调度
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {/* 本群专属成员 Agent 列表 */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between px-1 text-[10.5px] font-semibold text-muted-foreground">
+                    <span>团队专属成员 ({normalMembers.length})</span>
+                    {onUpdateMembers && (
+                      <button
+                        type="button"
+                        onClick={openMembersModal}
+                        className="text-primary hover:underline cursor-pointer font-normal"
+                      >
+                        管理
+                      </button>
+                    )}
+                  </div>
+
+                  {normalMembers.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-border p-3 text-center text-[11px] leading-relaxed text-muted-foreground">
+                      当前仅包含默认 Master 指挥官，点击下方为本群添加专属 Agent 成员。
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {normalMembers.map((m) => {
+                        const st = statusMeta(m);
+                        return (
+                          <div
+                            key={m.id}
+                            className="group rounded-xl border border-border/80 bg-surface p-2.5 space-y-2 transition-colors hover:border-primary/40"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <SessionAvatar
+                                label={m.name}
+                                color={m.avatarColor}
+                                shape={m.avatarShape}
+                                size="sm"
+                                animated
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="truncate text-[12px] font-semibold">
+                                    @{m.name}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 shrink-0 text-[10px] text-muted-foreground">
+                                    <span
+                                      className={`h-1.5 w-1.5 rounded-full ${st.dot}`}
+                                    />
+                                    {st.text}
+                                  </span>
+                                </div>
+                                <div className="truncate text-[10px] font-mono text-muted-foreground">
+                                  {modelLabelForAgent(m)}
+                                </div>
+                              </div>
+                            </div>
+                            <p className="text-[11px] leading-snug text-muted-foreground line-clamp-2">
+                              {m.role}
+                            </p>
+                            <div className="flex items-center gap-1.5">
+                              {m.sessionId && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onOpenAgentSession(m.sessionId!)
+                                  }
+                                  className="flex flex-1 items-center justify-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[10.5px] font-medium text-foreground/85 hover:bg-accent cursor-pointer transition-colors"
+                                >
+                                  <ArrowUpRight className="h-3 w-3" />
+                                  专属对话
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setText((prev) => `${prev}@${m.name} `)
+                                }
+                                className="flex items-center justify-center gap-0.5 rounded-md border border-border bg-background px-2 py-1 text-[10.5px] text-primary hover:bg-primary/10 cursor-pointer transition-colors"
+                              >
+                                <AtSign className="h-3 w-3" />
+                                点名
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </ScrollArea>
+
+            {/* 底部快捷动作 */}
+            <div className="border-t border-border p-2.5 space-y-1.5">
+              {onCreateTeamAgent && (
+                <Button
+                  size="sm"
+                  className="h-7.5 w-full text-[11.5px]"
+                  onClick={() => onCreateTeamAgent(group.id, group.projectId)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  新建群专属 Agent
+                </Button>
+              )}
+              {onUpdateMembers && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7.5 w-full text-[11.5px]"
+                  onClick={openMembersModal}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  引入已有预设 Agent
+                </Button>
+              )}
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* 管理 Agent Team 成员弹窗（Master 锁定不可移除，普通单聊需先转为 Agent） */}
