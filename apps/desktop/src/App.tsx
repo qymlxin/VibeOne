@@ -82,9 +82,10 @@ export function App() {
   const [activeSession, setActiveSession] = useState<SessionDetail | null>(null);
   const [openTabs, setOpenTabs] = useState<CenterTab[]>([]);
 
-  const [sidebarWidth, setSidebarWidth] = useState(256);
+  const [sidebarWidth, setSidebarWidth] = useState(246);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [hoverPreviewScope, setHoverPreviewScope] = useState<SidebarSpaceScope>(null);
   const hoverCloseTimer = useRef<number | null>(null);
 
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
@@ -663,6 +664,19 @@ export function App() {
             onOpenSettings={(page = "engines") =>
               setActiveView({ kind: "settings", page })
             }
+            onHoverScope={(sc) => {
+              if (!sidebarCollapsed) return;
+              setHoverPreviewScope(
+                sc.kind === "global"
+                  ? null
+                  : { kind: "project", projectId: sc.projectId }
+              );
+              openHoverDrawer();
+            }}
+            onLeaveRail={() => {
+              if (!sidebarCollapsed) return;
+              scheduleCloseHoverDrawer();
+            }}
           />
 
           {/* 常驻左侧边栏 + 顺滑拖收分隔条 */}
@@ -681,26 +695,23 @@ export function App() {
             </>
           )}
 
-          {/* 收起态左边缘悬停抽屉 */}
+          {/* 收起态 Codex 风格悬停浮出圆角卡片侧边栏（彻底不挡住最左侧 48px 图标栏！） */}
           {sidebarCollapsed && activeView.kind !== "settings" && (
-            <>
-              <div
-                onMouseEnter={openHoverDrawer}
-                className="fixed left-[48px] top-[38px] bottom-0 z-30 w-2.5 cursor-pointer"
-                aria-label="移至左边缘展开会话栏"
+            <div
+              onMouseEnter={openHoverDrawer}
+              onMouseLeave={scheduleCloseHoverDrawer}
+              className={`fixed left-[56px] top-[46px] bottom-3 z-40 overflow-hidden rounded-2xl border border-border shadow-2xl transition-all duration-150 ease-out ${
+                sidebarHovered
+                  ? "opacity-100 visible translate-x-0 pointer-events-auto"
+                  : "opacity-0 invisible -translate-x-2 pointer-events-none"
+              }`}
+            >
+              <Sidebar
+                {...sidebarProps}
+                sidebarSpace={hoverPreviewScope}
+                floating
               />
-              <div
-                onMouseEnter={openHoverDrawer}
-                onMouseLeave={scheduleCloseHoverDrawer}
-                className={`fixed left-[48px] top-[38px] bottom-0 z-40 transition-transform duration-150 ease-out ${
-                  sidebarHovered
-                    ? "translate-x-0 pointer-events-auto"
-                    : "-translate-x-full pointer-events-none"
-                }`}
-              >
-                <Sidebar {...sidebarProps} floating />
-              </div>
-            </>
+            </div>
           )}
 
           {/* 中央容器查询舞台（含 VS Code 胶囊多标签栏，右侧全屏时临时隐藏） */}

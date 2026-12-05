@@ -4,17 +4,13 @@ import {
   ArrowDown,
   ArrowLeft,
   BookmarkPlus,
-  Bot,
   Check,
-  Cpu,
   Crown,
   FileText,
-  FolderOpen,
   RotateCcw,
   Sparkles,
   Terminal,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SessionAvatar } from "@/components/ui/session-avatar";
 import { MarkdownContent } from "@/components/trajectory/MarkdownContent";
@@ -80,20 +76,20 @@ interface ChatViewProps {
 
 const QUICK_PROMPTS = [
   {
-    title: "项目理解",
-    prompt: "请扫描当前工作区目录结构，分析技术栈与核心文件组成。",
+    title: "了解这个项目",
+    prompt: "请帮我快速梳理当前项目的目录结构、主要模块和运行方式。",
   },
   {
-    title: "功能开发",
+    title: "规划新功能",
     prompt: "请帮我评估当前模块并规划下一步核心功能实现方案。",
   },
   {
-    title: "命令调试",
-    prompt: "run: echo VibeOne_Ready && uname -a",
+    title: "排查与修复",
+    prompt: "请检查当前项目最近的代码改动，帮我排查潜在问题并给出修复建议。",
   },
   {
-    title: "结构化表单",
-    prompt: "ask: 确认运行参数",
+    title: "优化界面与体验",
+    prompt: "请帮我检查当前页面的交互与视觉细节，给出简洁的优化方案。",
   },
 ];
 
@@ -228,19 +224,17 @@ export function ChatView({
   const isEmptySession = session.turns.length === 0;
   const workspaceName =
     session.workspacePath.split("/").filter(Boolean).pop() || session.workspacePath;
-  const resolvedModelLabel =
-    session.model?.trim() || activeProfile?.modelName?.trim() || "";
 
   return (
     <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      {/* 紧凑会话标题条（42px 高，区分单聊 / 带预设 Agent / Master 指挥官，展示默认模型与所属 Team 返回入口） */}
+      {/* 极简会话标题条（42px 高，去掉重复的模型/路径/角色标签） */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-background px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           {parentTeam && onBackToTeam && (
             <button
               type="button"
               onClick={() => onBackToTeam(parentTeam.id)}
-              title={`返回 Agent 群组「${parentTeam.name}」`}
+              title={`返回群组「${parentTeam.name}」`}
               className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
             >
               <ArrowLeft className="h-3 w-3 shrink-0" />
@@ -256,50 +250,20 @@ export function ChatView({
             isMaster={Boolean(boundAgent?.isMaster)}
             animated={Boolean(boundAgent)}
           />
-          <h1 className="min-w-0 truncate text-[13px] font-semibold leading-tight text-foreground">
+          <h1
+            className="min-w-0 truncate text-[13px] font-semibold leading-tight text-foreground"
+            title={boundAgent?.role || session.title}
+          >
             {session.title}
           </h1>
-          {boundAgent ? (
-            boundAgent.isMaster ? (
-              <span
-                className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap"
-                title="默认 Leader Agent，受系统保护不可删除"
-              >
-                <Crown className="h-2.5 w-2.5 shrink-0" />
-                Leader · 不可删除
-              </span>
-            ) : (
-              <span
-                className="hidden lg:inline-flex shrink-0 items-center gap-1 rounded bg-accent px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground whitespace-nowrap"
-                title={boundAgent.role}
-              >
-                <Bot className="h-2.5 w-2.5 shrink-0" />
-                @{boundAgent.name}
-              </span>
-            )
-          ) : (
-            <span className="hidden lg:inline-flex shrink-0 rounded bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground whitespace-nowrap">
-              单聊
+          {boundAgent?.isMaster && (
+            <span
+              className="inline-flex shrink-0 items-center text-amber-500"
+              title="项目默认 Leader"
+            >
+              <Crown className="h-3.5 w-3.5" />
             </span>
           )}
-          {resolvedModelLabel && (
-            <Badge
-              variant="outline"
-              className="hidden xl:inline-flex h-5 shrink-0 gap-1 px-1.5 font-mono text-[10px] font-normal text-muted-foreground whitespace-nowrap"
-              title={`当前会话默认模型：${resolvedModelLabel}`}
-            >
-              <Cpu className="h-2.5 w-2.5 shrink-0 opacity-75" />
-              <span className="max-w-[110px] truncate">{resolvedModelLabel}</span>
-            </Badge>
-          )}
-          <Badge
-            variant="secondary"
-            className="hidden 2xl:inline-flex h-5 shrink-0 gap-1 px-1.5 font-mono text-[10.5px] font-normal whitespace-nowrap"
-            title={session.workspacePath}
-          >
-            <FolderOpen className="h-3 w-3 shrink-0 opacity-75" />
-            <span className="max-w-[110px] truncate">{workspaceName}</span>
-          </Badge>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -309,29 +273,24 @@ export function ChatView({
               variant="outline"
               className="h-7 shrink-0 px-2 text-[11px] whitespace-nowrap"
               onClick={onPromoteToAgent}
-              title="为当前单聊设置角色预设并升级为 Agent，升级后可加入 Agent 群组"
+              title="设为固定助手，可加入协作群组"
             >
               <Sparkles className="h-3 w-3" />
-              设为 Agent
+              设为助手
             </Button>
           )}
           <Button
-            size="sm"
+            size="icon"
             variant="ghost"
-            className="h-7 shrink-0 px-2 text-[11.5px] text-muted-foreground hover:text-foreground whitespace-nowrap"
+            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
             onClick={copyCliAttach}
-            title="复制终端实时互通命令"
+            title={copiedCli ? "已复制终端命令" : "复制终端接管命令"}
+            aria-label="复制终端接管命令"
           >
             {copiedCli ? (
-              <>
-                <Check className="h-3 w-3 text-emerald-500" />
-                已复制
-              </>
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
             ) : (
-              <>
-                <Terminal className="h-3 w-3" />
-                <span className="hidden md:inline">终端互通</span>
-              </>
+              <Terminal className="h-3.5 w-3.5" />
             )}
           </Button>
         </div>
@@ -350,16 +309,16 @@ export function ChatView({
         </div>
       )}
 
-      {/* 空会话：紧凑清爽引导页 */}
+      {/* 空会话：清爽友好引导页 */}
       {isEmptySession ? (
         <div className="flex flex-1 flex-col items-center justify-center px-5 pb-10">
-          <div className="w-full max-w-2xl space-y-4">
+          <div className="w-full max-w-2xl space-y-5">
             <div className="text-center space-y-1">
               <h2 className="text-[20px] font-semibold tracking-tight text-foreground">
-                准备就绪，开始协作
+                {boundAgent ? boundAgent.name : "有什么可以帮您？"}
               </h2>
-              <p className="text-xs text-muted-foreground font-mono truncate">
-                {session.workspacePath}
+              <p className="mx-auto max-w-md text-xs text-muted-foreground truncate">
+                {boundAgent?.role || workspaceName}
               </p>
             </div>
 
@@ -393,9 +352,8 @@ export function ChatView({
                   key={item.title}
                   type="button"
                   onClick={() => void onSend(item.prompt, [])}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-foreground/85 shadow-2xs hover:bg-surface-elevated hover:border-primary/40 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-foreground/85 hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
                 >
-                  <Sparkles className="h-3 w-3 text-primary" />
                   {item.title}
                 </button>
               ))}
