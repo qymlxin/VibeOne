@@ -4,8 +4,9 @@ on:
   push:
     branches:
       - main
-      - refactor/v2-tauri-rust
   pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:

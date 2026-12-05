@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '发布标签（例如 v0.2.0；留空则按 Cargo.toml 版本自动生成）'
+        description: '发布标签（例如 v0.0.1；留空则按 Cargo.toml 版本自动生成）'
         required: false
         type: string
       draft:
@@ -47,7 +47,18 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 校验发布来源分支（仅允许 main 触发正式发布）
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main --quiet
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "错误：标签 ${{ github.ref_name }} 不在 main 分支历史中，仅允许从 main 触发 Release。" >&2
+            exit 1
+          fi
 
       - name: 解析 Tag 与发布参数
         id: meta
