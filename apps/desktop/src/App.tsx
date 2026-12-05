@@ -81,7 +81,8 @@ export function App() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "home" });
   const [activeSession, setActiveSession] = useState<SessionDetail | null>(null);
-  const [openTabs, setOpenTabs] = useState<CenterTab[]>([]);
+  // 每项目独立标签栈：切换项目空间时整窗标签完全隔离，互不串台
+  const [tabsByProject, setTabsByProject] = useState<Record<string, CenterTab[]>>({});
 
   const [sidebarWidth, setSidebarWidth] = useState(246);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -138,13 +139,18 @@ export function App() {
     snapshot?.config.accentColor ?? "#2563eb"
   );
 
-  // 向中央多标签栏压入或激活标签页
-  const pushCenterTab = useCallback((tab: CenterTab) => {
-    setOpenTabs((prev) => {
-      if (prev.some((t) => t.id === tab.id)) return prev;
-      return [...prev, tab];
-    });
-  }, []);
+  // 向指定项目空间（默认当前项目）的独立标签栈压入标签页
+  const pushCenterTab = useCallback(
+    (tab: CenterTab, projectId?: string | null) => {
+      const scopeKey = projectId || activeProjectId || "__global__";
+      setTabsByProject((prev) => {
+        const list = prev[scopeKey] ?? [];
+        if (list.some((t) => t.id === tab.id)) return prev;
+        return { ...prev, [scopeKey]: [...list, tab] };
+      });
+    },
+    [activeProjectId]
+  );
 
   const bootstrap = useCallback(async () => {
     setBooting(true);
@@ -159,13 +165,20 @@ export function App() {
       if (snap.projects.length > 0) {
         const firstProj = snap.projects[0];
         setActiveProjectId((prev) => prev ?? firstProj.id);
-        setOpenTabs([
-          {
-            id: `overview:${firstProj.id}`,
-            kind: "project_overview",
-            targetId: firstProj.id,
-          },
-        ]);
+        setTabsByProject((prev) =>
+          prev[firstProj.id]?.length
+            ? prev
+            : {
+                ...prev,
+                [firstProj.id]: [
+                  {
+                    id: `overview:${firstProj.id}`,
+                    kind: "project_overview",
+                    targetId: firstProj.id,
+                  },
+                ],
+              }
+        );
       }
       // 默认进入全新设计的全局首页总览，左侧即刻展示参考图风格的状态优先动态流
       setSidebarSpace(null);
@@ -318,11 +331,14 @@ export function App() {
     (projectId: string) => {
       setActiveProjectId(projectId);
       setSidebarSpace({ kind: "project", projectId });
-      pushCenterTab({
-        id: `overview:${projectId}`,
-        kind: "project_overview",
-        targetId: projectId,
-      });
+      pushCenterTab(
+        {
+          id: `overview:${projectId}`,
+          kind: "project_overview",
+          targetId: projectId,
+        },
+        projectId
+      );
       setActiveView({ kind: "project_overview", projectId });
     },
     [pushCenterTab]
@@ -334,11 +350,15 @@ export function App() {
       try {
         const detail = await client.getSession(id);
         setActiveSession(detail);
+        const targetProjId = detail.projectId ?? activeProjectId;
         if (detail.projectId) {
           setActiveProjectId(detail.projectId);
           setSidebarSpace({ kind: "project", projectId: detail.projectId });
         }
-        pushCenterTab({ id: `session:${id}`, kind: "session", targetId: id });
+        pushCenterTab(
+          { id: `session:${id}`, kind: "session", targetId: id },
+          targetProjId
+        );
         setActiveView({ kind: "session", sessionId: id });
       } catch (err) {
         showToast(
@@ -346,31 +366,39 @@ export function App() {
         );
       }
     },
-    [client, pushCenterTab, showToast]
+    [client, activeProjectId, pushCenterTab, showToast]
   );
 
   const openGroup = useCallback(
     (groupId: string) => {
       const grp = snapshot?.spaceGroups.find((g) => g.id === groupId);
+      const targetProjId = grp?.projectId ?? activeProjectId;
       if (grp) {
         setActiveProjectId(grp.projectId);
-        // 统一 IM 协作空间：切到所属项目空间（显示全部群组 + 唯一 Leader + 单 Agent，不再孤立成单群视图）
+        // 统一 IM 协作空间：切到所属项目空间（显示全部群组 + 唯一 Leader + 单 Agent）
         setSidebarSpace({ kind: "project", projectId: grp.projectId });
       }
-      pushCenterTab({
-        id: `group:${groupId}`,
-        kind: "group",
-        targetId: groupId,
-      });
+      pushCenterTab(
+        {
+          id: `group:${groupId}`,
+          kind: "group",
+          targetId: groupId,
+        },
+        targetProjId
+      );
       setActiveView({ kind: "group", groupId });
     },
-    [snapshot?.spaceGroups, pushCenterTab]
+    [snapshot?.spaceGroups, activeProjectId, pushCenterTab]
   );
 
+  const currentTabScopeKey = activeProject?.id ?? "__global__";
+  const openTabs = tabsByProject[currentTabScopeKey] ?? [];
+
   const closeCenterTab = (tabId: string) => {
-    setOpenTabs((prev) => {
+    setTabsByProject((prevMap) => {
+      const prev = prevMap[currentTabScopeKey] ?? [];
       const idx = prev.findIndex((t) => t.id === tabId);
-      if (idx < 0) return prev;
+      if (idx < 0) return prevMap;
       const next = prev.filter((t) => t.id !== tabId);
       const isClosingActive =
         (activeView.kind === "project_overview" &&
@@ -382,8 +410,12 @@ export function App() {
       if (isClosingActive) {
         const fallback = next[Math.max(0, idx - 1)] ?? next[0];
         if (!fallback) {
-          setSidebarSpace(null);
-          setActiveView({ kind: "home" });
+          if (activeProject) {
+            setActiveView({ kind: "project_overview", projectId: activeProject.id });
+          } else {
+            setSidebarSpace(null);
+            setActiveView({ kind: "home" });
+          }
         } else if (fallback.kind === "project_overview") {
           setActiveView({
             kind: "project_overview",
@@ -395,7 +427,7 @@ export function App() {
           void openSession(fallback.targetId);
         }
       }
-      return next;
+      return { ...prevMap, [currentTabScopeKey]: next };
     });
   };
 
@@ -596,6 +628,7 @@ export function App() {
           title={windowTitle}
           projects={snapshot.projects}
           activeProject={activeProject}
+          isHomeView={activeView.kind === "home"}
           sidebarOpen={!sidebarCollapsed}
           rightPanelOpen={rightPanelOpen}
           wsConnected={wsConnected}
@@ -620,6 +653,10 @@ export function App() {
           }}
           onSelectProject={(pid) => openProjectOverview(pid)}
           onOpenNewProject={() => setNewProjectOpen(true)}
+          onOpenHome={() => {
+            setSidebarSpace(null);
+            setActiveView({ kind: "home" });
+          }}
         />
 
         {/* 下方主体：48px 极简空间导航条 + 双模式侧边栏 + 中央多标签舞台 + 右侧 Codex 工作台 */}
@@ -752,11 +789,11 @@ export function App() {
                     const p = snapshot.projects.find((x) => x.id === tab.targetId);
                     label = p ? `${p.name} · 总览` : "项目总览";
                     iconNode = (
-                      <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     );
                   } else if (tab.kind === "group") {
                     const g = snapshot.spaceGroups.find((x) => x.id === tab.targetId);
-                    label = g?.name ?? "Agent 群组";
+                    label = g?.name ?? "协作群组";
                     const gMembers = (g?.memberAgentIds ?? [])
                       .map((id) => agentById.get(id))
                       .filter((a): a is SpaceAgent => Boolean(a));
@@ -768,29 +805,26 @@ export function App() {
                           size="xs"
                         />
                       ) : (
-                        <Users className="h-3.5 w-3.5 shrink-0 text-primary" />
+                        <Users className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                       );
                   } else {
                     const s = snapshot.sessions.find((x) => x.id === tab.targetId);
                     const bound = agentBySessionId.get(tab.targetId);
                     label = bound
                       ? bound.isMaster
-                        ? "Leader Agent"
-                        : `@${bound.name}`
-                      : s?.title ?? "会话";
+                        ? "Leader"
+                        : bound.name
+                      : s?.title ?? "对话";
                     iconNode = bound ? (
-                      bound.isMaster ? (
-                        <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                      ) : (
-                        <SessionAvatar
-                          label={bound.name}
-                          color={bound.avatarColor}
-                          shape={bound.avatarShape}
-                          size="xs"
-                          animated={false}
-                          className="!h-4 !w-4"
-                        />
-                      )
+                      <SessionAvatar
+                        label={bound.name}
+                        color={bound.avatarColor}
+                        shape={bound.avatarShape}
+                        size="xs"
+                        isMaster={bound.isMaster}
+                        animated={false}
+                        className="!h-4 !w-4"
+                      />
                     ) : (
                       <MessageSquare className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                     );
@@ -799,7 +833,7 @@ export function App() {
                   return (
                     <div
                       key={tab.id}
-                      className={`group inline-flex h-[30px] max-w-[190px] shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-[11.5px] font-medium transition-all ${
+                      className={`group inline-flex h-[28px] max-w-[190px] shrink-0 items-center gap-1.5 rounded-lg pl-2.5 pr-1.5 text-[11.5px] font-medium transition-colors ${
                         isActive
                           ? "bg-surface text-foreground shadow-2xs ring-1 ring-border/80"
                           : "text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -821,6 +855,7 @@ export function App() {
                         {iconNode}
                         <span className="truncate">{label}</span>
                       </button>
+                      {/* 固定 16px 关闭槽位，悬停淡入 0px 挤压偏移 */}
                       <button
                         type="button"
                         onClick={(e) => {
@@ -828,9 +863,9 @@ export function App() {
                           closeCenterTab(tab.id);
                         }}
                         aria-label={`关闭标签 ${label}`}
-                        className={`rounded p-0.5 transition-opacity hover:bg-accent cursor-pointer ${
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded transition-opacity hover:bg-accent cursor-pointer ${
                           isActive
-                            ? "opacity-55 hover:opacity-100"
+                            ? "opacity-65 hover:opacity-100"
                             : "opacity-0 group-hover:opacity-65 hover:!opacity-100"
                         }`}
                       >
@@ -1151,16 +1186,24 @@ export function App() {
                   onExpand={() => setRightPanelOpen(true)}
                 />
               )}
+              {/* 按当前项目空间独立挂载右侧工作台：切换项目时文件树、变更、网页与终端工作目录全部独立切换 */}
               <ContextWorkbench
+                key={activeProject?.id ?? "__global__"}
                 client={client}
                 snapshot={snapshot}
-                session={activeSession}
+                session={
+                  activeSession &&
+                  (!activeProject || activeSession.projectId === activeProject.id)
+                    ? activeSession
+                    : null
+                }
                 activeWorkspacePath={
-                  activeGroup
+                  activeProject?.paths[0] ??
+                  (activeGroup
                     ? snapshot.projects.find(
                         (p) => p.id === activeGroup.projectId
-                      )?.paths[0] ?? activeProject?.paths[0]
-                    : activeProject?.paths[0]
+                      )?.paths[0]
+                    : null)
                 }
                 plugins={snapshot.plugins}
                 requestedTab={requestedTab}

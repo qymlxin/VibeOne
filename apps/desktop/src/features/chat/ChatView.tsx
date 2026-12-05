@@ -227,7 +227,7 @@ export function ChatView({
 
   return (
     <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      {/* 极简会话标题条（42px 高，去掉重复的模型/路径/角色标签） */}
+      {/* 清爽可读的 42px 会话标题条：保留简短职能标签与带文字「终端接管」 */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-background px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           {parentTeam && onBackToTeam && (
@@ -256,17 +256,22 @@ export function ChatView({
           >
             {session.title}
           </h1>
-          {boundAgent?.isMaster && (
+          {boundAgent && (
             <span
-              className="inline-flex shrink-0 items-center text-amber-500"
-              title="项目默认 Leader"
+              className="hidden sm:inline-flex max-w-[140px] shrink-0 items-center gap-1 truncate rounded-full bg-accent px-2 py-0.5 text-[11px] text-muted-foreground"
+              title={boundAgent.role || (boundAgent.isMaster ? "项目总控" : "协作成员")}
             >
-              <Crown className="h-3.5 w-3.5" />
+              {boundAgent.isMaster && <Crown className="h-3 w-3 shrink-0" />}
+              <span className="truncate">
+                {boundAgent.isMaster
+                  ? "项目总控"
+                  : (boundAgent.role || "协作成员").split(/[，,、；;]/)[0]}
+              </span>
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {!boundAgent && onPromoteToAgent && (
             <Button
               size="sm"
@@ -279,20 +284,24 @@ export function ChatView({
               设为助手
             </Button>
           )}
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground"
+          <button
+            type="button"
             onClick={copyCliAttach}
-            title={copiedCli ? "已复制终端命令" : "复制终端接管命令"}
-            aria-label="复制终端接管命令"
+            title="复制 CLI 终端接管命令，在本地终端无缝继续此对话"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
           >
             {copiedCli ? (
-              <Check className="h-3.5 w-3.5 text-emerald-500" />
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="text-foreground">已复制</span>
+              </>
             ) : (
-              <Terminal className="h-3.5 w-3.5" />
+              <>
+                <Terminal className="h-3.5 w-3.5" />
+                <span>终端接管</span>
+              </>
             )}
-          </Button>
+          </button>
         </div>
       </header>
 

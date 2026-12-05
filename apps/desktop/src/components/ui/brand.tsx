@@ -14,7 +14,7 @@ export function BrandMark({ className }: { className?: string }) {
       <rect x="2" y="10" width="96" height="14" rx="7" fill="currentColor" />
       <rect x="14" y="32" width="72" height="14" rx="7" fill="currentColor" />
       <rect x="26" y="54" width="48" height="14" rx="7" fill="currentColor" />
-      <rect x="38" y="76" width="24" height="14" rx="7" fill="var(--primary)" />
+      <rect x="38" y="76" width="24" height="14" rx="7" fill="currentColor" opacity="0.55" />
     </svg>
   );
 }

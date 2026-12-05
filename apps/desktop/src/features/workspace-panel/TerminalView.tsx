@@ -420,13 +420,13 @@ export function TerminalView({
           title={`复制终端互通命令：${attachCmd}`}
         >
           {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-          {copied ? "已复制" : "CLI 互通"}
+          {copied ? "已复制" : workspacePath.split("/").filter(Boolean).pop() || "终端"}
         </button>
       </div>
 
       {tabs.map((tab) => (
         <XtermWsPane
-          key={tab.id}
+          key={`${tab.id}:${workspacePath}`}
           client={client}
           tabId={tab.id}
           attempt={tab.attempt}
