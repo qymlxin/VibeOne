@@ -401,7 +401,13 @@ async fn handle_create_space_group(
 ) -> Response {
     match state
         .kernel
-        .create_space_group(&body.project_id, &body.name, body.member_agent_ids)
+        .create_space_group(
+            &body.project_id,
+            &body.name,
+            body.member_agent_ids,
+            body.profile_id,
+            body.model,
+        )
         .await
     {
         Ok(group) => (StatusCode::CREATED, Json(group)).into_response(),

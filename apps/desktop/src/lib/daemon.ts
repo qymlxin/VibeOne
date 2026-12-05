@@ -107,7 +107,9 @@ export class DaemonClient {
     avatarColor?: string;
     avatarShape?: string;
     profileId?: string;
+    model?: string;
     systemPrompt?: string;
+    joinTeamId?: string;
   }): Promise<SpaceAgent> {
     return this.request<SpaceAgent>("/v2/spaces/agents", {
       method: "POST",
@@ -125,6 +127,8 @@ export class DaemonClient {
     projectId: string;
     name: string;
     memberAgentIds: string[];
+    profileId?: string;
+    model?: string;
   }): Promise<SpaceGroup> {
     return this.request<SpaceGroup>("/v2/spaces/groups", {
       method: "POST",
@@ -157,6 +161,7 @@ export class DaemonClient {
       avatarColor?: string;
       avatarShape?: string;
       profileId?: string;
+      model?: string;
       systemPrompt?: string;
     }
   ): Promise<SpaceAgent> {
@@ -217,6 +222,7 @@ export class DaemonClient {
     workspacePath: string;
     projectId?: string;
     profileId?: string;
+    model?: string;
     title?: string;
     loopPlugin?: string;
     avatarColor?: string;
@@ -239,6 +245,7 @@ export class DaemonClient {
       pinned?: boolean;
       archived?: boolean;
       profileId?: string;
+      model?: string;
       avatarColor?: string;
       avatarShape?: string;
     }

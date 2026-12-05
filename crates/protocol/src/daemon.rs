@@ -211,6 +211,8 @@ pub struct CreateSessionRequest {
     pub workspace_path: String,
     pub project_id: Option<String>,
     pub profile_id: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
     pub title: Option<String>,
     pub loop_plugin: Option<String>,
     pub avatar_color: Option<String>,
@@ -224,6 +226,8 @@ pub struct SessionMetaPatch {
     pub pinned: Option<bool>,
     pub archived: Option<bool>,
     pub profile_id: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
     pub avatar_color: Option<String>,
     pub avatar_shape: Option<String>,
 }

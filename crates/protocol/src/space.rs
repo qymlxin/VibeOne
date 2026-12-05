@@ -13,6 +13,9 @@ pub struct SpaceAgent {
     #[serde(default = "default_shape")]
     pub avatar_shape: String,
     pub profile_id: String,
+    /// 该 Agent 指定的默认模型（可选，未设置时继承所属 Profile 默认模型）
+    #[serde(default)]
+    pub model: Option<String>,
     #[serde(default)]
     pub system_prompt: String,
     #[serde(default)]
@@ -79,7 +82,12 @@ pub struct SaveSpaceAgentRequest {
     pub avatar_color: Option<String>,
     pub avatar_shape: Option<String>,
     pub profile_id: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
     pub system_prompt: Option<String>,
+    /// 若指定则创建/保存后自动加入该 Agent Team 的专属成员列表
+    #[serde(default)]
+    pub join_team_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -88,6 +96,12 @@ pub struct CreateSpaceGroupRequest {
     pub project_id: String,
     pub name: String,
     pub member_agent_ids: Vec<String>,
+    /// 为默认创建的 Master 指挥官指定引擎档案（可选）
+    #[serde(default)]
+    pub profile_id: Option<String>,
+    /// 为默认创建的 Master 指挥官指定默认模型（可选）
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -113,6 +127,8 @@ pub struct PromoteSessionToAgentRequest {
     pub avatar_color: Option<String>,
     pub avatar_shape: Option<String>,
     pub profile_id: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
     pub system_prompt: Option<String>,
 }
 

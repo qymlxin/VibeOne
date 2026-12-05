@@ -4,6 +4,7 @@ import {
   Bot,
   Crown,
   FolderOpen,
+  Layers,
   MessageSquarePlus,
   Plus,
   Shield,
@@ -55,7 +56,9 @@ interface SpaceOverviewProps {
   onApplyPreset: (projectId: string, presetId: string) => Promise<void>;
   onOpenSession: (sessionId: string) => void;
   onOpenGroup: (groupId: string) => void;
-  onNewSession: () => void;
+  onEnterTeamSpace?: (groupId: string) => void;
+  onEnterProjectSpace?: (projectId: string) => void;
+  onNewSession: (kind?: "direct" | "agent" | "team") => void;
   onNewProject: () => void;
 }
 
@@ -70,6 +73,8 @@ export function SpaceOverview({
   onApplyPreset,
   onOpenSession,
   onOpenGroup,
+  onEnterTeamSpace,
+  onEnterProjectSpace,
   onNewSession,
   onNewProject,
 }: SpaceOverviewProps) {
@@ -107,6 +112,8 @@ export function SpaceOverview({
   const projectAgents = agents
     .filter((a) => a.projectId === project.id)
     .sort((a, b) => Number(Boolean(b.isMaster)) - Number(Boolean(a.isMaster)));
+  const projectMaster =
+    projectAgents.find((a) => a.isMaster && !a.teamId) ?? null;
   const selectableTeamAgents = projectAgents.filter((a) => !a.isMaster);
   const projectGroups = groups.filter((g) => g.projectId === project.id);
 
@@ -127,23 +134,77 @@ export function SpaceOverview({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAgentModal(true)}>
+          {onEnterProjectSpace && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs"
+              onClick={() => onEnterProjectSpace(project.id)}
+              title="在左侧栏切换到本项目专属 Agent 空间"
+            >
+              <Layers className="h-3.5 w-3.5 text-primary" />
+              专属空间
+            </Button>
+          )}
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onNewSession("agent")}>
             <Bot className="h-3.5 w-3.5" />
             新建 Agent
           </Button>
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setGroupModal(true)}>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onNewSession("team")}>
             <Users className="h-3.5 w-3.5" />
             新建 Agent Team
           </Button>
-          <Button size="sm" className="h-7 text-xs" onClick={onNewSession}>
+          <Button size="sm" className="h-7 text-xs" onClick={() => onNewSession("direct")}>
             <MessageSquarePlus className="h-3.5 w-3.5" />
-            新建单聊
+            新建会话
           </Button>
         </div>
       </header>
 
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-4xl p-5 space-y-6">
+          {/* 项目默认受保护 Master 总控指挥官置顶卡 */}
+          {projectMaster && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] px-4 py-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <SessionAvatar
+                  label={projectMaster.name}
+                  color={projectMaster.avatarColor}
+                  shape={projectMaster.avatarShape}
+                  size="md"
+                  isMaster
+                  animated
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[13px] font-semibold text-foreground">
+                      Master · 项目默认总控指挥官
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                      <Shield className="h-2.5 w-2.5" />
+                      不可删除
+                    </span>
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {projectMaster.role}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {projectMaster.sessionId && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs border-amber-500/40 bg-background/80 hover:bg-amber-500/10"
+                    onClick={() => onOpenSession(projectMaster.sessionId!)}
+                  >
+                    <Crown className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                    进入 Master 会话
+                  </Button>
+                )}
+              </div>
+            </section>
+          )}
           {/* Agent Team 协作预设 */}
           <section className="rounded-xl border border-border bg-surface p-4 shadow-[var(--card-shadow)] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -221,13 +282,27 @@ export function SpaceOverview({
                               Master
                             </span>
                           </div>
-                          <div className="mt-1 text-[11px] text-muted-foreground">
-                            {teamMembers.length} 名成员（含 Master） · {group.messages.length} 条协作记录
+                          <div className="mt-1 truncate text-[11px] text-muted-foreground">
+                            {teamMembers.length} 名成员（含 Master）· {group.messages.length} 条记录
                           </div>
                         </div>
-                        <Button size="sm" className="h-7 text-xs shrink-0" onClick={() => onOpenGroup(group.id)}>
-                          进入 Team
-                        </Button>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {onEnterTeamSpace && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => onEnterTeamSpace(group.id)}
+                              title="进入该群专属 Agent 空间（侧栏 + 群聊）"
+                            >
+                              <Layers className="h-3 w-3 text-primary" />
+                              群空间
+                            </Button>
+                          )}
+                          <Button size="sm" className="h-7 text-xs" onClick={() => onOpenGroup(group.id)}>
+                            进入 Team
+                          </Button>
+                        </div>
                       </div>
                       <div className="flex items-center gap-1.5 overflow-hidden">
                         {teamMembers.slice(0, 6).map((m) => (

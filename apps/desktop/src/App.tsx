@@ -4,11 +4,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ChatView } from "@/features/chat/ChatView";
+import {
+  CreateSessionDialog,
+  type CreateSessionKind,
+} from "@/features/chat/CreateSessionDialog";
 import { NewSessionView } from "@/features/chat/NewSessionView";
 import { PhoneGate } from "@/features/remote/PhoneGate";
 import { SettingsCenter } from "@/features/settings/SettingsCenter";
 import { CreateProjectDialog } from "@/features/sidebar/CreateProjectDialog";
-import { Sidebar } from "@/features/sidebar/Sidebar";
+import { Sidebar, type SidebarSpaceScope } from "@/features/sidebar/Sidebar";
 import { GroupChatView } from "@/features/spaces/GroupChatView";
 import { PromoteToAgentDialog } from "@/features/spaces/PromoteToAgentDialog";
 import { SpaceOverview } from "@/features/spaces/SpaceOverview";
@@ -71,6 +75,13 @@ export function App() {
   } | null>(null);
 
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [sidebarSpace, setSidebarSpace] = useState<SidebarSpaceScope>(null);
+  const [createDialog, setCreateDialog] = useState<{
+    open: boolean;
+    kind: CreateSessionKind;
+    projectId?: string | null;
+    joinTeamId?: string | null;
+  }>({ open: false, kind: "direct" });
   const [promoteTarget, setPromoteTarget] = useState<{
     id: string;
     title: string;
@@ -141,7 +152,7 @@ export function App() {
         });
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
-        setActiveView({ kind: "new_session" });
+        setCreateDialog({ open: true, kind: "direct" });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -283,6 +294,8 @@ export function App() {
     sessions: snapshot.sessions,
     spaceAgents: snapshot.spaceAgents,
     groups: snapshot.spaceGroups,
+    profiles: snapshot.profiles,
+    sidebarSpace,
     activeView,
     wsConnected,
     remote: snapshot.remote,
@@ -295,34 +308,36 @@ export function App() {
       setActiveView({ kind: "home" });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
+    onEnterSpace: (scope: SidebarSpaceScope) => {
+      setSidebarSpace(scope);
+    },
     onOpenNewProject: () => setNewProjectOpen(true),
     onOpenHome: () => {
+      setSidebarSpace(null);
       setActiveView({ kind: "home" });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
-    onOpenNewSession: async (targetProjectId?: string) => {
-      const targetProj =
-        (targetProjectId
-          ? snapshot.projects.find((p) => p.id === targetProjectId)
-          : activeProject) ?? activeProject;
-      const ws = targetProj?.paths[0] ?? snapshot.workspaces[0]?.path;
-      if (ws) {
-        const created = await client.createSession({
-          workspacePath: ws,
-          projectId: targetProj?.id,
-          profileId: snapshot.config.defaultProfileId ?? undefined,
-          loopPlugin: snapshot.config.activeLoopPlugin,
-        });
-        setActiveSession(created);
-        setActiveView({ kind: "session", sessionId: created.id });
-      } else {
-        setActiveView({ kind: "new_session" });
-      }
+    onOpenNewSession: (opts?: {
+      projectId?: string;
+      kind?: CreateSessionKind;
+      joinTeamId?: string;
+    }) => {
+      setCreateDialog({
+        open: true,
+        kind: opts?.kind ?? "direct",
+        projectId: opts?.projectId ?? activeProject?.id ?? null,
+        joinTeamId: opts?.joinTeamId ?? null,
+      });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
     onOpenArtifacts: () => {
       setRightPanelOpen(true);
       setRequestedTab({ kind: "artifacts", key: `artifacts-${Date.now()}` });
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onOpenCode: () => {
+      setRightPanelOpen(true);
+      setRequestedTab({ kind: "files", key: `files-${Date.now()}` });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
     onSelectSession: (id: string) => {
@@ -495,7 +510,20 @@ export function App() {
               }}
               onOpenSession={(sid) => void openSession(sid)}
               onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-              onNewSession={() => setActiveView({ kind: "new_session" })}
+              onEnterTeamSpace={(gid) => {
+                setActiveView({ kind: "group", groupId: gid });
+                setSidebarSpace({ kind: "team", groupId: gid });
+              }}
+              onEnterProjectSpace={(pid) =>
+                setSidebarSpace({ kind: "project", projectId: pid })
+              }
+              onNewSession={(kind) =>
+                setCreateDialog({
+                  open: true,
+                  kind: kind ?? "direct",
+                  projectId: activeProject?.id ?? null,
+                })
+              }
               onNewProject={() => setNewProjectOpen(true)}
             />
           ) : activeView.kind === "new_session" ? (
@@ -530,6 +558,8 @@ export function App() {
             <GroupChatView
               group={activeGroup}
               agents={snapshot.spaceAgents}
+              sessions={snapshot.sessions}
+              profiles={snapshot.profiles}
               onSendMessage={async (gid, content) => {
                 await client.sendGroupMessage(gid, content);
               }}
@@ -538,12 +568,44 @@ export function App() {
                 showToast("已更新 Agent Team 成员");
               }}
               onOpenAgentSession={(sid) => void openSession(sid)}
+              onCreateTeamAgent={(teamId, pid) =>
+                setCreateDialog({
+                  open: true,
+                  kind: "agent",
+                  projectId: pid,
+                  joinTeamId: teamId,
+                })
+              }
+              onEnterTeamSpaceSidebar={(teamId) =>
+                setSidebarSpace({ kind: "team", groupId: teamId })
+              }
               onDeleteGroup={async (gid) => {
                 await client.deleteSpaceGroup(gid);
+                if (sidebarSpace?.kind === "team" && sidebarSpace.groupId === gid) {
+                  setSidebarSpace(null);
+                }
                 setActiveView({ kind: "home" });
               }}
             />
           ) : activeSession ? (
+            (() => {
+              const boundAgent =
+                snapshot.spaceAgents.find((a) => a.sessionId === activeSession.id) ??
+                null;
+              const parentTeam = boundAgent
+                ? (boundAgent.teamId
+                    ? snapshot.spaceGroups.find((g) => g.id === boundAgent.teamId)
+                    : sidebarSpace?.kind === "team"
+                      ? snapshot.spaceGroups.find(
+                          (g) =>
+                            g.id === sidebarSpace.groupId &&
+                            g.memberAgentIds.includes(boundAgent.id)
+                        )
+                      : snapshot.spaceGroups.find((g) =>
+                          g.memberAgentIds.includes(boundAgent.id)
+                        )) ?? null
+                : null;
+              return (
             <ChatView
               client={client}
               session={activeSession}
@@ -552,9 +614,11 @@ export function App() {
               spaceAgents={snapshot.spaceAgents.filter(
                 (a) => !activeProject || a.projectId === activeProject.id
               )}
-              boundAgent={
-                snapshot.spaceAgents.find((a) => a.sessionId === activeSession.id) ?? null
+              boundAgent={boundAgent}
+              parentTeam={
+                parentTeam ? { id: parentTeam.id, name: parentTeam.name } : null
               }
+              onBackToTeam={(gid) => setActiveView({ kind: "group", groupId: gid })}
               onPromoteToAgent={() =>
                 setPromoteTarget({
                   id: activeSession.id,
@@ -600,6 +664,8 @@ export function App() {
                 showToast("已保存为会话产物快照");
               }}
             />
+              );
+            })()
           ) : (
             <SpaceOverview
               project={activeProject}
@@ -622,7 +688,20 @@ export function App() {
               }}
               onOpenSession={(sid) => void openSession(sid)}
               onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-              onNewSession={() => setActiveView({ kind: "new_session" })}
+              onEnterTeamSpace={(gid) => {
+                setActiveView({ kind: "group", groupId: gid });
+                setSidebarSpace({ kind: "team", groupId: gid });
+              }}
+              onEnterProjectSpace={(pid) =>
+                setSidebarSpace({ kind: "project", projectId: pid })
+              }
+              onNewSession={(kind) =>
+                setCreateDialog({
+                  open: true,
+                  kind: kind ?? "direct",
+                  projectId: activeProject?.id ?? null,
+                })
+              }
               onNewProject={() => setNewProjectOpen(true)}
             />
           )}
@@ -647,7 +726,12 @@ export function App() {
                 onConsumeRequestedTab={() => setRequestedTab(null)}
                 width={panelWidth}
                 expanded={panelExpanded}
-                panelVisible={activeView.kind !== "settings" && !newProjectOpen}
+                panelVisible={
+                  activeView.kind !== "settings" &&
+                  !newProjectOpen &&
+                  !createDialog.open &&
+                  !promoteTarget
+                }
                 onToggleExpand={() => setPanelExpanded((v) => !v)}
                 onClosePanel={() => setRightPanelOpen(false)}
                 onInsertDraft={(txt) => setDraftText(txt)}
@@ -656,6 +740,63 @@ export function App() {
             </div>
           )}
         </div>
+
+        <CreateSessionDialog
+          open={createDialog.open}
+          initialKind={createDialog.kind}
+          initialProjectId={createDialog.projectId ?? activeProject?.id}
+          initialJoinTeamId={createDialog.joinTeamId}
+          projects={snapshot.projects}
+          workspaces={snapshot.workspaces}
+          profiles={snapshot.profiles}
+          defaultProfileId={snapshot.config.defaultProfileId}
+          spaceAgents={snapshot.spaceAgents}
+          spaceGroups={snapshot.spaceGroups}
+          onClose={() => setCreateDialog((prev) => ({ ...prev, open: false }))}
+          onChooseFolder={chooseWorkspaceFolder}
+          onProbeProfile={(prof) =>
+            client.probeProfile({
+              loopPlugin: prof.loopPlugin,
+              baseUrl: prof.baseUrl,
+              apiKey: prof.apiKey,
+              modelName: prof.modelName,
+              acpCommand: prof.acpCommand,
+              acpArgs: prof.acpArgs,
+            })
+          }
+          onCreateDirect={async (body) => {
+            const created = await client.createSession({
+              workspacePath: body.workspacePath,
+              projectId: body.projectId,
+              profileId: body.profileId,
+              model: body.model,
+              title: body.title,
+            });
+            setActiveSession(created);
+            setActiveView({ kind: "session", sessionId: created.id });
+            showToast(
+              body.model
+                ? `已创建单聊（模型：${body.model}）`
+                : "已创建单聊会话"
+            );
+          }}
+          onCreateAgent={async (body) => {
+            const agent = await client.saveSpaceAgent(body);
+            if (body.joinTeamId) {
+              setActiveView({ kind: "group", groupId: body.joinTeamId });
+              showToast(`已创建群专属 Agent @${agent.name} 并加入团队`);
+            } else if (agent.sessionId) {
+              await openSession(agent.sessionId);
+              showToast(`已创建预设 Agent @${agent.name}`);
+            }
+          }}
+          onCreateTeam={async (body) => {
+            const team = await client.createSpaceGroup(body);
+            setActiveView({ kind: "group", groupId: team.id });
+            setSidebarSpace({ kind: "team", groupId: team.id });
+            showToast(`已创建 Agent Team「${team.name}」并配备默认 Master 指挥官`);
+          }}
+        />
 
         <CreateProjectDialog
           open={newProjectOpen}

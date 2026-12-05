@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
   BookmarkPlus,
   Bot,
   Check,
+  Cpu,
   Crown,
   FileText,
   FolderOpen,
@@ -39,6 +41,8 @@ interface ChatViewProps {
   profiles: AgentProfile[];
   spaceAgents: SpaceAgent[];
   boundAgent?: SpaceAgent | null;
+  parentTeam?: { id: string; name: string } | null;
+  onBackToTeam?: (groupId: string) => void;
   onPromoteToAgent?: () => void;
   externalDraftText?: string;
   onConsumeExternalDraft?: () => void;
@@ -102,6 +106,8 @@ export function ChatView({
   profiles,
   spaceAgents,
   boundAgent,
+  parentTeam,
+  onBackToTeam,
   onPromoteToAgent,
   externalDraftText,
   onConsumeExternalDraft,
@@ -193,12 +199,25 @@ export function ChatView({
   const isEmptySession = session.turns.length === 0;
   const workspaceName =
     session.workspacePath.split("/").filter(Boolean).pop() || session.workspacePath;
+  const resolvedModelLabel =
+    session.model?.trim() || activeProfile?.modelName?.trim() || "";
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      {/* 紧凑会话标题条（42px 高，区分单聊 / 带预设 Agent / Master 指挥官） */}
+      {/* 紧凑会话标题条（42px 高，区分单聊 / 带预设 Agent / Master 指挥官，展示默认模型与所属 Team 返回入口） */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4">
         <div className="flex min-w-0 items-center gap-2">
+          {parentTeam && onBackToTeam && (
+            <button
+              type="button"
+              onClick={() => onBackToTeam(parentTeam.id)}
+              title={`返回 Agent Team「${parentTeam.name}」`}
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-border bg-surface px-1.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              <span className="max-w-[90px] truncate">{parentTeam.name}</span>
+            </button>
+          )}
           <SessionAvatar
             label={boundAgent?.name || session.title}
             color={boundAgent?.avatarColor || session.avatarColor}
@@ -233,13 +252,23 @@ export function ChatView({
               </span>
             )}
           </div>
+          {resolvedModelLabel && (
+            <Badge
+              variant="outline"
+              className="hidden md:inline-flex h-5 gap-1 px-1.5 font-mono text-[10px] font-normal text-muted-foreground"
+              title={`当前会话默认模型：${resolvedModelLabel}`}
+            >
+              <Cpu className="h-2.5 w-2.5 opacity-75" />
+              <span className="max-w-[130px] truncate">{resolvedModelLabel}</span>
+            </Badge>
+          )}
           <Badge
             variant="secondary"
-            className="hidden lg:inline-flex h-5 gap-1 px-1.5 font-mono text-[10.5px] font-normal"
+            className="hidden xl:inline-flex h-5 gap-1 px-1.5 font-mono text-[10.5px] font-normal"
             title={session.workspacePath}
           >
             <FolderOpen className="h-3 w-3 opacity-75" />
-            <span className="max-w-[130px] truncate">{workspaceName}</span>
+            <span className="max-w-[120px] truncate">{workspaceName}</span>
           </Badge>
         </div>
 

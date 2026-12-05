@@ -141,7 +141,7 @@ impl VibeOneKernel {
         registry.discover(&data_dir, &ws_dirs).await;
 
         let (events_tx, _) = broadcast::channel(512);
-        Ok(Arc::new(Self {
+        let kernel = Arc::new(Self {
             data_dir,
             store,
             registry,
@@ -161,7 +161,191 @@ impl VibeOneKernel {
             active_cancels: Mutex::new(HashMap::new()),
             events_tx,
             seq: AtomicU64::new(1),
-        }))
+        });
+        // 启动时幂等补齐：每个项目默认配备受保护的项目 Master，历史 Agent Team 缺失 Master 时亦自动补齐
+        kernel.ensure_default_masters().await;
+        Ok(kernel)
+    }
+
+    /// 幂等确保：
+    /// 1) 每个有关联工作目录的项目都拥有默认受保护的项目 Master 指挥官与专属会话；
+    /// 2) 每个已存在的 Agent Team（含历史迁移数据）都拥有受保护的团队 Master 指挥官并置顶在成员列表中。
+    async fn ensure_default_masters(&self) {
+        let mut changed = false;
+        let projects = self.projects.read().expect("projects poisoned").clone();
+        for proj in &projects {
+            if self.ensure_project_master_inner(proj).await {
+                changed = true;
+            }
+        }
+
+        let groups = self.space_groups.read().expect("groups poisoned").clone();
+        for group in &groups {
+            let has_valid_master = group
+                .master_agent_id
+                .as_deref()
+                .map(|mid| {
+                    let agents = self.space_agents.read().expect("agents poisoned");
+                    agents.iter().any(|a| {
+                        a.id == mid
+                            && a.is_master
+                            && a.session_id
+                                .as_deref()
+                                .map(|sid| self.get_session(sid).is_some())
+                                .unwrap_or(false)
+                    })
+                })
+                .unwrap_or(false);
+            if has_valid_master {
+                continue;
+            }
+            let Some(project) = projects.iter().find(|p| p.id == group.project_id) else {
+                continue;
+            };
+            let Some(workspace_path) = project.paths.first().cloned() else {
+                continue;
+            };
+            let default_profile = self.get_config().default_profile_id;
+            let default_model = self
+                .list_profiles()
+                .into_iter()
+                .find(|p| p.id == default_profile)
+                .map(|p| p.model_name)
+                .filter(|m| !m.trim().is_empty());
+
+            if let Ok(master_session) = self
+                .create_session(CreateSessionRequest {
+                    workspace_path,
+                    project_id: Some(group.project_id.clone()),
+                    profile_id: Some(default_profile.clone()),
+                    model: default_model.clone(),
+                    title: Some(format!("Master · {}", group.name)),
+                    loop_plugin: None,
+                    avatar_color: Some("#3564f5".into()),
+                    avatar_shape: Some("hexagon".into()),
+                })
+                .await
+            {
+                let master_id = format!("master-{}", group.id);
+                let master_agent = SpaceAgent {
+                    id: master_id.clone(),
+                    project_id: group.project_id.clone(),
+                    name: "Master".into(),
+                    role: format!(
+                        "「{}」总控指挥官：负责拆解目标、分配任务与协调团队 Agent",
+                        group.name
+                    ),
+                    avatar_color: "#3564f5".into(),
+                    avatar_shape: "hexagon".into(),
+                    profile_id: default_profile,
+                    model: default_model,
+                    system_prompt: format!(
+                        "你是 Agent Team「{}」的默认 Master 总控指挥官。\
+                        你的职责是理解用户目标、制定清晰协作计划，并在需要时通过 @成员名 调度团队中的其他专业 Agent 协同完成任务。",
+                        group.name
+                    ),
+                    session_id: Some(master_session.id.clone()),
+                    is_master: true,
+                    team_id: Some(group.id.clone()),
+                };
+                {
+                    let mut agents = self.space_agents.write().expect("agents poisoned");
+                    agents.retain(|a| a.id != master_id);
+                    agents.push(master_agent);
+                }
+                {
+                    let mut guard = self.space_groups.write().expect("groups poisoned");
+                    if let Some(g) = guard.iter_mut().find(|g| g.id == group.id) {
+                        g.master_agent_id = Some(master_id.clone());
+                        g.master_session_id = Some(master_session.id.clone());
+                        g.member_agent_ids.retain(|id| id != &master_id);
+                        g.member_agent_ids.insert(0, master_id);
+                    }
+                }
+                changed = true;
+            }
+        }
+
+        if changed {
+            self.emit_space_updated().await;
+        }
+    }
+
+    fn ensure_project_master_inner<'a>(&'a self, project: &'a Project) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let Some(workspace_path) = project.paths.first().cloned() else {
+                return false;
+            };
+            let existing = {
+                let agents = self.space_agents.read().expect("agents poisoned");
+                agents
+                    .iter()
+                    .find(|a| a.project_id == project.id && a.is_master && a.team_id.is_none())
+                    .cloned()
+            };
+            if let Some(agent) = existing
+                && agent
+                    .session_id
+                    .as_deref()
+                    .map(|sid| self.get_session(sid).is_some())
+                    .unwrap_or(false)
+            {
+                return false;
+            }
+
+            let default_profile = self.get_config().default_profile_id;
+            let default_model = self
+                .list_profiles()
+                .into_iter()
+                .find(|p| p.id == default_profile)
+                .map(|p| p.model_name)
+                .filter(|m| !m.trim().is_empty());
+
+            let Ok(master_session) = self
+                .create_session(CreateSessionRequest {
+                    workspace_path,
+                    project_id: Some(project.id.clone()),
+                    profile_id: Some(default_profile.clone()),
+                    model: default_model.clone(),
+                    title: Some(format!("Master · {}", project.name)),
+                    loop_plugin: None,
+                    avatar_color: Some("#3564f5".into()),
+                    avatar_shape: Some("hexagon".into()),
+                })
+                .await
+            else {
+                return false;
+            };
+
+            let master_id = format!("master-proj-{}", project.id);
+            let master_agent = SpaceAgent {
+                id: master_id.clone(),
+                project_id: project.id.clone(),
+                name: "Master".into(),
+                role: format!(
+                    "「{}」项目默认总控指挥官：统筹项目需求、架构决策与多 Agent 协作",
+                    project.name
+                ),
+                avatar_color: "#3564f5".into(),
+                avatar_shape: "hexagon".into(),
+                profile_id: default_profile,
+                model: default_model,
+                system_prompt: format!(
+                    "你是项目「{}」的默认 Master 总控指挥官（受系统保护、常驻项目空间）。\
+                    你负责理解全局上下文、拆解任务并协调项目内的专业 Agent 与 Agent Team。",
+                    project.name
+                ),
+                session_id: Some(master_session.id),
+                is_master: true,
+                team_id: None,
+            };
+            {
+                let mut agents = self.space_agents.write().expect("agents poisoned");
+                agents.retain(|a| !(a.project_id == project.id && a.is_master && a.team_id.is_none()));
+                agents.insert(0, master_agent);
+            }
+            true
+        })
     }
 
     pub fn data_dir(&self) -> &Path {
@@ -370,6 +554,9 @@ impl VibeOneKernel {
             },
         )
         .await;
+        if self.ensure_project_master_inner(&saved).await {
+            self.emit_space_updated().await;
+        }
         Ok(saved)
     }
 
@@ -386,6 +573,11 @@ impl VibeOneKernel {
                 .save_projects(&list)
                 .await
                 .map_err(|e| e.to_string())?;
+            {
+                let mut agents = self.space_agents.write().expect("agents poisoned");
+                agents.retain(|a| !(a.project_id == id && a.is_master && a.team_id.is_none()));
+            }
+            self.emit_space_updated().await;
             self.emit_event(
                 None,
                 DaemonEventKind::ProjectDeleted {
@@ -438,6 +630,12 @@ impl VibeOneKernel {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| self.get_config().default_profile_id);
 
+        let model = req
+            .model
+            .clone()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty());
+
         let existing_meta = {
             self.space_agents
                 .read()
@@ -449,13 +647,28 @@ impl VibeOneKernel {
         let (existing_session, is_master, team_id) =
             existing_meta.unwrap_or((None, false, None));
         let session_id = match existing_session {
-            Some(sid) if self.get_session(&sid).is_some() => sid,
+            Some(sid) if self.get_session(&sid).is_some() => {
+                let _ = self
+                    .update_session_meta(
+                        &sid,
+                        SessionMetaPatch {
+                            profile_id: Some(profile_id.clone()),
+                            model: model.clone(),
+                            avatar_color: req.avatar_color.clone(),
+                            avatar_shape: req.avatar_shape.clone(),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+                sid
+            }
             _ => {
                 let s = self
                     .create_session(CreateSessionRequest {
                         workspace_path,
                         project_id: Some(req.project_id.clone()),
                         profile_id: Some(profile_id.clone()),
+                        model: model.clone(),
                         title: Some(format!("@{}", req.name.trim())),
                         loop_plugin: None,
                         avatar_color: req.avatar_color.clone(),
@@ -474,6 +687,7 @@ impl VibeOneKernel {
             avatar_color: req.avatar_color.unwrap_or_else(|| "#3564f5".into()),
             avatar_shape: req.avatar_shape.unwrap_or_else(|| "hexagon".into()),
             profile_id,
+            model,
             system_prompt: req.system_prompt.unwrap_or_default(),
             session_id: Some(session_id),
             is_master,
@@ -486,6 +700,18 @@ impl VibeOneKernel {
                 guard[pos] = saved.clone();
             } else {
                 guard.push(saved.clone());
+            }
+        }
+        // 若指定了目标 Agent Team，则自动将该专属 Agent 加入对应团队成员列表
+        if let Some(target_team_id) = req.join_team_id.filter(|s| !s.trim().is_empty())
+            && !saved.is_master
+        {
+            let mut groups = self.space_groups.write().expect("groups poisoned");
+            if let Some(g) = groups.iter_mut().find(|g| g.id == target_team_id)
+                && !g.member_agent_ids.contains(&saved.id)
+            {
+                g.member_agent_ids.push(saved.id.clone());
+                g.updated_at = now_millis();
             }
         }
         self.emit_space_updated().await;
@@ -566,7 +792,12 @@ impl VibeOneKernel {
             .or_else(|| session.profile_id.clone())
             .unwrap_or_else(|| self.get_config().default_profile_id);
 
-        // 同步更新原会话的标题、头像与项目绑定（完整保留原有 turns 对话历史）
+        let model = req
+            .model
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| session.model.clone());
+
+        // 同步更新原会话的标题、头像、默认模型与项目绑定（完整保留原有 turns 对话历史）
         let updated_session = {
             let mut guard = self.sessions.write().expect("sessions poisoned");
             let s = guard
@@ -574,6 +805,9 @@ impl VibeOneKernel {
                 .ok_or_else(|| format!("会话不存在: {session_id}"))?;
             s.project_id = Some(project_id.clone());
             s.profile_id = Some(profile_id.clone());
+            if model.is_some() {
+                s.model = model.clone();
+            }
             s.avatar_color = avatar_color.clone();
             s.avatar_shape = avatar_shape.clone();
             if s.title.trim().is_empty() || s.title == "新建对话" {
@@ -599,6 +833,7 @@ impl VibeOneKernel {
             avatar_color,
             avatar_shape,
             profile_id,
+            model,
             system_prompt: req
                 .system_prompt
                 .filter(|s| !s.trim().is_empty())
@@ -622,20 +857,23 @@ impl VibeOneKernel {
             if let Some(target) = agents.iter().find(|a| a.id == agent_id)
                 && target.is_master
             {
-                let team_alive = target
-                    .team_id
-                    .as_deref()
-                    .map(|tid| {
-                        self.space_groups
-                            .read()
-                            .expect("groups poisoned")
-                            .iter()
-                            .any(|g| g.id == tid)
-                    })
-                    .unwrap_or(true);
-                if team_alive {
+                let owner_alive = match target.team_id.as_deref() {
+                    Some(tid) => self
+                        .space_groups
+                        .read()
+                        .expect("groups poisoned")
+                        .iter()
+                        .any(|g| g.id == tid),
+                    None => self
+                        .projects
+                        .read()
+                        .expect("projects poisoned")
+                        .iter()
+                        .any(|p| p.id == target.project_id),
+                };
+                if owner_alive {
                     return Err(
-                        "Master 指挥官是 Agent Team 的默认总控角色，受系统保护不可删除".into(),
+                        "Master 指挥官是默认总控角色，受系统保护不可删除".into(),
                     );
                 }
             }
@@ -657,6 +895,8 @@ impl VibeOneKernel {
         project_id: &str,
         name: &str,
         member_agent_ids: Vec<String>,
+        profile_id: Option<String>,
+        model: Option<String>,
     ) -> Result<SpaceGroup, String> {
         let team_name = name.trim();
         if team_name.is_empty() {
@@ -690,14 +930,27 @@ impl VibeOneKernel {
         };
 
         let team_id = uuid::Uuid::new_v4().to_string();
-        let default_profile = self.get_config().default_profile_id;
+        let resolved_profile = profile_id
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| self.get_config().default_profile_id);
+        let resolved_model = model
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                self.list_profiles()
+                    .into_iter()
+                    .find(|p| p.id == resolved_profile)
+                    .map(|p| p.model_name)
+                    .filter(|m| !m.trim().is_empty())
+            });
 
         // 为每个 Agent Team 自动配备不可删除的 Master 总控指挥官与其专属持久会话
         let master_session = self
             .create_session(CreateSessionRequest {
                 workspace_path,
                 project_id: Some(project_id.to_string()),
-                profile_id: Some(default_profile.clone()),
+                profile_id: Some(resolved_profile.clone()),
+                model: resolved_model.clone(),
                 title: Some(format!("Master · {team_name}")),
                 loop_plugin: None,
                 avatar_color: Some("#3564f5".into()),
@@ -712,7 +965,8 @@ impl VibeOneKernel {
             role: format!("「{team_name}」总控指挥官：负责拆解目标、分配任务与协调团队 Agent"),
             avatar_color: "#3564f5".into(),
             avatar_shape: "hexagon".into(),
-            profile_id: default_profile,
+            profile_id: resolved_profile,
+            model: resolved_model,
             system_prompt: format!(
                 "你是 Agent Team「{team_name}」的默认 Master 总控指挥官。\
                 你的职责是理解用户目标、制定清晰协作计划，并在需要时通过 @成员名 调度团队中的其他专业 Agent 协同完成任务。"
@@ -849,7 +1103,9 @@ impl VibeOneKernel {
                     avatar_color: Some(color.to_string()),
                     avatar_shape: Some(shape.to_string()),
                     profile_id: None,
+                    model: None,
                     system_prompt: Some(format!("你是团队中的【{name}】，专注于：{role}。")),
+                    join_team_id: None,
                 })
                 .await?;
             member_ids.push(agent.id);
@@ -863,6 +1119,8 @@ impl VibeOneKernel {
                 "研发测试协同 Team"
             },
             member_ids,
+            None,
+            None,
         )
         .await
     }
@@ -1223,12 +1481,23 @@ impl VibeOneKernel {
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("{} · 新对话", ws.name));
 
+        let resolved_model = req
+            .model
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                resolved_profile
+                    .map(|p| p.model_name.clone())
+                    .filter(|m| !m.trim().is_empty())
+            });
+
         let detail = SessionDetail {
             id: uuid::Uuid::new_v4().to_string(),
             title,
             workspace_path: ws.path,
             project_id,
             profile_id,
+            model: resolved_model,
             loop_plugin: active_loop,
             status: SessionStatus::Idle,
             pinned: false,
@@ -1286,8 +1555,15 @@ impl VibeOneKernel {
             if let Some(profile_id) = patch.profile_id {
                 if let Some(prof) = self.list_profiles().into_iter().find(|p| p.id == profile_id) {
                     session.loop_plugin = prof.loop_plugin;
+                    if patch.model.is_none() && !prof.model_name.trim().is_empty() {
+                        session.model = Some(prof.model_name);
+                    }
                 }
                 session.profile_id = Some(profile_id);
+            }
+            if let Some(model) = patch.model {
+                let trimmed = model.trim().to_string();
+                session.model = if trimmed.is_empty() { None } else { Some(trimmed) };
             }
             if let Some(color) = patch.avatar_color {
                 session.avatar_color = color;
@@ -1340,21 +1616,22 @@ impl VibeOneKernel {
     }
 
     pub async fn delete_session(&self, session_id: &str) -> Result<(), String> {
-        // 保护活跃 Agent Team 的默认 Master 指挥官会话不被误删
+        // 保护活跃项目或 Agent Team 的默认 Master 指挥官会话不被误删
         {
             let agents = self.space_agents.read().expect("agents poisoned");
             let groups = self.space_groups.read().expect("groups poisoned");
+            let projects = self.projects.read().expect("projects poisoned");
             let is_protected_master = agents.iter().any(|a| {
                 a.is_master
                     && a.session_id.as_deref() == Some(session_id)
-                    && a.team_id
-                        .as_deref()
-                        .map(|tid| groups.iter().any(|g| g.id == tid))
-                        .unwrap_or(true)
+                    && match a.team_id.as_deref() {
+                        Some(tid) => groups.iter().any(|g| g.id == tid),
+                        None => projects.iter().any(|p| p.id == a.project_id),
+                    }
             });
             if is_protected_master {
                 return Err(
-                    "Master 指挥官会话隶属于活跃的 Agent Team，受系统保护不可删除".into(),
+                    "Master 指挥官会话受系统保护不可删除".into(),
                 );
             }
         }
@@ -1466,7 +1743,7 @@ impl VibeOneKernel {
                 changed_files: Vec::new(),
             };
 
-            let (workspace_path, loop_plugin, profile_id, history, updated_session) = {
+            let (workspace_path, loop_plugin, profile_id, session_model, history, updated_session) = {
                 let mut guard = self.sessions.write().expect("sessions poisoned");
                 let session = guard
                     .get_mut(session_id)
@@ -1489,6 +1766,7 @@ impl VibeOneKernel {
                     PathBuf::from(&session.workspace_path),
                     session.loop_plugin.clone(),
                     session.profile_id.clone(),
+                    session.model.clone(),
                     history,
                     session.clone(),
                 )
@@ -1522,10 +1800,19 @@ impl VibeOneKernel {
                 .expect("cancels poisoned")
                 .insert(session_id.to_string(), Arc::clone(&cancel_flag));
 
-            let config = self.get_config();
-            let profile = profile_id
+            let mut config = self.get_config();
+            let mut profile = profile_id
                 .as_deref()
                 .and_then(|pid| self.list_profiles().into_iter().find(|p| p.id == pid));
+            // 若该会话在创建或设置时指定了默认模型，执行时覆盖配置与 Profile 的模型名
+            if let Some(ref model_override) = session_model
+                && !model_override.trim().is_empty()
+            {
+                config.model_name = model_override.clone();
+                if let Some(ref mut prof) = profile {
+                    prof.model_name = model_override.clone();
+                }
+            }
             let bridge: Arc<dyn PluginHostBridge> = Arc::clone(self) as Arc<dyn PluginHostBridge>;
             let ctx = Arc::new(PluginContext {
                 session_id: session_id.to_string(),
