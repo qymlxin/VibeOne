@@ -2,6 +2,7 @@
 //! 提供目录树浏览、模糊路径补全、Skills 扫描、安全文件读取、全文搜索、Git 检查、受审批终端命令以及结构化提问表单。
 
 use crate::{BoxFuture, BuiltinPlugin, PluginContext, ToolDescriptor};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde_json::{Value, json};
 use std::{
     path::{Component, Path, PathBuf},
@@ -266,6 +267,112 @@ pub fn read_workspace_file(
         "startLine": start,
         "endLine": end,
         "content": sliced,
+    }))
+}
+
+/// 解析用于应用内预览的目标路径：允许当前工作区内文件，以及系统临时目录（/tmp、/private/tmp）下由 Agent 生成的产物文件。
+fn resolve_preview_path(workspace: &Path, raw: &str) -> Result<(PathBuf, String), String> {
+    let cleaned = raw.trim().strip_prefix("file://").unwrap_or(raw.trim());
+    if cleaned.is_empty() {
+        return Err("预览文件路径不能为空".into());
+    }
+    let canonical_root = workspace
+        .canonicalize()
+        .map_err(|e| format!("工作区目录不可访问: {e}"))?;
+
+    let candidate = Path::new(cleaned);
+    let canonical = if candidate.is_absolute() {
+        let abs = candidate
+            .canonicalize()
+            .map_err(|e| format!("文件不存在或不可读: {e}"))?;
+        let in_workspace = abs.starts_with(&canonical_root);
+        let temp_dir = std::env::temp_dir()
+            .canonicalize()
+            .unwrap_or_else(|_| std::env::temp_dir());
+        let in_tmp = abs.starts_with(&temp_dir)
+            || abs.starts_with(Path::new("/tmp"))
+            || abs.starts_with(Path::new("/private/tmp"));
+        if !in_workspace && !in_tmp {
+            return Err("安全限制：仅允许在应用内预览当前工作区或系统临时目录中的文件".into());
+        }
+        abs
+    } else {
+        resolve_sandbox_path(&canonical_root, cleaned)?
+    };
+
+    let display_path = canonical
+        .strip_prefix(&canonical_root)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| canonical.to_string_lossy().to_string());
+
+    Ok((canonical, display_path))
+}
+
+fn detect_preview_meta(path: &Path) -> (&'static str, &'static str) {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    match ext.as_str() {
+        "svg" => ("svg", "image/svg+xml"),
+        "html" | "htm" => ("html", "text/html"),
+        "md" | "markdown" | "mdx" => ("markdown", "text/markdown"),
+        "png" => ("image", "image/png"),
+        "jpg" | "jpeg" => ("image", "image/jpeg"),
+        "gif" => ("image", "image/gif"),
+        "webp" => ("image", "image/webp"),
+        "ico" => ("image", "image/x-icon"),
+        "bmp" => ("image", "image/bmp"),
+        _ => ("code", "text/plain"),
+    }
+}
+
+/// 读取完整无截断文件供应用内预览（SVG/HTML/Markdown/图片/代码源码均完整返回）。
+pub fn read_workspace_preview(workspace: &Path, target_path: &str) -> Result<Value, String> {
+    let (canonical, display_path) = resolve_preview_path(workspace, target_path)?;
+    let meta = std::fs::metadata(&canonical).map_err(|e| format!("读取文件元信息失败: {e}"))?;
+    if meta.is_dir() {
+        return Err("目标是目录而非文件".into());
+    }
+    let size = meta.len();
+    if size > 3 * 1024 * 1024 {
+        return Err(format!(
+            "文件体积过大 ({:.2} MB)，请右键选择系统默认应用打开",
+            size as f64 / (1024.0 * 1024.0)
+        ));
+    }
+
+    let bytes = std::fs::read(&canonical).map_err(|e| format!("读取文件失败: {e}"))?;
+    let (preview_type, mime_type) = detect_preview_meta(&canonical);
+    let abs_str = canonical.to_string_lossy().to_string();
+
+    if preview_type == "image" {
+        let encoded = BASE64.encode(&bytes);
+        return Ok(json!({
+            "path": display_path,
+            "absolutePath": abs_str,
+            "previewType": "image",
+            "mimeType": mime_type,
+            "size": size,
+            "content": "",
+            "dataUrl": format!("data:{mime_type};base64,{encoded}"),
+        }));
+    }
+
+    let content = String::from_utf8(bytes)
+        .map_err(|_| "该文件为二进制格式，暂不支持文本预览，请右键使用系统默认应用打开".to_string())?;
+    let total_lines = content.lines().count();
+
+    Ok(json!({
+        "path": display_path,
+        "absolutePath": abs_str,
+        "previewType": preview_type,
+        "mimeType": mime_type,
+        "size": size,
+        "totalLines": total_lines,
+        "content": content,
+        "dataUrl": Value::Null,
     }))
 }
 
@@ -683,5 +790,26 @@ mod tests {
         let ok = read_workspace_file(dir.path(), "hello.txt", Some(1), Some(2)).unwrap();
         assert_eq!(ok["totalLines"], 2);
         assert!(ok["content"].as_str().unwrap().contains("1: line1"));
+    }
+
+    #[test]
+    fn preview_supports_svg_html_markdown_and_blocks_outside_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"10\"/></svg>";
+        std::fs::write(dir.path().join("demo.svg"), svg).unwrap();
+        std::fs::write(dir.path().join("page.html"), "<h1>Hello</h1>").unwrap();
+        std::fs::write(dir.path().join("doc.md"), "# 标题\n正文").unwrap();
+
+        let p_svg = read_workspace_preview(dir.path(), "demo.svg").unwrap();
+        assert_eq!(p_svg["previewType"], "svg");
+        assert_eq!(p_svg["content"], svg);
+
+        let p_html = read_workspace_preview(dir.path(), "page.html").unwrap();
+        assert_eq!(p_html["previewType"], "html");
+
+        let p_md = read_workspace_preview(dir.path(), "doc.md").unwrap();
+        assert_eq!(p_md["previewType"], "markdown");
+
+        assert!(read_workspace_preview(dir.path(), "/etc/hosts").is_err());
     }
 }

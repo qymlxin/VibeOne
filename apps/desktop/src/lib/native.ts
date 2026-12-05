@@ -142,6 +142,14 @@ export async function openExternalUrl(url: string): Promise<void> {
   }
 }
 
+export async function revealInFolder(filePath: string): Promise<void> {
+  if (isElectronRuntime()) {
+    await window.__VIBEONE_ELECTRON__!.invoke("reveal_in_folder", filePath);
+  } else if (isTauriRuntime()) {
+    await invoke("open_external", { url: `file://${filePath}` });
+  }
+}
+
 export async function checkNotificationPermission(): Promise<{
   status: string;
   source: string;

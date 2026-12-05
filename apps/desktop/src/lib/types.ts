@@ -389,6 +389,19 @@ export interface WorkspaceTreeEntry {
   size: number;
 }
 
+export type FilePreviewType = "svg" | "html" | "markdown" | "image" | "code";
+
+export interface WorkspacePreviewFile {
+  path: string;
+  absolutePath: string;
+  previewType: FilePreviewType;
+  mimeType: string;
+  size: number;
+  totalLines?: number;
+  content: string;
+  dataUrl?: string | null;
+}
+
 export interface WorkspaceGitDiffEntry {
   path: string;
   status: string;

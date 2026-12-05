@@ -109,10 +109,41 @@ async function ensureDaemonConnected(): Promise<DaemonConnection> {
     );
   }
 
+  // 补齐 macOS/Linux 常见开发工具 PATH（nvm / homebrew / cargo / local），避免桌面 GUI 启动时 ACP 子进程找不到 node/rg/python 报 exit 127
+  const extraPaths: string[] = [];
+  const home = os.homedir();
+  const nvmVersions = path.join(home, ".nvm", "versions", "node");
+  if (fs.existsSync(nvmVersions)) {
+    try {
+      const vers = fs.readdirSync(nvmVersions).sort().reverse();
+      for (const v of vers) {
+        extraPaths.push(path.join(nvmVersions, v, "bin"));
+      }
+    } catch {
+      // 忽略读取异常
+    }
+  }
+  extraPaths.push(
+    path.join(home, ".volta", "bin"),
+    path.join(home, ".fnm", "current", "bin"),
+    path.join(home, ".npm-global", "bin"),
+    path.join(home, ".cargo", "bin"),
+    path.join(home, ".local", "bin"),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+  );
+  const existingPath = process.env.PATH || "";
+  const mergedPath = Array.from(
+    new Set([
+      ...existingPath.split(path.delimiter).filter(Boolean),
+      ...extraPaths.filter((p) => fs.existsSync(p)),
+    ])
+  ).join(path.delimiter);
+
   spawnedDaemon = spawn(bin, ["--workspace", REPO_ROOT], {
     cwd: REPO_ROOT,
     stdio: "ignore",
-    env: { ...process.env },
+    env: { ...process.env, PATH: mergedPath },
   });
 
   const deadline = Date.now() + 15_000;
@@ -207,10 +238,25 @@ ipcMain.handle("choose_workspace", async () => {
   return res.canceled ? null : (res.filePaths[0] ?? null);
 });
 
-ipcMain.handle("open_external", async (_ev, url: string) => {
-  if (typeof url === "string" && url.trim()) {
-    await shell.openExternal(url);
+ipcMain.handle("open_external", async (_ev, urlOrPath: string) => {
+  if (typeof urlOrPath !== "string" || !urlOrPath.trim()) return;
+  const trimmed = urlOrPath.trim();
+  if (trimmed.startsWith("file://")) {
+    const localPath = decodeURIComponent(trimmed.replace(/^file:\/\//, ""));
+    await shell.openPath(localPath);
+  } else if (trimmed.startsWith("/") || /^[a-zA-Z]:[\\/]/.test(trimmed)) {
+    await shell.openPath(trimmed);
+  } else {
+    await shell.openExternal(trimmed);
   }
+});
+
+ipcMain.handle("reveal_in_folder", (_ev, filePath: string) => {
+  if (typeof filePath !== "string" || !filePath.trim()) return;
+  const localPath = filePath.trim().startsWith("file://")
+    ? decodeURIComponent(filePath.trim().replace(/^file:\/\//, ""))
+    : filePath.trim();
+  shell.showItemInFolder(localPath);
 });
 
 ipcMain.handle("notification_permission", () => ({

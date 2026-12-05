@@ -32,6 +32,7 @@ import type {
   SessionDetail,
   WorkspaceGitDiffEntry,
   WorkspaceGitSummary,
+  WorkspacePreviewFile,
   WorkspaceTreeEntry,
 } from "@/lib/types";
 import { BrowserView } from "./BrowserView";
@@ -101,6 +102,7 @@ export function ContextWorkbench({
     runId?: string;
     changes?: WorkspaceGitDiffEntry[];
     filePath?: string;
+    viewMode?: "preview" | "source";
   } | null;
   onConsumeRequestedTab: () => void;
   width: number;
@@ -125,10 +127,8 @@ export function ContextWorkbench({
   const [files, setFiles] = useState<WorkspaceTreeEntry[]>([]);
   const [git, setGit] = useState<WorkspaceGitSummary | null>(null);
   const [loading, setLoading] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<{
-    path: string;
-    content: string;
-  } | null>(null);
+  const [selectedFile, setSelectedFile] = useState<WorkspacePreviewFile | null>(null);
+  const [preferredViewMode, setPreferredViewMode] = useState<"preview" | "source">("preview");
 
   // 外部插件 UI 面板（包含 `~/.vibeone/plugins` 已安装插件）
   const [pluginPanels, setPluginPanels] = useState<LoadedPluginPanel[]>([]);
@@ -202,11 +202,13 @@ export function ContextWorkbench({
       }
       if (requestedTab.kind === "files" && requestedTab.filePath && workspacePath) {
         const targetRel = requestedTab.filePath;
+        const mode = requestedTab.viewMode ?? "preview";
+        setPreferredViewMode(mode);
         void client
-          .workspaceFileContent(workspacePath, targetRel)
-          .then((res) => setSelectedFile({ path: targetRel, content: res.content }))
-          .catch(() => {
-            onNotify(`无法读取工作区文件：${targetRel}`);
+          .workspaceFilePreview(workspacePath, targetRel)
+          .then((res) => setSelectedFile(res))
+          .catch((err) => {
+            onNotify(`无法预览文件：${err instanceof Error ? err.message : targetRel}`);
           });
       }
     }
@@ -263,14 +265,26 @@ export function ContextWorkbench({
     });
   };
 
-  const openFilePreview = async (entry: WorkspaceTreeEntry) => {
-    if (entry.isDir || !workspacePath) return;
+  const openPathPreview = async (
+    targetPath: string,
+    mode: "preview" | "source" = "preview"
+  ) => {
+    if (!workspacePath) return;
+    setPreferredViewMode(mode);
     try {
-      const data = await client.workspaceFileContent(workspacePath, entry.path);
-      setSelectedFile({ path: data.path, content: data.content });
+      const data = await client.workspaceFilePreview(workspacePath, targetPath);
+      setSelectedFile(data);
     } catch (err) {
-      setSelectedFile({ path: entry.path, content: String(err) });
+      onNotify(`无法预览文件：${err instanceof Error ? err.message : String(err)}`);
     }
+  };
+
+  const openFilePreview = async (
+    entry: WorkspaceTreeEntry,
+    mode: "preview" | "source" = "preview"
+  ) => {
+    if (entry.isDir) return;
+    await openPathPreview(entry.path, mode);
   };
 
   const hasTerminalTab = tabs.some((t) => t.kind === "terminal");
@@ -413,15 +427,17 @@ export function ContextWorkbench({
         </div>
       </header>
 
-      {/* 文件浏览器（Trae 同款左右双栏：左 Shiki 语法高亮代码，右项目文件树） */}
+      {/* 全能应用内文件预览器（SVG/HTML/Markdown/图片/Shiki 源码 + 右侧目录树） */}
       {activeTab?.kind === "files" && (
         <FileExplorerView
           workspaceName={workspaceName}
           files={files}
           selectedFile={selectedFile}
+          preferredViewMode={preferredViewMode}
           loading={loading}
           canSaveArtifact={Boolean(session)}
-          onOpenFile={(entry) => void openFilePreview(entry)}
+          onOpenFile={(entry, mode) => void openFilePreview(entry, mode)}
+          onOpenPath={(fp, mode) => void openPathPreview(fp, mode)}
           onCloseFile={() => setSelectedFile(null)}
           onSaveArtifact={async (path, content) => {
             if (!session) return;

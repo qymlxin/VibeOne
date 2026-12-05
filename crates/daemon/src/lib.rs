@@ -27,7 +27,7 @@ use std::{
 use tokio::{net::TcpListener, sync::oneshot};
 use tower_http::cors::CorsLayer;
 use vibeone_core::VibeOneKernel;
-use vibeone_plugins_builtin::tools_workspace::read_workspace_file;
+use vibeone_plugins_builtin::tools_workspace::{read_workspace_file, read_workspace_preview};
 use vibeone_protocol::{
     AgentProfile, ApplyPresetRequest, ClaimPairingRequest, CreateArtifactRequest,
     CreateSessionRequest, CreateSpaceGroupRequest, CreateWorkspaceRequest, DaemonConnection,
@@ -210,6 +210,7 @@ fn build_router(state: AppState) -> Router {
         .route("/v2/workspace/skills", get(handle_workspace_skills))
         .route("/v2/workspace/git", get(handle_workspace_git))
         .route("/v2/workspace/file", get(handle_workspace_file))
+        .route("/v2/workspace/preview", get(handle_workspace_preview))
         .route("/v2/events", get(handle_events_ws))
         .route("/v2/terminal/ws", get(terminal_ws::handle_terminal_ws))
         .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
@@ -867,6 +868,13 @@ async fn handle_workspace_file(Query(query): Query<ReadFileQuery>) -> Response {
         query.start_line,
         query.end_line,
     ) {
+        Ok(val) => Json(val).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_workspace_preview(Query(query): Query<ReadFileQuery>) -> Response {
+    match read_workspace_preview(Path::new(&query.workspace), &query.path) {
         Ok(val) => Json(val).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }
