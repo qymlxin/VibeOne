@@ -568,8 +568,8 @@ export function BrowserView({
                 }}
                 className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
               >
-                <div className="flex items-center gap-1.5 rounded-full border border-white/15 bg-[#181b22]/95 px-3 py-1.5 text-white shadow-2xl backdrop-blur-md">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10.5px] font-bold">
+                <div className="flex items-center gap-1.5 rounded-full border border-border-strong bg-popover/95 px-3 py-1.5 text-foreground shadow-[var(--popover-shadow)] backdrop-blur-md">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[10.5px] font-bold text-primary-foreground">
                     {annotations.length + 1}
                   </span>
                   <input
@@ -589,7 +589,7 @@ export function BrowserView({
                       }
                     }}
                     placeholder="添加批注说明..."
-                    className="w-40 bg-transparent text-[12px] text-white placeholder:text-white/55 outline-none"
+                    className="w-40 bg-transparent text-[12px] text-foreground placeholder:text-muted-foreground outline-none"
                   />
                   <button
                     type="button"
@@ -603,7 +603,7 @@ export function BrowserView({
                     type="button"
                     onClick={() => setDraftPin(null)}
                     aria-label="取消批注"
-                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white/65 hover:text-white cursor-pointer"
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -614,18 +614,18 @@ export function BrowserView({
             {/* 底部悬浮胶囊控制条（Codex 同款暗黑胶囊 dock） */}
             <div
               onClick={(e) => e.stopPropagation()}
-              className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/12 bg-[#161921]/95 px-3.5 py-1.5 text-[11.5px] text-white shadow-2xl backdrop-blur-md"
+              className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border-strong bg-popover/95 px-3.5 py-1.5 text-[11.5px] text-foreground shadow-[var(--popover-shadow)] backdrop-blur-md"
             >
               <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
                 正在批注 · {annotations.length}
               </span>
-              <span className="h-3.5 w-px shrink-0 bg-white/15" />
+              <span className="h-3.5 w-px shrink-0 bg-border" />
               <button
                 type="button"
                 disabled={annotations.length === 0}
                 onClick={() => setAnnotations([])}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-white/75 hover:bg-white/10 hover:text-white disabled:opacity-40 cursor-pointer"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3 shrink-0" />
                 清空
@@ -634,7 +634,7 @@ export function BrowserView({
                 type="button"
                 disabled={annotations.length === 0}
                 onClick={handleSendToChat}
-                className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-45 whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-45 whitespace-nowrap cursor-pointer"
               >
                 <Send className="h-3 w-3" />
                 发送到对话
@@ -646,7 +646,7 @@ export function BrowserView({
                   setDraftPin(null);
                 }}
                 aria-label="退出批注模式"
-                className="flex h-6 w-6 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

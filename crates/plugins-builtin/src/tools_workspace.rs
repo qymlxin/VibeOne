@@ -397,20 +397,39 @@ fn collect_tree(
     }
 }
 
-/// 在工作区内安全读取文本文件（支持起止行号）。
+/// 在工作区或所属 Git 仓库根目录内解析合法文件路径，兼容子目录项目的 Git Diff 路径。
+fn resolve_workspace_or_repo_path(workspace: &Path, relative: &str) -> Result<PathBuf, String> {
+    if let Ok(path) = resolve_sandbox_path(workspace, relative) {
+        return Ok(path);
+    }
+    let output = std::process::Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(workspace)
+        .output()
+        .map_err(|e| format!("无法定位 Git 仓库根目录: {e}"))?;
+    if output.status.success() {
+        let top = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if !top.is_empty() {
+            return resolve_sandbox_path(Path::new(&top), relative);
+        }
+    }
+    resolve_sandbox_path(workspace, relative)
+}
+
+/// 在工作区内安全读取文本文件（支持起止行号，未分段时额外附带完整原文 `rawContent` 供编辑器使用）。
 pub fn read_workspace_file(
     workspace: &Path,
     relative: &str,
     start_line: Option<usize>,
     end_line: Option<usize>,
 ) -> Result<Value, String> {
-    let target = resolve_sandbox_path(workspace, relative)?;
+    let target = resolve_workspace_or_repo_path(workspace, relative)?;
     let meta = std::fs::metadata(&target).map_err(|e| format!("读取文件元信息失败: {e}"))?;
     if meta.is_dir() {
         return Err("目标是目录而非文件".into());
     }
     let bytes = std::fs::read(&target).map_err(|e| format!("读取文件失败: {e}"))?;
-    if bytes.len() > 256 * 1024 {
+    if bytes.len() > 512 * 1024 {
         return Err(format!("文件过大 ({} 字节)，请通过行号范围分段读取", bytes.len()));
     }
     let text = String::from_utf8(bytes).map_err(|_| "该文件不是有效的 UTF-8 文本文件".to_string())?;
@@ -429,12 +448,177 @@ pub fn read_workspace_file(
             .join("\n")
     };
 
-    Ok(json!({
+    let mut payload = json!({
         "path": relative,
         "totalLines": total_lines,
         "startLine": start,
         "endLine": end,
         "content": sliced,
+    });
+    if start_line.is_none() && end_line.is_none() {
+        payload["rawContent"] = json!(text);
+    }
+    Ok(payload)
+}
+
+/// 在工作区沙箱内原子写入文本文件，供右侧可编辑源码预览保存。
+pub fn write_workspace_file(
+    workspace: &Path,
+    relative: &str,
+    content: &str,
+) -> Result<Value, String> {
+    if content.len() > 2 * 1024 * 1024 {
+        return Err("文件内容超过 2 MiB 安全写入上限".into());
+    }
+    let target = resolve_workspace_or_repo_path(workspace, relative)?;
+    let meta = std::fs::metadata(&target).map_err(|e| format!("读取目标文件元信息失败: {e}"))?;
+    if meta.is_dir() {
+        return Err("不允许直接覆写目录".into());
+    }
+    std::fs::write(&target, content.as_bytes()).map_err(|e| format!("写入文件失败: {e}"))?;
+    Ok(json!({
+        "ok": true,
+        "path": relative,
+        "bytes": content.len(),
+    }))
+}
+
+/// 撤销指定路径列表的 Git 工作区未提交改动（已追踪文件执行 `git checkout --`，未追踪文件安全删除）。
+pub fn revert_workspace_git_files(workspace: &Path, paths: &[String]) -> Result<Value, String> {
+    if paths.is_empty() {
+        return Err("请至少提供一个需要撤销的文件路径".into());
+    }
+    let top_out = std::process::Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(workspace)
+        .output()
+        .map_err(|e| format!("执行 git 失败: {e}"))?;
+    if !top_out.status.success() {
+        return Err("当前目录不是 Git 仓库，无法撤销更改".into());
+    }
+    let repo_root = PathBuf::from(String::from_utf8_lossy(&top_out.stdout).trim().to_string());
+    let canonical_repo = repo_root
+        .canonicalize()
+        .map_err(|e| format!("Git 仓库根目录不可访问: {e}"))?;
+
+    let mut reverted = Vec::new();
+    for raw in paths {
+        let rel = raw.trim();
+        if rel.is_empty() {
+            continue;
+        }
+        let candidate = Path::new(rel);
+        if candidate.is_absolute()
+            || candidate
+                .components()
+                .any(|c| matches!(c, Component::ParentDir | Component::RootDir | Component::Prefix(_)))
+        {
+            return Err(format!("非法文件路径，拒绝撤销: {rel}"));
+        }
+        let tracked = std::process::Command::new("git")
+            .args(["ls-files", "--error-unmatch", "--", rel])
+            .current_dir(&canonical_repo)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+
+        if tracked {
+            let out = std::process::Command::new("git")
+                .args(["checkout", "HEAD", "--", rel])
+                .current_dir(&canonical_repo)
+                .output()
+                .map_err(|e| format!("撤销文件 {rel} 失败: {e}"))?;
+            if !out.status.success() {
+                let stderr = String::from_utf8_lossy(&out.stderr);
+                return Err(format!("git checkout 失败 ({rel}): {stderr}"));
+            }
+            reverted.push(rel.to_string());
+        } else {
+            let full = canonical_repo.join(candidate);
+            if full.exists() {
+                let canonical = full
+                    .canonicalize()
+                    .map_err(|e| format!("解析未追踪文件失败: {e}"))?;
+                if !canonical.starts_with(&canonical_repo) {
+                    return Err("路径越界：拒绝删除仓库外部文件".into());
+                }
+                if canonical.is_file() {
+                    std::fs::remove_file(&canonical)
+                        .map_err(|e| format!("移除未追踪文件 {rel} 失败: {e}"))?;
+                    reverted.push(rel.to_string());
+                }
+            }
+        }
+    }
+
+    Ok(json!({
+        "ok": true,
+        "reverted": reverted,
+    }))
+}
+
+/// 在外部 IDE（Cursor / VS Code / Finder / 系统默认）中打开工作区或其指定文件。
+pub fn open_workspace_external(
+    workspace: &Path,
+    relative: Option<&str>,
+    app: Option<&str>,
+) -> Result<Value, String> {
+    let target = match relative.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(rel) => resolve_workspace_or_repo_path(workspace, rel)?,
+        None => workspace
+            .canonicalize()
+            .map_err(|e| format!("工作区目录不可访问: {e}"))?,
+    };
+
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd = std::process::Command::new("open");
+        match app.unwrap_or("default") {
+            "cursor" => {
+                cmd.args(["-a", "Cursor"]).arg(&target);
+            }
+            "vscode" => {
+                cmd.args(["-a", "Visual Studio Code"]).arg(&target);
+            }
+            "finder" => {
+                cmd.arg("-R").arg(&target);
+            }
+            _ => {
+                cmd.arg(&target);
+            }
+        }
+        let status = cmd.status().map_err(|e| format!("唤起外部应用失败: {e}"))?;
+        if !status.success() {
+            return Err("无法启动所选外部应用，请确认该应用已安装".into());
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let status = std::process::Command::new("xdg-open")
+            .arg(&target)
+            .status()
+            .map_err(|e| format!("唤起外部应用失败: {e}"))?;
+        if !status.success() {
+            return Err("xdg-open 执行失败".into());
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let status = std::process::Command::new("cmd")
+            .args(["/C", "start", ""])
+            .arg(&target)
+            .status()
+            .map_err(|e| format!("唤起外部应用失败: {e}"))?;
+        if !status.success() {
+            return Err("无法打开目标文件".into());
+        }
+    }
+
+    Ok(json!({
+        "ok": true,
+        "target": target.to_string_lossy(),
     }))
 }
 

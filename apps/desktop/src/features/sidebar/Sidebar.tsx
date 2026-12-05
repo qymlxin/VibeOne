@@ -97,6 +97,7 @@ interface SidebarProps {
   onArchiveSession: (id: string) => Promise<void>;
   onDeleteSession: (id: string) => Promise<void>;
   onOpenSettings: (page?: string) => void;
+  onOpenGlobalSearch?: () => void;
 }
 
 function formatCompactAgo(ts: number): string {
@@ -146,6 +147,7 @@ export function Sidebar({
   onArchiveSession,
   onDeleteSession,
   onOpenSettings,
+  onOpenGlobalSearch,
 }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -153,21 +155,6 @@ export function Sidebar({
   const [renameTarget, setRenameTarget] = useState<SessionSummary | null>(null);
   const [renameText, setRenameText] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen(true);
-        window.setTimeout(() => {
-          searchInputRef.current?.focus();
-          searchInputRef.current?.select();
-        }, 20);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
 
   const agentById = useMemo(() => {
     const map = new Map<string, SpaceAgent>();
@@ -897,8 +884,12 @@ export function Sidebar({
           <button
             type="button"
             onClick={() => {
-              setSearchOpen(true);
-              window.setTimeout(() => searchInputRef.current?.focus(), 20);
+              if (onOpenGlobalSearch) {
+                onOpenGlobalSearch();
+              } else {
+                setSearchOpen(true);
+                window.setTimeout(() => searchInputRef.current?.focus(), 20);
+              }
             }}
             className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-[13px] text-foreground/85 transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
           >

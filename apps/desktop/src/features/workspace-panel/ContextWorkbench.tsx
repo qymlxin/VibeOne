@@ -665,20 +665,38 @@ export function ContextWorkbench({
             await client.saveArtifact(session.id, { title: path, path, content });
             onNotify(`已将 ${path} 采集为会话产物`);
           }}
+          onSaveFile={
+            workspacePath
+              ? async (path, content) => {
+                  await client.writeWorkspaceFile(workspacePath, path, content);
+                  void refreshWorkspace();
+                  onNotify(`已保存 ${path.split("/").pop() ?? path}`);
+                }
+              : undefined
+          }
         />
       )}
 
-      {/* Git 变更与 Diff（1:1 复刻 @pierre/diffs Virtualizer ChangeStack + @pierre/trees 变更树） */}
+      {/* 代码变更审阅与同文件无缝源码编辑（Codex × Antigravity 融合） */}
       {(activeTab?.kind === "changes" || activeTab?.kind === "run-changes") && (
         <ChangesView
+          client={client}
+          workspacePath={workspacePath}
           git={git}
+          workspaceFiles={files}
           overrideChanges={
             activeTab.kind === "run-changes"
               ? activeTab.changesSnapshot ?? []
               : undefined
           }
-          title={activeTab.kind === "run-changes" ? "本轮变更" : "工作区变更"}
+          lastTurnFiles={
+            (session?.turns?.slice(-1)[0]?.changedFiles ?? []).map((c) => c.path)
+          }
+          title={activeTab.kind === "run-changes" ? "本轮变更" : "所有更改"}
           focusPath={focusedChangePath}
+          onRefreshGit={() => void refreshWorkspace()}
+          onInsertReviewPrompt={(promptText) => onInsertDraft(promptText)}
+          onNotify={onNotify}
         />
       )}
 
@@ -739,7 +757,7 @@ export function ContextWorkbench({
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <pre className="max-h-56 overflow-auto p-3 text-[11px] font-mono bg-[#fafbfd] dark:bg-[#0b101b] text-foreground whitespace-pre-wrap">
+                  <pre className="max-h-56 overflow-auto p-3 text-[11px] font-mono bg-code-bg text-code-fg whitespace-pre-wrap">
                     {art.content}
                   </pre>
                 </div>

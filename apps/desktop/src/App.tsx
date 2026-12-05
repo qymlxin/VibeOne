@@ -22,6 +22,7 @@ import {
 import { NewSessionView } from "@/features/chat/NewSessionView";
 import { OnboardingModal } from "@/features/onboarding/OnboardingModal";
 import { PhoneGate } from "@/features/remote/PhoneGate";
+import { GlobalSearchPalette } from "@/features/search/GlobalSearchPalette";
 import { SettingsCenter } from "@/features/settings/SettingsCenter";
 import {
   ActivityRail,
@@ -125,7 +126,22 @@ export function App() {
   } | null>(null);
   const [draftText, setDraftText] = useState("");
   const [webAnnotations, setWebAnnotations] = useState<WebAnnotationItem[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        setRightPanelOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -509,6 +525,7 @@ export function App() {
       setSidebarSpace(scope);
     },
     onOpenNewProject: () => setNewProjectOpen(true),
+    onOpenGlobalSearch: () => setSearchOpen(true),
     onOpenHome: () => {
       setSidebarSpace(null);
       setActiveView({ kind: "home" });
@@ -657,6 +674,7 @@ export function App() {
             setSidebarSpace(null);
             setActiveView({ kind: "home" });
           }}
+          onOpenSearch={() => setSearchOpen(true)}
         />
 
         {/* 下方主体：48px 极简空间导航条 + 双模式侧边栏 + 中央多标签舞台 + 右侧 Codex 工作台 */}
@@ -750,7 +768,7 @@ export function App() {
             <div
               onMouseEnter={openHoverDrawer}
               onMouseLeave={scheduleCloseHoverDrawer}
-              className={`fixed left-[56px] top-[46px] bottom-3 z-40 overflow-hidden rounded-2xl border border-border shadow-2xl transition-all duration-150 ease-out ${
+              className={`fixed left-[56px] top-[46px] bottom-3 z-40 overflow-hidden rounded-2xl border border-border-strong shadow-[var(--popover-shadow)] transition-all duration-150 ease-out ${
                 sidebarHovered
                   ? "opacity-100 visible translate-x-0 pointer-events-auto"
                   : "opacity-0 invisible -translate-x-2 pointer-events-none"
@@ -1058,7 +1076,12 @@ export function App() {
                         ? { id: parentTeam.id, name: parentTeam.name }
                         : null
                     }
+                    rightPanelOpen={rightPanelOpen}
                     onBackToTeam={(gid) => openGroup(gid)}
+                    onOpenPluginsSettings={() =>
+                      setActiveView({ kind: "settings", page: "plugins" })
+                    }
+                    onSelectSession={(sid) => void openSession(sid)}
                     onPromoteToAgent={() =>
                       setPromoteTarget({
                         id: activeSession.id,
@@ -1327,8 +1350,58 @@ export function App() {
           onSkip={() => setOnboardingOpen(false)}
         />
 
+        <GlobalSearchPalette
+          open={searchOpen}
+          client={client}
+          snapshot={snapshot}
+          activeProject={activeProject}
+          activeSession={activeSession}
+          activeWorkspacePath={
+            activeSession?.workspacePath ??
+            activeProject?.paths[0] ??
+            snapshot.workspaces[0]?.path ??
+            null
+          }
+          onClose={() => setSearchOpen(false)}
+          onNewChat={() =>
+            setCreateDialog({
+              open: true,
+              kind: "direct",
+              projectId: activeProject?.id ?? null,
+            })
+          }
+          onNewGroup={() =>
+            setCreateDialog({
+              open: true,
+              kind: "team",
+              projectId: activeProject?.id ?? null,
+            })
+          }
+          onNewProject={() => setNewProjectOpen(true)}
+          onToggleRightPanel={() => setRightPanelOpen((v) => !v)}
+          onOpenPanelTab={(kind, filePath) => {
+            setRightPanelOpen(true);
+            setRequestedTab({
+              kind,
+              key: `${kind}-${Date.now()}`,
+              filePath,
+              viewMode: filePath ? "source" : undefined,
+            });
+          }}
+          onToggleTheme={() => {
+            const nextTheme = effectiveTheme === "dark" ? "light" : "dark";
+            void client.updateConfig({ theme: nextTheme });
+          }}
+          onOpenSettings={() =>
+            setActiveView({ kind: "settings", page: "general" })
+          }
+          onOpenSession={(sid) => void openSession(sid)}
+          onOpenGroup={(gid) => openGroup(gid)}
+          onSelectProject={(proj) => openProjectOverview(proj.id)}
+        />
+
         {toast && (
-          <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border border-border bg-surface-elevated px-4 py-1.5 text-xs text-foreground shadow-lg">
+          <div className="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full border border-border-strong bg-popover px-4 py-1.5 text-xs text-foreground shadow-[var(--popover-shadow)]">
             {toast}
           </div>
         )}

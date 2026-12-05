@@ -27,7 +27,10 @@ use std::{
 use tokio::{net::TcpListener, sync::oneshot};
 use tower_http::cors::CorsLayer;
 use vibeone_core::VibeOneKernel;
-use vibeone_plugins_builtin::tools_workspace::{read_workspace_file, read_workspace_preview};
+use vibeone_plugins_builtin::tools_workspace::{
+    open_workspace_external, read_workspace_file, read_workspace_preview,
+    revert_workspace_git_files, write_workspace_file,
+};
 use vibeone_protocol::{
     AgentProfile, ApplyPresetRequest, ClaimPairingRequest, CreateArtifactRequest,
     CreateSessionRequest, CreateSpaceGroupRequest, CreateWorkspaceRequest, DaemonConnection,
@@ -232,8 +235,16 @@ fn build_router(state: AppState) -> Router {
             get(handle_workspace_capabilities),
         )
         .route("/v2/workspace/git", get(handle_workspace_git))
-        .route("/v2/workspace/file", get(handle_workspace_file))
+        .route("/v2/workspace/git/revert", post(handle_workspace_git_revert))
+        .route(
+            "/v2/workspace/file",
+            get(handle_workspace_file).put(handle_workspace_file_write),
+        )
         .route("/v2/workspace/preview", get(handle_workspace_preview))
+        .route(
+            "/v2/workspace/open-external",
+            post(handle_workspace_open_external),
+        )
         .route("/v2/events", get(handle_events_ws))
         .route("/v2/terminal/ws", get(terminal_ws::handle_terminal_ws))
         .layer(middleware::from_fn_with_state(state.clone(), auth_middleware));
@@ -999,6 +1010,54 @@ async fn handle_workspace_file(Query(query): Query<ReadFileQuery>) -> Response {
 
 async fn handle_workspace_preview(Query(query): Query<ReadFileQuery>) -> Response {
     match read_workspace_preview(Path::new(&query.workspace), &query.path) {
+        Ok(val) => Json(val).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WriteFileRequest {
+    workspace: String,
+    path: String,
+    content: String,
+}
+
+async fn handle_workspace_file_write(Json(req): Json<WriteFileRequest>) -> Response {
+    match write_workspace_file(Path::new(&req.workspace), &req.path, &req.content) {
+        Ok(val) => Json(val).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RevertGitRequest {
+    workspace: String,
+    paths: Vec<String>,
+}
+
+async fn handle_workspace_git_revert(Json(req): Json<RevertGitRequest>) -> Response {
+    match revert_workspace_git_files(Path::new(&req.workspace), &req.paths) {
+        Ok(val) => Json(val).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OpenExternalRequest {
+    workspace: String,
+    path: Option<String>,
+    app: Option<String>,
+}
+
+async fn handle_workspace_open_external(Json(req): Json<OpenExternalRequest>) -> Response {
+    match open_workspace_external(
+        Path::new(&req.workspace),
+        req.path.as_deref(),
+        req.app.as_deref(),
+    ) {
         Ok(val) => Json(val).into_response(),
         Err(err) => err_response(StatusCode::BAD_REQUEST, err),
     }

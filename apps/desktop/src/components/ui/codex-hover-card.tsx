@@ -126,7 +126,7 @@ export function CodexHoverCard({
             onMouseEnter={handleEnterCard}
             onMouseLeave={handleLeave}
             style={{ left: pos.left, top: pos.top }}
-            className="fixed z-[130] w-[256px] overflow-hidden rounded-[14px] border border-border bg-surface text-foreground shadow-2xl animate-in fade-in-0 zoom-in-95 duration-150"
+            className="fixed z-[130] w-[256px] overflow-hidden rounded-[14px] border border-border-strong bg-popover text-foreground shadow-[var(--popover-shadow)] animate-in fade-in-0 zoom-in-95 duration-150"
           >
             <div className="border-b border-border/70 py-1.5">
               <div className="flex items-center gap-2.5 px-3.5 py-1.5 text-[12.5px] font-semibold">

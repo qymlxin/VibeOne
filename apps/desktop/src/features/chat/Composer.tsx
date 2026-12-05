@@ -54,6 +54,7 @@ import { SessionAvatar } from "@/components/ui/session-avatar";
 import { Textarea } from "@/components/ui/textarea";
 import type { DaemonClient } from "@/lib/daemon";
 import { modelsForProfile } from "@/lib/models";
+import { chooseWorkspaceFolder } from "@/lib/native";
 import type {
   AgentProfile,
   AttachmentMeta,
@@ -66,6 +67,14 @@ import type {
   WebAnnotationItem,
   WorkspaceTreeEntry,
 } from "@/lib/types";
+
+interface ComposerContextChip {
+  id: string;
+  kind: "folder" | "git" | "browser" | "terminal";
+  label: string;
+  detail?: string;
+  promptBlock: string;
+}
 
 interface ComposerProps {
   client: DaemonClient;
@@ -157,6 +166,7 @@ export function Composer({
 }: ComposerProps) {
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([]);
+  const [contextChips, setContextChips] = useState<ComposerContextChip[]>([]);
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -428,25 +438,140 @@ export function Composer({
     }
   };
 
+  const pushContextChip = (chip: ComposerContextChip) => {
+    setContextChips((prev) => {
+      const next = prev.filter((item) => item.id !== chip.id);
+      return [...next, chip];
+    });
+    window.setTimeout(() => textareaRef.current?.focus(), 20);
+  };
+
+  const attachFolderContext = async () => {
+    const chosen = await chooseWorkspaceFolder();
+    const targetPath = chosen || workspacePath;
+    if (!targetPath) return;
+    const base = targetPath.split("/").filter(Boolean).pop() || targetPath;
+    pushContextChip({
+      id: `folder:${targetPath}`,
+      kind: "folder",
+      label: base,
+      detail: targetPath,
+      promptBlock: `[目录上下文] ${targetPath}`,
+    });
+  };
+
+  const attachGitDiffContext = async () => {
+    if (!workspacePath) return;
+    try {
+      const git = await client.workspaceGit(workspacePath);
+      if (!git.isRepo || git.changes.length === 0) {
+        pushContextChip({
+          id: "git:clean",
+          kind: "git",
+          label: `Git · ${git.branch || "工作区干净"}`,
+          detail: "当前无未提交变更",
+          promptBlock: `[Git 上下文] 分支：${git.branch || "HEAD"}，当前工作区无未提交变更。`,
+        });
+        return;
+      }
+      const list = git.changes
+        .slice(0, 15)
+        .map((c) => `- ${c.status} ${c.path} (+${c.additions}/-${c.deletions})`)
+        .join("\n");
+      const totalAdd = git.changes.reduce((sum, c) => sum + c.additions, 0);
+      const totalDel = git.changes.reduce((sum, c) => sum + c.deletions, 0);
+      pushContextChip({
+        id: "git:diff",
+        kind: "git",
+        label: `变更 · ${git.changes.length} 个文件`,
+        detail: `${git.branch || "HEAD"} (+${totalAdd} -${totalDel})`,
+        promptBlock: `[Git 变更上下文 · 分支 ${git.branch || "HEAD"}]\n${list}`,
+      });
+    } catch {
+      pushContextChip({
+        id: "git:path",
+        kind: "git",
+        label: "当前 Git 变更",
+        detail: workspacePath,
+        promptBlock: `[Git 变更上下文] 请检查工作区 ${workspacePath} 的当前未提交改动。`,
+      });
+    }
+  };
+
+  const attachBrowserContext = () => {
+    const currentUrl =
+      window.localStorage.getItem("vibeone.browser.lastUrl") ||
+      (webAnnotations[0]?.url ?? "");
+    if (currentUrl) {
+      let shortLabel = currentUrl;
+      try {
+        const u = new URL(currentUrl);
+        shortLabel = `${u.host}${u.pathname === "/" ? "" : u.pathname}`;
+      } catch {
+        // 保持原始字符串
+      }
+      pushContextChip({
+        id: `browser:${currentUrl}`,
+        kind: "browser",
+        label: shortLabel.slice(0, 28),
+        detail: currentUrl,
+        promptBlock: `[当前网页上下文] URL: ${currentUrl}`,
+      });
+    } else {
+      onOpenPanelTab("browser");
+      pushContextChip({
+        id: "browser:active",
+        kind: "browser",
+        label: "内置浏览器页面",
+        detail: "已关联当前内置浏览器预览页",
+        promptBlock: "[当前网页上下文] 请参考当前内置浏览器正在预览的页面内容。",
+      });
+    }
+  };
+
+  const attachTerminalContext = () => {
+    const dirName = workspacePath.split("/").filter(Boolean).pop() || workspacePath || "终端";
+    pushContextChip({
+      id: `terminal:${workspacePath}`,
+      kind: "terminal",
+      label: `终端 · ${dirName}`,
+      detail: workspacePath,
+      promptBlock: `[终端上下文] 当前项目终端目录：${workspacePath}`,
+    });
+  };
+
   const handleSubmit = async () => {
     const trimmed = text.trim();
-    if ((!trimmed && attachments.length === 0 && webAnnotations.length === 0) || sending) return;
+    if (
+      (!trimmed &&
+        attachments.length === 0 &&
+        webAnnotations.length === 0 &&
+        contextChips.length === 0) ||
+      sending
+    ) {
+      return;
+    }
     setSending(true);
     setPickerMode(null);
     try {
       const sentAtts = [...attachments];
-      let finalContent = trimmed;
+      const prefixBlocks: string[] = [];
+      if (contextChips.length > 0) {
+        prefixBlocks.push(contextChips.map((c) => c.promptBlock).join("\n"));
+      }
       if (webAnnotations.length > 0) {
         const lines = webAnnotations.map(
           (ann, i) =>
             `${i + 1}. [${ann.label}${ann.selector ? ` · ${ann.selector}` : ""}]（页面：${ann.url}${ann.xPercent != null && ann.yPercent != null ? `，位置 ${Math.round(ann.xPercent)}%, ${Math.round(ann.yPercent)}%` : ""}）：${ann.note || "请重点检查该区域"}`
         );
-        const prefix = `【网页可视化批注（共 ${webAnnotations.length} 条）】\n${lines.join("\n")}`;
-        finalContent = trimmed ? `${prefix}\n\n${trimmed}` : prefix;
+        prefixBlocks.push(`【网页可视化批注（共 ${webAnnotations.length} 条）】\n${lines.join("\n")}`);
         onClearWebAnnotations?.();
       }
+      const prefix = prefixBlocks.join("\n\n");
+      const finalContent = prefix ? (trimmed ? `${prefix}\n\n${trimmed}` : prefix) : trimmed;
       setText("");
       setAttachments([]);
+      setContextChips([]);
       await onSend(finalContent, sentAtts);
     } finally {
       setSending(false);
@@ -506,7 +631,10 @@ export function Composer({
   const workspaceName =
     workspacePath.split("/").filter(Boolean).pop() || workspacePath || "当前工作区";
   const canSubmit =
-    (Boolean(text.trim()) || attachments.length > 0 || webAnnotations.length > 0) &&
+    (Boolean(text.trim()) ||
+      attachments.length > 0 ||
+      webAnnotations.length > 0 ||
+      contextChips.length > 0) &&
     !sending;
 
   const handleProbeEngineModels = async () => {
@@ -659,11 +787,11 @@ export function Composer({
           </div>
         )}
 
-        {/* ==================== 极简单列浮窗：/ Actions（Antigravity & Codex 风格）与 @ Mentions ==================== */}
+        {/* ==================== 极简单列浮窗：/ Actions 与 @ Mentions（紧凑桌面比例 + 统一弹窗色系） ==================== */}
         {pickerMode && (
           <div
             data-composer-picker={pickerMode}
-            className="absolute bottom-full left-0 right-0 z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+            className="absolute bottom-full left-0 right-0 z-30 mb-2 overflow-hidden rounded-xl border border-border-strong bg-popover shadow-[var(--popover-shadow)]"
           >
             {pickerMode === "/" && (skills.length > 0 || mcpServers.length > 0) && (
               <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
@@ -940,9 +1068,37 @@ export function Composer({
               </div>
             )}
 
-            {/* 顶部独立细分割线附件缩略图条（对齐 Antigravity 有输入含附件态） */}
-            {attachments.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-border/70 px-3.5 py-2.5">
+            {/* 顶部独立细分割线：上下文引用芯片 + 附件缩略图条 */}
+            {(attachments.length > 0 || contextChips.length > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 px-3 py-2">
+                {contextChips.map((chip) => (
+                  <div
+                    key={chip.id}
+                    title={chip.detail || chip.label}
+                    className="inline-flex h-7 max-w-[200px] items-center gap-1.5 rounded-lg border border-border bg-background-subtle px-2 text-[11.5px] text-foreground"
+                  >
+                    {chip.kind === "folder" ? (
+                      <Folder className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    ) : chip.kind === "git" ? (
+                      <GitBranch className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    ) : chip.kind === "browser" ? (
+                      <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <TerminalIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="truncate font-medium">{chip.label}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setContextChips((prev) => prev.filter((item) => item.id !== chip.id))
+                      }
+                      aria-label={`移除上下文 ${chip.label}`}
+                      className="shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
                 {attachments.map((att) =>
                   att.kind === "image" ? (
                     <div
@@ -1037,26 +1193,26 @@ export function Composer({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     align="start"
-                    sideOffset={8}
-                    className="w-[216px] rounded-2xl border border-border bg-surface p-1.5 shadow-xl"
+                    sideOffset={6}
+                    className="w-[184px] rounded-xl border border-border-strong bg-popover p-1 shadow-[var(--popover-shadow)]"
                   >
-                    <div className="px-2.5 pb-1.5 pt-1 text-[11.5px] font-medium text-muted-foreground">
+                    <div className="px-2 pb-1 pt-0.5 text-[10.5px] font-medium text-muted-foreground">
                       添加上下文
                     </div>
                     <DropdownMenuItem
                       disabled={uploading || attachments.length >= 5}
                       onClick={() => fileInputRef.current?.click()}
-                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <Paperclip className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <Paperclip className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
                       <span>文件与图片</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      onClick={() => onOpenPanelTab("files")}
-                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                      onClick={() => void attachFolderContext()}
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <Folder className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                      <span>工作区文件</span>
+                      <Folder className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                      <span>文件夹目录</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
@@ -1067,10 +1223,10 @@ export function Composer({
                         setPickerIndex(0);
                         window.setTimeout(() => textareaRef.current?.focus(), 20);
                       }}
-                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <AtSign className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                      <span>引用</span>
+                      <AtSign className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                      <span>引用文件 / 成员</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
@@ -1082,24 +1238,32 @@ export function Composer({
                         setPickerIndex(0);
                         window.setTimeout(() => textareaRef.current?.focus(), 20);
                       }}
-                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <SquareSlash className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                      <SquareSlash className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
                       <span>操作与技能</span>
                     </DropdownMenuItem>
+                    <div className="my-1 h-px bg-border/70" />
                     <DropdownMenuItem
-                      onClick={() => onOpenPanelTab("browser")}
-                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                      onClick={() => void attachGitDiffContext()}
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <Globe className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                      <span>内置浏览器</span>
+                      <GitBranch className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                      <span>当前 Git 变更</span>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      onClick={() => onOpenPanelTab("terminal")}
-                      className="gap-2.5 rounded-xl px-2.5 py-2 text-[13px] cursor-pointer"
+                      onClick={attachBrowserContext}
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <TerminalIcon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                      <span>集成终端</span>
+                      <Globe className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                      <span>当前网页上下文</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={attachTerminalContext}
+                      className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
+                    >
+                      <TerminalIcon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                      <span>当前终端上下文</span>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

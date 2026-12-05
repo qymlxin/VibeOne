@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { parsePatchFiles, type FileDiffMetadata } from "@pierre/diffs";
+import {
+  parsePatchFiles,
+  type DiffLineAnnotation,
+  type FileDiffMetadata,
+} from "@pierre/diffs";
 import {
   File,
   FileDiff,
@@ -7,13 +11,13 @@ import {
   Virtualizer,
 } from "@pierre/diffs/react";
 
-export { Virtualizer };
+export { Virtualizer, type DiffLineAnnotation };
 
 function readThemeMode(): "light" | "dark" {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
-/** 自动监听工作台亮/暗色主题切换并同步给 Pierre Shadow DOM */
+/** 自动监听工作台亮/暗色主题切换并同步给 Pierre Shadow DOM 与 CodeMirror 编辑器 */
 export function usePierreTheme(): "light" | "dark" {
   const [mode, setMode] = useState<"light" | "dark">(readThemeMode);
   useEffect(() => {
@@ -31,15 +35,16 @@ const SHARED_OPTIONS = {
   theme: { dark: "pierre-dark", light: "pierre-light" },
   diffStyle: "unified" as const,
   diffIndicators: "bars" as const,
+  lineDiffType: "word-alt" as const,
   hunkSeparators: "line-info" as const,
-  overflow: "scroll" as const,
+  overflow: "wrap" as const,
   stickyHeader: true,
   unsafeCSS:
-    ":host { --diffs-dark-bg: var(--bg, #111318); --diffs-light-bg: var(--bg, #ffffff); --diffs-font-size: 12px; --diffs-line-height: 21px; }",
+    ":host { --diffs-dark-bg: var(--bg, #111215); --diffs-light-bg: var(--bg, #ffffff); --diffs-font-size: 12px; --diffs-line-height: 21px; }",
 };
 
 /**
- * 1:1 复刻原版 `PierreFile`：基于 `@pierre/diffs` `<File>` 的只读语法高亮代码视图。
+ * 基于 `@pierre/diffs` `<File>` 的只读语法高亮代码视图。
  */
 export function PierreCodeView({
   path,
@@ -50,7 +55,7 @@ export function PierreCodeView({
 }) {
   const themeType = usePierreTheme();
   const options = useMemo(
-    () => ({ ...SHARED_OPTIONS, themeType, disableFileHeader: true }),
+    () => ({ ...SHARED_OPTIONS, themeType, disableFileHeader: true, overflow: "scroll" as const }),
     [themeType]
   );
   const file = useMemo(() => ({ name: path, contents: content }), [path, content]);
@@ -66,17 +71,22 @@ export function PierreCodeView({
 }
 
 /**
- * 1:1 复刻原版 `PierreDiff`：基于 `@pierre/diffs` `<FileDiff>` / `<MultiFileDiff>` 的专业 Diff 视图。
- * 支持 Unified / Split 切换、折叠、sticky header 与自定义头部前缀（折叠箭头）。
+ * 基于 `@pierre/diffs` `<FileDiff>` / `<MultiFileDiff>` 的专业 Diff 审阅视图。
+ * 支持 Unified / Split、词级差分、上下文折叠展开，以及 Antigravity 风格行级 `+` 内联批注。
  */
-export function PierrePatchView({
+export function PierrePatchView<LAnnotation = unknown>({
   patch,
   path,
   oldText,
   newText,
   diffStyle = "unified",
+  overflow = "wrap",
   collapsed = false,
   disableFileHeader = false,
+  enableLineComments = false,
+  lineAnnotations,
+  renderAnnotation,
+  onAddLineComment,
   renderHeaderPrefix,
 }: {
   patch?: string;
@@ -84,8 +94,13 @@ export function PierrePatchView({
   oldText?: string | null;
   newText?: string | null;
   diffStyle?: "unified" | "split";
+  overflow?: "wrap" | "scroll";
   collapsed?: boolean;
   disableFileHeader?: boolean;
+  enableLineComments?: boolean;
+  lineAnnotations?: DiffLineAnnotation<LAnnotation>[];
+  renderAnnotation?: (annotation: DiffLineAnnotation<LAnnotation>) => ReactNode;
+  onAddLineComment?: (lineNumber: number, side: "additions" | "deletions") => void;
   renderHeaderPrefix?: (fileDiff: FileDiffMetadata) => ReactNode;
 }) {
   const themeType = usePierreTheme();
@@ -94,10 +109,26 @@ export function PierrePatchView({
       ...SHARED_OPTIONS,
       themeType,
       diffStyle,
+      overflow,
       collapsed,
       disableFileHeader,
+      enableGutterUtility: enableLineComments,
+      lineHoverHighlight: enableLineComments ? ("line" as const) : ("disabled" as const),
+      onGutterUtilityClick: enableLineComments
+        ? (range: { start: number; side?: "additions" | "deletions" }) => {
+            onAddLineComment?.(range.start, range.side ?? "additions");
+          }
+        : undefined,
     }),
-    [themeType, diffStyle, collapsed, disableFileHeader]
+    [
+      themeType,
+      diffStyle,
+      overflow,
+      collapsed,
+      disableFileHeader,
+      enableLineComments,
+      onAddLineComment,
+    ]
   );
 
   const parsed = useMemo(() => {
@@ -117,10 +148,12 @@ export function PierrePatchView({
     return (
       <div className="w-full min-w-0">
         {parsed.files.map((fileDiff, index) => (
-          <FileDiff
+          <FileDiff<LAnnotation>
             key={`${fileDiff.name}:${index}`}
             fileDiff={fileDiff}
             options={options}
+            lineAnnotations={lineAnnotations}
+            renderAnnotation={renderAnnotation}
             renderHeaderPrefix={renderHeaderPrefix}
             disableWorkerPool
             className="block w-full min-w-0"
@@ -132,10 +165,12 @@ export function PierrePatchView({
 
   if (oldText != null && newText != null) {
     return (
-      <MultiFileDiff
+      <MultiFileDiff<LAnnotation>
         oldFile={{ name: path, contents: oldText }}
         newFile={{ name: path, contents: newText }}
         options={options}
+        lineAnnotations={lineAnnotations}
+        renderAnnotation={renderAnnotation}
         renderHeaderPrefix={renderHeaderPrefix}
         disableWorkerPool
         className="block w-full min-w-0"
@@ -145,10 +180,12 @@ export function PierrePatchView({
 
   if (newText != null) {
     return (
-      <MultiFileDiff
+      <MultiFileDiff<LAnnotation>
         oldFile={null}
         newFile={{ name: path, contents: newText }}
         options={options}
+        lineAnnotations={lineAnnotations}
+        renderAnnotation={renderAnnotation}
         renderHeaderPrefix={renderHeaderPrefix}
         disableWorkerPool
         className="block w-full min-w-0"
@@ -158,10 +195,12 @@ export function PierrePatchView({
 
   if (oldText != null) {
     return (
-      <MultiFileDiff
+      <MultiFileDiff<LAnnotation>
         oldFile={{ name: path, contents: oldText }}
         newFile={null}
         options={options}
+        lineAnnotations={lineAnnotations}
+        renderAnnotation={renderAnnotation}
         renderHeaderPrefix={renderHeaderPrefix}
         disableWorkerPool
         className="block w-full min-w-0"

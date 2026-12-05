@@ -6,6 +6,7 @@ import {
   PanelLeft,
   PanelRight,
   Plus,
+  Search,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/brand";
 import { isMacElectron } from "@/lib/native";
@@ -32,6 +33,7 @@ export function WindowBar({
   onSelectProject,
   onOpenNewProject,
   onOpenHome,
+  onOpenSearch,
 }: {
   title: string;
   projects?: Project[];
@@ -46,6 +48,7 @@ export function WindowBar({
   onSelectProject?: (projectId: string) => void;
   onOpenNewProject?: () => void;
   onOpenHome?: () => void;
+  onOpenSearch?: () => void;
 }) {
   const macInset = isMacElectron();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -103,6 +106,21 @@ export function WindowBar({
         </button>
 
         <BrandMark className="h-3.5 w-3.5 shrink-0 opacity-85" />
+        {onOpenSearch && (
+          <button
+            type="button"
+            onClick={onOpenSearch}
+            title="全局搜索（⌘K）"
+            aria-label="全局搜索"
+            className="app-no-drag inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2 text-[11px] text-muted-foreground shadow-2xs transition-colors hover:border-border-strong hover:text-foreground cursor-pointer"
+          >
+            <Search className="h-3 w-3 shrink-0" />
+            <span className="hidden sm:inline">搜索</span>
+            <kbd className="inline-flex h-[16px] items-center rounded border border-border bg-background-subtle px-1 text-[9.5px] font-medium text-muted-foreground">
+              ⌘K
+            </kbd>
+          </button>
+        )}
         {settingsOpen && (
           <span className="truncate text-[12.5px] font-medium text-foreground/90">
             系统设置
@@ -140,7 +158,7 @@ export function WindowBar({
         {menuOpen && (
           <div
             role="menu"
-            className="absolute left-1/2 top-[calc(100%+7px)] z-50 w-[312px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+            className="absolute left-1/2 top-[calc(100%+7px)] z-50 w-[300px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border-strong bg-popover shadow-[var(--popover-shadow)]"
           >
             {onOpenNewProject && (
               <div className="border-b border-border/70 p-1.5">
