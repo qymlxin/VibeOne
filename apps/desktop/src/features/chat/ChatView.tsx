@@ -255,9 +255,12 @@ export function ChatView({
             </h1>
             {boundAgent ? (
               boundAgent.isMaster ? (
-                <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                <span
+                  className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400"
+                  title="默认 Leader Agent，受系统保护不可删除（仅随 Team 删除）"
+                >
                   <Crown className="h-2.5 w-2.5" />
-                  Master · 指挥官
+                  Leader Agent · 不可删除
                 </span>
               ) : (
                 <span
@@ -363,6 +366,7 @@ export function ChatView({
               config={config}
               profiles={profiles}
               activeProfile={activeProfile}
+              sessionModel={session.model}
               queuedMessages={session.queuedMessages ?? []}
               queuePaused={session.queuePaused}
               spaceAgents={spaceAgents}

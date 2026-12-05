@@ -4,6 +4,7 @@ import {
   FolderOpen,
   MessageSquarePlus,
   Plus,
+  Shield,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -113,6 +114,15 @@ export function SpaceOverview({
         (g) => !scopedProject || g.projectId === scopedProject.id
       ),
     [groups, scopedProject]
+  );
+
+  // 当前空间可见的 Leader Agent 与其他预设 Agent（Leader 始终置顶，不可删除）
+  const visibleSpaceAgents = useMemo(
+    () =>
+      agents
+        .filter((a) => !scopedProject || a.projectId === scopedProject.id)
+        .sort((a, b) => Number(Boolean(b.isMaster)) - Number(Boolean(a.isMaster))),
+    [agents, scopedProject]
   );
 
   const boardCards = useMemo<BoardCardItem[]>(() => {
@@ -321,6 +331,77 @@ export function SpaceOverview({
                   </button>
                 </div>
               )}
+            </section>
+          )}
+
+          {/* 空间成员阵容条：始终直观展示默认 Leader Agent 与其他预设 Agent */}
+          {visibleSpaceAgents.length > 0 && (
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[12px] font-medium text-foreground">
+                  {scopedProject ? "空间 Agent 成员" : "Leader 与预设 Agent"}
+                  <small className="ml-2 text-[10.5px] font-normal text-muted-foreground tabular-nums">
+                    {visibleSpaceAgents.length}
+                  </small>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onNewSession("agent")}
+                  className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  + 添加 Agent
+                </button>
+              </div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2.5">
+                {visibleSpaceAgents.map((agent) => {
+                  const sess = agent.sessionId
+                    ? sessions.find((s) => s.id === agent.sessionId)
+                    : undefined;
+                  const prof = profiles.find((p) => p.id === agent.profileId);
+                  const modelLabel =
+                    sess?.model || agent.model || prof?.modelName || prof?.name || "";
+                  return (
+                    <button
+                      key={agent.id}
+                      type="button"
+                      onClick={() =>
+                        agent.sessionId && onOpenSession(agent.sessionId)
+                      }
+                      className="flex min-w-0 items-center gap-3 rounded-[10px] border border-border bg-surface px-3.5 py-3 text-left transition-colors hover:bg-accent cursor-pointer"
+                    >
+                      <SessionAvatar
+                        label={agent.name}
+                        color={agent.avatarColor}
+                        shape={agent.avatarShape}
+                        size="sm"
+                        isMaster={agent.isMaster}
+                        animated
+                        className="!h-[32px] !w-[32px]"
+                      />
+                      <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
+                        <strong className="flex items-center gap-1.5 text-[12.5px] font-medium text-foreground">
+                          <span className="truncate">
+                            {agent.isMaster ? "Leader Agent" : agent.name}
+                          </span>
+                          {agent.isMaster && (
+                            <span className="inline-flex shrink-0 items-center gap-0.5 rounded px-1 py-0.2 text-[9.5px] text-amber-700 dark:text-amber-400 bg-amber-500/12">
+                              <Shield className="h-2.5 w-2.5" />
+                              固定
+                            </span>
+                          )}
+                        </strong>
+                        <small className="truncate text-[10.5px] text-muted-foreground">
+                          {agent.role}
+                        </small>
+                        <small className="truncate text-[10px] text-muted-foreground/80">
+                          {projectNameFor(agent.projectId)}
+                          {modelLabel ? ` · ${modelLabel}` : ""}
+                        </small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </section>
           )}
 

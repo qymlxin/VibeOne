@@ -96,6 +96,7 @@ interface SidebarProps {
   onOpenCode?: () => void;
   onSelectSession: (id: string) => void;
   onSelectGroup: (id: string) => void;
+  onAddAgentToTeam?: (groupId: string, agentId: string) => Promise<void>;
   onPromoteSession?: (session: SessionSummary) => void;
   onRenameSession: (id: string, title: string) => Promise<void>;
   onTogglePinSession: (id: string, pinned: boolean) => Promise<void>;
@@ -137,6 +138,7 @@ export function Sidebar({
   onOpenCode,
   onSelectSession,
   onSelectGroup,
+  onAddAgentToTeam,
   onPromoteSession,
   onRenameSession,
   onTogglePinSession,
@@ -230,7 +232,7 @@ export function Sidebar({
     const isProtectedMaster = Boolean(boundAgent?.isMaster);
     const kindPrefix = boundAgent
       ? boundAgent.isMaster
-        ? "Master"
+        ? "Leader"
         : "Agent"
       : "单聊";
     const statusLabel =
@@ -356,7 +358,7 @@ export function Sidebar({
                   <div className="my-1 h-px bg-border" />
                   <div className="flex items-center gap-1.5 px-2 py-1.5 text-[11px] text-amber-700 dark:text-amber-400">
                     <Shield className="h-3.5 w-3.5 shrink-0" />
-                    <span>Master 会话不可删除</span>
+                    <span>Leader Agent 不可删除（随 Team 删除）</span>
                   </div>
                 </>
               ) : (
@@ -420,7 +422,14 @@ export function Sidebar({
                 (a) =>
                   a.id === scopedTeam?.masterAgentId ||
                   (a.isMaster && a.teamId === scopedTeam?.id)
-              ) ?? null
+              ) ??
+              spaceAgents.find(
+                (a) =>
+                  a.projectId === scopedProject?.id &&
+                  a.isMaster &&
+                  !a.teamId
+              ) ??
+              null
             : spaceAgents.find(
                 (a) =>
                   a.projectId === scopedProject?.id &&
@@ -446,6 +455,25 @@ export function Sidebar({
               a.role.toLowerCase().includes(q)
             );
           });
+
+          // Team 空间中同步呈现同项目内尚未加入该群的其他预设 Agent（可点击查看或一键加入本群）
+          const otherProjectAgents = isTeamSpace
+            ? spaceAgents
+                .filter(
+                  (a) =>
+                    !a.isMaster &&
+                    a.projectId === scopedProject?.id &&
+                    !scopedTeam?.memberAgentIds.includes(a.id)
+                )
+                .filter((a) => {
+                  const q = query.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    a.name.toLowerCase().includes(q) ||
+                    a.role.toLowerCase().includes(q)
+                  );
+                })
+            : [];
 
           const spaceTeams = isTeamSpace
             ? []
@@ -580,7 +608,7 @@ export function Sidebar({
                 </label>
               </div>
 
-              {/* 1:1 复刻原版 `.space-steward`：无边框大留白居中 Master 卡片（极简克制） */}
+              {/* 1:1 复刻原版 `.space-steward`：无边框大留白居中 Leader Agent 卡片（受保护不可删除） */}
               {spaceMaster && (
                 <div className="px-3 py-2">
                   <button
@@ -588,6 +616,11 @@ export function Sidebar({
                     onClick={() =>
                       spaceMaster.sessionId &&
                       onSelectSession(spaceMaster.sessionId)
+                    }
+                    title={
+                      isTeamSpace
+                        ? "团队默认 Leader Agent（不可删除，除非删除所属 Agent Team）"
+                        : "项目默认 Leader Agent（受系统保护，不可删除）"
                     }
                     className={cn(
                       "grid w-full justify-items-center gap-1 rounded-[12px] px-2 py-4 text-center transition-colors cursor-pointer",
@@ -606,13 +639,16 @@ export function Sidebar({
                       className="!h-[49px] !w-[49px] mb-1"
                     />
                     <strong className="text-[14px] font-semibold text-foreground">
-                      Master
+                      Leader Agent
                     </strong>
                     <small className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
                       <Shield className="h-2.5 w-2.5 shrink-0" />
                       <span>
-                        {isTeamSpace ? "群总控" : "项目总控"} · 固定成员
+                        {isTeamSpace ? "团队总控" : "项目总控"} · 不可删除
                       </span>
+                    </small>
+                    <small className="truncate max-w-[168px] text-[10px] text-muted-foreground/80">
+                      {modelLabelFor(spaceMaster)} · {statusTextFor(spaceMaster)}
                     </small>
                   </button>
                 </div>
@@ -640,7 +676,10 @@ export function Sidebar({
                         <strong className="truncate text-[12px] font-medium">
                           群聊主频道
                           <small className="ml-1.5 font-normal text-muted-foreground">
-                            {scopedTeam.memberAgentIds.length}
+                            {Math.max(
+                              scopedTeam.memberAgentIds.length,
+                              spaceMembers.length + (spaceMaster ? 1 : 0)
+                            )}
                           </small>
                         </strong>
                         <small className="truncate text-[10px] text-muted-foreground">
@@ -652,7 +691,7 @@ export function Sidebar({
 
                   <section className="space-y-0.5">
                     <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
-                      <span>{isTeamSpace ? "群专属 Agent" : "成员 Agent"}</span>
+                      <span>{isTeamSpace ? "群专属成员" : "成员 Agent"}</span>
                       <small className="text-[10px] tabular-nums">
                         {spaceMembers.length}
                       </small>
@@ -660,7 +699,7 @@ export function Sidebar({
                     {spaceMembers.length === 0 ? (
                       <p className="px-2.5 py-1.5 text-[11px] leading-[1.7] text-muted-foreground">
                         {isTeamSpace
-                          ? "点击右上角 + 为该群添加专属 Agent 成员。"
+                          ? "当前由默认 Leader Agent 总控，点击右上角 + 或下方项目 Agent 加入本群。"
                           : "为项目添加有名字的 Agent，或创建一个协作 Agent Team。"}
                       </p>
                     ) : (
@@ -705,6 +744,72 @@ export function Sidebar({
                     )}
                   </section>
 
+                  {isTeamSpace && scopedTeam && otherProjectAgents.length > 0 && (
+                    <section className="space-y-0.5">
+                      <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
+                        <span>项目内其他 Agent</span>
+                        <small className="text-[10px] tabular-nums">
+                          {otherProjectAgents.length}
+                        </small>
+                      </div>
+                      {otherProjectAgents.map((agent) => {
+                        const active =
+                          activeView.kind === "session" &&
+                          activeView.sessionId === agent.sessionId;
+                        return (
+                          <div
+                            key={agent.id}
+                            className={cn(
+                              "group/other flex items-center gap-1 rounded-[9px] pr-1 transition-colors",
+                              active
+                                ? "bg-[var(--selected)] text-foreground"
+                                : "text-foreground/85 hover:bg-accent"
+                            )}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                agent.sessionId &&
+                                onSelectSession(agent.sessionId)
+                              }
+                              className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 text-left cursor-pointer"
+                            >
+                              <SessionAvatar
+                                label={agent.name}
+                                color={agent.avatarColor}
+                                shape={agent.avatarShape}
+                                size="sm"
+                                animated
+                                className="!h-[26px] !w-[26px]"
+                              />
+                              <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
+                                <strong className="truncate text-[11.5px] font-medium">
+                                  {agent.name}
+                                </strong>
+                                <small className="truncate text-[10px] text-muted-foreground">
+                                  {agent.role || modelLabelFor(agent)}
+                                </small>
+                              </span>
+                            </button>
+                            {onAddAgentToTeam && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void onAddAgentToTeam(scopedTeam.id, agent.id)
+                                }
+                                title={`将 @${agent.name} 加入「${scopedTeam.name}」`}
+                                aria-label={`将 ${agent.name} 加入当前团队`}
+                                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-primary cursor-pointer"
+                              >
+                                <Plus className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </section>
+                  )}
+
                   {!isTeamSpace && spaceTeams.length > 0 && (
                     <section className="space-y-0.5">
                       <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
@@ -734,7 +839,7 @@ export function Sidebar({
                               </small>
                             </strong>
                             <small className="truncate text-[10px] text-muted-foreground">
-                              Agent Team · 含 Master
+                              Agent Team · 含 Leader
                             </small>
                           </span>
                         </button>

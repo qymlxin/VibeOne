@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { SessionAvatar } from "@/components/ui/session-avatar";
 import { AVATAR_COLORS } from "@/lib/appearance";
+import { modelsForProfile } from "@/lib/models";
 import { cn } from "@/lib/utils";
 import type {
   AgentProfile,
@@ -75,34 +76,6 @@ interface CreateSessionDialogProps {
     profileId?: string;
     model?: string;
   }) => Promise<void>;
-}
-
-/** 按引擎档案生成常用推荐模型列表 */
-function suggestedModelsForProfile(profile: AgentProfile | undefined): string[] {
-  const list: string[] = [];
-  const push = (m?: string) => {
-    const t = m?.trim();
-    if (t && !list.includes(t)) list.push(t);
-  };
-  push(profile?.modelName);
-  const hint =
-    `${profile?.id ?? ""} ${profile?.name ?? ""} ${profile?.acpCommand ?? ""} ${profile?.baseUrl ?? ""}`.toLowerCase();
-  if (hint.includes("codex")) {
-    ["gpt-5.3-codex", "gpt-5.2-codex", "o3", "gpt-5"].forEach(push);
-  } else if (hint.includes("claude") || hint.includes("anthropic")) {
-    ["claude-sonnet-4-5", "claude-opus-4-1", "claude-3-7-sonnet"].forEach(push);
-  } else if (hint.includes("deepseek")) {
-    ["deepseek-chat", "deepseek-reasoner"].forEach(push);
-  } else if (hint.includes("gemini")) {
-    ["gemini-2.5-pro", "gemini-2.5-flash"].forEach(push);
-  } else if (hint.includes("ollama") || hint.includes("11434")) {
-    ["qwen2.5-coder:32b", "deepseek-r1:14b", "llama3.3"].forEach(push);
-  } else {
-    ["gpt-4.1", "gpt-4.1-mini", "gpt-4o", "gpt-4o-mini", "o4-mini"].forEach(
-      push
-    );
-  }
-  return list;
 }
 
 const SEGMENTS: Array<{
@@ -223,16 +196,10 @@ export function CreateSessionDialog({
     [profiles, profileId]
   );
 
-  const modelCandidates = useMemo(() => {
-    const merged: string[] = [];
-    for (const m of [
-      ...probedModels,
-      ...suggestedModelsForProfile(currentProfile),
-    ]) {
-      if (m && !merged.includes(m)) merged.push(m);
-    }
-    return merged;
-  }, [probedModels, currentProfile]);
+  const modelCandidates = useMemo(
+    () => modelsForProfile(currentProfile, probedModels),
+    [probedModels, currentProfile]
+  );
 
   const projectNormalAgents = useMemo(
     () => spaceAgents.filter((a) => a.projectId === projectId && !a.isMaster),

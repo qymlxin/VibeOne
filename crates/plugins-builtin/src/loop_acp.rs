@@ -60,6 +60,8 @@ struct PooledAcpSession {
     active_turn: Arc<Mutex<Option<Arc<ActiveTurnRouter>>>>,
     connected: Arc<AtomicBool>,
     turn_lock: Arc<AsyncMutex<()>>,
+    /// 已同步到上游 ACP 会话的模型 ID，避免每轮重复调用 set_config_option
+    applied_model: Mutex<Option<String>>,
 }
 
 static SESSION_POOL: OnceLock<AsyncMutex<HashMap<String, Arc<PooledAcpSession>>>> = OnceLock::new();
@@ -1276,6 +1278,7 @@ async fn get_or_connect_session(
         active_turn,
         connected,
         turn_lock: Arc::new(AsyncMutex::new(())),
+        applied_model: Mutex::new(None),
     });
 
     let mut pool = session_pool().lock().await;
@@ -1337,6 +1340,29 @@ async fn run_acp_turn(
     });
 
     *pooled.active_turn.lock().expect("active_turn poisoned") = Some(Arc::clone(&router));
+
+    // 若当前会话指定了模型，且与上次应用到 ACP 会话的模型不同，则通过 ACP v2 set_config_option 实时切换
+    if let Some(desired_model) = ctx
+        .profile
+        .as_ref()
+        .map(|p| p.model_name.trim())
+        .filter(|m| !m.is_empty())
+    {
+        let needs_apply = {
+            let guard = pooled.applied_model.lock().expect("applied_model poisoned");
+            guard.as_deref() != Some(desired_model)
+        };
+        if needs_apply
+            && pooled
+                .session
+                .configure("model", Value::String(desired_model.to_string()))
+                .await
+                .is_ok()
+        {
+            *pooled.applied_model.lock().expect("applied_model poisoned") =
+                Some(desired_model.to_string());
+        }
+    }
 
     let prompt_result = pooled.session.prompt(&prompt).await;
     let prompt_stop_reason = match prompt_result {

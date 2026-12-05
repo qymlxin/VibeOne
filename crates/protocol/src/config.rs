@@ -23,6 +23,9 @@ pub struct AgentProfile {
     pub system_prompt: String,
     #[serde(default)]
     pub is_builtin: bool,
+    /// 从本机 CLI/服务端实时同步到的可用模型列表（运行时动态补充，不强行覆盖用户配置）。
+    #[serde(default)]
+    pub available_models: Vec<String>,
 }
 
 /// Provider 连通性与可用模型探测请求。

@@ -11,6 +11,7 @@ import {
   AtSign,
   Check,
   ChevronDown,
+  Cpu,
   FileText,
   Folder,
   GitBranch,
@@ -18,6 +19,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Shield,
   ShieldCheck,
   Slash,
@@ -36,6 +38,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import type { DaemonClient } from "@/lib/daemon";
+import { modelsForProfile } from "@/lib/models";
 import type {
   AgentProfile,
   AttachmentMeta,
@@ -55,6 +58,7 @@ interface ComposerProps {
   config: RuntimeConfig;
   profiles?: AgentProfile[];
   activeProfile?: AgentProfile | null;
+  sessionModel?: string | null;
   queuedMessages: QueuedMessage[];
   queuePaused: boolean;
   spaceAgents: SpaceAgent[];
@@ -88,6 +92,7 @@ export function Composer({
   config,
   profiles = [],
   activeProfile,
+  sessionModel,
   queuedMessages,
   queuePaused,
   spaceAgents,
@@ -109,6 +114,9 @@ export function Composer({
   const [pickerIndex, setPickerIndex] = useState(0);
   const [refFiles, setRefFiles] = useState<WorkspaceTreeEntry[]>([]);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
+  const [probedModels, setProbedModels] = useState<string[]>([]);
+  const [probingModels, setProbingModels] = useState(false);
+  const [customModelDraft, setCustomModelDraft] = useState("");
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -320,12 +328,43 @@ export function Composer({
     }
   };
 
-  const modelLabel =
+  useEffect(() => {
+    setProbedModels([]);
+    setCustomModelDraft("");
+  }, [activeProfile?.id]);
+
+  const engineLabel =
     activeProfile?.name ||
-    (config.modelApiKey.trim() ? config.modelName || "自定义模型" : "内置演示引擎");
+    (config.modelApiKey.trim() ? "自定义引擎" : "内置演示引擎");
+  const effectiveModel =
+    sessionModel?.trim() ||
+    activeProfile?.modelName?.trim() ||
+    (config.modelApiKey.trim() ? config.modelName?.trim() : "") ||
+    "";
+  const modelOptions = modelsForProfile(activeProfile, probedModels);
   const workspaceName =
     workspacePath.split("/").filter(Boolean).pop() || workspacePath || "当前工作区";
   const canSubmit = (Boolean(text.trim()) || attachments.length > 0) && !sending;
+
+  const handleProbeEngineModels = async () => {
+    if (!activeProfile || probingModels) return;
+    setProbingModels(true);
+    try {
+      const res = await client.probeProfile({
+        loopPlugin: activeProfile.loopPlugin,
+        baseUrl: activeProfile.baseUrl,
+        apiKey: activeProfile.apiKey,
+        modelName: activeProfile.modelName,
+        acpCommand: activeProfile.acpCommand,
+        acpArgs: activeProfile.acpArgs,
+      });
+      if (res.models && res.models.length > 0) {
+        setProbedModels(res.models);
+      }
+    } finally {
+      setProbingModels(false);
+    }
+  };
 
   return (
     <div className={heroMode ? "w-full" : "px-4 pb-3 pt-1.5 bg-background"}>
@@ -646,18 +685,23 @@ export function Composer({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              {/* 执行引擎选择（Codex / Claude Code / ReAct 等） */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
                     className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
-                    title="切换 Agent 引擎或模型配置档案"
+                    title="选择执行引擎（Codex / Claude Code / ReAct）"
                   >
-                    <span className="max-w-[125px] truncate">{modelLabel}</span>
+                    <TerminalIcon className="h-3 w-3 shrink-0 opacity-75" />
+                    <span className="max-w-[105px] truncate">{engineLabel}</span>
                     <ChevronDown className="h-3 w-3 opacity-70" />
                   </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuContent align="end" className="w-60">
+                  <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                    执行引擎
+                  </div>
                   {profiles.map((prof) => {
                     const selected = activeProfile?.id === prof.id;
                     return (
@@ -671,15 +715,116 @@ export function Composer({
                         <div className="min-w-0">
                           <div className="truncate text-xs font-medium">{prof.name}</div>
                           <div className="truncate font-mono text-[10px] text-muted-foreground">
-                            {prof.loopPlugin === "builtin.loop.acp"
-                              ? prof.acpCommand || "ACP"
-                              : prof.modelName || "ReAct"}
+                            {prof.modelName ||
+                              (prof.loopPlugin === "builtin.loop.acp"
+                                ? prof.acpCommand || "ACP"
+                                : "ReAct")}
                           </div>
                         </div>
                         {selected && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
                       </DropdownMenuItem>
                     );
                   })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              {/* 具体模型选择（与当前执行引擎同步的真实模型，如本机 Codex 模型列表） */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-border/70 bg-background-subtle/70 px-2 text-[11px] font-mono text-foreground/85 hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                    title={`选择具体模型（当前：${effectiveModel || "跟随引擎默认"}）`}
+                  >
+                    <Cpu className="h-3 w-3 shrink-0 text-primary/80" />
+                    <span className="max-w-[120px] truncate">
+                      {effectiveModel || "默认模型"}
+                    </span>
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <div className="flex items-center justify-between px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                    <span>
+                      模型列表
+                      {activeProfile?.availableModels?.length
+                        ? ` · 已同步 ${activeProfile.availableModels.length}`
+                        : ""}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={probingModels}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        void handleProbeEngineModels();
+                      }}
+                      className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-primary hover:bg-accent cursor-pointer disabled:opacity-50"
+                      title="同步探测本机/远程可用模型"
+                    >
+                      <RefreshCw
+                        className={`h-2.5 w-2.5 ${probingModels ? "animate-spin" : ""}`}
+                      />
+                      <span>同步</span>
+                    </button>
+                  </div>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      void client.patchSessionMeta(sessionId, { model: "" })
+                    }
+                    className="flex items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="truncate">
+                      跟随引擎默认
+                      {activeProfile?.modelName ? ` (${activeProfile.modelName})` : ""}
+                    </span>
+                    {!sessionModel?.trim() && (
+                      <Check className="h-3.5 w-3.5 text-primary shrink-0" />
+                    )}
+                  </DropdownMenuItem>
+                  <div className="my-1 h-px bg-border" />
+                  <div className="max-h-52 overflow-y-auto">
+                    {modelOptions.map((m) => {
+                      const selected =
+                        sessionModel?.trim() === m ||
+                        (!sessionModel?.trim() && activeProfile?.modelName === m);
+                      return (
+                        <DropdownMenuItem
+                          key={m}
+                          onClick={() =>
+                            void client.patchSessionMeta(sessionId, { model: m })
+                          }
+                          className="flex items-center justify-between gap-2 font-mono text-[11.5px]"
+                        >
+                          <span className="truncate">{m}</span>
+                          {selected && (
+                            <Check className="h-3.5 w-3.5 text-primary shrink-0" />
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </div>
+                  <div
+                    className="mt-1 border-t border-border p-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      value={customModelDraft}
+                      onChange={(e) => setCustomModelDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === "Enter" && customModelDraft.trim()) {
+                          e.preventDefault();
+                          void client.patchSessionMeta(sessionId, {
+                            model: customModelDraft.trim(),
+                          });
+                          setCustomModelDraft("");
+                        }
+                      }}
+                      placeholder="输入自定义模型 ID 回车应用…"
+                      className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-primary"
+                    />
+                  </div>
                 </DropdownMenuContent>
               </DropdownMenu>
 

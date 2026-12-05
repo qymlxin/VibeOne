@@ -85,10 +85,14 @@ export function PierreFileTree({
     stickyFolders: true,
     onSelectionChange: (selectedPaths: readonly string[]) => {
       if (syncingRef.current) return;
-      const last = selectedPaths.at(-1)?.replace(/\/+$/, "");
+      const rawLast = selectedPaths.at(-1);
+      if (!rawLast) return;
+      const last = rawLast.replace(/^\/+|\/+$/g, "");
       if (!last) return;
       const node = latestRef.current.index.map.get(last);
-      if (node && !node.isDir && node.path !== latestRef.current.selectedPath) {
+      const currentSelected =
+        latestRef.current.selectedPath?.replace(/^\/+|\/+$/g, "") ?? null;
+      if (node && !node.isDir && node.path !== currentSelected) {
         latestRef.current.onSelectFile(node);
       }
     },

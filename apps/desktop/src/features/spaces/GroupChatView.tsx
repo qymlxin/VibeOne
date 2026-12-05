@@ -66,11 +66,27 @@ export function GroupChatView({
   const [membersModal, setMembersModal] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const members = agents
-    .filter((a) => group.memberAgentIds.includes(a.id))
-    .sort((a, b) => Number(Boolean(b.isMaster)) - Number(Boolean(a.isMaster)));
-  const masterAgent = members.find((m) => m.isMaster) ?? null;
+  const masterAgent =
+    agents.find(
+      (a) =>
+        a.id === group.masterAgentId ||
+        (a.isMaster && a.teamId === group.id)
+    ) ??
+    agents.find((a) => a.projectId === group.projectId && a.isMaster && !a.teamId) ??
+    null;
+  const members = [
+    ...(masterAgent ? [masterAgent] : []),
+    ...agents.filter(
+      (a) => !a.isMaster && group.memberAgentIds.includes(a.id)
+    ),
+  ];
   const normalMembers = members.filter((m) => !m.isMaster);
+  const otherProjectAgents = agents.filter(
+    (a) =>
+      a.projectId === group.projectId &&
+      !a.isMaster &&
+      !group.memberAgentIds.includes(a.id)
+  );
 
   const sessionForAgent = (agent: SpaceAgent) =>
     agent.sessionId ? sessions.find((s) => s.id === agent.sessionId) : undefined;
@@ -169,10 +185,10 @@ export function GroupChatView({
               variant="ghost"
               className="h-7 px-2 text-[11px] text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
               onClick={() => onOpenAgentSession(masterAgent.sessionId!)}
-              title="打开不可删除的 Master 总控指挥官专属会话"
+              title="打开不可删除的 Leader Agent 总控专属会话（仅随 Team 删除）"
             >
               <Crown className="h-3 w-3" />
-              Master 会话
+              Leader Agent
             </Button>
           )}
           <Button
@@ -384,7 +400,7 @@ export function GroupChatView({
 
             <ScrollArea className="flex-1">
               <div className="px-2.5 pb-3 space-y-2">
-                {/* 复刻原版 `.space-steward`：无边框大留白居中 Master 卡片 */}
+                {/* 复刻原版 `.space-steward`：无边框大留白居中 Leader Agent 卡片（不可删除） */}
                 {masterAgent && (
                   <div className="group/master relative rounded-[12px] px-2 py-4 text-center transition-colors hover:bg-accent">
                     <button
@@ -393,6 +409,7 @@ export function GroupChatView({
                         masterAgent.sessionId &&
                         onOpenAgentSession(masterAgent.sessionId)
                       }
+                      title="团队默认 Leader Agent（无法单独删除，仅在解散 Team 时移除）"
                       className="grid w-full justify-items-center gap-1 cursor-pointer"
                     >
                       <SessionAvatar
@@ -405,11 +422,11 @@ export function GroupChatView({
                         className="!h-[49px] !w-[49px] mb-1"
                       />
                       <strong className="text-[14px] font-semibold text-foreground">
-                        Master
+                        Leader Agent
                       </strong>
                       <small className="inline-flex items-center gap-1 text-[10px] text-muted-foreground">
                         <Shield className="h-2.5 w-2.5 shrink-0" />
-                        <span>群总控 · 固定成员</span>
+                        <span>团队总控 · 不可删除</span>
                       </small>
                       <small className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground/85">
                         <span
@@ -456,7 +473,7 @@ export function GroupChatView({
 
                   {normalMembers.length === 0 ? (
                     <p className="px-2 py-2 text-[11px] leading-[1.7] text-muted-foreground">
-                      当前仅包含固定 Master，点击下方为本群添加专属 Agent 成员。
+                      当前由默认 Leader Agent 统筹，可点击下方添加或一键引入同项目 Agent。
                     </p>
                   ) : (
                     normalMembers.map((m) => {
@@ -511,6 +528,64 @@ export function GroupChatView({
                     })
                   )}
                 </div>
+
+                {/* 项目内其他已有预设 Agent：直观展示并支持一键拉入本群 */}
+                {otherProjectAgents.length > 0 && (
+                  <div className="space-y-0.5 pt-2 border-t border-border/60">
+                    <div className="flex items-center justify-between px-1.5 py-1 text-[11px] text-muted-foreground">
+                      <span>项目其他 Agent</span>
+                      <small className="text-[10px] tabular-nums">
+                        {otherProjectAgents.length}
+                      </small>
+                    </div>
+                    {otherProjectAgents.map((a) => (
+                      <div
+                        key={a.id}
+                        className="flex items-center gap-1 rounded-[9px] pr-1 transition-colors hover:bg-accent"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            a.sessionId && onOpenAgentSession(a.sessionId)
+                          }
+                          className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left cursor-pointer"
+                        >
+                          <SessionAvatar
+                            label={a.name}
+                            color={a.avatarColor}
+                            shape={a.avatarShape}
+                            size="xs"
+                            animated
+                            className="!h-[24px] !w-[24px]"
+                          />
+                          <span className="min-w-0 flex-1 grid gap-0.5 leading-tight">
+                            <strong className="truncate text-[11.5px] font-medium text-foreground">
+                              {a.name}
+                            </strong>
+                            <small className="truncate text-[10px] text-muted-foreground">
+                              {a.role || modelLabelForAgent(a)}
+                            </small>
+                          </span>
+                        </button>
+                        {onUpdateMembers && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void onUpdateMembers(group.id, [
+                                ...normalMembers.map((m) => m.id),
+                                a.id,
+                              ])
+                            }
+                            title={`一键将 @${a.name} 加入本群`}
+                            className="shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-surface hover:text-foreground cursor-pointer"
+                          >
+                            + 加入
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </ScrollArea>
 

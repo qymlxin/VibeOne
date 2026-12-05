@@ -219,7 +219,7 @@ impl VibeOneKernel {
                     project_id: Some(group.project_id.clone()),
                     profile_id: Some(default_profile.clone()),
                     model: default_model.clone(),
-                    title: Some(format!("Master · {}", group.name)),
+                    title: Some(format!("Leader · {}", group.name)),
                     loop_plugin: None,
                     avatar_color: Some("#3564f5".into()),
                     avatar_shape: Some("hexagon".into()),
@@ -230,9 +230,9 @@ impl VibeOneKernel {
                 let master_agent = SpaceAgent {
                     id: master_id.clone(),
                     project_id: group.project_id.clone(),
-                    name: "Master".into(),
+                    name: "Leader".into(),
                     role: format!(
-                        "「{}」总控指挥官：负责拆解目标、分配任务与协调团队 Agent",
+                        "「{}」团队 Leader Agent：默认总控指挥官，负责拆解目标、分配任务与协调成员（随 Team 存在不可删除）",
                         group.name
                     ),
                     avatar_color: "#3564f5".into(),
@@ -240,7 +240,7 @@ impl VibeOneKernel {
                     profile_id: default_profile,
                     model: default_model,
                     system_prompt: format!(
-                        "你是 Agent Team「{}」的默认 Master 总控指挥官。\
+                        "你是 Agent Team「{}」的默认 Leader Agent（总控指挥官）。\
                         你的职责是理解用户目标、制定清晰协作计划，并在需要时通过 @成员名 调度团队中的其他专业 Agent 协同完成任务。",
                         group.name
                     ),
@@ -307,7 +307,7 @@ impl VibeOneKernel {
                     project_id: Some(project.id.clone()),
                     profile_id: Some(default_profile.clone()),
                     model: default_model.clone(),
-                    title: Some(format!("Master · {}", project.name)),
+                    title: Some(format!("Leader · {}", project.name)),
                     loop_plugin: None,
                     avatar_color: Some("#3564f5".into()),
                     avatar_shape: Some("hexagon".into()),
@@ -321,9 +321,9 @@ impl VibeOneKernel {
             let master_agent = SpaceAgent {
                 id: master_id.clone(),
                 project_id: project.id.clone(),
-                name: "Master".into(),
+                name: "Leader".into(),
                 role: format!(
-                    "「{}」项目默认总控指挥官：统筹项目需求、架构决策与多 Agent 协作",
+                    "「{}」项目默认 Leader Agent：统筹项目需求、架构决策与多 Agent 协作（受系统保护不可删除）",
                     project.name
                 ),
                 avatar_color: "#3564f5".into(),
@@ -331,7 +331,7 @@ impl VibeOneKernel {
                 profile_id: default_profile,
                 model: default_model,
                 system_prompt: format!(
-                    "你是项目「{}」的默认 Master 总控指挥官（受系统保护、常驻项目空间）。\
+                    "你是项目「{}」的默认 Leader Agent（总控指挥官，受系统保护、常驻项目空间）。\
                     你负责理解全局上下文、拆解任务并协调项目内的专业 Agent 与 Agent Team。",
                     project.name
                 ),
@@ -379,7 +379,7 @@ impl VibeOneKernel {
             projects: self.projects.read().expect("projects poisoned").clone(),
             space_agents: self.space_agents.read().expect("agents poisoned").clone(),
             space_groups: self.space_groups.read().expect("groups poisoned").clone(),
-            profiles: self.profiles.read().expect("profiles poisoned").clone(),
+            profiles: self.list_profiles(),
             sessions: self.list_sessions(),
             plugins: self.registry.list_plugins(),
             config: self.config.read().expect("config poisoned").clone(),
@@ -873,7 +873,7 @@ impl VibeOneKernel {
                 };
                 if owner_alive {
                     return Err(
-                        "Master 指挥官是默认总控角色，受系统保护不可删除".into(),
+                        "Leader Agent 是受系统保护的默认总控角色，除非删除所属 Agent Team / 项目，否则无法删除".into(),
                     );
                 }
             }
@@ -944,14 +944,14 @@ impl VibeOneKernel {
                     .filter(|m| !m.trim().is_empty())
             });
 
-        // 为每个 Agent Team 自动配备不可删除的 Master 总控指挥官与其专属持久会话
+        // 为每个 Agent Team 自动配备不可删除的 Leader Agent 总控指挥官与其专属持久会话
         let master_session = self
             .create_session(CreateSessionRequest {
                 workspace_path,
                 project_id: Some(project_id.to_string()),
                 profile_id: Some(resolved_profile.clone()),
                 model: resolved_model.clone(),
-                title: Some(format!("Master · {team_name}")),
+                title: Some(format!("Leader · {team_name}")),
                 loop_plugin: None,
                 avatar_color: Some("#3564f5".into()),
                 avatar_shape: Some("hexagon".into()),
@@ -961,14 +961,14 @@ impl VibeOneKernel {
         let master_agent = SpaceAgent {
             id: format!("master-{team_id}"),
             project_id: project_id.to_string(),
-            name: "Master".into(),
-            role: format!("「{team_name}」总控指挥官：负责拆解目标、分配任务与协调团队 Agent"),
+            name: "Leader".into(),
+            role: format!("「{team_name}」团队 Leader Agent：默认总控指挥官，负责拆解目标、分配任务与协调成员（随 Team 存在不可删除）"),
             avatar_color: "#3564f5".into(),
             avatar_shape: "hexagon".into(),
             profile_id: resolved_profile,
             model: resolved_model,
             system_prompt: format!(
-                "你是 Agent Team「{team_name}」的默认 Master 总控指挥官。\
+                "你是 Agent Team「{team_name}」的默认 Leader Agent（总控指挥官）。\
                 你的职责是理解用户目标、制定清晰协作计划，并在需要时通过 @成员名 调度团队中的其他专业 Agent 协同完成任务。"
             ),
             session_id: Some(master_session.id.clone()),
@@ -1047,13 +1047,32 @@ impl VibeOneKernel {
             let pos = groups.iter().position(|g| g.id == group_id);
             pos.map(|idx| groups.remove(idx))
         };
-        if let Some(team) = removed
-            && let Some(master_id) = team.master_agent_id
-        {
-            self.space_agents
-                .write()
-                .expect("agents poisoned")
-                .retain(|a| a.id != master_id);
+        if let Some(team) = removed {
+            let mut cascade_session_ids = Vec::new();
+            if let Some(sid) = team.master_session_id {
+                cascade_session_ids.push(sid);
+            }
+            {
+                let mut agents = self.space_agents.write().expect("agents poisoned");
+                for a in agents.iter() {
+                    let is_team_leader = team.master_agent_id.as_deref() == Some(a.id.as_str())
+                        || (a.is_master && a.team_id.as_deref() == Some(team.id.as_str()));
+                    if is_team_leader
+                        && let Some(ref sid) = a.session_id
+                        && !cascade_session_ids.contains(sid)
+                    {
+                        cascade_session_ids.push(sid.clone());
+                    }
+                }
+                agents.retain(|a| {
+                    !(team.master_agent_id.as_deref() == Some(a.id.as_str())
+                        || (a.is_master && a.team_id.as_deref() == Some(team.id.as_str())))
+                });
+            }
+            // Team 已删除：同步级联清理其专属 Leader Agent 会话
+            for sid in cascade_session_ids {
+                let _ = self.delete_session(&sid).await;
+            }
         }
         self.emit_space_updated().await;
         Ok(())
@@ -1275,7 +1294,11 @@ impl VibeOneKernel {
     // ==================== Agent Profiles & 探测 ====================
 
     pub fn list_profiles(&self) -> Vec<AgentProfile> {
-        self.profiles.read().expect("profiles poisoned").clone()
+        let mut profiles = self.profiles.read().expect("profiles poisoned").clone();
+        for profile in &mut profiles {
+            enrich_profile_local_models(profile);
+        }
+        profiles
     }
 
     pub async fn save_profile(&self, mut profile: AgentProfile) -> Result<AgentProfile, String> {
@@ -1340,6 +1363,7 @@ impl VibeOneKernel {
                 cancel: Arc::new(AtomicBool::new(false)),
                 bridge: Arc::clone(self) as Arc<dyn PluginHostBridge>,
             });
+            let synced_models = discover_local_acp_models(&req.acp_command).1;
             match self
                 .registry
                 .invoke_plugin(
@@ -1353,15 +1377,22 @@ impl VibeOneKernel {
                 Ok(raw) => ProbeResult {
                     ok: true,
                     latency_ms: started.elapsed().as_millis() as u64,
-                    summary: "ACP v2 握手初始化成功".into(),
-                    models: Vec::new(),
+                    summary: if synced_models.is_empty() {
+                        "ACP v2 握手初始化成功".into()
+                    } else {
+                        format!(
+                            "ACP v2 握手成功，已同步本机 {} 个真实模型",
+                            synced_models.len()
+                        )
+                    },
+                    models: synced_models,
                     raw: Some(raw),
                 },
                 Err(err) => ProbeResult {
                     ok: false,
                     latency_ms: started.elapsed().as_millis() as u64,
                     summary: err,
-                    models: Vec::new(),
+                    models: synced_models,
                     raw: None,
                 },
             }
@@ -1555,8 +1586,13 @@ impl VibeOneKernel {
             if let Some(profile_id) = patch.profile_id {
                 if let Some(prof) = self.list_profiles().into_iter().find(|p| p.id == profile_id) {
                     session.loop_plugin = prof.loop_plugin;
-                    if patch.model.is_none() && !prof.model_name.trim().is_empty() {
-                        session.model = Some(prof.model_name);
+                    if patch.model.is_none() {
+                        let next_model = prof.model_name.trim().to_string();
+                        session.model = if next_model.is_empty() {
+                            None
+                        } else {
+                            Some(next_model)
+                        };
                     }
                 }
                 session.profile_id = Some(profile_id);
@@ -1631,7 +1667,7 @@ impl VibeOneKernel {
             });
             if is_protected_master {
                 return Err(
-                    "Master 指挥官会话受系统保护不可删除".into(),
+                    "Leader Agent 会话受系统保护不可删除（仅在删除所属 Agent Team 时自动移除）".into(),
                 );
             }
         }
@@ -2846,5 +2882,203 @@ impl PluginHostBridge for VibeOneKernel {
             )
             .await;
         })
+    }
+}
+
+/// 从用户本机 Codex / Claude Code 真实配置文件同步当前默认模型与可用模型列表。
+fn discover_local_acp_models(hint: &str) -> (Option<String>, Vec<String>) {
+    let lower = hint.to_lowercase();
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return (None, Vec::new());
+    };
+    if lower.contains("codex") {
+        discover_codex_models_from(&home.join(".codex"))
+    } else if lower.contains("claude") {
+        discover_claude_models_from(&home.join(".claude"))
+    } else {
+        (None, Vec::new())
+    }
+}
+
+fn discover_codex_models_from(codex_dir: &Path) -> (Option<String>, Vec<String>) {
+    let mut default_model: Option<String> = None;
+    let mut models: Vec<String> = Vec::new();
+    let push_unique = |list: &mut Vec<String>, m: &str| {
+        let trimmed = m.trim();
+        if !trimmed.is_empty() && !list.iter().any(|x| x == trimmed) {
+            list.push(trimmed.to_string());
+        }
+    };
+
+    // 1. 读取 ~/.codex/config.toml 顶层 model = "..."
+    if let Ok(raw) = std::fs::read_to_string(codex_dir.join("config.toml")) {
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.starts_with('[') {
+                // 仅读取顶层默认配置，进入子节后停止
+                break;
+            }
+            if let Some(rest) = trimmed.strip_prefix("model") {
+                let rest = rest.trim_start();
+                if let Some(val) = rest.strip_prefix('=') {
+                    let val = val
+                        .split('#')
+                        .next()
+                        .unwrap_or("")
+                        .trim()
+                        .trim_matches('"')
+                        .trim_matches('\'')
+                        .trim();
+                    if !val.is_empty() {
+                        default_model = Some(val.to_string());
+                        push_unique(&mut models, val);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    // 2. 读取 ~/.codex/models_cache.json 中的真实可见模型列表
+    if let Ok(raw) = std::fs::read_to_string(codex_dir.join("models_cache.json"))
+        && let Ok(parsed) = serde_json::from_str::<Value>(&raw)
+        && let Some(arr) = parsed["models"].as_array()
+    {
+        for item in arr {
+            let visibility = item["visibility"].as_str().unwrap_or("list");
+            let supported = item["supported_in_api"].as_bool().unwrap_or(true);
+            if visibility == "hide" || !supported {
+                continue;
+            }
+            if let Some(slug) = item["slug"].as_str() {
+                push_unique(&mut models, slug);
+            }
+        }
+    }
+
+    if default_model.is_none() {
+        default_model = models.first().cloned();
+    }
+    (default_model, models)
+}
+
+fn discover_claude_models_from(claude_dir: &Path) -> (Option<String>, Vec<String>) {
+    let mut default_model: Option<String> = None;
+    let mut models: Vec<String> = Vec::new();
+    let push_unique = |list: &mut Vec<String>, m: &str| {
+        let trimmed = m.trim();
+        if !trimmed.is_empty() && !list.iter().any(|x| x == trimmed) {
+            list.push(trimmed.to_string());
+        }
+    };
+
+    if let Ok(raw) = std::fs::read_to_string(claude_dir.join("settings.json"))
+        && let Ok(parsed) = serde_json::from_str::<Value>(&raw)
+    {
+        let env = &parsed["env"];
+        let selected_alias = parsed["model"].as_str().unwrap_or("").trim().to_lowercase();
+        let resolved_alias = match selected_alias.as_str() {
+            "haiku" => env["ANTHROPIC_DEFAULT_HAIKU_MODEL"].as_str(),
+            "sonnet" => env["ANTHROPIC_DEFAULT_SONNET_MODEL"].as_str(),
+            "opus" => env["ANTHROPIC_DEFAULT_OPUS_MODEL"].as_str(),
+            other if !other.is_empty() => Some(other),
+            _ => None,
+        };
+        if let Some(m) = resolved_alias.or_else(|| env["ANTHROPIC_MODEL"].as_str()) {
+            default_model = Some(m.trim().to_string());
+            push_unique(&mut models, m);
+        }
+        for key in [
+            "ANTHROPIC_MODEL",
+            "ANTHROPIC_DEFAULT_SONNET_MODEL",
+            "ANTHROPIC_DEFAULT_OPUS_MODEL",
+            "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+        ] {
+            if let Some(m) = env[key].as_str() {
+                push_unique(&mut models, m);
+            }
+        }
+        if let Some(m) = parsed["model"].as_str()
+            && !matches!(m.trim().to_lowercase().as_str(), "haiku" | "sonnet" | "opus")
+        {
+            push_unique(&mut models, m);
+        }
+    }
+
+    if default_model.is_none() {
+        default_model = models.first().cloned();
+    }
+    (default_model, models)
+}
+
+/// 为 ACP 配置档案实时注入本机真实同步的默认模型与可用模型列表。
+fn enrich_profile_local_models(profile: &mut AgentProfile) {
+    if profile.loop_plugin != "builtin.loop.acp" {
+        return;
+    }
+    let hint = format!("{} {} {}", profile.id, profile.name, profile.acp_command);
+    let (detected_default, detected_models) = discover_local_acp_models(&hint);
+    if !detected_models.is_empty() {
+        let mut merged = Vec::new();
+        if !profile.model_name.trim().is_empty() {
+            merged.push(profile.model_name.trim().to_string());
+        }
+        for m in detected_models {
+            if !merged.iter().any(|x| x == &m) {
+                merged.push(m);
+            }
+        }
+        profile.available_models = merged;
+    }
+    if profile.model_name.trim().is_empty()
+        && let Some(def) = detected_default
+    {
+        profile.model_name = def;
+    }
+}
+
+#[cfg(test)]
+mod local_model_sync_tests {
+    use super::*;
+
+    #[test]
+    fn codex_models_sync_reads_config_and_visible_cache() {
+        let dir = std::env::temp_dir().join(format!("vibeone-codex-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("config.toml"),
+            "model = \"gpt-6.2-sol\"\n[other]\nmodel = \"should-ignore\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("models_cache.json"),
+            r#"{"models":[
+              {"slug":"gpt-6.2-astra","visibility":"list","supported_in_api":true},
+              {"slug":"gpt-hidden","visibility":"hide","supported_in_api":true},
+              {"slug":"gpt-6.2-sol","visibility":"list","supported_in_api":true}
+            ]}"#,
+        )
+        .unwrap();
+
+        let (def, list) = discover_codex_models_from(&dir);
+        assert_eq!(def.as_deref(), Some("gpt-6.2-sol"));
+        assert_eq!(list, vec!["gpt-6.2-sol", "gpt-6.2-astra"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn claude_models_sync_resolves_settings_alias() {
+        let dir = std::env::temp_dir().join(format!("vibeone-claude-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"model":"haiku","env":{"ANTHROPIC_DEFAULT_HAIKU_MODEL":"deepseek-v4-flash","ANTHROPIC_MODEL":"deepseek-v4-pro[1m]"}}"#,
+        )
+        .unwrap();
+
+        let (def, list) = discover_claude_models_from(&dir);
+        assert_eq!(def.as_deref(), Some("deepseek-v4-flash"));
+        assert_eq!(list, vec!["deepseek-v4-flash", "deepseek-v4-pro[1m]"]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
