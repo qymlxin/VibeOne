@@ -132,7 +132,7 @@ export function TurnTrajectory({
       </button>
 
       {expanded && grouped.length > 0 && (
-        <div className="mt-2.5 ml-2 border-l-2 border-border/80 pl-4 space-y-2.5">
+        <div className="mt-2 ml-2.5 border-l border-border pl-3 space-y-1">
           {grouped.map((item, idx) => {
             if (item.kind === "read_cluster") {
               return <FileReadCluster key={`cluster-${idx}`} steps={item.steps} />;

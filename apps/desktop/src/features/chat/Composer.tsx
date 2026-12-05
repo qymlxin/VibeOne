@@ -9,21 +9,32 @@ import {
 import {
   ArrowUp,
   AtSign,
+  Check,
+  ChevronDown,
   FileText,
   Folder,
+  GitBranch,
   Image as ImageIcon,
   Laptop,
   Pause,
   Play,
   Plus,
+  Shield,
   ShieldCheck,
   Slash,
   Sparkles,
   Square,
+  Terminal as TerminalIcon,
   Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 import type { DaemonClient } from "@/lib/daemon";
 import type {
@@ -43,6 +54,7 @@ interface ComposerProps {
   workspacePath: string;
   status: SessionStatus;
   config: RuntimeConfig;
+  profiles?: AgentProfile[];
   activeProfile?: AgentProfile | null;
   queuedMessages: QueuedMessage[];
   queuePaused: boolean;
@@ -75,6 +87,7 @@ export function Composer({
   workspacePath,
   status,
   config,
+  profiles = [],
   activeProfile,
   queuedMessages,
   queuePaused,
@@ -497,7 +510,7 @@ export function Composer({
             }}
           />
 
-          {/* 上层卡片底部工具栏：+ / 权限状态 / @ / / / 右侧模型选择 + 薄荷绿发送键 */}
+          {/* 上层卡片底部工具栏：+ / 权限策略下拉 / @ / / / 右侧模型引擎下拉 + 薄荷绿发送键 */}
           <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
             <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Button
@@ -513,10 +526,59 @@ export function Composer({
                 <Plus className="h-4 w-4" />
               </Button>
 
-              <span className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {config.autoApproveRead ? "只读免审" : "按需确认"}
-              </span>
+              {/* 真正可点击切换的权限审批策略下拉菜单（对齐 Trae CN Full Access ∨） */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-medium transition-colors cursor-pointer ${
+                      config.autoApproveRead
+                        ? "text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/18"
+                        : "text-foreground/80 bg-accent hover:bg-accent/80"
+                    }`}
+                  >
+                    {config.autoApproveRead ? (
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <Shield className="h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{config.autoApproveRead ? "只读免审" : "严格审批"}</span>
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-60">
+                  <DropdownMenuItem
+                    onClick={() => void client.updateConfig({ autoApproveRead: true })}
+                    className="flex items-start gap-2 py-2"
+                  >
+                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between text-xs font-medium">
+                        <span>只读免审（推荐）</span>
+                        {config.autoApproveRead && <Check className="h-3.5 w-3.5 text-emerald-500" />}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        读取与搜索自动放行，修改文件与终端命令需确认
+                      </p>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => void client.updateConfig({ autoApproveRead: false })}
+                    className="flex items-start gap-2 py-2"
+                  >
+                    <Shield className="mt-0.5 h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between text-xs font-medium">
+                        <span>严格审批</span>
+                        {!config.autoApproveRead && <Check className="h-3.5 w-3.5 text-emerald-500" />}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        每次工具调用均由人工确认后再执行
+                      </p>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               <Button
                 type="button"
@@ -554,10 +616,44 @@ export function Composer({
               </Button>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent transition-colors">
-                {modelLabel}
-              </span>
+            <div className="flex items-center gap-1.5">
+              {/* 真正可点击切换的 Agent/模型档案下拉菜单 */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                    title="切换 Agent 引擎或模型配置档案"
+                  >
+                    <span className="max-w-[140px] truncate">{modelLabel}</span>
+                    <ChevronDown className="h-3 w-3 opacity-70" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {profiles.map((prof) => {
+                    const selected = activeProfile?.id === prof.id;
+                    return (
+                      <DropdownMenuItem
+                        key={prof.id}
+                        onClick={() =>
+                          void client.patchSessionMeta(sessionId, { profileId: prof.id })
+                        }
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-medium">{prof.name}</div>
+                          <div className="truncate font-mono text-[10px] text-muted-foreground">
+                            {prof.loopPlugin === "builtin.loop.acp"
+                              ? prof.acpCommand || "ACP"
+                              : prof.modelName || "ReAct"}
+                          </div>
+                        </div>
+                        {selected && <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" />}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {isBusy && (
                 <Button
@@ -597,21 +693,42 @@ export function Composer({
           </div>
         </div>
 
-        {/* Trae SOLO 标志性下层柔和灰底托盘（运行环境 + 当前项目目录） */}
+        {/* Trae SOLO 标志性下层柔和灰底托盘（运行环境 + 可点击工作区快捷菜单） */}
         <div className="-mt-3.5 rounded-b-2xl border border-t-0 border-border bg-background-subtle px-3.5 pb-2 pt-3.5 flex items-center gap-4 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5 font-medium text-foreground/80">
             <Laptop className="h-3.5 w-3.5 text-muted-foreground" />
             本地 Local
           </span>
-          <button
-            type="button"
-            onClick={() => onOpenPanelTab("files")}
-            className="inline-flex items-center gap-1.5 truncate hover:text-foreground transition-colors cursor-pointer"
-            title={workspacePath}
-          >
-            <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="truncate max-w-[260px]">{workspaceName}</span>
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 hover:bg-accent hover:text-foreground transition-colors cursor-pointer"
+                title={workspacePath}
+              >
+                <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <span className="truncate max-w-[240px]">{workspaceName}</span>
+                <ChevronDown className="h-3 w-3 opacity-65 shrink-0" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <div className="px-2 py-1.5 text-[10.5px] font-mono text-muted-foreground truncate border-b border-border">
+                {workspacePath}
+              </div>
+              <DropdownMenuItem onClick={() => onOpenPanelTab("files")}>
+                <Folder className="h-3.5 w-3.5" />
+                打开工作区文件树
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onOpenPanelTab("changes")}>
+                <GitBranch className="h-3.5 w-3.5" />
+                查看 Git 变更 Diff
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onOpenPanelTab("terminal")}>
+                <TerminalIcon className="h-3.5 w-3.5" />
+                在工作区打开终端
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </div>

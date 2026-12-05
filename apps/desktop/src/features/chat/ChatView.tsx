@@ -228,6 +228,7 @@ export function ChatView({
               workspacePath={session.workspacePath}
               status={session.status}
               config={config}
+              profiles={profiles}
               activeProfile={activeProfile}
               queuedMessages={session.queuedMessages ?? []}
               queuePaused={session.queuePaused}
@@ -298,7 +299,7 @@ export function ChatView({
                       )}
 
                       {turn.userMessage && (
-                        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-xs whitespace-pre-wrap">
+                        <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-[#f1f3f6] dark:bg-[#252832] px-4 py-2.5 text-sm text-foreground whitespace-pre-wrap">
                           {turn.userMessage}
                         </div>
                       )}
@@ -320,10 +321,10 @@ export function ChatView({
                       </div>
                     )}
 
-                    {/* 助手流式 / 完整 Markdown 回复 */}
+                    {/* 助手流式 / 完整 Markdown 回复（Trae / Dimo 极简无套娃正文排版） */}
                     {(turn.assistantMessage ||
                       (turn.status === "running" && turn.steps.length === 0)) && (
-                      <div className="group/reply relative rounded-2xl border border-border/70 bg-surface px-4 py-3.5 shadow-xs">
+                      <div className="group/reply relative py-1">
                         {turn.assistantMessage && turn.status !== "running" && (
                           <button
                             type="button"
@@ -336,7 +337,7 @@ export function ChatView({
                               setSavedTipId(turn.id);
                               setTimeout(() => setSavedTipId(null), 1500);
                             }}
-                            className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-md border border-border bg-background-subtle px-2 py-0.5 text-[10px] text-muted-foreground opacity-0 group-hover/reply:opacity-100 focus:opacity-100 hover:text-foreground cursor-pointer transition-opacity"
+                            className="absolute right-0 top-0 inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-0.5 text-[10.5px] text-muted-foreground opacity-0 group-hover/reply:opacity-100 focus:opacity-100 hover:text-foreground cursor-pointer transition-opacity"
                             title="将本轮输出采集保存为产物快照"
                           >
                             <BookmarkPlus className="h-3 w-3" />
@@ -352,14 +353,14 @@ export function ChatView({
                             {turn.status === "running" && (
                               <span
                                 aria-label="正在流式生成"
-                                className="ml-1 inline-block h-4 w-1.5 align-middle rounded-xs bg-primary animate-pulse"
+                                className="ml-1 inline-block h-4 w-1.5 align-middle rounded-xs bg-[#2f74ff] animate-pulse"
                               />
                             )}
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 py-0.5 text-xs text-muted-foreground">
-                            <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
-                            <span>正在连接模型并实时流式思考…</span>
+                          <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+                            <span className="h-2 w-2 rounded-full bg-[#2f74ff] animate-pulse" />
+                            <span>正在思考并准备执行…</span>
                           </div>
                         )}
 
@@ -415,6 +416,7 @@ export function ChatView({
           workspacePath={session.workspacePath}
           status={session.status}
           config={config}
+          profiles={profiles}
           activeProfile={activeProfile}
           queuedMessages={session.queuedMessages ?? []}
           queuePaused={session.queuePaused}

@@ -30,21 +30,21 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
       onOpenChange={(next) => {
         if (step.finished) setOpen(next);
       }}
-      className="rounded-lg border border-border/70 bg-background-subtle/60 text-xs"
+      className="text-xs"
     >
-      <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-muted-foreground hover:text-foreground cursor-pointer">
+      <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-muted-foreground hover:bg-accent/70 hover:text-foreground cursor-pointer transition-colors">
         {step.finished ? (
-          <Brain className="h-3.5 w-3.5 text-primary shrink-0" />
+          <Brain className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
         ) : (
-          <Loader2 className="h-3.5 w-3.5 text-primary animate-spin shrink-0" />
+          <Loader2 className="h-3.5 w-3.5 text-[#2f74ff] animate-spin shrink-0" />
         )}
-        <span className="font-medium text-foreground/90 truncate">{step.title}</span>
+        <span className="font-medium text-foreground/85 truncate">{step.title}</span>
         {step.finished ? (
-          <span className="ml-auto text-[11px] text-muted-foreground font-mono tabular-nums">
+          <span className="ml-auto text-[10.5px] text-muted-foreground font-mono tabular-nums">
             {formatDuration(step.durationMs)}
           </span>
         ) : (
-          <span className="ml-auto text-[10.5px] text-primary font-mono animate-pulse">
+          <span className="ml-auto text-[10.5px] text-[#2f74ff] font-mono animate-pulse">
             思考中…
           </span>
         )}
@@ -57,10 +57,10 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
           />
         )}
       </CollapsibleTrigger>
-      <CollapsibleContent className="border-t border-border/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap max-h-60 overflow-y-auto">
+      <CollapsibleContent className="ml-6 mt-1 mb-1.5 rounded-lg border border-border/70 bg-background-subtle/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap max-h-60 overflow-y-auto">
         {step.content}
         {!step.finished && (
-          <span className="ml-0.5 inline-block h-3.5 w-1.5 align-middle bg-primary/70 animate-pulse rounded-xs" />
+          <span className="ml-0.5 inline-block h-3.5 w-1.5 align-middle bg-[#2f74ff]/70 animate-pulse rounded-xs" />
         )}
       </CollapsibleContent>
     </Collapsible>

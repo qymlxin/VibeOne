@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 500" width="640" height="500" role="img" aria-labelledby="title desc">
+  <title id="title">Pelican on a bicycle</title>
+  <desc id="desc">A white pelican with a long golden bill pedals a coral bicycle across a pale teal backdrop.</desc>
+
+  <rect width="640" height="500" rx="32" fill="#f8f3e8"/>
+  <circle cx="323" cy="238" r="193" fill="#dcebe3"/>
+  <circle cx="493" cy="108" r="34" fill="#f5d982"/>
+  <g fill="none" stroke="#94b7aa" stroke-width="3" stroke-linecap="round">
+    <path d="M79 223h61m-75 19h47m-29 19h22"/>
+    <path d="M72 440h488m-408 13h62m259 0h39" opacity=".6"/>
+  </g>
+
+  <defs>
+    <g id="wheel">
+      <circle r="78" fill="#f8f3e8" stroke="#203b3b" stroke-width="9"/>
+      <circle r="69" fill="none" stroke="#749a90" stroke-width="2"/>
+      <path d="M0-68V68M-68 0H68m-116-48 96 96m0-96-96 96"
+        fill="none" stroke="#9ab9ad" stroke-width="2"/>
+      <circle r="7" fill="#f5d982" stroke="#203b3b" stroke-width="3"/>
+    </g>
+  </defs>
+  <use href="#wheel" x="157" y="354"/>
+  <use href="#wheel" x="462" y="354"/>
+
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Far leg and the bicycle frame -->
+    <path d="m245 213 44 48-32 61" fill="none" stroke="#203b3b" stroke-width="12"/>
+    <path d="m245 213 44 48-32 61" fill="none" stroke="#d89943" stroke-width="7"/>
+    <path d="M256 315q11 0 23 10 5 5-2 8l-29-1q-6-1-2-7z"
+      fill="#d89943" stroke="#203b3b" stroke-width="3"/>
+    <path d="M157 354h141l104-104H242l-85 104m141 0-65-124m164 9 65 115"
+      fill="none" stroke="#203b3b" stroke-width="15"/>
+    <path d="M157 354h141l104-104H242l-85 104m141 0-65-124m164 9 65 115"
+      fill="none" stroke="#e37762" stroke-width="9"/>
+    <path d="m398 241-13-23q-6-11 6-16l22-6q13-4 12-12-1-7-11-7h-24"
+      fill="none" stroke="#203b3b" stroke-width="8"/>
+    <path d="M389 177h20" stroke="#e37762" stroke-width="10"/>
+    <path d="M213 231q-8-5-2-10 4-3 14 0 18 4 36 0 7-1 7 5 0 5-8 7l-35 2q-8 0-12-4z"
+      fill="#203b3b"/>
+    <circle cx="298" cy="354" r="19" fill="#f8f3e8" stroke="#203b3b" stroke-width="4"/>
+    <circle cx="298" cy="354" r="5" fill="#203b3b"/>
+    <path d="m298 354 20 21m-11 0h29" fill="none" stroke="#203b3b" stroke-width="5"/>
+
+    <!-- Near leg and webbed foot -->
+    <path d="m258 215 66 55-9 90" fill="none" stroke="#203b3b" stroke-width="14"/>
+    <path d="m258 215 66 55-9 90" fill="none" stroke="#f0b85b" stroke-width="8"/>
+    <path d="M315 354q9 1 15 7l17 7q5 3 0 6h-35q-7 0-5-7z"
+      fill="#f0b85b" stroke="#203b3b" stroke-width="3"/>
+    <path d="m329 365 8 5" fill="none" stroke="#b6773b" stroke-width="2"/>
+
+    <!-- Body, neck, and head -->
+    <path d="M182 177q-21-1-43-13 5 21 27 32-12 1-25-3 22 28 65 22
+      31 25 82 8 45-14 56-50 6-18 3-42-2-14 5-20 8-8 23-2
+      21 8 31-8 12-19-8-32-13-9-32-5-11-7-25-5l10 9
+      q-21 6-29 23-9 17-6 44 2 25-14 37-13 10-33 5
+      -42-15-87 0z"
+      fill="#fffaf0" stroke="#203b3b" stroke-width="4"/>
+    <path d="M174 199q17 7 32 7 42 27 94 6-21 17-54 18-26 1-44-14-18 3-28-4z"
+      fill="#dfebdf"/>
+
+    <!-- Bill and throat pouch -->
+    <path d="M385 96q38 6 137 0-22 18-60 27-34 8-54 19-24 11-31-8-5-15 8-38z"
+      fill="#f2b65c" stroke="#203b3b" stroke-width="4"/>
+    <path d="M387 90q48 11 135 6-43 16-134 17-13-1-13-9 1-9 12-14z"
+      fill="#f7d786" stroke="#203b3b" stroke-width="4"/>
+    <path d="M393 122q2 10 12 10 15-3 29-9" fill="none" stroke="#d28b48" stroke-width="2.5"/>
+    <circle cx="372" cy="87" r="5.5" fill="#203b3b"/>
+    <circle cx="373.5" cy="85.5" r="1.5" fill="#fffaf0"/>
+    <path d="M358 77q6-5 13-4" fill="none" stroke="#203b3b" stroke-width="2.5"/>
+
+    <!-- Wing reaching the handlebars -->
+    <path d="M218 177q20-17 58-7 45 11 112 1 9-1 13 6 3 7-5 10
+      -53 23-115 27-42 2-64-20-7-8 1-17z"
+      fill="#f3f4e7" stroke="#203b3b" stroke-width="4"/>
+    <path d="M233 183q34 18 80 9m-73 0q25 15 59 10"
+      fill="none" stroke="#8aaca0" stroke-width="2.5"/>
+    <path d="M390 176q8 3 7 9" fill="none" stroke="#203b3b" stroke-width="2"/>
+  </g>
+</svg>
