@@ -1,6 +1,6 @@
 //! ACP v2 Coding Agent 插件 (`builtin.loop.acp`)。
 //! 封装 `vibeone-agent-client`，内置按会话复用的长驻进程池，
-//! 完整支持流式思考、流式正文、工具调用实时输出、计划更新、权限审批与补充输入表单。
+//! 完整支持工具增量状态合并、真实耗时统计、多段思考/消息换行、流式工具输出与可靠完成检测。
 
 use crate::{BoxFuture, BuiltinPlugin, LoopRunResult, PluginContext};
 use serde_json::{Value, json};
@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, OnceLock,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::Instant,
 };
@@ -22,15 +22,28 @@ use vibeone_protocol::{
 
 pub struct AcpLoopPlugin;
 
+/// 单个 ACP 工具调用的增量聚合状态，防止 `tool_call_update` 覆盖已有标题、参数与开始时间。
+#[derive(Clone)]
+struct AcpToolState {
+    title: String,
+    tool_name: String,
+    category: ToolCategory,
+    input: Value,
+    output: String,
+    started_at: Instant,
+    duration_ms: u64,
+    status: StepStatus,
+}
+
 /// 正在运行的单轮 ACP 回调上下文（挂载在长驻会话槽上，支持多轮无缝切换）。
 struct ActiveTurnRouter {
     ctx: Arc<PluginContext>,
-    started: Instant,
     reply_buf: Mutex<String>,
+    last_message_id: Mutex<Option<String>>,
     thought_buf: Mutex<String>,
-    tool_outputs: Mutex<HashMap<String, String>>,
-    tool_titles: Mutex<HashMap<String, (String, ToolCategory)>>,
-    tool_count: Mutex<u32>,
+    thought_seq: AtomicU32,
+    thought_started: Mutex<Instant>,
+    tools: Mutex<HashMap<String, AcpToolState>>,
     observed_active: AtomicBool,
     done_notify: Arc<Notify>,
     error_slot: Mutex<Option<String>>,
@@ -42,7 +55,6 @@ struct PooledAcpSession {
     interactions: Arc<AgentInteractions>,
     active_turn: Arc<Mutex<Option<Arc<ActiveTurnRouter>>>>,
     connected: Arc<AtomicBool>,
-    /// 保证同一会话内的多轮请求串行发送到同一个长驻 ACP 进程
     turn_lock: Arc<AsyncMutex<()>>,
 }
 
@@ -130,7 +142,7 @@ impl BuiltinPlugin for AcpLoopPlugin {
     }
 }
 
-/// 兼容 ACP v2 所有文本载荷结构：字符串、`{"text":"..."}` 或内容块数组 `[{"type":"text","text":"..."}]`
+/// 兼容 ACP v2 所有文本/diff/嵌套内容载荷结构
 fn extract_acp_text(value: &Value) -> String {
     if let Some(s) = value.as_str() {
         return s.to_string();
@@ -141,15 +153,67 @@ fn extract_acp_text(value: &Value) -> String {
     if let Some(s) = value["content"]["text"].as_str() {
         return s.to_string();
     }
+    if value["type"].as_str() == Some("diff") {
+        let p = value["path"].as_str().unwrap_or("");
+        let new_text = value["newText"].as_str().unwrap_or("");
+        if !new_text.is_empty() {
+            return format!("[编辑 {p}]\n{new_text}");
+        }
+    }
+    if let Some(inner) = value.get("content")
+        && !inner.is_null()
+    {
+        let nested = extract_acp_text(inner);
+        if !nested.is_empty() {
+            return nested;
+        }
+    }
     if let Some(arr) = value.as_array() {
         return arr
             .iter()
             .map(extract_acp_text)
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
-            .join("");
+            .join("\n");
     }
     String::new()
+}
+
+fn extract_first_location(update: &Value) -> Option<String> {
+    update["locations"]
+        .as_array()
+        .and_then(|arr| arr.first())
+        .and_then(|item| item["path"].as_str().or_else(|| item["uri"].as_str()))
+        .map(str::to_owned)
+}
+
+fn infer_tool_summary(kind_str: &str, raw_title: Option<&str>, input: &Value, location: Option<&str>) -> String {
+    if let Some(t) = raw_title.map(str::trim).filter(|s| !s.is_empty()) {
+        return t.to_string();
+    }
+    if let Some(cmd) = input["command"].as_str().or_else(|| input["cmd"].as_str()) {
+        return cmd.to_string();
+    }
+    if let Some(path) = input["path"]
+        .as_str()
+        .or_else(|| input["file_path"].as_str())
+        .or(location)
+    {
+        return match kind_str {
+            "read" => format!("读取 {path}"),
+            "edit" | "delete" | "move" => format!("编辑 {path}"),
+            _ => path.to_string(),
+        };
+    }
+    match kind_str {
+        "read" => "读取文件".into(),
+        "search" => "搜索代码".into(),
+        "execute" => "执行命令".into(),
+        "edit" => "编辑文件".into(),
+        "fetch" => "网络请求".into(),
+        "think" => "深度推理".into(),
+        _ => "执行工具".into(),
+    }
 }
 
 fn classify_acp_tool(kind_str: &str, title: &str) -> ToolCategory {
@@ -160,20 +224,39 @@ fn classify_acp_tool(kind_str: &str, title: &str) -> ToolCategory {
         "edit" | "delete" | "move" => ToolCategory::Edit,
         _ => {
             let lower = title.to_lowercase();
-            if lower.contains("read") || lower.contains("查看") {
+            if lower.contains("read") || lower.contains("查看") || lower.starts_with("读取") {
                 ToolCategory::Read
             } else if lower.contains("bash")
                 || lower.contains("shell")
                 || lower.contains("command")
                 || lower.contains("exec")
+                || lower.starts_with("run ")
+                || lower.starts_with("执行")
             {
                 ToolCategory::Command
-            } else if lower.contains("edit") || lower.contains("write") {
+            } else if lower.contains("edit") || lower.contains("write") || lower.starts_with("编辑") {
                 ToolCategory::Edit
-            } else if lower.contains("search") || lower.contains("grep") {
+            } else if lower.contains("search") || lower.contains("grep") || lower.contains("find") {
                 ToolCategory::Search
             } else {
                 ToolCategory::Generic
+            }
+        }
+    }
+}
+
+fn friendly_tool_label(category: ToolCategory, kind_str: &str) -> String {
+    match category {
+        ToolCategory::Read => "read".into(),
+        ToolCategory::Search => "search".into(),
+        ToolCategory::Command => "shell".into(),
+        ToolCategory::Edit => "edit".into(),
+        ToolCategory::Mcp => "mcp".into(),
+        ToolCategory::Generic => {
+            if !kind_str.is_empty() {
+                kind_str.to_string()
+            } else {
+                "tool".into()
             }
         }
     }
@@ -222,6 +305,34 @@ fn schema_to_fields(raw_schema: &Value) -> Vec<InputFieldSpec> {
     fields
 }
 
+/// 结束当前正在进行的思考段并开启下一次独立思考段（保证思考与工具穿插时时间线顺序完全正确）
+async fn finish_active_thought_segment(router: &ActiveTurnRouter) {
+    let content = {
+        let mut guard = router.thought_buf.lock().expect("thought poisoned");
+        if guard.is_empty() {
+            return;
+        }
+        std::mem::take(&mut *guard)
+    };
+    let seq = router.thought_seq.fetch_add(1, Ordering::SeqCst);
+    let dur = {
+        let mut ts = router.thought_started.lock().expect("ts poisoned");
+        let elapsed = ts.elapsed().as_millis() as u64;
+        *ts = Instant::now();
+        elapsed
+    };
+    router
+        .ctx
+        .emit_step(TrajectoryStep::Reasoning {
+            id: format!("acp-thought-{seq}"),
+            title: "思考过程".into(),
+            content,
+            duration_ms: dur,
+            finished: true,
+        })
+        .await;
+}
+
 async fn get_or_connect_session(
     session_id: &str,
     command: &str,
@@ -247,11 +358,10 @@ async fn get_or_connect_session(
         }
     }
 
-    // 首次连接提示，让用户立刻看到正在启动外部 ACP 进程
     ctx.emit_step(TrajectoryStep::Notice {
         id: "acp-connect".into(),
         level: "info".into(),
-        message: format!("正在建立 {command} 长驻会话连接（后续对话将直接复用，无需等待）…"),
+        message: format!("正在建立 {command} 长驻会话连接…"),
     })
     .await;
 
@@ -281,23 +391,38 @@ async fn get_or_connect_session(
                             let text = extract_acp_text(&update["content"]);
                             if !text.is_empty() {
                                 router.observed_active.store(true, Ordering::SeqCst);
-                                let accumulated = {
+                                let (accumulated, seq, dur) = {
                                     let mut guard =
                                         router.thought_buf.lock().expect("thought poisoned");
+                                    if guard.is_empty() {
+                                        *router.thought_started.lock().expect("ts poisoned") =
+                                            Instant::now();
+                                    }
                                     if update["sessionUpdate"] == "agent_thought_chunk" {
                                         guard.push_str(&text);
                                     } else {
                                         *guard = text;
                                     }
-                                    guard.clone()
+                                    let dur = router
+                                        .thought_started
+                                        .lock()
+                                        .expect("ts poisoned")
+                                        .elapsed()
+                                        .as_millis()
+                                        as u64;
+                                    (
+                                        guard.clone(),
+                                        router.thought_seq.load(Ordering::SeqCst),
+                                        dur,
+                                    )
                                 };
                                 router
                                     .ctx
                                     .emit_step(TrajectoryStep::Reasoning {
-                                        id: "acp-thought".into(),
+                                        id: format!("acp-thought-{seq}"),
                                         title: "思考过程".into(),
                                         content: accumulated,
-                                        duration_ms: router.started.elapsed().as_millis() as u64,
+                                        duration_ms: dur,
                                         finished: false,
                                     })
                                     .await;
@@ -306,31 +431,68 @@ async fn get_or_connect_session(
                         Some("agent_message_chunk") => {
                             let text = extract_acp_text(&update["content"]);
                             if !text.is_empty() {
+                                finish_active_thought_segment(&router).await;
                                 router.observed_active.store(true, Ordering::SeqCst);
-                                router
-                                    .reply_buf
-                                    .lock()
-                                    .expect("reply poisoned")
-                                    .push_str(&text);
-                                router.ctx.emit_assistant_delta(text).await;
+                                let msg_id = update["messageId"].as_str().map(str::to_owned);
+                                let emit_chunk = {
+                                    let mut last_id =
+                                        router.last_message_id.lock().expect("msg_id poisoned");
+                                    let mut reply =
+                                        router.reply_buf.lock().expect("reply poisoned");
+                                    let need_break = msg_id.is_some()
+                                        && last_id.is_some()
+                                        && *last_id != msg_id
+                                        && !reply.is_empty()
+                                        && !reply.ends_with('\n');
+                                    if msg_id.is_some() {
+                                        *last_id = msg_id;
+                                    }
+                                    let mut chunk = String::new();
+                                    if need_break {
+                                        chunk.push_str("\n\n");
+                                    }
+                                    chunk.push_str(&text);
+                                    reply.push_str(&chunk);
+                                    chunk
+                                };
+                                router.ctx.emit_assistant_delta(emit_chunk).await;
                             }
                         }
                         Some("agent_message") => {
                             let full_text = extract_acp_text(&update["content"]);
                             if !full_text.is_empty() {
+                                finish_active_thought_segment(&router).await;
                                 router.observed_active.store(true, Ordering::SeqCst);
+                                let msg_id = update["messageId"].as_str().map(str::to_owned);
                                 let delta_to_emit = {
+                                    let mut last_id =
+                                        router.last_message_id.lock().expect("msg_id poisoned");
                                     let mut guard =
                                         router.reply_buf.lock().expect("reply poisoned");
-                                    if let Some(rest) = full_text.strip_prefix(guard.as_str()) {
-                                        let rest_owned = rest.to_string();
-                                        guard.push_str(&rest_owned);
-                                        rest_owned
-                                    } else if guard.is_empty() {
-                                        *guard = full_text.clone();
-                                        full_text
-                                    } else {
+                                    let same_msg = msg_id.is_some() && *last_id == msg_id;
+                                    if msg_id.is_some() {
+                                        *last_id = msg_id;
+                                    }
+                                    if same_msg {
+                                        if let Some(rest) = full_text.strip_prefix(guard.as_str()) {
+                                            let r = rest.to_string();
+                                            guard.push_str(&r);
+                                            r
+                                        } else {
+                                            String::new()
+                                        }
+                                    } else if guard.ends_with(&full_text) {
                                         String::new()
+                                    } else {
+                                        let prefix =
+                                            if !guard.is_empty() && !guard.ends_with('\n') {
+                                                "\n\n"
+                                            } else {
+                                                ""
+                                            };
+                                        let out = format!("{prefix}{full_text}");
+                                        guard.push_str(&out);
+                                        out
                                     }
                                 };
                                 if !delta_to_emit.is_empty() {
@@ -339,67 +501,111 @@ async fn get_or_connect_session(
                             }
                         }
                         Some("tool_call" | "tool_call_update") => {
+                            finish_active_thought_segment(&router).await;
                             router.observed_active.store(true, Ordering::SeqCst);
+
                             let call_id = update["toolCallId"]
                                 .as_str()
                                 .unwrap_or("acp-tool")
                                 .to_string();
-                            let title = update["title"]
-                                .as_str()
-                                .unwrap_or("工具调用")
-                                .to_string();
+                            let raw_title = update["title"].as_str();
                             let kind_str = update["kind"].as_str().unwrap_or("");
-                            let category = classify_acp_tool(kind_str, &title);
-                            router
-                                .tool_titles
-                                .lock()
-                                .expect("tool_titles poisoned")
-                                .insert(call_id.clone(), (title.clone(), category));
+                            let location = extract_first_location(update);
+                            let raw_input = update.get("rawInput").cloned().unwrap_or(Value::Null);
 
-                            let status = match update["status"].as_str() {
-                                Some("completed") => StepStatus::Completed,
-                                Some("failed") => StepStatus::Failed,
-                                _ => StepStatus::Running,
-                            };
-                            if update["sessionUpdate"] == "tool_call" {
-                                *router.tool_count.lock().expect("tools poisoned") += 1;
-                            }
-
-                            let extracted = update["rawOutput"]
-                                .as_str()
-                                .map(str::to_owned)
-                                .or_else(|| {
-                                    (!update["rawOutput"].is_null())
-                                        .then(|| update["rawOutput"].to_string())
+                            let extracted_output = update
+                                .get("rawOutput")
+                                .and_then(|v| {
+                                    if v.is_null() {
+                                        None
+                                    } else if let Some(s) = v.as_str() {
+                                        (!s.is_empty()).then(|| s.to_string())
+                                    } else {
+                                        serde_json::to_string_pretty(v).ok()
+                                    }
                                 })
                                 .or_else(|| {
                                     let t = extract_acp_text(&update["content"]);
                                     (!t.is_empty()).then_some(t)
                                 });
 
-                            let merged_output = {
-                                let mut out_map =
-                                    router.tool_outputs.lock().expect("tool_outputs poisoned");
-                                if let Some(out) = extracted {
-                                    out_map.insert(call_id.clone(), out.clone());
-                                    Some(out)
-                                } else {
-                                    out_map.get(&call_id).cloned()
+                            let next_status = match update["status"].as_str() {
+                                Some("completed") => Some(StepStatus::Completed),
+                                Some("failed") => Some(StepStatus::Failed),
+                                Some("pending" | "in_progress") => Some(StepStatus::Running),
+                                _ => None,
+                            };
+
+                            // 增量合并工具状态：绝不用空的 tool_call_update 字段覆盖已有标题和输入！
+                            let snapshot = {
+                                let mut map = router.tools.lock().expect("tools poisoned");
+                                let entry = map.entry(call_id.clone()).or_insert_with(|| {
+                                    let init_input = if !raw_input.is_null() {
+                                        raw_input.clone()
+                                    } else if let Some(loc) = &location {
+                                        json!({ "path": loc })
+                                    } else {
+                                        Value::Null
+                                    };
+                                    let title = infer_tool_summary(
+                                        kind_str,
+                                        raw_title,
+                                        &init_input,
+                                        location.as_deref(),
+                                    );
+                                    let cat = classify_acp_tool(kind_str, &title);
+                                    AcpToolState {
+                                        tool_name: friendly_tool_label(cat, kind_str),
+                                        title,
+                                        category: cat,
+                                        input: init_input,
+                                        output: String::new(),
+                                        started_at: Instant::now(),
+                                        duration_ms: 0,
+                                        status: StepStatus::Running,
+                                    }
+                                });
+
+                                if !raw_input.is_null() {
+                                    entry.input = raw_input;
+                                } else if entry.input.is_null()
+                                    && let Some(loc) = &location
+                                {
+                                    entry.input = json!({ "path": loc });
                                 }
+                                if let Some(t) = raw_title.map(str::trim).filter(|s| !s.is_empty())
+                                {
+                                    entry.title = t.to_string();
+                                }
+                                if !kind_str.is_empty() {
+                                    entry.category = classify_acp_tool(kind_str, &entry.title);
+                                    entry.tool_name =
+                                        friendly_tool_label(entry.category, kind_str);
+                                }
+                                if let Some(out) = extracted_output {
+                                    entry.output = out;
+                                }
+                                if let Some(st) = next_status {
+                                    entry.status = st;
+                                }
+                                entry.duration_ms =
+                                    entry.started_at.elapsed().as_millis() as u64;
+                                entry.clone()
                             };
 
                             router
                                 .ctx
                                 .emit_step(TrajectoryStep::ToolCall {
                                     id: call_id,
-                                    tool_name: title.clone(),
-                                    category,
-                                    summary: title,
-                                    input: update["rawInput"].clone(),
-                                    output: merged_output,
+                                    tool_name: snapshot.tool_name,
+                                    category: snapshot.category,
+                                    summary: snapshot.title,
+                                    input: snapshot.input,
+                                    output: (!snapshot.output.is_empty())
+                                        .then_some(snapshot.output),
                                     exit_code: None,
-                                    duration_ms: 0,
-                                    status,
+                                    duration_ms: snapshot.duration_ms,
+                                    status: snapshot.status,
                                 })
                                 .await;
                         }
@@ -411,32 +617,37 @@ async fn get_or_connect_session(
                                 .to_string();
                             let chunk_text = extract_acp_text(&update["content"]);
                             if !chunk_text.is_empty() {
-                                let merged = {
-                                    let mut out_map =
-                                        router.tool_outputs.lock().expect("tool_outputs poisoned");
-                                    let entry = out_map.entry(call_id.clone()).or_default();
-                                    entry.push_str(&chunk_text);
+                                let snapshot = {
+                                    let mut map = router.tools.lock().expect("tools poisoned");
+                                    let entry = map.entry(call_id.clone()).or_insert_with(|| {
+                                        AcpToolState {
+                                            title: "执行工具".into(),
+                                            tool_name: "tool".into(),
+                                            category: ToolCategory::Generic,
+                                            input: Value::Null,
+                                            output: String::new(),
+                                            started_at: Instant::now(),
+                                            duration_ms: 0,
+                                            status: StepStatus::Running,
+                                        }
+                                    });
+                                    entry.output.push_str(&chunk_text);
+                                    entry.duration_ms =
+                                        entry.started_at.elapsed().as_millis() as u64;
                                     entry.clone()
                                 };
-                                let (title, category) = router
-                                    .tool_titles
-                                    .lock()
-                                    .expect("tool_titles poisoned")
-                                    .get(&call_id)
-                                    .cloned()
-                                    .unwrap_or_else(|| ("工具调用".into(), ToolCategory::Generic));
                                 router
                                     .ctx
                                     .emit_step(TrajectoryStep::ToolCall {
                                         id: call_id,
-                                        tool_name: title.clone(),
-                                        category,
-                                        summary: title,
-                                        input: Value::Null,
-                                        output: Some(merged),
+                                        tool_name: snapshot.tool_name,
+                                        category: snapshot.category,
+                                        summary: snapshot.title,
+                                        input: snapshot.input,
+                                        output: Some(snapshot.output),
                                         exit_code: None,
-                                        duration_ms: 0,
-                                        status: StepStatus::Running,
+                                        duration_ms: snapshot.duration_ms,
+                                        status: snapshot.status,
                                     })
                                     .await;
                             }
@@ -472,7 +683,6 @@ async fn get_or_connect_session(
                         }
                         Some("state_update") => match update["state"].as_str() {
                             Some("idle") => {
-                                // 仅在观察到本次 prompt 已进入执行状态（或明确携带 stopReason）后才结束
                                 let has_stop = update["stopReason"].is_string();
                                 if router.observed_active.load(Ordering::SeqCst) || has_stop {
                                     if update["stopReason"] == "error" {
@@ -607,7 +817,7 @@ async fn get_or_connect_session(
     ctx.emit_step(TrajectoryStep::Notice {
         id: "acp-connect".into(),
         level: "info".into(),
-        message: format!("已连接 {command} 长驻会话，开始实时流式响应"),
+        message: format!("已连接 {command} 长驻会话"),
     })
     .await;
 
@@ -666,12 +876,12 @@ async fn run_acp_turn(
 
     let router = Arc::new(ActiveTurnRouter {
         ctx: Arc::clone(&ctx),
-        started,
         reply_buf: Mutex::new(String::new()),
+        last_message_id: Mutex::new(None),
         thought_buf: Mutex::new(String::new()),
-        tool_outputs: Mutex::new(HashMap::new()),
-        tool_titles: Mutex::new(HashMap::new()),
-        tool_count: Mutex::new(0),
+        thought_seq: AtomicU32::new(0),
+        thought_started: Mutex::new(Instant::now()),
+        tools: Mutex::new(HashMap::new()),
         observed_active: AtomicBool::new(false),
         done_notify: Arc::new(Notify::new()),
         error_slot: Mutex::new(None),
@@ -680,29 +890,39 @@ async fn run_acp_turn(
     *pooled.active_turn.lock().expect("active_turn poisoned") = Some(Arc::clone(&router));
 
     let prompt_result = pooled.session.prompt(&prompt).await;
-    if let Err(err) = prompt_result {
-        *pooled.active_turn.lock().expect("active_turn poisoned") = None;
-        pooled.connected.store(false, Ordering::SeqCst);
-        let mut pool = session_pool().lock().await;
-        pool.remove(&ctx.session_id);
-        return Err(err);
-    }
-
-    loop {
-        if ctx.is_cancelled() {
-            let _ = pooled.session.cancel();
+    let prompt_stop_reason = match prompt_result {
+        Ok(val) => val["stopReason"].as_str().map(str::to_owned),
+        Err(err) => {
             *pooled.active_turn.lock().expect("active_turn poisoned") = None;
-            return Err("任务已取消".into());
+            pooled.connected.store(false, Ordering::SeqCst);
+            let mut pool = session_pool().lock().await;
+            pool.remove(&ctx.session_id);
+            return Err(err);
         }
-        if !pooled.connected.load(Ordering::SeqCst) {
-            break;
+    };
+
+    // 若 ACP Agent 在 prompt RPC 响应里直接返回了 stopReason，则无需死等 state_update: idle
+    if prompt_stop_reason.is_none() {
+        loop {
+            if ctx.is_cancelled() {
+                let _ = pooled.session.cancel();
+                *pooled.active_turn.lock().expect("active_turn poisoned") = None;
+                return Err("任务已取消".into());
+            }
+            if !pooled.connected.load(Ordering::SeqCst) {
+                break;
+            }
+            tokio::select! {
+                _ = router.done_notify.notified() => break,
+                _ = tokio::time::sleep(std::time::Duration::from_millis(80)) => {}
+            }
         }
-        tokio::select! {
-            _ = router.done_notify.notified() => break,
-            _ = tokio::time::sleep(std::time::Duration::from_millis(80)) => {}
-        }
+    } else {
+        // 给尾帧 notification 留 60ms 刷新窗口
+        tokio::time::sleep(std::time::Duration::from_millis(60)).await;
     }
 
+    finish_active_thought_segment(&router).await;
     *pooled.active_turn.lock().expect("active_turn poisoned") = None;
     let _ = &pooled.interactions;
 
@@ -715,24 +935,13 @@ async fn run_acp_turn(
         return Err(err);
     }
 
-    let final_thought = router.thought_buf.lock().expect("thought poisoned").clone();
-    if !final_thought.is_empty() {
-        ctx.emit_step(TrajectoryStep::Reasoning {
-            id: "acp-thought".into(),
-            title: "思考过程".into(),
-            content: final_thought,
-            duration_ms: started.elapsed().as_millis() as u64,
-            finished: true,
-        })
-        .await;
-    }
-
     let assistant_message = router.reply_buf.lock().expect("reply poisoned").clone();
+    let tool_calls = router.tools.lock().expect("tools poisoned").len() as u32;
     let usage = UsageStats {
         duration_ms: started.elapsed().as_millis() as u64,
         input_tokens: 0,
         output_tokens: 0,
-        tool_calls: *router.tool_count.lock().expect("tools poisoned"),
+        tool_calls,
     };
 
     serde_json::to_value(LoopRunResult {
@@ -742,11 +951,7 @@ async fn run_acp_turn(
     .map_err(|e| e.to_string())
 }
 
-/// 解析外部 ACP 可执行命令路径，兼容以下来源：
-/// 1. 绝对路径或带路径分隔符的相对路径；
-/// 2. 工作区 / 当前目录 / 可执行文件祖先目录中的 `node_modules/.bin/<cmd>`；
-/// 3. `~/.vibeone/node_modules/.bin/<cmd>`；
-/// 4. 系统 `PATH`、NVM (`~/.nvm/versions/node/*/bin`)、`~/.node/node_global/bin`、Homebrew (`/opt/homebrew/bin`)。
+/// 解析外部 ACP 可执行命令路径
 pub fn resolve_acp_command(
     command: &str,
     args: &[String],
@@ -956,7 +1161,7 @@ mod tests {
                 {"type": "text", "text": "你好"},
                 {"type": "text", "text": "世界"}
             ])),
-            "你好世界"
+            "你好\n世界"
         );
     }
 }
