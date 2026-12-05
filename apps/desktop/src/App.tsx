@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -787,7 +788,12 @@ export function App() {
                 }}
               />
             ) : activeView.kind === "group" && activeGroup ? (
+              <ErrorBoundary
+                resetKey={`group:${activeGroup.id}`}
+                onReset={() => openProjectOverview(activeGroup.projectId)}
+              >
               <GroupChatView
+                key={activeGroup.id}
                 client={client}
                 group={activeGroup}
                 workspacePath={
@@ -846,6 +852,7 @@ export function App() {
                   });
                 }}
               />
+              </ErrorBoundary>
             ) : activeSession ? (
               (() => {
                 const boundAgent =

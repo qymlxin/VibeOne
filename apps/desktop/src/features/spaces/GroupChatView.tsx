@@ -176,10 +176,15 @@ export function GroupChatView({
     [agents, group.projectId, group.masterAgentId]
   );
 
+  const safeMessages = Array.isArray(group.messages) ? group.messages : [];
+  const safeMemberIds = Array.isArray(group.memberAgentIds)
+    ? group.memberAgentIds
+    : [];
+
   // 群成员由单 Agent 组成（不含项目唯一 Leader）
   const normalMembers = useMemo(
-    () => agents.filter((a) => !a.isMaster && group.memberAgentIds.includes(a.id)),
-    [agents, group.memberAgentIds]
+    () => agents.filter((a) => !a.isMaster && safeMemberIds.includes(a.id)),
+    [agents, safeMemberIds]
   );
 
   const ownerAgent = useMemo(
@@ -212,13 +217,13 @@ export function GroupChatView({
         set.add(a.sessionId);
       }
     }
-    for (const msg of group.messages) {
+    for (const msg of safeMessages) {
       if (msg.sessionId && validSessionIdSet.has(msg.sessionId)) {
         set.add(msg.sessionId);
       }
     }
     return Array.from(set);
-  }, [allRelevantAgents, group.messages, validSessionIdSet]);
+  }, [allRelevantAgents, safeMessages, validSessionIdSet]);
 
   const memberSessionKey = memberSessionIds.slice().sort().join(",");
 
@@ -359,7 +364,7 @@ export function GroupChatView({
       return best;
     };
 
-    for (const msg of group.messages) {
+    for (const msg of safeMessages) {
       if (msg.senderKind === "user") {
         current = {
           id: msg.id,
@@ -429,10 +434,10 @@ export function GroupChatView({
     }
 
     return list;
-  }, [group.messages, allRelevantAgents, memberDetailsById, liveRunningAgents]);
+  }, [safeMessages, allRelevantAgents, memberDetailsById, liveRunningAgents]);
 
   // 新消息或流式步骤到来时温和滚到底部
-  const latestSignal = `${group.messages.length}:${liveRunningAgents
+  const latestSignal = `${safeMessages.length}:${liveRunningAgents
     .map((a) => {
       const d = a.sessionId ? memberDetailsById[a.sessionId] : undefined;
       const t = d?.turns[d.turns.length - 1];

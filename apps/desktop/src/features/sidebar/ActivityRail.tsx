@@ -81,21 +81,21 @@ export function ActivityRail({
           aria-label="首页"
           aria-current={section === "global_home" ? "page" : undefined}
           className={cn(
-            "relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] transition-all cursor-pointer",
+            "relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--rail-bg)]",
             section === "global_home"
-              ? "border border-border bg-surface text-foreground shadow-2xs"
-              : "text-muted-foreground hover:bg-accent hover:text-foreground"
+              ? "border-primary/45 bg-primary/[0.11] text-primary ring-2 ring-primary/20 dark:border-primary/55 dark:bg-primary/[0.18] dark:text-blue-300 dark:ring-primary/25 shadow-2xs"
+              : "border-border/75 bg-foreground/[0.035] text-muted-foreground hover:border-border-strong hover:bg-foreground/[0.075] hover:text-foreground dark:bg-foreground/[0.055] dark:hover:bg-foreground/[0.1]"
           )}
         >
           {section === "global_home" && (
             <span
-              className="absolute -left-[7px] top-2 bottom-2 w-[2.5px] rounded-r-full bg-foreground"
+              className="absolute -left-[7px] top-2 bottom-2 w-[2.5px] rounded-r-full bg-primary"
               aria-hidden="true"
             />
           )}
-          <Home className="h-[16px] w-[16px]" strokeWidth={1.8} />
+          <Home className="h-[16px] w-[16px]" strokeWidth={1.85} />
           {pendingCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-foreground px-1 text-[9.5px] font-semibold text-background ring-2 ring-[var(--rail-bg)]">
+            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground ring-2 ring-[var(--rail-bg)]">
               {pendingCount > 9 ? "9+" : pendingCount}
             </span>
           )}
@@ -117,15 +117,15 @@ export function ActivityRail({
               aria-label={`项目空间 ${proj.name}`}
               aria-current={isCurrent ? "page" : undefined}
               className={cn(
-                "relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] text-[11px] font-bold tracking-wide transition-all cursor-pointer",
+                "relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border text-[11px] font-bold tracking-wide transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--rail-bg)]",
                 isCurrent
-                  ? "border border-border bg-surface text-foreground shadow-2xs"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  ? "border-primary/45 bg-primary/[0.11] text-primary ring-2 ring-primary/20 dark:border-primary/55 dark:bg-primary/[0.18] dark:text-blue-300 dark:ring-primary/25 shadow-2xs"
+                  : "border-border/80 bg-foreground/[0.04] text-foreground/75 hover:border-border-strong hover:bg-foreground/[0.08] hover:text-foreground dark:bg-foreground/[0.06] dark:hover:bg-foreground/[0.11]"
               )}
             >
               {isCurrent && (
                 <span
-                  className="absolute -left-[7px] top-2 bottom-2 w-[2.5px] rounded-r-full bg-foreground"
+                  className="absolute -left-[7px] top-2 bottom-2 w-[2.5px] rounded-r-full bg-primary"
                   aria-hidden="true"
                 />
               )}
@@ -139,7 +139,7 @@ export function ActivityRail({
           onClick={onOpenNewProject}
           title="新建项目空间"
           aria-label="新建项目空间"
-          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
+          className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-dashed border-border-strong/75 bg-transparent text-muted-foreground transition-colors hover:border-foreground/40 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 cursor-pointer"
         >
           <Plus className="h-4 w-4" strokeWidth={1.85} />
         </button>

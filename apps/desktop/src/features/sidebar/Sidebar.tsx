@@ -565,10 +565,10 @@ export function Sidebar({
                   onClick={() => openItem(item)}
                   onContextMenu={(e) => handleRowContextMenu(e, item)}
                   className={cn(
-                    "group relative flex w-full items-center gap-2.5 rounded-xl border px-2 py-2 text-left transition-all cursor-pointer",
+                    "group relative flex w-full items-center gap-2.5 rounded-xl border px-2 py-2 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                     active
-                      ? "border-border bg-surface shadow-2xs"
-                      : "border-transparent hover:bg-accent",
+                      ? "border-primary/35 bg-surface ring-1 ring-primary/15 shadow-2xs"
+                      : "border-transparent hover:border-border/70 hover:bg-accent/80",
                     isDropIntoGroup &&
                       "!border-primary bg-primary/10 ring-2 ring-primary/20",
                     isReorderTarget && "border-t-2 border-t-primary",
