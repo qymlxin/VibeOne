@@ -142,7 +142,7 @@ export function GroupChatView({
   };
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col bg-background">
+    <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
       <header className="flex h-[46px] shrink-0 items-center justify-between gap-2 border-b border-border px-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <TeamCollageAvatar
@@ -229,8 +229,8 @@ export function GroupChatView({
       </header>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="flex min-w-0 flex-1 flex-col">
-      <ScrollArea className="flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto max-w-[740px] px-4 py-4 space-y-4">
           {group.messages.length === 0 ? (
             <div className="py-10 text-center space-y-3">
@@ -332,7 +332,7 @@ export function GroupChatView({
       </ScrollArea>
 
       {/* 底部紧凑团队指令输入区 */}
-      <div className="px-4 pb-3 pt-1.5 bg-background">
+      <div className="shrink-0 px-4 pb-3 pt-1.5 bg-background">
         <div className="mx-auto max-w-[740px] rounded-xl border border-border bg-surface shadow-[var(--card-shadow)] transition-all focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15">
           <Textarea
             rows={2}

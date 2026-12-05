@@ -232,7 +232,7 @@ export function ChatView({
     session.model?.trim() || activeProfile?.modelName?.trim() || "";
 
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+    <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
       {/* 紧凑会话标题条（42px 高，区分单聊 / 带预设 Agent / Master 指挥官，展示默认模型与所属 Team 返回入口） */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4">
         <div className="flex min-w-0 items-center gap-2">

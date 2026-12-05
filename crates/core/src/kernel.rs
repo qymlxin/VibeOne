@@ -171,7 +171,9 @@ impl VibeOneKernel {
 
     /// 幂等确保：
     /// 1) 每个有关联工作目录的项目都拥有唯一 1 个受保护的项目 Leader Agent（总控指挥官）；
-    /// 2) 每个已存在的 Agent 群组都拥有明确的 `owner_agent_id`（群负责人，未 @ 时默认承接消息），不再为每个群重复生成同名 Leader。
+    /// 2) 迁移并清理历史版本遗留的群级重复 Master（`is_master && team_id.is_some()`）与无对话轮次的重复空 `Leader · ...` 孤儿会话；
+    /// 3) 为所有缺失或悬空 `session_id` 的单 Agent 自动补建并绑定专属持久会话，确保点击任意单 Agent 都能立刻打开；
+    /// 4) 每个 Agent 群组统一关联项目唯一 Leader，并拥有明确指向单 Agent 成员的 `owner_agent_id`（群负责人）。
     async fn ensure_default_masters(&self) {
         let mut changed = false;
         let projects = self.projects.read().expect("projects poisoned").clone();
@@ -181,6 +183,78 @@ impl VibeOneKernel {
             }
         }
 
+        // 1. 收集并移除历史版本遗留的群级 Master（team_id.is_some() && is_master）
+        let mut legacy_team_master_ids: HashSet<String> = HashSet::new();
+        let mut legacy_session_candidates: Vec<String> = Vec::new();
+        {
+            let mut agents = self.space_agents.write().expect("agents poisoned");
+            agents.retain(|a| {
+                if a.is_master && a.team_id.is_some() {
+                    legacy_team_master_ids.insert(a.id.clone());
+                    if let Some(sid) = &a.session_id {
+                        legacy_session_candidates.push(sid.clone());
+                    }
+                    changed = true;
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+
+        // 2. 修复所有悬空或缺失 session_id 的单 Agent（旧数据库迁移自愈）
+        let broken_agents: Vec<SpaceAgent> = {
+            let agents = self.space_agents.read().expect("agents poisoned");
+            agents
+                .iter()
+                .filter(|a| {
+                    !a.is_master
+                        && !a
+                            .session_id
+                            .as_deref()
+                            .map(|sid| self.get_session(sid).is_some())
+                            .unwrap_or(false)
+                })
+                .cloned()
+                .collect()
+        };
+        for agent in broken_agents {
+            let workspace_path = projects
+                .iter()
+                .find(|p| p.id == agent.project_id)
+                .and_then(|p| p.paths.first().cloned())
+                .or_else(|| {
+                    self.workspaces
+                        .read()
+                        .expect("ws poisoned")
+                        .first()
+                        .map(|w| w.path.clone())
+                });
+            let Some(ws) = workspace_path else {
+                continue;
+            };
+            if let Ok(new_session) = self
+                .create_session(CreateSessionRequest {
+                    workspace_path: ws,
+                    project_id: Some(agent.project_id.clone()),
+                    profile_id: Some(agent.profile_id.clone()),
+                    model: agent.model.clone(),
+                    title: Some(agent.name.clone()),
+                    loop_plugin: None,
+                    avatar_color: Some(agent.avatar_color.clone()),
+                    avatar_shape: Some(agent.avatar_shape.clone()),
+                })
+                .await
+            {
+                let mut agents = self.space_agents.write().expect("agents poisoned");
+                if let Some(target) = agents.iter_mut().find(|a| a.id == agent.id) {
+                    target.session_id = Some(new_session.id);
+                    changed = true;
+                }
+            }
+        }
+
+        // 3. 规范所有 Agent 群组：移出旧群级 Master，统一关联项目唯一 Leader，并修正 owner_agent_id
         let agents_snapshot = self.space_agents.read().expect("agents poisoned").clone();
         {
             let mut groups = self.space_groups.write().expect("groups poisoned");
@@ -189,33 +263,66 @@ impl VibeOneKernel {
                     .iter()
                     .find(|a| a.project_id == g.project_id && a.is_master && a.team_id.is_none());
 
+                let before_len = g.member_agent_ids.len();
+                g.member_agent_ids.retain(|mid| {
+                    !legacy_team_master_ids.contains(mid)
+                        && agents_snapshot
+                            .iter()
+                            .any(|a| &a.id == mid && !a.is_master)
+                });
+                if g.member_agent_ids.len() != before_len {
+                    changed = true;
+                }
+
+                if let Some(leader) = project_leader {
+                    if g.master_agent_id.as_deref() != Some(leader.id.as_str()) {
+                        g.master_agent_id = Some(leader.id.clone());
+                        g.master_session_id = leader.session_id.clone();
+                        changed = true;
+                    }
+                }
+
                 let owner_valid = g
                     .owner_agent_id
                     .as_deref()
-                    .map(|oid| agents_snapshot.iter().any(|a| a.id == oid))
+                    .map(|oid| g.member_agent_ids.iter().any(|mid| mid == oid))
                     .unwrap_or(false);
 
                 if !owner_valid {
-                    let fallback_owner = g
-                        .member_agent_ids
-                        .iter()
-                        .find(|mid| {
-                            agents_snapshot
-                                .iter()
-                                .any(|a| &a.id == *mid && !a.is_master)
-                        })
-                        .cloned()
-                        .or_else(|| g.member_agent_ids.first().cloned())
-                        .or_else(|| project_leader.map(|l| l.id.clone()));
-                    if let Some(oid) = fallback_owner {
-                        if !g.member_agent_ids.contains(&oid) {
-                            g.member_agent_ids.insert(0, oid.clone());
-                        }
-                        g.owner_agent_id = Some(oid);
+                    let next_owner = g.member_agent_ids.first().cloned();
+                    if g.owner_agent_id != next_owner {
+                        g.owner_agent_id = next_owner;
                         changed = true;
                     }
                 }
             }
+        }
+
+        // 4. 清理无真实对话轮次（turns 为空）的旧群级 Master 会话与未绑定的重复 `Leader · ...` 孤儿空会话
+        let active_agent_session_ids: HashSet<String> = agents_snapshot
+            .iter()
+            .filter_map(|a| a.session_id.clone())
+            .collect();
+        let orphan_empty_leader_ids: Vec<String> = {
+            let sessions = self.sessions.read().expect("sessions poisoned");
+            sessions
+                .values()
+                .filter(|s| {
+                    s.turns.is_empty()
+                        && !active_agent_session_ids.contains(&s.id)
+                        && (legacy_session_candidates.contains(&s.id)
+                            || s.title.starts_with("Leader · "))
+                })
+                .map(|s| s.id.clone())
+                .collect()
+        };
+        for sid in orphan_empty_leader_ids {
+            {
+                let mut sessions = self.sessions.write().expect("sessions poisoned");
+                sessions.remove(&sid);
+            }
+            let _ = self.store.delete_session(&sid).await;
+            changed = true;
         }
 
         if changed {

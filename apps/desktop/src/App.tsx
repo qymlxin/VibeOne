@@ -303,16 +303,22 @@ export function App() {
   const openSession = useCallback(
     async (id: string) => {
       if (!client) return;
-      const detail = await client.getSession(id);
-      setActiveSession(detail);
-      if (detail.projectId) {
-        setActiveProjectId(detail.projectId);
-        setSidebarSpace({ kind: "project", projectId: detail.projectId });
+      try {
+        const detail = await client.getSession(id);
+        setActiveSession(detail);
+        if (detail.projectId) {
+          setActiveProjectId(detail.projectId);
+          setSidebarSpace({ kind: "project", projectId: detail.projectId });
+        }
+        pushCenterTab({ id: `session:${id}`, kind: "session", targetId: id });
+        setActiveView({ kind: "session", sessionId: id });
+      } catch (err) {
+        showToast(
+          err instanceof Error ? `无法打开会话：${err.message}` : "无法打开会话"
+        );
       }
-      pushCenterTab({ id: `session:${id}`, kind: "session", targetId: id });
-      setActiveView({ kind: "session", sessionId: id });
     },
-    [client, pushCenterTab]
+    [client, pushCenterTab, showToast]
   );
 
   const openGroup = useCallback(
