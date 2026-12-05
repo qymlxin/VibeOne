@@ -48,6 +48,7 @@ jobs:
       - name: 构建并测试 Plugin SDK
         run: |
           npm run build -w @vibeone/plugin-sdk
+          npm run build -w @vibeone/example-workspace-tools
           node --test packages/plugin-sdk/test/*.test.ts
 
   rust-and-tauri:
@@ -78,12 +79,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
             libssl-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
             libxdo-dev \
             build-essential \
             curl \

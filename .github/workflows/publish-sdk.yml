@@ -20,6 +20,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - run: npm ci
       - run: npm run build -w @vibeone/plugin-sdk
+      - run: npm run build -w @vibeone/example-workspace-tools
       - run: node --test packages/plugin-sdk/test/*.test.ts
       - run: npm publish -w @vibeone/plugin-sdk --provenance --access public
         env:
