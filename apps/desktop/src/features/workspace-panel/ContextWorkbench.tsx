@@ -282,20 +282,20 @@ export function ContextWorkbench({
   return (
     <aside
       style={{ width: expanded ? Math.max(width, 640) : width }}
-      className="trae-card flex h-full shrink-0 flex-col overflow-hidden"
+      className="flex h-full shrink-0 flex-col overflow-hidden border-l border-border bg-surface"
     >
-      {/* 顶部轻盈多标签条（对齐 Trae SOLO 右侧白卡顶栏） */}
-      <header className="app-drag-region flex h-11 shrink-0 items-center justify-between gap-1 border-b border-border bg-surface px-2.5">
-        <div className="app-no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      {/* 紧凑 38px 顶部多标签条（Editorial Cobalt 无缝一体化工作区风格） */}
+      <header className="flex h-[38px] shrink-0 items-center justify-between gap-1 border-b border-border bg-[var(--bar)] px-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const active = tab.id === activeTab?.id;
             return (
               <div
                 key={tab.id}
-                className={`group inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors shrink-0 ${
+                className={`group inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition-colors shrink-0 ${
                   active
-                    ? "bg-surface text-foreground shadow-2xs border border-border"
-                    : "text-muted-foreground hover:bg-surface/70 hover:text-foreground"
+                    ? "bg-surface text-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`}
               >
                 <button

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, PanelLeft, RefreshCw } from "lucide-react";
+import { AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -11,6 +11,7 @@ import { CreateProjectDialog } from "@/features/sidebar/CreateProjectDialog";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { GroupChatView } from "@/features/spaces/GroupChatView";
 import { SpaceOverview } from "@/features/spaces/SpaceOverview";
+import { WindowBar } from "@/features/workbench/WindowBar";
 import { ContextWorkbench } from "@/features/workspace-panel/ContextWorkbench";
 import { SplitHandle } from "@/features/workspace-panel/SplitHandle";
 import { useThemeSync } from "@/lib/appearance";
@@ -51,13 +52,13 @@ export function App() {
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "home" });
   const [activeSession, setActiveSession] = useState<SessionDetail | null>(null);
 
-  const [sidebarWidth, setSidebarWidth] = useState(248);
+  const [sidebarWidth, setSidebarWidth] = useState(228);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const hoverCloseTimer = useRef<number | null>(null);
 
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
-  const [panelWidth, setPanelWidth] = useState(490);
+  const [panelWidth, setPanelWidth] = useState(460);
   const [panelExpanded, setPanelExpanded] = useState(false);
   const [requestedTab, setRequestedTab] = useState<{
     kind: string;
@@ -277,25 +278,29 @@ export function App() {
     wsConnected,
     remote: snapshot.remote,
     pluginCount: snapshot.plugins.filter((p) => p.manifest.enabled).length,
+    themeMode: snapshot.config.theme,
     effectiveTheme,
     width: sidebarWidth,
-    collapsed: sidebarCollapsed,
-    onToggleCollapse: () => {
-      setSidebarCollapsed((prev) => !prev);
-      setSidebarHovered(false);
-    },
     onSelectProject: (pid: string) => {
       setActiveProjectId(pid);
       setActiveView({ kind: "home" });
+      if (sidebarCollapsed) setSidebarHovered(false);
     },
     onOpenNewProject: () => setNewProjectOpen(true),
-    onOpenHome: () => setActiveView({ kind: "home" }),
-    onOpenNewSession: async () => {
-      const ws = activeProject?.paths[0] ?? snapshot.workspaces[0]?.path;
+    onOpenHome: () => {
+      setActiveView({ kind: "home" });
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onOpenNewSession: async (targetProjectId?: string) => {
+      const targetProj =
+        (targetProjectId
+          ? snapshot.projects.find((p) => p.id === targetProjectId)
+          : activeProject) ?? activeProject;
+      const ws = targetProj?.paths[0] ?? snapshot.workspaces[0]?.path;
       if (ws) {
         const created = await client.createSession({
           workspacePath: ws,
-          projectId: activeProject?.id,
+          projectId: targetProj?.id,
           profileId: snapshot.config.defaultProfileId ?? undefined,
           loopPlugin: snapshot.config.activeLoopPlugin,
         });
@@ -311,8 +316,6 @@ export function App() {
       setRequestedTab({ kind: "artifacts", key: `artifacts-${Date.now()}` });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
-    onCreateQuickAgent: () => setActiveView({ kind: "home" }),
-    onCreateQuickGroup: () => setActiveView({ kind: "home" }),
     onSelectSession: (id: string) => {
       void openSession(id);
       if (sidebarCollapsed) setSidebarHovered(false);
@@ -344,246 +347,278 @@ export function App() {
       setActiveView({ kind: "settings", page });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
-    onToggleTheme: () =>
-      void client.updateConfig({
-        theme: effectiveTheme === "dark" ? "light" : "dark",
-      }),
+    onChangeTheme: (theme: string) => {
+      void client.updateConfig({ theme });
+    },
   };
+
+  const windowTitle =
+    activeView.kind === "settings"
+      ? "设置"
+      : activeView.kind === "new_session"
+        ? "新建对话"
+        : activeView.kind === "group" && activeGroup
+          ? activeGroup.name
+          : activeView.kind === "session" && activeSession
+            ? activeSession.title
+            : activeProject?.name ?? "所有项目";
 
   return (
     <TooltipProvider>
-      <div className="relative flex h-full w-full overflow-hidden bg-background text-foreground">
-        {/* 常驻左侧边栏 + 零重渲染拖拽分隔条 */}
-        {!sidebarCollapsed && (
-          <>
-            <Sidebar {...sidebarProps} />
-            <SplitHandle
-              side="left"
-              width={sidebarWidth}
-              min={210}
-              max={360}
-              onResize={setSidebarWidth}
-            />
-          </>
-        )}
-
-        {/* 收起态下的左边缘悬浮触发热区与抽屉（对齐 Trae SOLO 交互） */}
-        {sidebarCollapsed && (
-          <>
-            <div
-              onMouseEnter={openHoverDrawer}
-              className="fixed left-0 top-0 bottom-0 z-30 w-3.5 cursor-pointer"
-              aria-label="移至左边缘展开侧边栏"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarCollapsed(false);
-                setSidebarHovered(false);
-              }}
-              onMouseEnter={openHoverDrawer}
-              title="展开并固定左侧边栏 (⌘B)"
-              aria-label="展开左侧边栏"
-              className="app-no-drag fixed left-3 bottom-3.5 z-30 flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface/95 text-muted-foreground shadow-md backdrop-blur hover:text-foreground cursor-pointer transition-colors"
-            >
-              <PanelLeft className="h-4 w-4" />
-            </button>
-            <div
-              onMouseEnter={openHoverDrawer}
-              onMouseLeave={scheduleCloseHoverDrawer}
-              className={`fixed left-0 top-0 bottom-0 z-40 transition-transform duration-200 ease-out ${
-                sidebarHovered
-                  ? "translate-x-0 pointer-events-auto"
-                  : "-translate-x-full pointer-events-none"
-              }`}
-            >
-              <Sidebar {...sidebarProps} floating />
-            </div>
-          </>
-        )}
-
-        {/* Trae SOLO 柔和画布中的悬浮卡片主内容区（中央卡片 + 透明 8px 拖拽缝隙 + 右侧工作区卡片） */}
-        <div
-          className={`flex min-w-0 flex-1 h-full py-2 pr-2 ${
-            sidebarCollapsed ? "pl-2" : "pl-0"
-          }`}
-        >
-        {/* 中央主视图路由 */}
-        {activeView.kind === "settings" ? (
-          <SettingsCenter
-            client={client}
-            snapshot={snapshot}
-            initialPage={activeView.page}
-            onBack={() =>
-              activeSession
-                ? setActiveView({ kind: "session", sessionId: activeSession.id })
-                : setActiveView({ kind: "home" })
-            }
-            onOpenSession={(id) => void openSession(id)}
-            onNewProject={() => setNewProjectOpen(true)}
-          />
-        ) : activeView.kind === "home" ? (
-          <SpaceOverview
-            project={activeProject}
-            agents={snapshot.spaceAgents}
-            groups={snapshot.spaceGroups}
-            profiles={snapshot.profiles}
-            onSaveAgent={async (body) => {
-              await client.saveSpaceAgent(body);
-            }}
-            onDeleteAgent={async (id) => {
-              await client.deleteSpaceAgent(id);
-            }}
-            onCreateGroup={async (body) => {
-              const g = await client.createSpaceGroup(body);
-              setActiveView({ kind: "group", groupId: g.id });
-            }}
-            onApplyPreset={async (pid, presetId) => {
-              const g = await client.applySpacePreset(pid, presetId);
-              setActiveView({ kind: "group", groupId: g.id });
-            }}
-            onOpenSession={(sid) => void openSession(sid)}
-            onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-            onNewSession={() => setActiveView({ kind: "new_session" })}
-            onNewProject={() => setNewProjectOpen(true)}
-          />
-        ) : activeView.kind === "new_session" ? (
-          <NewSessionView
-            projects={snapshot.projects}
-            activeProject={activeProject}
-            profiles={snapshot.profiles}
-            defaultProfileId={snapshot.config.defaultProfileId}
-            onAddWorkspace={async () => {
-              const chosen = await chooseWorkspaceFolder();
-              if (chosen) {
-                await client.addWorkspace(chosen);
-              }
-            }}
-            onCreate={async (opts) => {
-              const detail = await client.createSession({
-                workspacePath: opts.workspacePath,
-                projectId: opts.projectId,
-                profileId: opts.profileId,
-                title: opts.title,
-                avatarColor: opts.avatarColor,
-                avatarShape: opts.avatarShape,
-              });
-              setActiveSession(detail);
-              setActiveView({ kind: "session", sessionId: detail.id });
-              if (opts.initialPrompt) {
-                await client.sendMessage(detail.id, opts.initialPrompt, []);
-              }
-            }}
-          />
-        ) : activeView.kind === "group" && activeGroup ? (
-          <GroupChatView
-            group={activeGroup}
-            agents={snapshot.spaceAgents}
-            onSendMessage={async (gid, content) => {
-              await client.sendGroupMessage(gid, content);
-            }}
-            onOpenAgentSession={(sid) => void openSession(sid)}
-            onDeleteGroup={async (gid) => {
-              await client.deleteSpaceGroup(gid);
-              setActiveView({ kind: "home" });
-            }}
-          />
-        ) : activeSession ? (
-          <ChatView
-            client={client}
-            session={activeSession}
-            config={snapshot.config}
-            profiles={snapshot.profiles}
-            spaceAgents={snapshot.spaceAgents.filter(
-              (a) => !activeProject || a.projectId === activeProject.id
-            )}
-            rightPanelOpen={rightPanelOpen}
-            externalDraftText={draftText}
-            onConsumeExternalDraft={() => setDraftText("")}
-            onToggleRightPanel={() => setRightPanelOpen((v) => !v)}
-            onSend={async (text: string, attachments: AttachmentMeta[]) => {
-              await client.sendMessage(activeSession.id, text, attachments);
-            }}
-            onCancel={async () => {
-              await client.cancelTurn(activeSession.id);
-            }}
-            onResume={async () => {
-              await client.resumeSession(activeSession.id);
-            }}
-            onQueueAction={async (action, messageId) => {
-              await client.manageQueue(activeSession.id, action, messageId);
-            }}
-            onResolveApproval={async (approvalId: string, decision: ApprovalDecision) => {
-              await client.resolveApproval(activeSession.id, approvalId, decision);
-            }}
-            onResolveInput={async (inputId, cancelled, values) => {
-              await client.resolveInput(activeSession.id, inputId, cancelled, values);
-            }}
-            onOpenPanelTab={(kind, extra) => {
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-background text-foreground">
+        {/* 重构前经典顶部通栏窗口栏（Editorial Cobalt 紧凑 38px） */}
+        <WindowBar
+          title={windowTitle}
+          projects={snapshot.projects}
+          activeProject={activeProject}
+          sidebarOpen={!sidebarCollapsed}
+          rightPanelOpen={rightPanelOpen}
+          wsConnected={wsConnected}
+          settingsOpen={activeView.kind === "settings"}
+          onToggleSidebar={() => {
+            setSidebarCollapsed((prev) => !prev);
+            setSidebarHovered(false);
+          }}
+          onToggleRightPanel={() => {
+            if (activeView.kind === "settings") {
+              setActiveView(
+                activeSession
+                  ? { kind: "session", sessionId: activeSession.id }
+                  : { kind: "home" }
+              );
               setRightPanelOpen(true);
-              setRequestedTab({
-                kind,
-                key: `${kind}-${Date.now()}`,
-                ...extra,
-              });
-            }}
-            onSaveArtifact={async (title, content, turnId) => {
-              await client.saveArtifact(activeSession.id, {
-                turnId,
-                title,
-                content,
-              });
-              showToast("已保存为会话产物快照");
-            }}
-          />
-        ) : (
-          <SpaceOverview
-            project={activeProject}
-            agents={snapshot.spaceAgents}
-            groups={snapshot.spaceGroups}
-            profiles={snapshot.profiles}
-            onSaveAgent={async (body) => {
-              await client.saveSpaceAgent(body);
-            }}
-            onDeleteAgent={async (id) => {
-              await client.deleteSpaceAgent(id);
-            }}
-            onCreateGroup={async (body) => {
-              const g = await client.createSpaceGroup(body);
-              setActiveView({ kind: "group", groupId: g.id });
-            }}
-            onApplyPreset={async (pid, presetId) => {
-              const g = await client.applySpacePreset(pid, presetId);
-              setActiveView({ kind: "group", groupId: g.id });
-            }}
-            onOpenSession={(sid) => void openSession(sid)}
-            onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
-            onNewSession={() => setActiveView({ kind: "new_session" })}
-            onNewProject={() => setNewProjectOpen(true)}
-          />
-        )}
+            } else {
+              setRightPanelOpen((v) => !v);
+            }
+          }}
+          onSelectProject={(pid) => {
+            setActiveProjectId(pid);
+            setActiveView({ kind: "home" });
+          }}
+          onOpenNewProject={() => setNewProjectOpen(true)}
+        />
 
-        {/* 右侧可拖拽多标签工作区面板（设置页面时视觉隐藏但保留 PTY 终端、浏览器与标签页状态） */}
-        {rightPanelOpen && (
-          <div className={activeView.kind === "settings" ? "hidden" : "contents"}>
-            <SplitHandle width={panelWidth} onResize={setPanelWidth} />
-            <ContextWorkbench
+        {/* 下方无缝三栏工作台（零冗余灰边，最大内容密度） */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          {/* 常驻左侧边栏 + 零重渲染双向拖收分隔条 */}
+          {!sidebarCollapsed && activeView.kind !== "settings" && (
+            <>
+              <Sidebar {...sidebarProps} />
+              <SplitHandle
+                side="left"
+                width={sidebarWidth}
+                min={196}
+                max={340}
+                onResize={setSidebarWidth}
+                onCollapse={() => setSidebarCollapsed(true)}
+                onExpand={() => setSidebarCollapsed(false)}
+              />
+            </>
+          )}
+
+          {/* 收起态左边缘悬停抽屉（兼顾经典顶栏切换与贴边快速滑出） */}
+          {sidebarCollapsed && activeView.kind !== "settings" && (
+            <>
+              <div
+                onMouseEnter={openHoverDrawer}
+                className="fixed left-0 top-[38px] bottom-0 z-30 w-2.5 cursor-pointer"
+                aria-label="移至左边缘展开会话栏"
+              />
+              <div
+                onMouseEnter={openHoverDrawer}
+                onMouseLeave={scheduleCloseHoverDrawer}
+                className={`fixed left-0 top-[38px] bottom-0 z-40 transition-transform duration-150 ease-out ${
+                  sidebarHovered
+                    ? "translate-x-0 pointer-events-auto"
+                    : "-translate-x-full pointer-events-none"
+                }`}
+              >
+                <Sidebar {...sidebarProps} floating />
+              </div>
+            </>
+          )}
+
+          {/* 中央主视图路由 */}
+          {activeView.kind === "settings" ? (
+            <SettingsCenter
               client={client}
               snapshot={snapshot}
-              session={activeSession}
-              plugins={snapshot.plugins}
-              requestedTab={requestedTab}
-              onConsumeRequestedTab={() => setRequestedTab(null)}
-              width={panelWidth}
-              expanded={panelExpanded}
-              panelVisible={activeView.kind !== "settings" && !newProjectOpen}
-              onToggleExpand={() => setPanelExpanded((v) => !v)}
-              onClosePanel={() => setRightPanelOpen(false)}
-              onInsertDraft={(txt) => setDraftText(txt)}
-              onNotify={showToast}
+              initialPage={activeView.page}
+              onBack={() =>
+                activeSession
+                  ? setActiveView({ kind: "session", sessionId: activeSession.id })
+                  : setActiveView({ kind: "home" })
+              }
+              onOpenSession={(id) => void openSession(id)}
+              onNewProject={() => setNewProjectOpen(true)}
             />
-          </div>
-        )}
+          ) : activeView.kind === "home" ? (
+            <SpaceOverview
+              project={activeProject}
+              agents={snapshot.spaceAgents}
+              groups={snapshot.spaceGroups}
+              profiles={snapshot.profiles}
+              onSaveAgent={async (body) => {
+                await client.saveSpaceAgent(body);
+              }}
+              onDeleteAgent={async (id) => {
+                await client.deleteSpaceAgent(id);
+              }}
+              onCreateGroup={async (body) => {
+                const g = await client.createSpaceGroup(body);
+                setActiveView({ kind: "group", groupId: g.id });
+              }}
+              onApplyPreset={async (pid, presetId) => {
+                const g = await client.applySpacePreset(pid, presetId);
+                setActiveView({ kind: "group", groupId: g.id });
+              }}
+              onOpenSession={(sid) => void openSession(sid)}
+              onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
+              onNewSession={() => setActiveView({ kind: "new_session" })}
+              onNewProject={() => setNewProjectOpen(true)}
+            />
+          ) : activeView.kind === "new_session" ? (
+            <NewSessionView
+              projects={snapshot.projects}
+              activeProject={activeProject}
+              profiles={snapshot.profiles}
+              defaultProfileId={snapshot.config.defaultProfileId}
+              onAddWorkspace={async () => {
+                const chosen = await chooseWorkspaceFolder();
+                if (chosen) {
+                  await client.addWorkspace(chosen);
+                }
+              }}
+              onCreate={async (opts) => {
+                const detail = await client.createSession({
+                  workspacePath: opts.workspacePath,
+                  projectId: opts.projectId,
+                  profileId: opts.profileId,
+                  title: opts.title,
+                  avatarColor: opts.avatarColor,
+                  avatarShape: opts.avatarShape,
+                });
+                setActiveSession(detail);
+                setActiveView({ kind: "session", sessionId: detail.id });
+                if (opts.initialPrompt) {
+                  await client.sendMessage(detail.id, opts.initialPrompt, []);
+                }
+              }}
+            />
+          ) : activeView.kind === "group" && activeGroup ? (
+            <GroupChatView
+              group={activeGroup}
+              agents={snapshot.spaceAgents}
+              onSendMessage={async (gid, content) => {
+                await client.sendGroupMessage(gid, content);
+              }}
+              onOpenAgentSession={(sid) => void openSession(sid)}
+              onDeleteGroup={async (gid) => {
+                await client.deleteSpaceGroup(gid);
+                setActiveView({ kind: "home" });
+              }}
+            />
+          ) : activeSession ? (
+            <ChatView
+              client={client}
+              session={activeSession}
+              config={snapshot.config}
+              profiles={snapshot.profiles}
+              spaceAgents={snapshot.spaceAgents.filter(
+                (a) => !activeProject || a.projectId === activeProject.id
+              )}
+              externalDraftText={draftText}
+              onConsumeExternalDraft={() => setDraftText("")}
+              onSend={async (text: string, attachments: AttachmentMeta[]) => {
+                await client.sendMessage(activeSession.id, text, attachments);
+              }}
+              onCancel={async () => {
+                await client.cancelTurn(activeSession.id);
+              }}
+              onResume={async () => {
+                await client.resumeSession(activeSession.id);
+              }}
+              onQueueAction={async (action, messageId) => {
+                await client.manageQueue(activeSession.id, action, messageId);
+              }}
+              onResolveApproval={async (approvalId: string, decision: ApprovalDecision) => {
+                await client.resolveApproval(activeSession.id, approvalId, decision);
+              }}
+              onResolveInput={async (inputId, cancelled, values) => {
+                await client.resolveInput(activeSession.id, inputId, cancelled, values);
+              }}
+              onOpenPanelTab={(kind, extra) => {
+                setRightPanelOpen(true);
+                setRequestedTab({
+                  kind,
+                  key: `${kind}-${Date.now()}`,
+                  ...extra,
+                });
+              }}
+              onSaveArtifact={async (title, content, turnId) => {
+                await client.saveArtifact(activeSession.id, {
+                  turnId,
+                  title,
+                  content,
+                });
+                showToast("已保存为会话产物快照");
+              }}
+            />
+          ) : (
+            <SpaceOverview
+              project={activeProject}
+              agents={snapshot.spaceAgents}
+              groups={snapshot.spaceGroups}
+              profiles={snapshot.profiles}
+              onSaveAgent={async (body) => {
+                await client.saveSpaceAgent(body);
+              }}
+              onDeleteAgent={async (id) => {
+                await client.deleteSpaceAgent(id);
+              }}
+              onCreateGroup={async (body) => {
+                const g = await client.createSpaceGroup(body);
+                setActiveView({ kind: "group", groupId: g.id });
+              }}
+              onApplyPreset={async (pid, presetId) => {
+                const g = await client.applySpacePreset(pid, presetId);
+                setActiveView({ kind: "group", groupId: g.id });
+              }}
+              onOpenSession={(sid) => void openSession(sid)}
+              onOpenGroup={(gid) => setActiveView({ kind: "group", groupId: gid })}
+              onNewSession={() => setActiveView({ kind: "new_session" })}
+              onNewProject={() => setNewProjectOpen(true)}
+            />
+          )}
+
+          {/* 右侧可拖拽无缝工作区面板（设置页面时视觉隐藏但保留终端/网页标签状态） */}
+          {rightPanelOpen && (
+            <div className={activeView.kind === "settings" ? "hidden" : "contents"}>
+              <SplitHandle
+                width={panelWidth}
+                min={300}
+                max={820}
+                onResize={setPanelWidth}
+                onCollapse={() => setRightPanelOpen(false)}
+                onExpand={() => setRightPanelOpen(true)}
+              />
+              <ContextWorkbench
+                client={client}
+                snapshot={snapshot}
+                session={activeSession}
+                plugins={snapshot.plugins}
+                requestedTab={requestedTab}
+                onConsumeRequestedTab={() => setRequestedTab(null)}
+                width={panelWidth}
+                expanded={panelExpanded}
+                panelVisible={activeView.kind !== "settings" && !newProjectOpen}
+                onToggleExpand={() => setPanelExpanded((v) => !v)}
+                onClosePanel={() => setRightPanelOpen(false)}
+                onInsertDraft={(txt) => setDraftText(txt)}
+                onNotify={showToast}
+              />
+            </div>
+          )}
         </div>
 
         <CreateProjectDialog

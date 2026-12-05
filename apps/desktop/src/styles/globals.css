@@ -2,62 +2,72 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Trae CN Agent (SOLO / ICube) 双色精确视觉 Token */
+/* Editorial Cobalt（舒展钴蓝 · 紧凑工作台版）双主题视觉令牌 */
 :root {
-  --bg: #f3f4f6;
-  --bg-subtle: #f6f7f9;
+  --bg: #f6f7f9;
+  --bg-subtle: #eff2f6;
+  --sidebar: #eceff4;
+  --bar: #eceff4;
   --surface: #ffffff;
-  --surface-elevated: #f8f9fb;
-  --fg: #111214;
-  --fg-muted: #5b6066;
-  --border: rgba(77, 107, 153, 0.14);
-  --primary: #1a1b1d;
+  --surface-elevated: #f8f9fc;
+  --fg: #141821;
+  --fg-muted: #647084;
+  --border: rgba(15, 23, 42, 0.1);
+  --primary: #3564f5;
   --primary-fg: #ffffff;
-  --accent: rgba(86, 99, 119, 0.09);
-  --accent-fg: #111214;
-  --mint-bg: #dff5ec;
-  --mint-hover: #c9eedf;
-  --mint-fg: #1b8a5a;
-  --brand-blue: #2f74ff;
-  --destructive: #dc2626;
+  --accent: rgba(15, 23, 42, 0.055);
+  --accent-fg: #141821;
+  --selected: rgba(53, 100, 245, 0.11);
+  --selected-fg: #2651d6;
+  --mint-bg: rgba(22, 128, 73, 0.11);
+  --mint-hover: rgba(22, 128, 73, 0.18);
+  --mint-fg: #168049;
+  --brand-blue: #3564f5;
+  --destructive: #c73333;
   --destructive-fg: #ffffff;
-  --success: #26a57b;
-  --warning: #d97706;
-  --ring: #2f74ff;
-  --code-bg: #fafbfd;
-  --code-fg: #1f2328;
-  --card-shadow: 0 1px 2px rgba(17, 18, 20, 0.04), 0 0 0 1px rgba(77, 107, 153, 0.11);
+  --success: #168049;
+  --warning: #b26a00;
+  --ring: #3564f5;
+  --code-bg: #f8fafc;
+  --code-fg: #1e293b;
+  --card-shadow: 0 1px 4px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.035);
 }
 
 .dark {
-  --bg: #111215;
-  --bg-subtle: #1e2025;
-  --surface: #18191d;
-  --surface-elevated: #22242a;
-  --fg: #e8eaef;
-  --fg-muted: #8e95a3;
-  --border: rgba(224, 226, 242, 0.09);
-  --primary: #e8eaef;
-  --primary-fg: #111214;
-  --accent: rgba(194, 202, 242, 0.09);
-  --accent-fg: #f3f4f6;
-  --mint-bg: rgba(38, 165, 123, 0.22);
-  --mint-hover: rgba(38, 165, 123, 0.34);
+  --bg: #0e1116;
+  --bg-subtle: #141923;
+  --sidebar: #131720;
+  --bar: #131720;
+  --surface: #151a23;
+  --surface-elevated: #1b2230;
+  --fg: #edf1f7;
+  --fg-muted: #8490a6;
+  --border: rgba(255, 255, 255, 0.09);
+  --primary: #5b82ff;
+  --primary-fg: #ffffff;
+  --accent: rgba(255, 255, 255, 0.06);
+  --accent-fg: #edf1f7;
+  --selected: rgba(91, 130, 255, 0.16);
+  --selected-fg: #93b0ff;
+  --mint-bg: rgba(56, 198, 119, 0.16);
+  --mint-hover: rgba(56, 198, 119, 0.25);
   --mint-fg: #4ade80;
-  --brand-blue: #4c88ff;
-  --destructive: #ef4444;
+  --brand-blue: #5b82ff;
+  --destructive: #f06262;
   --destructive-fg: #ffffff;
-  --success: #26a57b;
-  --warning: #f59e0b;
-  --ring: #4c88ff;
-  --code-bg: #0f1116;
+  --success: #38c677;
+  --warning: #e5a93b;
+  --ring: #5b82ff;
+  --code-bg: #0b0e14;
   --code-fg: #e2e8f0;
-  --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(224, 226, 242, 0.08);
+  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
 @theme inline {
   --color-background: var(--bg);
   --color-background-subtle: var(--bg-subtle);
+  --color-sidebar: var(--sidebar);
+  --color-bar: var(--bar);
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-foreground: var(--fg);
@@ -74,8 +84,8 @@
   --color-ring: var(--ring);
   --color-code-bg: var(--code-bg);
   --color-code-fg: var(--code-fg);
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 }
 
 @layer base {
@@ -94,20 +104,22 @@
     background-color: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
 
   ::selection {
-    background-color: rgba(47, 116, 255, 0.18);
+    background-color: var(--selected);
     color: inherit;
   }
 
   input,
   textarea {
-    caret-color: var(--brand-blue);
+    caret-color: var(--primary);
   }
 
-  /* 拖拽调节侧边栏宽度期间全局禁止文本选中，避免误选中中间对话内容 */
+  /* 拖拽调节面板宽度期间全局禁止文本选中，保持 120fps 顺滑跟手 */
   html[data-panel-resizing="true"],
   html[data-panel-resizing="true"] * {
     user-select: none !important;
@@ -137,7 +149,7 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ring);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 55%, transparent);
   }
 
   ::-webkit-scrollbar {
@@ -150,32 +162,31 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.24);
+    background: rgba(148, 163, 184, 0.26);
     border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.42);
+    background: rgba(148, 163, 184, 0.45);
   }
 }
 
-/* Trae SOLO 悬浮主卡片样式 */
+/* 兼容类名：在紧凑一体式工作台中作为柔和卡片使用 */
 .trae-card {
   background-color: var(--surface);
-  border-radius: 12px;
   box-shadow: var(--card-shadow);
 }
 
-/* 助手回复 Markdown 精炼排版 */
+/* 助手回复 Markdown 紧凑精炼排版 */
 .vibe-prose {
-  font-size: 0.92rem;
-  line-height: 1.7;
+  font-size: 13.5px;
+  line-height: 1.68;
   color: var(--fg);
   word-break: break-word;
 }
 
 .vibe-prose p {
-  margin: 0.5rem 0;
+  margin: 0.4rem 0;
 }
 
 .vibe-prose p:first-child {
@@ -191,17 +202,25 @@
 .vibe-prose h3 {
   font-weight: 600;
   color: var(--fg);
-  margin: 1rem 0 0.4rem;
+  margin: 0.85rem 0 0.35rem;
+}
+
+.vibe-prose h1 {
+  font-size: 1.05rem;
+}
+
+.vibe-prose h2 {
+  font-size: 0.98rem;
 }
 
 .vibe-prose h3 {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
 .vibe-prose ul,
 .vibe-prose ol {
-  margin: 0.4rem 0;
-  padding-left: 1.35rem;
+  margin: 0.35rem 0;
+  padding-left: 1.25rem;
 }
 
 .vibe-prose ul {
@@ -213,32 +232,31 @@
 }
 
 .vibe-prose li {
-  margin: 0.2rem 0;
+  margin: 0.15rem 0;
 }
 
-.vibe-prose code {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  padding: 0.1rem 0.35rem;
-  border-radius: 0.35rem;
-  background-color: var(--accent);
-  color: var(--fg);
+.vibe-prose blockquote {
+  margin: 0.45rem 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--primary);
+  color: var(--fg-muted);
 }
 
-.vibe-prose pre {
-  margin: 0.65rem 0;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.625rem;
-  background-color: var(--code-bg);
-  color: var(--code-fg);
-  overflow-x: auto;
+.vibe-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 12px;
+}
+
+.vibe-prose th,
+.vibe-prose td {
   border: 1px solid var(--border);
+  padding: 0.32rem 0.55rem;
+  text-align: left;
 }
 
-.vibe-prose pre code {
-  background: transparent;
-  color: inherit;
-  padding: 0;
-  font-size: 0.8rem;
-  line-height: 1.55;
+.vibe-prose th {
+  background-color: var(--surface-elevated);
+  font-weight: 600;
 }
