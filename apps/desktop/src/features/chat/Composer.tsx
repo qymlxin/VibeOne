@@ -70,10 +70,25 @@ import type {
 
 interface ComposerContextChip {
   id: string;
-  kind: "folder" | "git" | "browser" | "terminal";
+  kind:
+    | "agent"
+    | "file"
+    | "folder"
+    | "skill"
+    | "mcp"
+    | "command"
+    | "git"
+    | "browser"
+    | "terminal";
   label: string;
   detail?: string;
+  avatarColor?: string;
+  avatarShape?: string;
+  isMaster?: boolean;
+  filePath?: string;
   promptBlock: string;
+  /** inline 芯片与正文同行拼接（如 @成员 / @文件），block 芯片独立成段前置 */
+  placement?: "inline" | "block";
 }
 
 interface ComposerProps {
@@ -192,19 +207,50 @@ export function Composer({
   const isBusy = status === "running" || status === "waiting_approval";
 
   useEffect(() => {
-    if (externalDraftText) {
-      setText((prev) => {
-        if (!prev) return externalDraftText;
-        if (externalDraftText.startsWith("@")) {
-          const sep = prev.endsWith(" ") || prev.endsWith("\n") ? "" : " ";
-          return `${prev}${sep}${externalDraftText}`;
-        }
-        return `${prev}\n${externalDraftText}`;
-      });
-      onConsumeExternalDraft?.();
-      textareaRef.current?.focus();
+    if (!externalDraftText) return;
+    const trimmed = externalDraftText.trim();
+    // 若外部传入的是 `@成员名` 点名（如群聊快捷点名按钮），直接转化为高亮引用小块，点击 × 或 Backspace 可整块删除
+    if (trimmed.startsWith("@")) {
+      const targetName = trimmed.slice(1).trim();
+      const matched = spaceAgents.find(
+        (a) => a.name === targetName || (a.isMaster && targetName === "Leader")
+      );
+      if (matched) {
+        const displayName = matched.isMaster ? "Leader" : matched.name;
+        setContextChips((prev) => {
+          const id = `agent:${matched.id}`;
+          if (prev.some((c) => c.id === id)) return prev;
+          return [
+            ...prev,
+            {
+              id,
+              kind: "agent",
+              label: `@${displayName}`,
+              detail: matched.isMaster ? "项目总控" : matched.role || "协作成员",
+              avatarColor: matched.avatarColor,
+              avatarShape: matched.avatarShape,
+              isMaster: matched.isMaster,
+              promptBlock: `@${matched.name}`,
+              placement: "inline",
+            },
+          ];
+        });
+        onConsumeExternalDraft?.();
+        textareaRef.current?.focus();
+        return;
+      }
     }
-  }, [externalDraftText, onConsumeExternalDraft]);
+    setText((prev) => {
+      if (!prev) return externalDraftText;
+      if (externalDraftText.startsWith("@")) {
+        const sep = prev.endsWith(" ") || prev.endsWith("\n") ? "" : " ";
+        return `${prev}${sep}${externalDraftText}`;
+      }
+      return `${prev}\n${externalDraftText}`;
+    });
+    onConsumeExternalDraft?.();
+    textareaRef.current?.focus();
+  }, [externalDraftText, onConsumeExternalDraft, spaceAgents]);
 
   const updatePickerTrigger = (val: string, caret: number) => {
     const before = val.slice(0, caret);
@@ -366,56 +412,111 @@ export function Composer({
     if (pickerMode === "@") {
       const opt = atOptions[idx];
       if (!opt) return;
+      const cleaned = before.replace(/([@])([^\s]*)$/, "") + after;
+      setText(cleaned);
+      setPickerMode(null);
+
       if (opt.kind === "tool") {
-        const cleaned = before.replace(/([@])([^\s]*)$/, "") + after;
-        setText(cleaned);
-        setPickerMode(null);
         onOpenPanelTab(opt.panelKind);
         textareaRef.current?.focus();
         return;
       }
-      const replaced = before.replace(/([@])([^\s]*)$/, opt.value);
-      setText(replaced + after);
-      setPickerMode(null);
-      textareaRef.current?.focus();
+      if (opt.kind === "agent") {
+        pushContextChip({
+          id: `agent:${opt.agent.id}`,
+          kind: "agent",
+          label: `@${opt.title}`,
+          detail: opt.desc,
+          avatarColor: opt.agent.avatarColor,
+          avatarShape: opt.agent.avatarShape,
+          isMaster: opt.agent.isMaster,
+          promptBlock: `@${opt.agent.name}`,
+          placement: "inline",
+        });
+        return;
+      }
+      if (opt.kind === "dir") {
+        pushContextChip({
+          id: `folder:${opt.fullPath}`,
+          kind: "folder",
+          label: opt.title,
+          detail: opt.fullPath,
+          promptBlock: `@${opt.fullPath}`,
+          placement: "inline",
+        });
+        return;
+      }
+      // 工作区文件引用 -> 高亮文件小块
+      pushContextChip({
+        id: `file:${opt.fullPath}`,
+        kind: "file",
+        label: opt.title,
+        detail: opt.fullPath,
+        filePath: opt.fullPath,
+        promptBlock: `@${opt.fullPath}`,
+        placement: "inline",
+      });
     } else if (pickerMode === "/") {
       const opt = slashOptions[idx];
       if (!opt) return;
+      const cleaned = before.replace(/([/])([^\s]*)$/, "") + after;
+      setText(cleaned);
+      setPickerMode(null);
+
       if (opt.kind === "command") {
-        const cleaned = before.replace(/([/])([^\s]*)$/, "") + after;
         if (opt.id === "ask") {
-          setText("ask: 确认运行参数");
+          pushContextChip({
+            id: "cmd:ask",
+            kind: "command",
+            label: "/ask",
+            detail: "发起结构化补充信息表单",
+            promptBlock: "ask: 确认运行参数",
+            placement: "block",
+          });
         } else if (opt.id === "plan") {
-          const next = before.replace(
-            /([/])([^\s]*)$/,
-            "请先列出清晰的执行计划步骤，等我确认后再开始修改："
-          );
-          setText(next + after);
+          pushContextChip({
+            id: "cmd:plan",
+            kind: "command",
+            label: "/plan",
+            detail: "先梳理实现步骤与计划清单，确认后再动手",
+            promptBlock: "请先列出清晰的执行计划步骤，等我确认后再开始修改：",
+            placement: "block",
+          });
         } else if (opt.id === "init") {
-          const next = before.replace(
-            /([/])([^\s]*)$/,
-            "请分析当前项目的目录结构、技术栈与开发规范，并创建或更新 AGENTS.md 文件。"
-          );
-          setText(next + after);
+          pushContextChip({
+            id: "cmd:init",
+            kind: "command",
+            label: "/init",
+            detail: "分析当前项目并生成或更新 AGENTS.md 规范",
+            promptBlock:
+              "请分析当前项目的目录结构、技术栈与开发规范，并创建或更新 AGENTS.md 文件。",
+            placement: "block",
+          });
         } else {
-          setText(cleaned);
           onOpenPanelTab(opt.id);
+          textareaRef.current?.focus();
         }
       } else if (opt.kind === "mcp") {
-        const replaced = before.replace(
-          /([/])([^\s]*)$/,
-          `请调用 MCP 工具「${opt.title.replace(/^mcp:/, "")}」协助：`
-        );
-        setText(replaced + after);
+        const mcpName = opt.title.replace(/^mcp:/, "");
+        pushContextChip({
+          id: `mcp:${opt.id}`,
+          kind: "mcp",
+          label: `/${opt.title}`,
+          detail: opt.desc,
+          promptBlock: `请调用 MCP 工具「${mcpName}」协助：`,
+          placement: "block",
+        });
       } else {
-        const replaced = before.replace(
-          /([/])([^\s]*)$/,
-          `请使用技能「${opt.title.replace(/^prompts:/, "")}」完成：`
-        );
-        setText(replaced + after);
+        const skillName = opt.title.replace(/^prompts:/, "");
+        pushContextChip({
+          id: `skill:${opt.id}`,
+          kind: "skill",
+          label: `/${skillName}`,
+          detail: opt.desc,
+          promptBlock: `请使用技能「${skillName}」完成：`,
+          placement: "block",
+        });
       }
-      setPickerMode(null);
-      textareaRef.current?.focus();
     }
   };
 
@@ -565,9 +666,12 @@ export function Composer({
     setPickerMode(null);
     try {
       const sentAtts = [...attachments];
+      const inlineChips = contextChips.filter((c) => c.placement === "inline");
+      const blockChips = contextChips.filter((c) => c.placement !== "inline");
+
       const prefixBlocks: string[] = [];
-      if (contextChips.length > 0) {
-        prefixBlocks.push(contextChips.map((c) => c.promptBlock).join("\n"));
+      if (blockChips.length > 0) {
+        prefixBlocks.push(blockChips.map((c) => c.promptBlock).join("\n"));
       }
       if (webAnnotations.length > 0) {
         const lines = webAnnotations.map(
@@ -577,8 +681,14 @@ export function Composer({
         prefixBlocks.push(`【网页可视化批注（共 ${webAnnotations.length} 条）】\n${lines.join("\n")}`);
         onClearWebAnnotations?.();
       }
+      const inlinePrefix = inlineChips.map((c) => c.promptBlock).join(" ");
+      const mainBody = inlinePrefix
+        ? trimmed
+          ? `${inlinePrefix} ${trimmed}`
+          : inlinePrefix
+        : trimmed;
       const prefix = prefixBlocks.join("\n\n");
-      const finalContent = prefix ? (trimmed ? `${prefix}\n\n${trimmed}` : prefix) : trimmed;
+      const finalContent = prefix ? (mainBody ? `${prefix}\n\n${mainBody}` : prefix) : mainBody;
       setText("");
       setAttachments([]);
       setContextChips([]);
@@ -609,6 +719,19 @@ export function Composer({
         setPickerMode(null);
         return;
       }
+    }
+
+    // 光标在输入框最开头按 Backspace：直接整块删掉最后一个高亮引用小块（类似飞书/Cursor/Codex）
+    if (
+      e.key === "Backspace" &&
+      !e.nativeEvent.isComposing &&
+      contextChips.length > 0 &&
+      e.currentTarget.selectionStart === 0 &&
+      e.currentTarget.selectionEnd === 0
+    ) {
+      e.preventDefault();
+      setContextChips((prev) => prev.slice(0, -1));
+      return;
     }
 
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -1078,37 +1201,74 @@ export function Composer({
               </div>
             )}
 
-            {/* 顶部独立细分割线：上下文引用芯片 + 附件缩略图条 */}
+            {/* 高亮结构化引用小块（@成员 / @文件 / /技能 / 上下文）+ 附件缩略图条，支持点 × 或 Backspace 一键整块删除 */}
             {(attachments.length > 0 || contextChips.length > 0) && (
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 px-3 py-2">
-                {contextChips.map((chip) => (
-                  <div
-                    key={chip.id}
-                    title={chip.detail || chip.label}
-                    className="inline-flex h-7 max-w-[200px] items-center gap-1.5 rounded-lg border border-border bg-background-subtle px-2 text-[11.5px] text-foreground"
-                  >
-                    {chip.kind === "folder" ? (
-                      <Folder className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    ) : chip.kind === "git" ? (
-                      <GitBranch className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    ) : chip.kind === "browser" ? (
-                      <Globe className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <TerminalIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    )}
-                    <span className="truncate font-medium">{chip.label}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setContextChips((prev) => prev.filter((item) => item.id !== chip.id))
-                      }
-                      aria-label={`移除上下文 ${chip.label}`}
-                      className="shrink-0 text-muted-foreground hover:text-destructive cursor-pointer"
+              <div className="flex flex-wrap items-center gap-1.5 px-3.5 pt-2.5 pb-0.5">
+                {contextChips.map((chip) => {
+                  const chipTone =
+                    chip.kind === "agent"
+                      ? "border-blue-500/25 bg-blue-500/[0.11] text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/[0.18] dark:text-blue-300"
+                      : chip.kind === "file" || chip.kind === "folder"
+                        ? "border-emerald-500/25 bg-emerald-500/[0.09] text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/[0.15] dark:text-emerald-300"
+                        : chip.kind === "skill" ||
+                            chip.kind === "mcp" ||
+                            chip.kind === "command"
+                          ? "border-violet-500/25 bg-violet-500/[0.1] text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/[0.18] dark:text-violet-300"
+                          : "border-border-strong/75 bg-foreground/[0.05] text-foreground";
+
+                  return (
+                    <div
+                      key={chip.id}
+                      title={chip.detail || chip.label}
+                      className={`group/chip inline-flex h-[26px] max-w-[220px] items-center gap-1.5 rounded-lg border pl-1.5 pr-1 text-[12px] font-medium transition-colors ${chipTone}`}
                     >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
+                      {chip.kind === "agent" ? (
+                        <SessionAvatar
+                          label={chip.label.replace(/^@/, "")}
+                          color={chip.avatarColor}
+                          shape={chip.avatarShape}
+                          size="xs"
+                          variant="agent"
+                          isMaster={chip.isMaster}
+                          animated={false}
+                          className="!h-4 !w-4 shrink-0"
+                        />
+                      ) : chip.kind === "file" ? (
+                        <FileTypeIcon
+                          path={chip.filePath || chip.label}
+                          size={14}
+                        />
+                      ) : chip.kind === "folder" ? (
+                        <Folder className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                      ) : chip.kind === "skill" ||
+                        chip.kind === "mcp" ||
+                        chip.kind === "command" ? (
+                        <SquareSlash className="h-3.5 w-3.5 shrink-0 opacity-85" />
+                      ) : chip.kind === "git" ? (
+                        <GitBranch className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                      ) : chip.kind === "browser" ? (
+                        <Globe className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                      ) : (
+                        <TerminalIcon className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                      )}
+                      <span className="truncate leading-none">{chip.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setContextChips((prev) =>
+                            prev.filter((item) => item.id !== chip.id)
+                          );
+                          textareaRef.current?.focus();
+                        }}
+                        aria-label={`移除引用 ${chip.label}`}
+                        title="移除（也可在输入框开头按退格键删除）"
+                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-md opacity-65 transition-all hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15 cursor-pointer"
+                      >
+                        <X className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
+                  );
+                })}
                 {attachments.map((att) =>
                   att.kind === "image" ? (
                     <div
