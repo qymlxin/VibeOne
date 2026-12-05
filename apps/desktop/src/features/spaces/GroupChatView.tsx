@@ -63,6 +63,7 @@ interface GroupChatViewProps {
   onEnterTeamSpaceSidebar?: (teamId: string) => void;
   onDeleteGroup: (groupId: string) => Promise<void>;
   onOpenProjectOverview?: () => void;
+  onNotify?: (msg: string) => void;
   onOpenPanelTab: (
     tabKind: string,
     extra?: {
@@ -148,6 +149,7 @@ export function GroupChatView({
   onCreateTeamAgent,
   onDeleteGroup,
   onOpenProjectOverview,
+  onNotify,
   onOpenPanelTab,
 }: GroupChatViewProps) {
   const [spaceDrawerOpen, setSpaceDrawerOpen] = useState(true);
@@ -1037,6 +1039,39 @@ export function GroupChatView({
               queuedMessages={[]}
               queuePaused={false}
               spaceAgents={allRelevantAgents}
+              groupModelConfig={{
+                members:
+                  normalMembers.length > 0
+                    ? normalMembers
+                    : projectLeader
+                      ? [projectLeader]
+                      : [],
+                ownerAgentId: ownerAgent?.id ?? null,
+                sessions,
+                onUpdateMemberModel: async (agent, profileId, model) => {
+                  await client.saveSpaceAgent({
+                    id: agent.id,
+                    projectId: agent.projectId,
+                    name: agent.name,
+                    role: agent.role,
+                    avatarColor: agent.avatarColor,
+                    avatarShape: agent.avatarShape,
+                    profileId,
+                    model,
+                    systemPrompt: agent.systemPrompt,
+                  });
+                  if (agent.sessionId) {
+                    await client.patchSessionMeta(agent.sessionId, {
+                      profileId,
+                      model,
+                    });
+                  }
+                  const prof = profiles.find((p) => p.id === profileId);
+                  onNotify?.(
+                    `已将 @${agent.isMaster ? "Leader" : agent.name} 切换为 ${prof?.name ?? profileId} · ${model}`
+                  );
+                },
+              }}
               externalDraftText={composerDraft}
               onConsumeExternalDraft={() => setComposerDraft("")}
               placeholder={

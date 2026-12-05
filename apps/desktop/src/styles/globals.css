@@ -547,3 +547,118 @@
   background-size: 200% 100%;
   animation: vibe-stream-glide 1.8s linear infinite;
 }
+
+/* 行内富文本高亮引用小块编辑器（@成员 / @文件 / /技能 直接嵌在文字流里） */
+.vibe-inline-editor {
+  outline: none;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.vibe-inline-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--fg-muted);
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.vibe-inline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4.5px;
+  height: 23px;
+  padding: 0 4px 0 6px;
+  margin: 0 2px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  vertical-align: -3px;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.vibe-inline-pill[data-kind="agent"] {
+  background: rgba(53, 100, 245, 0.11);
+  border-color: rgba(53, 100, 245, 0.24);
+  color: #1d4ed8;
+}
+
+.dark .vibe-inline-pill[data-kind="agent"] {
+  background: rgba(91, 130, 255, 0.19);
+  border-color: rgba(91, 130, 255, 0.34);
+  color: #93c5fd;
+}
+
+.vibe-inline-pill[data-kind="file"],
+.vibe-inline-pill[data-kind="folder"] {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.24);
+  color: #047857;
+}
+
+.dark .vibe-inline-pill[data-kind="file"],
+.dark .vibe-inline-pill[data-kind="folder"] {
+  background: rgba(52, 211, 153, 0.15);
+  border-color: rgba(52, 211, 153, 0.28);
+  color: #6ee7b7;
+}
+
+.vibe-inline-pill[data-kind="skill"],
+.vibe-inline-pill[data-kind="mcp"],
+.vibe-inline-pill[data-kind="command"] {
+  background: rgba(124, 58, 237, 0.1);
+  border-color: rgba(124, 58, 237, 0.24);
+  color: #6d28d9;
+}
+
+.dark .vibe-inline-pill[data-kind="skill"],
+.dark .vibe-inline-pill[data-kind="mcp"],
+.dark .vibe-inline-pill[data-kind="command"] {
+  background: rgba(167, 139, 250, 0.18);
+  border-color: rgba(167, 139, 250, 0.32);
+  color: #c4b5fd;
+}
+
+.vibe-inline-pill-ava {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4.5px;
+  flex-shrink: 0;
+}
+
+.vibe-inline-pill-ava::before,
+.vibe-inline-pill-ava::after {
+  content: "";
+  width: 1.6px;
+  height: 4.5px;
+  border-radius: 99px;
+  background: #ffffff;
+  margin: 0 1.1px;
+}
+
+.vibe-inline-pill-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.62;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0;
+  line-height: 1;
+}
+
+.vibe-inline-pill-x:hover {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.2);
+}

@@ -19,16 +19,12 @@ import {
   GitBranch,
   Globe,
   HelpCircle,
-  Lightbulb,
-  MessageSquare,
   Paperclip,
   Pause,
   Pencil,
   Play,
   Plus,
   RefreshCw,
-  Scan,
-  SquareSlash,
   Terminal as TerminalIcon,
   Trash2,
   X,
@@ -49,9 +45,15 @@ import { FileTypeIcon } from "@/components/ui/file-type-icon";
 import {
   AnnotateDuotoneIcon,
   EngineMarkIcon,
+  SlashActionIcon,
 } from "@/components/ui/modern-icons";
 import { SessionAvatar } from "@/components/ui/session-avatar";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  createInlinePillDom,
+  serializeInlineEditor,
+  type InlinePillSpec,
+} from "@/features/chat/inline-pills";
+import { GroupMemberModelPicker } from "@/features/spaces/GroupMemberModelPicker";
 import type { DaemonClient } from "@/lib/daemon";
 import { modelsForProfile } from "@/lib/models";
 import { chooseWorkspaceFolder } from "@/lib/native";
@@ -62,6 +64,7 @@ import type {
   QueuedMessage,
   RuntimeConfig,
   SessionStatus,
+  SessionSummary,
   SkillInfo,
   SpaceAgent,
   WebAnnotationItem,
@@ -70,25 +73,10 @@ import type {
 
 interface ComposerContextChip {
   id: string;
-  kind:
-    | "agent"
-    | "file"
-    | "folder"
-    | "skill"
-    | "mcp"
-    | "command"
-    | "git"
-    | "browser"
-    | "terminal";
+  kind: "folder" | "git" | "browser" | "terminal";
   label: string;
   detail?: string;
-  avatarColor?: string;
-  avatarShape?: string;
-  isMaster?: boolean;
-  filePath?: string;
   promptBlock: string;
-  /** inline 芯片与正文同行拼接（如 @成员 / @文件），block 芯片独立成段前置 */
-  placement?: "inline" | "block";
 }
 
 interface ComposerProps {
@@ -103,6 +91,17 @@ interface ComposerProps {
   queuedMessages: QueuedMessage[];
   queuePaused: boolean;
   spaceAgents: SpaceAgent[];
+  /** 群组模式：传入后左下角切换为「一体化连体三栏群成员模型配置器」 */
+  groupModelConfig?: {
+    members: SpaceAgent[];
+    ownerAgentId?: string | null;
+    sessions: SessionSummary[];
+    onUpdateMemberModel: (
+      agent: SpaceAgent,
+      profileId: string,
+      model: string
+    ) => Promise<void>;
+  };
   externalDraftText?: string;
   onConsumeExternalDraft?: () => void;
   webAnnotations?: WebAnnotationItem[];
@@ -136,9 +135,12 @@ function SlashCommandIcon({ id }: { id: string }) {
   const cls = "h-4 w-4 shrink-0 text-muted-foreground";
   switch (id) {
     case "plan":
-      return <Lightbulb className={cls} strokeWidth={1.75} />;
     case "init":
-      return <FileText className={cls} strokeWidth={1.75} />;
+      return (
+        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600 dark:bg-violet-500/18 dark:text-violet-300">
+          <SlashActionIcon id={id} className="h-3.5 w-3.5" />
+        </span>
+      );
     case "files":
       return <Folder className={cls} strokeWidth={1.75} />;
     case "changes":
@@ -154,7 +156,11 @@ function SlashCommandIcon({ id }: { id: string }) {
     case "ask":
       return <HelpCircle className={cls} strokeWidth={1.75} />;
     default:
-      return <SquareSlash className={cls} strokeWidth={1.75} />;
+      return (
+        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600 dark:bg-violet-500/18 dark:text-violet-300">
+          <SlashActionIcon id={id} className="h-3.5 w-3.5" />
+        </span>
+      );
   }
 }
 
@@ -170,6 +176,7 @@ export function Composer({
   queuedMessages,
   queuePaused,
   spaceAgents,
+  groupModelConfig,
   externalDraftText,
   onConsumeExternalDraft,
   webAnnotations = [],
@@ -182,7 +189,7 @@ export function Composer({
   onQueueAction,
   onOpenPanelTab,
 }: ComposerProps) {
-  const [text, setText] = useState("");
+  const [hasEditorContent, setHasEditorContent] = useState(false);
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([]);
   const [contextChips, setContextChips] = useState<ComposerContextChip[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -201,15 +208,117 @@ export function Composer({
   const [probingModels, setProbingModels] = useState(false);
   const [customModelDraft, setCustomModelDraft] = useState("");
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
+  const isComposingRef = useRef(false);
+  const activeTriggerLenRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const isBusy = status === "running" || status === "waiting_approval";
 
+  const syncEditorState = () => {
+    const el = editorRef.current;
+    if (!el) {
+      setHasEditorContent(false);
+      return;
+    }
+    // 清除浏览器在清空 contenteditable 后残留的孤立 <br>
+    if (
+      el.childNodes.length === 1 &&
+      el.firstChild?.nodeName === "BR" &&
+      !el.textContent?.trim()
+    ) {
+      el.innerHTML = "";
+    }
+    const serialized = serializeInlineEditor(el);
+    setHasEditorContent(serialized.length > 0);
+  };
+
+  const rememberCaretRange = () => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0) return;
+    const range = sel.getRangeAt(0);
+    if (el.contains(range.commonAncestorContainer)) {
+      savedRangeRef.current = range.cloneRange();
+    }
+  };
+
+  const getActiveOrSavedRange = (): Range | null => {
+    const el = editorRef.current;
+    if (!el) return null;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      return sel.getRangeAt(0);
+    }
+    if (savedRangeRef.current && el.contains(savedRangeRef.current.commonAncestorContainer)) {
+      return savedRangeRef.current.cloneRange();
+    }
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    return range;
+  };
+
+  const insertPlainTextAtCaret = (value: string) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    const range = getActiveOrSavedRange();
+    if (!range) return;
+    range.deleteContents();
+    const textNode = document.createTextNode(value);
+    range.insertNode(textNode);
+    const nextRange = document.createRange();
+    nextRange.setStartAfter(textNode);
+    nextRange.collapse(true);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(nextRange);
+    savedRangeRef.current = nextRange.cloneRange();
+    syncEditorState();
+  };
+
+  /** 在当前光标位置嵌入一个原子行内高亮引用小块（与前后文字自然组成顺序） */
+  const insertInlinePill = (spec: InlinePillSpec, replaceTriggerLen = 0) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    const range = getActiveOrSavedRange();
+    if (!range) return;
+
+    if (
+      replaceTriggerLen > 0 &&
+      range.startContainer.nodeType === Node.TEXT_NODE
+    ) {
+      const startOffset = Math.max(0, range.startOffset - replaceTriggerLen);
+      range.setStart(range.startContainer, startOffset);
+      range.deleteContents();
+    }
+
+    const pillEl = createInlinePillDom(spec, () => {
+      syncEditorState();
+      editorRef.current?.focus();
+    });
+    const trailingSpace = document.createTextNode("\u00A0");
+    range.insertNode(trailingSpace);
+    range.insertNode(pillEl);
+
+    const nextRange = document.createRange();
+    nextRange.setStartAfter(trailingSpace);
+    nextRange.collapse(true);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(nextRange);
+    savedRangeRef.current = nextRange.cloneRange();
+    activeTriggerLenRef.current = 0;
+    syncEditorState();
+  };
+
   useEffect(() => {
     if (!externalDraftText) return;
     const trimmed = externalDraftText.trim();
-    // 若外部传入的是 `@成员名` 点名（如群聊快捷点名按钮），直接转化为高亮引用小块，点击 × 或 Backspace 可整块删除
+    // 外部传入 `@成员名` 点名时，直接把高亮小块插在当前光标所在文字流里
     if (trimmed.startsWith("@")) {
       const targetName = trimmed.slice(1).trim();
       const matched = spaceAgents.find(
@@ -217,50 +326,46 @@ export function Composer({
       );
       if (matched) {
         const displayName = matched.isMaster ? "Leader" : matched.name;
-        setContextChips((prev) => {
-          const id = `agent:${matched.id}`;
-          if (prev.some((c) => c.id === id)) return prev;
-          return [
-            ...prev,
-            {
-              id,
-              kind: "agent",
-              label: `@${displayName}`,
-              detail: matched.isMaster ? "项目总控" : matched.role || "协作成员",
-              avatarColor: matched.avatarColor,
-              avatarShape: matched.avatarShape,
-              isMaster: matched.isMaster,
-              promptBlock: `@${matched.name}`,
-              placement: "inline",
-            },
-          ];
+        insertInlinePill({
+          kind: "agent",
+          label: `@${displayName}`,
+          promptValue: `@${matched.name}`,
+          detail: matched.isMaster ? "项目总控" : matched.role || "协作成员",
+          avatarColor: matched.avatarColor,
         });
         onConsumeExternalDraft?.();
-        textareaRef.current?.focus();
         return;
       }
     }
-    setText((prev) => {
-      if (!prev) return externalDraftText;
-      if (externalDraftText.startsWith("@")) {
-        const sep = prev.endsWith(" ") || prev.endsWith("\n") ? "" : " ";
-        return `${prev}${sep}${externalDraftText}`;
-      }
-      return `${prev}\n${externalDraftText}`;
-    });
+    insertPlainTextAtCaret(externalDraftText);
     onConsumeExternalDraft?.();
-    textareaRef.current?.focus();
   }, [externalDraftText, onConsumeExternalDraft, spaceAgents]);
 
-  const updatePickerTrigger = (val: string, caret: number) => {
-    const before = val.slice(0, caret);
-    const match = before.match(/(?:^|\s)([@/])([^\s]*)$/);
+  const detectInlineTrigger = () => {
+    if (isComposingRef.current) return;
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) {
+      setPickerMode(null);
+      activeTriggerLenRef.current = 0;
+      return;
+    }
+    const node = sel.anchorNode;
+    if (!node || node.nodeType !== Node.TEXT_NODE) {
+      setPickerMode(null);
+      activeTriggerLenRef.current = 0;
+      return;
+    }
+    const before = (node.textContent ?? "").slice(0, sel.anchorOffset);
+    const match = before.match(/(?:^|[\s\u00A0])([@/])([^\s\u00A0]*)$/);
     if (!match) {
       setPickerMode(null);
+      activeTriggerLenRef.current = 0;
       return;
     }
     const symbol = match[1] as "@" | "/";
     const query = match[2] ?? "";
+    activeTriggerLenRef.current = symbol.length + query.length;
     setPickerMode(symbol);
     setPickerQuery(query);
     setPickerIndex(0);
@@ -405,117 +510,130 @@ export function Composer({
     .slice(0, 24);
 
   const applySelection = (idx: number) => {
-    const caret = textareaRef.current?.selectionStart ?? text.length;
-    const before = text.slice(0, caret);
-    const after = text.slice(caret);
+    const replaceLen = activeTriggerLenRef.current;
 
     if (pickerMode === "@") {
       const opt = atOptions[idx];
       if (!opt) return;
-      const cleaned = before.replace(/([@])([^\s]*)$/, "") + after;
-      setText(cleaned);
       setPickerMode(null);
 
       if (opt.kind === "tool") {
+        const el = editorRef.current;
+        const range = getActiveOrSavedRange();
+        if (el && range && replaceLen > 0 && range.startContainer.nodeType === Node.TEXT_NODE) {
+          const sOff = Math.max(0, range.startOffset - replaceLen);
+          range.setStart(range.startContainer, sOff);
+          range.deleteContents();
+          syncEditorState();
+        }
+        activeTriggerLenRef.current = 0;
         onOpenPanelTab(opt.panelKind);
-        textareaRef.current?.focus();
+        editorRef.current?.focus();
         return;
       }
       if (opt.kind === "agent") {
-        pushContextChip({
-          id: `agent:${opt.agent.id}`,
-          kind: "agent",
-          label: `@${opt.title}`,
-          detail: opt.desc,
-          avatarColor: opt.agent.avatarColor,
-          avatarShape: opt.agent.avatarShape,
-          isMaster: opt.agent.isMaster,
-          promptBlock: `@${opt.agent.name}`,
-          placement: "inline",
-        });
+        insertInlinePill(
+          {
+            kind: "agent",
+            label: `@${opt.title}`,
+            promptValue: `@${opt.agent.name}`,
+            detail: opt.desc,
+            avatarColor: opt.agent.avatarColor,
+          },
+          replaceLen
+        );
         return;
       }
       if (opt.kind === "dir") {
-        pushContextChip({
-          id: `folder:${opt.fullPath}`,
-          kind: "folder",
-          label: opt.title,
-          detail: opt.fullPath,
-          promptBlock: `@${opt.fullPath}`,
-          placement: "inline",
-        });
+        insertInlinePill(
+          {
+            kind: "folder",
+            label: opt.title,
+            promptValue: `@${opt.fullPath}`,
+            detail: opt.fullPath,
+          },
+          replaceLen
+        );
         return;
       }
-      // 工作区文件引用 -> 高亮文件小块
-      pushContextChip({
-        id: `file:${opt.fullPath}`,
-        kind: "file",
-        label: opt.title,
-        detail: opt.fullPath,
-        filePath: opt.fullPath,
-        promptBlock: `@${opt.fullPath}`,
-        placement: "inline",
-      });
+      insertInlinePill(
+        {
+          kind: "file",
+          label: opt.title,
+          promptValue: `@${opt.fullPath}`,
+          detail: opt.fullPath,
+        },
+        replaceLen
+      );
     } else if (pickerMode === "/") {
       const opt = slashOptions[idx];
       if (!opt) return;
-      const cleaned = before.replace(/([/])([^\s]*)$/, "") + after;
-      setText(cleaned);
       setPickerMode(null);
 
       if (opt.kind === "command") {
         if (opt.id === "ask") {
-          pushContextChip({
-            id: "cmd:ask",
-            kind: "command",
-            label: "/ask",
-            detail: "发起结构化补充信息表单",
-            promptBlock: "ask: 确认运行参数",
-            placement: "block",
-          });
+          insertInlinePill(
+            {
+              kind: "command",
+              label: "/ask",
+              promptValue: "ask: 确认运行参数",
+              detail: "发起结构化补充信息表单",
+            },
+            replaceLen
+          );
         } else if (opt.id === "plan") {
-          pushContextChip({
-            id: "cmd:plan",
-            kind: "command",
-            label: "/plan",
-            detail: "先梳理实现步骤与计划清单，确认后再动手",
-            promptBlock: "请先列出清晰的执行计划步骤，等我确认后再开始修改：",
-            placement: "block",
-          });
+          insertInlinePill(
+            {
+              kind: "command",
+              label: "/plan",
+              promptValue: "/plan",
+              detail: "先梳理实现步骤与计划清单，确认后再动手",
+            },
+            replaceLen
+          );
         } else if (opt.id === "init") {
-          pushContextChip({
-            id: "cmd:init",
-            kind: "command",
-            label: "/init",
-            detail: "分析当前项目并生成或更新 AGENTS.md 规范",
-            promptBlock:
-              "请分析当前项目的目录结构、技术栈与开发规范，并创建或更新 AGENTS.md 文件。",
-            placement: "block",
-          });
+          insertInlinePill(
+            {
+              kind: "command",
+              label: "/init",
+              promptValue: "/init",
+              detail: "分析当前项目并生成或更新 AGENTS.md 规范",
+            },
+            replaceLen
+          );
         } else {
+          const range = getActiveOrSavedRange();
+          if (range && replaceLen > 0 && range.startContainer.nodeType === Node.TEXT_NODE) {
+            const sOff = Math.max(0, range.startOffset - replaceLen);
+            range.setStart(range.startContainer, sOff);
+            range.deleteContents();
+            syncEditorState();
+          }
+          activeTriggerLenRef.current = 0;
           onOpenPanelTab(opt.id);
-          textareaRef.current?.focus();
+          editorRef.current?.focus();
         }
       } else if (opt.kind === "mcp") {
-        const mcpName = opt.title.replace(/^mcp:/, "");
-        pushContextChip({
-          id: `mcp:${opt.id}`,
-          kind: "mcp",
-          label: `/${opt.title}`,
-          detail: opt.desc,
-          promptBlock: `请调用 MCP 工具「${mcpName}」协助：`,
-          placement: "block",
-        });
+        insertInlinePill(
+          {
+            kind: "mcp",
+            label: `/${opt.title}`,
+            promptValue: `/${opt.title}`,
+            detail: opt.desc,
+          },
+          replaceLen
+        );
       } else {
         const skillName = opt.title.replace(/^prompts:/, "");
-        pushContextChip({
-          id: `skill:${opt.id}`,
-          kind: "skill",
-          label: `/${skillName}`,
-          detail: opt.desc,
-          promptBlock: `请使用技能「${skillName}」完成：`,
-          placement: "block",
-        });
+        insertInlinePill(
+          {
+            kind: "skill",
+            label: `/${skillName}`,
+            promptValue: `/${skillName}`,
+            detail: opt.desc,
+          },
+          replaceLen
+        );
       }
     }
   };
@@ -554,7 +672,7 @@ export function Composer({
       const next = prev.filter((item) => item.id !== chip.id);
       return [...next, chip];
     });
-    window.setTimeout(() => textareaRef.current?.focus(), 20);
+    window.setTimeout(() => editorRef.current?.focus(), 20);
   };
 
   const attachFolderContext = async () => {
@@ -652,7 +770,7 @@ export function Composer({
   };
 
   const handleSubmit = async () => {
-    const trimmed = text.trim();
+    const trimmed = serializeInlineEditor(editorRef.current);
     if (
       (!trimmed &&
         attachments.length === 0 &&
@@ -666,12 +784,9 @@ export function Composer({
     setPickerMode(null);
     try {
       const sentAtts = [...attachments];
-      const inlineChips = contextChips.filter((c) => c.placement === "inline");
-      const blockChips = contextChips.filter((c) => c.placement !== "inline");
-
       const prefixBlocks: string[] = [];
-      if (blockChips.length > 0) {
-        prefixBlocks.push(blockChips.map((c) => c.promptBlock).join("\n"));
+      if (contextChips.length > 0) {
+        prefixBlocks.push(contextChips.map((c) => c.promptBlock).join("\n"));
       }
       if (webAnnotations.length > 0) {
         const lines = webAnnotations.map(
@@ -681,25 +796,26 @@ export function Composer({
         prefixBlocks.push(`【网页可视化批注（共 ${webAnnotations.length} 条）】\n${lines.join("\n")}`);
         onClearWebAnnotations?.();
       }
-      const inlinePrefix = inlineChips.map((c) => c.promptBlock).join(" ");
-      const mainBody = inlinePrefix
-        ? trimmed
-          ? `${inlinePrefix} ${trimmed}`
-          : inlinePrefix
-        : trimmed;
       const prefix = prefixBlocks.join("\n\n");
-      const finalContent = prefix ? (mainBody ? `${prefix}\n\n${mainBody}` : prefix) : mainBody;
-      setText("");
+      const finalContent = prefix ? (trimmed ? `${prefix}\n\n${trimmed}` : prefix) : trimmed;
+      if (editorRef.current) {
+        editorRef.current.innerHTML = "";
+      }
+      savedRangeRef.current = null;
+      activeTriggerLenRef.current = 0;
+      setHasEditorContent(false);
       setAttachments([]);
       setContextChips([]);
       await onSend(finalContent, sentAtts);
     } finally {
       setSending(false);
-      textareaRef.current?.focus();
+      editorRef.current?.focus();
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (isComposingRef.current || e.nativeEvent.isComposing) return;
+
     if (pickerMode) {
       const len = pickerMode === "@" ? atOptions.length : slashOptions.length;
       if (len > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
@@ -721,29 +837,73 @@ export function Composer({
       }
     }
 
-    // 光标在输入框最开头按 Backspace：直接整块删掉最后一个高亮引用小块（类似飞书/Cursor/Codex）
-    if (
-      e.key === "Backspace" &&
-      !e.nativeEvent.isComposing &&
-      contextChips.length > 0 &&
-      e.currentTarget.selectionStart === 0 &&
-      e.currentTarget.selectionEnd === 0
-    ) {
-      e.preventDefault();
-      setContextChips((prev) => prev.slice(0, -1));
-      return;
+    // Backspace 一键整块删除紧贴光标左侧的行内高亮小块（或最开头删除块级上下文芯片）
+    if (e.key === "Backspace") {
+      const el = editorRef.current;
+      const sel = window.getSelection();
+      if (el && sel && sel.isCollapsed && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        if (range.startContainer.nodeType === Node.TEXT_NODE) {
+          const textNode = range.startContainer;
+          const prev = textNode.previousSibling;
+          const prevIsPill =
+            prev &&
+            prev.nodeType === Node.ELEMENT_NODE &&
+            (prev as HTMLElement).classList.contains("vibe-inline-pill");
+          if (range.startOffset === 0 && prevIsPill) {
+            e.preventDefault();
+            (prev as HTMLElement).remove();
+            syncEditorState();
+            return;
+          }
+          if (
+            range.startOffset === 1 &&
+            prevIsPill &&
+            /^[\s\u00A0]$/.test((textNode.textContent ?? "")[0] ?? "")
+          ) {
+            e.preventDefault();
+            textNode.textContent = (textNode.textContent ?? "").slice(1);
+            (prev as HTMLElement).remove();
+            syncEditorState();
+            return;
+          }
+        } else if (range.startContainer === el && range.startOffset > 0) {
+          const prev = el.childNodes[range.startOffset - 1];
+          if (
+            prev &&
+            prev.nodeType === Node.ELEMENT_NODE &&
+            (prev as HTMLElement).classList.contains("vibe-inline-pill")
+          ) {
+            e.preventDefault();
+            (prev as HTMLElement).remove();
+            syncEditorState();
+            return;
+          }
+        }
+        if (!hasEditorContent && contextChips.length > 0) {
+          e.preventDefault();
+          setContextChips((prev) => prev.slice(0, -1));
+          return;
+        }
+      }
     }
 
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void handleSubmit();
     }
   };
 
-  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+  const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
     if (e.clipboardData?.files?.length) {
       e.preventDefault();
       void uploadFiles(e.clipboardData.files);
+      return;
+    }
+    const plain = e.clipboardData?.getData("text/plain");
+    if (plain) {
+      e.preventDefault();
+      insertPlainTextAtCaret(plain);
     }
   };
 
@@ -764,7 +924,7 @@ export function Composer({
   const workspaceName =
     workspacePath.split("/").filter(Boolean).pop() || workspacePath || "当前工作区";
   const canSubmit =
-    (Boolean(text.trim()) ||
+    (hasEditorContent ||
       attachments.length > 0 ||
       webAnnotations.length > 0 ||
       contextChips.length > 0) &&
@@ -791,12 +951,12 @@ export function Composer({
   };
 
   const handleEditQueued = (item: QueuedMessage) => {
-    setText((prev) => (prev.trim() ? `${prev}\n${item.content}` : item.content));
+    insertPlainTextAtCaret(hasEditorContent ? `\n${item.content}` : item.content);
     if (item.attachments?.length) {
       setAttachments((prev) => [...prev, ...item.attachments].slice(0, 5));
     }
     void onQueueAction("remove", item.id);
-    window.setTimeout(() => textareaRef.current?.focus(), 20);
+    window.setTimeout(() => editorRef.current?.focus(), 20);
   };
 
   const handleSendQueuedNow = async (item: QueuedMessage) => {
@@ -985,7 +1145,10 @@ export function Composer({
                               key={item.key}
                               type="button"
                               onMouseEnter={() => setPickerIndex(idx)}
-                              onClick={() => applySelection(idx)}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applySelection(idx);
+                              }}
                               className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors cursor-pointer ${
                                 idx === pickerIndex
                                   ? "bg-accent text-foreground"
@@ -1026,7 +1189,10 @@ export function Composer({
                               key={item.key}
                               type="button"
                               onMouseEnter={() => setPickerIndex(idx)}
-                              onClick={() => applySelection(idx)}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applySelection(idx);
+                              }}
                               className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition-colors cursor-pointer ${
                                 idx === pickerIndex
                                   ? "bg-accent text-foreground"
@@ -1062,7 +1228,10 @@ export function Composer({
                               key={item.key}
                               type="button"
                               onMouseEnter={() => setPickerIndex(idx)}
-                              onClick={() => applySelection(idx)}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applySelection(idx);
+                              }}
                               className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors cursor-pointer ${
                                 idx === pickerIndex
                                   ? "bg-accent text-foreground"
@@ -1099,7 +1268,10 @@ export function Composer({
                       key={`${item.kind}-${item.id}`}
                       type="button"
                       onMouseEnter={() => setPickerIndex(idx)}
-                      onClick={() => applySelection(idx)}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        applySelection(idx);
+                      }}
                       className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[12.5px] transition-colors cursor-pointer ${
                         idx === pickerIndex
                           ? "bg-accent text-foreground"
@@ -1107,9 +1279,13 @@ export function Composer({
                       }`}
                     >
                       {item.kind === "mcp" ? (
-                        <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600 dark:bg-violet-500/18 dark:text-violet-300">
+                          <SlashActionIcon id="mcp" className="h-3.5 w-3.5" />
+                        </span>
                       ) : item.kind === "skill" ? (
-                        <Scan className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600 dark:bg-violet-500/18 dark:text-violet-300">
+                          <SlashActionIcon id={item.title.replace(/^prompts:/, "")} className="h-3.5 w-3.5" />
+                        </span>
                       ) : (
                         <SlashCommandIcon id={item.id} />
                       )}
@@ -1135,7 +1311,10 @@ export function Composer({
         )}
 
         {/* ==================== Antigravity 风格双层柔和圆角 4 态输入框 ==================== */}
-        <div className="rounded-[22px] border border-border bg-accent/55 p-1 transition-colors focus-within:border-foreground/30">
+        <div
+          data-composer-shell
+          className="rounded-[22px] border border-border bg-accent/55 p-1 transition-colors focus-within:border-foreground/30"
+        >
           <div className="overflow-hidden rounded-[18px] border border-border/90 bg-surface shadow-2xs">
             {/* 网页可视化批注胶囊条（来自右侧内置浏览器「圈选批注」） */}
             {webAnnotations.length > 0 && (
@@ -1201,74 +1380,40 @@ export function Composer({
               </div>
             )}
 
-            {/* 高亮结构化引用小块（@成员 / @文件 / /技能 / 上下文）+ 附件缩略图条，支持点 × 或 Backspace 一键整块删除 */}
+            {/* 块级上下文芯片（文件夹/Git/网页/终端）+ 附件缩略图条 */}
             {(attachments.length > 0 || contextChips.length > 0) && (
-              <div className="flex flex-wrap items-center gap-1.5 px-3.5 pt-2.5 pb-0.5">
-                {contextChips.map((chip) => {
-                  const chipTone =
-                    chip.kind === "agent"
-                      ? "border-blue-500/25 bg-blue-500/[0.11] text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/[0.18] dark:text-blue-300"
-                      : chip.kind === "file" || chip.kind === "folder"
-                        ? "border-emerald-500/25 bg-emerald-500/[0.09] text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-500/[0.15] dark:text-emerald-300"
-                        : chip.kind === "skill" ||
-                            chip.kind === "mcp" ||
-                            chip.kind === "command"
-                          ? "border-violet-500/25 bg-violet-500/[0.1] text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/[0.18] dark:text-violet-300"
-                          : "border-border-strong/75 bg-foreground/[0.05] text-foreground";
-
-                  return (
-                    <div
-                      key={chip.id}
-                      title={chip.detail || chip.label}
-                      className={`group/chip inline-flex h-[26px] max-w-[220px] items-center gap-1.5 rounded-lg border pl-1.5 pr-1 text-[12px] font-medium transition-colors ${chipTone}`}
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 px-3.5 py-2">
+                {contextChips.map((chip) => (
+                  <div
+                    key={chip.id}
+                    title={chip.detail || chip.label}
+                    className="inline-flex h-[26px] max-w-[210px] items-center gap-1.5 rounded-lg border border-border-strong/75 bg-foreground/[0.045] pl-2 pr-1 text-[11.5px] font-medium text-foreground"
+                  >
+                    {chip.kind === "folder" ? (
+                      <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    ) : chip.kind === "git" ? (
+                      <GitBranch className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    ) : chip.kind === "browser" ? (
+                      <Globe className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <TerminalIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="truncate leading-none">{chip.label}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContextChips((prev) =>
+                          prev.filter((item) => item.id !== chip.id)
+                        );
+                        editorRef.current?.focus();
+                      }}
+                      aria-label={`移除上下文 ${chip.label}`}
+                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-black/10 hover:text-destructive dark:hover:bg-white/15 cursor-pointer"
                     >
-                      {chip.kind === "agent" ? (
-                        <SessionAvatar
-                          label={chip.label.replace(/^@/, "")}
-                          color={chip.avatarColor}
-                          shape={chip.avatarShape}
-                          size="xs"
-                          variant="agent"
-                          isMaster={chip.isMaster}
-                          animated={false}
-                          className="!h-4 !w-4 shrink-0"
-                        />
-                      ) : chip.kind === "file" ? (
-                        <FileTypeIcon
-                          path={chip.filePath || chip.label}
-                          size={14}
-                        />
-                      ) : chip.kind === "folder" ? (
-                        <Folder className="h-3.5 w-3.5 shrink-0 opacity-85" />
-                      ) : chip.kind === "skill" ||
-                        chip.kind === "mcp" ||
-                        chip.kind === "command" ? (
-                        <SquareSlash className="h-3.5 w-3.5 shrink-0 opacity-85" />
-                      ) : chip.kind === "git" ? (
-                        <GitBranch className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                      ) : chip.kind === "browser" ? (
-                        <Globe className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                      ) : (
-                        <TerminalIcon className="h-3.5 w-3.5 shrink-0 opacity-80" />
-                      )}
-                      <span className="truncate leading-none">{chip.label}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setContextChips((prev) =>
-                            prev.filter((item) => item.id !== chip.id)
-                          );
-                          textareaRef.current?.focus();
-                        }}
-                        aria-label={`移除引用 ${chip.label}`}
-                        title="移除（也可在输入框开头按退格键删除）"
-                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-md opacity-65 transition-all hover:bg-black/10 hover:opacity-100 dark:hover:bg-white/15 cursor-pointer"
-                      >
-                        <X className="h-2.5 w-2.5" />
-                      </button>
-                    </div>
-                  );
-                })}
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                ))}
                 {attachments.map((att) =>
                   att.kind === "image" ? (
                     <div
@@ -1316,23 +1461,41 @@ export function Composer({
               </div>
             )}
 
-            <Textarea
-              ref={textareaRef}
-              rows={1}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                updatePickerTrigger(e.target.value, e.target.selectionStart ?? e.target.value.length);
-              }}
-              onKeyDown={handleKeyDown}
-              onPaste={handlePaste}
-              placeholder={
+            {/* 真正的行内混排高亮引用富文本编辑框（@成员 / @文件 / /技能 直接嵌在文字流里自由组合顺序） */}
+            <div
+              ref={editorRef}
+              role="textbox"
+              aria-multiline="true"
+              aria-label="消息输入框"
+              contentEditable
+              suppressContentEditableWarning
+              spellCheck={false}
+              data-placeholder={
                 placeholder ??
                 (isBusy
                   ? "正在执行中，输入内容回车将自动加入排队…"
                   : "输入任何问题，@ 引用文件或成员，/ 呼出技能与命令")
               }
-              className={`${heroMode ? "min-h-[54px]" : "min-h-[44px]"} max-h-40 border-0 bg-transparent px-4 pt-3 pb-1 text-[13.5px] leading-relaxed shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
+              onInput={() => {
+                rememberCaretRange();
+                syncEditorState();
+                detectInlineTrigger();
+              }}
+              onKeyUp={rememberCaretRange}
+              onMouseUp={rememberCaretRange}
+              onBlur={rememberCaretRange}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                isComposingRef.current = false;
+                rememberCaretRange();
+                syncEditorState();
+                detectInlineTrigger();
+              }}
+              onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
+              className={`vibe-inline-editor ${heroMode ? "min-h-[54px]" : "min-h-[46px]"} max-h-44 overflow-y-auto bg-transparent px-4 pt-3 pb-1.5 text-[14px] leading-[1.82] tracking-[0.006em] text-foreground`}
             />
 
             <input
@@ -1387,12 +1550,11 @@ export function Composer({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
-                        const next = `${text}${text && !text.endsWith(" ") ? " " : ""}@`;
-                        setText(next);
+                        insertPlainTextAtCaret(hasEditorContent ? " @" : "@");
+                        activeTriggerLenRef.current = 1;
                         setPickerMode("@");
                         setPickerQuery("");
                         setPickerIndex(0);
-                        window.setTimeout(() => textareaRef.current?.focus(), 20);
                       }}
                       className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
@@ -1401,17 +1563,16 @@ export function Composer({
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => {
-                        const next = `${text}${text && !text.endsWith(" ") ? " " : ""}/`;
-                        setText(next);
+                        insertPlainTextAtCaret(hasEditorContent ? " /" : "/");
+                        activeTriggerLenRef.current = 1;
                         setPickerMode("/");
                         setPickerQuery("");
                         setSlashCategory("all");
                         setPickerIndex(0);
-                        window.setTimeout(() => textareaRef.current?.focus(), 20);
                       }}
                       className="gap-2 rounded-lg px-2 py-1.5 text-[12px] cursor-pointer"
                     >
-                      <SquareSlash className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                      <SlashActionIcon className="h-3.5 w-3.5 text-muted-foreground" />
                       <span>操作与技能</span>
                     </DropdownMenuItem>
                     <div className="my-1 h-px bg-border/70" />
@@ -1439,153 +1600,180 @@ export function Composer({
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {/* 执行引擎选择 */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
-                      title={`切换执行引擎（当前：${engineLabel}）`}
-                    >
-                      <EngineMarkIcon
-                        loopPlugin={activeProfile?.loopPlugin}
-                        name={activeProfile?.name}
-                        className="h-3.5 w-3.5"
-                      />
-                      <span className="max-w-[96px] truncate">{engineLabel}</span>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-60 rounded-xl">
-                    <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground">
-                      执行引擎
-                    </div>
-                    {profiles.map((prof) => {
-                      const selected = activeProfile?.id === prof.id;
-                      return (
-                        <DropdownMenuItem
-                          key={prof.id}
-                          onClick={() =>
-                            void client.patchSessionMeta(sessionId, { profileId: prof.id })
-                          }
-                          className="flex items-center justify-between gap-2"
+                {/* 群组模式：一体化连体三栏群成员模型配置器；单 Agent 模式：彩色品牌引擎 + 模型选择 */}
+                {groupModelConfig ? (
+                  <GroupMemberModelPicker
+                    client={client}
+                    members={groupModelConfig.members}
+                    ownerAgentId={groupModelConfig.ownerAgentId}
+                    sessions={groupModelConfig.sessions}
+                    profiles={profiles}
+                    onUpdateMemberModel={groupModelConfig.onUpdateMemberModel}
+                  />
+                ) : (
+                  <>
+                    {/* 执行引擎选择 */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
+                          title={`切换执行引擎（当前：${engineLabel}）`}
                         >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <EngineMarkIcon loopPlugin={prof.loopPlugin} name={prof.name} />
-                            <div className="min-w-0">
-                              <div className="truncate text-xs font-medium">{prof.name}</div>
-                              <div className="truncate font-mono text-[10px] text-muted-foreground">
-                                {prof.modelName ||
-                                  (prof.loopPlugin === "builtin.loop.acp"
-                                    ? prof.acpCommand || "ACP"
-                                    : "ReAct")}
+                          <EngineMarkIcon
+                            loopPlugin={activeProfile?.loopPlugin}
+                            name={activeProfile?.name}
+                            acpCommand={activeProfile?.acpCommand}
+                            badge
+                            badgeSize="sm"
+                          />
+                          <span className="max-w-[96px] truncate">{engineLabel}</span>
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-60 rounded-xl">
+                        <div className="px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                          执行引擎
+                        </div>
+                        {profiles.map((prof) => {
+                          const selected = activeProfile?.id === prof.id;
+                          return (
+                            <DropdownMenuItem
+                              key={prof.id}
+                              onClick={() =>
+                                sessionId &&
+                                void client.patchSessionMeta(sessionId, { profileId: prof.id })
+                              }
+                              className="flex items-center justify-between gap-2"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <EngineMarkIcon
+                                  loopPlugin={prof.loopPlugin}
+                                  name={prof.name}
+                                  acpCommand={prof.acpCommand}
+                                  badge
+                                  badgeSize="sm"
+                                />
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-medium">{prof.name}</div>
+                                  <div className="truncate font-mono text-[10px] text-muted-foreground">
+                                    {prof.modelName ||
+                                      (prof.loopPlugin === "builtin.loop.acp"
+                                        ? prof.acpCommand || "ACP"
+                                        : "ReAct")}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
-                          </div>
-                          {selected && <Check className="h-3.5 w-3.5 text-foreground shrink-0" />}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                              {selected && <Check className="h-3.5 w-3.5 text-foreground shrink-0" />}
+                            </DropdownMenuItem>
+                          );
+                        })}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
 
-                {/* 模型选择 */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className="inline-flex h-[30px] min-w-0 max-w-[160px] items-center gap-1 rounded-full px-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
-                      title={`选择模型（当前：${effectiveModel || "默认模型"}）`}
-                    >
-                      <span className="truncate font-mono">
-                        {effectiveModel || "默认模型"}
-                      </span>
-                      <ChevronDown className="h-3 w-3 shrink-0 opacity-65" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-64 rounded-xl">
-                    <div className="flex items-center justify-between px-2 py-1 text-[10px] font-medium text-muted-foreground">
-                      <span>
-                        模型列表
-                        {activeProfile?.availableModels?.length
-                          ? ` · 已同步 ${activeProfile.availableModels.length}`
-                          : ""}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={probingModels}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          void handleProbeEngineModels();
-                        }}
-                        className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-foreground hover:bg-accent cursor-pointer disabled:opacity-50"
-                        title="同步探测本机/远程可用模型"
-                      >
-                        <RefreshCw
-                          className={`h-2.5 w-2.5 ${probingModels ? "animate-spin" : ""}`}
-                        />
-                        <span>同步</span>
-                      </button>
-                    </div>
-                    <DropdownMenuItem
-                      onClick={() =>
-                        void client.patchSessionMeta(sessionId, { model: "" })
-                      }
-                      className="flex items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="truncate">
-                        跟随引擎默认
-                        {activeProfile?.modelName ? ` (${activeProfile.modelName})` : ""}
-                      </span>
-                      {!sessionModel?.trim() && (
-                        <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
-                      )}
-                    </DropdownMenuItem>
-                    <div className="my-1 h-px bg-border" />
-                    <div className="max-h-52 overflow-y-auto">
-                      {modelOptions.map((m) => {
-                        const selected =
-                          sessionModel?.trim() === m ||
-                          (!sessionModel?.trim() && activeProfile?.modelName === m);
-                        return (
-                          <DropdownMenuItem
-                            key={m}
-                            onClick={() =>
-                              void client.patchSessionMeta(sessionId, { model: m })
-                            }
-                            className="flex items-center justify-between gap-2 font-mono text-[11.5px]"
+                    {/* 模型选择 */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="inline-flex h-[30px] min-w-0 max-w-[160px] items-center gap-1 rounded-full px-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground whitespace-nowrap cursor-pointer"
+                          title={`选择模型（当前：${effectiveModel || "默认模型"}）`}
+                        >
+                          <span className="truncate font-mono">
+                            {effectiveModel || "默认模型"}
+                          </span>
+                          <ChevronDown className="h-3 w-3 shrink-0 opacity-65" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="w-64 rounded-xl">
+                        <div className="flex items-center justify-between px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                          <span>
+                            模型列表
+                            {activeProfile?.availableModels?.length
+                              ? ` · 已同步 ${activeProfile.availableModels.length}`
+                              : ""}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={probingModels}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              void handleProbeEngineModels();
+                            }}
+                            className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-foreground hover:bg-accent cursor-pointer disabled:opacity-50"
+                            title="同步探测本机/远程可用模型"
                           >
-                            <span className="truncate">{m}</span>
-                            {selected && (
-                              <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
-                            )}
-                          </DropdownMenuItem>
-                        );
-                      })}
-                    </div>
-                    <div
-                      className="mt-1 border-t border-border p-1.5"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        value={customModelDraft}
-                        onChange={(e) => setCustomModelDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === "Enter" && customModelDraft.trim()) {
-                            e.preventDefault();
-                            void client.patchSessionMeta(sessionId, {
-                              model: customModelDraft.trim(),
-                            });
-                            setCustomModelDraft("");
+                            <RefreshCw
+                              className={`h-2.5 w-2.5 ${probingModels ? "animate-spin" : ""}`}
+                            />
+                            <span>同步</span>
+                          </button>
+                        </div>
+                        <DropdownMenuItem
+                          onClick={() =>
+                            sessionId &&
+                            void client.patchSessionMeta(sessionId, { model: "" })
                           }
-                        }}
-                        placeholder="输入自定义模型 ID 回车应用…"
-                        className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/50"
-                      />
-                    </div>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="truncate">
+                            跟随引擎默认
+                            {activeProfile?.modelName ? ` (${activeProfile.modelName})` : ""}
+                          </span>
+                          {!sessionModel?.trim() && (
+                            <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
+                          )}
+                        </DropdownMenuItem>
+                        <div className="my-1 h-px bg-border" />
+                        <div className="max-h-52 overflow-y-auto">
+                          {modelOptions.map((m) => {
+                            const selected =
+                              sessionModel?.trim() === m ||
+                              (!sessionModel?.trim() && activeProfile?.modelName === m);
+                            return (
+                              <DropdownMenuItem
+                                key={m}
+                                onClick={() =>
+                                  sessionId &&
+                                  void client.patchSessionMeta(sessionId, { model: m })
+                                }
+                                className="flex items-center justify-between gap-2 font-mono text-[11.5px]"
+                              >
+                                <span className="truncate">{m}</span>
+                                {selected && (
+                                  <Check className="h-3.5 w-3.5 text-foreground shrink-0" />
+                                )}
+                              </DropdownMenuItem>
+                            );
+                          })}
+                        </div>
+                        <div
+                          className="mt-1 border-t border-border p-1.5"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input
+                            value={customModelDraft}
+                            onChange={(e) => setCustomModelDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === "Enter" && customModelDraft.trim()) {
+                                e.preventDefault();
+                                if (sessionId) {
+                                  void client.patchSessionMeta(sessionId, {
+                                    model: customModelDraft.trim(),
+                                  });
+                                }
+                                setCustomModelDraft("");
+                              }
+                            }}
+                            placeholder="输入自定义模型 ID 回车应用…"
+                            className="w-full rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground placeholder:text-muted-foreground/70 outline-none focus:border-foreground/50"
+                          />
+                        </div>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </>
+                )}
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">

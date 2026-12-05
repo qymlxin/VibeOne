@@ -843,6 +843,7 @@ export function App() {
                 onOpenProjectOverview={() =>
                   openProjectOverview(activeGroup.projectId)
                 }
+                onNotify={showToast}
                 onOpenPanelTab={(kind, extra) => {
                   setRightPanelOpen(true);
                   setRequestedTab({
