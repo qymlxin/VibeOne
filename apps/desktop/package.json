@@ -6,7 +6,8 @@
   "scripts": {
     "web": "vite --host 127.0.0.1 --port 5174 --strictPort",
     "build:web": "vite build",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "build:electron": "tsc -p tsconfig.electron.json && node -e \"require('fs').writeFileSync('dist-electron/package.json', JSON.stringify({type:'commonjs'}))\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit"
   },
   "dependencies": {
     "@pierre/diffs": "^1.0.15",

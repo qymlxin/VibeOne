@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookmarkPlus,
   Check,
@@ -10,6 +10,7 @@ import {
   FileText,
   Folder,
   FolderOpen,
+  PanelRight,
   Search,
   X,
 } from "lucide-react";
@@ -92,6 +93,8 @@ function fileBadgeMeta(filename: string): {
   switch (ext) {
     case "rs":
       return { lang: "Rust", colorClass: "text-orange-500", kind: "code" };
+    case "go":
+      return { lang: "Go", colorClass: "text-cyan-500", kind: "code" };
     case "ts":
     case "tsx":
       return { lang: "TypeScript", colorClass: "text-blue-500", kind: "code" };
@@ -107,11 +110,11 @@ function fileBadgeMeta(filename: string): {
       return { lang: ext.toUpperCase(), colorClass: "text-indigo-500", kind: "json" };
     case "css":
     case "scss":
-      return { lang: "CSS", colorClass: "text-cyan-500", kind: "code" };
+      return { lang: "CSS", colorClass: "text-sky-500", kind: "code" };
     case "html":
       return { lang: "HTML", colorClass: "text-rose-500", kind: "code" };
     case "md":
-      return { lang: "Markdown", colorClass: "text-sky-500", kind: "text" };
+      return { lang: "Markdown", colorClass: "text-slate-500", kind: "text" };
     case "sh":
     case "zsh":
       return { lang: "Shell", colorClass: "text-emerald-500", kind: "code" };
@@ -131,7 +134,12 @@ function FileIcon({ name }: { name: string }) {
   return <FileText className={`h-3.5 w-3.5 shrink-0 ${meta.colorClass}`} />;
 }
 
+/**
+ * 1:1 复刻 Trae CN Agent 右侧文件面板布局：
+ * 左侧为全高 Shiki 语法高亮代码主视区，右侧为可折叠、带搜索的项目目录树。
+ */
 export function FileExplorerView({
+  workspaceName,
   files,
   selectedFile,
   loading,
@@ -140,6 +148,7 @@ export function FileExplorerView({
   onCloseFile,
   onSaveArtifact,
 }: {
+  workspaceName?: string;
   files: WorkspaceTreeEntry[];
   selectedFile: { path: string; content: string } | null;
   loading: boolean;
@@ -148,11 +157,36 @@ export function FileExplorerView({
   onCloseFile: () => void;
   onSaveArtifact: (path: string, content: string) => Promise<void>;
 }) {
+  const [treeOpen, setTreeOpen] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filter, setFilter] = useState("");
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() => new Set());
   const [copied, setCopied] = useState(false);
+  const autoOpenedRef = useRef<string | null>(null);
 
   const tree = useMemo(() => buildTree(files), [files]);
+
+  // 首次进入工作区自动选中首个核心代码/配置文件（类似 Trae 默认展示 main.go）
+  useEffect(() => {
+    if (selectedFile || files.length === 0) return;
+    const preferred = [
+      "README.md",
+      "Cargo.toml",
+      "package.json",
+      "main.go",
+      "src/main.rs",
+      "src/App.tsx",
+    ];
+    const target =
+      preferred
+        .map((p) => files.find((f) => !f.isDir && f.path === p))
+        .find(Boolean) ??
+      files.find((f) => !f.isDir && !f.path.split("/").some((p) => IGNORED_NAMES.has(p)));
+    if (target && autoOpenedRef.current !== target.path) {
+      autoOpenedRef.current = target.path;
+      onOpenFile(target);
+    }
+  }, [files, selectedFile, onOpenFile]);
 
   const flatMatches = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -184,11 +218,11 @@ export function FileExplorerView({
               if (node.isDir) toggleDir(node.path);
               else onOpenFile({ path: node.path, name: node.name, isDir: false, size: 0 });
             }}
-            style={{ paddingLeft: `${depth * 14 + 8}px` }}
-            className={`group flex w-full items-center gap-1.5 rounded-md pr-2 py-1 text-left text-xs transition-colors cursor-pointer ${
+            style={{ paddingLeft: `${depth * 12 + 8}px` }}
+            className={`group flex w-full items-center gap-1.5 rounded-md pr-2 py-1 text-left text-[12.5px] transition-colors cursor-pointer ${
               isSelected
-                ? "bg-accent text-accent-foreground font-medium"
-                : "text-foreground/90 hover:bg-surface"
+                ? "bg-accent text-foreground font-medium"
+                : "text-foreground/80 hover:bg-accent/60"
             }`}
           >
             {node.isDir ? (
@@ -199,9 +233,9 @@ export function FileExplorerView({
                   <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
                 )}
                 {isExpanded ? (
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 ) : (
-                  <Folder className="h-3.5 w-3.5 shrink-0 text-primary/85" />
+                  <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 )}
               </>
             ) : (
@@ -210,13 +244,13 @@ export function FileExplorerView({
                 <FileIcon name={node.name} />
               </>
             )}
-            <span className="truncate font-mono text-[11.5px]">{node.name}</span>
+            <span className="truncate">{node.name}</span>
           </button>
           {node.isDir && isExpanded && node.children.length > 0 && (
             <div className="relative">
               <div
-                style={{ left: `${depth * 14 + 14}px` }}
-                className="pointer-events-none absolute top-0 bottom-0 w-px bg-border/70"
+                style={{ left: `${depth * 12 + 13}px` }}
+                className="pointer-events-none absolute top-0 bottom-0 w-px bg-border/60"
               />
               {renderNodes(node.children, depth + 1)}
             </div>
@@ -228,7 +262,6 @@ export function FileExplorerView({
   const codeLines = useMemo(() => {
     if (!selectedFile) return [];
     const rawLines = (selectedFile.content || "").split("\n");
-    // 若后端 workspaceFileContent 返回带 `1: ...` 行号前缀，自动剥离避免与左侧行号槽重复
     const numbered =
       rawLines.length > 0 &&
       rawLines.slice(0, Math.min(5, rawLines.length)).every((l, i) =>
@@ -237,152 +270,183 @@ export function FileExplorerView({
     return numbered ? rawLines.map((l) => l.replace(/^\d+:\s?/, "")) : rawLines;
   }, [selectedFile]);
 
+  const selectedFileName = selectedFile?.path.split("/").pop() ?? "";
   const selectedMeta = selectedFile ? fileBadgeMeta(selectedFile.path) : null;
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col">
-      {/* 搜索栏 */}
-      <div className="border-b border-border bg-surface/50 px-2.5 py-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="快速查找工作区文件…"
-            className="h-7 bg-surface pl-8 pr-7 text-xs"
-          />
-          {filter && (
-            <button
-              type="button"
-              onClick={() => setFilter("")}
-              aria-label="清除搜索"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 目录树 / 搜索结果 */}
-      <ScrollArea className={selectedFile ? "h-[42%] border-b border-border" : "flex-1"}>
-        <div className="p-1.5">
-          {loading && files.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">
-              正在索引工作区文件…
-            </div>
-          ) : flatMatches ? (
-            flatMatches.length === 0 ? (
-              <div className="py-10 text-center text-xs text-muted-foreground">
-                未找到匹配 “{filter}” 的文件
-              </div>
-            ) : (
-              <div className="space-y-0.5">
-                {flatMatches.map((entry) => {
-                  const name = entry.path.split("/").pop() ?? entry.path;
-                  const dir = entry.path.includes("/")
-                    ? entry.path.slice(0, entry.path.lastIndexOf("/"))
-                    : "";
-                  const active = selectedFile?.path === entry.path;
-                  return (
-                    <button
-                      key={entry.path}
-                      type="button"
-                      onClick={() => onOpenFile(entry)}
-                      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors cursor-pointer ${
-                        active ? "bg-accent text-accent-foreground" : "hover:bg-surface"
-                      }`}
-                    >
-                      <FileIcon name={name} />
-                      <span className="truncate font-mono text-[11.5px] font-medium">
-                        {name}
-                      </span>
-                      {dir && (
-                        <span className="truncate font-mono text-[10.5px] text-muted-foreground ml-auto">
-                          {dir}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            )
-          ) : tree.length === 0 ? (
-            <div className="py-10 text-center text-xs text-muted-foreground">
-              当前工作区暂无可展示文件
-            </div>
-          ) : (
-            <div className="space-y-0.5">{renderNodes(tree, 0)}</div>
-          )}
-        </div>
-      </ScrollArea>
-
-      {/* 代码预览面板（双色主题自适应） */}
-      {selectedFile && (
-        <div className="flex flex-1 min-h-0 flex-col bg-surface">
-          <div className="flex items-center justify-between gap-2 border-b border-border bg-background-subtle px-3 py-1.5 text-[11px]">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <FileIcon name={selectedFile.path.split("/").pop() ?? selectedFile.path} />
-              <span className="truncate font-mono font-medium text-foreground" title={selectedFile.path}>
-                {selectedFile.path}
+    <div className="flex flex-1 min-h-0 flex-col bg-surface">
+      {/* 次级文件操作栏（对齐 Trae 截图：左文件名，右操作按钮 + 目录树开关） */}
+      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border px-3 text-xs">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {selectedFile ? (
+            <>
+              <FileIcon name={selectedFileName} />
+              <span className="truncate font-medium text-foreground" title={selectedFile.path}>
+                {selectedFileName}
               </span>
               {selectedMeta && (
-                <span className="rounded bg-surface px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground border border-border shrink-0">
+                <span className="hidden sm:inline text-[10.5px] text-muted-foreground font-mono">
                   {selectedMeta.lang} · {codeLines.length} 行
                 </span>
               )}
-            </div>
-            <div className="flex items-center gap-1 shrink-0">
+            </>
+          ) : (
+            <span className="text-muted-foreground">选择右侧文件查看源码</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {selectedFile && (
+            <>
               <Button
-                size="icon"
-                variant="ghost"
-                className="h-6 w-6"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-[11px]"
                 onClick={() => {
-                  void navigator.clipboard.writeText(selectedFile.content);
+                  void navigator.clipboard.writeText(codeLines.join("\n"));
                   setCopied(true);
                   setTimeout(() => setCopied(false), 1600);
                 }}
-                title="复制文件内容"
-                aria-label="复制文件内容"
               >
                 {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+                {copied ? "已复制" : "复制"}
               </Button>
               {canSaveArtifact && (
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-6 px-1.5 text-[11px] text-primary"
-                  onClick={() => void onSaveArtifact(selectedFile.path, selectedFile.content)}
+                  className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                  onClick={() => void onSaveArtifact(selectedFile.path, codeLines.join("\n"))}
+                  title="保存为会话产物"
                 >
-                  <BookmarkPlus className="h-3 w-3" />
-                  存为产物
+                  <BookmarkPlus className="h-3.5 w-3.5" />
                 </Button>
               )}
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-6 w-6"
+                className="h-7 w-7 text-muted-foreground hover:text-foreground"
                 onClick={onCloseFile}
-                title="关闭预览"
-                aria-label="关闭预览"
+                title="关闭文件预览"
+                aria-label="关闭文件预览"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </Button>
-            </div>
-          </div>
+            </>
+          )}
+          <Button
+            size="icon"
+            variant={treeOpen ? "secondary" : "ghost"}
+            className="h-7 w-7 text-muted-foreground hover:text-foreground"
+            onClick={() => setTreeOpen((v) => !v)}
+            title={treeOpen ? "收起右侧目录树" : "展开右侧目录树"}
+            aria-label="切换目录树"
+          >
+            <PanelRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
 
-          <div className="flex-1 overflow-auto bg-[#fafbfd] dark:bg-[#0b101b]">
-            {selectedFile.content ? (
+      {/* 左右双栏主体：左侧全高语法高亮代码，右侧可折叠目录树 */}
+      <div className="flex flex-1 min-h-0">
+        {/* 左侧主代码阅读区 */}
+        <div className="flex flex-1 min-w-0 flex-col overflow-auto bg-[#fafbfd] dark:bg-[#0f1116]">
+          {selectedFile ? (
+            selectedFile.content ? (
               <PierreCodeView
                 path={selectedFile.path}
                 content={codeLines.join("\n")}
               />
             ) : (
-              <div className="p-6 text-center text-xs text-muted-foreground">（空文件）</div>
-            )}
-          </div>
+              <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">
+                （空文件）
+              </div>
+            )
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-muted-foreground">
+              <FileCode2 className="mb-2 h-6 w-6 opacity-40" />
+              <p>从右侧项目目录选择任意文件即可语法高亮预览</p>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* 右侧项目目录树（1:1 复刻 Trae 右侧文件树） */}
+        {treeOpen && (
+          <div className="flex w-[206px] shrink-0 flex-col border-l border-border bg-surface">
+            <div className="flex h-9 shrink-0 items-center justify-between gap-1 px-2.5 text-xs">
+              <span className="truncate font-medium text-foreground/90">
+                {workspaceName || "工作区文件"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen((v) => !v);
+                  if (searchOpen) setFilter("");
+                }}
+                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground cursor-pointer"
+                title="搜索文件"
+                aria-label="搜索文件"
+              >
+                <Search className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {searchOpen && (
+              <div className="px-2 pb-1.5">
+                <Input
+                  autoFocus
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                  placeholder="过滤文件…"
+                  className="h-7 bg-background-subtle text-xs"
+                />
+              </div>
+            )}
+
+            <ScrollArea className="flex-1">
+              <div className="px-1.5 pb-2">
+                {loading && files.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-muted-foreground">
+                    正在索引目录…
+                  </div>
+                ) : flatMatches ? (
+                  flatMatches.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-muted-foreground">
+                      未找到匹配文件
+                    </div>
+                  ) : (
+                    <div className="space-y-0.5">
+                      {flatMatches.map((entry) => {
+                        const name = entry.path.split("/").pop() ?? entry.path;
+                        const active = selectedFile?.path === entry.path;
+                        return (
+                          <button
+                            key={entry.path}
+                            type="button"
+                            onClick={() => onOpenFile(entry)}
+                            className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs transition-colors cursor-pointer ${
+                              active ? "bg-accent text-foreground font-medium" : "hover:bg-accent/60"
+                            }`}
+                          >
+                            <FileIcon name={name} />
+                            <span className="truncate">{name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : tree.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-muted-foreground">
+                    暂无文件
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">{renderNodes(tree, 0)}</div>
+                )}
+              </div>
+            </ScrollArea>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

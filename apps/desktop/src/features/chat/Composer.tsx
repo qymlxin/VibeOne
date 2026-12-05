@@ -9,13 +9,14 @@ import {
 import {
   ArrowUp,
   AtSign,
-  Cpu,
   FileText,
   Folder,
   Image as ImageIcon,
-  Paperclip,
+  Laptop,
   Pause,
   Play,
+  Plus,
+  ShieldCheck,
   Slash,
   Sparkles,
   Square,
@@ -48,6 +49,7 @@ interface ComposerProps {
   spaceAgents: SpaceAgent[];
   externalDraftText?: string;
   onConsumeExternalDraft?: () => void;
+  heroMode?: boolean;
   onSend: (text: string, attachments: AttachmentMeta[]) => Promise<void>;
   onCancel: () => Promise<void>;
   onQueueAction: (
@@ -79,6 +81,7 @@ export function Composer({
   spaceAgents,
   externalDraftText,
   onConsumeExternalDraft,
+  heroMode = false,
   onSend,
   onCancel,
   onQueueAction,
@@ -306,15 +309,17 @@ export function Composer({
   };
 
   const modelLabel =
-    activeProfile?.apiKey?.trim() || config.modelApiKey.trim()
-      ? activeProfile?.modelName || config.modelName || "自定义模型"
-      : "内置本地演示模式";
+    activeProfile?.name ||
+    (config.modelApiKey.trim() ? config.modelName || "自定义模型" : "内置演示引擎");
+  const workspaceName =
+    workspacePath.split("/").filter(Boolean).pop() || workspacePath || "当前工作区";
+  const canSubmit = (Boolean(text.trim()) || attachments.length > 0) && !sending;
 
   return (
-    <div className="border-t border-border bg-background px-4 py-3">
-      <div className="relative mx-auto max-w-3xl space-y-2">
+    <div className={heroMode ? "w-full" : "px-4 pb-4 pt-2 bg-surface"}>
+      <div className={`relative mx-auto ${heroMode ? "max-w-2xl" : "max-w-3xl"} space-y-2`}>
         {queuedMessages.length > 0 && (
-          <div className="rounded-xl border border-border bg-surface px-3 py-2 text-xs space-y-1.5">
+          <div className="rounded-xl border border-border bg-background-subtle px-3 py-2 text-xs space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="font-medium text-foreground">
                 排队队列 ({queuedMessages.length}){" "}
@@ -433,7 +438,7 @@ export function Composer({
             </div>
           )}
 
-        <div className="rounded-2xl border border-border bg-surface p-2.5 shadow-sm focus-within:border-primary/60 transition-colors">
+        <div className="relative z-10 rounded-2xl border border-border bg-surface shadow-xs focus-within:border-foreground/25 transition-colors">
           {attachments.length > 0 && (
             <div className="mb-2 flex flex-wrap gap-1.5 px-1">
               {attachments.map((att) => (
@@ -463,7 +468,7 @@ export function Composer({
 
           <Textarea
             ref={textareaRef}
-            rows={2}
+            rows={heroMode ? 3 : 2}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -474,9 +479,9 @@ export function Composer({
             placeholder={
               isBusy
                 ? "当前正在执行：现在发送的消息将自动进入排队…"
-                : "输入问题或指令…（输入 @ 引用文件，输入 / 呼出命令与本地技能，或 `run: echo Hi` / `ask:`）"
+                : "@ 引用上下文，/ 呼出命令与技能"
             }
-            className="min-h-[52px] max-h-40 border-0 bg-transparent px-1.5 py-1 text-sm shadow-none focus-visible:shadow-none"
+            className={`${heroMode ? "min-h-[76px]" : "min-h-[48px]"} max-h-44 border-0 bg-transparent px-3 pt-3 pb-1 text-sm shadow-none focus-visible:shadow-none placeholder:text-muted-foreground/65`}
           />
 
           <input
@@ -492,25 +497,32 @@ export function Composer({
             }}
           />
 
-          <div className="mt-2 flex items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+          {/* 上层卡片底部工具栏：+ / 权限状态 / @ / / / 右侧模型选择 + 薄荷绿发送键 */}
+          <div className="flex items-center justify-between gap-2 px-2.5 pb-2.5 pt-1">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7"
+                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
                 disabled={uploading || attachments.length >= 5}
                 onClick={() => fileInputRef.current?.click()}
                 title="上传文件或图片附件"
                 aria-label="上传附件"
               >
-                <Paperclip className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
               </Button>
+
+              <span className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {config.autoApproveRead ? "只读免审" : "按需确认"}
+              </span>
+
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7"
+                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   const next = `${text}${text && !text.endsWith(" ") ? " " : ""}@`;
                   setText(next);
@@ -527,7 +539,7 @@ export function Composer({
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7"
+                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
                 onClick={() => {
                   const next = `${text}${text && !text.endsWith(" ") ? " " : ""}/`;
                   setText(next);
@@ -540,35 +552,66 @@ export function Composer({
               >
                 <Slash className="h-3.5 w-3.5" />
               </Button>
-
-              <span className="ml-1 inline-flex items-center gap-1 rounded-md bg-background-subtle px-2 py-0.5 border border-border">
-                <Cpu className="h-3 w-3 text-primary" />
-                {activeProfile?.name ? `${activeProfile.name} · ` : ""}
-                {modelLabel}
-              </span>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent transition-colors">
+                {modelLabel}
+              </span>
+
               {isBusy && (
                 <Button
                   size="sm"
                   variant="destructive"
+                  className="h-8 rounded-lg px-2.5 text-xs"
                   onClick={() => void onCancel()}
                 >
-                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <Square className="h-3 w-3 fill-current" />
                   停止
                 </Button>
               )}
-              <Button
-                size="sm"
-                disabled={(!text.trim() && attachments.length === 0) || sending}
+
+              <button
+                type="button"
+                disabled={!canSubmit}
                 onClick={() => void handleSubmit()}
+                aria-label={isBusy ? "加入队列" : "发送消息"}
+                title={isBusy ? "加入队列" : "发送消息 (Enter)"}
+                style={
+                  canSubmit
+                    ? {
+                        backgroundColor: "var(--mint-bg)",
+                        color: "var(--mint-fg)",
+                      }
+                    : undefined
+                }
+                className={`flex h-8 w-8 items-center justify-center rounded-lg transition-all ${
+                  canSubmit
+                    ? "cursor-pointer hover:brightness-95 shadow-2xs"
+                    : "bg-accent text-muted-foreground/45 cursor-not-allowed"
+                }`}
               >
-                <ArrowUp className="h-3.5 w-3.5" />
-                {isBusy ? "加入队列" : "发送"}
-              </Button>
+                <ArrowUp className="h-4 w-4 stroke-[2.2]" />
+              </button>
             </div>
           </div>
+        </div>
+
+        {/* Trae SOLO 标志性下层柔和灰底托盘（运行环境 + 当前项目目录） */}
+        <div className="-mt-3.5 rounded-b-2xl border border-t-0 border-border bg-background-subtle px-3.5 pb-2 pt-3.5 flex items-center gap-4 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 font-medium text-foreground/80">
+            <Laptop className="h-3.5 w-3.5 text-muted-foreground" />
+            本地 Local
+          </span>
+          <button
+            type="button"
+            onClick={() => onOpenPanelTab("files")}
+            className="inline-flex items-center gap-1.5 truncate hover:text-foreground transition-colors cursor-pointer"
+            title={workspacePath}
+          >
+            <Folder className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            <span className="truncate max-w-[260px]">{workspaceName}</span>
+          </button>
         </div>
       </div>
     </div>

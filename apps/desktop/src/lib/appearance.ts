@@ -40,18 +40,13 @@ export function applyThemeAndAccent(themeMode: string, accentColor: string) {
   } else {
     root.classList.remove("dark");
   }
-  const color = accentColor?.trim() || "#2563eb";
-  root.style.setProperty("--primary", color);
+  const color = accentColor?.trim() || "#2f74ff";
   root.style.setProperty("--ring", color);
-  // 为浅色与深色模式计算柔和强调色背景
-  root.style.setProperty(
-    "--accent",
-    effective === "dark" ? `color-mix(in srgb, ${color} 18%, transparent)` : `color-mix(in srgb, ${color} 12%, white)`
-  );
-  root.style.setProperty(
-    "--accent-fg",
-    effective === "dark" ? `color-mix(in srgb, ${color} 55%, white)` : color
-  );
+  root.style.setProperty("--brand-blue", color);
+  // 保持 Trae SOLO 中性通透悬浮底色（--accent / --primary 交由 globals.css 精确色板管理）
+  root.style.removeProperty("--primary");
+  root.style.removeProperty("--accent");
+  root.style.removeProperty("--accent-fg");
 }
 
 export function useThemeSync(themeMode: string, accentColor: string) {

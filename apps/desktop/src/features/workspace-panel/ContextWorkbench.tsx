@@ -266,14 +266,17 @@ export function ContextWorkbench({
   const hasTerminalTab = tabs.some((t) => t.kind === "terminal");
   const hasBrowserTab = tabs.some((t) => t.kind === "browser");
 
+  const workspaceName =
+    workspacePath?.split("/").filter(Boolean).pop() ?? "工作区";
+
   return (
     <aside
-      style={{ width: expanded ? Math.max(width, 580) : width }}
-      className="flex h-full shrink-0 flex-col border-l border-border bg-background-subtle"
+      style={{ width: expanded ? Math.max(width, 640) : width }}
+      className="trae-card flex h-full shrink-0 flex-col overflow-hidden"
     >
-      {/* 顶部多标签条 */}
-      <header className="flex h-12 shrink-0 items-center justify-between gap-1 border-b border-border bg-surface/60 px-2">
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+      {/* 顶部轻盈多标签条（对齐 Trae SOLO 右侧白卡顶栏） */}
+      <header className="app-drag-region flex h-11 shrink-0 items-center justify-between gap-1 border-b border-border bg-surface px-2.5">
+        <div className="app-no-drag flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {tabs.map((tab) => {
             const active = tab.id === activeTab?.id;
             return (
@@ -362,7 +365,7 @@ export function ContextWorkbench({
           </DropdownMenu>
         </div>
 
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="app-no-drag flex items-center gap-0.5 shrink-0">
           <Button
             size="icon"
             variant="ghost"
@@ -400,9 +403,10 @@ export function ContextWorkbench({
         </div>
       </header>
 
-      {/* 文件浏览器 */}
+      {/* 文件浏览器（Trae 同款左右双栏：左 Shiki 语法高亮代码，右项目文件树） */}
       {activeTab?.kind === "files" && (
         <FileExplorerView
+          workspaceName={workspaceName}
           files={files}
           selectedFile={selectedFile}
           loading={loading}

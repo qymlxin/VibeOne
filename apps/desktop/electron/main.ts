@@ -7,25 +7,56 @@ import {
   shell,
   WebContentsView,
 } from "electron";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+interface DaemonConnection {
+  url: string;
+  wsUrl: string;
+  token: string;
+  pid: number;
+  version: string;
+  dataDir: string;
+}
+
+interface BrowserBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface BrowserOpenArgs {
+  id: string;
+  address: string;
+  bounds?: BrowserBounds;
+}
+
+interface BrowserLayoutArgs {
+  id: string;
+  bounds?: BrowserBounds;
+  visible: boolean;
+}
+
+interface BrowserActionArgs {
+  id: string;
+  action: "navigate" | "reload" | "back" | "forward" | "close";
+  address?: string | null;
+}
+
 const REPO_ROOT = path.resolve(__dirname, "../../..");
 const DATA_DIR = process.env.VIBEONE_DATA_DIR || path.join(os.homedir(), ".vibeone");
 const DISCOVERY_FILE = path.join(DATA_DIR, "daemon.json");
 
-let mainWindow = null;
-let spawnedDaemon = null;
-let cachedConnection = null;
+let mainWindow: BrowserWindow | null = null;
+let spawnedDaemon: ChildProcess | null = null;
+let cachedConnection: DaemonConnection | null = null;
 
-/** @type {Map<string, WebContentsView>} */
-const browserViews = new Map();
+const browserViews = new Map<string, WebContentsView>();
 
-async function probeHealth(url) {
+async function probeHealth(url: string): Promise<boolean> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 1500);
@@ -37,16 +68,16 @@ async function probeHealth(url) {
   }
 }
 
-function readDiscovery() {
+function readDiscovery(): DaemonConnection | null {
   try {
     if (!fs.existsSync(DISCOVERY_FILE)) return null;
-    return JSON.parse(fs.readFileSync(DISCOVERY_FILE, "utf8"));
+    return JSON.parse(fs.readFileSync(DISCOVERY_FILE, "utf8")) as DaemonConnection;
   } catch {
     return null;
   }
 }
 
-function findDaemonBinary() {
+function findDaemonBinary(): string | null {
   const ext = process.platform === "win32" ? ".exe" : "";
   const candidates = [
     path.join(REPO_ROOT, "target", "release", `vibeone-daemon${ext}`),
@@ -59,19 +90,18 @@ function findDaemonBinary() {
   return null;
 }
 
-async function ensureDaemonConnected() {
+async function ensureDaemonConnected(): Promise<DaemonConnection> {
   if (cachedConnection && (await probeHealth(cachedConnection.url))) {
     return cachedConnection;
   }
 
-  // 1. 优先附着已运行的共享 vibeone-daemon（支持与 CLI 实时互通）
+  // 优先附着已运行的共享 Rust vibeone-daemon（实现与 CLI 实时互通）
   const existing = readDiscovery();
   if (existing?.url && (await probeHealth(existing.url))) {
     cachedConnection = existing;
     return existing;
   }
 
-  // 2. 启动 Rust vibeone-daemon 子进程
   const bin = findDaemonBinary();
   if (!bin) {
     throw new Error(
@@ -85,7 +115,7 @@ async function ensureDaemonConnected() {
     env: { ...process.env },
   });
 
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
     const conn = readDiscovery();
     if (conn?.url && (await probeHealth(conn.url))) {
@@ -94,11 +124,11 @@ async function ensureDaemonConnected() {
     }
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error("启动 Rust vibeone-daemon 超时，请检查日志或端口状态");
+  throw new Error("启动 Rust vibeone-daemon 超时，请检查本地端口或日志状态");
 }
 
-function normalizeUrl(raw) {
-  const trimmed = String(raw || "").trim();
+function normalizeUrl(raw: string): string {
+  const trimmed = raw.trim();
   if (!trimmed) return "";
   if (trimmed.includes("://")) return trimmed;
   if (trimmed.startsWith("localhost") || trimmed.startsWith("127.0.0.1")) {
@@ -107,21 +137,21 @@ function normalizeUrl(raw) {
   return `https://${trimmed}`;
 }
 
-function sendToRenderer(channel, payload) {
+function sendToRenderer(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send(channel, payload);
   }
 }
 
-function createWindow() {
+function createWindow(): void {
   const isMac = process.platform === "darwin";
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
     minWidth: 960,
-    minHeight: 620,
+    minHeight: 640,
     title: "VibeOne",
-    backgroundColor: "#0b0f17",
+    backgroundColor: "#f3f4f6",
     ...(isMac
       ? {
           titleBarStyle: "hiddenInset",
@@ -129,7 +159,7 @@ function createWindow() {
         }
       : {}),
     webPreferences: {
-      preload: path.join(__dirname, "preload.cjs"),
+      preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -147,14 +177,16 @@ function createWindow() {
     for (const view of browserViews.values()) {
       try {
         view.webContents.close();
-      } catch {}
+      } catch {
+        // 忽略窗口关闭时的清理异常
+      }
     }
     browserViews.clear();
     mainWindow = null;
   });
 }
 
-// ==================== IPC 通道（极简原生展示桥接） ====================
+// ==================== 核心原生展示 IPC 通道 ====================
 
 ipcMain.handle("daemon_connection", () => ensureDaemonConnected());
 
@@ -172,10 +204,10 @@ ipcMain.handle("choose_workspace", async () => {
   const res = await dialog.showOpenDialog(mainWindow, {
     properties: ["openDirectory", "createDirectory"],
   });
-  return res.canceled ? null : res.filePaths[0] ?? null;
+  return res.canceled ? null : (res.filePaths[0] ?? null);
 });
 
-ipcMain.handle("open_external", async (_ev, url) => {
+ipcMain.handle("open_external", async (_ev, url: string) => {
   if (typeof url === "string" && url.trim()) {
     await shell.openExternal(url);
   }
@@ -186,26 +218,31 @@ ipcMain.handle("notification_permission", () => ({
   source: "electron-native",
 }));
 
-ipcMain.handle("desktop_notify", (_ev, title, body) => {
+ipcMain.handle("desktop_notify", (_ev, title: string, body: string) => {
   if (Notification.isSupported()) {
-    new Notification({ title: String(title || "VibeOne"), body: String(body || "") }).show();
+    new Notification({
+      title: String(title || "VibeOne"),
+      body: String(body || ""),
+    }).show();
   }
 });
 
-// ==================== 原生 WebContentsView 自适应浏览器 ====================
+// ==================== 原生 WebContentsView 1:1 自适应内嵌浏览器 ====================
 
-ipcMain.handle("browser_open", async (_ev, { id, address, bounds }) => {
+ipcMain.handle("browser_open", async (_ev, args: BrowserOpenArgs) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  const url = normalizeUrl(address);
+  const url = normalizeUrl(args.address);
   if (!url) throw new Error("请输入有效的网页地址");
 
-  const existing = browserViews.get(id);
+  const existing = browserViews.get(args.id);
   if (existing) {
     try {
       mainWindow.contentView.removeChildView(existing);
       existing.webContents.close();
-    } catch {}
-    browserViews.delete(id);
+    } catch {
+      // 忽略清理异常
+    }
+    browserViews.delete(args.id);
   }
 
   const view = new WebContentsView({
@@ -217,16 +254,15 @@ ipcMain.handle("browser_open", async (_ev, { id, address, bounds }) => {
     },
   });
 
-  // 1:1 严格对齐主窗口内容坐标系，完整自适应容器宽高
   view.setBounds({
-    x: Math.max(0, Math.round(bounds?.x ?? 0)),
-    y: Math.max(0, Math.round(bounds?.y ?? 0)),
-    width: Math.max(1, Math.round(bounds?.width ?? 400)),
-    height: Math.max(1, Math.round(bounds?.height ?? 300)),
+    x: Math.max(0, Math.round(args.bounds?.x ?? 0)),
+    y: Math.max(0, Math.round(args.bounds?.y ?? 0)),
+    width: Math.max(1, Math.round(args.bounds?.width ?? 400)),
+    height: Math.max(1, Math.round(args.bounds?.height ?? 300)),
   });
 
   mainWindow.contentView.addChildView(view);
-  browserViews.set(id, view);
+  browserViews.set(args.id, view);
 
   const wc = view.webContents;
   wc.setWindowOpenHandler(({ url: nextUrl }) => {
@@ -234,59 +270,69 @@ ipcMain.handle("browser_open", async (_ev, { id, address, bounds }) => {
     return { action: "deny" };
   });
   wc.on("did-start-loading", () => {
-    sendToRenderer("browser://state", { id, state: "loading", url: wc.getURL() || url });
+    sendToRenderer("browser://state", {
+      id: args.id,
+      state: "loading",
+      url: wc.getURL() || url,
+    });
   });
   wc.on("did-stop-loading", () => {
-    sendToRenderer("browser://state", { id, state: "ready", url: wc.getURL() || url });
+    sendToRenderer("browser://state", {
+      id: args.id,
+      state: "ready",
+      url: wc.getURL() || url,
+    });
   });
   wc.on("did-navigate", (_e, navUrl) => {
-    sendToRenderer("browser://state", { id, state: "ready", url: navUrl });
+    sendToRenderer("browser://state", { id: args.id, state: "ready", url: navUrl });
   });
   wc.on("did-navigate-in-page", (_e, navUrl) => {
-    sendToRenderer("browser://state", { id, state: "ready", url: navUrl });
+    sendToRenderer("browser://state", { id: args.id, state: "ready", url: navUrl });
   });
 
   await wc.loadURL(url);
 });
 
-ipcMain.handle("browser_layout", (_ev, { id, bounds, visible }) => {
+ipcMain.handle("browser_layout", (_ev, args: BrowserLayoutArgs) => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  const view = browserViews.get(id);
+  const view = browserViews.get(args.id);
   if (!view) return;
-  if (visible && bounds && bounds.width > 8 && bounds.height > 8) {
+  if (args.visible && args.bounds && args.bounds.width > 8 && args.bounds.height > 8) {
     view.setVisible(true);
     view.setBounds({
-      x: Math.max(0, Math.round(bounds.x)),
-      y: Math.max(0, Math.round(bounds.y)),
-      width: Math.max(1, Math.round(bounds.width)),
-      height: Math.max(1, Math.round(bounds.height)),
+      x: Math.max(0, Math.round(args.bounds.x)),
+      y: Math.max(0, Math.round(args.bounds.y)),
+      width: Math.max(1, Math.round(args.bounds.width)),
+      height: Math.max(1, Math.round(args.bounds.height)),
     });
   } else {
     view.setVisible(false);
   }
 });
 
-ipcMain.handle("browser_action", async (_ev, { id, action, address }) => {
-  const view = browserViews.get(id);
+ipcMain.handle("browser_action", async (_ev, args: BrowserActionArgs) => {
+  const view = browserViews.get(args.id);
   if (!view) return;
-  if (action === "close") {
+  if (args.action === "close") {
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.contentView.removeChildView(view);
       }
       view.webContents.close();
-    } catch {}
-    browserViews.delete(id);
+    } catch {
+      // 忽略清理异常
+    }
+    browserViews.delete(args.id);
     return;
   }
   const wc = view.webContents;
-  if (action === "navigate" && address) {
-    await wc.loadURL(normalizeUrl(address));
-  } else if (action === "reload") {
+  if (args.action === "navigate" && args.address) {
+    await wc.loadURL(normalizeUrl(args.address));
+  } else if (args.action === "reload") {
     wc.reload();
-  } else if (action === "back" && wc.navigationHistory.canGoBack()) {
+  } else if (args.action === "back" && wc.navigationHistory.canGoBack()) {
     wc.navigationHistory.goBack();
-  } else if (action === "forward" && wc.navigationHistory.canGoForward()) {
+  } else if (args.action === "forward" && wc.navigationHistory.canGoForward()) {
     wc.navigationHistory.goForward();
   }
 });

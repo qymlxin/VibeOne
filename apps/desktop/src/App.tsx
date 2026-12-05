@@ -51,13 +51,13 @@ export function App() {
   const [activeView, setActiveView] = useState<ActiveView>({ kind: "home" });
   const [activeSession, setActiveSession] = useState<SessionDetail | null>(null);
 
-  const [sidebarWidth, setSidebarWidth] = useState(264);
+  const [sidebarWidth, setSidebarWidth] = useState(248);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const hoverCloseTimer = useRef<number | null>(null);
 
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
-  const [panelWidth, setPanelWidth] = useState(420);
+  const [panelWidth, setPanelWidth] = useState(490);
   const [panelExpanded, setPanelExpanded] = useState(false);
   const [requestedTab, setRequestedTab] = useState<{
     kind: string;
@@ -119,7 +119,7 @@ export function App() {
     void bootstrap();
   }, [bootstrap]);
 
-  // ⌘B / Ctrl+B 快捷键收起或固定左侧边栏（对齐 Trae SOLO / VS Code 习惯）
+  // ⌘B 收起/固定左侧边栏，⌘N 快速新建任务（对齐 Trae CN Agent 快捷键）
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
@@ -129,6 +129,9 @@ export function App() {
           if (!next) setSidebarHovered(false);
           return next;
         });
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setActiveView({ kind: "new_session" });
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -286,7 +289,27 @@ export function App() {
     },
     onOpenNewProject: () => setNewProjectOpen(true),
     onOpenHome: () => setActiveView({ kind: "home" }),
-    onOpenNewSession: () => setActiveView({ kind: "new_session" }),
+    onOpenNewSession: async () => {
+      const ws = activeProject?.paths[0] ?? snapshot.workspaces[0]?.path;
+      if (ws) {
+        const created = await client.createSession({
+          workspacePath: ws,
+          projectId: activeProject?.id,
+          profileId: snapshot.config.defaultProfileId ?? undefined,
+          loopPlugin: snapshot.config.activeLoopPlugin,
+        });
+        setActiveSession(created);
+        setActiveView({ kind: "session", sessionId: created.id });
+      } else {
+        setActiveView({ kind: "new_session" });
+      }
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
+    onOpenArtifacts: () => {
+      setRightPanelOpen(true);
+      setRequestedTab({ kind: "artifacts", key: `artifacts-${Date.now()}` });
+      if (sidebarCollapsed) setSidebarHovered(false);
+    },
     onCreateQuickAgent: () => setActiveView({ kind: "home" }),
     onCreateQuickGroup: () => setActiveView({ kind: "home" }),
     onSelectSession: (id: string) => {
@@ -378,6 +401,12 @@ export function App() {
           </>
         )}
 
+        {/* Trae SOLO 柔和画布中的悬浮卡片主内容区（中央卡片 + 透明 8px 拖拽缝隙 + 右侧工作区卡片） */}
+        <div
+          className={`flex min-w-0 flex-1 h-full py-2 pr-2 ${
+            sidebarCollapsed ? "pl-2" : "pl-0"
+          }`}
+        >
         {/* 中央主视图路由 */}
         {activeView.kind === "settings" ? (
           <SettingsCenter
@@ -554,6 +583,7 @@ export function App() {
             />
           </div>
         )}
+        </div>
 
         <CreateProjectDialog
           open={newProjectOpen}
