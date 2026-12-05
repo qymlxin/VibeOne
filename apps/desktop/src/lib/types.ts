@@ -201,6 +201,8 @@ export interface SpaceGroup {
   projectId: string;
   name: string;
   memberAgentIds: string[];
+  /** 群负责人 Agent ID（未 @ 成员时默认路由给该负责人） */
+  ownerAgentId?: string | null;
   masterAgentId?: string | null;
   masterSessionId?: string | null;
   messages: GroupMessage[];
@@ -432,6 +434,31 @@ export interface SkillInfo {
   description: string;
   path: string;
   source: string;
+}
+
+export interface McpServerInfo {
+  id: string;
+  name: string;
+  source: string;
+  transport: string;
+  summary: string;
+  enabled: boolean;
+}
+
+export interface WorkspaceCapabilities {
+  skills: SkillInfo[];
+  mcpServers: McpServerInfo[];
+  engineTools: string[];
+}
+
+export interface WebAnnotationItem {
+  id: number;
+  url: string;
+  label: string;
+  selector: string;
+  note: string;
+  xPercent?: number;
+  yPercent?: number;
 }
 
 export type DaemonEventPayload =

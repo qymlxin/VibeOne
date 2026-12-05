@@ -2,20 +2,23 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Editorial Cobalt（舒展钴蓝 · 紧凑工作台版）双主题视觉令牌 */
+/* VibeOne v4 现代柔和圆角工作台（Soft Rounded Bento + Editorial Cobalt）双主题视觉令牌 */
 :root {
-  --bg: #f6f7f9;
-  --bg-subtle: #eff2f6;
-  --sidebar: #eceff4;
-  --bar: #eceff4;
+  --bg: #f5f6f9;
+  --bg-subtle: #edf0f5;
+  --rail-bg: #e7ebf2;
+  --sidebar: #eef1f6;
+  --bar: #eef1f6;
   --surface: #ffffff;
   --surface-elevated: #f8f9fc;
+  --collage-bg: #eef2f8;
+  --card-highlight: rgba(255, 255, 255, 0.85);
   --fg: #141821;
   --fg-muted: #647084;
-  --border: rgba(15, 23, 42, 0.1);
+  --border: rgba(15, 23, 42, 0.09);
   --primary: #3564f5;
   --primary-fg: #ffffff;
-  --accent: rgba(15, 23, 42, 0.055);
+  --accent: rgba(15, 23, 42, 0.05);
   --accent-fg: #141821;
   --selected: rgba(53, 100, 245, 0.11);
   --selected-fg: #2651d6;
@@ -30,27 +33,30 @@
   --ring: #3564f5;
   --code-bg: #f8fafc;
   --code-fg: #1e293b;
-  --card-shadow: 0 1px 4px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.035);
+  --card-shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
 }
 
 .dark {
-  --bg: #0e1116;
-  --bg-subtle: #141923;
-  --sidebar: #131720;
-  --bar: #131720;
-  --surface: #151a23;
-  --surface-elevated: #1b2230;
-  --fg: #edf1f7;
-  --fg-muted: #8490a6;
-  --border: rgba(255, 255, 255, 0.09);
+  --bg: #101216;
+  --bg-subtle: #15181f;
+  --rail-bg: #0c0e12;
+  --sidebar: #14171d;
+  --bar: #14171d;
+  --surface: #181b22;
+  --surface-elevated: #1f232c;
+  --collage-bg: #12151b;
+  --card-highlight: rgba(255, 255, 255, 0.035);
+  --fg: #eef1f6;
+  --fg-muted: #8b95a8;
+  --border: rgba(255, 255, 255, 0.08);
   --primary: #5b82ff;
   --primary-fg: #ffffff;
-  --accent: rgba(255, 255, 255, 0.06);
-  --accent-fg: #edf1f7;
+  --accent: rgba(255, 255, 255, 0.055);
+  --accent-fg: #eef1f6;
   --selected: rgba(91, 130, 255, 0.16);
-  --selected-fg: #93b0ff;
-  --mint-bg: rgba(56, 198, 119, 0.16);
-  --mint-hover: rgba(56, 198, 119, 0.25);
+  --selected-fg: #99b4ff;
+  --mint-bg: rgba(56, 198, 119, 0.15);
+  --mint-hover: rgba(56, 198, 119, 0.24);
   --mint-fg: #4ade80;
   --brand-blue: #5b82ff;
   --destructive: #f06262;
@@ -58,9 +64,9 @@
   --success: #38c677;
   --warning: #e5a93b;
   --ring: #5b82ff;
-  --code-bg: #0b0e14;
+  --code-bg: #0b0d12;
   --code-fg: #e2e8f0;
-  --card-shadow: 0 2px 10px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
 
 @theme inline {
@@ -171,10 +177,87 @@
   }
 }
 
-/* 兼容类名：在紧凑一体式工作台中作为柔和卡片使用 */
+/* 兼容类名：在紧凑一体式工作台中作为现代柔和圆角卡片使用 */
 .trae-card {
   background-color: var(--surface);
   box-shadow: var(--card-shadow);
+}
+
+/* v4 容器查询防拥挤系统：中央舞台与右侧抽屉根据自身真实宽度自适应列数，彻底杜绝中文竖排换行 */
+.center-stage-container {
+  container-type: inline-size;
+  container-name: center-stage;
+}
+
+.right-drawer-container {
+  container-type: inline-size;
+  container-name: right-drawer;
+}
+
+.v4-bento-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+  transition: border-color 160ms ease, background-color 160ms ease, transform 160ms ease;
+}
+
+.v4-bento-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
+}
+
+.v4-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v4-project-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v4-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v4-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v4-launcher-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@container center-stage (max-width: 780px) {
+  .v4-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .v4-project-grid,
+  .v4-agent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container center-stage (max-width: 540px) {
+  .v4-project-grid,
+  .v4-agent-grid,
+  .v4-split-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container right-drawer (max-width: 340px) {
+  .v4-launcher-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* 原版 diff-treatment 统一色彩变量与 Shimmer 扫光动画（对齐 Vercel ai-elements） */

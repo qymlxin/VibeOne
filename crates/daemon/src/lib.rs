@@ -35,7 +35,8 @@ use vibeone_protocol::{
     PromoteSessionToAgentRequest, QueueActionRequest, RemoteConfig, ResolveApprovalRequest,
     ResolveInputRequest, RuntimeConfigPatch, SaveProjectRequest, SaveSpaceAgentRequest,
     SendGroupMessageRequest, SendMessageRequest, SessionMetaPatch, TogglePluginRequest,
-    UpdatePluginConfigRequest, UpdateTeamMembersRequest, UploadAttachmentRequest,
+    UpdatePluginConfigRequest, UpdateTeamMembersRequest, UpdateTeamOwnerRequest,
+    UploadAttachmentRequest,
 };
 
 #[derive(Clone)]
@@ -152,6 +153,10 @@ fn build_router(state: AppState) -> Router {
             put(handle_update_team_members),
         )
         .route(
+            "/v2/spaces/groups/{id}/owner",
+            put(handle_update_team_owner),
+        )
+        .route(
             "/v2/spaces/groups/{id}/messages",
             post(handle_send_group_message),
         )
@@ -216,6 +221,10 @@ fn build_router(state: AppState) -> Router {
         .route("/v2/workspace/files", get(handle_workspace_files))
         .route("/v2/workspace/references", get(handle_workspace_references))
         .route("/v2/workspace/skills", get(handle_workspace_skills))
+        .route(
+            "/v2/workspace/capabilities",
+            get(handle_workspace_capabilities),
+        )
         .route("/v2/workspace/git", get(handle_workspace_git))
         .route("/v2/workspace/file", get(handle_workspace_file))
         .route("/v2/workspace/preview", get(handle_workspace_preview))
@@ -405,6 +414,7 @@ async fn handle_create_space_group(
             &body.project_id,
             &body.name,
             body.member_agent_ids,
+            body.owner_agent_id,
             body.profile_id,
             body.model,
         )
@@ -433,6 +443,21 @@ async fn handle_update_team_members(
     match state
         .kernel
         .update_team_members(&id, body.member_agent_ids)
+        .await
+    {
+        Ok(group) => Json(group).into_response(),
+        Err(err) => err_response(StatusCode::BAD_REQUEST, err),
+    }
+}
+
+async fn handle_update_team_owner(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Json(body): Json<UpdateTeamOwnerRequest>,
+) -> Response {
+    match state
+        .kernel
+        .update_team_owner(&id, &body.owner_agent_id)
         .await
     {
         Ok(group) => Json(group).into_response(),
@@ -883,6 +908,13 @@ async fn handle_workspace_skills(
     Query(q): Query<WorkspacePathQuery>,
 ) -> impl IntoResponse {
     Json(state.kernel.workspace_skills(&q.path))
+}
+
+async fn handle_workspace_capabilities(
+    State(state): State<AppState>,
+    Query(q): Query<WorkspacePathQuery>,
+) -> impl IntoResponse {
+    Json(state.kernel.workspace_capabilities(&q.path))
 }
 
 async fn handle_workspace_git(

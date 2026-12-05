@@ -73,6 +73,7 @@ interface CreateSessionDialogProps {
     projectId: string;
     name: string;
     memberAgentIds: string[];
+    ownerAgentId?: string;
     profileId?: string;
     model?: string;
   }) => Promise<void>;
@@ -135,9 +136,10 @@ export function CreateSessionDialog({
   const [avatarShape, setAvatarShape] = useState<string>("hexagon");
   const [joinTeamId, setJoinTeamId] = useState<string>("");
 
-  // Agent Team 字段
+  // Agent 群组字段
   const [teamName, setTeamName] = useState("");
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [ownerAgentId, setOwnerAgentId] = useState<string>("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +176,7 @@ export function CreateSessionDialog({
     setJoinTeamId(initialJoinTeamId ?? "");
     setTeamName("");
     setSelectedMemberIds([]);
+    setOwnerAgentId("");
     setError(null);
   }, [
     open,
@@ -249,9 +252,15 @@ export function CreateSessionDialog({
   };
 
   const toggleMember = (id: string) => {
-    setSelectedMemberIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setSelectedMemberIds((prev) => {
+      const next = prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : [...prev, id];
+      setOwnerAgentId((curr) =>
+        next.includes(curr) ? curr : (next[0] ?? "")
+      );
+      return next;
+    });
   };
 
   const canSubmit = useMemo(() => {
@@ -311,6 +320,7 @@ export function CreateSessionDialog({
           projectId: currentProject.id,
           name: teamName.trim(),
           memberAgentIds: selectedMemberIds,
+          ownerAgentId: ownerAgentId || selectedMemberIds[0] || undefined,
           profileId: currentProfile?.id,
           model: resolvedModel,
         });
@@ -659,50 +669,67 @@ export function CreateSessionDialog({
               </div>
             )}
 
-            {/* Agent Team：成员勾选列表（1:1 复刻原版 .space-member-picker） */}
+            {/* Agent 群组：单 Agent 成员勾选 + 指定群负责人 */}
             {kind === "team" && (
               <div className="space-y-2.5 py-3">
                 <div className="flex items-center justify-between text-[11.5px] text-muted-foreground">
-                  <span>选择初始成员 Agent</span>
-                  <span className="inline-flex items-center gap-1 text-[11px]">
+                  <span>选择群成员（可点选 1 名作为默认负责人）</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
                     <ShieldCheck className="h-3 w-3" />
-                    默认内置 Master
+                    未 @ 时自动路由至负责人
                   </span>
                 </div>
                 {projectNormalAgents.length === 0 ? (
                   <p className="rounded-[9px] border border-dashed border-border px-3 py-3 text-[11.5px] leading-relaxed text-muted-foreground">
-                    当前项目暂无其他预设 Agent。可直接创建团队（自带 Master），随后在群专属 Agent 空间中随时补充成员。
+                    当前项目暂无单 Agent 成员。可先创建空群组，或先添加产品/研发/测试单 Agent 后加入。
                   </p>
                 ) : (
-                  <div className="max-h-[168px] overflow-y-auto rounded-[9px] border border-border p-1 space-y-0.5">
+                  <div className="max-h-[180px] overflow-y-auto rounded-[9px] border border-border p-1 space-y-0.5">
                     {projectNormalAgents.map((a) => {
                       const checked = selectedMemberIds.includes(a.id);
+                      const isOwner = checked && (ownerAgentId === a.id || (!ownerAgentId && selectedMemberIds[0] === a.id));
                       return (
-                        <label
+                        <div
                           key={a.id}
-                          className="flex min-h-[38px] items-center gap-2.5 rounded-[6px] px-2 py-1 hover:bg-accent cursor-pointer transition-colors"
+                          className="flex min-h-[38px] items-center gap-2 rounded-[6px] px-2 py-1 hover:bg-accent transition-colors"
                         >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleMember(a.id)}
-                            className="h-3.5 w-3.5 accent-primary"
-                          />
-                          <SessionAvatar
-                            label={a.name}
-                            color={a.avatarColor}
-                            shape={a.avatarShape}
-                            size="xs"
-                            animated={false}
-                            className="!h-[22px] !w-[22px]"
-                          />
-                          <span className="truncate flex-1 text-[12.5px] text-foreground">
-                            @{a.name}
-                          </span>
-                          <small className="max-w-[140px] truncate text-[10.5px] text-muted-foreground">
-                            {a.role}
-                          </small>
-                        </label>
+                          <label className="flex min-w-0 flex-1 items-center gap-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleMember(a.id)}
+                              className="h-3.5 w-3.5 accent-primary"
+                            />
+                            <SessionAvatar
+                              label={a.name}
+                              color={a.avatarColor}
+                              shape={a.avatarShape}
+                              size="xs"
+                              animated={false}
+                              className="!h-[22px] !w-[22px]"
+                            />
+                            <span className="truncate text-[12.5px] text-foreground">
+                              @{a.name}
+                            </span>
+                            <small className="truncate text-[10.5px] text-muted-foreground">
+                              {a.role}
+                            </small>
+                          </label>
+                          {checked && (
+                            <button
+                              type="button"
+                              onClick={() => setOwnerAgentId(a.id)}
+                              className={cn(
+                                "shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer",
+                                isOwner
+                                  ? "bg-amber-500/18 text-amber-700 dark:text-amber-300"
+                                  : "bg-surface text-muted-foreground hover:text-foreground"
+                              )}
+                            >
+                              {isOwner ? "★ 负责人" : "设负责"}
+                            </button>
+                          )}
+                        </div>
                       );
                     })}
                   </div>

@@ -23,7 +23,8 @@ use tokio::{
 use vibeone_plugins_builtin::{
     BoxFuture, LoopRunResult, PluginContext, PluginHostBridge, ToolDescriptor,
     tools_workspace::{
-        discover_skills, fuzzy_search_files, inspect_git_summary, scan_tree,
+        discover_skills, discover_workspace_capabilities, fuzzy_search_files, inspect_git_summary,
+        scan_tree,
     },
 };
 use vibeone_protocol::{
@@ -34,7 +35,8 @@ use vibeone_protocol::{
     RiskLevel, RuntimeConfig,
     RuntimeConfigPatch, SaveProjectRequest, SaveSpaceAgentRequest, SessionDetail, SessionMetaPatch,
     SessionStatus, SessionSummary, SkillInfo, SpaceAgent, SpaceGroup, TrajectoryStep, Turn,
-    UploadAttachmentRequest, Workspace, WorkspaceGitSummary, WorkspaceTreeEntry,
+    UploadAttachmentRequest, Workspace, WorkspaceCapabilities, WorkspaceGitSummary,
+    WorkspaceTreeEntry,
 };
 
 struct PendingApproval {
@@ -168,8 +170,8 @@ impl VibeOneKernel {
     }
 
     /// 幂等确保：
-    /// 1) 每个有关联工作目录的项目都拥有默认受保护的项目 Master 指挥官与专属会话；
-    /// 2) 每个已存在的 Agent Team（含历史迁移数据）都拥有受保护的团队 Master 指挥官并置顶在成员列表中。
+    /// 1) 每个有关联工作目录的项目都拥有唯一 1 个受保护的项目 Leader Agent（总控指挥官）；
+    /// 2) 每个已存在的 Agent 群组都拥有明确的 `owner_agent_id`（群负责人，未 @ 时默认承接消息），不再为每个群重复生成同名 Leader。
     async fn ensure_default_masters(&self) {
         let mut changed = false;
         let projects = self.projects.read().expect("projects poisoned").clone();
@@ -179,90 +181,40 @@ impl VibeOneKernel {
             }
         }
 
-        let groups = self.space_groups.read().expect("groups poisoned").clone();
-        for group in &groups {
-            let has_valid_master = group
-                .master_agent_id
-                .as_deref()
-                .map(|mid| {
-                    let agents = self.space_agents.read().expect("agents poisoned");
-                    agents.iter().any(|a| {
-                        a.id == mid
-                            && a.is_master
-                            && a.session_id
-                                .as_deref()
-                                .map(|sid| self.get_session(sid).is_some())
-                                .unwrap_or(false)
-                    })
-                })
-                .unwrap_or(false);
-            if has_valid_master {
-                continue;
-            }
-            let Some(project) = projects.iter().find(|p| p.id == group.project_id) else {
-                continue;
-            };
-            let Some(workspace_path) = project.paths.first().cloned() else {
-                continue;
-            };
-            let default_profile = self.get_config().default_profile_id;
-            let default_model = self
-                .list_profiles()
-                .into_iter()
-                .find(|p| p.id == default_profile)
-                .map(|p| p.model_name)
-                .filter(|m| !m.trim().is_empty());
+        let agents_snapshot = self.space_agents.read().expect("agents poisoned").clone();
+        {
+            let mut groups = self.space_groups.write().expect("groups poisoned");
+            for g in groups.iter_mut() {
+                let project_leader = agents_snapshot
+                    .iter()
+                    .find(|a| a.project_id == g.project_id && a.is_master && a.team_id.is_none());
 
-            if let Ok(master_session) = self
-                .create_session(CreateSessionRequest {
-                    workspace_path,
-                    project_id: Some(group.project_id.clone()),
-                    profile_id: Some(default_profile.clone()),
-                    model: default_model.clone(),
-                    title: Some(format!("Leader · {}", group.name)),
-                    loop_plugin: None,
-                    avatar_color: Some("#3564f5".into()),
-                    avatar_shape: Some("hexagon".into()),
-                })
-                .await
-            {
-                let master_id = format!("master-{}", group.id);
-                let master_agent = SpaceAgent {
-                    id: master_id.clone(),
-                    project_id: group.project_id.clone(),
-                    name: "Leader".into(),
-                    role: format!(
-                        "「{}」团队 Leader Agent：默认总控指挥官，负责拆解目标、分配任务与协调成员（随 Team 存在不可删除）",
-                        group.name
-                    ),
-                    avatar_color: "#3564f5".into(),
-                    avatar_shape: "hexagon".into(),
-                    profile_id: default_profile,
-                    model: default_model,
-                    system_prompt: format!(
-                        "你是 Agent Team「{}」的默认 Leader Agent（总控指挥官）。\
-                        你的职责是理解用户目标、制定清晰协作计划，并在需要时通过 @成员名 调度团队中的其他专业 Agent 协同完成任务。",
-                        group.name
-                    ),
-                    session_id: Some(master_session.id.clone()),
-                    is_master: true,
-                    team_id: Some(group.id.clone()),
-                };
-                {
-                    let mut agents = self.space_agents.write().expect("agents poisoned");
-                    agents.retain(|a| a.id != master_id);
-                    agents.push(master_agent);
-                }
-                {
-                    let mut guard = self.space_groups.write().expect("groups poisoned");
-                    if let Some(g) = guard.iter_mut().find(|g| g.id == group.id) {
-                        g.master_agent_id = Some(master_id.clone());
-                        g.master_session_id = Some(master_session.id.clone());
-                        g.member_agent_ids.retain(|id| id != &master_id);
-                        g.member_agent_ids.insert(0, master_id);
+                let owner_valid = g
+                    .owner_agent_id
+                    .as_deref()
+                    .map(|oid| agents_snapshot.iter().any(|a| a.id == oid))
+                    .unwrap_or(false);
+
+                if !owner_valid {
+                    let fallback_owner = g
+                        .member_agent_ids
+                        .iter()
+                        .find(|mid| {
+                            agents_snapshot
+                                .iter()
+                                .any(|a| &a.id == *mid && !a.is_master)
+                        })
+                        .cloned()
+                        .or_else(|| g.member_agent_ids.first().cloned())
+                        .or_else(|| project_leader.map(|l| l.id.clone()));
+                    if let Some(oid) = fallback_owner {
+                        if !g.member_agent_ids.contains(&oid) {
+                            g.member_agent_ids.insert(0, oid.clone());
+                        }
+                        g.owner_agent_id = Some(oid);
+                        changed = true;
                     }
                 }
-                changed = true;
             }
         }
 
@@ -889,18 +841,20 @@ impl VibeOneKernel {
         Ok(())
     }
 
-    /// 创建 Agent Team：自动校验成员必须为具备预设的 Agent，并默认创建不可删除的 Master 指挥官会话。
+    /// 创建 Agent 群组：由项目内的单角色 Agent 组成，并指定 1 位默认群负责人（未 @ 成员时默认发给负责人）；
+    /// 全项目共用 1 个唯一固定 Leader Agent，不再为每个群组重复生成同名 Leader。
     pub async fn create_space_group(
         &self,
         project_id: &str,
         name: &str,
         member_agent_ids: Vec<String>,
-        profile_id: Option<String>,
-        model: Option<String>,
+        owner_agent_id: Option<String>,
+        _profile_id: Option<String>,
+        _model: Option<String>,
     ) -> Result<SpaceGroup, String> {
         let team_name = name.trim();
         if team_name.is_empty() {
-            return Err("Agent Team 名称不能为空".into());
+            return Err("Agent 群组名称不能为空".into());
         }
 
         let project = self
@@ -911,87 +865,66 @@ impl VibeOneKernel {
             .find(|p| p.id == project_id)
             .cloned()
             .ok_or_else(|| "所属项目不存在".to_string())?;
-        let workspace_path = project
+        let _ = project
             .paths
             .first()
-            .cloned()
             .ok_or_else(|| "该项目尚未关联工作区目录".to_string())?;
 
-        // 仅允许已设置预设的正式 Agent 加入 Team（普通单聊不可直接加入）
-        let valid_agent_ids: Vec<String> = {
+        let _ = self.ensure_project_master_inner(&project).await;
+
+        let (project_leader_id, project_leader_session_id, mut final_members) = {
             let agents = self.space_agents.read().expect("agents poisoned");
+            let leader = agents
+                .iter()
+                .find(|a| a.project_id == project_id && a.is_master && a.team_id.is_none());
             let mut dedup = Vec::new();
             for mid in member_agent_ids {
-                if agents.iter().any(|a| a.id == mid && !a.is_master) && !dedup.contains(&mid) {
+                if agents.iter().any(|a| a.id == mid) && !dedup.contains(&mid) {
                     dedup.push(mid);
                 }
             }
-            dedup
+            if dedup.is_empty()
+                && let Some(l) = leader
+            {
+                dedup.push(l.id.clone());
+            }
+            (
+                leader.map(|l| l.id.clone()),
+                leader.and_then(|l| l.session_id.clone()),
+                dedup,
+            )
         };
+
+        let resolved_owner = owner_agent_id
+            .filter(|id| !id.trim().is_empty())
+            .and_then(|oid| {
+                let exists = self
+                    .space_agents
+                    .read()
+                    .expect("agents poisoned")
+                    .iter()
+                    .any(|a| a.id == oid);
+                if exists {
+                    if !final_members.contains(&oid) {
+                        final_members.insert(0, oid.clone());
+                    }
+                    Some(oid)
+                } else {
+                    None
+                }
+            })
+            .or_else(|| final_members.first().cloned())
+            .or_else(|| project_leader_id.clone());
 
         let team_id = uuid::Uuid::new_v4().to_string();
-        let resolved_profile = profile_id
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| self.get_config().default_profile_id);
-        let resolved_model = model
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                self.list_profiles()
-                    .into_iter()
-                    .find(|p| p.id == resolved_profile)
-                    .map(|p| p.model_name)
-                    .filter(|m| !m.trim().is_empty())
-            });
-
-        // 为每个 Agent Team 自动配备不可删除的 Leader Agent 总控指挥官与其专属持久会话
-        let master_session = self
-            .create_session(CreateSessionRequest {
-                workspace_path,
-                project_id: Some(project_id.to_string()),
-                profile_id: Some(resolved_profile.clone()),
-                model: resolved_model.clone(),
-                title: Some(format!("Leader · {team_name}")),
-                loop_plugin: None,
-                avatar_color: Some("#3564f5".into()),
-                avatar_shape: Some("hexagon".into()),
-            })
-            .await?;
-
-        let master_agent = SpaceAgent {
-            id: format!("master-{team_id}"),
-            project_id: project_id.to_string(),
-            name: "Leader".into(),
-            role: format!("「{team_name}」团队 Leader Agent：默认总控指挥官，负责拆解目标、分配任务与协调成员（随 Team 存在不可删除）"),
-            avatar_color: "#3564f5".into(),
-            avatar_shape: "hexagon".into(),
-            profile_id: resolved_profile,
-            model: resolved_model,
-            system_prompt: format!(
-                "你是 Agent Team「{team_name}」的默认 Leader Agent（总控指挥官）。\
-                你的职责是理解用户目标、制定清晰协作计划，并在需要时通过 @成员名 调度团队中的其他专业 Agent 协同完成任务。"
-            ),
-            session_id: Some(master_session.id.clone()),
-            is_master: true,
-            team_id: Some(team_id.clone()),
-        };
-
-        self.space_agents
-            .write()
-            .expect("agents poisoned")
-            .push(master_agent.clone());
-
-        let mut final_members = Vec::with_capacity(valid_agent_ids.len() + 1);
-        final_members.push(master_agent.id.clone());
-        final_members.extend(valid_agent_ids);
-
         let group = SpaceGroup {
             id: team_id,
             project_id: project_id.to_string(),
             name: team_name.to_string(),
             member_agent_ids: final_members,
-            master_agent_id: Some(master_agent.id),
-            master_session_id: Some(master_session.id),
+            owner_agent_id: resolved_owner,
+            master_agent_id: project_leader_id,
+            master_session_id: project_leader_session_id,
             messages: Vec::new(),
             updated_at: now_millis(),
         };
@@ -1003,7 +936,7 @@ impl VibeOneKernel {
         Ok(group)
     }
 
-    /// 更新 Agent Team 成员：强制保留默认 Master 指挥官，且只允许加入具备预设的 Agent。
+    /// 更新 Agent 群组成员列表：保持已有群负责人有效；若负责人被移出则自动顺延为新首位成员。
     pub async fn update_team_members(
         &self,
         group_id: &str,
@@ -1014,7 +947,6 @@ impl VibeOneKernel {
             .read()
             .expect("agents poisoned")
             .iter()
-            .filter(|a| !a.is_master)
             .map(|a| a.id.clone())
             .collect();
 
@@ -1023,17 +955,59 @@ impl VibeOneKernel {
             let g = groups
                 .iter_mut()
                 .find(|g| g.id == group_id)
-                .ok_or_else(|| "Agent Team 不存在".to_string())?;
+                .ok_or_else(|| "Agent 群组不存在".to_string())?;
             let mut next = Vec::new();
-            if let Some(mid) = g.master_agent_id.clone() {
-                next.push(mid);
-            }
             for id in member_agent_ids {
                 if valid_pool.contains(&id) && !next.contains(&id) {
                     next.push(id);
                 }
             }
+            if next.is_empty()
+                && let Some(ref mid) = g.master_agent_id
+                && valid_pool.contains(mid)
+            {
+                next.push(mid.clone());
+            }
+            if !g
+                .owner_agent_id
+                .as_ref()
+                .is_some_and(|oid| next.contains(oid))
+            {
+                g.owner_agent_id = next.first().cloned();
+            }
             g.member_agent_ids = next;
+            g.updated_at = now_millis();
+            g.clone()
+        };
+        self.emit_space_updated().await;
+        Ok(updated)
+    }
+
+    /// 切换 Agent 群组的默认负责人（在群组发消息未 @ 任何人时默认发给该负责人）。
+    pub async fn update_team_owner(
+        &self,
+        group_id: &str,
+        owner_agent_id: &str,
+    ) -> Result<SpaceGroup, String> {
+        let exists = self
+            .space_agents
+            .read()
+            .expect("agents poisoned")
+            .iter()
+            .any(|a| a.id == owner_agent_id);
+        if !exists {
+            return Err("指定的负责人 Agent 不存在".into());
+        }
+        let updated = {
+            let mut groups = self.space_groups.write().expect("groups poisoned");
+            let g = groups
+                .iter_mut()
+                .find(|g| g.id == group_id)
+                .ok_or_else(|| "Agent 群组不存在".to_string())?;
+            if !g.member_agent_ids.iter().any(|id| id == owner_agent_id) {
+                g.member_agent_ids.push(owner_agent_id.to_string());
+            }
+            g.owner_agent_id = Some(owner_agent_id.to_string());
             g.updated_at = now_millis();
             g.clone()
         };
@@ -1049,27 +1023,21 @@ impl VibeOneKernel {
         };
         if let Some(team) = removed {
             let mut cascade_session_ids = Vec::new();
-            if let Some(sid) = team.master_session_id {
-                cascade_session_ids.push(sid);
-            }
             {
                 let mut agents = self.space_agents.write().expect("agents poisoned");
                 for a in agents.iter() {
-                    let is_team_leader = team.master_agent_id.as_deref() == Some(a.id.as_str())
-                        || (a.is_master && a.team_id.as_deref() == Some(team.id.as_str()));
-                    if is_team_leader
+                    // 仅清理历史上专属于该群的旧版团队 Master（绝不删除项目共用的唯一 Leader Agent）
+                    let is_legacy_team_leader =
+                        a.is_master && a.team_id.as_deref() == Some(team.id.as_str());
+                    if is_legacy_team_leader
                         && let Some(ref sid) = a.session_id
                         && !cascade_session_ids.contains(sid)
                     {
                         cascade_session_ids.push(sid.clone());
                     }
                 }
-                agents.retain(|a| {
-                    !(team.master_agent_id.as_deref() == Some(a.id.as_str())
-                        || (a.is_master && a.team_id.as_deref() == Some(team.id.as_str())))
-                });
+                agents.retain(|a| !(a.is_master && a.team_id.as_deref() == Some(team.id.as_str())));
             }
-            // Team 已删除：同步级联清理其专属 Leader Agent 会话
             for sid in cascade_session_ids {
                 let _ = self.delete_session(&sid).await;
             }
@@ -1130,14 +1098,16 @@ impl VibeOneKernel {
             member_ids.push(agent.id);
         }
 
+        let owner_first = member_ids.first().cloned();
         self.create_space_group(
             project_id,
             if preset_id == "fullstack-squad" {
-                "全栈协同研发 Team"
+                "全栈协同研发群"
             } else {
-                "研发测试协同 Team"
+                "研发测试协同群"
             },
             member_ids,
+            owner_first,
             None,
             None,
         )
@@ -1191,17 +1161,29 @@ impl VibeOneKernel {
             .collect::<Vec<_>>()
             .join("、");
 
-        // 根据 `@名称` 挑选目标 Agent；未显式提及则优先交由 Master 指挥官统筹响应
+        // 根据 `@名称` 挑选目标 Agent；未显式提及则默认路由给该群指定的「负责人 (owner_agent_id)」
         let mut targets: Vec<SpaceAgent> = members
             .iter()
             .filter(|a| trimmed.contains(&format!("@{}", a.name)))
             .cloned()
             .collect();
+        let routed_to_default_owner = targets.is_empty();
         if targets.is_empty() {
-            if let Some(master) = members.iter().find(|a| a.is_master) {
-                targets.push(master.clone());
+            if let Some(ref oid) = group.owner_agent_id
+                && let Some(owner) = members.iter().find(|a| &a.id == oid)
+            {
+                targets.push(owner.clone());
             } else if let Some(first) = members.first() {
                 targets.push(first.clone());
+            } else if let Some(leader) = self
+                .space_agents
+                .read()
+                .expect("agents poisoned")
+                .iter()
+                .find(|a| a.project_id == group.project_id && a.is_master && a.team_id.is_none())
+                .cloned()
+            {
+                targets.push(leader);
             }
         }
 
@@ -1211,19 +1193,20 @@ impl VibeOneKernel {
             };
             let kernel = Arc::clone(self);
             let gid = group_id.to_string();
-            let prompt = if agent.is_master {
+            let is_owner = group.owner_agent_id.as_deref() == Some(agent.id.as_str());
+            let prompt = if is_owner || (routed_to_default_owner && agent.is_master) {
                 let team_hint = if roster_summary.is_empty() {
                     "当前暂无其他专业成员".to_string()
                 } else {
-                    format!("当前团队成员：{roster_summary}")
+                    format!("当前群成员：{roster_summary}")
                 };
                 format!(
-                    "[来自 Agent Team「{}」的用户指令 · 你是总控指挥官 Master，{}。请统筹拆解任务并明确分工]\n{}",
-                    group.name, team_hint, trimmed
+                    "[来自 Agent 群组「{}」的默认指派 · 你是本群负责人【{}（{}）】，{}。请统筹拆解任务并在需要时明确分工]\n{}",
+                    group.name, agent.name, agent.role, team_hint, trimmed
                 )
             } else {
                 format!(
-                    "[来自 Agent Team「{}」的协作指令 · 请以【{}（{}）】的身份简洁专业地回应]\n{}",
+                    "[来自 Agent 群组「{}」的定向协作指令 · 请以【{}（{}）】的身份简洁专业地回应]\n{}",
                     group.name, agent.name, agent.role, trimmed
                 )
             };
@@ -2589,6 +2572,10 @@ impl VibeOneKernel {
 
     pub fn workspace_skills(&self, path: &str) -> Vec<SkillInfo> {
         discover_skills(Path::new(path))
+    }
+
+    pub fn workspace_capabilities(&self, path: &str) -> WorkspaceCapabilities {
+        discover_workspace_capabilities(Path::new(path))
     }
 
     pub async fn workspace_git(&self, path: &str) -> WorkspaceGitSummary {

@@ -222,5 +222,32 @@ pub struct SkillInfo {
     pub name: String,
     pub description: String,
     pub path: String,
-    pub source: String, // "workspace" | "global"
+    pub source: String, // "workspace" | "codex" | "claude" | "global"
+}
+
+/// 本机 Codex / Claude / 平台实时检测到的 MCP 服务元数据。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpServerInfo {
+    pub id: String,
+    pub name: String,
+    pub source: String, // "codex" | "claude" | "antigravity"
+    #[serde(default)]
+    pub transport: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+/// 工作区与本机 Coding 引擎实时能力汇总（供前端 `/` 卡片式悬浮抽屉直接展示）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceCapabilities {
+    #[serde(default)]
+    pub skills: Vec<SkillInfo>,
+    #[serde(default)]
+    pub mcp_servers: Vec<McpServerInfo>,
+    #[serde(default)]
+    pub engine_tools: Vec<String>,
 }
