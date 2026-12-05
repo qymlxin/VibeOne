@@ -11,18 +11,22 @@ export const PRESET_ACCENTS = [
 
 export const AVATAR_COLORS = [
   "#3564f5",
-  "#059669",
-  "#7c3aed",
-  "#d97706",
-  "#e11d48",
-  "#0891b2",
+  "#208768",
+  "#8055cf",
+  "#d96a26",
+  "#ea4057",
+  "#168c99",
+  "#c38a15",
+  "#bd4b96",
 ];
 
 export const AVATAR_SHAPES = [
   { id: "circle", label: "圆形" },
   { id: "square", label: "圆角" },
-  { id: "hex", label: "六边" },
+  { id: "hexagon", label: "六边" },
   { id: "diamond", label: "菱形" },
+  { id: "capsule", label: "胶囊" },
+  { id: "triangle", label: "三角" },
 ];
 
 export function resolveEffectiveTheme(mode: string): "light" | "dark" {

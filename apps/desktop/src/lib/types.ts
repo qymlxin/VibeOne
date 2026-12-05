@@ -179,6 +179,8 @@ export interface SpaceAgent {
   profileId: string;
   systemPrompt: string;
   sessionId?: string | null;
+  isMaster?: boolean;
+  teamId?: string | null;
 }
 
 export interface GroupMessage {
@@ -198,6 +200,8 @@ export interface SpaceGroup {
   projectId: string;
   name: string;
   memberAgentIds: string[];
+  masterAgentId?: string | null;
+  masterSessionId?: string | null;
   messages: GroupMessage[];
   updatedAt: number;
 }

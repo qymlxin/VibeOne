@@ -10,6 +10,7 @@ import { SettingsCenter } from "@/features/settings/SettingsCenter";
 import { CreateProjectDialog } from "@/features/sidebar/CreateProjectDialog";
 import { Sidebar } from "@/features/sidebar/Sidebar";
 import { GroupChatView } from "@/features/spaces/GroupChatView";
+import { PromoteToAgentDialog } from "@/features/spaces/PromoteToAgentDialog";
 import { SpaceOverview } from "@/features/spaces/SpaceOverview";
 import { WindowBar } from "@/features/workbench/WindowBar";
 import { ContextWorkbench } from "@/features/workspace-panel/ContextWorkbench";
@@ -70,6 +71,12 @@ export function App() {
   } | null>(null);
 
   const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [promoteTarget, setPromoteTarget] = useState<{
+    id: string;
+    title: string;
+    projectId?: string | null;
+    profileId?: string | null;
+  } | null>(null);
   const [draftText, setDraftText] = useState("");
   const [toast, setToast] = useState<string | null>(null);
 
@@ -274,6 +281,7 @@ export function App() {
     projects: snapshot.projects,
     activeProject,
     sessions: snapshot.sessions,
+    spaceAgents: snapshot.spaceAgents,
     groups: snapshot.spaceGroups,
     activeView,
     wsConnected,
@@ -325,6 +333,14 @@ export function App() {
       setActiveView({ kind: "group", groupId: gid });
       if (sidebarCollapsed) setSidebarHovered(false);
     },
+    onPromoteSession: (s: {
+      id: string;
+      title: string;
+      projectId?: string | null;
+      profileId?: string | null;
+    }) => {
+      setPromoteTarget(s);
+    },
     onRenameSession: async (id: string, title: string) => {
       await client.patchSessionMeta(id, { title });
     },
@@ -338,10 +354,14 @@ export function App() {
       }
     },
     onDeleteSession: async (id: string) => {
-      await client.deleteSession(id);
-      if (activeView.kind === "session" && activeView.sessionId === id) {
-        setActiveSession(null);
-        setActiveView({ kind: "home" });
+      try {
+        await client.deleteSession(id);
+        if (activeView.kind === "session" && activeView.sessionId === id) {
+          setActiveSession(null);
+          setActiveView({ kind: "home" });
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "删除会话失败");
       }
     },
     onOpenSettings: (page = "general") => {
@@ -513,6 +533,10 @@ export function App() {
               onSendMessage={async (gid, content) => {
                 await client.sendGroupMessage(gid, content);
               }}
+              onUpdateMembers={async (gid, memberIds) => {
+                await client.updateTeamMembers(gid, memberIds);
+                showToast("已更新 Agent Team 成员");
+              }}
               onOpenAgentSession={(sid) => void openSession(sid)}
               onDeleteGroup={async (gid) => {
                 await client.deleteSpaceGroup(gid);
@@ -528,6 +552,17 @@ export function App() {
               spaceAgents={snapshot.spaceAgents.filter(
                 (a) => !activeProject || a.projectId === activeProject.id
               )}
+              boundAgent={
+                snapshot.spaceAgents.find((a) => a.sessionId === activeSession.id) ?? null
+              }
+              onPromoteToAgent={() =>
+                setPromoteTarget({
+                  id: activeSession.id,
+                  title: activeSession.title,
+                  projectId: activeSession.projectId,
+                  profileId: activeSession.profileId,
+                })
+              }
               externalDraftText={draftText}
               onConsumeExternalDraft={() => setDraftText("")}
               onSend={async (text: string, attachments: AttachmentMeta[]) => {
@@ -629,6 +664,21 @@ export function App() {
             const proj = await client.saveProject(data);
             setActiveProjectId(proj.id);
             setActiveView({ kind: "home" });
+          }}
+        />
+
+        <PromoteToAgentDialog
+          open={Boolean(promoteTarget)}
+          onOpenChange={(open) => {
+            if (!open) setPromoteTarget(null);
+          }}
+          session={promoteTarget}
+          projects={snapshot.projects}
+          profiles={snapshot.profiles}
+          defaultProjectId={activeProject?.id}
+          onPromote={async (sid, body) => {
+            const agent = await client.promoteSessionToAgent(sid, body);
+            showToast(`已将单聊转为 Agent @${agent.name}，现在可加入任意 Agent Team`);
           }}
         />
 

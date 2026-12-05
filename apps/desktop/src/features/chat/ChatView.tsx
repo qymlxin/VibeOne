@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookmarkPlus,
+  Bot,
   Check,
+  Crown,
   FileText,
   FolderOpen,
   RotateCcw,
@@ -36,6 +38,8 @@ interface ChatViewProps {
   config: RuntimeConfig;
   profiles: AgentProfile[];
   spaceAgents: SpaceAgent[];
+  boundAgent?: SpaceAgent | null;
+  onPromoteToAgent?: () => void;
   externalDraftText?: string;
   onConsumeExternalDraft?: () => void;
   onSend: (text: string, attachments: AttachmentMeta[]) => Promise<void>;
@@ -97,6 +101,8 @@ export function ChatView({
   config,
   profiles,
   spaceAgents,
+  boundAgent,
+  onPromoteToAgent,
   externalDraftText,
   onConsumeExternalDraft,
   onSend,
@@ -190,31 +196,66 @@ export function ChatView({
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      {/* 紧凑会话标题条（42px 高，经典底部分隔线） */}
+      {/* 紧凑会话标题条（42px 高，区分单聊 / 带预设 Agent / Master 指挥官） */}
       <header className="flex h-[42px] shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4">
         <div className="flex min-w-0 items-center gap-2">
           <SessionAvatar
-            label={session.title}
-            color={session.avatarColor}
-            shape={session.avatarShape}
+            label={boundAgent?.name || session.title}
+            color={boundAgent?.avatarColor || session.avatarColor}
+            shape={boundAgent?.avatarShape || session.avatarShape}
             size="sm"
+            variant={boundAgent ? "agent" : "direct"}
+            isMaster={Boolean(boundAgent?.isMaster)}
+            animated={Boolean(boundAgent)}
           />
-          <div className="min-w-0">
+          <div className="min-w-0 flex items-center gap-1.5">
             <h1 className="truncate text-[13px] font-semibold leading-tight text-foreground">
               {session.title}
             </h1>
+            {boundAgent ? (
+              boundAgent.isMaster ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                  <Crown className="h-2.5 w-2.5" />
+                  Master · 指挥官
+                </span>
+              ) : (
+                <span
+                  className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded bg-[var(--selected)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--selected-fg)]"
+                  title={boundAgent.role}
+                >
+                  <Bot className="h-2.5 w-2.5" />
+                  Agent · @{boundAgent.name}
+                </span>
+              )
+            ) : (
+              <span className="hidden sm:inline-flex shrink-0 rounded bg-accent px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                单聊
+              </span>
+            )}
           </div>
           <Badge
             variant="secondary"
-            className="hidden md:inline-flex h-5 gap-1 px-1.5 font-mono text-[10.5px] font-normal"
+            className="hidden lg:inline-flex h-5 gap-1 px-1.5 font-mono text-[10.5px] font-normal"
             title={session.workspacePath}
           >
             <FolderOpen className="h-3 w-3 opacity-75" />
-            <span className="max-w-[140px] truncate">{workspaceName}</span>
+            <span className="max-w-[130px] truncate">{workspaceName}</span>
           </Badge>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          {!boundAgent && onPromoteToAgent && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-[11px] border-primary/35 text-primary hover:bg-[var(--selected)]"
+              onClick={onPromoteToAgent}
+              title="为当前单聊设置角色预设并升级为 Agent，升级后可加入 Agent Team"
+            >
+              <Sparkles className="h-3 w-3" />
+              设为 Agent
+            </Button>
+          )}
           <Button
             size="sm"
             variant="ghost"

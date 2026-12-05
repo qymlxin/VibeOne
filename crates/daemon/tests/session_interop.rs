@@ -266,7 +266,7 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
     }
     assert_eq!(completed_count, 2, "队列中的消息应在第1轮完成后自动执行");
 
-    // 3. 测试项目空间团队预设与群聊
+    // 3. 测试 Agent Team 预设：自动配备默认不可删除 Master 指挥官（1 Master + 3 成员）
     let group: SpaceGroup = http
         .post(format!("{base}/v2/spaces/presets"))
         .bearer_auth(&token)
@@ -277,7 +277,61 @@ async fn queue_input_request_spaces_and_remote_pairing_work() {
         .json()
         .await
         .unwrap();
-    assert_eq!(group.member_agent_ids.len(), 3);
+    assert_eq!(group.member_agent_ids.len(), 4);
+    let master_agent_id = group.master_agent_id.clone().expect("Agent Team 必须默认配备 Master 指挥官");
+    let master_session_id = group.master_session_id.clone().expect("Master 必须绑定专属持久会话");
+    assert_eq!(group.member_agent_ids[0], master_agent_id);
+
+    // 尝试删除 Master Agent 与 Master 会话都必须被后端拦截拒绝
+    let del_master_agent = http
+        .delete(format!("{base}/v2/spaces/agents/{master_agent_id}"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(del_master_agent.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    let del_master_session = http
+        .delete(format!("{base}/v2/sessions/{master_session_id}"))
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(del_master_session.status(), reqwest::StatusCode::BAD_REQUEST);
+
+    // 将单聊会话转为带预设的 Agent，并加入 Agent Team
+    let promoted: serde_json::Value = http
+        .post(format!("{base}/v2/sessions/{}/promote-agent", created.id))
+        .bearer_auth(&token)
+        .json(&json!({
+            "projectId": project_id,
+            "name": "安全专家",
+            "role": "负责权限模型与边界审计",
+            "avatarColor": "#208768",
+            "avatarShape": "diamond"
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let promoted_id = promoted["id"].as_str().unwrap().to_string();
+    assert_eq!(promoted["sessionId"].as_str(), Some(created.id.as_str()));
+
+    let updated_team: SpaceGroup = http
+        .put(format!("{base}/v2/spaces/groups/{}/members", group.id))
+        .bearer_auth(&token)
+        .json(&json!({ "memberAgentIds": [promoted_id.clone()] }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    // 更新成员后依然强制保留 Master，并成功加入转换后的 Agent
+    assert!(updated_team.member_agent_ids.contains(&master_agent_id));
+    assert!(updated_team.member_agent_ids.contains(&promoted_id));
 
     // 4. 测试远程配对码生成 -> 移动设备领取 -> 桌面端批准
     let remote_status: RemoteStatus = http

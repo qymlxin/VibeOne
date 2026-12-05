@@ -138,6 +138,37 @@ export class DaemonClient {
     });
   }
 
+  updateTeamMembers(groupId: string, memberAgentIds: string[]): Promise<SpaceGroup> {
+    return this.request<SpaceGroup>(
+      `/v2/spaces/groups/${encodeURIComponent(groupId)}/members`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ memberAgentIds }),
+      }
+    );
+  }
+
+  promoteSessionToAgent(
+    sessionId: string,
+    body: {
+      projectId?: string;
+      name: string;
+      role: string;
+      avatarColor?: string;
+      avatarShape?: string;
+      profileId?: string;
+      systemPrompt?: string;
+    }
+  ): Promise<SpaceAgent> {
+    return this.request<SpaceAgent>(
+      `/v2/sessions/${encodeURIComponent(sessionId)}/promote-agent`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      }
+    );
+  }
+
   sendGroupMessage(groupId: string, content: string): Promise<GroupMessage> {
     return this.request<GroupMessage>(
       `/v2/spaces/groups/${encodeURIComponent(groupId)}/messages`,

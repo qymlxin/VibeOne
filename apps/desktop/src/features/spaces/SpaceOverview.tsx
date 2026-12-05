@@ -2,9 +2,11 @@ import { useState } from "react";
 import {
   ArrowUpRight,
   Bot,
+  Crown,
   FolderOpen,
   MessageSquarePlus,
   Plus,
+  Shield,
   Sparkles,
   Trash2,
   Users,
@@ -78,7 +80,7 @@ export function SpaceOverview({
   const [agentRole, setAgentRole] = useState("");
   const [agentPrompt, setAgentPrompt] = useState("");
   const [agentColor, setAgentColor] = useState(AVATAR_COLORS[0]);
-  const [agentShape, setAgentShape] = useState("hex");
+  const [agentShape, setAgentShape] = useState("hexagon");
   const [agentProfile, setAgentProfile] = useState(profiles[0]?.id ?? "builtin-react");
 
   const [groupName, setGroupName] = useState("");
@@ -102,59 +104,63 @@ export function SpaceOverview({
     );
   }
 
-  const projectAgents = agents.filter((a) => a.projectId === project.id);
+  const projectAgents = agents
+    .filter((a) => a.projectId === project.id)
+    .sort((a, b) => Number(Boolean(b.isMaster)) - Number(Boolean(a.isMaster)));
+  const selectableTeamAgents = projectAgents.filter((a) => !a.isMaster);
   const projectGroups = groups.filter((g) => g.projectId === project.id);
 
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-background">
-      <header className="flex h-13 shrink-0 items-center justify-between border-b border-border px-6">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="flex h-[42px] shrink-0 items-center justify-between border-b border-border px-5">
+        <div className="flex items-center gap-2 min-w-0">
           <span
-            className="flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold text-white"
-            style={{ backgroundColor: project.color || "#2563eb" }}
+            className="flex h-5 w-5 items-center justify-center rounded-md text-[11px] font-bold text-white"
+            style={{ backgroundColor: project.color || "#3564f5" }}
           >
             {project.name.slice(0, 1).toUpperCase()}
           </span>
-          <h1 className="text-sm font-semibold truncate">{project.name} · 项目空间</h1>
-          <Badge variant="secondary" className="hidden sm:inline-flex font-mono">
+          <h1 className="text-[13px] font-semibold truncate">{project.name} · 协作空间</h1>
+          <Badge variant="secondary" className="hidden sm:inline-flex font-mono text-[10.5px]">
             {project.paths.length} 个目录
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setAgentModal(true)}>
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAgentModal(true)}>
             <Bot className="h-3.5 w-3.5" />
-            添加 Agent
+            新建 Agent
           </Button>
-          <Button size="sm" variant="outline" onClick={() => setGroupModal(true)}>
+          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setGroupModal(true)}>
             <Users className="h-3.5 w-3.5" />
-            新建群聊
+            新建 Agent Team
           </Button>
-          <Button size="sm" onClick={onNewSession}>
+          <Button size="sm" className="h-7 text-xs" onClick={onNewSession}>
             <MessageSquarePlus className="h-3.5 w-3.5" />
-            新建对话
+            新建单聊
           </Button>
         </div>
       </header>
 
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-4xl p-6 space-y-8">
-          {/* 团队协作预设 */}
-          <section className="rounded-2xl border border-border bg-surface p-5 space-y-3">
+        <div className="mx-auto max-w-4xl p-5 space-y-6">
+          {/* Agent Team 协作预设 */}
+          <section className="rounded-xl border border-border bg-surface p-4 shadow-[var(--card-shadow)] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <h2 className="flex items-center gap-2 text-[13px] font-semibold">
                   <Sparkles className="h-4 w-4 text-primary" />
-                  多 Agent 协作模板
+                  Agent Team 协作模板
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  一键组建带职责分工与独立记忆的空间 Agent 团队，并在群聊中使用 @名称 协同工作。
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  一键组建带默认 <strong className="text-foreground">Master 指挥官</strong>（不可删除）与分工预设的 Agent Team；普通单聊也可在对话顶部点击「设为 Agent」升级后加入。
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
+                  className="h-7 text-xs"
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
@@ -165,10 +171,11 @@ export function SpaceOverview({
                     }
                   }}
                 >
-                  导入「研发 + 测试」双人组
+                  导入「研发 + 测试」Team
                 </Button>
                 <Button
                   size="sm"
+                  className="h-7 text-xs"
                   disabled={busy}
                   onClick={async () => {
                     setBusy(true);
@@ -179,30 +186,87 @@ export function SpaceOverview({
                     }
                   }}
                 >
-                  导入「架构 + 全栈 + 审查」三人组
+                  导入「架构 + 全栈 + 审查」Team
                 </Button>
               </div>
             </div>
           </section>
 
-          {/* 空间 Agent 列表 */}
-          <section className="space-y-3">
+          {/* Agent Team 列表（置顶展示核心团队能力） */}
+          <section className="space-y-2.5">
+            <h2 className="text-[13px] font-semibold">
+              Agent Team ({projectGroups.length})
+            </h2>
+            {projectGroups.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
+                暂无 Agent Team。创建后将自动配备不可删除的 Master 总控指挥官，并可拉入具备预设的 Agent 协同执行。
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {projectGroups.map((group) => {
+                  const teamMembers = projectAgents.filter((a) =>
+                    group.memberAgentIds.includes(a.id)
+                  );
+                  return (
+                    <div
+                      key={group.id}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface p-3.5 shadow-[var(--card-shadow)]"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[13px] font-semibold truncate">{group.name}</span>
+                            <span className="inline-flex items-center gap-0.5 rounded bg-amber-500/12 px-1.5 py-0.2 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                              <Crown className="h-2.5 w-2.5" />
+                              Master
+                            </span>
+                          </div>
+                          <div className="mt-1 text-[11px] text-muted-foreground">
+                            {teamMembers.length} 名成员（含 Master） · {group.messages.length} 条协作记录
+                          </div>
+                        </div>
+                        <Button size="sm" className="h-7 text-xs shrink-0" onClick={() => onOpenGroup(group.id)}>
+                          进入 Team
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-1.5 overflow-hidden">
+                        {teamMembers.slice(0, 6).map((m) => (
+                          <SessionAvatar
+                            key={m.id}
+                            label={m.name}
+                            color={m.avatarColor}
+                            shape={m.avatarShape}
+                            size="xs"
+                            isMaster={m.isMaster}
+                            animated
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 带预设的 Agent 列表（动态拟人头像 + Master 保护标识） */}
+          <section className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">
-                空间 Agent 角色 ({projectAgents.length})
+              <h2 className="text-[13px] font-semibold">
+                预设 Agent ({projectAgents.length})
               </h2>
             </div>
 
             {projectAgents.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                暂无空间 Agent，点击右上角「添加 Agent」或直接套用上方协同模板。
+              <div className="rounded-xl border border-dashed border-border p-5 text-center text-xs text-muted-foreground">
+                暂无预设 Agent，点击右上角「新建 Agent」、套用协作模板，或在任意单聊顶部点击「设为 Agent」升级。
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {projectAgents.map((agent) => (
                   <div
                     key={agent.id}
-                    className="flex flex-col justify-between rounded-xl border border-border bg-surface p-4 space-y-3"
+                    className="group flex flex-col justify-between rounded-xl border border-border bg-surface p-3.5 shadow-[var(--card-shadow)] space-y-2.5"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
@@ -212,24 +276,36 @@ export function SpaceOverview({
                             color={agent.avatarColor}
                             shape={agent.avatarShape}
                             size="md"
+                            isMaster={agent.isMaster}
+                            animated
                           />
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold">
+                            <div className="truncate text-[13px] font-semibold">
                               @{agent.name}
                             </div>
-                            <div className="truncate text-[11px] text-muted-foreground">
+                            <div className="truncate text-[10.5px] text-muted-foreground font-mono">
                               {agent.profileId}
                             </div>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          aria-label={`移除 ${agent.name}`}
-                          onClick={() => void onDeleteAgent(agent.id)}
-                          className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        {agent.isMaster ? (
+                          <span
+                            title="Master 是 Agent Team 的默认总控指挥官，受系统保护不可删除"
+                            className="inline-flex items-center gap-0.5 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400 bg-amber-500/12 shrink-0"
+                          >
+                            <Shield className="h-3 w-3 shrink-0" />
+                            总控
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`移除 ${agent.name}`}
+                            onClick={() => void onDeleteAgent(agent.id)}
+                            className="rounded p-1 text-muted-foreground hover:bg-destructive/15 hover:text-destructive cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
                         {agent.role}
@@ -240,44 +316,13 @@ export function SpaceOverview({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="w-full justify-between"
+                        className="h-7 w-full justify-between text-xs"
                         onClick={() => onOpenSession(agent.sessionId!)}
                       >
-                        <span>进入专属对话</span>
+                        <span>{agent.isMaster ? "进入 Master 会话" : "进入专属对话"}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {/* 协作群聊列表 */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold">
-              多 Agent 协作群聊 ({projectGroups.length})
-            </h2>
-            {projectGroups.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
-                暂无协作群聊，可将多位空间 Agent 拉入群组联合讨论或编码。
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {projectGroups.map((group) => (
-                  <div
-                    key={group.id}
-                    className="flex items-center justify-between rounded-xl border border-border bg-surface p-4"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold truncate">{group.name}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {group.memberAgentIds.length} 名 Agent · {group.messages.length} 条记录
-                      </div>
-                    </div>
-                    <Button size="sm" onClick={() => onOpenGroup(group.id)}>
-                      进入群聊
-                    </Button>
                   </div>
                 ))}
               </div>
@@ -362,20 +407,27 @@ export function SpaceOverview({
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="text-xs font-medium">头像形状</label>
-                <div className="flex gap-1">
+                <label className="text-xs font-medium">拟人形态</label>
+                <div className="flex flex-wrap gap-1">
                   {AVATAR_SHAPES.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => setAgentShape(s.id)}
-                      className={`rounded px-2 py-0.5 text-[11px] border cursor-pointer ${
+                      title={s.label}
+                      className={`rounded-md p-1 border cursor-pointer ${
                         agentShape === s.id
-                          ? "border-primary bg-accent text-accent-foreground"
-                          : "border-border"
+                          ? "border-primary bg-[var(--selected)]"
+                          : "border-border hover:bg-accent"
                       }`}
                     >
-                      {s.label}
+                      <SessionAvatar
+                        label={s.label}
+                        color={agentColor}
+                        shape={s.id}
+                        size="xs"
+                        animated={false}
+                      />
                     </button>
                   ))}
                 </div>
@@ -403,11 +455,11 @@ export function SpaceOverview({
         </DialogContent>
       </Dialog>
 
-      {/* 新建多 Agent 群聊弹窗 */}
+      {/* 新建 Agent Team 弹窗（自动配备不可删除 Master，仅支持选择具备预设的 Agent） */}
       <Dialog open={groupModal} onOpenChange={setGroupModal}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>新建多 Agent 协作群聊</DialogTitle>
+            <DialogTitle>新建 Agent Team</DialogTitle>
           </DialogHeader>
           <form
             className="p-5 space-y-4"
@@ -424,22 +476,31 @@ export function SpaceOverview({
               setGroupModal(false);
             }}
           >
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-[11.5px] text-foreground/90 flex items-start gap-2">
+              <Crown className="mt-0.5 h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                创建 Agent Team 将自动配备一名受保护、不可删除的 <strong>Master 总控指挥官</strong> 负责统筹拆解与调度。
+              </span>
+            </div>
+
             <div className="space-y-1">
-              <label className="text-xs font-medium">群聊名称</label>
+              <label className="text-xs font-medium">Agent Team 名称</label>
               <Input
                 value={groupName}
                 onChange={(e) => setGroupName(e.target.value)}
-                placeholder="例如：代码重构讨论组"
+                placeholder="例如：核心重构 Team"
                 className="text-xs"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium">选择群成员 Agent</label>
-              {projectAgents.length === 0 ? (
-                <div className="text-xs text-muted-foreground">请先添加空间 Agent</div>
+              <label className="text-xs font-medium">选择加入的预设 Agent（普通单聊需先转为 Agent）</label>
+              {selectableTeamAgents.length === 0 ? (
+                <div className="text-xs text-muted-foreground">
+                  暂无普通预设 Agent（可直接先创建带 Master 的 Team，后续随时添加成员或把单聊设为 Agent 后拉入）。
+                </div>
               ) : (
                 <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                  {projectAgents.map((a) => {
+                  {selectableTeamAgents.map((a) => {
                     const checked = groupMembers.includes(a.id);
                     return (
                       <label
@@ -462,6 +523,7 @@ export function SpaceOverview({
                           color={a.avatarColor}
                           shape={a.avatarShape}
                           size="xs"
+                          animated={false}
                         />
                         <span className="font-medium">@{a.name}</span>
                         <span className="truncate text-muted-foreground">{a.role}</span>
@@ -477,7 +539,7 @@ export function SpaceOverview({
               </Button>
               <Button type="submit" size="sm">
                 <Plus className="h-3.5 w-3.5" />
-                创建群聊
+                创建 Agent Team
               </Button>
             </div>
           </form>
