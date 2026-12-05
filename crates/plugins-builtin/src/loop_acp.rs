@@ -22,7 +22,7 @@ use vibeone_protocol::{
 
 pub struct AcpLoopPlugin;
 
-/// 单个 ACP 工具调用的增量聚合状态，防止 `tool_call_update` 覆盖已有标题、参数与开始时间。
+/// 单个 ACP 工具调用或终端命令的增量聚合状态。
 #[derive(Clone)]
 struct AcpToolState {
     title: String,
@@ -30,6 +30,7 @@ struct AcpToolState {
     category: ToolCategory,
     input: Value,
     output: String,
+    exit_code: Option<i32>,
     started_at: Instant,
     duration_ms: u64,
     status: StepStatus,
@@ -305,14 +306,73 @@ fn schema_to_fields(raw_schema: &Value) -> Vec<InputFieldSpec> {
     fields
 }
 
+/// 从思考文本中提取首个精炼标题（例如 Codex 输出的 `**Creating a fresh design file**`）。
+fn extract_thought_heading(content: &str) -> String {
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let stripped = trimmed
+            .trim_start_matches('#')
+            .trim()
+            .trim_matches('*')
+            .trim();
+        if !stripped.is_empty() {
+            let short: String = stripped.chars().take(48).collect();
+            return if stripped.chars().count() > 48 {
+                format!("{short}…")
+            } else {
+                short
+            };
+        }
+    }
+    "思考过程".into()
+}
+
+/// 为 ACP diff 内容块构造简易 Unified Patch 供前端 `@pierre/diffs` 渲染。
+fn build_simple_patch(path: &str, old_text: &str, new_text: &str) -> (String, u32, u32) {
+    let old_lines: Vec<&str> = if old_text.is_empty() {
+        Vec::new()
+    } else {
+        old_text.lines().collect()
+    };
+    let new_lines: Vec<&str> = if new_text.is_empty() {
+        Vec::new()
+    } else {
+        new_text.lines().collect()
+    };
+    if old_lines.is_empty() && new_lines.is_empty() {
+        return (String::new(), 0, 0);
+    }
+    let mut out = format!(
+        "--- a/{path}\n+++ b/{path}\n@@ -1,{} +1,{} @@\n",
+        old_lines.len(),
+        new_lines.len()
+    );
+    for l in &old_lines {
+        out.push('-');
+        out.push_str(l);
+        out.push('\n');
+    }
+    for l in &new_lines {
+        out.push('+');
+        out.push_str(l);
+        out.push('\n');
+    }
+    (out, new_lines.len() as u32, old_lines.len() as u32)
+}
+
 /// 结束当前正在进行的思考段并开启下一次独立思考段（保证思考与工具穿插时时间线顺序完全正确）
 async fn finish_active_thought_segment(router: &ActiveTurnRouter) {
     let content = {
         let mut guard = router.thought_buf.lock().expect("thought poisoned");
-        if guard.is_empty() {
+        let cleaned = guard.trim_start_matches(['\n', '\r']).to_string();
+        guard.clear();
+        if cleaned.is_empty() {
             return;
         }
-        std::mem::take(&mut *guard)
+        cleaned
     };
     let seq = router.thought_seq.fetch_add(1, Ordering::SeqCst);
     let dur = {
@@ -325,7 +385,7 @@ async fn finish_active_thought_segment(router: &ActiveTurnRouter) {
         .ctx
         .emit_step(TrajectoryStep::Reasoning {
             id: format!("acp-thought-{seq}"),
-            title: "思考过程".into(),
+            title: extract_thought_heading(&content),
             content,
             duration_ms: dur,
             finished: true,
@@ -410,22 +470,25 @@ async fn get_or_connect_session(
                                         .elapsed()
                                         .as_millis()
                                         as u64;
+                                    let cleaned = guard.trim_start_matches(['\n', '\r']).to_string();
                                     (
-                                        guard.clone(),
+                                        cleaned,
                                         router.thought_seq.load(Ordering::SeqCst),
                                         dur,
                                     )
                                 };
-                                router
-                                    .ctx
-                                    .emit_step(TrajectoryStep::Reasoning {
-                                        id: format!("acp-thought-{seq}"),
-                                        title: "思考过程".into(),
-                                        content: accumulated,
-                                        duration_ms: dur,
-                                        finished: false,
-                                    })
-                                    .await;
+                                if !accumulated.is_empty() {
+                                    router
+                                        .ctx
+                                        .emit_step(TrajectoryStep::Reasoning {
+                                            id: format!("acp-thought-{seq}"),
+                                            title: extract_thought_heading(&accumulated),
+                                            content: accumulated,
+                                            duration_ms: dur,
+                                            finished: false,
+                                        })
+                                        .await;
+                                }
                             }
                         }
                         Some("agent_message_chunk") => {
@@ -560,6 +623,7 @@ async fn get_or_connect_session(
                                         category: cat,
                                         input: init_input,
                                         output: String::new(),
+                                        exit_code: None,
                                         started_at: Instant::now(),
                                         duration_ms: 0,
                                         status: StepStatus::Running,
@@ -596,18 +660,158 @@ async fn get_or_connect_session(
                             router
                                 .ctx
                                 .emit_step(TrajectoryStep::ToolCall {
-                                    id: call_id,
+                                    id: call_id.clone(),
                                     tool_name: snapshot.tool_name,
                                     category: snapshot.category,
                                     summary: snapshot.title,
                                     input: snapshot.input,
                                     output: (!snapshot.output.is_empty())
                                         .then_some(snapshot.output),
-                                    exit_code: None,
+                                    exit_code: snapshot.exit_code,
                                     duration_ms: snapshot.duration_ms,
                                     status: snapshot.status,
                                 })
                                 .await;
+
+                            // 若工具 content 中包含结构化文件 Diff，则同步发射 FileDiff 语法高亮卡片
+                            if let Some(arr) = update["content"].as_array() {
+                                for (idx, item) in arr.iter().enumerate() {
+                                    if item["type"].as_str() == Some("diff")
+                                        && let Some(diff_path) = item["path"].as_str()
+                                    {
+                                        let old_t = item["oldText"].as_str().unwrap_or("");
+                                        let new_t = item["newText"].as_str().unwrap_or("");
+                                        let (patch, adds, dels) =
+                                            build_simple_patch(diff_path, old_t, new_t);
+                                        if !patch.is_empty() {
+                                            router
+                                                .ctx
+                                                .emit_step(TrajectoryStep::FileDiff {
+                                                    id: format!("acp-diff-{call_id}-{idx}"),
+                                                    path: diff_path.to_string(),
+                                                    additions: adds,
+                                                    deletions: dels,
+                                                    diff: patch,
+                                                    status: StepStatus::Completed,
+                                                })
+                                                .await;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Some("terminal_update") => {
+                            // Codex ACP v2 原生终端命令事件：携带 command、cwd、exitStatus、output.data
+                            finish_active_thought_segment(&router).await;
+                            router.observed_active.store(true, Ordering::SeqCst);
+                            let term_id = update["terminalId"]
+                                .as_str()
+                                .unwrap_or("acp-term")
+                                .to_string();
+                            let cmd_text = update["command"].as_str().map(str::trim).filter(|s| !s.is_empty());
+                            let output_data = update["output"]["data"].as_str();
+                            let exit_code = update["exitStatus"]["exitCode"]
+                                .as_i64()
+                                .map(|v| v as i32);
+
+                            let snapshot = {
+                                let mut map = router.tools.lock().expect("tools poisoned");
+                                let entry = map.entry(term_id.clone()).or_insert_with(|| {
+                                    let title = cmd_text.unwrap_or("终端命令").to_string();
+                                    AcpToolState {
+                                        title: title.clone(),
+                                        tool_name: "shell".into(),
+                                        category: ToolCategory::Command,
+                                        input: json!({ "command": title }),
+                                        output: String::new(),
+                                        exit_code: None,
+                                        started_at: Instant::now(),
+                                        duration_ms: 0,
+                                        status: StepStatus::Running,
+                                    }
+                                });
+                                entry.category = ToolCategory::Command;
+                                entry.tool_name = "shell".into();
+                                if let Some(cmd) = cmd_text {
+                                    entry.title = cmd.to_string();
+                                    entry.input = json!({ "command": cmd });
+                                }
+                                if let Some(data) = output_data
+                                    && !data.is_empty()
+                                {
+                                    entry.output = data.to_string();
+                                }
+                                if let Some(code) = exit_code {
+                                    entry.exit_code = Some(code);
+                                    entry.status = if code == 0 {
+                                        StepStatus::Completed
+                                    } else {
+                                        StepStatus::Failed
+                                    };
+                                }
+                                entry.duration_ms = entry.started_at.elapsed().as_millis() as u64;
+                                entry.clone()
+                            };
+
+                            router
+                                .ctx
+                                .emit_step(TrajectoryStep::ToolCall {
+                                    id: term_id,
+                                    tool_name: snapshot.tool_name,
+                                    category: snapshot.category,
+                                    summary: snapshot.title,
+                                    input: snapshot.input,
+                                    output: (!snapshot.output.is_empty())
+                                        .then_some(snapshot.output),
+                                    exit_code: snapshot.exit_code,
+                                    duration_ms: snapshot.duration_ms,
+                                    status: snapshot.status,
+                                })
+                                .await;
+                        }
+                        Some("terminal_output_chunk") => {
+                            router.observed_active.store(true, Ordering::SeqCst);
+                            let term_id = update["terminalId"]
+                                .as_str()
+                                .unwrap_or("acp-term")
+                                .to_string();
+                            let chunk = update["data"].as_str().unwrap_or("");
+                            if !chunk.is_empty() {
+                                let snapshot = {
+                                    let mut map = router.tools.lock().expect("tools poisoned");
+                                    let entry = map.entry(term_id.clone()).or_insert_with(|| {
+                                        AcpToolState {
+                                            title: "终端命令".into(),
+                                            tool_name: "shell".into(),
+                                            category: ToolCategory::Command,
+                                            input: Value::Null,
+                                            output: String::new(),
+                                            exit_code: None,
+                                            started_at: Instant::now(),
+                                            duration_ms: 0,
+                                            status: StepStatus::Running,
+                                        }
+                                    });
+                                    entry.output.push_str(chunk);
+                                    entry.duration_ms =
+                                        entry.started_at.elapsed().as_millis() as u64;
+                                    entry.clone()
+                                };
+                                router
+                                    .ctx
+                                    .emit_step(TrajectoryStep::ToolCall {
+                                        id: term_id,
+                                        tool_name: snapshot.tool_name,
+                                        category: snapshot.category,
+                                        summary: snapshot.title,
+                                        input: snapshot.input,
+                                        output: Some(snapshot.output),
+                                        exit_code: snapshot.exit_code,
+                                        duration_ms: snapshot.duration_ms,
+                                        status: snapshot.status,
+                                    })
+                                    .await;
+                            }
                         }
                         Some("tool_call_content_chunk") => {
                             router.observed_active.store(true, Ordering::SeqCst);
@@ -626,6 +830,7 @@ async fn get_or_connect_session(
                                             category: ToolCategory::Generic,
                                             input: Value::Null,
                                             output: String::new(),
+                                            exit_code: None,
                                             started_at: Instant::now(),
                                             duration_ms: 0,
                                             status: StepStatus::Running,

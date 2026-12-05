@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Brain, ChevronRight, Loader2 } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { ChevronRight } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -10,11 +12,16 @@ import type { TrajectoryStep } from "@/lib/types";
 
 type ReasoningStep = Extract<TrajectoryStep, { kind: "reasoning" }>;
 
+/**
+ * Codex / Antigravity 风格实时灰色思考链：
+ * - 思考进行中时直接以柔和灰色 Markdown 无框实时流式展示，零空行、零原始 `**` 星号；
+ * - 思考完成后优雅收拢为精炼单行摘要（自动展示提取的首行标题与真实耗时），点击随时展开回看。
+ */
 export function ReasoningBlock({ step }: { step: ReasoningStep }) {
   const [open, setOpen] = useState(!step.finished);
   const wasUnfinishedRef = useRef(!step.finished);
+  const cleanedContent = step.content.trim();
 
-  // 思考中实时展开；思考完成瞬间自动优雅收拢，保持轨迹简洁（用户仍可随时展开回看）
   useEffect(() => {
     if (wasUnfinishedRef.current && step.finished) {
       setOpen(false);
@@ -24,44 +31,52 @@ export function ReasoningBlock({ step }: { step: ReasoningStep }) {
     }
   }, [step.finished]);
 
+  if (!cleanedContent && step.finished) return null;
+
   return (
     <Collapsible
       open={step.finished ? open : true}
       onOpenChange={(next) => {
         if (step.finished) setOpen(next);
       }}
-      className="text-xs"
+      className="py-0.5 text-xs"
     >
-      <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-muted-foreground hover:bg-accent/70 hover:text-foreground cursor-pointer transition-colors">
-        {step.finished ? (
-          <Brain className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-        ) : (
-          <Loader2 className="h-3.5 w-3.5 text-[#2f74ff] animate-spin shrink-0" />
-        )}
-        <span className="font-medium text-foreground/85 truncate">{step.title}</span>
-        {step.finished ? (
-          <span className="ml-auto text-[10.5px] text-muted-foreground font-mono tabular-nums">
+      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:bg-accent/60 hover:text-foreground cursor-pointer transition-colors">
+        <span
+          className={cn(
+            "h-1.5 w-1.5 rounded-full shrink-0",
+            step.finished
+              ? "bg-muted-foreground/45"
+              : "bg-muted-foreground animate-pulse"
+          )}
+        />
+        <span className="truncate text-[12.5px] font-medium text-muted-foreground group-hover:text-foreground/90">
+          {step.finished ? step.title : `思考中 · ${step.title}`}
+        </span>
+        {step.durationMs > 0 && (
+          <span className="ml-auto text-[10.5px] text-muted-foreground/75 font-mono tabular-nums shrink-0">
             {formatDuration(step.durationMs)}
-          </span>
-        ) : (
-          <span className="ml-auto text-[10.5px] text-[#2f74ff] font-mono animate-pulse">
-            思考中…
           </span>
         )}
         {step.finished && (
           <ChevronRight
             className={cn(
-              "h-3.5 w-3.5 shrink-0 transition-transform duration-150",
+              "h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150",
               open && "rotate-90"
             )}
           />
         )}
       </CollapsibleTrigger>
-      <CollapsibleContent className="ml-6 mt-1 mb-1.5 rounded-lg border border-border/70 bg-background-subtle/50 px-3 py-2 text-xs leading-relaxed text-muted-foreground whitespace-pre-wrap max-h-60 overflow-y-auto">
-        {step.content}
-        {!step.finished && (
-          <span className="ml-0.5 inline-block h-3.5 w-1.5 align-middle bg-[#2f74ff]/70 animate-pulse rounded-xs" />
-        )}
+
+      <CollapsibleContent className="ml-2.5 mt-1 mb-1.5 border-l border-border/70 pl-3 text-[12.5px] leading-[1.65] text-muted-foreground/85 max-h-64 overflow-y-auto">
+        <div className="space-y-1.5 [&_strong]:font-medium [&_strong]:text-foreground/75 [&_p]:my-1 [&_ul]:list-disc [&_ul]:pl-4 [&_code]:rounded [&_code]:bg-accent [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[11px]">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {cleanedContent || "正在分析问题…"}
+          </ReactMarkdown>
+          {!step.finished && (
+            <span className="inline-block h-3 w-1 align-middle bg-muted-foreground/60 animate-pulse rounded-xs" />
+          )}
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );
