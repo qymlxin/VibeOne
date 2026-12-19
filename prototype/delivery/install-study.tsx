@@ -5,9 +5,10 @@ import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
 import './install-shell.css'
 
 export function Installer({
+  content,
   acceptance,
   initial = false,
-}: { acceptance?: ReactNode; initial?: boolean } = {}) {
+}: { content?: ReactNode; acceptance?: ReactNode; initial?: boolean } = {}) {
   const [review, show] = useState(initial && !!acceptance)
   const [dark, change] = useState(document.documentElement.dataset.theme === 'dark')
   return (
@@ -40,7 +41,7 @@ export function Installer({
         <div hidden={review} className="install-draft">
           <h1>安装 VibeOne</h1>
           <p className="install-desc">准备企业私有部署参数。团队与身份设置请使用新实例向导。</p>
-          <InstallPlanner />
+          {content ?? <InstallPlanner />}
         </div>
         {acceptance && <div hidden={!review}>{acceptance}</div>}
       </main>

@@ -1,4 +1,5 @@
 import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
+import { HostStudy } from './host-study.tsx'
 import { HandoverStudy } from './handover-study.tsx'
 import { SwitchStudy } from './switch-study.jsx'
 import { IncidentStudy } from './incident-study.jsx'
@@ -1090,6 +1091,8 @@ createRoot(document.getElementById('root')).render(
     <IncidentStudy Modal={Modal} />
   ) : location.hash === '#claim-recovery' ? (
     <ClaimStudy />
+  ) : location.hash === '#linux-host' ? (
+    <HostStudy />
   ) : location.hash === '#installer' ? (
     <Installer />
   ) : location.hash === '#rework' ? (
