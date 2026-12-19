@@ -22,6 +22,14 @@ jobs:
       - run: npm run check
       - run: npm run verify:integrations
       - run: npm run verify:kubernetes
+      - name: Verify the private pilot handoff without publishing
+        run: |
+          npm run pilot:pack -- --dir "$RUNNER_TEMP/VibeOne-pilot"
+          npm run pilot:verify -- --dir "$RUNNER_TEMP/VibeOne-pilot"
+          cd "$RUNNER_TEMP/VibeOne-pilot"
+          sha256sum -c SHA256SUMS
+          gzip -dc VibeOne.tar.gz > "$RUNNER_TEMP/VibeOne.tar"
+          test "$(git get-tar-commit-id < "$RUNNER_TEMP/VibeOne.tar")" = "$GITHUB_SHA"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
       - run: bash scripts/test-container.sh
