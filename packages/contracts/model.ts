@@ -552,6 +552,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
+  dependency: import('./dependencies.ts').Dependency
   ticketImport: RecordBase & import('./ticket-imports.ts').Receipt & { entries: string[] }
   iteration: import('./iterations.ts').Iteration
   monitor: import('./monitor.ts').MonitorState

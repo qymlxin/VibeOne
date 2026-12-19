@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { dependencyReasonLimit } from './dependencies.ts'
 import { handover } from './ownership.ts'
 import { notificationCommands } from './notifications.ts'
 import { replyRef } from './source-replies.ts'
@@ -70,6 +71,24 @@ export const design = narrative.extend({ screens: screenList.optional() })
 const unique = (values: string[]) => values.length === new Set(values).size
 export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
+const dependency = revision.extend({
+  revision: z.int().nonnegative(),
+  upstream: revision,
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(dependencyReasonLimit)
+    .regex(/^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/u),
+})
+const dependencies = [
+  dependency.extend({ type: z.literal('requirement.dependencyAdd') }),
+  dependency.extend({
+    type: z.literal('requirement.dependencyRemove'),
+    relation: revision.extend({ id: z.uuid() }),
+  }),
+] as const
+export type DependencyCommand = z.infer<(typeof dependencies)[number]>
 const withdrawalReason = z
   .string()
   .trim()
@@ -321,6 +340,7 @@ export const command = z.discriminatedUnion('type', [
   create,
   ticketCommit,
   handover,
+  ...dependencies,
   ...withdrawal,
   ...intake,
   ...work,

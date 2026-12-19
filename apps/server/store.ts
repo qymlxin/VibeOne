@@ -10,6 +10,7 @@ import type {
   Kind,
   RecordBase,
 } from '../../packages/contracts/model.ts'
+import { dependencyIndexes } from './dependency-index.ts'
 import { requirementIndex } from './requirement-index.ts'
 import { conflict, notFound } from './errors.ts'
 
@@ -104,6 +105,7 @@ export class Store {
           this.db.exec(schema[i]!)
           this.db.exec('PRAGMA user_version=' + (i + 1))
         }
+        this.db.exec(dependencyIndexes)
         return new NotificationIndex(this.db)
       })
     } catch (error) {

@@ -163,6 +163,8 @@ const actions: Record<string, string> = {
   'requirement.withdraw': '撤回需求',
   'requirement.restore': '恢复需求',
   'requirement.handover': '交接工作',
+  'requirement.dependencyAdd': '添加前置依赖',
+  'requirement.dependencyRemove': '解除前置依赖',
   'requirement.update': '更新需求',
   'requirement.sources': '追加来源',
   'requirement.confirm': '确认需求',

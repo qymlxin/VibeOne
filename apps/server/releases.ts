@@ -22,6 +22,7 @@ import {
   pathBusinessIssue,
 } from './config.ts'
 import { targetRevision, requirePath, pathMatches, planPromotion } from './promotions.ts'
+import { assertPrerequisitesDelivered } from './dependencies.ts'
 import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
 import { requireThat, conflict } from './errors.ts'
 import { deliver } from './http.ts'
@@ -276,6 +277,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
         (!prior || ['failed', 'rejected', 'rolledBack', 'promoted'].includes(prior.state)),
       '当前计划尚未结束',
     )
+    assertPrerequisitesDelivered(ctx, item.id)
     requireThat(c.artifact !== c.fallback, '发布版本和回退版本必须不同')
     const target = targetFor(project, c.environment)
     requireBusiness(project, target.id)

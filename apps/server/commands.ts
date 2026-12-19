@@ -2,6 +2,7 @@ import { command, type Command, type Applied } from '../../packages/contracts/co
 import { actor, requireNotWithdrawn, type Context } from './context.ts'
 import { conflict } from './errors.ts'
 import { authorize, digest } from './config.ts'
+import { changeDependency } from './dependencies.ts'
 import { changeWithdrawal } from './withdrawal.ts'
 import { handoverWork } from './ownership.ts'
 import { triage } from './intake.ts'
@@ -26,6 +27,9 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
   const { store, project, member } = ctx,
     p = project.id
   switch (c.type) {
+    case 'requirement.dependencyAdd':
+    case 'requirement.dependencyRemove':
+      return changeDependency(ctx, c)
     case 'requirement.withdraw':
     case 'requirement.restore':
       return changeWithdrawal(ctx, c)
@@ -106,6 +110,8 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
         input.type === 'intake.dismissReply' ||
         (input.type === 'requirement.answer' && input.reply) ||
         (input.type === 'requirement.create' && input.follows?.reply) ||
+        input.type === 'requirement.dependencyAdd' ||
+        input.type === 'requirement.dependencyRemove' ||
         input.type === 'requirement.withdraw' ||
         input.type === 'requirement.restore'
       )
