@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, statSync, rmSync } from 'node:fs'
 import { request, Agent } from 'node:http'
+import type { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { monitorEventLoopDelay } from 'node:perf_hooks'
@@ -18,7 +19,15 @@ import type { Requirement } from '../packages/contracts/model.ts'
 const project = 'LOAD',
   origin = 'http://127.0.0.1'
 const round = (v: number) => Math.round(v * 100) / 100
-type Options = { size: number; clients: number; cycles: number; budget?: number }
+type Options = {
+  size: number
+  clients: number
+  cycles: number
+  start: 'direct' | 'pooled'
+  budget?: number
+  openingBudget?: number
+  subsequentBudget?: number
+}
 interface Lab extends Options {
   root: string
   tokens: string[]
@@ -28,7 +37,15 @@ function options(): Options {
   const option = { type: 'string' } as const
   const { values, tokens } = parseArgs({
     tokens: true,
-    options: { size: option, clients: option, cycles: option, 'p95-ms': option },
+    options: {
+      size: option,
+      clients: option,
+      cycles: option,
+      start: option,
+      'p95-ms': option,
+      'opening-p95-ms': option,
+      'subsequent-p95-ms': option,
+    },
   })
   if (tokens.length !== Object.keys(values).length) throw Error('Duplicate options')
   function number(value: string | undefined, initial: number, min: number, max: number) {
@@ -40,11 +57,19 @@ function options(): Options {
   const clients = number(values.clients, 16, 1, 64),
     cycles = number(values.cycles, 4, 1, 32)
   if (clients * cycles > 240) throw Error('Use at most 240 client cycles per run')
+  const start = values.start ?? 'direct'
+  if (start !== 'direct' && start !== 'pooled') throw Error('Expected direct or pooled start')
+  const limit = (value?: string) => (value === undefined ? undefined : number(value, 0, 1, 60000))
+  if (cycles === 1 && values['subsequent-p95-ms'] !== undefined)
+    throw Error('Subsequent budget requires at least two cycles')
   return {
+    start,
     size: number(values.size, 2500, 100, 25000),
     clients,
     cycles,
-    budget: values['p95-ms'] !== undefined ? number(values['p95-ms'], 0, 1, 60000) : undefined,
+    budget: limit(values['p95-ms']),
+    openingBudget: limit(values['opening-p95-ms']),
+    subsequentBudget: limit(values['subsequent-p95-ms']),
   }
 }
 function seed(store: Store, { root, size, clients }: Lab) {
@@ -103,6 +128,8 @@ async function service(settings: Lab) {
   )
   const store = new Store(file)
   const lag = monitorEventLoopDelay({ resolution: 10 })
+  const accepted: number[] = [],
+    workspaceService: number[] = []
   try {
     seed(store, settings)
     const app = await createServer({ config, store, origin })
@@ -110,6 +137,17 @@ async function service(settings: Lab) {
       const port = Number(new URL(await app.listen({ host: '127.0.0.1', port: 0 })).port)
       parentPort!.postMessage(port)
       await once(parentPort!, 'message')
+      // Install after warm-up. Node's request event follows connection handling
+      // and header parsing. 'finish' is local and excludes client-side delivery.
+      const epoch = performance.now()
+      app.server.on('connection', () => {
+        accepted.push(performance.now() - epoch)
+      })
+      app.server.prependListener('request', (req, res) => {
+        if (req.url !== '/api/projects/' + project + '/workspace') return
+        const started = performance.now()
+        res.once('finish', () => workspaceService.push(performance.now() - started))
+      })
       lag.enable()
       parentPort!.postMessage('ready')
       await once(parentPort!, 'message')
@@ -133,7 +171,13 @@ async function service(settings: Lab) {
       settings.size + expected * 2,
     )
     assert.equal(restart.db.prepare('PRAGMA integrity_check').get()!.integrity_check, 'ok')
+    assert.equal(workspaceService.length, clients * cycles)
     parentPort!.postMessage({
+      server: {
+        connectionEvents: accepted.length,
+        connectionSinceStartMs: accepted.length ? distribution(accepted) : null,
+        workspaceRequestToFinishMs: distribution(workspaceService),
+      },
       bytes: statSync(file).size,
       eventLoopP99Ms: round(lag.percentile(99) / 1e6),
       tickets,
@@ -159,6 +203,11 @@ async function run(settings: Lab) {
   const { clients, cycles, tokens, key, size, budget } = settings
   const agent = new Agent({ keepAlive: true, maxSockets: clients })
   const samples = new Map<string, number[]>()
+  const opening: number[] = [],
+    subsequent: number[] = []
+  const pool = new Set<Socket>()
+  const poolHits = new Set<Socket>()
+  let preparationMs = 0
   const worker = new Worker(new URL(import.meta.url), { workerData: settings })
   const advance = async () => {
     const value = once(worker, 'message')
@@ -167,7 +216,7 @@ async function run(settings: Lab) {
   }
   try {
     const [port] = await once(worker, 'message')
-    async function client(index: number, cycle: number) {
+    async function client(index: number, cycle: number, preparePool = false) {
       const token = tokens[index]!,
         id = project + '-' + (1 + ((index + Math.max(0, cycle) * clients) % size))
       const api = '/api/projects/' + project
@@ -218,15 +267,29 @@ async function run(settings: Lab) {
               })
             },
           )
+          if (preparePool) req.once('socket', (socket) => pool.add(socket))
+          if (cycle === 0 && name === 'workspace')
+            req.once('socket', (socket) => {
+              if (pool.has(socket)) poolHits.add(socket)
+            })
           req.on('error', reject)
           req.setTimeout(60000, () => req.destroy(Error('Client timeout')))
           req.end(data)
         })
         if (cycle >= 0) {
+          const elapsed = performance.now() - start
           if (!samples.has(name)) samples.set(name, [])
-          samples.get(name)!.push(performance.now() - start)
+          samples.get(name)!.push(elapsed)
+          if (name === 'workspace') {
+            if (cycle === 0) opening.push(elapsed)
+            else subsequent.push(elapsed)
+          }
         }
         return value
+      }
+      if (preparePool) {
+        assert.deepEqual(await call('health', '/healthz'), { status: 'ok' })
+        return
       }
       const ws = await call<{ member: { id: string } }>('workspace', api + '/workspace')
       assert.equal(ws.member.id, 'user' + index)
@@ -273,6 +336,12 @@ async function run(settings: Lab) {
       })
     }
     await client(0, -1)
+    if (settings.start === 'pooled') {
+      const before = performance.now()
+      await Promise.all(tokens.map((_, i) => client(i, -1, true)))
+      preparationMs = performance.now() - before
+      assert.equal(pool.size, clients, 'Could not prepare the requested connection pool')
+    }
     await advance()
     const start = performance.now()
     await Promise.all(
@@ -283,6 +352,21 @@ async function run(settings: Lab) {
     const seconds = (performance.now() - start) / 1000
     const details = await advance()
     const all = distribution([...samples.values()].flat())
+    assert.equal(all.count, clients * cycles * 12)
+    assert.equal(opening.length, clients)
+    assert.equal(subsequent.length, clients * (cycles - 1))
+    if (settings.start === 'pooled')
+      assert.equal(poolHits.size, clients, 'Opening request did not reuse its prepared connection')
+    const workspace = {
+      start: settings.start,
+      preparedConnections: pool.size,
+      preparedConnectionsUsed: poolHits.size,
+      preparationMs: round(preparationMs),
+      openingMs: distribution(opening),
+      subsequentMs: subsequent.length ? distribution(subsequent) : null,
+      openingBudgetMs: settings.openingBudget,
+      subsequentBudgetMs: settings.subsequentBudget,
+    }
     console.info(
       JSON.stringify(
         {
@@ -292,6 +376,7 @@ async function run(settings: Lab) {
           seconds: round(seconds),
           requestsPerSecond: round(all.count / seconds),
           milliseconds: all,
+          workspace,
           operations: Object.fromEntries(
             [...samples].map(([name, times]) => [name, distribution(times)]),
           ),
@@ -302,7 +387,17 @@ async function run(settings: Lab) {
         2,
       ),
     )
-    if (budget && all.p95 > budget) throw Error('Requested p95 threshold exceeded')
+    const failures: string[] = []
+    if (budget && all.p95 > budget) failures.push('overall')
+    if (settings.openingBudget && workspace.openingMs.p95 > settings.openingBudget)
+      failures.push('opening')
+    if (
+      settings.subsequentBudget &&
+      workspace.subsequentMs &&
+      workspace.subsequentMs.p95 > settings.subsequentBudget
+    )
+      failures.push('subsequent')
+    if (failures.length) throw Error('Requested p95 threshold exceeded for ' + failures.join(', '))
   } finally {
     agent.destroy()
     await worker.terminate()

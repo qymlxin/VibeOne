@@ -174,3 +174,16 @@ npm run verify:load -- --size 20000 --clients 32 --cycles 6
 Each client waits for each response before sending the next request. A cycle exercises workspace, active and personal lists, review and release queues, search, iteration backlog, detail, a comment, CloudEvents intake and replay of both writes. A warm-up cycle precedes the timed work. The summary counts include its two unique writes. Check request counts, latency distributions by operation, event loop delay and final database integrity. Use multiple runs. The test excludes network distance, TLS termination, vendor calls, large attachments, background jobs, sustained open-loop traffic and independent operator sign-off.
 
 On Apple M4 ARM64, macOS, Node 22.22 and SQLite 3.50.4 the 5,000-record case at `73a7d6e` took 434.02 ms p95. With the queue changes at `f579534` three repetitions of 704 requests each took 21.29–22.51 ms p95, at 1,168–1,209 requests/s. Each persisted 65 comments and 65 tickets once. The test database grew from 24.74 MB to 28.04 MB. One 20,000-record case with 32 clients and 2,112 requests took 108.09 ms p95 with a 1,136 ms maximum and 193 writes per type. See [workload and limitations](../design/delivery/load.md). Do not treat these machine-specific results as a capacity guarantee.
+
+### Check the first workspace request separately
+
+Use the post-0.3.1 load tool from the reviewed checkout for the following options. The source bundled with the original 0.3.1 installation package supports the basic workload above. Keep the service code and lockfile fixed for both runs. Repeat in both orders. `direct` is the original default with a single warm-up client. `pooled` also checks `/healthz` in parallel and verifies that each timed opening call used a different pre-established socket.
+
+```sh
+npm run verify:load -- --size 20000 --clients 32 --cycles 6 --start direct
+npm run verify:load -- --size 20000 --clients 32 --cycles 6 --start pooled
+```
+
+Compare `workspace.openingMs` with `workspace.subsequentMs` for client wait including response decoding. One cycle yields `null` for subsequent requests. `workspace.preparationMs` is the separate pool setup cost. `server.connectionSinceStartMs` measures the times of new HTTP connection events relative to the start signal. It is `null` when there were no new connections. `server.workspaceRequestToFinishMs` covers request recognition through response finish, excluding any earlier wait and delivery to the client. Do not subtract percentiles or drop the direct scenario.
+
+Use `--opening-p95-ms`, `--subsequent-p95-ms` and `--p95-ms` to enforce separately agreed limits in whole milliseconds from 1 to 60,000. Subsequent requests require two or more cycles. The tool prints the measured JSON and fails if any supplied limit is exceeded. These two tests do not warm or modify a real enterprise gateway.
