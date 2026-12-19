@@ -861,4 +861,34 @@ function Study() {
     </div>
   )
 }
-createRoot(document.getElementById('root')).render(<Study />)
+function AccessStudy() {
+  const [error, fail] = useState(false)
+  return (
+    <main className="access">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          fail(true)
+        }}
+      >
+        <div className="brand">
+          <img src={logo} alt="" />
+          <b>VibeOne</b>
+        </div>
+        <h1>进入工作空间</h1>
+        <p>使用管理员分配的个人访问密钥登录。</p>
+        <label>
+          访问密钥
+          <input type="password" autoComplete="current-password" required autoFocus />
+        </label>
+        {error && <p role="alert">密钥无效，请核对后重试</p>}
+        <button className="primary">
+          登录 <ArrowRight size={16} />
+        </button>
+      </form>
+    </main>
+  )
+}
+createRoot(document.getElementById('root')).render(
+  location.hash === '#access' ? <AccessStudy /> : <Study />,
+)

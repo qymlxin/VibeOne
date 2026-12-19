@@ -23,3 +23,7 @@ Use a neutral, opaque shell with a VibeOne mark and blue selection. Prefer quiet
 At tablet widths collapse navigation, then move secondary facts beneath the main content. On phones use a single pane with explicit back, a navigation drawer, touch-sized actions and local tab overflow. Inputs have persistent labels. Dialogs trap focus, close on Escape and return focus. Show an initial progress state, empty explanation and next action, retryable errors and revision conflict messages. Prevent duplicate submission and keep input on failed saves. Respect reduced motion.
 
 Validate the prototype before promoting the shell. Check desktop at 1440 and 1280, tablet and phone, both themes, keyboard search, filtered empty state, decisions, tabs and multi-source creation. Test the shipped UI again against the real API.
+
+## Private instance entry
+
+Before any project data is available, show a centered compact access form on an opaque surface. One password field takes the personal VibeOne access key. Keep provider secrets out of the UI. Show invalid-key feedback inline and restore focus. The demo can open its local session automatically. Identity opens a membership summary and sign-out. A browser refresh or project switch cannot transfer authorization.

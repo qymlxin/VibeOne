@@ -80,6 +80,11 @@ with sync_playwright() as playwright:
     visit("#error")
     button("重新加载").click()
     expect(page.locator(".item").first).to_be_visible()
+    visit("#access")
+    page.get_by_label("访问密钥").fill("example")
+    button("登录").click()
+    expect(page.get_by_role("alert")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
