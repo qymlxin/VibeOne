@@ -55,6 +55,8 @@ Project administrators and product members can open **发布中心 → 交付度
 
 ## Connect a coding worker
 
+For a first deployment, [rehearse an SDK job](sdk-acceptance.md) on an isolated test host using only synthetic data. The default rehearsal contacts neither vendor. Keep any separately authorized paid trial outside the production worker.
+
 Use a dedicated, isolated machine and OS account for each trusted project repository. A single worker with one persistent checkout root per project keeps all roles on the same workspace. Do not share the platform database, container socket, deployment access, home directories or production secrets. The worker must reach the platform and the chosen vendor. Enforce network and filesystem boundaries outside the SDK. Treat repository instructions and model output as untrusted.
 
 On the worker install the locked dependencies from the same VibeOne revision. Point `VIBEONE_REPOSITORY` at a clean, trusted local Git repository with a committed HEAD. Keep `VIBEONE_CHECKOUTS` outside it. Supply the project `runnerKey` as `VIBEONE_RUNNER_TOKEN`. Provide one or both customers’ API keys. The example uses only Codex.

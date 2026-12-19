@@ -5,7 +5,7 @@
 ## 使用指南
 
 1. [启动企业实例与配置身份](guides/install.zh-CN.md) · [准备 Compose 与 Helm 部署](guides/installer.zh-CN.md)
-2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md) · [个人通知](guides/notifications.zh-CN.md)
+2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [编码引擎验收](guides/sdk-acceptance.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md) · [个人通知](guides/notifications.zh-CN.md)
 3. [导入历史工单](guides/ticket-imports.zh-CN.md) · [对接聊天、工单、构建、发布回执和订阅](guides/integration.zh-CN.md)
 4. [部署、监控、备份与恢复](guides/operations.zh-CN.md) · [离线诊断](guides/support.zh-CN.md)
 5. [发布已批准的 Kubernetes 应用镜像](guides/kubernetes.zh-CN.md)

@@ -18,6 +18,7 @@ Mark each row passed, blocked or excluded with a reason. Record the reviewer, ti
 | Intake | Deliver a signed test message and ticket twice from each enabled channel. Confirm deduplication, conversation limits, reviewed fields and origin links. | Pending | ___ |
 | Drafts | Verify consent, approved provider endpoint, service retention, draft recovery, human changes and adoption without unattended creation. | Pending | ___ |
 | Delivery | Clarify a requirement, schedule it, verify the prototype, reject and resubmit, assign dependent tasks, require independent review, record test evidence and close the iteration. | Pending | ___ |
+| Offline SDK rehearsal | Follow `docs/guides/sdk-acceptance.md` in the source tree for each selected engine. Keep the cancelled rehearsal and any explicitly approved paid run separate. | Pending | ___ |
 | AI | Use an approved isolated test repository with each purchased official SDK. Check consent, provider access, project limits, cancellation and usage reports. Confirm no alternate transport. | Pending | ___ |
 | Engineering | Review a patch, reconcile the merged commit with builds, reject an old receipt, then confirm the selected artifact digest. | Pending | ___ |
 | Operations | Rehearse each selected target and gateway in staging. Reject wrong host or path, suppress a duplicate request, reconcile uncertainty, independently check live traffic and approve rollback separately. | Pending | ___ |
