@@ -1,6 +1,6 @@
 # VibeOne 0.3.1 · 交付范围与未结事项
 
-[English](release-0.3.md) · [实测记录和制品摘要](release-0.3-verification.zh-CN.md) · [核验交付包](pilot.zh-CN.md) · [安装](install.zh-CN.md) · [现场验收](offline-acceptance.zh-CN.md) · [支持诊断](support.zh-CN.md)
+[English](release-0.3.md) · [实测记录和制品摘要](release-0.3-verification.zh-CN.md) · [组件声明核对](distribution-review.zh-CN.md) · [核验交付包](pilot.zh-CN.md) · [安装](install.zh-CN.md) · [现场验收](offline-acceptance.zh-CN.md) · [支持诊断](support.zh-CN.md)
 
 本版本面向企业独立私有部署。每家公司单独配置服务、数据库、凭据与存储，成员可在获授权的项目之间切换。每个实例有一个进程向本机 SQLite 数据库写入。工作台使用简体中文。离线安装向导、交互原型和需要身份认证的正式应用分别使用。
 
