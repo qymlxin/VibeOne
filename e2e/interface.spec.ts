@@ -77,6 +77,18 @@ test('all project surfaces fit the mobile, tablet and desktop widths', async ({ 
     await expect(page.locator('main .spin')).toHaveCount(0)
     for (const width of [1440, 1280, 1024, 870, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 850 })
+      if (route.startsWith('work/'))
+        await expect
+          .poll(
+            () =>
+              page.locator('.tabs .selected').evaluate((button) => {
+                const row = button.parentElement!.getBoundingClientRect()
+                const box = button.getBoundingClientRect()
+                return box.left >= row.left - 1 && box.right <= row.right + 1
+              }),
+            { message: route + ' tab at ' + width },
+          )
+          .toBe(true)
       const overflowing = await page
         .locator(
           'main,.content,.wide-row,.overview,.shell,body,.scroll,.crumb,.section-title,.meta,.heading,.rail,.tools,.selection,.queue,.row',

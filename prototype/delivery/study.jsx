@@ -1,4 +1,4 @@
-import { useVisibleTab } from './visible-tab.ts'
+import { useVisibleTab } from '../../apps/web/src/visible-tab.ts'
 import { PromotionStudy } from './promotion-study.jsx'
 import { FollowStudy } from './follow-study.jsx'
 import { ClarifyStudy } from './clarify-study.jsx'

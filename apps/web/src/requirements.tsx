@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useVisibleTab } from './visible-tab.ts'
 import {
   CalendarDays,
   Check,
@@ -85,15 +86,8 @@ function Document({ data }: DetailProps) {
   const { item } = data,
     tab = current.tab,
     followed = ws.favorites.includes(item.id)
-  const tabs = useRef<HTMLDivElement>(null)
+  const tabs = useVisibleTab(tab)
   const visit = (tab: Tab) => go('work', item.id, tab)
-  useEffect(() => {
-    const row = tabs.current,
-      chosen = row?.querySelector<HTMLButtonElement>('.selected')
-    if (row && chosen && row.scrollWidth > row.clientWidth)
-      row.scrollLeft =
-        chosen.offsetLeft - row.offsetLeft - row.clientWidth / 2 + chosen.offsetWidth / 2
-  }, [tab])
   function queue(task?: Task) {
     open(<QueueRun item={item} task={task} runtime={data.runtime} close={() => open(null)} />)
   }
