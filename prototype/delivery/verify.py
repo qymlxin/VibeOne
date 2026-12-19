@@ -2406,6 +2406,7 @@ with sync_playwright() as playwright:
         expect(record).to_contain_text('跨门店')
         expect(record.locator('.rw-direct')).to_have_count(2)
         expect(record.locator('.rw-linked')).to_have_count(2)
+        expect(record.locator('.rw-task').nth(1)).to_contain_text('等待前置')
         expect(record).not_to_contain_text('T-5')
         expect(record).not_to_contain_text('5bf29a')
         button('查看原证据 #95').focus()

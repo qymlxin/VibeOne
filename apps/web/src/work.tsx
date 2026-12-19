@@ -1,5 +1,6 @@
 import { ReviewFindings, focusFindings } from './review-findings.tsx'
 import { ReplyEntry } from './replies.tsx'
+import { CurrentRework, ReworkInfo } from './rework.tsx'
 import { TaskRecord, MissingTask } from './workload-task.tsx'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
@@ -534,7 +535,7 @@ export function DesignBody({ design }: { design: DesignInput }) {
     </>
   )
 }
-export function Decisions({ entries }: { entries: Decision[] }) {
+export function Decisions({ entries, item }: { entries: Decision[]; item?: Detail['item'] }) {
   return (
     <>
       {entries
@@ -580,7 +581,11 @@ export function Decisions({ entries }: { entries: Decision[] }) {
               </details>
             )}
             {d.reopened?.length ? (
-              <p className="muted">重开任务 · {d.reopened.join('、')}</p>
+              item && (d.stage === 'codeReview' || d.stage === 'acceptance') ? (
+                <ReworkInfo item={item} entry={d} />
+              ) : (
+                <p className="muted">重开任务 · {d.reopened.join('、')}</p>
+              )
             ) : null}
           </section>
         ))}
@@ -589,12 +594,12 @@ export function Decisions({ entries }: { entries: Decision[] }) {
 }
 export function Planning({
   data,
-  showFindings,
+  target,
   viewed,
   assist,
 }: DetailProps & {
-  showFindings: boolean
-  viewed: (shown: boolean) => void
+  target?: 'findings' | 'history'
+  viewed: (shown: undefined) => void
   assist: (instruction: string) => void
 }) {
   const { item } = data,
@@ -603,13 +608,18 @@ export function Planning({
     [dialog, open] = useState<ReactNode>()
   const active = item.designs.at(-1)
   const picker = useRef<HTMLSelectElement>(null)
-  const design = showFindings ? active : (item.designs.find((d) => d.revision === pick) ?? active)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const design = target ? active : (item.designs.find((d) => d.revision === pick) ?? active)
   useEffect(() => {
-    if (!showFindings) return
+    if (!target) return
     set(0)
-    viewed(false)
-    focusFindings()
-  }, [showFindings, viewed])
+    viewed(undefined)
+    if (target === 'findings') focusFindings()
+    else {
+      heading.current?.focus({ preventScroll: true })
+      heading.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [target, viewed])
   const decisions = item.decisions.filter(
     (d) => !d.releaseId && (!d.designRevision || d.designRevision === design?.revision),
   )
@@ -706,9 +716,11 @@ export function Planning({
               picker.current?.focus()
             }}
           />
-          <h3>评审记录</h3>
+          <h3 ref={heading} tabIndex={-1}>
+            评审记录
+          </h3>
           {decisions.length ? (
-            <Decisions entries={decisions} />
+            <Decisions entries={decisions} item={item} />
           ) : (
             <p className="muted">该版本还没有评审结论。</p>
           )}
@@ -727,9 +739,18 @@ export function Planning({
   )
 }
 
-export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task: Task) => void }) {
+export function Tasks({
+  data,
+  collaborate,
+  review,
+}: DetailProps & { collaborate: (task: Task) => void; review: () => void }) {
   const { item } = data,
-    { ws, current } = useApp()
+    { ws, current, go } = useApp()
+  const [refocus, focusAgain] = useState(0)
+  const openTask = (id: string) => {
+    if (current.task === id) focusAgain((n) => n + 1)
+    else go('work', item.id, 'tasks', id)
+  }
   const [dialog, open] = useState<ReactNode>()
   const canPlan =
     item.stage === 'design' && allowed(ws.member, 'developer', 'product') && !blocked(data)
@@ -752,6 +773,7 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
         )}
       </div>
       <BuildPanel item={item} build={data.build} />
+      <CurrentRework item={item} openTask={openTask} review={review} />
       {current.task && !item.tasks.some((t) => t.id === current.task) && (
         <MissingTask id={current.task} />
       )}
@@ -775,7 +797,7 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
           const canWork = item.stage === 'development' && permitted && !blocked(data)
           const taskProps = { ...props, task: t }
           return (
-            <TaskRecord key={t.id} id={t.id} selected={current.task}>
+            <TaskRecord key={t.id} id={t.id} selected={current.task} refocus={refocus}>
               <div className="clusters">
                 <span
                   className={

@@ -1,21 +1,37 @@
 import { useState } from 'react'
 import { CornerDownRight, RotateCcw } from 'lucide-react'
-import type { AcceptanceCheck, Actor, Decision, Task } from '../../packages/contracts/model.ts'
-import { taskText, when } from '../../apps/web/src/labels.ts'
+import {
+  readyTask,
+  type AcceptanceCheck,
+  type Actor,
+  type Decision,
+  type Task,
+} from '../../../packages/contracts/model.ts'
+import { taskText, when } from './labels.ts'
 import {
   affectedTaskIds,
   openStandards,
   type CompletionProof,
   type ManualRework,
   type ReworkImpact,
-} from '../../packages/contracts/rework.ts'
+} from '../../../packages/contracts/rework.ts'
 import './rework.css'
 
 type Plan = { tasks: Task[]; members: Actor[] }
 type Reader = (revision: number, task: string) => Promise<CompletionProof>
 function owners(members: Actor[]) {
-  const names = new Map(members.map((m) => [m.id, m.name]))
-  return (id: string) => names.get(id) ?? id
+  const seen = new Set<string>()
+  const names = new Map<string, string>()
+  const repeated = new Set<string>()
+  for (const m of members) {
+    if (seen.has(m.name)) repeated.add(m.name)
+    seen.add(m.name)
+    names.set(m.id, m.name)
+  }
+  return (id: string) => {
+    const name = names.get(id)
+    return name && repeated.has(name) ? name + '（' + id + '）' : (name ?? id)
+  }
 }
 
 function Standards({
@@ -192,7 +208,7 @@ function PriorProof({
   )
 }
 
-type Entry = (Decision & { rework?: ReworkImpact }) | ManualRework
+type Entry = Decision | ManualRework
 export function ReworkRecord({
   entry,
   tasks,
@@ -271,7 +287,8 @@ export function ReworkRecord({
               </div>
               {openTask && t && (
                 <span>
-                  当前 · {name(t.owner)} · {taskText[t.status]}
+                  当前 · {name(t.owner)} ·{' '}
+                  {readyTask({ tasks }, t) ? taskText[t.status] : '等待前置'}
                 </span>
               )}
               {before && rework && (

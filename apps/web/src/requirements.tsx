@@ -105,7 +105,7 @@ function Document({ data, stale, handover, change, sync, focus }: DetailProps & 
   const { item } = data,
     tab = current.tab,
     followed = ws.favorites.includes(item.id)
-  const [showFindings, requestFindings] = useState(false)
+  const [reviewTarget, requestTarget] = useState<'findings' | 'history'>()
   const withdrawn = item.status === 'withdrawn'
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -203,7 +203,7 @@ function Document({ data, stale, handover, change, sync, focus }: DetailProps & 
                 data={data}
                 stale={stale}
                 viewFindings={() => {
-                  requestFindings(true)
+                  requestTarget('findings')
                   visit('design')
                 }}
               />
@@ -260,12 +260,19 @@ function Document({ data, stale, handover, change, sync, focus }: DetailProps & 
           ) : tab === 'design' ? (
             <Planning
               data={data}
-              showFindings={showFindings}
-              viewed={requestFindings}
+              target={reviewTarget}
+              viewed={requestTarget}
               assist={(instruction) => queue(undefined, instruction)}
             />
           ) : tab === 'tasks' ? (
-            <Tasks data={data} collaborate={queue} />
+            <Tasks
+              data={data}
+              collaborate={queue}
+              review={() => {
+                requestTarget('history')
+                visit('design')
+              }}
+            />
           ) : tab === 'agents' ? (
             <Agents data={data} queue={queue} />
           ) : tab === 'delivery' ? (

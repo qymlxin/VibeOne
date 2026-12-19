@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
-import { ReworkPreview, ReworkRecord } from './rework-view.tsx'
+import { ReworkPreview, ReworkRecord } from '../../apps/web/src/rework-view.tsx'
 import { affectedTaskIds } from '../../packages/contracts/rework.ts'
 import '../../apps/web/src/form-frame.css'
 

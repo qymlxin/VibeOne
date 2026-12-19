@@ -159,7 +159,7 @@ export interface Task extends TaskInput {
   completedBy?: Actor
   completionSequence?: number
 }
-export function readyTask(item: Requirement, t: Task) {
+export function readyTask(item: Pick<Requirement, 'tasks'>, t: Task) {
   return t.dependencies.every((id) => item.tasks.find((x) => x.id === id)?.status === 'done')
 }
 export interface Build extends RecordBase {

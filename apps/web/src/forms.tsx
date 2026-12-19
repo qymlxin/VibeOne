@@ -21,6 +21,7 @@ import { QuestionField } from './clarify-view.tsx'
 import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { TaskOwner, candidates } from './assignment.tsx'
+import { ReworkPreview } from './rework-view.tsx'
 import { ReviewWarning } from './review-threads-view.tsx'
 import { Reviewers } from './reviewers.tsx'
 import { reviewerOptions } from '../../../packages/contracts/reviewer-options.ts'
@@ -330,7 +331,7 @@ export function MoveTaskForm({
   action,
   close,
 }: Edit & { task: Task; action: TaskOperation }) {
-  const { apply } = useApp()
+  const { apply, ws } = useApp()
   const verb = { remove: '移除任务', todo: '重开任务', doing: '开始任务', done: '完成任务' }[action]
   return (
     <Form
@@ -356,7 +357,7 @@ export function MoveTaskForm({
       <div className="note">{task.title}</div>
       {action === 'remove' && <p>该任务将从当前计划中移除，已送审的历史版本会保留。</p>}
       {action === 'todo' && (
-        <p className="warn">这也会重开所有依赖本任务的下游任务，当前完成记录会失效。</p>
+        <ReworkPreview tasks={item.tasks} members={ws.members} manual={task.id} />
       )}
       {action === 'done' && (
         <label>
@@ -570,16 +571,19 @@ export function ReviewForm({ item, close, viewFindings }: Edit & { viewFindings:
         </select>
       </label>
       {change && (
-        <div>
-          <h3>重开的任务</h3>
-          <p className="muted">依赖这些任务的下游任务也会重新打开。</p>
-          {item.tasks.map((t) => (
-            <label key={t.id} className="check">
-              <input name="reopened" type="checkbox" value={t.id} />
-              {t.id} · {t.title}
-            </label>
-          ))}
-        </div>
+        <ReworkPreview
+          tasks={item.tasks}
+          members={ws.members}
+          acceptance={
+            item.stage === 'acceptance'
+              ? {
+                  criteria: item.criteria,
+                  checks: item.checks ?? [],
+                  revision: item.submittedRevision,
+                }
+              : undefined
+          }
+        />
       )}
       <label>
         评审意见

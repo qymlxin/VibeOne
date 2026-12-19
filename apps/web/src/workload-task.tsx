@@ -3,10 +3,12 @@ import { useEffect, useRef, type ReactNode } from 'react'
 export function TaskRecord({
   id,
   selected,
+  refocus,
   children,
 }: {
   id: string
   selected?: string
+  refocus?: number
   children: ReactNode
 }) {
   const target = useRef<HTMLElement>(null)
@@ -18,7 +20,7 @@ export function TaskRecord({
       target.current?.scrollIntoView({ block: 'center' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [active])
+  }, [active, refocus])
   return (
     <section
       ref={target}
