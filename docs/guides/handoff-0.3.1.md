@@ -8,7 +8,7 @@
 
 | Purpose | Version and evidence |
 | --- | --- |
-| Product | `9e6d190a280d79cc30179e3733d76f4d839d325b`. Choose exactly one `VibeOne-0.3.1-linux-{amd64,arm64}.tar.gz`. Compare [both digests and the signed-off revision](release-0.3-verification.md) with independent approval. The local archives are unsigned. |
+| Product | `9e6d190a280d79cc30179e3733d76f4d839d325b`. Choose exactly one `VibeOne-0.3.1-linux-{amd64,arm64}.tar.gz`. Compare [both digests and the product revision](release-0.3-verification.md) with independent approval. The local archives are unsigned. |
 | Offline receiver | `VibeOne-0.3.1-verification.tar.gz` from tools revision `1787b39`. Check its own [digest](pilot.md) before running the [receiver](../../deploy/verification/README.md). Integrity, signatures and final acceptance are independent. |
 | Demonstration | The 17-chapter recording uses a separate local sample database. The interactive prototype and installation assistant ship as `preview.html` and `install.html`. They use no client credentials. |
 | Development | `feat/requirements-platform` is ahead of the fixed product revision. Later work covers offline verification, source packaging checks, [gateway measurements](capacity-0.3.md), [declaration review](distribution-review.md), tests and documentation. Keep the internal Git backup separate from customer files. |
@@ -31,6 +31,12 @@ The owner column identifies a role. Actual owners, site names, deadlines, commer
 One company uses one instance, one local SQLite writer and separate execution and operations identities. The UI is Simplified Chinese. Shared multi-tenant administration, multi-writer storage, automated regional failover, subscription billing, commercial license services, a multilingual runtime UI and automatic desktop data migration have not been built. Confirm customer demand before scoping these separately. Preserve backups and the old instance through cutover.
 
 Start the next engineering cycle with the measured opening delay. Keep the original conditions, measure the gateway and application queues independently and compare the same acceptance checks after any change. Keep the [original logo](../../assets/brand/README.md) and [SDK boundary](../design/delivery/product.md). Research, design and validate the UI prototype before implementing visible changes. Update both project memories in each small commit.
+
+## Final verification before handoff
+
+The fixed 0.3.1 product passed 841 Node tests and 193 Chrome tests, repeated after extraction. The newer tooling revision `1f87578` passed 847 Node tests with no skips. Created and verified a new source-only trial from it, installed 390 packages from the offline cache in a clean extraction, rebuilt the web app and passed all 193 Chrome tests. Both installation archives stayed unchanged. The application, packages, brand assets, prototype, service image recipe and dependency locks match the product revision.
+
+The offline installer and 16-check acceptance workflow, Kustomize, Helm 3.22.2 and Helm 4.3.3 passed local checks. The six-step integration exercise covered four sources, independent approvals, signed requests and receipts, linked follow-up, 11 subscription events, 47 audit entries and reopening the database. Both versions of the original logo were compared with the baseline. The local trial exposed 21 checked links, including the live version comparison.
 
 ## Internal Git backup
 
