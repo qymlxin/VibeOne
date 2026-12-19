@@ -9,7 +9,7 @@ import {
   actionName,
   type IdentityPlan,
   type IdentityAction,
-} from './identity-plan.ts'
+} from '../../packages/contracts/identity-plan.ts'
 import './identity.css'
 const intro: Record<IdentityAction, string> = {
   connect: '为已有的实例账号启用企业单点登录。先试一个账号，保留其他管理员的登录方式。',
