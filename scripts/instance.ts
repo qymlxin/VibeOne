@@ -9,6 +9,7 @@ const { positionals, values } = parseArgs({
     owner: { type: 'string', default: '管理员' },
     intake: { type: 'boolean' },
     alerts: { type: 'boolean' },
+    metrics: { type: 'boolean' },
     runner: { type: 'boolean' },
     config: { type: 'string' },
     secrets: { type: 'string' },

@@ -214,9 +214,16 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     {
       id: 'builds',
       name: '构建检查',
-      kind: 'event',
+      kind: 'build',
       status: project.quality ? 'configured' : 'disabled',
       description: 'CDEvents 0.5 · build.finished',
+    },
+    {
+      id: 'metrics',
+      name: 'Prometheus',
+      kind: 'metric',
+      status: project.metricsKey ? 'configured' : 'disabled',
+      description: '/api/metrics/' + project.id,
     },
     {
       id: 'alerts',

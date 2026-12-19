@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import {
   ArrowUpRight,
+  Activity,
+  Box,
   Bot,
   ChevronRight,
   CircleDot,
@@ -172,6 +174,8 @@ const kinds: Record<Integration['kind'], LucideIcon> = {
   issue: Mail,
   chat: MessageSquare,
   event: Webhook,
+  build: Box,
+  metric: Activity,
   alert: Radio,
   engine: Bot,
   plugin: Plug,
@@ -241,7 +245,7 @@ function Integrations() {
   const sections: [string, Integration['kind'][]][] = [
     ['代码与角色执行', ['engine']],
     ['需求入口与整理', ['issue', 'event', 'chat', 'draft']],
-    ['告警与插件', ['alert', 'plugin']],
+    ['构建、监控与插件', ['build', 'metric', 'alert', 'plugin']],
   ]
   const hasPlugins = ws.integrations.some((i) => i.kind === 'plugin')
   return (

@@ -19,6 +19,7 @@ import { draftFromIntake } from './bot.ts'
 import { receive } from './intake.ts'
 import { cloudEvent, github } from './channels.ts'
 import { acceptBuild, parseBuild } from './builds.ts'
+import { metrics } from './metrics.ts'
 import { acceptAlerts } from './incidents.ts'
 import { detail, pageQuery, page, workspace } from './views.ts'
 
@@ -154,6 +155,11 @@ export async function createServer(options: ServerOptions) {
       { parseAs: 'string' },
       machineApi.getDefaultJsonParser('error', 'error'),
     )
+    machineApi.get('/api/metrics/:project', async (req, reply) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.metricsKey)
+      return reply.type('text/plain; version=0.0.4; charset=utf-8').send(metrics(store, p, runs))
+    })
     machineApi.post('/api/hooks/:project/intake', async (req) => {
       const p = getProject(config, projectId(req))
       machine(req, config, p.intakeKey)

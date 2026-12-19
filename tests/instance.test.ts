@@ -15,6 +15,7 @@ test('initialization makes a new private instance without logging secrets or ove
     owner: '负责人',
     intake: true,
     alerts: true,
+    metrics: true,
     runner: true,
   }
   const paths = initialize(parameters)
@@ -24,8 +25,9 @@ test('initialization makes a new private instance without logging secrets or ove
   assert.equal(summary.projects[0]?.cloudEvents, true)
   const original = config.secret('VIBEONE_OWNER_KEY')
   const keys = readdirSync(paths.secrets)
-  assert.equal(keys.length, 4)
-  assert.equal(new Set(keys.map((k) => config.secret(k))).size, 4)
+  assert.equal(keys.length, 5)
+  assert.equal(summary.projects[0]?.metrics, true)
+  assert.equal(new Set(keys.map((k) => config.secret(k))).size, 5)
   assert.equal(JSON.stringify({ ...summary, config }).includes(original), false)
   assert.equal(readFileSync(paths.config, 'utf8').includes(original), false)
   if (process.platform !== 'win32') {

@@ -10,6 +10,7 @@ export interface Initialize {
   owner: string
   intake?: boolean
   alerts?: boolean
+  metrics?: boolean
   runner?: boolean
 }
 
@@ -57,6 +58,7 @@ export function initialize(options: Initialize) {
         members: [{ id: 'owner', name: options.owner, roles: ['admin'] }],
         intakeKey: options.intake ? generate('VIBEONE_INTAKE_KEY') : undefined,
         alertKey: options.alerts ? generate('VIBEONE_ALERT_KEY') : undefined,
+        metricsKey: options.metrics ? generate('VIBEONE_METRICS_KEY') : undefined,
         runnerKey: options.runner ? generate('VIBEONE_RUNNER_TOKEN') : undefined,
         resources: [],
         environments: [],
@@ -91,6 +93,7 @@ export function inventory(config: Config) {
       dingtalk: !!p.dingtalk,
       bot: p.bot?.provider ?? 'off',
       alerts: !!p.alertKey,
+      metrics: !!p.metricsKey,
       resources: p.resources.length,
       environments: p.environments.length,
       production: p.environments.filter((e) => e.production).length,

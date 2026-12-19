@@ -31,7 +31,7 @@ export interface Session {
 export interface Integration {
   id: string
   name: string
-  kind: 'issue' | 'chat' | 'draft' | 'alert' | 'plugin' | 'engine' | 'event'
+  kind: 'issue' | 'chat' | 'draft' | 'alert' | 'plugin' | 'engine' | 'event' | 'build' | 'metric'
   status: 'disabled' | 'configured' | 'starting' | 'connected' | 'disconnected' | 'failed'
   description: string
 }
