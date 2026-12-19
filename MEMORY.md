@@ -39,3 +39,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Chrome exercised merging, design revision, task dependencies, code return, acceptance, non-production dispatch, a real local probe, incident blocking, follow-up and rollback on isolated services. Both paths passed.
 - Verified login, sign-out, viewer restrictions, version conflicts, SDK queue cancellation and explicit draft adoption in Chrome. Test workers supply local responses only.
 - All nine Chrome scenarios pass, with keyboard history and theme switching, 105 page-width combinations and 32 axe checks. The tests start two isolated servers and clean up their databases.
+- Studied Spec Kit, BMad and Symphony and designed opt-in role sequences with fixed permissions, review evidence and transactional handoffs. Prototype validation is next.
