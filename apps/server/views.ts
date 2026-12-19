@@ -16,6 +16,7 @@ import {
   type Requirement,
   type Run,
 } from '../../packages/contracts/model.ts'
+import { hasReplySource, pendingReplies } from './source-replies.ts'
 import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
 import { notificationSummary } from './notifications.ts'
@@ -368,6 +369,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     favorites,
     available,
     capacity: capacity(store, project),
+    sourceReplies: pendingReplies(ctx),
     draftBot: project.bot?.provider,
     draftTarget: allowed(member, 'product') ? draftTarget(project) : undefined,
     integrations,
@@ -477,6 +479,7 @@ export function detail(ctx: Context, id: string): Detail {
     item,
     links: links(ctx, id, 0, 2),
     iteration: activeIteration(ctx, id),
+    replySource: hasReplySource(ctx, id),
     intakeDraft: store.db
       .prepare(
         "SELECT id FROM records WHERE project=? AND kind='intakeDraft' AND requirement=? AND status='adopted'",

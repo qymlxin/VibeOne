@@ -20,6 +20,7 @@ import { ownedWork } from './ownership.ts'
 import { notifications } from './notifications.ts'
 import { iterationQuery, backlogQuery } from '../../packages/contracts/iterations.ts'
 import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
+import { sourceReplies } from './source-replies.ts'
 import { feedbackDesk, performFeedback } from './feedback.ts'
 import { poster } from './feedback-post.ts'
 import { Plugins } from './plugins.ts'
@@ -200,6 +201,11 @@ export async function createServer(options: ServerOptions) {
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
+  app.get(
+    base + '/source-replies',
+    { config: { rateLimit: { max: 60, timeWindow: 60000 } } },
+    async (req) => sourceReplies(sessions(req), req.query),
+  )
   const postFeedback = poster(config, options.feedbackHttp)
   app.get(base + '/requirements/:id/feedback', async (req) =>
     feedbackDesk(sessions(req), parameter(req)),

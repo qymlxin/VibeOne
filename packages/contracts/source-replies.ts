@@ -32,14 +32,15 @@ export interface ReplyThread extends RecordBase {
   authority: string
   objectId: string
 }
-export type ReplyDecision = {
-  outcome: 'answered' | 'excluded' | 'dismissed' | 'followed'
-  questionId?: string
-  at: string
-  by: string
-  note: string
-  requirement?: string
-}
+export const replyDecision = z.strictObject({
+  outcome: z.enum(['answered', 'excluded', 'dismissed', 'followed']),
+  questionId: z.string().max(128).optional(),
+  at: z.iso.datetime(),
+  by: z.string().max(100),
+  note: z.string().max(1200),
+  requirement: z.string().max(128).optional(),
+})
+export type ReplyDecision = z.infer<typeof replyDecision>
 export interface SourceReply extends RecordBase {
   // Original intake ID, indexed through the existing resource column.
   resource: string

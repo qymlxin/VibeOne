@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { EventDispatcher, LoggerLevel } from '@larksuiteoapi/node-sdk'
 import { fixture } from './fixtures.ts'
 import { feishuDelivery } from '../apps/server/channels.ts'
+import { sourceReplies } from '../apps/server/source-replies.ts'
 import { receiveChat } from '../apps/server/chat.ts'
 
 const first = {
@@ -74,6 +75,22 @@ test('the official Feishu event dispatcher preserves the authenticated app, root
     items.every(
       (r) => r.resource === origin?.id && r.status === 'pending' && r.text === 'A human response',
     ),
+  )
+  const member = project.members.find((m) => m.id === 'product')!
+  const page = sourceReplies({ store, project, member }, {})
+  assert.equal(page.items.length, 2)
+  assert.ok(
+    page.items.every(
+      (row) =>
+        row.author === '原消息发送人' &&
+        row.source === '原消息回复' &&
+        !row.url &&
+        row.original === 'Original message',
+    ),
+  )
+  assert.doesNotMatch(
+    JSON.stringify(page),
+    /ou_original|chat_a|app_one|om_first|open_id|om_second|om_third/,
   )
   assert.equal(store.count('ONE', 'feedback'), 0)
 })

@@ -49,6 +49,7 @@ export interface Workspace {
   favorites: string[]
   available: Engine[]
   capacity?: Capacity
+  sourceReplies?: number
   draftBot?: 'ark' | 'bailian' | 'enterprise'
   draftTarget?: import('./intake-drafts.ts').DraftTarget
   environments: Environment[]
@@ -80,6 +81,7 @@ export interface BusinessReview {
 export interface Detail {
   businessReview?: BusinessReview
   iteration?: { id: string; name: string; end: string }
+  replySource?: boolean
   intakeDraft?: string
   promotion?: { path: string[]; index: number; changed: boolean }
   links: Page<Relation>

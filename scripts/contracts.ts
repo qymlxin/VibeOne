@@ -14,6 +14,7 @@ import { flowReport, flowQuery } from '../packages/contracts/flow-schema.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
+import { replyPage, replyQuery } from '../packages/contracts/reply-page.ts'
 import { feedbackAction } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
@@ -36,7 +37,7 @@ import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
 import { jiraIssue } from '../apps/server/jira.ts'
 import { gitlabIssue, messageId, messageTime } from '../apps/server/gitlab.ts'
-import { eventInput, issue } from '../apps/server/channels.ts'
+import { eventInput, issue, githubCommentEvent } from '../apps/server/channels.ts'
 import { configuration, projectKey } from '../apps/server/config.ts'
 import { alertPayload } from '../apps/server/incidents.ts'
 import { receipt } from '../apps/server/releases.ts'
@@ -56,6 +57,7 @@ const shapes = {
   Command: command,
   ConnectionPlan: connectionPlan,
   FeedbackAction: feedbackAction,
+  SourceReplyPage: replyPage,
   RuntimePreviewRequest: revision,
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
@@ -80,6 +82,11 @@ const shapes = {
   TicketImportPreview: ticketPreview,
   TicketImportHistory: ticketHistory,
   GitHubIssues: issue,
+  GitHubEvents: z.union([
+    issue,
+    githubCommentEvent,
+    z.object({ zen: z.string(), hook_id: z.int().positive() }),
+  ]),
   GitLabIssues: gitlabIssue,
   JiraCreated: jiraIssue,
   StructuredBuild: envelope,
@@ -387,6 +394,20 @@ function api(version: string) {
     auth: 'member',
     result: 'DraftRecord',
   })
+  add('get', p + 'source-replies', {
+    operationId: 'sourceReplies',
+    summary: 'Review verified business replies as a product member or administrator',
+    description:
+      'Ten records per page in reverse local update order. Filter by the current requirement of the source message. Pending replies require a versioned human decision through commands.',
+    auth: 'member',
+    parameters: Object.entries(replyQuery.shape).map(([name, field]) => ({
+      in: 'query',
+      name,
+      required: false,
+      schema: schema(field),
+    })),
+    result: 'SourceReplyPage',
+  })
   add('get', p + 'requirements/{id}/feedback', {
     operationId: 'feedbackDesk',
     summary: 'Review eligible business recipients and progress messages as product staff',
@@ -441,11 +462,12 @@ function api(version: string) {
   })
   add('post', h + 'github', {
     operationId: 'acceptGitHubIssues',
-    summary: 'Receive signed Issues events for the configured repository',
-    description: 'Use opened or reopened. Signed ping requests are also acknowledged.',
+    summary: 'Receive signed GitHub issues and optional human issue comments',
+    description:
+      'Use issues opened or reopened. When replies are enabled, issue_comment created requires a bound original, repository ID and a trusted author. Signed ping requests are also acknowledged.',
     auth: 'github',
-    body: { [json]: 'GitHubIssues' },
-    parameters: [header('X-GitHub-Event', z.literal('issues'))],
+    body: { [json]: 'GitHubEvents' },
+    parameters: [header('X-GitHub-Event', z.enum(['issues', 'issue_comment', 'ping']))],
     result: 'IssueResult',
   })
   add('post', h + 'jira', {
