@@ -62,11 +62,12 @@ export function probe(
   port: number,
   path: string,
   host?: string,
+  hostname = '127.0.0.1',
 ): Promise<{ healthy: boolean; release?: string }> {
   return new Promise((resolve) => {
     const req = request(
       {
-        hostname: '127.0.0.1',
+        hostname,
         port,
         path,
         method: 'GET',

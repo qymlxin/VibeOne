@@ -199,3 +199,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Shared the durable journal, callback and loopback listener across receiver types. Added authenticated read-only checks and tests for mixed bindings, query restrictions and private failures.
 - Implemented deterministic OCI file layers with validated staging and complete digest checks. Exercised damaged content, path traversal, links, mode changes and idempotent staging.
 - Implemented strictly configured local profiles, atomic release links, named PM2 reload and systemd user restart. Health must agree with the running release marker. Unit tests cover drift and rollback.
+- Added host-allowlisted upstreams, weighted route generation, drift checks and live response markers. Tests verified NGINX syntax failure restoration and no reload on a rejected config.
