@@ -1,0 +1,251 @@
+.queue .rw-filter .filters:has(:nth-child(6)) {
+  gap: 3px;
+}
+@container (max-width:268px) {
+  .rw-filter .filters:has(:nth-child(6)) button {
+    padding-inline: 0;
+    font-size: 12px;
+  }
+}
+@container (max-width:224px) {
+  .queue .rw-filter .filters:has(:nth-child(6)) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.dp-counts,
+.dp-counts > span,
+.dp-head,
+.dp-warning,
+.dp-warning button,
+.dp-side,
+.dp-direction,
+.dp-item,
+.dp-line,
+.dp-tabs,
+.dp-pagination,
+.dp-head button,
+.dp-alert button,
+.dp-ident {
+  display: flex;
+  align-items: center;
+}
+.dp-counts {
+  font-size: 12px;
+  color: var(--dim);
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 7px 0 0;
+}
+.dp-counts > span,
+.dp-head button,
+.dp-alert button {
+  gap: 3px;
+}
+.dp-panel {
+  container-type: inline-size;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.dp-head {
+  gap: 6px 16px;
+  flex-wrap: wrap;
+}
+.dp-head h3 {
+  margin: 0 auto 0 0;
+}
+.dp-panel p,
+.dp-dialog .dp-sub,
+.dp-dialog small,
+.dp-dialog .dp-line,
+.dp-dialog .dp-empty,
+.dp-decision > span {
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.65;
+}
+.dp-panel p {
+  margin: 7px 0 0;
+}
+.dp-side {
+  gap: 6px 16px;
+  margin-top: 10px;
+  padding: 7px 12px;
+  background: var(--soft);
+  border-radius: 8px;
+}
+.dp-direction {
+  font-size: 12px;
+  gap: 4px;
+  flex-shrink: 0;
+  color: var(--dim);
+}
+.dp-item {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  text-align: left;
+  gap: 12px;
+  padding: 5px 0;
+}
+.dp-item svg {
+  flex: none;
+  color: var(--dim);
+}
+.dp-item:hover strong,
+.dp-item:hover svg {
+  color: var(--blue);
+}
+.dp-peer {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.dp-ident {
+  gap: 3px 12px;
+  flex-wrap: wrap;
+  color: var(--dim);
+  font-size: 12px;
+}
+.dp-ident > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.dp-peer strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 13px;
+}
+.dp-alert,
+.dp-ident .dp-alert {
+  color: var(--bad);
+}
+@container (max-width:380px) {
+  .dp-side {
+    display: block;
+    padding-block: 12px 6px;
+  }
+  .dp-head {
+    gap: 4px 12px;
+  }
+}
+.dp-warning {
+  gap: 7px;
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: 8px;
+  margin: 15px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  flex-wrap: wrap;
+}
+.dp-warning span {
+  flex: 1 1 210px;
+}
+.dp-warning > svg {
+  color: var(--dim);
+}
+.dp-dialog {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.dp-title {
+  display: block;
+  margin-top: 3px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.dp-tabs {
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.dp-tabs button {
+  font-size: 13px;
+  padding: 5px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--dim);
+}
+.dp-tabs button[aria-pressed='true'] {
+  color: var(--blue);
+  border-color: var(--blue);
+  font-weight: 600;
+}
+.dp-tabs + .dp-sub,
+.dp-tabs + .dp-empty {
+  margin-block: 12px;
+}
+.dp-dialog .dp-row,
+.dp-dialog .dp-choice {
+  border-top: 1px solid var(--line);
+  padding-block: 11px;
+  margin-top: 6px;
+}
+.dp-dialog .dp-choice + .dp-choice {
+  margin-top: 0;
+}
+.dp-row .dp-item {
+  padding-top: 0;
+}
+.dp-line {
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+.dp-line button {
+  margin-left: auto;
+}
+.dp-line strong {
+  color: var(--ink);
+}
+.dp-dialog .dp-row p {
+  margin: 5px 0;
+}
+.dp-decision {
+  background: var(--soft);
+  border-radius: 9px;
+  padding: 12px 15px;
+  margin-top: 10px;
+}
+.dp-decision > span,
+.dp-decision strong {
+  display: block;
+}
+.dp-decision strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+.dp-decision strong + span {
+  margin-top: 12px;
+}
+.dp-decision p {
+  margin: 10px 0 0;
+}
+.dp-dialog .form-fields label {
+  margin: 12px 0 7px;
+}
+.dp-dialog .actions {
+  gap: 6px 8px;
+  flex-wrap: wrap;
+}
+.dp-pagination {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dim);
+  gap: 5px;
+}
+.dp-dialog .dp-alert button {
+  display: inline-flex;
+}
+@media (max-width: 380px) {
+  .dp-tabs {
+    gap: 12px;
+  }
+  .dp-tabs button {
+    font-size: 12px;
+  }
+}
