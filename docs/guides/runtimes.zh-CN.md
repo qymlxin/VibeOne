@@ -90,6 +90,22 @@ npm run runtime -- recover "$R" "$ATTEMPT"
 
 正式名称空缺或容器切换中断时，按 [Docker 与 Podman 对账流程](container-reconciliation.zh-CN.md) 处理。仅主机管理员能批准启动前的固定恢复操作。交付页只提供只读指引。
 
+### 确认 Compose 提交前恢复原状
+
+仅当本地 `status` 的 `compose.phase` 为 `replacing` 时使用。停止接收器和其他写入程序。保留日志及 WAL、原始和当前文件、独立的引擎事件记录。核对已批项目、服务、原摘要、精确容器 ID 和启动时间，确认没有待执行的指令。把独立核准的原摘要填入 `PREVIOUS_DIGEST`。下方前两条命令只读。
+
+先逐字节比对渲染结果与受保护原件。通过主机批准的文件操作流程只恢复覆盖文件。保持基准文件和运行中的服务不动。核实本地原镜像，确认 `inspect` 返回健康的原版本，再执行本地人工确认。请逐步执行，勿整段粘贴。
+
+```sh
+npm run -s runtime -- status "$R" "$ATTEMPT"
+npm run -s runtime -- render "$R" "$PREVIOUS_DIGEST"
+npm run -s runtime -- inspect "$R"
+npm run -s runtime -- recover "$R" "$ATTEMPT" --verified-unchanged
+npm run -s runtime -- status "$R" "$ATTEMPT"
+```
+
+预期结果是本次尝试**失败**，服务保持原样。若仅回执待发送，可用普通 `recover` 重试。接收器在镜像检查前后两次核对同一服务，恢复过程不发起 Compose 变更或修改文件。ID、启动时间、基准文件身份、镜像或标签不符，覆盖文件异常或就绪失败时仍保留未结状态。`submitting` 状态下，恢复覆盖文件不足以证明未提交。`preparing` 或旧日志仍须完整匹配原组合身份。
+
 ### Compose 更新中断且证据不完整
 
 接收器可能已将候选摘要写入[覆盖文件](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)，却在执行 `docker compose up` 前停止。此时原容器可能仍能通过健康检查。控制器状态与操作日志一致前，结果保持不确定。停止接收器并暂停其他部署任务，受控保存操作日志及 WAL、基准配置和覆盖文件。移动或修改文件前记录其身份信息。使用原接收器安装目录执行以下本机检查。

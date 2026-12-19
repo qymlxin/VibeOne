@@ -90,6 +90,22 @@ Stop the receiver before recovery. Use the attempt ID in the release timeline. `
 
 For a missing name or interrupted container switch, use the [Docker and Podman reconciliation procedure](container-reconciliation.md). Only the host administrator can authorize a fixed pre-start restoration. The delivery page exposes read-only instructions.
 
+### Confirm a restored Compose service before submission
+
+Use this exception only when local `status` reports `compose.phase` as `replacing`. Stop the receiver and other writers. Keep the journal and WAL, the original and current files, and the independent engine events. Confirm the approved project, service, previous digest, exact container ID and start time. Make sure no command is pending. Enter the independently checked digest in `PREVIOUS_DIGEST`. The first two commands below are read-only.
+
+Compare the rendered bytes with the protected original. Restore only the approved override through the host’s reviewed file procedure. Preserve the base file and the running service. Check the original image locally, verify `inspect` returns the old healthy version, then issue the explicit local confirmation. Do not paste this block as a batch.
+
+```sh
+npm run -s runtime -- status "$R" "$ATTEMPT"
+npm run -s runtime -- render "$R" "$PREVIOUS_DIGEST"
+npm run -s runtime -- inspect "$R"
+npm run -s runtime -- recover "$R" "$ATTEMPT" --verified-unchanged
+npm run -s runtime -- status "$R" "$ATTEMPT"
+```
+
+Expect a **failed** attempt with an unchanged service. A pending receipt can be retried with plain `recover`. The receiver checks the same service twice around the image inspection, sends no Compose command to change the service and does not modify the file during recovery. A different ID, start time, base file identity, image, labels, invalid override or failed readiness leaves the attempt unresolved. With `submitting`, a replacement override is insufficient proof. With `preparing` or an older journal, the original combined identity must still match.
+
 ### Interrupted Compose update with incomplete evidence
 
 An [override file](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/) can already contain the candidate digest when the receiver stops before `docker compose up`. The original container may still answer health checks. Treat the result as uncertain until the controller and journal agree. Stop the receiver, suspend other deployment jobs, and retain a protected copy of the journal with its WAL, base configuration and override. Record the files' identities before moving or editing anything. Run these local observations from the original receiver installation.

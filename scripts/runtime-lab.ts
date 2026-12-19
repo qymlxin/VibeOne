@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { event, signedRequest, type Deployment } from '../packages/plugin-sdk/src/index.ts'
 import { isGateway, runtimeKinds, runtimeReading, sha256 } from '../packages/contracts/runtime.ts'
 import { asArtifact, validRepository } from '../packages/contracts/images.ts'
+import { checkComposeInterruption } from './runtime-lab-compose.ts'
 import { laboratory, server, until, sample, stop, type Kind } from './runtime-lab-support.ts'
 
 async function exercise(
@@ -52,6 +53,11 @@ async function exercise(
           RUNTIME_READ: token,
         }))
           await writeFile(join(keys, name), value, { mode: 0o600 })
+        if (profile.kind === 'compose') {
+          const interrupted = await checkComposeInterruption(root, before, after)
+          assert.equal(reports.get(interrupted)?.success, false)
+          reports.delete(interrupted)
+        }
         const url = 'http://127.0.0.1:' + port
         const child = spawn(
           process.execPath,
