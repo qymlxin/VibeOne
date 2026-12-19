@@ -20,6 +20,8 @@ import { type Config, type ResourceConfig, authorize, digest } from './config.ts
 import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { requireThat } from './errors.ts'
 import { observing, exclusive } from './environments.ts'
+import { inspectNodeCapacity } from './node-client.ts'
+import { nodeMetrics } from './node-metrics.ts'
 import { inspectBusiness } from './business-checks.ts'
 import { readObject } from './kube-client.ts'
 import { inspectCertificate, inspectRecords } from './domain-checks.ts'
@@ -27,7 +29,7 @@ import { limitedText } from './http.ts'
 
 type Sample = Pick<
   Probe,
-  'status' | 'summary' | 'image' | 'runtime' | 'domain' | 'kubeObject' | 'business'
+  'status' | 'summary' | 'image' | 'runtime' | 'domain' | 'kubeObject' | 'business' | 'capacity'
 >
 const measured = (ok: boolean, summary: string): Sample => ({
   status: ok ? 'healthy' : 'unhealthy',
@@ -100,22 +102,6 @@ function path(url: string, subpath: string, params: Record<string, string> = {})
 }
 export function resourceRevision(resource: ResourceConfig) {
   return digest(JSON.stringify(resource))
-}
-function nodeSummary(body: string): Sample {
-  const value = (metric: string) =>
-    Number(body.match(new RegExp('^' + metric + '(?:\\{[^}]*\\})?\\s+(\\S+)', 'm'))?.[1])
-  const total = value('node_memory_MemTotal_bytes'),
-    available = value('node_memory_MemAvailable_bytes')
-  if (
-    !Number.isFinite(total) ||
-    total <= 0 ||
-    !Number.isFinite(available) ||
-    available < 0 ||
-    available > total
-  )
-    return unknown('缺少主机内存指标')
-  const percent = (100 * available) / total
-  return measured(percent >= 5, '可用内存 ' + percent.toFixed(1) + '% · 阈值 ≥ 5%')
 }
 async function checkPostgres(r: Extract<ResourceConfig, { type: 'postgres' }>, config: Config) {
   const client = new Client({
@@ -214,6 +200,8 @@ async function sampleResource(
   if (r.type === 'runtime') return sampleRuntime(config, r, expected, candidate)
   if (r.type === 'http' && r.acceptance)
     return inspectBusiness(r.url, r.acceptance, r.bearer ? config.secret(r.bearer) : undefined)
+  if (r.type === 'node' && r.capacity)
+    return inspectNodeCapacity(r.url, r.capacity, r.bearer ? config.secret(r.bearer) : undefined)
   if (r.type === 'kubeobject') return readObject(r.url, r.target, config.secret(r.bearer))
   if (r.type === 'tls') return inspectCertificate(r)
   if (r.type === 'dns') return inspectRecords(r)
@@ -264,7 +252,10 @@ async function sampleResource(
     redirect: 'error',
     signal: AbortSignal.timeout(7000),
   })
-  if ((r.type === 'search' || r.type === 'tempo') && response.status !== 200) {
+  if (
+    ((r.type === 'search' || r.type === 'tempo') && response.status !== 200) ||
+    (r.type === 'node' && (response.status !== 200 || response.headers.has('content-range')))
+  ) {
     await response.body?.cancel()
     return unknown('服务未返回完整结果 · HTTP ' + response.status)
   }
@@ -273,7 +264,7 @@ async function sampleResource(
     return measured(response.ok, 'HTTP ' + response.status)
   }
   const body = await limitedText(response, 4 * 1024 * 1024)
-  if (r.type === 'node') return nodeSummary(body)
+  if (r.type === 'node') return nodeMetrics(body)
   const json: unknown = JSON.parse(body)
   if (r.type === 'tempo') return traceSummary(r, json)
   if (r.type === 'search') {

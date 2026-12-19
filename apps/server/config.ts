@@ -12,6 +12,7 @@ import {
   dnsRecord,
   expectedAnswers,
 } from '../../packages/contracts/domain-health.ts'
+import { nodeCapacity, nodeCapacityUrl } from '../../packages/contracts/node-capacity.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { pluginGroups } from '../../packages/contracts/catalog.ts'
 export { pluginGroups } from '../../packages/contracts/catalog.ts'
@@ -125,7 +126,9 @@ const resource = z.discriminatedUnion('type', [
       'No parameters on a runtime status URL',
     ),
   }),
-  service.extend({ type: z.literal('node') }),
+  service
+    .extend({ type: z.literal('node'), capacity: nodeCapacity.optional() })
+    .refine((r) => !r.capacity || nodeCapacityUrl(r.url), 'Invalid node capacity URL'),
   base.extend({
     type: z.literal('kubeobject'),
     url: clusterOrigin,

@@ -1,3 +1,4 @@
+import type { NodeCapacityProof } from './node-capacity.ts'
 import type { BusinessProof } from './business.ts'
 import type { ObjectKind, ObjectProof } from './kube-objects.ts'
 import type { DomainProof } from './domain-health.ts'
@@ -434,6 +435,7 @@ export interface Resource {
 export interface Probe extends RecordBase {
   domain?: DomainProof
   business?: BusinessProof
+  capacity?: NodeCapacityProof
   kubeObject?: ObjectProof
   preview?: { id: string; version: number }
   runtime?: { profile: string; current: RuntimeVersion; candidate?: RuntimeVersion }

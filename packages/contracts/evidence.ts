@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { nodeCapacityProof } from './node-capacity.ts'
 import { businessProof } from './business.ts'
 import { objectProof } from './kube-objects.ts'
 import { domainProof } from './domain-health.ts'
@@ -239,6 +240,7 @@ export const deliverySnapshot = z.strictObject({
       startedAt: time,
       latencyMs: z.int().nonnegative(),
       business: z.strictObject({ resourceRevision: sha256, proof: businessProof }).optional(),
+      capacity: z.strictObject({ resourceRevision: sha256, proof: nodeCapacityProof }).optional(),
       kubeObject: z.strictObject({ resourceRevision: sha256, proof: objectProof }).optional(),
       domain: z.strictObject({ resourceRevision: sha256, proof: domainProof }).optional(),
       runtime: z.strictObject({ profile: versionDigest, digest: versionDigest }).optional(),

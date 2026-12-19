@@ -71,7 +71,7 @@ test('capacity requires all three explicit minimum percentages and no override f
     assert.equal(nodeCapacity.safeParse({ ...policy, ...extra }).success, false)
 })
 
-test('signed capacity proof requires exact policy minima and complete healthy readings without host data', () => {
+test('frozen capacity proof requires exact policy minima and complete healthy readings without host data', () => {
   assert.ok(meetsCapacity(policy, proof))
   assert.ok(meetsCapacity(policy, { ...proof, memoryBp: 10000 }))
   for (const patch of [

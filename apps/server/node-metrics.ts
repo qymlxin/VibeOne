@@ -144,7 +144,7 @@ export function nodeMetrics(body: string, policy?: NodeCapacity, now = Date.now(
     if (!policy)
       return {
         status: memoryBp >= 500 ? 'healthy' : 'unhealthy',
-        summary: comparison('可用内存', memoryBp, 5),
+        summary: '可用内存 ' + (Math.floor(memoryBp / 10) / 10).toFixed(1) + '% · 阈值 ≥ 5%',
       }
     if (values.get('filesystem') !== 1) reject('文件系统采集失败，请核查 Node Exporter。')
     if (!values.has('node_filesystem_device_error')) reject(missingMount)

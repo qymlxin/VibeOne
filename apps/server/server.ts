@@ -252,6 +252,7 @@ export async function createServer(options: ServerOptions) {
         resource?.type === 'tls' ||
         resource?.type === 'dns' ||
         resource?.type === 'kubeobject' ||
+        (resource?.type === 'node' && resource.capacity) ||
         (resource?.type === 'http' && resource.acceptance)
       ) {
         const empty = z.strictObject({})

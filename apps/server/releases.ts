@@ -11,6 +11,7 @@ import {
   type Requirement,
 } from '../../packages/contracts/model.ts'
 import { approveSupplement, observationBusinessIssue } from './business-upgrades.ts'
+import { meetsCapacity } from '../../packages/contracts/node-capacity.ts'
 import { businessProof } from '../../packages/contracts/business.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
 import {
@@ -220,6 +221,7 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
       (release.supplement && probe.startedAt <= release.supplement.approvedAt) ||
       (recovered && probe.startedAt <= recovered) ||
       manualState(probe, now) !== 'healthy' ||
+      (r.type === 'node' && r.capacity && !meetsCapacity(r.capacity, probe.capacity)) ||
       (r.type === 'http' &&
         r.acceptance &&
         (!businessProof.safeParse(probe.business).success ||

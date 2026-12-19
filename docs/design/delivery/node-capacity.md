@@ -18,7 +18,7 @@ A node can answer HTTP and have spare memory while a full data volume stops new 
 
 3. Missing or failed collectors, missing or ambiguous mounts, device errors, malformed values, zero totals, stale or partial results yield unknown with a short reason. A complete read below any minimum or on a read-only mount is unhealthy. Equality passes. Compare exact integer ratios and round down to basis points, each equal to 0.01 percentage points. No probe, event, incident or evidence output includes the URL, path, device, upstream text or credentials. The operator must protect the plan and host config, which contain the target.
 
-4. Reuse [monitoring](monitor.md) for consecutive failures and recovery. Monitoring never grants release evidence. Require a fresh manual success for the current attempt, resource revision and all three configured minima. A combined check adds an allowlisted proof of writable state, observed basis points and minima to signed observation evidence. Keep independent production HTTP acceptance mandatory. Changing the target or minima invalidates current readings.
+4. Reuse [monitoring](monitor.md) for consecutive failures and recovery. Monitoring never grants release evidence. Require a fresh manual success for the current attempt, resource revision and all three configured minima. A combined check adds an allowlisted proof of writable state, observed basis points and minima to the delivery snapshot covered by the existing integrity digest. Keep independent production HTTP acceptance mandatory. Changing the target or minima invalidates current readings.
 
 ## Interface and validation before implementation
 
