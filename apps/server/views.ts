@@ -114,7 +114,13 @@ function header(row: Requirement, member?: string): Head {
     release: last && { state: last.state, environment: last.environment, artifact: last.artifact },
   }
 }
-function summary({ steps: _steps, result: _result, runtime: _runtime, ...rest }: Run) {
+function summary({
+  steps: _steps,
+  result: _result,
+  runtime: _runtime,
+  incident: _incident,
+  ...rest
+}: Run) {
   return rest
 }
 const auditFilter = " AND instr(lower(actor||' '||subject||' '||type||' '||note),lower(?))>0"

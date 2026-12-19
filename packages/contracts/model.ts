@@ -520,6 +520,7 @@ export interface RuntimeSummary {
   }[]
 }
 export interface Run extends RecordBase {
+  incident?: import('./incident-review.ts').IncidentAnalysis
   runtime?: RuntimeSummary
   sequence?: Sequence
   requirement: string

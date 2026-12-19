@@ -109,6 +109,7 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
       .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
       .get(...args)
     if (prior) {
+      if (input.type === 'run.queue' && input.incident) authorize(member, 'operator')
       if (input.type === 'incident.action') authorizeAction(ctx, input)
       if (
         input.type === 'incident.review' ||

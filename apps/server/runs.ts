@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { admit, allowedEngine } from './capacity.ts'
 import type { RunCommand, Applied } from '../../packages/contracts/commands.ts'
 import type { Engine, Requirement, Role, Run, WorkOrder } from '../../packages/contracts/model.ts'
+import { incidentSummary } from '../../packages/contracts/incident-review.ts'
 import { isActive, canEditCode } from '../../packages/contracts/model.ts'
 import { expectedOutput, type Finish, type Heartbeat } from '../../packages/contracts/runner.ts'
 import { actor, type Context, loadRequirement, noActiveRun } from './context.ts'
@@ -37,8 +38,26 @@ const maxQueue = 20
 
 type Request = Pick<
   Run,
-  'requirement' | 'revision' | 'engine' | 'role' | 'taskId' | 'instruction' | 'sequence' | 'runtime'
+  | 'requirement'
+  | 'revision'
+  | 'engine'
+  | 'role'
+  | 'taskId'
+  | 'instruction'
+  | 'sequence'
+  | 'runtime'
+  | 'incident'
 >
+function analysisContext(
+  store: Store,
+  p: string,
+  requirement: string,
+  ref: { id: string; version: number },
+) {
+  const i = store.get(p, 'incident', ref.id, ref.version)
+  requireThat(i.requirement === requirement, '该事件未关联当前需求', 409)
+  return { id: i.id, version: i.version, summary: incidentSummary(i) }
+}
 function prompt(store: Store, project: string, item: Requirement, run: Request) {
   const latest = item.designs.at(-1)
   const { id, title, description, criteria, stage, evidence } = item
@@ -74,6 +93,7 @@ function prompt(store: Store, project: string, item: Requirement, run: Request) 
       .map(({ stage, outcome, reason }) => ({ stage, outcome, reason })),
     release: run.role === 'sre' ? releaseSummary(item.releases.at(-1)) : undefined,
     runtime: run.runtime,
+    incident: run.incident?.summary,
     handoff: priorResults(store, project, run),
     previous: run.sequence
       ? undefined
@@ -94,6 +114,11 @@ function prompt(store: Store, project: string, item: Requirement, run: Request) 
     clarification.items
       ? 'clarifications 中 answered 为业务答复，excluded 在本期范围外，open 仍需人工确认。不要自行决定未明确的规则。'
       : '',
+    ...(run.incident
+      ? [
+          'incident 仅含提交时的事件级别、来源、状态、记录数与用时，不是实时监控。区分证据与推测，缺少信息时提出核查建议，不要推断已确认的根因。',
+        ]
+      : []),
     '本次补充要求：' + run.instruction,
     JSON.stringify(context),
   ].join('\n')
@@ -140,6 +165,15 @@ export class Runs {
     const sequence =
       command.type === 'run.sequence' ? sequenceFor(member, item, command.track, taskId) : undefined
     const role = command.type === 'run.queue' ? command.role : sequence!.roles[0]!
+    let incident
+    if (command.type === 'run.queue' && command.incident) {
+      authorize(member, 'operator')
+      requireThat(
+        role === 'sre' && !taskId && !command.runtime,
+        '事件仅限单次 SRE 只读分析，请勿附加任务或运维摘要',
+      )
+      incident = analysisContext(store, p, item.id, command.incident)
+    }
     let runtime
     if (command.type === 'run.queue' && command.runtime) {
       authorize(member, 'operator')
@@ -154,6 +188,7 @@ export class Runs {
       runtime = current.summary
     }
     return this.enqueue(ctx, item, {
+      incident,
       runtime,
       requirement: item.id,
       revision: item.version,
@@ -190,7 +225,12 @@ export class Runs {
       type: 'run.queued',
       subject: run.id,
       requirement: item.id,
-      note: role + ' · ' + engine + (request.runtime ? ' · 已附带运维摘要' : ''),
+      note:
+        role +
+        ' · ' +
+        engine +
+        (request.runtime ? ' · 已附带运维摘要' : '') +
+        (request.incident ? ' · 已附带事件摘要' : ''),
     })
     return { id: run.id, requirement: item.id }
   }
@@ -267,6 +307,7 @@ export class Runs {
       const startedAt = store.now()
       try {
         admit(store, project, run, startedAt)
+        if (run.incident) analysisContext(store, p, run.requirement, run.incident)
         expected = this.previousCheckpoint(p, run)
         validateAssignment(
           getMember(project, run.requester.id),

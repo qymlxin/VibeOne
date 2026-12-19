@@ -75,7 +75,7 @@ export type Head = Pick<
   release?: Pick<Release, 'state' | 'environment' | 'artifact'>
   assignment?: { owner: boolean; open: number; ready: number }
 }
-export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
+export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime' | 'incident'>
 export type WithdrawalLock = 'run' | 'release' | 'dispatch' | 'feedback'
 export interface BusinessReview {
   canApprove: boolean

@@ -72,3 +72,9 @@ export function incidentSummary(i: IncidentSnapshot['incident']) {
     resolvedAfterSeconds: elapsed(i.resolvedAt),
   }
 }
+
+export type IncidentAnalysis = {
+  id: string
+  version: number
+  summary: ReturnType<typeof incidentSummary>
+}
