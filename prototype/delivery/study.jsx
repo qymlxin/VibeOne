@@ -1,3 +1,4 @@
+import { RunnerStudy } from './runner-study.jsx'
 import { useVisibleTab } from '../../apps/web/src/visible-tab.ts'
 import { PromotionStudy } from './promotion-study.jsx'
 import { FollowStudy } from './follow-study.jsx'
@@ -956,7 +957,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#promotion' ? (
+  location.hash === '#runner-policy' ? (
+    <RunnerStudy Modal={Modal} />
+  ) : location.hash === '#promotion' ? (
     <PromotionStudy Modal={Modal} />
   ) : location.hash === '#follow-up' ? (
     <FollowStudy Modal={Modal} />

@@ -26,6 +26,7 @@
 - [个人负责与改派](design/delivery/ownership.zh-CN.md)
 - [代码评审](design/delivery/code-review.zh-CN.md)
 - [逐条验收与复测](design/delivery/acceptance.zh-CN.md)
+- [项目编码执行策略](design/delivery/runner-policy.zh-CN.md)
 - [构建检查](design/delivery/builds.zh-CN.md)
 - [交付档案](design/delivery/evidence.zh-CN.md)
 - [逐环境验证](design/delivery/promotion.zh-CN.md)

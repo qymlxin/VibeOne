@@ -26,6 +26,7 @@
 - [Assigned work](design/delivery/ownership.md)
 - [Change review](design/delivery/code-review.md)
 - [Acceptance evidence](design/delivery/acceptance.md)
+- [SDK project limits](design/delivery/runner-policy.md)
 - [CI checks](design/delivery/builds.md)
 - [Delivery snapshot](design/delivery/evidence.md)
 - [Multi-environment verification](design/delivery/promotion.md)
