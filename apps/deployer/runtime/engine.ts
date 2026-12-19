@@ -68,6 +68,16 @@ export function hostDelivery(
         ) {
           // A human has confirmed no pending manager operation. Also require the absence of staging drift.
           if (!(await driver.candidate(current.digest).catch(() => undefined))) return hold(entry)
+          const container = intent.container
+          if (container?.phase === 'staged' && container.reviews?.length) {
+            if (!(await driver.parked?.(intent.next, container.identity).catch(() => false)))
+              return hold(entry)
+            return finish(
+              entry,
+              false,
+              'Operator verified restored original identity and readiness. Candidate never activated.',
+            )
+          }
           return finish(
             entry,
             false,

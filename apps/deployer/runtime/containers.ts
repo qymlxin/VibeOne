@@ -210,6 +210,10 @@ function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
       await optional(standby)
       return staged(p, run, digest)
     },
+    async parked(digest, identity) {
+      const row = await locate(standby)
+      return !!row && row.neverStarted && row.digest === digest && hash(row.id) === identity
+    },
     async apply(previous, next, signal, checkpoint) {
       if (!checkpoint) throw new Unchanged('A durable journal is required')
       await staged(p, run, next.digest)

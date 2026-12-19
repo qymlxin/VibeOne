@@ -13,7 +13,11 @@ export type Change = {
 type RuntimeSpec = Pick<Destination, 'project' | 'environment' | 'workspace'> & {
   runtime: RuntimeTarget
 }
-type ContainerIntent = { phase: 'preparing' } | { phase: 'staged' | 'starting'; identity: string }
+type Restoration = { approval: string; uid: number; at: string }
+type ContainerIntent =
+  | { phase: 'preparing' }
+  | { phase: 'staged'; identity: string; reviews?: Restoration[] }
+  | { phase: 'starting'; identity: string }
 export type HostChange = {
   previous: string
   next: string
@@ -183,6 +187,29 @@ export class Journal {
       ...current,
       host: { ...host, container: { phase, identity } },
       updatedAt: new Date().toISOString(),
+    })
+  }
+  approveRestoration(current: Entry, approval: string) {
+    const host = current.host
+    const intent = host?.container
+    const uid = process.geteuid?.()
+    if (
+      !host ||
+      intent?.phase !== 'staged' ||
+      current.job.action !== 'deploy' ||
+      (current.state !== 'applying' && current.state !== 'uncertain') ||
+      !validDigest(approval) ||
+      uid === undefined ||
+      intent.reviews?.some((review) => review.approval === approval)
+    )
+      throw new Conflict('Invalid restoration approval')
+    const at = new Date().toISOString()
+    const reviews = [...(intent.reviews ?? []), { approval, uid, at }]
+    return this.save(current, {
+      ...current,
+      state: 'uncertain',
+      updatedAt: at,
+      host: { ...host, container: { ...intent, reviews } },
     })
   }
   private save(current: Entry, next: Entry) {

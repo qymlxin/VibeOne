@@ -64,10 +64,12 @@ async function main() {
     return
   }
   if (
-    !['serve', 'recover', 'status', 'reconcile'].includes(command) ||
-    ((command === 'recover' || command === 'reconcile') && !arg) ||
+    !['serve', 'recover', 'status', 'reconcile', 'restore'].includes(command) ||
+    (['recover', 'reconcile', 'restore'].includes(command) && !arg) ||
     (arg && (command === 'serve' || !/^[a-f0-9-]{36}$/.test(arg))) ||
-    (flag && (command !== 'recover' || flag !== '--verified-unchanged'))
+    (command === 'restore'
+      ? !flag?.startsWith('--approve=')
+      : flag && (command !== 'recover' || flag !== '--verified-unchanged'))
   )
     throw Error('Invalid invocation')
   await control({
@@ -75,11 +77,15 @@ async function main() {
     spec,
     command,
     attempt: arg,
-    verified: !!flag,
+    verified: flag === '--verified-unchanged',
     local: async (journal) => {
       if (!arg || (profile.kind !== 'docker' && profile.kind !== 'podman'))
         throw Error('Expected a standalone container')
-      const result = await containerRecovery({ journal, profile, spec, attempt: arg }).preview()
+      const recovery = containerRecovery({ journal, profile, spec, attempt: arg })
+      const result =
+        command === 'restore'
+          ? await recovery.restore(sha256.parse(flag?.slice('--approve='.length)))
+          : await recovery.preview()
       json(result)
       if (result.decision.action === 'manual-review') process.exitCode = 1
     },
@@ -93,11 +99,15 @@ async function main() {
   })
 }
 main().catch(() => {
+  if (process.argv[2] === 'restore')
+    console.error(
+      'Restoration not confirmed. Keep the receiver stopped, verify pending operations and reconcile again. Do not retry the approval.',
+    )
   console.error(
     'Runtime unavailable. Check the arguments, private configuration, local service, staged versions and exclusive receiver lease.',
   )
   console.error(
-    'Usage: runtime pack SOURCE LAYOUT | pack-route TEMPLATE CANDIDATE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|traffic|check|inspect|serve|status|recover|reconcile) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged]',
+    'Usage: runtime pack SOURCE LAYOUT | pack-route TEMPLATE CANDIDATE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|traffic|check|inspect|serve|status|recover|reconcile) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged] | restore DIRECTORY ATTEMPT --approve=SHA256',
   )
   process.exitCode = 1
 })

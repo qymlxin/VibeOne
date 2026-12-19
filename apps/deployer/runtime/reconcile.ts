@@ -120,7 +120,7 @@ export function containerRecovery({
   const binding = hostIdentity({ ...service, package: runtime.package, profile })
   if (!matchesRuntime(runtime, binding.bind(hash(binding.source)).spec.runtime))
     throw new Conflict('Container profile changed')
-  const { stage, standby, locate } = containerSlots(profile, runtime.profile, run)
+  const { stage, standby, locate, send } = containerSlots(profile, runtime.profile, run)
   const read = (name: string) => locate(name).catch(() => null)
   async function review() {
     const entry = journal.active()
@@ -163,6 +163,7 @@ export function containerRecovery({
       operation: entry.job.action,
       state: entry.state,
       checkpoint: host.container?.phase ?? 'legacy',
+      reviews: host.container?.phase === 'staged' ? (host.container.reviews ?? []) : [],
       journal: hash(JSON.stringify(entry)),
       slots,
       decision,
@@ -171,7 +172,58 @@ export function containerRecovery({
       decision.action === 'restore'
         ? { ...evidence, approval: hash(JSON.stringify(evidence)) }
         : evidence
-    return { entry, report }
+    return { entry, report, officialRow, standbyRow, stageRow }
   }
-  return { preview: async () => (await review()).report }
+
+  const original = (slots: Evidence) =>
+    JSON.stringify(Object.values(slots).find((row) => row?.role === 'original'))
+  async function restore(approval: string) {
+    if (!validDigest(approval)) throw new Conflict('Expected a reviewed digest')
+    const { entry, report } = await review()
+    if (
+      !('approval' in report) ||
+      approval !== report.approval ||
+      report.decision.action !== 'restore'
+    )
+      throw new Conflict('Review the latest restoration plan')
+    // A lost reply consumes the approval too. Never retry a manager operation here.
+    const approved = journal.approveRestoration(entry, approval)
+    const { steps } = report.decision
+    let expected: string | undefined = original(report.slots)
+    for (const [index, step] of steps.entries()) {
+      const current = await review()
+      const { slots, decision } = current.report
+      // Each suffix describes one exact admissible placement. The original start time changes on restart.
+      if (
+        JSON.stringify(current.entry) !== JSON.stringify(approved) ||
+        decision.action !== 'restore' ||
+        JSON.stringify(decision.steps) !== JSON.stringify(steps.slice(index)) ||
+        (expected && original(slots) !== expected)
+      )
+        throw new Conflict('Container state changed')
+      switch (step) {
+        case 'return-candidate-to-stage':
+          await send(['rename', current.officialRow!.id, stage])
+          break
+        case 'return-original-name':
+          await send(['rename', current.standbyRow!.id, profile.name])
+          break
+        case 'start-original':
+          await send(['start', current.officialRow!.id])
+          expected = undefined
+          break
+        case 'park-candidate':
+          await send(['rename', current.stageRow!.id, standby])
+          break
+      }
+    }
+    const final = await review()
+    if (
+      JSON.stringify(final.entry) !== JSON.stringify(approved) ||
+      final.report.decision.action !== 'check-original'
+    )
+      throw new Conflict('Verify restoration on the host')
+    return final.report
+  }
+  return { preview: async () => (await review()).report, restore }
 }

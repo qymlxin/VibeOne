@@ -17,6 +17,7 @@ export type ContainerCheckpoint = (phase: 'staged' | 'starting', identity: strin
 export interface Driver {
   read(): Promise<Snapshot>
   candidate(digest: string): Promise<RuntimeVersion>
+  parked?(digest: string, identity: string): Promise<boolean>
   apply(
     previous: Snapshot,
     next: RuntimeVersion,

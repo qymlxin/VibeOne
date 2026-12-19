@@ -20,6 +20,7 @@ function print(entry?: Entry) {
         artifact,
         state: entry.state,
         updatedAt: entry.updatedAt,
+        container: entry.host?.container,
         report: entry.report,
       },
       null,
@@ -72,7 +73,7 @@ export async function control({
         if (result.state !== 'settled') process.exitCode = 1
         return
       }
-      if (command === 'reconcile' && local) return await local(journal)
+      if ((command === 'reconcile' || command === 'restore') && local) return await local(journal)
       if (command !== 'serve') throw Error('Unexpected operation')
       const service = await listen(journal)
       console.info('Deployment receiver · http://127.0.0.1:' + spec.port + '/deploy')
