@@ -162,6 +162,21 @@
           "owner": "Operations"
         },
         {
+          "id": "orders-state",
+          "type": "kubeobject",
+          "name": "Orders StatefulSet",
+          "url": "https://kubernetes.example:6443",
+          "target": {
+            "kind": "StatefulSet",
+            "namespace": "shop",
+            "name": "orders-db",
+            "uid": "cf379db1-f332-4ba8-b3f6-ad581a25630f"
+          },
+          "bearer": "SHOP_STATEFUL_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
           "id": "app",
           "type": "kubernetes",
           "name": "Deployment",

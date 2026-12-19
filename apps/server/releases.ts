@@ -16,6 +16,11 @@ import { actor, type Context, loadRequirement, noActiveRun, update } from './con
 import { requireThat, conflict } from './errors.ts'
 import { deliver } from './http.ts'
 import type { Store } from './store.ts'
+import {
+  jobIsCurrent,
+  objectProof,
+  type ObjectTarget,
+} from '../../packages/contracts/kube-objects.ts'
 import { wholeDaysLeft } from '../../packages/contracts/domain-health.ts'
 import { manualState } from '../../packages/contracts/topology.ts'
 import { resourceRevision } from './probes.ts'
@@ -128,6 +133,18 @@ export function confirm(
   })
 }
 
+function objectBlock(target: ObjectTarget, value: unknown, attempt: Dispatch, now: number) {
+  const proof = objectProof.safeParse(value)
+  if (!proof.success || proof.data.kind !== target.kind)
+    return '缺少匹配的对象检查结果，请重新检查。'
+  if (target.kind !== 'Job' || proof.data.kind !== 'Job') return
+  if (proof.data.maxAgeMinutes !== target.maxAgeMinutes) return '任务有效期配置已变更，请重新检查。'
+  if (!jobIsCurrent(proof.data, now))
+    return '上次完成已超过 ' + target.maxAgeMinutes + ' 分钟，请重新执行并检查。'
+  if (!(Date.parse(proof.data.startedAt) > Date.parse(attempt.dispatchedAt ?? attempt.at)))
+    return '需要在本次下发后启动的 Job，请核对执行时间。'
+}
+
 function observationEvidence(store: Store, project: Project, item: Requirement) {
   const p = project.id,
     release = current(item)
@@ -150,6 +167,20 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
   for (const id of release.checks) {
     const r = project.resources.find((row) => row.id === id)
     const probe = store.list(p, 'probe', { resource: id, limit: 1 })[0]
+    if (
+      r?.type === 'kubeobject' &&
+      attempt &&
+      probe?.status === 'healthy' &&
+      probe.attempt === attempt.id &&
+      probe.requirement === item.id &&
+      probe.resourceRevision === resourceRevision(r)
+    ) {
+      const block = objectBlock(r.target, probe.kubeObject, attempt, now)
+      if (block) {
+        issues.push(r.name + ' · ' + block)
+        continue
+      }
+    }
     if (
       r?.type === 'tls' &&
       probe?.domain?.type === 'tls' &&

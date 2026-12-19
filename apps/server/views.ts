@@ -402,6 +402,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
         owner,
         environment,
         type,
+        ...(r.type === 'kubeobject' ? { objectKind: r.target.kind } : {}),
         monitor: monitorView(store, project, id),
         latest,
         manual: manualState(latest, captured),

@@ -118,6 +118,7 @@ export const resourceText: Record<ResourceType, string> = {
   mysql: 'MySQL',
   redis: 'Redis',
   kubernetes: 'Kubernetes',
+  kubeobject: 'Kubernetes 对象',
   runtime: '部署目标',
   search: 'Elasticsearch / OpenSearch',
   tempo: 'Grafana Tempo',

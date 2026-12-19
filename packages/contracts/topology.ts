@@ -1,3 +1,4 @@
+import { jobIsCurrent } from './kube-objects.ts'
 import { wholeDaysLeft } from './domain-health.ts'
 import type { Resource, Environment, Probe } from './model.ts'
 import type { MonitorViewData } from './monitor.ts'
@@ -9,7 +10,7 @@ export interface Asset extends Resource {
   monitor?: MonitorViewData
 }
 export function manualState(
-  last: Pick<Probe, 'status' | 'startedAt' | 'domain'> | undefined,
+  last: Pick<Probe, 'status' | 'startedAt' | 'domain' | 'kubeObject'> | undefined,
   now: number,
 ): ManualState {
   if (!last) return 'unchecked'
@@ -20,6 +21,7 @@ export function manualState(
     !(wholeDaysLeft(Date.parse(last.domain.expiresAt), now) >= last.domain.minDays)
   )
     return 'stale'
+  if (last.kubeObject?.kind === 'Job' && !jobIsCurrent(last.kubeObject, now)) return 'stale'
   return last.status
 }
 export function impact(resources: Asset[], environments: Environment[], id: string) {

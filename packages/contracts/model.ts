@@ -1,3 +1,4 @@
+import type { ObjectKind, ObjectProof } from './kube-objects.ts'
 import type { DomainProof } from './domain-health.ts'
 import type { MergeTarget, MergeEvidence } from './merge.ts'
 import type { RuntimeTarget, RuntimeVersion, RuntimeChange } from './runtime.ts'
@@ -361,6 +362,7 @@ export const resourceTypes = [
   'tls',
   'dns',
   'kubernetes',
+  'kubeobject',
   'runtime',
   'search',
   'tempo',
@@ -375,12 +377,14 @@ export type ResourceType = (typeof resourceTypes)[number]
 export interface Resource {
   id: string
   type: ResourceType
+  objectKind?: ObjectKind
   name: string
   owner: string
   environment: string
 }
 export interface Probe extends RecordBase {
   domain?: DomainProof
+  kubeObject?: ObjectProof
   preview?: { id: string; version: number }
   runtime?: { profile: string; current: RuntimeVersion; candidate?: RuntimeVersion }
   image?: { uid: string; generation: number; digest: string }

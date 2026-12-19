@@ -21,6 +21,7 @@ import {
 } from '../../packages/contracts/model.ts'
 import { mergeTarget, validProject } from '../../packages/contracts/merge.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
+import { clusterOrigin, objectTarget } from '../../packages/contracts/kube-objects.ts'
 import { imageBinding, imageMapping } from '../../packages/contracts/kubernetes.ts'
 import { dnsName, packagePattern, type ImageTarget } from '../../packages/contracts/images.ts'
 import { forbidden, notFound } from './errors.ts'
@@ -116,6 +117,12 @@ const resource = z.discriminatedUnion('type', [
     ),
   }),
   service.extend({ type: z.literal('node') }),
+  base.extend({
+    type: z.literal('kubeobject'),
+    url: clusterOrigin,
+    bearer: secretRef,
+    target: objectTarget,
+  }),
   service.extend({
     type: z.literal('kubernetes'),
     image: imageMapping.optional(),
@@ -272,7 +279,7 @@ const projectSchema = z.strictObject({
 export type Project = z.infer<typeof projectSchema>
 export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
-// Domain checks supplement an independent business signal for a managed deployment.
+// Domain and cluster object checks supplement a managed deployment's business signal.
 export function independentCheck(
   resource: ResourceConfig,
   runtime: Extract<ResourceConfig, { type: 'runtime' }>,
@@ -282,6 +289,7 @@ export function independentCheck(
     resource.type !== 'runtime' &&
     resource.type !== 'tls' &&
     resource.type !== 'dns' &&
+    resource.type !== 'kubeobject' &&
     (!('url' in resource) || resource.url !== runtime.url)
   )
 }
