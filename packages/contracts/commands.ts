@@ -166,6 +166,15 @@ const findingText = z
   .min(1)
   .max(600)
   .regex(/^[^\u0000]+$/)
+// Validate raw input before trimming so control characters at either end cannot disappear.
+// Keep this separate from generic notes and SDK output.
+const proofText = z
+  .string()
+  .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ud800-\udfff]+$/u)
+  .trim()
+  .min(1)
+  .max(2400)
+  .regex(/[^\p{White_Space}\p{Cf}\p{Default_Ignorable_Code_Point}]/u)
 const work = [
   revision.extend({
     type: z.literal('requirement.update'),
@@ -203,11 +212,11 @@ const work = [
     type: z.literal('task.move'),
     taskId: id,
     status: z.enum(['todo', 'doing', 'done']),
-    evidence: note.optional(),
+    evidence: proofText.optional(),
   }),
   revision.extend({
     type: z.literal('review.submit'),
-    evidence: note.optional(),
+    evidence: proofText.optional(),
     build: id.optional(),
   }),
   revision.extend({
@@ -230,12 +239,12 @@ const work = [
     type: z.literal('review.check'),
     criterion: z.int().min(0).max(29),
     verdict: z.enum(['passed', 'failed', 'blocked']),
-    evidence: note,
+    evidence: proofText,
   }),
   revision.extend({
     type: z.literal('review.decide'),
     outcome: z.enum(['approve', 'return']),
-    reason: note,
+    reason: proofText,
     reopened: z.array(id).max(100).refine(unique).optional(),
   }),
 ] as const
