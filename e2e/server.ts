@@ -10,7 +10,7 @@ import { Monitors } from '../apps/server/monitor.ts'
 import { quality } from '../tests/build-fixture.ts'
 import { settings, testKey } from '../tests/fixtures.ts'
 import { issuer, installIssuer } from './issuer.ts'
-import { demoUrl, port, privateUrl } from './urls.ts'
+import { demoUrl, freshUrl, port, privateUrl } from './urls.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'vibeone-e2e-'))
 const path = join(root, 'demo.sqlite')
@@ -23,6 +23,18 @@ const app = await createServer({
   config: demoSettings,
   store,
   origin: demoUrl,
+  publicDir,
+  demo: true,
+})
+// The delivery suite mutates the demo (including live rollback). Keep seed inspections independent.
+const originalPath = join(root, 'fresh.sqlite')
+const originalConfig = demoConfig(freshUrl)
+seedDemo(originalPath, originalConfig)
+const originalStore = new Store(originalPath)
+const originalApp = await createServer({
+  config: originalConfig,
+  store: originalStore,
+  origin: freshUrl,
   publicDir,
   demo: true,
 })
@@ -116,9 +128,10 @@ Object.assign(cfg, {
       name: '用量测试',
       members: [{ id: 'meter_admin', name: '用量管理员', roles: ['admin'] }],
     },
-    {
-      id: 'WATCH',
-      name: '巡检演练',
+    // Resuming maintenance intentionally clears the current streak for WATCH.
+    ...['WATCH', 'MAP'].map((id) => ({
+      id,
+      name: id === 'WATCH' ? '巡检演练' : '拓扑演练',
       members: [
         { id: 'watch_admin', name: '巡检管理员', roles: ['admin'] },
         { id: 'watch_viewer', name: '巡检观察员', roles: ['viewer'] },
@@ -136,7 +149,7 @@ Object.assign(cfg, {
       monitors: [
         { id: 'orders', interval: 3600, failures: 1, recoveries: 2, severity: 'critical' },
       ],
-    },
+    })),
     {
       id: 'DIRECTORY',
       name: '成员测试',
@@ -505,12 +518,14 @@ access.get('/apis/apps/v1/namespaces/shop/deployments/orders', async (req, reply
   }
 })
 async function cleanup() {
-  await Promise.all([app.close(), access.close()])
+  await Promise.all([app.close(), access.close(), originalApp.close()])
+  originalStore.close()
   store.close()
   secured.close()
   rmSync(root, { recursive: true, force: true })
 }
 try {
+  await originalApp.listen({ port: port + 2, host: '127.0.0.1' })
   await access.listen({ port: port + 1, host: '127.0.0.1' })
   await app.listen({ port, host: '127.0.0.1' })
 } catch (e) {

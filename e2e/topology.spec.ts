@@ -73,7 +73,7 @@ test('read-only navigation displays current monitor status without loading confi
   page,
 }) => {
   const { button, click } = desk(page)
-  await page.goto(privateUrl + '/#/WATCH/topology/orders')
+  await page.goto(privateUrl + '/#/MAP/topology/orders')
   await page.locator('.access form').waitFor()
   if (!(await page.getByLabel('访问密钥').isVisible())) await click('改用个人访问密钥')
   await page.getByLabel('访问密钥').fill(testKey('USER_WATCH_VIEWER'))

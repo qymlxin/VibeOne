@@ -9,7 +9,7 @@ import { normalizePlan } from '../packages/contracts/connections.ts'
 import { randomUUID } from 'node:crypto'
 import { testKey } from '../tests/fixtures.ts'
 import { desk } from './support.ts'
-import { privateUrl } from './urls.ts'
+import { freshUrl, privateUrl } from './urls.ts'
 
 const base = privateUrl + '/api/projects/PLAN/'
 function date(days: number) {
@@ -221,7 +221,7 @@ test('the fresh demo leaves work to schedule and links an active iteration to th
   page,
 }, info) => {
   const { click, button } = desk(page)
-  await page.goto('/#/VO/work/VO-128/overview')
+  await page.goto(freshUrl + '/#/VO/work/VO-128/overview')
   await expect(page.locator('.iteration-link')).toContainText('订单体验')
   await page.locator('.iteration-link').click()
   await expect(page).toHaveURL(/#\/VO\/iterations\/[a-z0-9-]+$/)
