@@ -19,7 +19,7 @@ import {
   type Requirement,
 } from '../../../packages/contracts/model.ts'
 import { BusinessApproval } from './business-review.tsx'
-import { businessLabel } from '../../../packages/contracts/catalog.ts'
+import { businessLabel, engineLabels } from '../../../packages/contracts/catalog.ts'
 import { ReleasePath } from './promotion-view.tsx'
 import { EvidenceBar } from './evidence.tsx'
 import { BuildPanel } from './build.tsx'
@@ -47,6 +47,46 @@ const states: Record<Dispatch['state'], string> = {
   uncertain: '需核对流水线',
   succeeded: '成功',
   failed: '失败',
+}
+function ContainerGuidance({ release, request }: { release: Release; request: Dispatch }) {
+  const kind = release.runtime?.kind
+  const attempt = request.id
+  if (
+    (kind !== 'docker' && kind !== 'podman') ||
+    release.delivery !== 'webhook' ||
+    (release.state !== 'deploying' && release.state !== 'rollingBack') ||
+    (request.state !== 'waiting' && request.state !== 'uncertain') ||
+    release.attempts.at(-1)?.id !== attempt ||
+    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(attempt)
+  )
+    return null
+  const engine = engineLabels[kind]
+  return (
+    <details className="note container-guidance">
+      <summary>{engine} 主机对账指引</summary>
+      <p>请主机管理员在项目目录中将 R 设为接收器目录，先查看本次请求。以下两条命令仅用于核对。</p>
+      <p>
+        <code
+          tabIndex={0}
+          onFocus={(e) => window.getSelection()?.selectAllChildren(e.currentTarget)}
+        >
+          npm run -s runtime -- status "$R" {attempt}
+        </code>
+      </p>
+      <p>若请求长时间未完成，请确认没有其他操作，停接收器后再检查正式、备用和候选容器。</p>
+      <p>
+        <code
+          tabIndex={0}
+          onFocus={(e) => window.getSelection()?.selectAllChildren(e.currentTarget)}
+        >
+          npm run -s runtime -- reconcile "$R" {attempt}
+        </code>
+      </p>
+      <p>
+        只有部署中断且能确认候选从未启动时，管理员才可在主机上审阅恢复计划。回滚中断或结果不明请升级处理，勿重发请求。
+      </p>
+    </details>
+  )
 }
 function Records({ item, release: r }: { item: Requirement; release: Release }) {
   const list = item.decisions.filter((d) => d.releaseId === r.id)
@@ -99,6 +139,7 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
               下发结果不明确，请用上方请求编号核对部署平台，并由已授权流水线补送回执。系统不会自动重发。
             </p>
           )}
+          {item.releases.at(-1)?.id === r.id && <ContainerGuidance release={r} request={a} />}
         </section>
       ))}
       {(r.state === 'closed' || r.state === 'promoted') && (

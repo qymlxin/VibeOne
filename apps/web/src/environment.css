@@ -1,3 +1,6 @@
+.container-guidance {
+  margin-top: 10px;
+}
 .target-busy,
 .observation-proof {
   border: 1px solid var(--line);
