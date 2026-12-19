@@ -12,6 +12,15 @@ trap cleanup EXIT
 node --experimental-strip-types scripts/instance.ts init --dir "$work/instance" --project SMOKE >/dev/null
 VIBEONE_INSTANCE="$work/instance" docker compose config --quiet
 docker build --target service --iidfile "$work/image" .
+docker run --rm --network none --read-only --security-opt=no-new-privileges --cap-drop ALL \
+  "$(cat "$work/image")" sh -eu -c '
+    test "$(id -u):$(id -g)" = 1000:1000
+    test ! -e /usr/local/lib/node_modules
+    for tool in npm npx yarn yarnpkg pnpm corepack; do
+      if command -v "$tool" >/dev/null; then echo "Unexpected package manager $tool" >&2; exit 1; fi
+    done
+    node -e "require(\"node:sqlite\")"
+  '
 cid=$(docker run --detach --read-only --cap-drop=ALL --security-opt=no-new-privileges \
   --user "$(id -u):$(id -g)" --publish 127.0.0.1::4318 --tmpfs /tmp:rw,noexec,nosuid,size=64m \
   --mount "type=bind,src=$work/instance/project.json,dst=/run/vibeone/project.json,readonly" \

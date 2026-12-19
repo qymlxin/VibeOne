@@ -48,3 +48,26 @@ test('check installed package evidence for the architecture, application, OS and
   })
   assert.throws(() => verifyImageInventory(report, target, digest), /architecture/)
 })
+
+test('runtime-only images reject bundled JavaScript package managers without invalidating earlier inventories', () => {
+  for (const version of ['0.2.0', '0.3.0', '0.3.1', '0.3.10', '0.4.0', '1.0.0']) {
+    const { target, report } = inventoryExample('e'.repeat(40), digest, 'amd64', version)
+    verifyImageInventory(report, target, digest)
+    for (const manager of ['npm', 'npx', 'corepack', 'yarn', 'yarnpkg', 'pnpm']) {
+      for (const location of [
+        { type: 'library', name: manager, purl: 'pkg:npm/' + manager + '@1' },
+        { type: 'application', name: manager },
+        { type: 'library', name: 'alias', purl: 'pkg:npm/' + manager + '@1' },
+      ]) {
+        const check = () =>
+          verifyImageInventory(
+            { ...report, components: [...report.components, location] },
+            target,
+            digest,
+          )
+        if (['0.2.0', '0.3.0'].includes(version)) check()
+        else assert.throws(check, /package manager/)
+      }
+    }
+  }
+})

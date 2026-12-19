@@ -1,5 +1,6 @@
-# Both targets are members of the same official multi-platform index.
+# The Node build and Debian runtime indexes share the same Bookworm layers per platform.
 ARG NODE_IMAGE=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+ARG RUNTIME_IMAGE=debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 FROM ${NODE_IMAGE} AS workspace
 WORKDIR /opt/vibeone
 COPY package.json package-lock.json ./
@@ -24,7 +25,13 @@ RUN npm run build --workspace=@vibeone/web
 FROM workspace AS dependencies
 RUN npm ci --workspace=@vibeone/server --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM ${NODE_IMAGE} AS service
+# Copy only the official executable and entrypoint. No npm, npx, corepack or Yarn layers.
+FROM ${RUNTIME_IMAGE} AS service
+COPY --from=workspace /usr/local/bin/node /usr/local/bin/docker-entrypoint.sh /usr/local/bin/
+RUN groupadd --gid 1000 node \
+    && useradd --uid 1000 --gid node --create-home --shell /bin/bash node \
+    && install -d -o node -g node /var/lib/vibeone \
+    && node --version
 WORKDIR /opt/vibeone
 ENV NODE_ENV=production VIBEONE_BIND=0.0.0.0 VIBEONE_PORT=4318 VIBEONE_DATA_DIR=/var/lib/vibeone VIBEONE_CONFIG=/run/vibeone/project.json VIBEONE_SECRETS_DIR=/run/vibeone/secrets
 COPY --from=dependencies /opt/vibeone/node_modules/ node_modules/
@@ -39,8 +46,8 @@ COPY scripts/instance.ts scripts/snapshot.ts scripts/instance-files.ts \
     scripts/connections.ts scripts/connection-changes.ts scripts/projects.ts scripts/project-setup.ts \
     scripts/identity.ts scripts/identity-setup.ts scripts/audit.ts scripts/audit-segment.ts \
     scripts/claim-job.ts scripts/claim-storage.ts scripts/support*.ts scripts/
-RUN mkdir -p /var/lib/vibeone && chown node:node /var/lib/vibeone
 USER 1000:1000
+ENTRYPOINT ["docker-entrypoint.sh"]
 EXPOSE 4318
 HEALTHCHECK --interval=20s --timeout=5s --start-period=8s CMD ["node","-e","fetch('http://127.0.0.1:4318/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 CMD ["node","--experimental-strip-types","apps/server/main.ts"]

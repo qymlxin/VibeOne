@@ -80,6 +80,18 @@ export function verifyImageInventory(report: Cdx, target: Target, digest: string
     }
   }
   const npm = packages.filter((item) => item.purl?.startsWith('pkg:npm/'))
+  // Older handoffs can still be inspected and restored. New builds carry the Node runtime alone.
+  const legacyRuntime = /^0\.(?:[012]\.\d+|3\.0)$/.test(target.version)
+  if (
+    !legacyRuntime &&
+    packages.some(
+      (p) =>
+        (p.type === 'application' || p.type === 'library') &&
+        (/^(?:npm|npx|corepack|yarn|yarnpkg|pnpm)$/.test(p.name) ||
+          /^pkg:npm\/(?:npm|npx|corepack|yarn|yarnpkg|pnpm)(?:@|$)/.test(p.purl ?? '')),
+    )
+  )
+    throw Error('Unexpected JavaScript package manager in service inventory')
   if (
     architectures.size !== 1 ||
     !architectures.has(target.image.architecture) ||
