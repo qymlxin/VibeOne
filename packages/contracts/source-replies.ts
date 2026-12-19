@@ -45,6 +45,8 @@ export type ReplyDecision = z.infer<typeof replyDecision>
 export interface SourceReply extends RecordBase {
   // Original intake ID, indexed through the existing resource column.
   resource: string
+  // Parent acknowledgement digest, recorded only on first verified receipt.
+  directParent?: string
   provider: ReplyThread['provider']
   authorId: string
   author: string

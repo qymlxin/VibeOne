@@ -28,10 +28,16 @@ const publicText: Record<QuestionTemplate, [string, string]> = {
 }
 
 // Require both independent grants on the exact linked original.
-export function questionGrant(ctx: Context, item: Requirement, entry: Intake, route: ReplyAddress) {
+export function questionGrant(
+  ctx: Pick<Context, 'store' | 'project'>,
+  item: Requirement,
+  entry: Intake,
+  route: ReplyAddress,
+) {
   if (
     route.provider !== 'feishu' ||
     entry.source !== 'feishu' ||
+    entry.origin !== route.address ||
     entry.state !== 'linked' ||
     entry.requirement !== item.id ||
     item.status === 'withdrawn' ||
@@ -50,6 +56,9 @@ function questionSource(ctx: Context, item: Requirement, source: string) {
   if (!route || !inbound) conflict('来源、回告权限或需求状态已变化，请刷新后核对。')
   return { entry, route, inbound, target: destination(project, route) }
 }
+export function questionRound(q: Clarification) {
+  return q.decisions.at(-1)?.revision ?? q.revision
+}
 function prepare(
   ctx: Context,
   item: Requirement,
@@ -58,7 +67,7 @@ function prepare(
 ) {
   const { entry, route, inbound, target } = scope
   const { store, project, member } = ctx
-  const round = q.decisions.at(-1)?.revision ?? q.revision
+  const round = questionRound(q)
   const number = questionId.parse(q.id)
   // A new template or second tab must not bypass an unknown or accepted attempt.
   const id = digest(

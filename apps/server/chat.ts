@@ -6,13 +6,17 @@ import type { Store } from './store.ts'
 import { receiveVerified } from './return-address.ts'
 import type { Incoming } from './intake.ts'
 import { feishuDelivery, dingtalk } from './channels.ts'
+import { directParent } from './feishu-direct.ts'
 import { chatReplyId, receiveReply, type IncomingReply } from './reply-thread.ts'
 
 type Delivery = Incoming | IncomingReply | null
 export function receiveChat(store: Store, project: Project, entry: Delivery) {
   if (!entry) return
   return store.atomic(() => {
-    if ('provider' in entry) return receiveReply(store, project, entry)
+    if ('provider' in entry)
+      return receiveReply(store, project, entry, (sourceId) =>
+        directParent({ store, project }, sourceId, entry),
+      )
     if (entry.source === 'feishu' && project.feishu && entry.chat) {
       // A delayed retry after disabling the option must not create another inbox item.
       const id = chatReplyId(project.id, project.feishu.appId, entry.chat.address, entry.externalId)

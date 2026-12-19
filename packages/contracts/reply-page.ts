@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { id, revision, type Command } from './commands.ts'
 import { clarifyingMax, replyPageSize } from './clarifications.ts'
 import { stages } from './model.ts'
+import { questionId } from './feishu-questions.ts'
 import { gitlabProjectUrl } from './gitlab-replies.ts'
 import { replyProvider, replyDecision, replyRef, type ReplyRef } from './source-replies.ts'
 
@@ -49,12 +50,27 @@ const row = replyRef
     ]),
     questions: z.array(z.strictObject({ id, question: z.string().max(480) })).max(clarifyingMax),
     decision: replyDecision.optional(),
+    direct: z
+      .strictObject({
+        questionId,
+        title: z.string().min(1).max(32),
+        message: z.string().min(1).max(480),
+      })
+      .optional(),
   })
   .refine(
     (row) =>
       !row.url ||
       (row.provider === 'github' && githubComment.safeParse(row.url).success) ||
       (row.provider === 'gitlab' && gitlabComment.safeParse(row.url).success),
+  )
+  .refine(
+    (row) =>
+      !row.direct ||
+      (row.provider === 'feishu' &&
+        row.mode === 'answer' &&
+        !row.decision &&
+        row.questions.some((q) => q.id === row.direct?.questionId)),
   )
 export const replyPage = z.strictObject({
   items: z.array(row).max(replyPageSize),

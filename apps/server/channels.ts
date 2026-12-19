@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { Incoming } from './intake.ts'
 import type { IncomingReply } from './reply-thread.ts'
 import { sameToken, type Project } from './config.ts'
+import { feishuParent } from './feishu-receipt.ts'
 import { requireThat } from './errors.ts'
 
 const short = z.string().trim().min(1).max(180)
@@ -237,8 +238,10 @@ export function feishuDelivery(
     item.text.startsWith('【VibeOne · ')
   )
     return null
+  const parentId = feishuParent(data)
   return {
     provider: 'feishu',
+    ...(parentId ? { parentId } : {}),
     appId,
     room,
     authorId: item.author,

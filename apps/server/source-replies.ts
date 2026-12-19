@@ -11,6 +11,7 @@ import type { SourceReply } from '../../packages/contracts/source-replies.ts'
 import { authorize } from './config.ts'
 import { hasActiveRun, type Context } from './context.ts'
 import { withdrawn } from './reply-decisions.ts'
+import { directQuestion } from './feishu-direct.ts'
 import { currentThread } from './reply-thread.ts'
 
 export function pendingReplies({ store, project, member }: Context) {
@@ -60,6 +61,10 @@ function presentation(
   }
   const state = mode()
   const { id, version, provider, postedAt, text, decision } = reply
+  const direct =
+    state === 'answer' && item && !decision && provider === 'feishu' && reply.directParent
+      ? directQuestion(ctx, source.id, reply.directParent, postedAt, { source, item })
+      : undefined
   const issue = provider === 'github' || provider === 'gitlab'
   const anchor = provider === 'gitlab' ? '#note_' : '#issuecomment-'
   return {
@@ -69,6 +74,7 @@ function presentation(
     postedAt,
     text,
     decision,
+    ...(direct ? { direct } : {}),
     source: issue ? source.origin : '原消息回复',
     author: issue ? reply.author : '原消息发送人',
     url:

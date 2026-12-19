@@ -16,7 +16,7 @@ export type IncomingReply = Pick<
   objectId: string
 } & (
     | { provider: 'github'; repositoryId: number }
-    | { provider: 'feishu'; appId: string; room: string }
+    | { provider: 'feishu'; appId: string; room: string; parentId?: string }
   )
 function repository(project: Project) {
   const link = project.github
@@ -190,18 +190,23 @@ export function receiveReply(
   store: Store,
   project: Project,
   input: IncomingReply | VerifiedGitlabNote,
+  resolveParent?: (sourceId: string) => string | undefined,
 ) {
   const target = replyTarget(store, project, input)
   if (!target) return
   const p = project.id
   const { id, sourceId, duplicate } = target
   if (duplicate) return { id, duplicate }
+  // Never upgrade an earlier delivery by inspecting the body of a retry.
+  const directParent =
+    input.provider === 'feishu' && input.parentId ? resolveParent?.(sourceId) : undefined
   const { provider, authorId, author, postedAt, externalId, text } = input
   store.insert(
     p,
     'sourceReply',
     {
       resource: sourceId,
+      ...(directParent ? { directParent } : {}),
       provider,
       authorId,
       author,
