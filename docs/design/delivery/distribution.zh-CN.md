@@ -39,3 +39,7 @@
 每种 Linux 架构的镜像与源码均从同一份已审阅提交构建。仓库根包、六个产品包和对应的 [npm 锁文件条目](https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json)使用同一产品版本，并核对导出 OpenAPI 的元信息。服务和恢复 [Helm Chart](https://helm.sh/docs/topics/charts/) 各自保留独立的包版本与应用版本。本次两个 Chart 都发布 0.3.0，发行测试按产品版本校验带引号的应用版本。每种架构分别核对归档和镜像仓库身份。
 
 沿用原插件事件名称和载荷版本。保留 0.2.0 历史样例用于兼容验证，从原始交付包演练数据库升级。客户侧 SDK、渠道、存储、许可、支持与签名要求分开记录。源码核验与本机演练结果不能代表客户验收。
+
+## 让常用验证器可导入公共契约
+
+独立 Draft 2020-12 校验拒绝了验收文本和监控标签中导出的 Unicode 属性转义。参考 [JSON Schema 互操作建议](https://json-schema.org/understanding-json-schema/reference/regular_expressions)和 [Zod JSON Schema 元数据](https://zod.dev/json-schema)。共享运行时校验保留不可见字符、孤立代理码和标签字符范围等严格规则。导出通用结构校验及运行时补充规则说明。Prometheus 标签长度仍按码点计算，涵盖增补平面字母。校验独立命令文件、内嵌 OpenAPI 副本及安装和项目配置。存量数据、字段结构及 UI 均不变。
