@@ -37,6 +37,8 @@ import { receiveVerified } from './return-address.ts'
 import { receive } from './intake.ts'
 import { previewTickets, ticketImports } from './ticket-imports.ts'
 import { gitlab } from './gitlab.ts'
+import { gitlabNote } from './gitlab-note.ts'
+import { gitlabReplies } from './gitlab-replies.ts'
 import { jira } from './jira.ts'
 import { receiveReply } from './reply-thread.ts'
 import { cloudEvent, github, githubComment } from './channels.ts'
@@ -59,6 +61,7 @@ export interface ServerOptions {
   publicDir?: string
   background?: boolean
   feedbackHttp?: typeof fetch
+  gitlabReadHttp?: typeof fetch
   mergeHttp?: typeof fetch
   draftHttp?: typeof fetch
 }
@@ -395,10 +398,16 @@ export async function createServer(options: ServerOptions) {
       )
       return entry ? store.atomic(() => receiveVerified(store, p, entry)) : { ignored: true }
     })
+    const checkGitlabReply = gitlabReplies(config, store, options.gitlabReadHttp)
     issueApi.post('/api/hooks/:project/gitlab', async (req) => {
       const p = getProject(config, projectId(req))
       requireThat(p.gitlab && Buffer.isBuffer(req.body), '未配置 GitLab 收件或请求格式不正确', 400)
-      const entry = gitlab(req.body, req.headers, p.gitlab, config.secret(p.gitlab.secret))
+      const secret = config.secret(p.gitlab.secret)
+      if (req.headers['x-gitlab-event'] === 'Note Hook') {
+        const note = gitlabNote(req.body, req.headers, p.gitlab, secret)
+        return (note && !demo ? await checkGitlabReply(p, note) : undefined) ?? { ignored: true }
+      }
+      const entry = gitlab(req.body, req.headers, p.gitlab, secret)
       return entry ? store.atomic(() => receiveVerified(store, p, entry)) : { ignored: true }
     })
     issueApi.post('/api/hooks/:project/github', async (req) => {

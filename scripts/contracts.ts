@@ -36,7 +36,8 @@ import {
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
 import { jiraIssue } from '../apps/server/jira.ts'
-import { gitlabIssue, messageId, messageTime } from '../apps/server/gitlab.ts'
+import { gitlabIssueNote } from '../apps/server/gitlab-note.ts'
+import { gitlabIssue, gitlabOriginal, messageId, messageTime } from '../apps/server/gitlab.ts'
 import { eventInput, issue, githubCommentEvent } from '../apps/server/channels.ts'
 import { configuration, projectKey } from '../apps/server/config.ts'
 import { incidentResponse } from '../packages/contracts/incident-response.ts'
@@ -89,6 +90,8 @@ const shapes = {
     z.object({ zen: z.string(), hook_id: z.int().positive() }),
   ]),
   GitLabIssues: gitlabIssue,
+  GitLabReplyOriginal: gitlabOriginal,
+  GitLabEvents: z.union([gitlabIssue, gitlabIssueNote]),
   JiraCreated: jiraIssue,
   StructuredBuild: envelope,
   BinaryBuild: report,
@@ -492,10 +495,15 @@ function api(version: string) {
   add('post', h + 'gitlab', {
     operationId: 'acceptGitLabIssues',
     summary: 'Receive non-confidential GitLab issues for one configured project',
-    description: 'Open and reopen are accepted. Other signed work items are ignored.',
+    description:
+      'Open and reopen events can enter intake. Optional reply review requires a fresh Issue Hook matching GitLabReplyOriginal followed by a signed Note Hook for a new top-level text comment. Both require the exact event header. VibeOne verifies current metadata with one same-origin GraphQL query. Unverified comments are ignored. A busy or unavailable verifier may return 429 or 503.',
     auth: 'gitlab',
-    body: { [json]: 'GitLabIssues' },
-    parameters: [header('webhook-id', messageId), header('webhook-timestamp', messageTime)],
+    body: { [json]: 'GitLabEvents' },
+    parameters: [
+      header('webhook-id', messageId),
+      header('webhook-timestamp', messageTime),
+      header('X-Gitlab-Event', z.enum(['Issue Hook', 'Note Hook']), false),
+    ],
     result: 'IssueResult',
   })
   add('post', h + 'builds', {

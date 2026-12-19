@@ -1,6 +1,7 @@
 import type { Intake } from '../../packages/contracts/model.ts'
 import type { SourceReply } from '../../packages/contracts/source-replies.ts'
 import { digest, type Project } from './config.ts'
+import type { VerifiedGitlabNote } from './gitlab-verify.ts'
 import type { GitlabCandidate } from './gitlab-note.ts'
 import type { Incoming } from './intake.ts'
 import { intakeId } from './intake-id.ts'
@@ -185,7 +186,11 @@ export function replyTarget(
   if (previous) requireThat(previous.resource === sourceId, '回复标识与原消息不一致', 409)
   return { id, sourceId, duplicate: !!previous }
 }
-export function receiveReply(store: Store, project: Project, input: IncomingReply) {
+export function receiveReply(
+  store: Store,
+  project: Project,
+  input: IncomingReply | VerifiedGitlabNote,
+) {
   const target = replyTarget(store, project, input)
   if (!target) return
   const p = project.id
