@@ -34,3 +34,22 @@ test('configuration fails closed on ambiguous or unsafe bindings', () => {
   assert.throws(() => loadConfig(input, testKey), /cross-environment/)
   assert.throws(() => loadConfig({ ...settings(), key: 'secret' }, testKey), /Invalid config/)
 })
+
+test('personal accounts cannot impersonate internal audit actors', () => {
+  for (const id of [
+    'pipeline',
+    'alertmanager',
+    'system-ci',
+    'system-runner',
+    'recovery',
+    'channel-github',
+    'channel-feishu',
+    'channel-dingtalk',
+    'channel-cloudevents',
+  ]) {
+    const config = settings()
+    Object.assign(config.users[0]!, { id })
+    Object.assign(config.projects[0]!.members[0]!, { id })
+    assert.throws(() => loadConfig(config, testKey), /users.0.id/)
+  }
+})

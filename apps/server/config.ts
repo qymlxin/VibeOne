@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import {
   permissions,
+  sources,
   type Member,
   type Permission,
   allowed,
@@ -132,12 +133,20 @@ export type Project = z.infer<typeof projectSchema>
 export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
 export type Subscription = z.infer<typeof subscription>
+const machineActors = new Set([
+  'alertmanager',
+  'system-runner',
+  'system-ci',
+  'pipeline',
+  'recovery',
+  ...sources.map((source) => 'channel-' + source),
+])
 export const configuration = z.strictObject({
   users: z
     .array(
       z
         .strictObject({
-          id: slug,
+          id: slug.refine((id) => !machineActors.has(id)),
           key: secretRef.optional(),
           subject: z.string().min(1).max(255).optional(),
         })

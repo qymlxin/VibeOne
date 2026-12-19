@@ -83,3 +83,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added secret-free enterprise examples for six roles and resource protocols, SSO, bot, channels, CI, subscriber, alerts and rollout. A contract test checks each JSON example and cross-checks resource, artifact, identity and requirement references.
 - Export a self-contained public API and two input schemas using npm run contracts. All 16 routes match Fastify, with separate credentials. Independent OpenAPI and JSON Schema validators checked the bundle and examples.
 - Validated #accountability and #recovery prototypes with keyboard, narrow and dark layouts before changing review rules and recovery behavior.
+- Reject personal IDs reserved for internal channel, CI, runner, recovery, alert and pipeline actors. Names can still be customized.
