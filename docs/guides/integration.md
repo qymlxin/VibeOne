@@ -81,3 +81,7 @@ After `release.close`, use a project member credential for `GET /api/projects/SH
 The response contains `snapshot` and `sha256`. To verify, compute SHA-256 over the UTF-8 bytes of `JSON.stringify(snapshot)` in returned property order without whitespace or a trailing newline. The browser exports exactly those bytes. A saved trusted checksum detects later changes. This does not authenticate the file. Secure both parts as internal data, especially where evidence text may be predictable.
 
 `io.vibeone.delivery.v1` records IDs, approval history, zero-based acceptance criteria, execution checkpoints, delivery attempts, related recovery events and final observations. Text evidence and artifact references are hashed. Validated CI package identities are included. See the [allowlist](../../packages/contracts/evidence.ts).
+
+## Retain questions in the scope
+
+Add `questions: ["Include archived orders?"]` next to `value` in `requirement.create` or `requirement.update`. An update appends new entries. Use `requirement.ask` with `question` to add one later. Read `item.clarifications` from the detail view, then submit `requirement.answer` with `questionId`, `outcome` (`answered`, `excluded`, `reopened`) and a nonblank `note`. Include the requirement ID, latest version and a distinct idempotency key for each edit. A retained question needs an answer or a reason for exclusion before confirmation.

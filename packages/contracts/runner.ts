@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { brief, design, id, line, plan, text, narrative, screenList } from './commands.ts'
+import { analystBrief, design, id, line, plan, text, narrative, screenList } from './commands.ts'
 import { engines, roles, taskRoles, type Role } from './model.ts'
 
 const token = z.string().min(32).max(128)
@@ -44,7 +44,7 @@ export const outcome = z.strictObject({
   summary: text,
   design: design.optional(),
   plan: plan.optional(),
-  brief: brief.optional(),
+  brief: analystBrief.optional(),
   changes: z.array(z.string().max(400)).max(200).optional(),
   diff: z.string().max(64000).optional(),
   usage: z
@@ -76,7 +76,7 @@ export type Finish = z.infer<typeof finish>
 
 export function expectedOutput(role: Role) {
   if (role === 'qa') return z.strictObject({ summary: text, cases })
-  if (role === 'analyst') return z.strictObject({ summary: text, brief })
+  if (role === 'analyst') return z.strictObject({ summary: text, brief: analystBrief })
   if (role === 'planner') return z.strictObject({ summary: text, plan })
   if (role === 'designer')
     return z.strictObject({ summary: text, design: narrative.extend({ screens: screenList }) })
@@ -105,7 +105,12 @@ export function outputSchema(role: Role) {
       }),
     )
   if (role === 'analyst')
-    properties.brief = object({ title: string, description: string, criteria: array(string) })
+    properties.brief = object({
+      title: string,
+      description: string,
+      criteria: array(string),
+      questions: array(string),
+    })
   const description = { solution: string, validation: string, risks: string }
   if (role === 'architect') properties.design = object(description)
   if (role === 'designer')

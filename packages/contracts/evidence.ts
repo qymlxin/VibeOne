@@ -46,6 +46,26 @@ export const deliverySnapshot = z.strictObject({
   }),
   closure: z.strictObject({ sequence: revision, operator: id, at: time, evidenceSha256: sha256 }),
   sources: z.array(z.strictObject({ id, source: z.enum(sources) })),
+  clarifications: z
+    .array(
+      z.strictObject({
+        id,
+        revision,
+        actor: id,
+        at: time,
+        questionSha256: sha256,
+        decisions: z.array(
+          z.strictObject({
+            actor: id,
+            at: time,
+            revision,
+            outcome: z.enum(['answered', 'excluded', 'reopened']),
+            noteSha256: sha256,
+          }),
+        ),
+      }),
+    )
+    .optional(),
   designs: z.array(
     z.strictObject({
       revision,

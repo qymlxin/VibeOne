@@ -10,6 +10,8 @@ import {
   type Task,
 } from '../../packages/contracts/model.ts'
 import { numberOfChecks, completeWalkthrough } from '../../packages/contracts/screens.ts'
+import { retainedQuestions } from './clarifications.ts'
+import { openQuestions, unresolved } from '../../packages/contracts/clarifications.ts'
 import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
 import {
@@ -131,13 +133,48 @@ export function work(ctx: Context, c: WorkCommand) {
       authorize(member, 'product')
       at(item, 'definition')
       existingMember(project, c.value.owner)
+      item.clarifications = retainedQuestions(
+        ctx,
+        item.version + 1,
+        item.clarifications,
+        c.questions,
+      )
       Object.assign(item, { due: undefined }, c.value)
       note = item.title
       break
+    case 'requirement.ask':
+      at(item, 'definition')
+      item.clarifications = retainedQuestions(ctx, item.version + 1, item.clarifications, [
+        c.question,
+      ])
+      note = '新增 ' + item.clarifications!.at(-1)!.id
+      break
+    case 'requirement.answer': {
+      authorize(member, 'product')
+      at(item, 'definition')
+      const q = item.clarifications?.find((q) => q.id === c.questionId)
+      requireThat(q, '问题不属于此需求')
+      requireThat(unresolved(q) === (c.outcome !== 'reopened'), '请先核对问题的当前状态', 409)
+      q.decisions.push({
+        actor: by,
+        at: store.now(),
+        revision: item.version + 1,
+        outcome: c.outcome,
+        note: c.note,
+      })
+      note =
+        q.id + ' · ' + { answered: '已答复', excluded: '本期不做', reopened: '重新打开' }[c.outcome]
+      break
+    }
     case 'requirement.confirm':
       authorize(member, 'product')
       at(item, 'definition')
       existingMember(project, item.owner)
+      requireThat(
+        !openQuestions(item.clarifications).length,
+        '仍有待确认问题，请先答复或说明本期排除原因',
+        409,
+      )
       item.stage = 'design'
       note = '确认范围与验收标准'
       break

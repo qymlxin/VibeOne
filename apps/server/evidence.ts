@@ -86,6 +86,20 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
       evidenceSha256: digest(event.note),
     },
     sources,
+    clarifications: item.clarifications?.map((q) => ({
+      id: q.id,
+      actor: q.actor.id,
+      at: q.at,
+      revision: q.revision,
+      questionSha256: digest(q.question),
+      decisions: q.decisions.map((d) => ({
+        actor: d.actor.id,
+        at: d.at,
+        revision: d.revision,
+        outcome: d.outcome,
+        noteSha256: digest(d.note),
+      })),
+    })),
     runs,
     designs: item.designs.map((d) => ({
       revision: d.revision,

@@ -6,7 +6,12 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react'
-import { type Clarification, openQuestions, unresolved, clarifyingMax } from './clarifications.ts'
+import {
+  type Clarification,
+  openQuestions,
+  unresolved,
+  clarifyingMax,
+} from '../../packages/contracts/clarifications.ts'
 import './clarify.css'
 
 const status = { answered: '已答复', excluded: '本期不做', reopened: '重新打开' }

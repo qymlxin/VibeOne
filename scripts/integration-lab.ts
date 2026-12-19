@@ -171,6 +171,7 @@ async function exercise(call: ReturnType<typeof client>) {
   console.info('1/6  GitLab, GitHub and CloudEvents tickets accepted. Duplicates ignored.')
   const created = await command('product', {
     type: 'requirement.create',
+    questions: ['Include archived orders?'],
     items: [first.id, second.id, third.id],
     value: {
       title: 'Filtered orders',
@@ -193,6 +194,13 @@ async function exercise(call: ReturnType<typeof client>) {
     'gitlab',
   ])
   await change('viewer', { type: 'requirement.confirm' }, 403)
+  await change('product', { type: 'requirement.confirm' }, 409)
+  await change('product', {
+    type: 'requirement.answer',
+    questionId: 'Q-1',
+    outcome: 'excluded',
+    note: 'Excluded archive data',
+  })
   await change('product', { type: 'requirement.confirm' })
   await change('developer', {
     type: 'design.save',
@@ -362,6 +370,11 @@ async function exercise(call: ReturnType<typeof client>) {
   )
   assert.equal(snapshot.recoveries[0]?.id, incident.id)
   assert.equal(snapshot.closure.operator, 'operator')
+  assert.equal(
+    snapshot.clarifications?.[0]?.decisions[0]?.noteSha256,
+    digest('Excluded archive data'),
+  )
+  assert.ok(!JSON.stringify(snapshot).includes('Include archived orders?'))
   assert.equal(snapshot.observations[0]?.attempt, job.attempt)
   assert.equal(snapshot.requirement.version, result.item.version)
   assert.ok(!JSON.stringify(snapshot).includes(tested.evidence))

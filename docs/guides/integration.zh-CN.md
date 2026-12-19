@@ -81,3 +81,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 响应包含 `snapshot` 和 `sha256`。按返回的属性顺序执行 `JSON.stringify(snapshot)`，对紧凑 JSON 的 UTF-8 字节计算 SHA-256，末尾无换行。浏览器导出的文件就是这些字节。保存可信校验值可以发现后续变动。校验值无法证明文件来源。两部分都按内部资料保护，尤其要考虑容易猜测的短文本。
 
 `io.vibeone.delivery.v1` 收录关联编号、审批历史、从零计数的验收条件、执行检查点、发布尝试、相关恢复事件和最终健康检查。证据原文与制品引用以摘要保存，另含已校验的 CI 包标识。详见[字段白名单](../../packages/contracts/evidence.ts)。
+
+## 将业务问题写入需求
+
+在 `requirement.create` 或 `requirement.update` 的 `value` 同级附上 `questions: ["是否包含历史归档订单？"]`。更新时仅追加。也可以通过 `requirement.ask` 的 `question` 补充一条。读取详情中的 `item.clarifications`，用 `requirement.answer` 提交 `questionId`、`outcome`（`answered`、`excluded`、`reopened`）与非空 `note`。每次编辑传入需求编号、最新版本和独立幂等键。已保留的问题必须答复或解释排除原因后才能确认需求。

@@ -1,5 +1,6 @@
 import type { Actor, Intake, Source } from '../../packages/contracts/model.ts'
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
+import { retainedQuestions } from './clarifications.ts'
 import { actor, type Context, existingMember, loadRequirement, update } from './context.ts'
 import { authorize, digest } from './config.ts'
 import { conflict, requireThat } from './errors.ts'
@@ -114,6 +115,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
       'requirement',
       {
         ...command.value,
+        clarifications: retainedQuestions(ctx, 1, undefined, command.questions),
         createdBy: actor(member),
         stage: 'definition',
         tasks: [],

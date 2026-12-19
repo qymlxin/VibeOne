@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { clarifyingMax } from './clarifications.ts'
 import { modes, widths } from './screens.ts'
 import { taskRoles, roles, engines, tracks } from './model.ts'
 
@@ -17,6 +18,14 @@ export const brief = z.strictObject({
   description: text,
   criteria: z.array(note).min(1).max(30),
 })
+const question = z
+  .string()
+  .trim()
+  .min(1)
+  .max(480)
+  .regex(/^[^\n\r\u0000]+$/)
+export const questions = z.array(question).max(clarifyingMax)
+export const analystBrief = brief.extend({ questions: questions.optional() })
 export const definition = brief.extend({
   priority: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   owner: id,
@@ -57,6 +66,7 @@ export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
 const create = z.strictObject({
   type: z.literal('requirement.create'),
+  questions: questions.optional(),
   value: definition,
   items: z.array(id).max(30).refine(unique),
 })
@@ -100,7 +110,18 @@ const assignments = { owner: id.optional(), owners: z.array(id).min(1).max(30).o
 const oneAssignment = ({ owner, owners }: { owner?: string; owners?: string[] }) =>
   !!owner !== !!owners
 const work = [
-  revision.extend({ type: z.literal('requirement.update'), value: definition }),
+  revision.extend({
+    type: z.literal('requirement.update'),
+    value: definition,
+    questions: questions.optional(),
+  }),
+  revision.extend({ type: z.literal('requirement.ask'), question }),
+  revision.extend({
+    type: z.literal('requirement.answer'),
+    questionId: id,
+    outcome: z.enum(['answered', 'excluded', 'reopened']),
+    note: z.string().trim().min(1).max(1200),
+  }),
   revision.extend({ type: z.literal('requirement.confirm') }),
   revision.extend({ type: z.literal('design.save'), value: design }),
   revision.extend({

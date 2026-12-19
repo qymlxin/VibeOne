@@ -1,13 +1,15 @@
-import type { Actor } from '../../packages/contracts/model.ts'
+import type { Actor } from './model.ts'
 export const clarifyingMax = 15
 export type Clarification = {
   id: string
   question: string
+  revision: number
   actor: Actor
   at: string
   decisions: {
     actor: Actor
     outcome: 'answered' | 'excluded' | 'reopened'
+    revision: number
     note: string
     at: string
   }[]

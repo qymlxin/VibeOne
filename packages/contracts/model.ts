@@ -1,3 +1,4 @@
+import type { Clarification } from './clarifications.ts'
 import type { DeliveryEvidence } from './evidence.ts'
 import type { ScreenSpec, LayoutReport } from './screens.ts'
 export const permissions = [
@@ -235,6 +236,7 @@ export interface Release extends ReleasePlan {
   targetRevision: string
 }
 export interface Requirement extends RecordBase, Definition {
+  clarifications?: Clarification[]
   createdBy: Actor
   stage: Stage
   designs: Design[]
@@ -361,7 +363,7 @@ export interface Result {
   checkpoint?: Checkpoint
   design?: DesignInput
   plan?: TaskSuggestion[]
-  brief?: Brief
+  brief?: Brief & { questions?: string[] }
   changes?: string[]
   diff?: string
   usage?: { input: number; output: number }
