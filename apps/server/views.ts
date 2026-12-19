@@ -15,6 +15,7 @@ import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
 import { observationBlocks } from './releases.ts'
 import { holder } from './environments.ts'
+import { previewRuntime } from './telemetry.ts'
 import { latestBuild } from './builds.ts'
 import { resourceRevision } from './probes.ts'
 
@@ -55,7 +56,7 @@ function header(row: Requirement): Head {
     release: last && { state: last.state, environment: last.environment, artifact: last.artifact },
   }
 }
-function summary({ steps: _steps, result: _result, ...rest }: Run) {
+function summary({ steps: _steps, result: _result, runtime: _runtime, ...rest }: Run) {
   return rest
 }
 const auditFilter = " AND instr(lower(actor||' '||subject||' '||type||' '||note),lower(?))>0"
@@ -295,6 +296,7 @@ export function detail(ctx: Context, id: string): Detail {
   return {
     item,
     build: latestBuild(store, project, item),
+    runtime: previewRuntime(ctx, item),
     sources: store.list(p, 'intake', filter),
     runs: store.list(p, 'run', { ...filter, limit: 100 }).map(summary),
     events: store.history(p, filter),

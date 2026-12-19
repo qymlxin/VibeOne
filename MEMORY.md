@@ -78,3 +78,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Plan opt-in SRE evidence and read-only Prometheus gauges. Keep raw incidents, endpoints, queries, credentials, actor names and other business text out of generated operational snapshots and scrapes.
 - The #telemetry prototype passed unchecked defaults, keyboard opt-in, absent samples, review after changes and 320px dark mode. Separate project scrape status from SDK availability.
 - Add an optional metricsKey and --metrics initialization. The read-only endpoint exports eight fixed gauge families with a separate machine identity. Verified scope separation, stale probes, heartbeat expiry and independent Prometheus text parsing.
+- Allow one explicit runtime digest for SRE requests. A changed review fails closed. Verified the queued SDK prompt with live loopback probe data and incident counts, excluding unselected data, previous SRE advice, upstream content, URLs and receipts.

@@ -12,6 +12,7 @@ import type {
   Resource,
   Probe,
   Run,
+  RuntimeSummary,
   Delivery,
   Comment,
   Release,
@@ -54,8 +55,9 @@ export type Head = Pick<
   Requirement,
   'id' | 'updatedAt' | 'title' | 'stage' | 'priority' | 'owner' | 'due' | 'version'
 > & { release?: Pick<Release, 'state' | 'environment' | 'artifact'> }
-export type RunSummary = Omit<Run, 'steps' | 'result'>
+export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
 export interface Detail {
+  runtime?: { digest: string; summary: RuntimeSummary }
   build?: Build
   item: Requirement
   sources: Intake[]

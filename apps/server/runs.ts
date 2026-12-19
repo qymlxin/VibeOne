@@ -7,6 +7,7 @@ import { actor, type Context, loadRequirement, noActiveRun } from './context.ts'
 import { type Project, authorize, digest, sameToken, getMember } from './config.ts'
 import { requireThat, conflict, Problem } from './errors.ts'
 import { priorResults, sequenceFor, validateAssignment } from './handoffs.ts'
+import { previewRuntime, releaseSummary } from './telemetry.ts'
 import { taskById } from './work.ts'
 import type { Store } from './store.ts'
 
@@ -22,7 +23,7 @@ const tasks: Record<Role, string> = {
   developer: '完成所选开发任务。列出文件、验证情况和剩余风险。',
   reviewer: '只读复核设计或工作区改动，按影响列出问题、依据和改进建议，注明尚未验证的内容。',
   qa: '以验收条件为主线提出测试用例，核对已有证据，标记未覆盖场景，不得虚构结果。',
-  sre: '检查发布计划、运行证据与回滚风险。只提出建议，禁止连接或更改外部环境。',
+  sre: '检查发布计划与回滚风险。仅在附有 runtime 时引用其中的运维快照，标明过期、未检查及其他部署的结果。只提出建议，禁止连接或更改外部环境。',
 }
 const worker = { id: 'system-runner', name: '执行器' }
 const leaseMs = 45_000
@@ -33,7 +34,7 @@ const maxQueue = 20
 
 type Request = Pick<
   Run,
-  'requirement' | 'revision' | 'engine' | 'role' | 'taskId' | 'instruction' | 'sequence'
+  'requirement' | 'revision' | 'engine' | 'role' | 'taskId' | 'instruction' | 'sequence' | 'runtime'
 >
 function prompt(store: Store, project: string, item: Requirement, run: Request) {
   const latest = item.designs.at(-1)
@@ -61,12 +62,14 @@ function prompt(store: Store, project: string, item: Requirement, run: Request) 
     feedback: item.decisions
       .slice(-4)
       .map(({ stage, outcome, reason }) => ({ stage, outcome, reason })),
-    release: run.role === 'sre' ? item.releases.at(-1) : undefined,
+    release: run.role === 'sre' ? releaseSummary(item.releases.at(-1)) : undefined,
+    runtime: run.runtime,
     handoff: priorResults(store, project, run),
     previous: run.sequence
       ? undefined
       : store
           .list(project, 'run', { requirement: id, status: 'succeeded', limit: 3 })
+          .filter((r) => r.role !== 'sre')
           .map((r) => ({ role: r.role, summary: r.result?.summary.slice(0, 1800) })),
   }
   const result = [
@@ -124,7 +127,21 @@ export class Runs {
     const sequence =
       command.type === 'run.sequence' ? sequenceFor(member, item, command.track, taskId) : undefined
     const role = command.type === 'run.queue' ? command.role : sequence!.roles[0]!
+    let runtime
+    if (command.type === 'run.queue' && command.runtime) {
+      authorize(member, 'operator')
+      requireThat(role === 'sre', '仅运维角色可附带运维摘要')
+      const current = previewRuntime(ctx, item)
+      requireThat(
+        current && current.digest === command.runtime,
+        '运维摘要已更新，请刷新摘要并重新核对',
+        409,
+        'runtime_changed',
+      )
+      runtime = current.summary
+    }
     return this.enqueue(ctx, item, {
+      runtime,
       requirement: item.id,
       revision: item.version,
       engine,
@@ -159,7 +176,7 @@ export class Runs {
       type: 'run.queued',
       subject: run.id,
       requirement: item.id,
-      note: role + ' · ' + engine,
+      note: role + ' · ' + engine + (request.runtime ? ' · 已附带运维摘要' : ''),
     })
     return { id: run.id, requirement: item.id }
   }

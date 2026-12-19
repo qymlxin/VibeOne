@@ -326,7 +326,20 @@ export interface Sequence {
   previous: string[]
   stopped?: string
 }
+export interface RuntimeSummary {
+  environment: string
+  unresolved: Record<Incident['severity'], number>
+  checks: {
+    resource: string
+    status: Probe['status'] | 'unchecked'
+    measurement?: string
+    startedAt?: string
+    currentDeployment?: boolean
+    stale?: boolean
+  }[]
+}
 export interface Run extends RecordBase {
+  runtime?: RuntimeSummary
   sequence?: Sequence
   requirement: string
   revision: number

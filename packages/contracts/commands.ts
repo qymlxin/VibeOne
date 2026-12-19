@@ -96,6 +96,10 @@ const collaboration = [
   z.strictObject({ type: z.literal('favorite.set'), id, active: z.boolean() }),
   revision.extend({
     type: z.literal('run.queue'),
+    runtime: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     role: z.enum(roles),
     taskId: id.optional(),
     engine: z.enum(engines),
