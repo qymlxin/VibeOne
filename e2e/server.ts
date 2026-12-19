@@ -75,6 +75,10 @@ Object.assign(cfg, {
     { id: 'import_admin', key: 'USER_IMPORT_ADMIN' },
     { id: 'import_product', key: 'USER_IMPORT_PRODUCT' },
     { id: 'import_viewer', key: 'USER_IMPORT_VIEWER' },
+    { id: 'inc_admin', key: 'USER_INC_ADMIN' },
+    { id: 'inc_ops', key: 'USER_INC_OPS' },
+    { id: 'inc_dev', key: 'USER_INC_DEV' },
+    { id: 'inc_read', key: 'USER_INC_READ' },
     { id: 'finding_admin', key: 'USER_FINDING_ADMIN' },
     { id: 'finding_qa', key: 'USER_FINDING_QA' },
     { id: 'finding_read', key: 'USER_FINDING_READ' },
@@ -231,6 +235,16 @@ Object.assign(cfg, {
       members: [
         { id: 'finding_admin', name: '方案提交人', roles: ['admin'] },
         { id: 'finding_qa', name: '独立评审', roles: ['reviewer'] },
+      ],
+    },
+    {
+      id: 'INC',
+      name: '事件整改演练',
+      members: [
+        { id: 'inc_admin', name: '林可', roles: ['admin'] },
+        { id: 'inc_ops', name: '万翔', roles: ['operator'] },
+        { id: 'inc_dev', name: '刘岩', roles: ['developer'] },
+        { id: 'inc_read', name: '于宁', roles: ['viewer'] },
       ],
     },
     {

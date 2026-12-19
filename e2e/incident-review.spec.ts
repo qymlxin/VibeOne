@@ -1,0 +1,242 @@
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import AxeBuilder from '@axe-core/playwright'
+import { sampleBrief, testKey } from '../tests/fixtures.ts'
+import { privateUrl } from './urls.ts'
+import { desk } from './support.ts'
+import type { IncidentSnapshot } from '../packages/contracts/incident-review.ts'
+
+const api = privateUrl + '/api/projects/INC/'
+const title = '分页导出并验证高峰时段负载'
+const secret = '演练：内部诊断记录'
+async function example(request: APIRequestContext) {
+  const headers = { authorization: 'Bearer ' + testKey('USER_INC_ADMIN') }
+  async function send(data: object) {
+    const r = await request.post(api + 'commands', {
+      headers: { ...headers, 'Idempotency-Key': randomUUID() },
+      data,
+    })
+    expect(r.status(), await r.text()).toBe(200)
+    return (await r.json()) as { id: string; version: number }
+  }
+  const req = await send({
+    type: 'requirement.create',
+    value: { ...sampleBrief, owner: 'inc_admin' },
+    items: [],
+  })
+  const { id } = await send({
+    type: 'incident.report',
+    title: '退款明细导出延迟超过 30 秒',
+    detail: secret,
+    requirement: req.id,
+    severity: 'critical',
+  })
+  async function read() {
+    const response = await request.get(api + 'incidents/' + id + '/review', { headers })
+    expect(response.status()).toBe(200)
+    return (await response.json()) as IncidentSnapshot
+  }
+  async function write(data: object) {
+    const { incident } = await read()
+    return send({ ...data, id, version: incident.version })
+  }
+  return { id, read, write, req: req.id }
+}
+async function enter(page: Page, id: string, role = 'OPS', path = 'incidents/' + id) {
+  const { click } = desk(page)
+  await page.goto(privateUrl + '/#/INC/' + path)
+  await page.locator('.access form').waitFor()
+  if (!(await page.getByLabel('访问密钥').isVisible())) await click('改用个人访问密钥')
+  await page.getByLabel('访问密钥').fill(testKey('USER_INC_' + role))
+  await click('登录')
+  return page.locator('.record.incident').first()
+}
+async function fit(page: Page, scope = '.dialog') {
+  const wide = await page
+    .locator(
+      '.case-toolbar,.case-toolbar .filters,.case-view,.case-stats,.case-grid,.case-action,.case-review,.dialog,.form-fields,.record.incident',
+    )
+    .evaluateAll((nodes) =>
+      nodes.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.className),
+    )
+  expect(wide).toEqual([])
+  const { violations } = await new AxeBuilder({ page })
+    .include(scope)
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(violations.map((v) => [v.id, v.nodes[0]?.target, v.nodes[0]?.failureSummary])).toEqual([])
+}
+const fixed = { type: 'incident.resolve', resolution: '连续检查正常' }
+const review = {
+  type: 'incident.review',
+  impact: '五家门店',
+  causeStatus: 'confirmed',
+  cause: secret,
+  recovery: '检查正常',
+  actions: [{ title, due: '2099-12-01', owner: 'inc_dev' }],
+}
+for (const width of [1440, 320]) {
+  test(
+    'respond, correct, follow up and verify recovery at ' + width + ' px',
+    async ({ page, request }, info) => {
+      await page.setViewportSize({ width, height: 825 })
+      await page.emulateMedia({
+        colorScheme: width === 320 ? 'dark' : 'light',
+        reducedMotion: 'reduce',
+      })
+      const s = await example(request)
+      const row = await enter(page, s.id)
+      const { click, button, dialog, submit, choose, fill } = desk(page)
+      await expect(row).toContainText(secret)
+      await fit(page, '.case-toolbar')
+      await click('认领')
+      await submit()
+      const trigger = button('处置与复盘')
+      await trigger.focus()
+      await page.keyboard.press('Enter')
+      await expect(dialog).toContainText('当前接手')
+      await click('记录进展')
+      await choose('kind', 'impact')
+      await fill('note', '<b>保留文本</b>')
+      await submit()
+      await expect(trigger).toBeFocused()
+      await trigger.click()
+      await expect(dialog).toContainText('<b>保留文本</b>')
+      await click('交接事件')
+      await choose('to', 'inc_admin')
+      await fill('note', '重新核对下载速度')
+      await fit(page)
+      await submit()
+      await expect(row).toContainText('当前接手 · 林可')
+      await click('解决')
+      await fill('resolution', fixed.resolution)
+      await submit()
+      await click('待复盘')
+      await trigger.click()
+      await click('发布复盘')
+      await fill('impact', review.impact)
+      await choose('causeStatus', 'investigating')
+      await fill('cause', secret)
+      await fill('recovery', review.recovery)
+      await fill('title', title)
+      await choose('owner', 'inc_dev')
+      await fill('due', '2099-12-01')
+      await fit(page)
+      await page.screenshot({ path: info.outputPath('write-' + width + '.png') })
+      await submit()
+      await expect(row).toBeHidden()
+      await click('待整改')
+      await expect(row).toContainText('1 项待整改')
+      await trigger.click()
+      await expect(button('验证通过')).toHaveCount(0)
+      await expect(dialog).toContainText('请先修订复盘')
+      await click('修订复盘')
+      await fill('reason', '已复现并交叉核实')
+      await choose('causeStatus', 'confirmed')
+      await fill('cause', '同步导出占用连接池')
+      await submit()
+      await trigger.click()
+      await expect(dialog).toContainText('同步导出占用连接池')
+      await fit(page)
+      await page.screenshot({ path: info.outputPath('review-' + width + '.png') })
+      await click('转为跟进收件')
+      const preview = dialog.locator('.case-snippet')
+      await expect(preview).toContainText(title)
+      await expect(preview).not.toContainText(secret)
+      const text = await preview.innerText()
+      await submit('放入收件箱')
+      await expect(row).toContainText('查看跟进收件')
+      await trigger.click()
+      await expect(button('转为跟进收件')).toHaveCount(0)
+      await click('验证通过')
+      await fill('note', '五家门店同时验证完成')
+      await submit()
+      await expect(row).toBeHidden()
+      const saved = await s.read()
+      expect(saved.actions[0]?.status).toBe('verified')
+      expect(saved.updates).toHaveLength(2)
+      expect(saved.reviews).toHaveLength(2)
+      await click('已解决')
+      await click('查看跟进收件')
+      await expect(page.getByText(text, { exact: true }).first()).toBeVisible()
+    },
+  )
+}
+test('an external recovery retains entered text, locks the old form and can be reread', async ({
+  page,
+  request,
+}) => {
+  const s = await example(request)
+  await enter(page, s.id)
+  const { dialog, click, fill } = desk(page)
+  await click('处置与复盘')
+  await click('记录进展')
+  await fill('note', '核对最新恢复')
+  await s.write(fixed)
+  await dialog.locator('button[type=submit]').click()
+  await expect(dialog.getByRole('alert').first()).toContainText('已更新')
+  await expect(dialog.getByLabel('进展说明')).toHaveValue('核对最新恢复')
+  await expect(dialog.locator('button[type=submit]')).toBeDisabled()
+  await click('返回')
+  await expect(dialog).toContainText('尚未复盘')
+  expect((await s.read()).updates).toEqual([])
+})
+test('owner evidence on a linked delivery and viewer access stay separate from operator decisions', async ({
+  page,
+  request,
+  browser,
+}) => {
+  const s = await example(request)
+  await s.write(fixed)
+  await s.write(review)
+  await enter(page, s.id, 'DEV', 'work/' + s.req + '/delivery')
+  const { click, fill, submit, dialog } = desk(page)
+  await click('处置与复盘')
+  await expect(dialog).toContainText(title)
+  await expect(dialog.getByText('验证通过')).toHaveCount(0)
+  await click('提交进度')
+  await fill('note', '回归记录 505')
+  await submit()
+  expect((await s.read()).actions[0]?.history[0]?.actor.id).toBe('inc_dev')
+  const guest = await browser.newContext({ viewport: { width: 390, height: 780 } })
+  const visitor = await guest.newPage()
+  try {
+    await enter(visitor, s.id, 'READ')
+    await desk(visitor).click('处置与复盘')
+    await expect(desk(visitor).dialog).toContainText('回归记录 505')
+    for (const name of ['提交进度', '调整分工', '不再处理', '验证通过', '修订复盘'])
+      await expect(desk(visitor).button(name)).toHaveCount(0)
+    await fit(visitor)
+  } finally {
+    await guest.close()
+  }
+})
+
+test('load retry and a disconnected save keep the log draft and idempotency key intact', async ({
+  page,
+  request,
+}) => {
+  const s = await example(request)
+  await enter(page, s.id)
+  const { dialog, click, fill, submit } = desk(page)
+  await page.route('**/incidents/*/review', (route) => route.abort('failed'), { times: 1 })
+  await click('处置与复盘')
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await click('重新加载')
+  await click('记录进展')
+  await fill('note', '验证单次提交')
+  const keys: string[] = []
+  await page.route('**/INC/commands', (route) => {
+    keys.push(route.request().headers()['idempotency-key']!)
+    if (keys.length === 1) return route.abort('failed')
+    return route.continue()
+  })
+  await dialog.locator('button[type=submit]').click()
+  await expect(dialog.getByRole('alert')).toContainText('连接失败')
+  await expect(dialog.locator('textarea')).toHaveValue('验证单次提交')
+  await submit()
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).toBeTruthy()
+  expect(keys[0]).toBe(keys[1])
+  expect((await s.read()).updates).toHaveLength(1)
+})

@@ -353,6 +353,7 @@ export const lines = (form: FormData, key: string) =>
     .map((v) => v.trim())
     .filter(Boolean)
 interface FormProps extends Close {
+  back?: () => void
   focusAfterClose?: () => HTMLElement | null | undefined
   title: string
   submit: string
@@ -375,6 +376,7 @@ export function Form({
   disabled,
   wide,
   success,
+  back,
   focusAfterClose,
 }: FormProps) {
   const { notify } = useApp()
@@ -423,8 +425,8 @@ export function Form({
           )}
         </div>
         <footer className="actions">
-          <button type="button" className="outline" onClick={close} disabled={busy}>
-            取消
+          <button type="button" className="outline" onClick={back ?? close} disabled={busy}>
+            {back ? '返回' : '取消'}
           </button>
           <span className="grow" />
           <button

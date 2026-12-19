@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Plus, X } from 'lucide-react'
-import { allowed, coordinator, type Member } from '../../packages/contracts/model.ts'
+import { allowed, coordinator, type Member } from '../../../packages/contracts/model.ts'
 import {
   actionLimit,
   actionText,
   logKinds,
   reviewLimit,
   type IncidentSnapshot,
-} from '../../packages/contracts/incident-review.ts'
+} from '../../../packages/contracts/incident-review.ts'
 import { logNames, type Intent } from './incident-view.tsx'
 
 const today = () => new Date().toISOString().slice(0, 10)

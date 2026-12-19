@@ -37,6 +37,7 @@ import {
   RollbackForm,
   Target,
 } from './rollout.tsx'
+import { IncidentDialog } from './incident-dialog.tsx'
 import { Report, IncidentRow, ResourceRow } from './operations.tsx'
 import './environment.css'
 
@@ -421,7 +422,12 @@ export function Delivery({ data, stale }: DetailProps) {
           )}
       </div>
       {incidents.map((i) => (
-        <IncidentRow key={i.id} incident={i} compact />
+        <IncidentRow
+          key={i.id}
+          incident={i}
+          compact
+          inspect={() => open(<IncidentDialog id={i.id} close={close} />)}
+        />
       ))}
       {!incidents.length && <p className="muted">该需求没有直接关联的事件。</p>}
       <button className="link" onClick={() => go('incidents')}>

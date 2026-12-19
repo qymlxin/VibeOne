@@ -22,6 +22,8 @@ import {
   resourceText,
   resourceKind,
 } from './labels.ts'
+import { IncidentEntry, caseFilters } from './incident-view.tsx'
+import { IncidentDialog } from './incident-dialog.tsx'
 import { MonitorView, MonitorNote } from './monitor-view.tsx'
 import { engineLabels } from './runtime-target.tsx'
 import { revision } from './forms.tsx'
@@ -102,9 +104,11 @@ export function Report({
 }
 export function IncidentRow({
   incident: i,
+  inspect,
   compact = false,
 }: {
   incident: Incident
+  inspect: () => void
   compact?: boolean
 }) {
   const { ws, apply, go } = useApp(),
@@ -171,6 +175,7 @@ export function IncidentRow({
       )}
       {i.resolution && <p className="muted text">解决记录 · {i.resolution}</p>}
       <div className="clusters row-controls">
+        <IncidentEntry i={i} open={inspect} />
         {allowed(ws.member, 'operator') && (
           <>
             {i.status === 'open' && (
@@ -254,7 +259,7 @@ export function IncidentRow({
                   解决
                 </button>
               )}
-            {!i.intake && (
+            {!i.intake && !i.review?.pending && (
               <button
                 className="outline small"
                 onClick={() =>
@@ -298,6 +303,7 @@ export function Incidents() {
   const [q, search] = useState(current.id ?? ''),
     [scope, set] = useState(current.id ? 'all' : 'active'),
     [report, show] = useState(false)
+  const [record, inspect] = useState<string>()
   const page = usePage('incident', scope, q)
   return (
     <PageShell
@@ -311,17 +317,20 @@ export function Incidents() {
         )
       }
     >
-      <Toolbar
-        query={q}
-        search={search}
-        placeholder="搜索事件、资源或需求"
-        scope={scope}
-        change={set}
-        filters={{ active: '未解决', resolved: '已解决', all: '全部' }}
-      />
+      <div className="case-toolbar">
+        <Toolbar
+          query={q}
+          search={search}
+          placeholder="搜索事件、资源或需求"
+          scope={scope}
+          change={set}
+          filters={caseFilters}
+        />
+      </div>
       <Entries query={page} empty="没有匹配的事件">
-        {(i) => <IncidentRow key={i.id} incident={i} />}
+        {(i) => <IncidentRow key={i.id} incident={i} inspect={() => inspect(i.id)} />}
       </Entries>
+      {record && <IncidentDialog id={record} close={() => inspect(undefined)} />}
       {report && <Report close={() => show(false)} />}
     </PageShell>
   )

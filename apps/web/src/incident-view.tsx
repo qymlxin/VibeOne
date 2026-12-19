@@ -1,17 +1,16 @@
 import { BookOpen, ClipboardList, Clock3, History, Plus, UserRoundCheck } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { allowed, coordinator, type Member } from '../../packages/contracts/model.ts'
+import { allowed, coordinator, type Member } from '../../../packages/contracts/model.ts'
 import {
   historyLimit,
   reviewLimit,
   updateLimit,
-  actionLimit,
   incidentSummary,
   type IncidentSnapshot,
   type Action,
   type Review,
   type Change,
-} from '../../packages/contracts/incident-review.ts'
+} from '../../../packages/contracts/incident-review.ts'
 import './incident-view.css'
 
 export const caseFilters = {

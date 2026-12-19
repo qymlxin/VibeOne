@@ -1,6 +1,11 @@
 import { useState, useRef } from 'react'
-import { IncidentEntry, IncidentPanel, caseFilters, caseTitles } from './incident-view.tsx'
-import { IncidentFields } from './incident-fields.tsx'
+import {
+  IncidentEntry,
+  IncidentPanel,
+  caseFilters,
+  caseTitles,
+} from '../../apps/web/src/incident-view.tsx'
+import { IncidentFields } from '../../apps/web/src/incident-fields.tsx'
 import { analysisPrompt, AnalysisEntry, AnalysisPreview } from './incident-analysis.tsx'
 import { incidentSummary } from '../../packages/contracts/incident-review.ts'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
