@@ -29,9 +29,8 @@ import { Brand } from './brand.tsx'
 import { Redeem } from './members.tsx'
 import { AppContext, client, request, failure } from './api.ts'
 import { navLabels, permissionText, route, type View, type Tab } from './labels.ts'
-import { Icon, Modal, Waiting, MemberName } from './ui.tsx'
-import { Requirements } from './requirements.tsx'
-import { Destination } from './destinations.tsx'
+import { Icon, Modal, Waiting, MemberName, MenuButton } from './ui.tsx'
+import { RouteState } from './route-state.tsx'
 import './workspace.css'
 import './app.css'
 
@@ -192,6 +191,16 @@ function Shell({
   current: ReturnType<typeof route>
 }) {
   const url = '/api/projects/' + project
+  const work = current.view === 'work'
+  const screen = useQuery({
+    queryKey: ['screen', work ? 'requirements' : 'destinations'],
+    staleTime: Infinity,
+    queryFn: async () =>
+      work
+        ? (await import('./requirements.tsx')).Requirements
+        : (await import('./destinations.tsx')).Destination,
+  })
+  const Screen = screen.data
   const [dark, theme] = useState(document.documentElement.dataset.theme === 'dark')
   const [connectionDrafts] = useState(() => new Map<string, Draft[]>())
   const [fold, collapse] = useState(localStorage.getItem('vibe-fold') === 'yes')
@@ -354,10 +363,16 @@ function Shell({
           </div>
         </nav>
         {menu && <button className="scrim" aria-label="关闭导航" onClick={() => toggle(false)} />}
-        {current.view === 'work' ? (
-          <Requirements />
+        {Screen ? (
+          <Screen key={work ? 'work' : current.view + (current.id ?? '')} />
         ) : (
-          <Destination key={current.view + (current.id ?? '')} />
+          <main className="destination scroll" tabIndex={0}>
+            <div className="crumb">
+              <MenuButton />
+              {navLabels[current.view]}
+            </div>
+            <RouteState failed={!!screen.error} reload={() => location.reload()} />
+          </main>
         )}
         {modal === 'project' && (
           <Modal title="切换项目" close={() => open(undefined)}>

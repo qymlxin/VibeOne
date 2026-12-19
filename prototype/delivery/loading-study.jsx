@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RouteState } from './route-state.tsx'
+import { RouteState } from '../../apps/web/src/route-state.tsx'
 export function LoadingStudy() {
   const [failed, change] = useState(false)
   return (

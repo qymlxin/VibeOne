@@ -287,3 +287,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added the no-store admin usage endpoint and OpenAPI contract. Verified UTC cutoffs, empty or zero counters, duplicate finish rejection, strict windows and tenant isolation in the usage, SDK, limit and contract suites.
 - Linked reports from AI runs and documented daily and monthly limits. Browser checks covered both themes, accessibility, day filters, stale data, seven-day download, empty demo, narrow viewport, and viewer isolation.
 - Recorded a 619642-byte pre-login script and designed deferred workspace code. Checked light and dark prototypes, keyboard recovery, a local-draft warning and reduced motion at 320–1280 px.
+- The production login entry dropped from 619642 bytes to about 344 kB before compression. Browser tests verify one login script, on-demand navigation, two failed loads, no automatic reload and an explicit return to the original design link.
