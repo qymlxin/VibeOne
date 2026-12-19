@@ -1,5 +1,5 @@
 import { Building2, FolderPlus } from 'lucide-react'
-import type { SetupTemplate } from '../../packages/contracts/setup.ts'
+import type { SetupTemplate } from '../../../packages/contracts/setup.ts'
 import './project-options.css'
 
 export function ProjectMode({

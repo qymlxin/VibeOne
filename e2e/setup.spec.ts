@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { desk } from './support.ts'
 import { privateUrl } from './urls.ts'
+import { initialize, fromFile } from '../apps/server/instance.ts'
+import { reviewProject, createProject } from '../scripts/project-setup.ts'
 import { testKey } from '../tests/fixtures.ts'
 
 test('an administrator exports a local template that starts an isolated installation', async ({
@@ -135,4 +137,56 @@ test('setup form recovers from an unavailable module and switches theme without 
   await click('新实例向导')
   await expect(dialog.getByText('设置试点项目')).toBeVisible()
   expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
+})
+
+test('adding a project requires an explicit choice of shared identities on the reviewed template', async ({
+  page,
+}, info) => {
+  const { click, dialog } = desk(page)
+  await page.goto('/#/VO/integrations')
+  await click('新实例向导')
+  await click('已有实例增设项目')
+  await dialog.getByLabel('项目编号').fill('orders')
+  await dialog.getByLabel('项目名称').fill('新项目')
+  await click('下一步')
+  await click('下一步')
+  await click('下一步')
+  const owner = dialog.getByRole('checkbox', { name: /^沿用 owner / })
+  await owner.check()
+  await expect(dialog.getByText('沿用 1 个账号 · 新建 4 个账号')).toBeVisible()
+  await click('上一步')
+  await click('上一步')
+  await dialog.getByRole('group', { name: '成员 1' }).getByLabel('显示名').fill('独立管理员')
+  await click('下一步')
+  await click('下一步')
+  await expect(owner).not.toBeChecked()
+  await owner.focus()
+  await page.keyboard.press('Space')
+  await page.setViewportSize({ width: 320, height: 740 })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await expect(dialog.getByLabel('部署命令')).toContainText('vibeone-ORDERS.project.json')
+  await page.screenshot({ path: info.outputPath('project.png') })
+  expect(
+    (await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations.map((v) => v.id),
+  ).toEqual([])
+  const download = page.waitForEvent('download')
+  await click('下载项目模板')
+  const dl = await download
+  expect(dl.suggestedFilename()).toBe('vibeone-ORDERS.project.json')
+  const file = await dl.path()
+  expect(JSON.parse(readFileSync(file, 'utf8')).reuse).toEqual(['owner'])
+  const root = mkdtempSync(join(tmpdir(), 'vo-project-install-'))
+  try {
+    const directory = join(root, 'existing')
+    const paths = initialize({ directory, project: 'ONE', owner: 'Owner', name: 'Home' })
+    const overview = reviewProject(directory, file)
+    expect(overview.generated.length).toBe(4)
+    createProject(directory, file, overview.approval)
+    const config = fromFile(paths.config, paths.secrets)
+    expect(config.projects.map((p) => p.id)).toEqual(['ONE', 'ORDERS'])
+    expect(config.users.map((u) => u.id)).toHaveLength(5)
+  } finally {
+    await dl.delete()
+    rmSync(root, { recursive: true, force: true })
+  }
 })

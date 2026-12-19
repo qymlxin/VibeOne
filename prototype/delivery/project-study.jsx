@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ProjectMode, ExistingAccounts } from './project-options.tsx'
+import { ProjectMode, ExistingAccounts } from '../../apps/web/src/project-options.tsx'
 import { downloadJson } from '../../apps/web/src/download.ts'
 export function ProjectStudy({ Modal }) {
   const [open, set] = useState(false),

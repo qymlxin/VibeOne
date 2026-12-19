@@ -18,6 +18,12 @@ import {
 } from '../../../packages/contracts/setup.ts'
 import { downloadJson } from './download.ts'
 import './setup.css'
+import { ProjectMode, ExistingAccounts } from './project-options.tsx'
+import {
+  projectFile,
+  projectCommand,
+  extendProject,
+} from '../../../packages/contracts/project-setup.ts'
 
 type Member = SetupTemplate['members'][number]
 type Services = SetupTemplate['services']
@@ -52,7 +58,15 @@ const options: [Toggle, string, string][] = [
   ['alerts', 'Alertmanager 告警', '接收告警与恢复通知。'],
   ['metrics', 'Prometheus 指标', '允许监控系统读取项目指标。'],
 ]
-function Selection({ plan }: { plan: SetupTemplate }) {
+function Selection({
+  plan,
+  reuse,
+  select,
+}: {
+  plan: SetupTemplate
+  reuse?: string[]
+  select: (ids: string[]) => void
+}) {
   const { services } = plan
   const list = options.filter(([key]) => services[key]).map(([, title]) => title)
   if (services.github) list.push('GitHub · ' + services.github)
@@ -70,8 +84,8 @@ function Selection({ plan }: { plan: SetupTemplate }) {
             {plan.name} · {plan.project}
           </b>
           <small>
-            {plan.members.length} 位成员 · {credentialFiles(plan).length} 份独立凭据 ·{' '}
-            {services.stage ? '一个预发环境' : '未设置发布环境'}
+            {plan.members.length} 位成员 · {credentialFiles(plan).length - (reuse?.length ?? 0)}{' '}
+            份独立凭据 · {services.stage ? '一个预发环境' : '未设置发布环境'}
           </small>
         </div>
       </div>
@@ -94,18 +108,34 @@ function Selection({ plan }: { plan: SetupTemplate }) {
           <dd>{list.join('、') || '暂不启用外部接入'}</dd>
         </div>
       </dl>
-      <details>
-        <summary>查看凭据文件名</summary>
-        <pre>{credentialFiles(plan).join('\n')}</pre>
-      </details>
-      <p>
-        将 <code>{fileName(plan)}</code> 放到部署机的 VibeOne
-        项目根目录。安装依赖并构建后逐条运行，预演确认无误再初始化。
-      </p>
-      <pre tabIndex={0} aria-label="部署命令">
-        {setupCommands(plan)}
-      </pre>
-      <p>模板含团队和内部地址，仅限授权人员使用。凭据在部署机生成，已有目录不会被覆盖。</p>
+      {reuse ? (
+        <>
+          <ExistingAccounts roles={roles} plan={plan} reuse={reuse} select={select} />
+          <p>
+            将 <code>{projectFile(plan)}</code>{' '}
+            放到部署机，按实际实例目录调整命令。核对账号来源和授权，确认前不更改已有实例。
+          </p>
+          <pre tabIndex={0} aria-label="部署命令">
+            {projectCommand(plan)}
+          </pre>
+          <p>不要在不同公司间共用实例。项目邀请产生的账号不能跨项目沿用。</p>
+        </>
+      ) : (
+        <>
+          <details>
+            <summary>查看凭据文件名</summary>
+            <pre>{credentialFiles(plan).join('\n')}</pre>
+          </details>
+          <p>
+            将 <code>{fileName(plan)}</code> 放到部署机的 VibeOne
+            项目根目录。安装依赖并构建后逐条运行，预演确认无误再初始化。
+          </p>
+          <pre tabIndex={0} aria-label="部署命令">
+            {setupCommands(plan)}
+          </pre>
+          <p>模板含团队和内部地址，仅限授权人员使用。凭据在部署机生成，已有目录不会被覆盖。</p>
+        </>
+      )}
     </div>
   )
 }
@@ -113,19 +143,23 @@ type Problem = { path: string; message: string }
 export function InstanceSetup() {
   return (
     <SetupWizard
-      save={(value) =>
+      save={(value, reuse) =>
         downloadJson(
-          new TextEncoder().encode(JSON.stringify(value, null, 2) + '\n'),
-          fileName(value),
+          new TextEncoder().encode(
+            JSON.stringify(reuse ? extendProject(value, reuse) : value, null, 2) + '\n',
+          ),
+          reuse ? projectFile(value) : fileName(value),
         )
       }
     />
   )
 }
 
-export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) {
+export function SetupWizard({ save }: { save: (value: SetupTemplate, reuse?: string[]) => void }) {
   const [page, go] = useState(0),
     [plan, setPlan] = useState<SetupTemplate>(baseline)
+  const [extend, choose] = useState(false)
+  const [reuse, select] = useState<string[]>([])
   const [issue, notify] = useState<Problem>(),
     [saved, mark] = useState(false)
   const pane = useRef<HTMLDivElement>(null),
@@ -133,6 +167,7 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
   const { members, services } = plan
   const change = (part: Partial<SetupTemplate>) => {
     setPlan({ ...plan, ...part })
+    select([])
     notify(undefined)
     mark(false)
   }
@@ -174,7 +209,7 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
     }
     if (result.success) {
       try {
-        save(result.data)
+        save(result.data, extend ? reuse : undefined)
         mark(true)
       } catch {
         notify({ path: '', message: '未能生成模板文件，请检查浏览器下载权限后重试。' })
@@ -210,11 +245,30 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
       </ol>
       <div ref={pane} className="setup-pane">
         <h3 ref={heading} tabIndex={-1}>
-          {['设置试点项目', '分配团队角色', '选择接入项', '核对新实例'][page]}
+          {
+            ['设置试点项目', '分配团队角色', '选择接入项', extend ? '核对新增项目' : '核对新实例'][
+              page
+            ]
+          }
         </h3>
         {page === 0 ? (
           <>
-            <p>为另一家公司准备独立实例。信息只在本页编辑，关闭后清空。请勿填写密钥。</p>
+            <ProjectMode
+              extend={extend}
+              choose={(value) => {
+                if (value !== extend) {
+                  choose(value)
+                  select([])
+                  mark(false)
+                }
+              }}
+            />
+            <p>
+              {extend
+                ? '向已有企业实例添加项目，最终核对时可选择沿用的账号。'
+                : '为另一家公司准备独立实例。'}
+              信息只在本页编辑，关闭后清空。请勿填写密钥。
+            </p>
             <div className="setup-project">
               <label>
                 项目编号
@@ -265,7 +319,10 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
           </>
         ) : page === 1 ? (
           <>
-            <p>请按分工调整示例成员。每个账号有一个角色和独立凭据。</p>
+            <p>
+              请按分工调整示例成员。
+              {extend ? '沿用账号需与企业实例中的账号完全一致。' : '每个账号有一个角色和独立凭据。'}
+            </p>
             {members.map((m, i) => (
               <div className="setup-member" key={i} role="group" aria-label={'成员 ' + (i + 1)}>
                 <label>
@@ -325,7 +382,7 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
           </>
         ) : page === 2 ? (
           <>
-            <p>按需选择，不会尝试连接。飞书、钉钉和生产流水线需在部署机配置。</p>
+            <p>按需选择，不会尝试连接。更多渠道与生产流水线可在「配置接入」准备。</p>
             {options.map(([key, title, desc]) => (
               <label key={key} className="setup-option">
                 <input
@@ -384,7 +441,15 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
             )}
           </>
         ) : (
-          <Selection plan={plan} />
+          <Selection
+            plan={plan}
+            reuse={extend ? reuse : undefined}
+            select={(ids) => {
+              select(ids)
+              mark(false)
+              notify(undefined)
+            }}
+          />
         )}
       </div>
       <div className="setup-footer">
@@ -396,7 +461,7 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
         {saved && (
           <p role="status">
             <CheckCircle2 size={15} />
-            已请求下载。请在部署机预演后再初始化。
+            已请求下载。{extend ? '请在部署机核对身份与授权。' : '请在部署机预演后再初始化。'}
           </p>
         )}
         <div>
@@ -418,7 +483,7 @@ export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) 
             {page === 3 ? (
               <>
                 <FileDown size={15} />
-                下载模板
+                {extend ? '下载项目模板' : '下载模板'}
               </>
             ) : (
               <>

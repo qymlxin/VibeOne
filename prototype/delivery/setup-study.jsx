@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun, FolderPlus } from 'lucide-react'
 import { SetupWizard } from '../../apps/web/src/setup-view.tsx'
+import { projectFile, extendProject } from '../../packages/contracts/project-setup.ts'
 import { fileName } from '../../packages/contracts/setup.ts'
 import { downloadJson } from '../../apps/web/src/download.ts'
 export function SetupStudy({ Modal }) {
@@ -33,11 +34,13 @@ export function SetupStudy({ Modal }) {
       {visible && (
         <Modal title="新实例向导" close={() => open(false)}>
           <SetupWizard
-            save={(plan) => {
+            save={(plan, reuse) => {
               if (broken) throw new Error()
               downloadJson(
-                new TextEncoder().encode(JSON.stringify(plan, null, 2) + '\n'),
-                fileName(plan),
+                new TextEncoder().encode(
+                  JSON.stringify(reuse ? extendProject(plan, reuse) : plan, null, 2) + '\n',
+                ),
+                reuse ? projectFile(plan) : fileName(plan),
               )
             }}
           />
