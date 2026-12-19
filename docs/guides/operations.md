@@ -150,3 +150,16 @@ npm run verify:upgrade -- --previous /trusted/0.2.0/VibeOne
 The original 0.2.0 package at `f592aa0` produced schema 4, six configured members, nine requirements, 17 business records, 117 audit events and one completed delivery archive. The in-place upgrade to schema 6 (including queue index backfill) and restore from its unsigned snapshot retained identical prior business rows, counters and audit entries. Both exercised authenticated archive reads, denied anonymous access, a new invitation, restart, and refusal by the old service. This small fixture gives no customer outage estimate.
 
 For production, rehearse with an approved copy of the current backup and matching private configuration. Record the recovery point, pause intake and workers, reconcile active deployments, stop the only writer and take a final verified backup. Start exactly one new instance. Review readiness, memberships, external endpoints and a known archive before reopening traffic. If rollback is necessary, stop the new writer, preserve its state, and restore the previous snapshot into a new directory with the matching old release. Reconcile writes made since the snapshot and any external effects before reconnecting.
+
+## Size a single-writer deployment
+
+Run `npm run verify:load` in a clean checkout with installed dependencies on the intended hardware class and a private local temporary directory. It starts a new loopback server in a separate Node worker, with generated lab keys, a file-backed SQLite database, representative synthetic stage records, and no external integrations. It never targets the installed instance. Allowed seed size is 100 to 25,000, clients 1 to 64, cycles 1 to 32 and total client cycles up to 240. Optional `--p95-ms` fails if the aggregate 95th percentile exceeds the supplied value.
+
+```sh
+npm run verify:load -- --size 5000 --clients 16 --cycles 4
+npm run verify:load -- --size 20000 --clients 32 --cycles 6
+```
+
+Each client waits for each response before sending the next request. A cycle exercises workspace, active and personal lists, review and release queues, search, detail, a comment, CloudEvents intake and replay of both writes. A warm-up cycle precedes the timed work. The summary counts include its two unique writes. Check request counts, latency distributions by operation, event loop delay and final database integrity. Use multiple runs. The test excludes network distance, TLS termination, vendor calls, large attachments, background jobs, sustained open-loop traffic and independent operator sign-off.
+
+On Apple M4 ARM64, macOS, Node 22.22 and SQLite 3.50.4 the 5,000-record case at `73a7d6e` took 434.02 ms p95. With the queue changes at `f579534` three repetitions of 704 requests each took 21.29–22.51 ms p95, at 1,168–1,209 requests/s. Each persisted 65 comments and 65 tickets once. The test database grew from 24.74 MB to 28.04 MB. One 20,000-record case with 32 clients and 2,112 requests took 108.09 ms p95 with a 1,136 ms maximum and 193 writes per type. See [workload and limitations](../design/delivery/load.md). Do not treat these machine-specific results as a capacity guarantee.

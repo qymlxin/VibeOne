@@ -317,3 +317,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Plan schema 6 after the isolated baseline showed repeated full-document filtering. Preserve canonical commands and existing review rules across migration.
 - Schema 6 indexes requirement edits, active task owners and finishers atomically. Repeated upgrade and recovery from the 0.2.0 archive populated all nine original requirements and passed 33 focused tests.
 - Switched queue pages and counts to schema 6 with a 16 MiB suggested connection cache. All 1,152 results agreed with the old query. Three 5k and 16-client reruns returned p95 21.29 to 22.51 ms and no duplicate writes.
+- Document limits, supported workload inputs, local measurements, maximum latency and space trade-offs for capacity planning.
