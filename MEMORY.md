@@ -61,3 +61,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Reuse the validated access views after tab changes. Bind private requests to the displayed session, isolate rate limits behind proxies and keep removed projects from blocking other delivery work.
 - Add a non-authorizing per-login revision, scoped private query caches and same-origin revalidation. Two browser tabs now clear draft editors on logout. A stale command or sign-out cannot use a different login.
 - Use authenticated users and machine credentials for request limits, group unrecognized credentials by the actual network peer, and exempt health checks. A burst of invalid logins no longer crowds out members behind the same proxy.
+- Lease sweeps still record interruptions for removed projects without routing deleted subscriptions. Run sweeps, plugin deliveries and release dispatches independently. Closure checks use an indexed existence query for related unresolved incidents.

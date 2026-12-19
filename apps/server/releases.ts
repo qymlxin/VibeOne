@@ -147,18 +147,13 @@ export function observationBlocks(store: Store, project: Project, item: Requirem
       issues.push((r?.name ?? id) + ' 需要部署后 10 分钟内有效的健康结果')
     }
   }
-  const incidents = ['open', 'acknowledged'].flatMap((status) =>
-    store.list(p, 'incident', { status }),
-  )
-  if (
-    incidents.some(
-      (i) =>
-        i.requirement === item.id ||
-        i.environment === release.environment ||
-        release.checks.includes(i.resource ?? ''),
+  const incident = store.db
+    .prepare(
+      `SELECT 1 FROM records WHERE project=? AND kind='incident' AND status IN ('open','acknowledged')
+       AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?))) LIMIT 1`,
     )
-  )
-    issues.push('存在未解决的关联事件')
+    .get(p, item.id, release.environment, JSON.stringify(release.checks))
+  if (incident) issues.push('存在未解决的关联事件')
   return issues
 }
 

@@ -20,7 +20,9 @@ export class Plugins {
   }
   private enqueue(e: AuditEvent) {
     const { store, config } = this
-    const project = getProject(config, e.project)
+    // Lease cleanup still audits retired projects. Never route those events to another tenant.
+    const project = config.projects.find((project) => project.id === e.project)
+    if (!project) return
     for (const sub of project.subscriptions) {
       if (!sub.events.some((group) => e.type.startsWith(group + '.'))) continue
       // Keep customer text, URLs, names and SDK artifacts out of external deliveries.

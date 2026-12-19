@@ -220,19 +220,25 @@ export async function createServer(options: ServerOptions) {
       cacheControl: false,
     })
   if (background) {
-    let inflight: Promise<void> | undefined
-    const tick = () => {
-      if (inflight) return
-      inflight = (async () => {
-        runs.sweep()
-        await Promise.all([plugins.drain(), pipelines.drain()])
-      })()
+    // A slow webhook or an expired lease must not stop unrelated queues.
+    const inflight = new Map<string, Promise<void>>()
+    function start(name: string, action: () => unknown) {
+      if (inflight.has(name)) return
+      const started = Promise.resolve()
+        .then(action)
+        .then(() => {})
         .catch(() => {
-          console.error('Background delivery failed')
+          console.error('Background job failed', name)
         })
         .finally(() => {
-          inflight = undefined
+          inflight.delete(name)
         })
+      inflight.set(name, started)
+    }
+    const tick = () => {
+      start('leases', () => runs.sweep())
+      start('plugins', () => plugins.drain())
+      start('pipelines', () => pipelines.drain())
     }
     let interval: ReturnType<typeof setInterval>
     app.addHook('onReady', async () => {
@@ -243,7 +249,7 @@ export async function createServer(options: ServerOptions) {
     })
     app.addHook('onClose', async () => {
       clearInterval(interval)
-      await inflight
+      await Promise.allSettled(inflight.values())
       await chat.close()
     })
   }
