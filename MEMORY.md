@@ -281,3 +281,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added an admin-only OpenAPI report with eighteen checks, expiry, project isolation and no outgoing requests. Reused Prometheus health and incident semantics and verified thirteen focused tests.
 - Promoted the readiness view and admin-only route. Browser and accessibility checks verified complete download under filtering, stale and retry behavior, direct-link denial, navigation and 320 px layouts.
 - Documented how administrators and APIs retrieve readiness, interpret evidence windows and separate local signals from customer acceptance.
+- Designed UTC usage reporting without inferred costs. Verified the usage prototype at 320–1200 px, dark mode, keyboard and pointer day changes, explicit missing or zero values, stale export blocking, aggregate downloads and monthly limits.

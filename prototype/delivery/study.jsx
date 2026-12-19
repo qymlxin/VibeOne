@@ -1,3 +1,4 @@
+import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
@@ -1020,7 +1021,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#readiness' ? (
+  location.hash === '#usage' ? (
+    <UsageStudy />
+  ) : location.hash === '#readiness' ? (
     <ReadinessStudy />
   ) : location.hash === '#monitor' ? (
     <MonitorStudy Modal={Modal} />
