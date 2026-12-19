@@ -26,6 +26,7 @@
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",
+    "verify:monitoring": "node --experimental-strip-types scripts/monitoring-lab.ts",
     "verify:integrations": "node --experimental-strip-types scripts/integration-lab.ts",
     "test:ui": "playwright test",
     "prototype:build": "npm run build --prefix prototype/delivery"

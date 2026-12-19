@@ -15,3 +15,7 @@
 ## 监控接入模板
 
 [Prometheus 抓取配置](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)和 [Alertmanager 接收器](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)分别使用不同的挂载凭据与 HTTPS。只有明确标注项目的告警才能进入该项目。按单独事件分组，避免截断导致恢复消息丢失。保留客户现有路由。提供业务告警示例与触发、恢复规则测试。避免以未解决事件数量反复创建新事件。[Kubernetes RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)仅允许读取一个指定 Deployment，由集群管理员绑定身份。用上游校验器离线验证样例。
+
+### 本地真实监控演练
+
+通过可选安装的上游二进制程序单独演练。随机生成凭据与端口，创建临时项目，仅监听回环地址、禁用集群，并在样例的私有副本中替换为本机目标。用上游工具检查实际配置。模拟业务服务中断，验证 Alertmanager 真实投递，再恢复服务，核对同一事件收到经鉴权的恢复通知。通过服务的检查接口验证 Prometheus 近期查询。结束或失败都要停止子进程并清理临时数据。禁止调用部署工具或读取客户配置。

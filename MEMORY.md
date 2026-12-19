@@ -91,3 +91,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified the ticket and command curl examples against a fresh SHOP instance, including duplicate requests. Documented chat intake, draft-only providers, CI and signed deployment reconciliation.
 - The lab previously reused its QA contributor for final review. Added an independent tester identity and verify that their code and acceptance approval attempts are refused.
 - Added isolated Prometheus scrape, firing and recovery tests, Alertmanager route and single-Deployment read role. promtool 3.17.0, amtool 0.35.1 and kubeconform validated the samples offline.
+- Ran npm run verify:monitoring with official Prometheus 3.17.0 and Alertmanager 0.35.1 binaries. Confirmed real scrape auth, outage notification, a failed probe, same-incident recovery and a green follow-up probe.
