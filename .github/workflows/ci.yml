@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: python3 -I tests/release_image_test.py
+      - run: python3 -I tests/receive_release_test.py
       - run: npm run verify:integrations
       - run: npm run verify:kubernetes
       - run: npm run verify:helm
