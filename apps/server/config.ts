@@ -109,6 +109,7 @@ const subscription = name.extend({
 const projectSchema = z.strictObject({
   id: projectKey,
   name: label,
+  localInvitations: z.boolean().optional(),
   separateReviews: z.boolean().default(false),
   requirePrototype: z.boolean().default(false),
   members: z.array(name.extend({ roles: z.array(z.enum(permissions)).min(1) })).min(1),

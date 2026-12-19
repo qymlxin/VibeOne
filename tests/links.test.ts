@@ -145,7 +145,7 @@ test('multiple real incidents retain individual reasons, including late links an
   store.db.prepare('VACUUM INTO ?').run(path)
   const previous = new Store(path)
   previous.db.exec(
-    'DROP INDEX runner_starts; DROP VIEW requirement_links; DROP INDEX follows_origin; PRAGMA user_version=2',
+    'DROP TABLE project_members; DROP INDEX runner_starts; DROP VIEW requirement_links; DROP INDEX follows_origin; PRAGMA user_version=2',
   )
   previous.close()
   const reopened = new Store(path)

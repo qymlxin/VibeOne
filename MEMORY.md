@@ -189,3 +189,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - CI builds a local source handoff and verifies its contents, checksum list and embedded Git commit without publication. The compressed archive was checked independently with Git.
 - Continuing from f592aa0. Defined private installation acceptance, company-managed identities, invitation expiry, revocation and the member administration study. No customer services contacted.
 - Verified the #members study in Chrome at 320, 390, 930 and 1440 pixels, light and dark. A clipped mobile submit action was corrected. Simulated failure, retry, role edits, suspension and keyboard code exchange passed.
+- Added tenant-scoped project accounts, 24-hour single-use enrollment, credential rotation, role changes and suspension. Fifteen focused tests passed, including expiry, stale writes, startup and recovery without reviving prior credentials.

@@ -80,6 +80,10 @@ function hold(store: Store, lastEvent: number) {
     .prepare('SELECT DISTINCT project FROM records UNION SELECT DISTINCT project FROM audit')
     .all()
   store.db.exec('DELETE FROM leases; DELETE FROM run_context')
+  // Restoring an old snapshot must never revive an old login or enrollment code.
+  store.db.exec(
+    'UPDATE project_members SET credential=NULL,invite=NULL,deadline=NULL,version=version+1 WHERE credential IS NOT NULL OR invite IS NOT NULL',
+  )
   for (const row of projects) {
     const project = String(row.project)
     for (const state of ['running', 'cancelling', 'queued']) {

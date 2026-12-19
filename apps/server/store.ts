@@ -60,6 +60,13 @@ CREATE VIEW requirement_links AS
     AND json_extract(s.body,'$.externalId')=i.id
   WHERE i.kind='incident' AND i.requirement<>s.requirement;`,
   `CREATE INDEX runner_starts ON records(project,json_extract(body,'$.startedAt')) WHERE kind='run';`,
+  `CREATE TABLE project_members (
+    id TEXT PRIMARY KEY, project TEXT NOT NULL, request TEXT NOT NULL,
+    name TEXT NOT NULL, roles TEXT NOT NULL CHECK(json_valid(roles)), version INTEGER NOT NULL,
+    invite TEXT UNIQUE, deadline TEXT, credential TEXT UNIQUE,
+    UNIQUE(project,request),
+    CHECK((invite IS NULL)=(deadline IS NULL) AND (credential IS NULL OR invite IS NULL))
+  );`,
 ]
 function decode<T>(row: Record<string, unknown>): T {
   return JSON.parse(String(row.body)) as T
