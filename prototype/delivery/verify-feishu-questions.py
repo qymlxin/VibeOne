@@ -58,6 +58,15 @@ with sync_playwright() as browser:
         press(feedback)
         kind.select_option("ask")
 
+    def verify_public_review(tag):
+        expect(modal.locator(".fq-target bdi")).to_have_text(target.locator("option:checked").inner_text())
+        expect(public).not_to_contain_text("oc_")
+        expect(public).not_to_contain_text("om_")
+        assert modal.locator('.fq-preview').evaluate("""n=>{
+            const b=n.getBoundingClientRect(), s=n.closest('.form-fields').getBoundingClientRect()
+            return b.top>=s.top-1&&b.bottom<=s.bottom+1
+        }"""),tag
+
     def close():
         page.keyboard.press("Escape")
         expect(modal).to_have_count(0)
@@ -84,6 +93,7 @@ with sync_playwright() as browser:
             expect(public).to_contain_text("跨日或跨月")
             expect(public).not_to_contain_text("内部未公开")
             expect(send).to_be_disabled()
+            verify_public_review(tag)
             inspect("long-"+tag)
             accept.check()
             expect(send).to_be_enabled()
@@ -114,10 +124,7 @@ with sync_playwright() as browser:
             expect(accept).to_be_focused()
             page.keyboard.press("Space")
             expect(send).to_be_enabled()
-            assert modal.locator('.fq-preview').evaluate("""n=>{
-                const b=n.getBoundingClientRect(), s=n.closest('.form-fields').getBoundingClientRect()
-                return b.top>=s.top-1&&b.bottom<=s.bottom+1
-            }"""),tag
+            verify_public_review(tag)
             inspect("ready-"+tag)
             press(send)
             expect(button("发送中…")).to_be_disabled()

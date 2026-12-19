@@ -3,9 +3,9 @@ import { Send } from 'lucide-react'
 import {
   DirectQuestion,
   QuestionFields,
-  QuestionPreview,
   QuestionStatus,
 } from '../../apps/web/src/question-fields.tsx'
+import { QuestionPreview } from './question-preview.tsx'
 import { ReplyEvidence } from '../../apps/web/src/replies-view.tsx'
 import '../../apps/web/src/feedback-view.css'
 import '../../apps/web/src/form-frame.css'
@@ -61,6 +61,10 @@ export function FeishuStudy({ Modal }) {
     [consent, agree] = useState(false),
     [busy, wait] = useState(false)
   const [row, inspect] = useState(false)
+  const destination =
+    state === '长题'
+      ? '飞书 · oc_' + 'x'.repeat(80) + ' · om_' + 'y'.repeat(80)
+      : '飞书 · oc_sales · om_original'
   const active = topic === 'ask' && channel === source
   const eligible = active && value?.canSend
   function change(v) {
@@ -155,7 +159,7 @@ export function FeishuStudy({ Modal }) {
                       route('progress')
                     }}
                   >
-                    <option value={source}>飞书 · oc_sales · om_original</option>
+                    <option value={source}>{destination}</option>
                     <option value="github">GitHub · shop/app #202</option>
                   </select>
                 </label>
@@ -182,7 +186,12 @@ export function FeishuStudy({ Modal }) {
                 )}
                 {active && value && (
                   <>
-                    <QuestionPreview value={value} consent={consent} agree={agree} />
+                    <QuestionPreview
+                      destination={destination}
+                      value={value}
+                      consent={consent}
+                      agree={agree}
+                    />
                     {!eligible && <p role="status">本条反馈 · 结果待核对</p>}
                   </>
                 )}
