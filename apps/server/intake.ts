@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto'
 
 export interface Incoming {
   ticket?: { number: string; objectId: string; repositoryId?: number }
-  chat?: { address: string; group?: boolean; robotCode?: string }
+  chat?: { address: string; appId?: string; group?: boolean; robotCode?: string }
   source: (typeof channelSources)[number]
   externalId: string
   author: string

@@ -9,11 +9,12 @@ export type IncomingReply = Pick<
   SourceReply,
   'authorId' | 'author' | 'externalId' | 'postedAt' | 'text'
 > & {
-  provider: 'github'
-  repositoryId: number
   originId: string
   objectId: string
-}
+} & (
+    | { provider: 'github'; repositoryId: number }
+    | { provider: 'feishu'; appId: string; room: string }
+  )
 function repository(project: Project) {
   const link = project.github
   if (!link?.replies) return
@@ -27,8 +28,32 @@ function repository(project: Project) {
   )
 }
 
+function conversation(project: Project, address: string) {
+  const link = project.feishu
+  if (!link?.replies?.conversations.includes(address)) return
+  return digest(JSON.stringify([project.id, 'feishu', link.appId, address]))
+}
+export function chatReplyId(project: string, appId: string, room: string, message: string) {
+  return digest(JSON.stringify([project, 'feishu', appId, room, message]))
+}
+
 // An original is bound once, at verified intake. Reopening never takes over old messages.
 export function rememberThread(store: Store, project: Project, entry: Incoming, id: string) {
+  if (
+    entry.source === 'feishu' &&
+    entry.chat?.appId &&
+    entry.chat.appId === project.feishu?.appId
+  ) {
+    const authority = conversation(project, entry.chat.address)
+    if (authority)
+      store.insert(
+        project.id,
+        'replyThread',
+        { provider: 'feishu', authority, objectId: entry.externalId },
+        id,
+      )
+    return
+  }
   if (entry.source !== 'github') return
   const authority = repository(project)
   const ticket = entry.ticket
@@ -50,6 +75,13 @@ export function currentThread(store: Store, project: Project, source: Intake, au
     source.state === 'dismissed'
   )
     return
+  if (
+    thread.provider === 'feishu' &&
+    thread.authority === conversation(project, source.origin) &&
+    source.externalId === thread.objectId &&
+    source.author === authorId
+  )
+    return thread
   const link = project.github
   if (
     thread.provider === 'github' &&
@@ -63,16 +95,27 @@ export function currentThread(store: Store, project: Project, source: Intake, au
 
 export function receiveReply(store: Store, project: Project, input: IncomingReply) {
   const p = project.id
-  if (input.repositoryId !== project.github?.replies?.repositoryId) return
+  if (input.provider === 'github' && input.repositoryId !== project.github?.replies?.repositoryId)
+    return
   const sourceId = intakeId(p, input.provider, input.originId)
   const source = store.find(p, 'intake', sourceId)
-  if (!source || source.externalId !== input.originId) return
+  if (!source || source.source !== input.provider || source.externalId !== input.originId) return
+  if (
+    input.provider === 'feishu' &&
+    (project.feishu?.appId !== input.appId ||
+      source.origin !== input.room ||
+      store.find(p, 'intake', intakeId(p, 'feishu', input.externalId)))
+  )
+    return
   const thread = currentThread(store, project, source, input.authorId)
   if (!thread || thread.objectId !== input.objectId) return
-  const id = digest(JSON.stringify([p, input.provider, input.repositoryId, input.externalId]))
+  const id =
+    input.provider === 'github'
+      ? digest(JSON.stringify([p, input.provider, input.repositoryId, input.externalId]))
+      : chatReplyId(p, input.appId, input.room, input.externalId)
   const previous = store.find(p, 'sourceReply', id)
   if (previous) {
-    requireThat(previous.resource === sourceId, '回复标识与原工单不一致', 409)
+    requireThat(previous.resource === sourceId, '回复标识与原消息不一致', 409)
     return { id, duplicate: true }
   }
   const { provider, authorId, author, postedAt, externalId, text } = input

@@ -191,6 +191,65 @@ export function feishu(data: unknown, chats: string[]): Incoming | null {
     return null
   }
 }
+const feishuContext = z.object({
+  app_id: z.string().optional(),
+  message: z.object({
+    root_id: z.unknown().optional(),
+    parent_id: z.unknown().optional(),
+    create_time: z.unknown().optional(),
+  }),
+})
+const feishuId = z.string().regex(/^[a-zA-Z0-9_-]{1,180}$/)
+// Called only by the authenticated Feishu SDK. Once a conversation opts in,
+// a reply cannot turn into new intake just because its root or sender did not match.
+export function feishuDelivery(
+  data: unknown,
+  link: NonNullable<Project['feishu']>,
+): Incoming | IncomingReply | null {
+  const item = feishu(data, link.conversations)
+  const context = feishuContext.safeParse(data)
+  if (!item || !context.success || (context.data.app_id && context.data.app_id !== link.appId))
+    return null
+  const room = item.origin
+  if (!link.replies?.conversations.includes(room)) return item
+  const { app_id: appId, message } = context.data
+  const hasReply = [message.root_id, message.parent_id].some(
+    (id) => id !== undefined && id !== null && id !== '',
+  )
+  if (
+    appId !== link.appId ||
+    !feishuId.safeParse(item.externalId).success ||
+    !feishuId.safeParse(item.author).success
+  )
+    return hasReply ? null : item
+  if (!hasReply) return { ...item, chat: { address: room, appId } }
+  const root = feishuId.safeParse(message.root_id)
+  const parent = feishuId.safeParse(message.parent_id)
+  if (
+    !root.success ||
+    !parent.success ||
+    item.externalId === root.data ||
+    item.externalId === parent.data ||
+    typeof message.create_time !== 'string' ||
+    !/^[1-9]\d{12}$/.test(message.create_time) ||
+    item.text.length > 12000 ||
+    item.text.includes('\0') ||
+    item.text.startsWith('【VibeOne · ')
+  )
+    return null
+  return {
+    provider: 'feishu',
+    appId,
+    room,
+    authorId: item.author,
+    author: item.author,
+    originId: root.data,
+    objectId: root.data,
+    externalId: item.externalId,
+    postedAt: new Date(Number(message.create_time)).toISOString(),
+    text: item.text,
+  }
+}
 const dingMessage = z.object({
   msgId: short,
   conversationId: short,
