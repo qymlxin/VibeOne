@@ -1,7 +1,7 @@
 // Disposable HTTPS receiver and host. Use only synthetic intake and loopback sockets.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer as tlsServer } from 'node:https'
@@ -26,7 +26,25 @@ import { activateChanges, planChanges } from './connection-changes.ts'
 import { client } from './partner-lab.ts'
 
 const host = '127.0.0.1'
-const messages = ['A store manager needs a CSV export.', 'Include refunds as negative amounts.']
+const original = [
+  'PRIVATE_USER_701\r\nA store manager needs a CSV export.\r\nPRIVATE_TEL_703',
+  'Include refundsPRIVATE_LOG_702 as negative amounts.',
+]
+// Independently specify the expected wire text and derive offsets on the unchanged originals.
+const messages = [
+  '〔已省略〕A store manager needs a CSV export.〔已省略〕',
+  'Include refunds〔已省略〕 as negative amounts.',
+]
+const excerpts = {
+  ranges: [
+    [{ start: original[0]!.indexOf('A store'), end: original[0]!.lastIndexOf('\r') }],
+    [
+      { start: 0, end: original[1]!.indexOf('PRIVATE') },
+      { start: original[1]!.indexOf(' as negative'), end: original[1]!.length },
+    ],
+  ],
+  sha256: createHash('sha256').update(JSON.stringify(messages)).digest('hex'),
+}
 const suggestion = {
   title: 'Store export',
   description: 'Export monthly billing statements.',
@@ -67,11 +85,16 @@ function service(root: string, token: string) {
       assert.equal(req.url, '/v1/draft')
       assert.equal(req.headers.authorization, 'Bearer ' + token)
       assert.equal(req.headers['content-type'], 'application/json')
+      req.setEncoding('utf8')
       let raw = ''
       for await (const chunk of req) {
         raw += chunk
         assert.ok(raw.length < 1024)
       }
+      assert.doesNotMatch(
+        raw,
+        /PRIVATE_|Hidden sender|Hidden source|helpdesk\.example|ranges|sha256/,
+      )
       const { format, request, messages: bodies } = intakeDraftRequest.parse(JSON.parse(raw))
       assert.deepEqual(bodies, messages)
       received.push(request)
@@ -160,7 +183,7 @@ async function exercise(root: string) {
     const accepted = await session(async (call, store) => {
       stage = 'importing business messages without invoking the receiver'
       const items: string[] = []
-      for (const text of messages) {
+      for (const text of original) {
         const event = intakeRequested(
           {
             source: 'urn:lab:intake',
@@ -185,10 +208,19 @@ async function exercise(root: string) {
       const input = {
         items,
         versions: [1, 1],
+        excerpts,
         target: ws.draftTarget!.revision,
         request: randomUUID(),
       }
+      stage = 'rejecting stale targets and mismatched previews without a TLS call'
       await call(api + 'draft', user, { ...input, target: '0'.repeat(64) }, { expected: 409 })
+      await call(
+        api + 'draft',
+        user,
+        { ...input, excerpts: { ...excerpts, sha256: '0'.repeat(64) } },
+        { expected: 409 },
+      )
+      assert.equal(store.count('TEAM', 'intakeDraft'), 0)
       assert.deepEqual(received, [])
       stage = 'rejecting redirects and mismatched acknowledgements over TLS'
       for (const label of ['redirect', 'mismatch']) {
@@ -202,6 +234,12 @@ async function exercise(root: string) {
       const response = await call<ReviewedDraft>(api + 'draft', user, input)
       assert.deepEqual(response.receipt.references, [[1], [1, 2]])
       assert.equal(response.receipt.request, input.request)
+      assert.deepEqual(response.receipt.excerpts, excerpts)
+      assert.doesNotMatch(
+        JSON.stringify(store.get('TEAM', 'intakeDraft', input.request)),
+        /PRIVATE_/,
+      )
+      assert.doesNotMatch(JSON.stringify(store.history('TEAM')), /PRIVATE_|CSV export/)
       assert.equal(store.count('TEAM', 'run'), 0)
       assert.equal(store.count('TEAM', 'requirement'), 0)
       return { input, response }
@@ -210,6 +248,15 @@ async function exercise(root: string) {
     await session(async (call, store) => {
       const { input, response } = accepted
       assert.deepEqual(await call(api + 'draft', user, input), response)
+      await call(api + 'draft', user, { ...input, excerpts: undefined }, { expected: 409 })
+      assert.equal(received.length, 3)
+      assert.deepEqual(
+        store
+          .list('TEAM', 'intake')
+          .map((row) => row.text)
+          .sort(),
+        [...original].sort(),
+      )
       stage = 'adopting a human edit'
       const value = {
         description: response.description,
@@ -233,8 +280,15 @@ async function exercise(root: string) {
       const detail = await call<Detail>(api + 'requirements/' + created.id, user)
       assert.equal(detail.item.title, value.title)
       assert.equal(detail.intakeDraft, input.request)
-      const original = await call<{ draft: ReviewedDraft }>(api + 'drafts/' + input.request, user)
-      assert.deepEqual(original.draft, response)
+      const record = await call<{ draft: ReviewedDraft; entries: { text: string }[] }>(
+        api + 'drafts/' + input.request,
+        user,
+      )
+      assert.deepEqual(record.draft, response)
+      assert.deepEqual(
+        record.entries.map((e) => e.text),
+        original,
+      )
       assert.equal(store.count('TEAM', 'run'), 0)
       assert.equal(received.length, 3)
       assert.ok(valid())
@@ -248,7 +302,7 @@ const root = mkdtempSync(join(tmpdir(), 'vo-intake-'))
 try {
   await exercise(root)
   console.log(
-    'PASS · loopback TLS · reviewed host activation · two CloudEvents · redirect and mismatched response rejected · restart without resend · human adoption · zero runs',
+    'PASS · loopback TLS · reviewed host activation · two CloudEvents · exact excerpt payload without private markers · redirect and mismatched response rejected · restart without resend · human adoption · zero runs',
   )
 } catch {
   console.error('Intake rehearsal failed while ' + stage)
