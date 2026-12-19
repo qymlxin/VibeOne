@@ -29,6 +29,7 @@ import type { UsageReport, UsageWindow } from '../../../packages/contracts/usage
 import { AuditPanel } from './audit-panel.tsx'
 import { FlowPage } from './flow-page.tsx'
 import { Usage } from './usage-view.tsx'
+import { WecomNotice } from './wecom-view.tsx'
 import { Readiness } from './readiness-view.tsx'
 import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
 import { useHandover, WorkHandoverButton } from './ownership.tsx'
@@ -660,6 +661,7 @@ function Integrations() {
                   <div className="grow">
                     <strong>{i.name}</strong>
                     <div className="muted">{i.description}</div>
+                    {i.wecomCheck && <WecomNotice check={i.wecomCheck} />}
                   </div>
                   <span
                     className={

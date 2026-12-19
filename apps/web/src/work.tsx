@@ -36,6 +36,7 @@ import type { Relation } from '../../../packages/contracts/links.ts'
 import { WorkHandoverButton } from './ownership-view.tsx'
 import { IterationLink } from './iteration-link.tsx'
 import { AdoptedDraft } from './draft-dialogs.tsx'
+import { WecomProof } from './wecom-view.tsx'
 import { Provenance } from './ticket-origin.tsx'
 import { RelatedPanel, LinkRows } from './follow-view.tsx'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
@@ -200,6 +201,7 @@ export function SourceDetails({ entries }: { entries: Intake[] }) {
             <time>{when(s.createdAt)}</time>
           </div>
           {s.imported && <Provenance data={s.imported} />}
+          {s.wecom && <WecomProof evidence={s.wecom} details />}
           <p className="text">{s.text}</p>
           {s.url && /^https:\/\//i.test(s.url) && (
             <a href={s.url} target="_blank" rel="noopener noreferrer">

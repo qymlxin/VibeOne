@@ -1,4 +1,4 @@
-import type { WecomCheck, WecomEvidence } from '../../packages/contracts/wecom.ts'
+import type { WecomCheck, WecomEvidence } from '../../../packages/contracts/wecom.ts'
 import { ShieldCheck, ShieldAlert } from 'lucide-react'
 import './wecom-view.css'
 

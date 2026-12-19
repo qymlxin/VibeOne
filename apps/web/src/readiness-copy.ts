@@ -86,7 +86,7 @@ const rules: Record<CheckId, Spec> = {
     '消息连接',
     'integrations',
     (n, t) => n + ' / ' + t + ' 个聊天渠道在线',
-    '核对飞书或钉钉的应用权限、连接与会话白名单。',
+    '核对飞书、钉钉或企业微信的应用权限、连接与会话授权。',
   ],
   drafts: [
     1,
@@ -169,7 +169,7 @@ const rules: Record<CheckId, Spec> = {
 const unused: Partial<Record<CheckId, [string, string, string?]>> = {
   identity: ['本实例尚未接入企业登录', '如需统一身份，在成员页准备登录方案，交由部署人员核对。'],
   sources: ['尚未配置收件渠道', '可选择企业聊天、工单系统或标准事件接入。', 'intake'],
-  chat: ['尚未连接聊天渠道', '按业务需要添加飞书或钉钉应用。', 'feishu'],
+  chat: ['尚未连接聊天渠道', '按业务需要接入飞书、钉钉或企业微信。', 'feishu'],
   drafts: ['未启用需求整理机器人', '可接入企业自有接口、火山方舟或阿里云百炼。', 'bot'],
   runners: ['尚未配置编码执行器', '选择允许的官方 SDK、权限和启动限额。', 'runner'],
   completed: ['编码执行器当前未启用', '接入后用隔离仓库验证首个只读任务。', 'runner'],

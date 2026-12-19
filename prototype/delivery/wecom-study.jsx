@@ -4,7 +4,8 @@ import { Moon, Sun, MessageSquare, CircleDot } from 'lucide-react'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { draft } from '../../packages/contracts/connections.ts'
 import { wecomTemplate } from '../../packages/contracts/wecom-template.ts'
-import { WecomProof, WecomNotice } from './wecom-view.tsx'
+import { WecomProof, WecomNotice } from '../../apps/web/src/wecom-view.tsx'
+import { details } from '../../apps/web/src/readiness-copy.ts'
 
 const complete = {
   messageId: 'CAIQ16HMjQYY/NGagIOAgAMgq4KM0AI=',
@@ -37,6 +38,12 @@ export function WecomStudy({ Modal }) {
   const [mode, set] = useState('accepted')
   const [detail, select] = useState()
   const [channel, pick] = useState('')
+  const guidance = details({
+    id: 'chat',
+    status: mode === 'failed' ? 'blocked' : 'unused',
+    count: 0,
+    total: mode === 'failed' ? 1 : 0,
+  })
   return (
     <main style={{ width: 'min(960px,94vw)', margin: '24px auto' }}>
       <div className="ti-tools">
@@ -103,12 +110,8 @@ export function WecomStudy({ Modal }) {
               <span className="readiness-status">{mode === 'failed' ? '阻塞' : '未启用'}</span>
               <h3>消息连接</h3>
               <div className="readiness-fact">
-                {mode === 'failed' ? '0 / 1 个聊天渠道在线' : '尚未连接聊天渠道'}
-                <p>
-                  {mode === 'failed'
-                    ? '核对飞书、钉钉或企业微信的应用权限、连接与会话授权。'
-                    : '按业务需要接入飞书、钉钉或企业微信。'}
-                </p>
+                {guidance.fact}
+                <p>{guidance.next}</p>
               </div>
               <button
                 className="link"

@@ -9,13 +9,19 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import { allowed, type Intake, type Source } from '../../../packages/contracts/model.ts'
+import {
+  allowed,
+  chatChannels,
+  type Intake,
+  type Source,
+} from '../../../packages/contracts/model.ts'
 import type { OpenDraft, DraftTarget } from '../../../packages/contracts/intake-drafts.ts'
 import { RequestDraft, PersonalDrafts, original } from './draft-dialogs.tsx'
 import { useApp, usePage, request } from './api.ts'
 import type { TicketHistory, TicketPreview } from '../../../packages/contracts/ticket-imports.ts'
 import { ReplyEntry } from './replies.tsx'
 import { ImportButton, TicketDialog } from './ticket-view.tsx'
+import { WecomProof } from './wecom-view.tsx'
 import { BatchFilter, Provenance } from './ticket-origin.tsx'
 import './source-filter.css'
 import { sourceText, when } from './labels.ts'
@@ -26,8 +32,7 @@ import { SourceDetails } from './work.tsx'
 import { Entries, RequirementPicker, Toolbar } from './collection.tsx'
 
 const channels: Source[] = [
-  'feishu',
-  'dingtalk',
+  ...chatChannels,
   'jira',
   'github',
   'gitlab',
@@ -253,6 +258,7 @@ export function Inbox() {
                 <time>{when(i.createdAt)}</time>
               </div>
               {i.imported && <Provenance data={i.imported} />}
+              {i.wecom && <WecomProof evidence={i.wecom} />}
               <button className="message" onClick={() => read([i])}>
                 {i.text}
               </button>
