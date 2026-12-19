@@ -14,3 +14,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added strict command schemas, deduplicated intake, dismissal, restore and atomic source linking. Eight tests passed including duplicate and mixed selection rollback.
 - Implemented design, plan and task lifecycle, human reviews, acceptance, optional separate reviewers, cascading reopen and version conflict checks. Eleven tests passed.
 - Added explicit engine selection, bounded queue, frozen prompts, structured results, expiry and cancellation handling. Fourteen tests passed. No external runs.
+- Pinned Codex SDK 0.179.0 and Claude Agent SDK 0.3.353. Public APIs, restricted tools, step summaries, cancellation and validated role output only. Eighteen tests passed with installed SDK types and synthetic stream fixtures, no paid calls.
