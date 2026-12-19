@@ -180,3 +180,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified real local Git SHA-1 and SHA-256 repositories with controlled fixture edits. Both exercised binary patch export, an independent commit, rejecting the old tree, submitting the right tree and recovering the matching run in the frozen archive. Fourteen tests passed.
 - Added commands for obtaining the actual commit and root tree in trusted CI and explained when to leave the policy off. The plugin guide points to the same procedure.
 - Designed a local pilot handoff. A dry run identified missing npm workspace versions and duplicate CycloneDX references for identical nested packages. Preserve distinct paths and reject conflicting records.
+- Fixed the missing versions without changing any resolved dependency. All six npm lockfile inventory commands now run with development dependencies omitted.
