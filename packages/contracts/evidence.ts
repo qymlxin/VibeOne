@@ -166,6 +166,25 @@ export const deliverySnapshot = z.strictObject({
       reasonSha256: sha256,
       evidenceSha256: sha256.optional(),
       reopened: z.array(id).optional(),
+      rework: z
+        .strictObject({
+          revision,
+          selected: z.array(id).min(1).max(100),
+          prior: z
+            .array(
+              z.strictObject({
+                id,
+                owner: id,
+                status: z.enum(['todo', 'doing', 'done']),
+                completedBy: id.optional(),
+                sequence: revision.optional(),
+                evidenceSha256: sha256.optional(),
+              }),
+            )
+            .min(1)
+            .max(100),
+        })
+        .optional(),
     }),
   ),
   checks: z.array(

@@ -1,8 +1,14 @@
+import { z } from 'zod'
+import { id } from '../../packages/contracts/commands.ts'
 import type { Requirement, Task } from '../../packages/contracts/model.ts'
-import { affectedTaskIds, type ReworkImpact } from '../../packages/contracts/rework.ts'
+import {
+  affectedTaskIds,
+  type ReworkImpact,
+  type CompletionProof,
+} from '../../packages/contracts/rework.ts'
 import { digest } from './config.ts'
 import { actor, type Context } from './context.ts'
-import { requireThat } from './errors.ts'
+import { requireThat, notFound } from './errors.ts'
 
 const completionPrefix = (task: Task) => task.id + ' · ' + task.title + ' · '
 
@@ -56,4 +62,61 @@ export function reworkNote({ selected, prior }: ReworkImpact) {
     selected.join('、') +
     (sources.length ? ' · 原完成审计 ' + sources.join('、') : '')
   )
+}
+
+const locator = z.object({
+  id,
+  task: id,
+  revision: z
+    .string()
+    .regex(/^[1-9][0-9]{0,15}$/)
+    .transform(Number)
+    .pipe(z.int().positive()),
+})
+
+// The client identifies an impact, never an arbitrary audit row.
+export function readReworkProof({ store, project }: Context, params: unknown): CompletionProof {
+  const { id, revision, task } = locator.parse(params)
+  const item = store.get(project.id, 'requirement', id)
+  const decision = item.decisions.find(
+    (d) =>
+      d.outcome === 'return' &&
+      (d.stage === 'codeReview' || d.stage === 'acceptance') &&
+      d.rework?.revision === revision &&
+      d.reopened?.includes(task),
+  )
+  const rework = decision?.rework ?? item.lastManualRework?.rework
+  const previous = rework?.prior.find((t) => t.id === task)
+  const target = item.tasks.find((t) => t.id === task)
+  if (
+    !target ||
+    rework?.revision !== revision ||
+    previous?.status !== 'done' ||
+    !previous.sequence ||
+    !previous.completedBy ||
+    !previous.evidenceSha256
+  )
+    notFound()
+  const row = store.db
+    .prepare(
+      "SELECT at,note,json_extract(actor,'$.name') AS name FROM audit WHERE seq=? AND project=? AND requirement=? AND subject=? AND type='task.move' AND json_extract(actor,'$.id')=?",
+    )
+    .get(previous.sequence, project.id, id, id, previous.completedBy)
+  const prefix = completionPrefix(target)
+  if (
+    !row ||
+    typeof row.note !== 'string' ||
+    !row.note.startsWith(prefix) ||
+    typeof row.name !== 'string' ||
+    typeof row.at !== 'string'
+  )
+    notFound()
+  const evidence = row.note.slice(prefix.length)
+  if (digest(evidence) !== previous.evidenceSha256) notFound()
+  return {
+    sequence: previous.sequence,
+    actor: { id: previous.completedBy, name: row.name },
+    at: row.at,
+    evidence,
+  }
 }

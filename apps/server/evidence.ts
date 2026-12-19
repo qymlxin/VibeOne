@@ -177,6 +177,20 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
       reasonSha256: digest(d.reason),
       evidenceSha256: optionalDigest(d.evidence),
       reopened: d.reopened,
+      rework: d.rework && {
+        revision: d.rework.revision,
+        selected: d.rework.selected,
+        prior: d.rework.prior.map(
+          ({ id, owner, status, completedBy, sequence, evidenceSha256 }) => ({
+            id,
+            owner,
+            status,
+            completedBy,
+            sequence,
+            evidenceSha256,
+          }),
+        ),
+      },
     })),
     checks: item.decisions.flatMap(
       (d) =>
