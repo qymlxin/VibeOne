@@ -83,3 +83,15 @@
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
+
+.group-study .outline {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--stroke);
+}
+.group-study > button + button {
+  margin-inline-start: 8px;
+}
+.group-study > button:disabled {
+  opacity: 0.65;
+}
