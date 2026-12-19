@@ -1,3 +1,4 @@
+import type { PrometheusProof } from './prometheus.ts'
 import type { NodeCapacityProof } from './node-capacity.ts'
 import type { BusinessProof } from './business.ts'
 import type { ObjectKind, ObjectProof } from './kube-objects.ts'
@@ -437,6 +438,7 @@ export interface Probe extends RecordBase {
   domain?: DomainProof
   business?: BusinessProof
   capacity?: NodeCapacityProof
+  prometheus?: PrometheusProof
   kubeObject?: ObjectProof
   preview?: { id: string; version: number }
   runtime?: { profile: string; current: RuntimeVersion; candidate?: RuntimeVersion }

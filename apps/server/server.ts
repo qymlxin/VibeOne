@@ -259,6 +259,7 @@ export async function createServer(options: ServerOptions) {
         resource?.type === 'tls' ||
         resource?.type === 'dns' ||
         resource?.type === 'kubeobject' ||
+        resource?.type === 'prometheus' ||
         (resource?.type === 'node' && resource.capacity) ||
         (resource?.type === 'http' && resource.acceptance)
       ) {

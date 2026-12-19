@@ -20,6 +20,7 @@ import { type Config, type ResourceConfig, authorize, digest } from './config.ts
 import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { requireThat } from './errors.ts'
 import { observing, exclusive } from './environments.ts'
+import { inspectPrometheus } from './prometheus-client.ts'
 import { inspectNodeCapacity } from './node-client.ts'
 import { nodeMetrics } from './node-metrics.ts'
 import { inspectBusiness } from './business-checks.ts'
@@ -29,7 +30,15 @@ import { limitedText } from './http.ts'
 
 type Sample = Pick<
   Probe,
-  'status' | 'summary' | 'image' | 'runtime' | 'domain' | 'kubeObject' | 'business' | 'capacity'
+  | 'status'
+  | 'summary'
+  | 'image'
+  | 'runtime'
+  | 'domain'
+  | 'kubeObject'
+  | 'business'
+  | 'capacity'
+  | 'prometheus'
 >
 const measured = (ok: boolean, summary: string): Sample => ({
   status: ok ? 'healthy' : 'unhealthy',
@@ -79,14 +88,6 @@ function traceSummary(r: Extract<ResourceConfig, { type: 'tempo' }>, json: unkno
       r.maxTraces,
   )
 }
-const sample = z.tuple([z.number(), z.string().trim().min(1)])
-const prometheus = z.object({
-  status: z.literal('success'),
-  data: z.discriminatedUnion('resultType', [
-    z.object({ resultType: z.literal('vector'), result: z.array(z.object({ value: sample })) }),
-    z.object({ resultType: z.literal('scalar'), result: sample }),
-  ]),
-})
 const loki = z.object({
   status: z.literal('success'),
   data: z.object({
@@ -200,6 +201,8 @@ async function sampleResource(
   if (r.type === 'runtime') return sampleRuntime(config, r, expected, candidate)
   if (r.type === 'http' && r.acceptance)
     return inspectBusiness(r.url, r.acceptance, r.bearer ? config.secret(r.bearer) : undefined)
+  if (r.type === 'prometheus')
+    return inspectPrometheus(r, r.bearer ? config.secret(r.bearer) : undefined)
   if (r.type === 'node' && r.capacity)
     return inspectNodeCapacity(r.url, r.capacity, r.bearer ? config.secret(r.bearer) : undefined)
   if (r.type === 'kubeobject') return readObject(r.url, r.target, config.secret(r.bearer))
@@ -228,7 +231,6 @@ async function sampleResource(
       spss: '1',
     })
   }
-  if (r.type === 'prometheus') url = path(r.url, '/api/v1/query', { query: r.query, timeout: '5s' })
   if (r.type === 'loki')
     url = path(r.url, '/loki/api/v1/query_range', {
       query: r.query,
@@ -315,25 +317,6 @@ async function sampleResource(
       ),
       image,
     }
-  }
-  if (r.type === 'prometheus') {
-    const { data } = prometheus.parse(json)
-    const samples =
-      data.resultType === 'scalar' ? [data.result] : data.result.map((item) => item.value)
-    if (
-      !samples.length ||
-      samples.some(
-        ([ts, val]) => Math.abs(ts * 1000 - time) > 300_000 || !Number.isFinite(Number(val)),
-      )
-    )
-      return unknown('缺少有效的近期样本')
-    const values = samples.map(([, val]) => Number(val))
-    const min = r.operator === 'gte'
-    const extreme = values.reduce((a, b) => (min ? Math.min(a, b) : Math.max(a, b)))
-    return measured(
-      min ? extreme >= r.threshold : extreme <= r.threshold,
-      (min ? 'min ' : 'max ') + extreme + ' · ' + (min ? '≥ ' : '≤ ') + r.threshold,
-    )
   }
   const { data } = loki.parse(json)
   const count = data.result.reduce((total, stream) => total + stream.values.length, 0)

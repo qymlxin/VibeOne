@@ -7,10 +7,17 @@ import {
   observedChecks,
   type Actor,
   type Dispatch,
+  type Probe,
   type Release,
   type Requirement,
 } from '../../packages/contracts/model.ts'
 import { approveSupplement, observationBusinessIssue } from './business-upgrades.ts'
+import {
+  matchesWindow,
+  windowIsCurrent,
+  type MetricLimit,
+  type PrometheusWindow,
+} from '../../packages/contracts/prometheus.ts'
 import { meetsCapacity } from '../../packages/contracts/node-capacity.ts'
 import { businessProof } from '../../packages/contracts/business.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
@@ -161,6 +168,34 @@ function objectBlock(target: ObjectTarget, value: unknown, attempt: Dispatch, no
     return '需要在本次下发后启动的 Job，请核对执行时间。'
 }
 
+function windowBlock(
+  window: PrometheusWindow,
+  limit: MetricLimit,
+  probe: Probe | undefined,
+  after: number,
+  now: number,
+) {
+  // Older Prometheus versions can include the exact left boundary of a range.
+  const earliest = (Math.floor(after / 1000) + 1 + window.seconds) * 1000
+  if (!Number.isFinite(earliest)) return '无法核对观察窗口时间，请核对回执。'
+  if (now < earliest) {
+    const at = new Date(earliest).toISOString().slice(0, 19).replace('T', ' ')
+    return '需完整观察 ' + window.seconds + ' 秒，最早于 ' + at + ' UTC 复查。'
+  }
+  if (!probe) return
+  const proof = probe.prometheus
+  if (!matchesWindow(window, limit, proof)) return '缺少与当前策略匹配的连续样本，请重新检查。'
+  const end = Date.parse(proof.endedAt)
+  const started = Date.parse(probe.startedAt)
+  if (
+    end < earliest ||
+    end < started - 1000 ||
+    end > started + probe.latencyMs + 1000 ||
+    !windowIsCurrent(proof, now)
+  )
+    return '观察窗口已过期或包含变更前的数据，请重新检查。'
+}
+
 function observationEvidence(store: Store, project: Project, item: Requirement) {
   const p = project.id,
     release = current(item)
@@ -186,15 +221,29 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
   for (const id of checks) {
     const r = project.resources.find((row) => row.id === id)
     const probe = store.list(p, 'probe', { resource: id, limit: 1 })[0]
-    if (
-      r?.type === 'kubeobject' &&
+    const success =
+      r &&
       attempt &&
       probe?.status === 'healthy' &&
       probe.attempt === attempt.id &&
       probe.requirement === item.id &&
       probe.resourceRevision === resourceRevision(r)
-    ) {
-      const block = objectBlock(r.target, probe.kubeObject, attempt, now)
+        ? probe
+        : undefined
+    if (r?.type === 'prometheus' && r.window && since) {
+      const after = Math.max(
+        Date.parse(since),
+        Date.parse(recovered ?? since),
+        Date.parse(release.supplement?.approvedAt ?? since),
+      )
+      const block = windowBlock(r.window, r, success, after, now)
+      if (block) {
+        issues.push(r.name + ' · ' + block)
+        continue
+      }
+    }
+    if (r?.type === 'kubeobject' && attempt && success) {
+      const block = objectBlock(r.target, success.kubeObject, attempt, now)
       if (block) {
         issues.push(r.name + ' · ' + block)
         continue
@@ -250,7 +299,9 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
         (r?.name ?? id) +
           (recovered && (!probe || probe.startedAt <= recovered)
             ? ' 需要在关联事件恢复后重新检查'
-            : ' 需要部署后取得的健康结果，有效期 10 分钟'),
+            : r?.type === 'prometheus' && r.window
+              ? ' 需重新检查连续样本，结果有效期 ' + Math.min(600, r.window.seconds) + ' 秒'
+              : ' 需要部署后取得的健康结果，有效期 10 分钟'),
       )
     } else evidence.push({ ...probe, resourceName: r.name })
   }

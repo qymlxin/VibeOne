@@ -253,6 +253,9 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         business: o.business
           ? { resourceRevision: o.resourceRevision, proof: o.business }
           : undefined,
+        prometheus: o.prometheus
+          ? { resourceRevision: o.resourceRevision, proof: o.prometheus }
+          : undefined,
         capacity: o.capacity
           ? { resourceRevision: o.resourceRevision, proof: o.capacity }
           : undefined,

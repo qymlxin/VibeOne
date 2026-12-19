@@ -260,7 +260,18 @@ function policy(project: Project, key: string) {
           maxTraces: item.maxTraces,
           queryDigest: digest(item.query),
         }
-      if (item.type === 'prometheus' || item.type === 'loki')
+      if (item.type === 'prometheus' && item.window) {
+        const { metric, labels, ...window } = item.window
+        return {
+          ...base,
+          window,
+          operator: item.operator,
+          threshold: item.threshold,
+          selectorDigest: hashObject({ metric, labels }),
+          resourceRevision: hashObject(item),
+        }
+      }
+      if ((item.type === 'prometheus' || item.type === 'loki') && item.query)
         return {
           ...base,
           queryDigest: digest(item.query),

@@ -17,6 +17,11 @@ import {
   dnsRecord,
   expectedAnswers,
 } from '../../packages/contracts/domain-health.ts'
+import {
+  metricComparison,
+  prometheusBase,
+  prometheusWindow,
+} from '../../packages/contracts/prometheus.ts'
 import { nodeCapacity, nodeCapacityUrl } from '../../packages/contracts/node-capacity.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { pluginGroups } from '../../packages/contracts/catalog.ts'
@@ -146,12 +151,17 @@ const resource = z.discriminatedUnion('type', [
     namespace: slug,
     deployment: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,252}$/),
   }),
-  service.extend({
-    type: z.literal('prometheus'),
-    query: z.string().min(1).max(1200),
-    operator: z.enum(['gte', 'lte']),
-    threshold: z.number(),
-  }),
+  service
+    .extend({
+      type: z.literal('prometheus'),
+      query: z.string().min(1).max(1200).optional(),
+      window: prometheusWindow.optional(),
+      ...metricComparison,
+    })
+    .refine(
+      (r) => (r.window ? r.query === undefined && prometheusBase(r.url) : !!r.query?.trim()),
+      'Select an instant query or a continuous metric window',
+    ),
   service.extend({
     type: z.literal('loki'),
     query: z.string().min(1).max(1200),
