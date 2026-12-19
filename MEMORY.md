@@ -743,3 +743,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Debian 13 ARM64 verified Compose interruption after replacing the override, journal restart, confirmed recovery with only a failure receipt, then normal deployment and rollback. The separate full host run passed 23 scenarios across 11 engines including all four gateway modes.
 - Review the incident form dependency graph after the browser build flagged a redundant lazy import. Preserve the validated prototype and remote checks.
 - Rechecked the incident study and all eight browser flows including the model-free SRE submission preview. The browser build no longer warns about duplicate imports.
+- Refresh real demo screenshots, 14 live routes, 14 resource types, supported channels and enterprise deployment guides. Chrome verified both README sets against the loopback demo.

@@ -20,8 +20,10 @@ npm run demo
 - 在[收件箱](http://127.0.0.1:4317/#/VO/inbox)将客户消息与支持工单整理为同一需求，也可以[试用 CSV 工单样例](docs/guides/ticket-imports.zh-CN.md)。
 - 到 [VO-123](http://127.0.0.1:4317/#/VO/work/VO-123/overview)处理同价商品的排序规则，核对澄清历史。
 - 打开 [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design)，验证两页补货提醒原型。
+- 打开 [VO-127](http://127.0.0.1:4317/#/VO/work/VO-127/design)，展开「对比方案」核对退回意见与重提版本，再到 [VO-126](http://127.0.0.1:4317/#/VO/work/VO-126/design) 查看代码评审。
 - 进入 [VO-124](http://127.0.0.1:4317/#/VO/work/VO-124/overview)逐项验收，在 [VO-120](http://127.0.0.1:4317/#/VO/work/VO-120/delivery)查看交付档案并核对下载文件。
 - 打开 [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks)查看任务依赖和分工，再到 [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery)检查上线观察条件。
+- 在 [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/delivery) 跟进导出变慢的生产事件，核对[我的通知](http://127.0.0.1:4317/#/VO/notifications)，也可在[安装向导](http://127.0.0.1:4317/#/VO/install)预览私有部署。
 
 ## 企业试点
 
@@ -31,16 +33,21 @@ npm run demo
 | --- | --- |
 | [试点交接包](docs/guides/pilot.zh-CN.md) | 源码、离线交互原型、接口、依赖清单与可选 Docker 服务镜像。 |
 | [安装与登录](docs/guides/install.zh-CN.md) | 独立企业实例、项目权限、六类人员角色、OIDC 与个人密钥。 |
+| [部署到 Linux 主机](docs/guides/host-install.zh-CN.md) | 工作台使用 systemd 或 PM2，维护服务账号权限，配置 [NGINX 或 Traefik HTTPS 入口](docs/guides/host-proxy.zh-CN.md)。 |
 | [交付一项需求](docs/guides/workflow.zh-CN.md) | 九个阶段、十类 AI 角色、版本化原型、任务证据、评审与隔离编码执行器。 |
+| [核对方案变化](docs/guides/design-comparison.zh-CN.md) | [评审问题](docs/guides/review-threads.zh-CN.md)、[验收标准覆盖](docs/guides/criteria-map.zh-CN.md)、[迭代负荷](docs/guides/iteration-workload.zh-CN.md)与[人员交接](docs/guides/ownership-handover.zh-CN.md)。 |
 | [创建评审草稿](docs/guides/review.zh-CN.md) | 补丁重放核验，以及在独立评审机创建 GitHub 或 GitLab 草稿。 |
 | [配置项目接入](docs/guides/connections.zh-CN.md) | 私有接入方案、凭据交接、启用历史与回退。 |
-| [对接企业系统](docs/guides/integration.zh-CN.md) | 飞书、钉钉、GitHub、GitLab 和 Jira Cloud 工单、CloudEvents、可选方舟或百炼整理草稿、CDEvents 构建与签名发布链路。 |
+| [对接企业系统](docs/guides/integration.zh-CN.md) | 飞书、钉钉、[企业微信](docs/guides/wecom-intake.zh-CN.md)、GitHub、GitLab 工单、[Jira Cloud 可见范围核验](docs/guides/jira-visibility.zh-CN.md)、CloudEvents、CDEvents 构建与签名回执。 |
+| [整理业务草稿](docs/guides/intake-drafts.zh-CN.md) | 可选方舟、百炼或企业 HTTPS 接口。采纳或发送前先核对[来源回复](docs/guides/source-replies.zh-CN.md)和[飞书追问](docs/guides/feishu-questions.zh-CN.md)。 |
 | [Kubernetes 应用发布](docs/guides/kubernetes.zh-CN.md) | 可选独立接收端、批准的镜像摘要、线上版本核对和单独审批回滚。 |
 | [主机与网关发布](docs/guides/runtimes.zh-CN.md) | Docker、Podman、Compose、Swarm、PM2、systemd、Supervisor，以及 NGINX、Traefik、Caddy 和 HAProxy 加权分流。 |
-| [部署与运维](docs/guides/operations.zh-CN.md) | Compose 和 Kubernetes、十一类运维资源、定时巡检、Prometheus、事件、恢复与回滚。 |
+| [部署与运维](docs/guides/operations.zh-CN.md) | Compose 和 Kubernetes、十四类运维资源、定时巡检、Prometheus、事件、恢复与回滚。 |
+| [事件处置与复盘](docs/guides/incident-review.zh-CN.md) | 认领、交接、恢复、复盘、整改和[值班指标](docs/guides/response-metrics.zh-CN.md)。 |
+| [现场验收](docs/guides/offline-acceptance.zh-CN.md) | 16 项本地检查、证据索引、未结清单、[SDK 验收](docs/guides/sdk-acceptance.zh-CN.md)与[数据卷恢复](docs/guides/claim-recovery.zh-CN.md)。 |
 | [扩展 SDK](packages/plugin-sdk/README.zh-CN.md) | 签名事件接收、工单封装、构建与部署辅助函数。 |
 
-每家公司单独部署实例，使用单个 SQLite 写入进程。执行器、供应商凭据、生产部署权限彼此隔离。实际部署由企业现有流水线执行。关键节点由人确认，运维根据已核实的结果和最新健康证据完成交付。当前界面使用简体中文。
+每家公司单独部署实例，使用单个 SQLite 写入进程。执行器、供应商凭据、生产部署权限彼此隔离。由企业流水线或单独授权的接收端执行获批变更。关键节点由人确认，运维根据已核实的结果和最新健康证据完成交付。当前界面使用简体中文。
 
 ## 本地验证
 
