@@ -313,3 +313,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Define a bounded operator-run JSONL collector with private credentials, verifiable local segments and explicit resume semantics.
 - A private CLI now writes JSONL and checkpoint metadata, validates the previous segment, freezes unfinished ranges and fails on changed anchors, wrong origins or invalid files. Tested with a local HTTP collector and 1,092 events.
 - Measure a closed-loop workload against a private disk-backed service, testing authenticated reads, replayed writes, intake and persistence with explicit scale and latency inputs.
+- New verify:load uses real loopback HTTP, disk WAL and separate worker with random keys. At 5,000 requirements and 16 clients, baseline p95 was 434 ms for 704 requests with 65 unique writes of each type including warm-up.
