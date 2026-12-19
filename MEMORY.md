@@ -213,3 +213,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified #connections search, errors, approval preview, export and import on four viewports. Corrected mobile category overlap before integration.
 - Defined a versioned catalog and plan shared by the workbench and host, with strict field sets, endpoint validation, project binding and change identity. Every template has round-trip tests.
 - Added admin-only inventory and preview APIs, dependency checks and deterministic reference generation. Covered all connection templates, denied access, stale versions and changes without writes.
+- Added connections inventory, plan, apply, history and rollback with exact approval, project-only restore, an offline lease, active-work checks, atomic files and private credential rotation. Eleven focused tests passed.

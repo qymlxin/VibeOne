@@ -293,7 +293,11 @@ function problems(p: Project) {
   }
   return [...new Set(issues)]
 }
-export function compileConnections(project: Project, input: unknown) {
+export function compileConnections(
+  project: Project,
+  input: unknown,
+  available: (name: string) => string = (name) => name,
+) {
   const plan = normalizePlan(input),
     inventory = connectionInventory(project)
   if (plan.project !== project.id) throw Error('接入方案属于其他项目。')
@@ -314,8 +318,8 @@ export function compileConnections(project: Project, input: unknown) {
       .slice(0, 16)
       .toUpperCase()
     const key: Reference = (purpose, source = 'generated', previous) => {
-      const name =
-        previous ?? ['VO', project.id, row.kind.toUpperCase(), purpose, fingerprint].join('_')
+      const reference = ['VO', project.id, row.kind.toUpperCase(), purpose, fingerprint].join('_')
+      const name = previous ?? (source === 'generated' ? available(reference) : reference)
       credentials.push({
         name,
         purpose: [templateFor(row.kind)!.title, row.values.id, purpose].filter(Boolean).join(' · '),

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { acquireLease } from '../../packages/contracts/lease.ts'
 import { Journal, type Entry } from './journal.ts'
 import type { Destination } from './settings.ts'
 import type { HostDestination } from './runtime/profile.ts'
@@ -28,17 +28,6 @@ function print(entry?: Entry) {
   )
 }
 
-// Hold a separate, automatically released SQLite writer lock across serve or recovery.
-export function acquireLease(path: string) {
-  const lease = new DatabaseSync(path)
-  try {
-    lease.exec('BEGIN IMMEDIATE')
-    return lease
-  } catch (error) {
-    lease.close()
-    throw error
-  }
-}
 export async function control({
   root,
   spec,

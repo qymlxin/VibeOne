@@ -2,6 +2,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { acquireLease } from '../../packages/contracts/lease.ts'
 import { files, fromFile } from './instance.ts'
 import { loadConfig } from './config.ts'
 import { Store } from './store.ts'
@@ -54,6 +55,7 @@ function localConfig() {
     () => readFileSync(path, 'utf8').trim(),
   )
 }
+const lease = acquireLease(join(dir, 'service.lock.sqlite'))
 const config = demo ? demoConfig(origin) : localConfig()
 const database = join(dir, demo ? 'demo.sqlite' : 'delivery.sqlite')
 if (demo) seedDemo(database, config)
@@ -64,6 +66,7 @@ console.info('VibeOne' + (demo ? ' · local demo' : '') + ' · ' + origin)
 async function close() {
   await app.close()
   store.close()
+  lease.close()
 }
 process.once('SIGINT', close)
 process.once('SIGTERM', close)

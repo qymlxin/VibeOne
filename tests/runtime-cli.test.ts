@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { acquireLease } from '../apps/deployer/control.ts'
+import { acquireLease } from '../packages/contracts/lease.ts'
 import { secrets } from './deployer-fixture.ts'
 import { hostSpec, priorDigest } from './runtime-fixture.ts'
 test('runtime command validates scoped credentials, renders without executing, and stages the CI digest', (t) => {
