@@ -21,6 +21,7 @@ import { WecomStudy } from './wecom-study.jsx'
 import { RepliesStudy } from './replies-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
+import { GatewayBudgetStudy } from './gateway-budget-study.jsx'
 import { ContainerStudy } from './container-study.jsx'
 import { BusinessStudy, UpgradeStudy } from './business-study.jsx'
 import { ReceiverStudy } from './receiver-study.jsx'
@@ -1116,6 +1117,8 @@ createRoot(document.getElementById('root')).render(
     <ProjectStudy Modal={Modal} />
   ) : location.hash === '#business-upgrade' ? (
     <UpgradeStudy Modal={Modal} />
+  ) : location.hash === '#gateway-budget' ? (
+    <GatewayBudgetStudy Modal={Modal} />
   ) : location.hash === '#container' ? (
     <ContainerStudy />
   ) : location.hash === '#business' ? (
