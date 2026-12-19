@@ -33,3 +33,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added paged selectors, check history, incident reporting, linking, resolution and a single traceable follow-up intake. Typecheck and focused service tests passed.
 - Wired target previews, independent approval, explicit dispatch, manual non-production receipts, health gates, rollback and release history. Release service tests passed.
 - Connected paged requirement filters, favorites, the eight-step rail and six detail tabs to the project API. Typecheck, workflow and projection tests passed.
+- Inbox supports batch selection, linking, draft review, dismissal and restoration. Drafting shows exactly which texts go to the configured provider. Intake and channel tests passed.

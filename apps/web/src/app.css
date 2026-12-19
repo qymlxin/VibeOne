@@ -540,3 +540,81 @@ summary {
     font-size: 23px;
   }
 }
+
+.selection {
+  display: flex;
+  position: sticky;
+  top: 0;
+  background: var(--tint);
+  border: 1px solid var(--tint-line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  z-index: 1;
+}
+.selection > .link,
+.channel.feishu,
+.channel.dingtalk {
+  color: var(--blue);
+}
+.intake {
+  display: flex;
+  gap: 12px;
+  padding: 17px 12px;
+}
+.intake .check {
+  align-self: flex-start;
+  margin: 0;
+  padding: 4px;
+}
+.intake.picked {
+  background: color-mix(in srgb, var(--tint) 55%, var(--bg));
+}
+.intake > .grow {
+  min-width: 0;
+}
+.channel {
+  background: var(--soft);
+  font-weight: 600;
+}
+.channel.feishu,
+.channel.dingtalk {
+  background: var(--tint);
+}
+.channel.incident {
+  color: var(--warn);
+}
+.message {
+  text-align: left;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.85;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-block: 7px;
+  overflow-wrap: anywhere;
+}
+.message:hover {
+  color: var(--blue);
+}
+@media (max-width: 760px) {
+  .intake {
+    padding: 16px 4px;
+    gap: 7px;
+  }
+  .selection {
+    gap: 6px;
+    padding: 10px 8px;
+  }
+  .selection .small {
+    padding: 0 7px;
+  }
+  .intake .check {
+    padding: 4px;
+  }
+}
