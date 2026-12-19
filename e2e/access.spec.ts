@@ -209,7 +209,12 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
               { title: '前端对接', role: 'frontend', after: [0] },
             ],
           }
-        : { design: role === 'designer' ? design : { ...design, solution: '服务端设计' } }
+        : {
+            design:
+              role === 'designer'
+                ? { ...design, screens: [] }
+                : { ...design, solution: '服务端设计' },
+          }
     await post('/api/runners/ONE/finish', {
       id: job.id,
       lease: job.lease,

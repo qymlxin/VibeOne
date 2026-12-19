@@ -66,6 +66,15 @@ export const sampleBrief = {
   owner: 'product',
   priority: 1 as const,
 }
+export const sampleScreen = {
+  title: '选择导出内容',
+  caption: '只导出可见订单。',
+  kind: 'list' as const,
+  fields: [{ label: '华南区', value: '12 笔' }],
+  action: '创建导出',
+  empty: '暂无数据',
+  error: '加载超时',
+}
 export const sampleDesign = {
   solution: '使用导出队列',
   validation: '原型验证正常与超时状态',

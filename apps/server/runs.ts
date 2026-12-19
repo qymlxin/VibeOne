@@ -15,7 +15,7 @@ const tasks: Record<Role, string> = {
   analyst: '梳理业务价值、边界、待确认问题和可验证的验收标准。请返回需求草稿。',
   architect: '提出可评审的技术设计、数据与接口影响、验证步骤、风险及回退方案。',
   designer:
-    '给出界面层级、状态、交互、无障碍要求及可复现的原型验证步骤。不要声称做过未执行的验证。',
+    '给出界面层级、状态、交互、无障碍要求及可复现的验证步骤。不要声称做过未执行的验证。design.screens 输出 1 至 6 个按主操作顺序串联的页面，纯后端需求可给空数组。全部是单行纯文本，禁止脚本、样式和真实个人信息。title 最多 64 字，caption 最多 160 字。kind 为 list（列表选择）、form（试填表单）或 summary（结果摘要）。fields 为 1 至 8 对示例，label 最多 48 字，value 最多 120 字。action 为 32 字内主按钮，empty 和 error 分别是 120 字内空数据及错误提示。',
   planner:
     '根据本次交接的方案或已保存的设计拆成 1 到 30 个任务。after 仅填依赖的较早任务的零起始数组下标。',
   frontend: '按已批准方案完成所选前端任务。列出文件、验证情况和剩余风险。',
@@ -50,6 +50,11 @@ function prompt(store: Store, project: string, item: Requirement, run: Request) 
       solution: latest.solution,
       validation: latest.validation,
       risks: latest.risks,
+      screens: latest.screens,
+      walkthrough: latest.verification && {
+        verdict: latest.verification.verdict,
+        notes: latest.verification.notes,
+      },
     },
     target: run.taskId ? taskById(item, run.taskId) : undefined,
     tasks: item.tasks.map(({ id, title, role, status, dependencies }) => ({

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { brief, design, id, plan, text } from './commands.ts'
+import { brief, design, id, plan, text, narrative, screenList } from './commands.ts'
 import { engines, roles, taskRoles, type Role } from './model.ts'
 
 const token = z.string().min(32).max(128)
@@ -65,7 +65,9 @@ export type Finish = z.infer<typeof finish>
 export function expectedOutput(role: Role) {
   if (role === 'analyst') return z.strictObject({ summary: text, brief })
   if (role === 'planner') return z.strictObject({ summary: text, plan })
-  if (role === 'designer' || role === 'architect') return z.strictObject({ summary: text, design })
+  if (role === 'designer')
+    return z.strictObject({ summary: text, design: narrative.extend({ screens: screenList }) })
+  if (role === 'architect') return z.strictObject({ summary: text, design: narrative })
   return z.strictObject({ summary: text })
 }
 
@@ -82,8 +84,23 @@ export function outputSchema(role: Role) {
   const properties: Record<string, unknown> = { summary: string }
   if (role === 'analyst')
     properties.brief = object({ title: string, description: string, criteria: array(string) })
-  if (role === 'designer' || role === 'architect')
-    properties.design = object({ solution: string, validation: string, risks: string })
+  const description = { solution: string, validation: string, risks: string }
+  if (role === 'architect') properties.design = object(description)
+  if (role === 'designer')
+    properties.design = object({
+      ...description,
+      screens: array(
+        object({
+          title: string,
+          caption: string,
+          kind: { type: 'string', enum: ['list', 'form', 'summary'] },
+          fields: array(object({ label: string, value: string })),
+          action: string,
+          empty: string,
+          error: string,
+        }),
+      ),
+    })
   if (role === 'planner')
     properties.plan = array(
       object({

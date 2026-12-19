@@ -17,6 +17,7 @@ import {
   readCodex,
 } from '../apps/runner/sdk.ts'
 import { type Progress, outputSchema } from '../packages/contracts/runner.ts'
+import { sampleScreen, sampleDesign } from './fixtures.ts'
 import { roles, type WorkOrder } from '../packages/contracts/model.ts'
 
 async function* stream<T>(...items: T[]) {
@@ -127,6 +128,28 @@ test('only structured final SDK messages become artifacts', async () => {
   const claude = await readClaude(stream(msg(answer)), 'planner', push)
   assert.deepEqual(codex, claude)
   assert.equal(codex.plan?.length, 2)
+  const ux = { summary: 'screens', design: { ...sampleDesign, screens: [sampleScreen] } }
+  const uxCodex = await readCodex(stream(event(JSON.stringify(ux)), done), 'designer', push)
+  const uxClaude = await readClaude(stream(msg(ux)), 'designer', push)
+  assert.deepEqual(uxCodex, uxClaude)
+  assert.deepEqual(uxCodex.design?.screens, [sampleScreen])
+  await assert.rejects(readClaude(stream(msg(ux)), 'architect', push), InvalidOutput)
+  await assert.rejects(
+    readClaude(
+      stream(msg({ ...ux, design: { ...ux.design, verification: 'pass' } })),
+      'designer',
+      push,
+    ),
+    InvalidOutput,
+  )
+  await assert.rejects(
+    readCodex(
+      stream(event(JSON.stringify({ ...ux, design: sampleDesign })), done),
+      'designer',
+      push,
+    ),
+    InvalidOutput,
+  )
   assert.equal(JSON.stringify(progress).includes('PRIVATE'), false)
   await assert.rejects(
     readClaude(stream(msg({ summary: 'invalid' })), 'planner', push),

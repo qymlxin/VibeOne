@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Runs } from '../apps/server/runs.ts'
 import { command } from '../packages/contracts/commands.ts'
 import type { Track, Permission, Result, WorkOrder } from '../packages/contracts/model.ts'
-import { checkpoint, scenario, sampleDesign, planTasks } from './fixtures.ts'
+import { checkpoint, scenario, sampleDesign, sampleScreen, planTasks } from './fixtures.ts'
 
 function group(t: TestContext) {
   const fixture = scenario(t)
@@ -56,12 +56,14 @@ test('proposal steps carry structured evidence under the same engine and frozen 
   )
   finish(first, {
     summary: '交互摘要',
-    design: { ...sampleDesign, solution: '窄屏结构' },
+    design: { ...sampleDesign, solution: '窄屏结构', screens: [sampleScreen] },
     diff: 'not-for-handoff',
   })
   const second = poll()!
   assert.equal(second.role, 'architect')
+  assert.match(first.prompt, /design.screens/)
   assert.match(second.prompt, /窄屏结构/)
+  assert.match(second.prompt, /选择导出内容/)
   assert.doesNotMatch(second.prompt, /not-for-handoff/)
   finish(second, { summary: '技术摘要', design: sampleDesign })
   const third = poll()!
@@ -140,7 +142,7 @@ test('accept a proposal atomically only at its original requirement revision', (
   const original = read()
   send('proposal')
   const designer = poll()!
-  finish(designer, { summary: '交互', design: sampleDesign })
+  finish(designer, { summary: '交互', design: { ...sampleDesign, screens: [] } })
   finish(poll()!, { summary: '架构', design: sampleDesign })
   const planner = poll()!
   finish(planner, { summary: '任务', plan: planTasks })
