@@ -1,3 +1,4 @@
+import { ResponsibilityStudy } from './responsibility.jsx'
 import { TelemetryStudy } from './telemetry.jsx'
 import { EnvironmentStudy } from './environment.jsx'
 import { CheckpointStudy } from './checkpoint.jsx'
@@ -936,7 +937,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#telemetry' ? (
+  location.hash === '#accountability' || location.hash === '#recovery' ? (
+    <ResponsibilityStudy incident={location.hash === '#recovery'} />
+  ) : location.hash === '#telemetry' ? (
     <TelemetryStudy />
   ) : location.hash === '#environment' ? (
     <EnvironmentStudy />
