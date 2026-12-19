@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { IncidentCommand } from '../../../packages/contracts/commands.ts'
 import type { Detail } from '../../../packages/contracts/views.ts'
 import {
@@ -19,8 +19,8 @@ import { IncidentFields } from './incident-fields.tsx'
 import { useApp, useEndpoint } from './api.ts'
 import { Form, Modal, Waiting, value, type Close } from './ui.tsx'
 import { revision } from './forms.tsx'
+import { QueueRun } from './agents.tsx'
 
-const QueueRun = lazy(() => import('./agents.tsx').then((m) => ({ default: m.QueueRun })))
 type AnalysisDraft = { item: Requirement; incident: IncidentAnalysis }
 function analysisBlock(data: Detail | undefined) {
   if (!data) return '正在核对关联需求…'
@@ -117,25 +117,17 @@ export function IncidentDialog({ id, close }: Close & { id: string }) {
       snapshot?.incident.version !== analysis.incident.version ||
       detail.data?.item.version !== analysis.item.version
     return (
-      <Suspense
-        fallback={
-          <Modal title="SRE 只读分析" close={close}>
-            <Waiting />
-          </Modal>
-        }
-      >
-        <QueueRun
-          item={analysis.item}
-          instruction={analysisPrompt}
-          close={close}
-          analysis={{
-            snapshot: analysis.incident,
-            back,
-            focus: focusAfterClose,
-            blocked: changed ? '事件或需求已变化，请返回核对后重新发起。' : reason,
-          }}
-        />
-      </Suspense>
+      <QueueRun
+        item={analysis.item}
+        instruction={analysisPrompt}
+        close={close}
+        analysis={{
+          snapshot: analysis.incident,
+          back,
+          focus: focusAfterClose,
+          blocked: changed ? '事件或需求已变化，请返回核对后重新发起。' : reason,
+        }}
+      />
     )
   }
   if (draft) {
