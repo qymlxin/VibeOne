@@ -1,3 +1,4 @@
+import type { DependencyCounts, DependencyGroup } from './dependencies.ts'
 import type { Capacity } from './capacity.ts'
 import type { Relation } from './links.ts'
 import type {
@@ -70,6 +71,7 @@ export type Head = Pick<
   Requirement,
   'id' | 'updatedAt' | 'title' | 'stage' | 'status' | 'priority' | 'owner' | 'due' | 'version'
 > & {
+  dependencies?: DependencyCounts
   release?: Pick<Release, 'state' | 'environment' | 'artifact'>
   assignment?: { owner: boolean; open: number; ready: number }
 }
@@ -83,6 +85,7 @@ export interface BusinessReview {
 export interface Detail {
   businessReview?: BusinessReview
   replySource?: boolean
+  dependencies: DependencyGroup
   withdrawalLock?: WithdrawalLock
   iteration?: { id: string; version: number; name: string; end: string }
   intakeDraft?: string

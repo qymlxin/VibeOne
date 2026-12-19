@@ -49,6 +49,7 @@ type EditIntent =
   | { type: 'edit' | 'add' | 'close'; report: IterationReport }
   | { type: 'move'; report: IterationReport; row: IterationRow }
 const riskNames: Record<Risk, string> = {
+  prerequisite: '等待前置',
   owner: '负责人不可用',
   questions: '待澄清',
   prototype: '原型需修改',

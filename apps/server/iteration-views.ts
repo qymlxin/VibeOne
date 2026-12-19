@@ -13,6 +13,7 @@ import type {
   backlogQuery,
   iterationQuery,
 } from '../../packages/contracts/iterations.ts'
+import { dependencySummary } from './dependency-views.ts'
 import { digest } from './config.ts'
 import { latestBuild } from './builds.ts'
 import { observationBlocks } from './releases.ts'
@@ -170,12 +171,17 @@ export function iterationDetails(ctx: Context, id: string): IterationReport {
   const overview = summary(ctx, plan)
   if (plan.status === 'closed')
     return { today, plan: overview, closed: plan.closed, rows: plan.rows, targets: [] }
+  const related = dependencySummary(ctx, plan.items)
   const rows = plan.items.map((key): IterationRow => {
     const item = store.get(project.id, 'requirement', key)
+    const waiting = related.get(key)?.waiting
+    const flags = risks(ctx, item)
+    if (waiting?.length) flags.push('prerequisite')
     const deadline = item.due && item.due < plan.end ? item.due : plan.end
     return {
       ...choice(ctx, item),
-      risks: risks(ctx, item),
+      risks: flags,
+      ...(waiting?.length && { waiting }),
       late: item.stage !== 'done' && today > deadline,
     }
   })

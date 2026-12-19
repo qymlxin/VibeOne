@@ -19,6 +19,7 @@ import { notificationQuery } from '../../packages/contracts/notifications.ts'
 import { ownedWork } from './ownership.ts'
 import { notifications } from './notifications.ts'
 import { iterationQuery, backlogQuery } from '../../packages/contracts/iterations.ts'
+import { dependencyQuery, dependencyPage } from './dependency-views.ts'
 import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
 import { sourceReplies } from './source-replies.ts'
 import { feedbackDesk, performFeedback } from './feedback.ts'
@@ -214,6 +215,9 @@ export async function createServer(options: ServerOptions) {
     base + '/requirements/:id/feedback',
     { bodyLimit: 4096, config: { rateLimit: { max: 12, timeWindow: 60000 } } },
     async (req) => performFeedback(sessions(req), parameter(req), req.body, postFeedback),
+  )
+  app.get(base + '/requirements/:id/dependencies', async (req) =>
+    dependencyPage(sessions(req), parameter(req), dependencyQuery.parse(req.query)),
   )
   app.get(base + '/requirements/:id/links', async (req) => {
     const ctx = sessions(req),

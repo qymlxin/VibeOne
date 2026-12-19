@@ -19,6 +19,7 @@ import {
 import { hasReplySource, pendingReplies } from './source-replies.ts'
 import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
+import { dependencyGroup, dependencyScope, dependencySummary } from './dependency-views.ts'
 import { notificationSummary } from './notifications.ts'
 import { withdrawalLock } from './withdrawal.ts'
 import { activeIteration } from './iteration-views.ts'
@@ -46,6 +47,7 @@ export const pageQuery = z
         'all',
         'active',
         'withdrawn',
+        'dependencies',
         'linkable',
         'following',
         'mine',
@@ -75,7 +77,9 @@ export const pageQuery = z
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(40),
   })
-  .refine((q) => !['withdrawn', 'linkable'].includes(q.scope) || q.kind === 'requirement')
+  .refine(
+    (q) => !['withdrawn', 'linkable', 'dependencies'].includes(q.scope) || q.kind === 'requirement',
+  )
   .refine((q) => (q.source === undefined && q.conversation === undefined) || q.kind === 'intake')
   .refine(
     (q) =>
@@ -124,6 +128,10 @@ function buildFilter({ project, member }: Context, query: Query) {
   }
   if (kind === 'requirement') {
     sort = 'updated DESC,ordinal DESC'
+    if (scope === 'dependencies') {
+      where += dependencyScope
+      values.push(project.id, project.id)
+    }
     if (scope === 'withdrawn') where += " AND status='withdrawn'"
     if (scope === 'linkable') where += " AND status<>'withdrawn'"
     if (scope === 'active') where += " AND status NOT IN ('done','withdrawn')"
@@ -246,6 +254,19 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
     if (query.kind === 'run') return summary(record)
     return record
   })
+  if (query.kind === 'requirement') {
+    const active = (items as Head[]).filter(
+      (item) => item.stage !== 'done' && item.status !== 'withdrawn',
+    )
+    const related = dependencySummary(
+      ctx,
+      active.map((item) => item.id),
+    )
+    for (const item of active) {
+      const counts = related.get(item.id)
+      if (counts) item.dependencies = { waiting: counts.waiting.length, blocking: counts.blocking }
+    }
+  }
   return { items, offset: query.offset, total: count(ctx, query) }
 }
 
@@ -495,6 +516,7 @@ export function detail(ctx: Context, id: string): Detail {
   const release = item.releases.at(-1)
   return {
     item,
+    dependencies: dependencyGroup(ctx, id),
     links: links(ctx, id, 0, 2),
     withdrawalLock:
       allowed(ctx.member, 'product') && item.stage !== 'done' && item.status !== 'withdrawn'

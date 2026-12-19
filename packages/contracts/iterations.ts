@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { maxDependencyLinks } from './dependencies.ts'
 import { stages, type RecordBase } from './model.ts'
 import {
   iterationGoalLength,
@@ -46,6 +47,7 @@ const choice = z.strictObject({
   due: z.iso.date().optional(),
 })
 const risk = z.enum([
+  'prerequisite',
   'owner',
   'questions',
   'prototype',
@@ -56,7 +58,11 @@ const risk = z.enum([
   'receipt',
   'observation',
 ])
-const row = choice.extend({ risks: z.array(risk), late: z.boolean() })
+const row = choice.extend({
+  risks: z.array(risk),
+  waiting: z.array(key).min(1).max(maxDependencyLinks).optional(),
+  late: z.boolean(),
+})
 const rows = z.array(row).max(maxIterationScope)
 const closed = z.strictObject({
   at: z.iso.datetime(),
