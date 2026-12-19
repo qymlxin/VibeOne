@@ -863,6 +863,9 @@ function Study() {
   )
 }
 function AccessStudy() {
+  const enterprise = location.hash === '#enterprise'
+  const [key, useKeyPath] = useState(!enterprise)
+  const [dark, setDark] = useState(false)
   const [error, fail] = useState(false)
   return (
     <main className="access">
@@ -877,23 +880,61 @@ function AccessStudy() {
           <b>VibeOne</b>
         </div>
         <h1>进入工作空间</h1>
-        <p>使用管理员分配的个人访问密钥登录。</p>
-        <label>
-          访问密钥
-          <input type="password" autoComplete="current-password" required autoFocus />
-        </label>
-        {error && <p role="alert">密钥无效，请核对后重试</p>}
-        <button className="primary">
-          登录 <ArrowRight size={16} />
-        </button>
+        {key ? (
+          <>
+            <p>使用管理员分配的个人访问密钥登录。</p>
+            <label>
+              访问密钥
+              <input type="password" autoComplete="current-password" required autoFocus />
+            </label>
+            {error && <p role="alert">密钥无效，请核对后重试</p>}
+            <button className="primary">
+              登录 <ArrowRight size={16} />
+            </button>
+          </>
+        ) : (
+          <>
+            <p>使用企业身份登录已分配的项目。</p>
+            <button className="primary" type="button" onClick={() => fail(true)}>
+              星云集团 · 单点登录 <ArrowRight size={16} />
+            </button>
+            {error && <p role="alert">企业登录未完成，请重试或联系管理员。</p>}
+          </>
+        )}
+        {enterprise && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              fail(false)
+              useKeyPath(!key)
+            }}
+          >
+            {key ? '返回企业登录' : '改用个人访问密钥'}
+          </button>
+        )}
       </form>
+      {enterprise && (
+        <button
+          style={{ width: 40, position: 'absolute', top: 4, right: 18 }}
+          className="icon"
+          type="button"
+          aria-label="切换主题"
+          onClick={() => {
+            document.documentElement.dataset.theme = dark ? 'light' : 'dark'
+            setDark(!dark)
+          }}
+        >
+          {dark ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
+      )}
     </main>
   )
 }
 createRoot(document.getElementById('root')).render(
   location.hash === '#team' ? (
     <TeamStudy Modal={Modal} />
-  ) : location.hash === '#access' ? (
+  ) : location.hash === '#access' || location.hash === '#enterprise' ? (
     <AccessStudy />
   ) : (
     <Study />

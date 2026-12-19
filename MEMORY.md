@@ -45,3 +45,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added a single revision-checked command to save a proposal, link its originating run, append tasks and preserve dependencies. Subscriptions can also filter proposal, design and review events. Focused workflow and plugin tests passed.
 - Enabled explicit sequence selection, progress, stopping and paired adoption. A live browser test drove the full three-step design handoff with local responses. Pre-filled AI verification suggestions are separate from actual evidence.
 - Designed enterprise sign-in with a single issuer, preassigned subjects, browser-bound code flow and isolated local sessions. The next gate is the access study.
+- The #enterprise study passed desktop keyboard navigation, error recovery, access-path switching and a 320 px dark layout inspection.
