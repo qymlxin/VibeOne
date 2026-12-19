@@ -25,6 +25,12 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
       .sort(),
     [...stages].sort(),
   )
+  const signed = store.get('VO', 'requirement', 'VO-128').designs[0]!
+  assert.equal(signed.screens?.length, 3)
+  assert.equal(signed.verification?.report.checked, 24)
+  const draft = store.get('VO', 'requirement', 'VO-125').designs[0]!
+  assert.equal(draft.screens?.length, 2)
+  assert.equal(draft.verification, undefined)
   assert.equal(store.count('VO', 'run'), 0)
   assert.equal(store.count('LAB', 'requirement'), 0)
   assert.equal(store.count('VO', 'intake', 'pending'), 3)

@@ -7,6 +7,7 @@ import { work } from './work.ts'
 import { releaseCommand } from './releases.ts'
 import { resourceRevision } from './probes.ts'
 import { incidentCommand } from './incidents.ts'
+import { stockScreens, orderScreens } from './demo-screens.ts'
 import { actor } from './context.ts'
 
 export const people = ['林知夏', '陈舟', '许言', '苏楠', '周衡', '顾星辰']
@@ -225,6 +226,7 @@ export function seedDemo(file: string, config: Config) {
           type: 'design.save',
           value: main
             ? {
+                screens: orderScreens,
                 solution:
                   '增加导出记录页，创建任务时冻结查询条件。后台分页读取订单，每 1,000 条写入一个分片，合并后提供限时下载。创建与下载环节分别检查数据权限。',
                 validation:
@@ -233,12 +235,25 @@ export function seedDemo(file: string, config: Config) {
                   '高峰期限制并发，失败后保留状态。必要时关闭导出入口，已生成文件继续按原有效期清理。',
               }
             : {
+                screens: stage === 'design' ? stockScreens : undefined,
                 solution:
                   title + '。先核对现有接口与权限，在预发环境启用新流程，保留原流程作为回退选项。',
-                validation: '原型已覆盖正常、空数据与异常状态。按验收标准逐项完成演练。',
+                validation:
+                  stage === 'design'
+                    ? '待核对补货阈值、提醒预览与发送失败后的重试。'
+                    : '原型已覆盖正常、空数据与异常状态。按验收标准逐项完成演练。',
                 risks: '关注错误率和响应时间，异常时回退到原流程。',
               },
         })
+        if (main)
+          work(ctx(3), {
+            ...ref(),
+            type: 'design.verify',
+            designRevision: 1,
+            verdict: 'pass',
+            report: { checked: 24, issues: [], navigated: true, retried: true },
+            notes: '演示记录 · 已走查导出范围、文件确认与后台生成，核对了空列表和错误重试。',
+          })
         if (stage === 'design') {
           finish()
           return

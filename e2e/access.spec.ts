@@ -637,6 +637,7 @@ test('versioned UI walkthrough isolates trial data, catches overflow and gates d
   await button('准备下载').focus()
   await page.keyboard.press('Enter')
   await expect(dialog.locator('.wire-stage')).toContainText('核对报表内容')
+  await expect(dialog.locator('.wire-stage')).toBeFocused()
   await click('确认')
   await expect(button('记录通过')).toBeDisabled()
   await click('错误')

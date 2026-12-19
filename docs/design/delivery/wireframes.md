@@ -19,3 +19,7 @@ Render every screen and state at fixed 320 and 720 CSS pixels in an inert measur
 ## Acceptance
 
 Verify `#wireflow` before integrating. Exercise keyboard navigation, retry, multiple pages, editing and field limits, both themes and 320–1440 px. Test malicious-looking text, accidental form submission, failure notes, stale reports, role permissions, version invalidation, AI-suggested screens, and identical review content after reload.
+
+## Keyboard handoff and sample projects
+
+When a primary action, back or retry replaces the clicked control, move focus to the new preview region with an accessible page title. The next Tab enters its first control. Device and state buttons keep focus. Verify first in the shared preview study. Seed a completed three-page order flow in VO-128 and a two-page replenishment draft in VO-125 only in newly initialized demo data. Clearly mark sample verdicts, never backfill historical records.

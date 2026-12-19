@@ -2,45 +2,7 @@ import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { FlowEditor, FlowPreview } from '../../apps/web/src/wireflow.tsx'
 
-const demo = [
-  {
-    kind: 'list',
-    title: '选择导出范围',
-    caption: '请选择本次导出的订单。文件按当前账号权限生成。',
-    fields: [
-      { label: '当前筛选结果', value: '3,280 笔' },
-      { label: '已选订单', value: '42 笔' },
-    ],
-    action: '下一步',
-    empty: '当前筛选范围没有订单。',
-    error: '订单列表加载失败，请重试。',
-  },
-  {
-    kind: 'form',
-    title: '确认导出信息',
-    caption: '导出文件默认隐藏客户手机号。',
-    fields: [
-      { label: '文件名', value: '华南区订单' },
-      { label: '接收人', value: '运营组' },
-    ],
-    action: '生成导出任务',
-    empty: '没有可导出的记录。',
-    error: '导出服务暂不可用。',
-  },
-  {
-    kind: 'summary',
-    title: '已开始后台导出',
-    caption: '可在导出记录中查看文件。',
-    fields: [
-      { label: '预计耗时', value: '1 分钟' },
-      { label: '文件格式', value: 'CSV' },
-      { label: '保存时间', value: '24 小时' },
-    ],
-    action: '完成',
-    empty: '暂无导出记录。',
-    error: '未找到导出任务。',
-  },
-]
+import { orderScreens as demo } from '../../apps/server/demo-screens.ts'
 export function ScreenStudy() {
   const [screens, update] = useState(demo),
     [mode, set] = useState('review'),

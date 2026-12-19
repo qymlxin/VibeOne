@@ -417,10 +417,15 @@ export function FlowPreview({
   const [tested, set] = useState({ navigated: false, retried: false })
   const [layout, analyzed] = useState<Pick<LayoutReport, 'checked' | 'issues'>>()
   const [retryKey, repeat] = useState(0)
+  const frame = useRef<HTMLDivElement>(null)
+  function focusPage() {
+    requestAnimationFrame(() => frame.current?.focus())
+  }
   useEffect(() => {
     if (report) report(layout ? { ...layout, ...tested } : undefined)
   }, [layout, report, tested])
   function advance() {
+    focusPage()
     if (index < screens.length - 1) change(index + 1)
     else {
       finish(true)
@@ -463,7 +468,13 @@ export function FlowPreview({
           <RefreshCw size={15} />
         </button>
       </div>
-      <div className="wire-stage">
+      <div
+        className="wire-stage"
+        ref={frame}
+        role="group"
+        tabIndex={-1}
+        aria-label={done ? '主流程已走完' : '第 ' + (index + 1) + ' 页 · ' + screens[index]!.title}
+      >
         <Canvas
           key={index + '-' + mode + '-' + done}
           page={screens[index]!}
@@ -473,8 +484,13 @@ export function FlowPreview({
           mode={mode}
           done={done}
           advance={advance}
-          back={done ? reset : () => change((i) => i - 1)}
+          back={() => {
+            focusPage()
+            if (done) reset()
+            else change((i) => i - 1)
+          }}
           retry={() => {
+            focusPage()
             set((t) => ({ ...t, retried: true }))
             show('ready')
           }}
