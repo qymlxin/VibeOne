@@ -1,12 +1,73 @@
 import { Sun, Moon } from 'lucide-react'
 import { useState } from 'react'
+import { OwnerChoice } from './owner-choice.tsx'
 import '../../apps/web/src/assignment.css'
 const tasks = [
   ['实现异步导出', '后端开发', ['陈舟', '许言']],
   ['验证权限边界', '测试 · 前置 1', ['苏楠', '陈舟', '许言']],
   ['新增队列监控', '运维 · 前置 1', ['周衡', '陈舟', '许言']],
 ]
+const longId = 'support-' + 'n'.repeat(56)
+const members = [
+  { id: 'pm', name: '许言' },
+  { id: 'dev-a', name: '张伟' },
+  { id: 'dev-b', name: '张伟' },
+  { id: longId, name: '张伟' },
+]
+function OwnerLab({ Modal, close, done }) {
+  const [owner, change] = useState('pm')
+  const [task, assign] = useState('dev-b')
+  const [removed, remove] = useState(false)
+  return (
+    <Modal title="核对同名成员" close={close}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          const data = new FormData(event.currentTarget)
+          done('需求 ' + data.get('owner') + ' · 任务 ' + data.get('owners'))
+        }}
+      >
+        <label>
+          需求负责人
+          <OwnerChoice
+            members={members}
+            choices={members}
+            label="需求负责人"
+            name="owner"
+            selected={owner}
+            choose={change}
+            missing="原负责人已不可用，请重新选择"
+          />
+        </label>
+        <div className="owner-grid">
+          <div className="owner-row">
+            <div>
+              1. 核对导出范围<small>后端开发</small>
+            </div>
+            <OwnerChoice
+              members={members}
+              choices={members.slice(1).filter((m) => !removed || m.id !== 'dev-b')}
+              label="任务 1 负责人"
+              name="owners"
+              selected={task}
+              choose={assign}
+              missing="请重新选择负责人"
+            />
+          </div>
+        </div>
+        <div className="tools-study">
+          <button type="button" className="outline" onClick={() => remove(!removed)}>
+            {removed ? '恢复资格' : '移除 dev-b 资格'}
+          </button>
+          <button className="primary">保存分工</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export function AssignmentStudy({ Modal }) {
+  const [lab, open] = useState(false)
   const [dark, toggle] = useState(false),
     [none, empty] = useState(false),
     [owners, save] = useState(),
@@ -80,7 +141,26 @@ export function AssignmentStudy({ Modal }) {
           </>
         )}
       </form>
-      {reason && <p role="status">{reason}</p>}
+      <div className="tools-study">
+        <button className="outline" type="button" onClick={() => open(true)}>
+          核对同名成员
+        </button>
+      </div>
+      {lab && (
+        <OwnerLab
+          Modal={Modal}
+          close={() => open(false)}
+          done={(text) => {
+            log(text)
+            open(false)
+          }}
+        />
+      )}
+      {reason && (
+        <p role="status" style={{ overflowWrap: 'anywhere' }}>
+          {reason}
+        </p>
+      )}
       {index !== null && (
         <Modal title={'改派任务 T-' + (index + 1)} close={() => edit(null)}>
           <form

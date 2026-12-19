@@ -746,3 +746,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Refresh real demo screenshots, 14 live routes, 14 resource types, supported channels and enterprise deployment guides. Chrome verified both README sets against the loopback demo.
 - Define a single source revision for two target architectures and cross-check application versions, retaining 0.2.0 fixtures and independent API payload versions.
 - Reproduced two indistinguishable task owners in an isolated project. Designed project-scoped account labels, a wrapping ID for ambiguous choices and checks of persisted assignments.
+- Extended the assignment prototype with name collisions, a 64-character ID and eligibility changes. Six light and dark Chrome layouts from 320 to 1440 px passed focus, form, selection and overflow checks. Inspected the desktop and phone dialogs.
