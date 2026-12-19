@@ -50,6 +50,24 @@ npm run -s runtime -- check "$R"
 
 - **NGINX 和 Traefik**。在每个版本中按 `routes/<name>.json` 放置[分流文件](../../deploy/examples/runtime/routes/orders.json)。选择 1 至 8 个不同的本地已授权上游，正整数百分比总和须为 100。`host`、`prefix` 和上游地址由本机绑定。启动前用 `render` 输出首个配置文件。[NGINX 示例](../../deploy/examples/runtime/nginx.conf) 包含一个生成文件，固定实际主配置摘要。[Traefik 示例](../../deploy/examples/runtime/traefik.yaml) 监听整个目录，原子替换时保证父目录可见。使用独立可写目录，并在 TLS 入口后方接入受信 HTTP 服务。放行前缀下的健康路径，例如 `/orders/healthz`。接收器核对文件、各启用上游、携带指定 Host 的真实路由及响应标记。小样本的实际请求比例可能偏离权重。
 
+### Supervisor
+
+沿用 PM2 的 `current` 链接和健康响应头规则。使用可信非特权用户。版本目录归该用户所有，禁止组和其他用户写入，绝对路径最多 80 字符。在该目录创建权限 0700 的 `supervisor.sock`。调整[服务端样例](../../deploy/examples/runtime/supervisord.conf)，启动可信的固定入口。[控制端配置](../../deploy/examples/runtime/supervisorctl.conf)只允许示例中的两行，使用实际套接字路径。把控制端文件路径及 SHA-256 填入向导或[目标配置](../../deploy/examples/runtime/supervisor.json)。只注册单一程序，避免进程组、自动命名及多进程。执行 `supervisorctl -c /srv/shop/supervisorctl.conf status orders` 核对。发布只重启 `orders`，请预留中断窗口。
+
+### Caddy 和 HAProxy
+
+沿用 NGINX 的版本分流文件。生成的站点独立于公共 TLS 和管理配置，放在同机可信入口后方。入口负责超时、访问控制、TLS 和转发头规则。先准备两个已校验版本。首次配置时把目标换成 `profile.file` 中的绝对路径，启动前检查结果。不要重定向覆盖已生效文件。
+
+```sh
+npm run -s runtime -- render "$R" "$OLD" > ./initial-route
+```
+
+- [Caddy](../../deploy/examples/runtime/caddy.json) 使用独立 `.caddyfile` 或 `Caddyfile`。用 `caddy run --config /srv/edge/orders.caddyfile --adapter caddyfile` 启动。版本目录权限与 Supervisor 一致，`caddy-admin.sock` 由这个网关独占。接收器预览前检查加权轮询模块，之后通过原生检查和私有套接字重载。已测 Caddy 2.11.9，实验机自带 2.6.2 缺少该模块。 先在 `caddy list-modules` 查找 `http.reverse_proxy.selection_policies.weighted_round_robin`，执行 `caddy validate --config ./initial-route --adapter caddyfile`。
+
+- [HAProxy](../../deploy/examples/runtime/haproxy.json) 使用独立 `.cfg`。将[用户服务样例](../../deploy/examples/runtime/orders-haproxy.service)按实际路径和名称安装到 `~/.config/systemd/user/orders.service`。执行 `systemctl --user daemon-reload` 和 `systemctl --user enable --now orders.service`。确认 `systemctl --user show --value --property=CanReload orders.service` 返回 `yes`。接收器先验证文件再请求重载。已测 HAProxy 3.0.11。 通过 `haproxy -c -f ./initial-route` 校验草稿。
+
+已有非根前缀的 NGINX 路由从早期生成版本升级时，请核对未决尝试并暂停接收器。使用当前摘要渲染到独立文件。核对未匹配路径的显式 404 规则，按变更流程安装，执行 NGINX 配置检查和重载，再用 `inspect` 核对域名、路径和真实标记，通过后恢复审批。保留原文件直至验收。
+
 ## 运行及核对
 
 ```sh
@@ -68,10 +86,10 @@ npm run runtime -- recover "$R" "$ATTEMPT"
 
 ## 复现 Linux 验收
 
-仅使用一次性 Linux 虚拟机。准备带 Compose 的 Docker、单节点 Swarm、无特权 Podman、PM2、systemd 用户会话，并将 NGINX 与 Traefik 加入 PATH。在隔离网络的 `127.0.0.1:5050` 启动临时镜像仓库。安装带 `httpd` 的静态 BusyBox。使用干净目录中的 [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile)、名为 `busybox` 的静态程序和 `index.html` 构建镜像，第一版内容为 `old`，第二版为 `new`。推送到回环仓库，并在两种引擎中提前拉取两个摘要。不要外发测试镜像。
+仅使用一次性 Linux 虚拟机。准备带 Compose 的 Docker、单节点 Swarm、无特权 Podman、PM2、systemd 用户会话，并将 Supervisor、NGINX、Traefik、Caddy 和 HAProxy 加入 PATH。HAProxy 测试服务使用 `/usr/sbin/haproxy` 与 `/usr/bin/kill`。在隔离网络的 `127.0.0.1:5050` 启动临时镜像仓库。安装带 `httpd` 的静态 BusyBox。使用干净目录中的 [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile)、名为 `busybox` 的静态程序和 `index.html` 构建镜像，第一版内容为 `old`，第二版为 `new`。推送到回环仓库，并在两种引擎中提前拉取两个摘要。不要外发测试镜像。
 
 ```sh
 npm run verify:runtimes -- --disposable 127.0.0.1:5050/vo/orders "$OLD" "$NEW"
 ```
 
-可追加一种或多种引擎编号进行定向检查。脚本会创建真实资源和临时监听器，验证伪造及重复请求、线上摘要与 HTTP 响应、各网关 20 次请求的 25/75 分流、错误域名拒绝、回滚及每个目标两份鉴权回执。回调服务为本地测试端。验证范围为单台 Linux 主机，多节点调度、TLS 入口、生产负载和供应商权限需单独验收。
+可追加一种或多种引擎编号进行定向检查。脚本会创建真实资源和临时监听器，验证伪造及重复请求、线上摘要与 HTTP 响应、各网关 20 次请求的 25/75 分流、错误域名及路径拒绝、回滚及每个目标两份鉴权回执。回调服务为本地测试端。验证范围为单台 Linux 主机，多节点调度、TLS 入口、生产负载和供应商权限需单独验收。

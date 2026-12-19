@@ -50,6 +50,24 @@ npm run -s runtime -- check "$R"
 
 - **NGINX and Traefik**. Include [routes/orders.json](../../deploy/examples/runtime/routes/orders.json) as `routes/<name>.json` in each release. Choose 1–8 different locally authorized upstreams. Positive integer percentages must sum to 100. `host`, `prefix` and upstream addresses are bound locally. Prepare the first file using `render` before starting the gateway. The [NGINX example](../../deploy/examples/runtime/nginx.conf) includes a single generated file. Pin the actual root configuration checksum. The [Traefik example](../../deploy/examples/runtime/traefik.yaml) watches a directory. Keep the parent directory visible during atomic replacement. Use dedicated writable directories and locally trusted HTTP peers behind your TLS edge. Allow the health path at the prefix, for example `/orders/healthz`. The receiver checks the file, every selected peer and the real route with its Host header and response marker. Small traffic samples can deviate from the configured weights.
 
+### Supervisor
+
+Follow the same `current` link and health header convention as PM2. Use a trusted, unprivileged user. Keep the home directory under that user, disallow group or public writes, and limit the absolute path to 80 characters. Create `supervisor.sock` there with mode 0700. Adjust [the server example](../../deploy/examples/runtime/supervisord.conf) to start your trusted launcher. The [controller configuration](../../deploy/examples/runtime/supervisorctl.conf) accepts only the two illustrated lines with your actual socket path. Enter the controller file path and its SHA-256 in the wizard or [profile](../../deploy/examples/runtime/supervisor.json). Define one program without groups, automatic naming or multiple processes. Verify `supervisorctl -c /srv/shop/supervisorctl.conf status orders`. A release restarts only `orders`. Plan for interruption.
+
+### Caddy and HAProxy
+
+Use the same versioned route file as NGINX. Keep the generated site separate from public TLS and administrator configuration. Place it behind your trusted ingress on the same host. Configure ingress timeouts, access policy, TLS and forwarded-header rules there. Provision the two verified versions first. For initial setup, replace the destination with the absolute `profile.file` path and review the output before starting the service. Never redirect into an existing live file.
+
+```sh
+npm run -s runtime -- render "$R" "$OLD" > ./initial-route
+```
+
+- [Caddy](../../deploy/examples/runtime/caddy.json) uses an independent `.caddyfile` or `Caddyfile`. Launch with `caddy run --config /srv/edge/orders.caddyfile --adapter caddyfile`. Use a private home as for Supervisor. The `caddy-admin.sock` belongs to this gateway only. The receiver verifies the weighted round-robin module before preview, then validates and reloads using that socket. Tested Caddy 2.11.9. The stock 2.6.2 binary in the lab lacked the module. Check `caddy list-modules` for `http.reverse_proxy.selection_policies.weighted_round_robin` and run `caddy validate --config ./initial-route --adapter caddyfile`.
+
+- [HAProxy](../../deploy/examples/runtime/haproxy.json) requires its own `.cfg`. Install the [sample user unit](../../deploy/examples/runtime/orders-haproxy.service) as `~/.config/systemd/user/orders.service`, adjusting paths and name. Run `systemctl --user daemon-reload` and `systemctl --user enable --now orders.service`. Confirm that `systemctl --user show --value --property=CanReload orders.service` returns `yes`. The receiver checks the file before requesting a unit reload. Tested HAProxy 3.0.11. Check the draft with `haproxy -c -f ./initial-route`.
+
+For a pre-existing generated NGINX route with a non-root prefix, reconcile pending attempts and pause the receiver before upgrading. Render the current digest to a separate file. Review the explicit unmatched-path 404, install the file under change control, run the NGINX configuration check, reload, and confirm host, prefix and live marker with `inspect` before reopening approvals. Retain the old file until verified.
+
 ## Run and reconcile
 
 ```sh
@@ -68,10 +86,10 @@ Stop the receiver before recovery. Use the attempt ID in the release timeline. `
 
 ## Repeat the Linux acceptance exercise
 
-Only use a disposable Linux VM. Prepare Docker with Compose, a single-node Swarm, rootless Podman, PM2, a systemd user session, NGINX and Traefik on PATH. Run a temporary registry on `127.0.0.1:5050` using an isolated network. Install static BusyBox with `httpd`. From a clean fixture directory build [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile) with the static binary named `busybox` and an `index.html` containing `old` for the first image, `new` for the second. Publish to the loopback registry and pre-pull both digests in both engines. Never send these test images to an external registry.
+Only use a disposable Linux VM. Prepare Docker with Compose, a single-node Swarm, rootless Podman, PM2, a systemd user session, Supervisor, NGINX, Traefik, Caddy and HAProxy on PATH. The test HAProxy unit expects `/usr/sbin/haproxy` and `/usr/bin/kill`. Run a temporary registry on `127.0.0.1:5050` using an isolated network. Install static BusyBox with `httpd`. From a clean fixture directory build [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile) with the static binary named `busybox` and an `index.html` containing `old` for the first image, `new` for the second. Publish to the loopback registry and pre-pull both digests in both engines. Never send these test images to an external registry.
 
 ```sh
 npm run verify:runtimes -- --disposable 127.0.0.1:5050/vo/orders "$OLD" "$NEW"
 ```
 
-Append one or more engine IDs to run a subset. The script creates real resources and temporary listeners. It checks forged and duplicate requests, the active digest and HTTP responses, a 25/75 split over 20 requests for each gateway, wrong-host rejection, rollback and two authenticated receipts per target. The callback service is local. This verifies one Linux host. Multi-node placement, TLS ingress, production load and real provider permissions require separate checks.
+Append one or more engine IDs to run a subset. The script creates real resources and temporary listeners. It checks forged and duplicate requests, the active digest and HTTP responses, a 25/75 split over 20 requests for each gateway, rejection of other hosts and paths, rollback and two authenticated receipts per target. The callback service is local. This verifies one Linux host. Multi-node placement, TLS ingress, production load and real provider permissions require separate checks.

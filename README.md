@@ -34,7 +34,7 @@ Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integra
 | [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
 | [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub, GitLab Issues and Jira Cloud, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
 | [Kubernetes releases](docs/guides/kubernetes.md) | Optional isolated receiver, approved digests, live verification and independently approved rollback. |
-| [Host and gateway releases](docs/guides/runtimes.md) | Docker, Podman, Compose, Swarm, PM2, systemd and weighted traffic through NGINX or Traefik. |
+| [Host and gateway releases](docs/guides/runtimes.md) | Docker, Podman, Compose, Swarm, PM2, systemd, Supervisor and weighted routing with NGINX, Traefik, Caddy or HAProxy. |
 | [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, seven resource types, Prometheus, incidents, recovery and rollback. |
 | [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
 
