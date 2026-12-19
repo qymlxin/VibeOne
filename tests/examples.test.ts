@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { loadConfig } from '../apps/server/config.ts'
+import { receiverConfig } from '../apps/deployer/settings.ts'
+import { boundImage } from '../apps/server/config.ts'
 import { inventory } from '../apps/server/instance.ts'
 import { cloudEvent } from '../apps/server/channels.ts'
 import { parseBuild } from '../apps/server/builds.ts'
@@ -47,5 +49,9 @@ test('the example instance has isolated authority credentials and all sample inp
   assert.equal(target.delivery, 'webhook')
   assert.equal(target.production, true)
   assert.ok(target.checks.includes(alert.labels.vibeone_resource!))
+  const receiver = receiverConfig.parse(example('deployer/config'))
+  assert.equal(receiver.project, p.id)
+  assert.equal(receiver.environment, target.id)
+  assert.deepEqual(receiver.image, boundImage(p, target.id))
   assert.equal(alert.labels.vibeone_requirement, confirmation.requirement)
 })
