@@ -29,6 +29,7 @@ npm run release:verify -- --dir ../VibeOne-with-image
 
 ## 核验与接收
 
+- 核验摘要后在离线浏览器打开 `install.html`，本机生成 Compose 环境文件或 Helm 参数文件。有 Playwright 浏览器时，可在受信任的源码目录运行 `npm run verify:installer -- ../VibeOne-release/install.html` 演练下载。另存到交接目录以外，不填写任何凭据值。
 - 核对 `manifest.json` 与已批准提交。`VibeOne.tar.gz` 解压到 `VibeOne/`。先离线打开 `preview.html`，再用测试实例核验实际服务和代表性的业务流程。`contracts/` 中的四份文档描述公共接口、项目配置、公司安装模板及项目命令。
 
 - `sbom/` 的六份 CycloneDX 软件物料清单由 [npm sbom](https://docs.npmjs.com/cli/v10/commands/npm-sbom/) 在构建前按工作区生成。排除了开发依赖和系统软件，可能包含其他平台的可选二进制包。时间戳和清单序列号每次变化。源码提交相同也不能保证镜像逐字节一致。
@@ -51,4 +52,4 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
   --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
 ```
 
-新格式 `io.vibeone.release.v1` 附带空白[验收单](../../deploy/pilot/ACCEPTANCE.zh-CN.md)，填写前请另存。镜像包还带有通过 Docker 本地管理的 `manage.sh`，按包内 README 在已核验目录中操作。保留 `pilot:pack` 和 `pilot:verify` 命令别名，校验仍支持 `io.vibeone.pilot.v1`。旧包不含新增工具。另见[交付设计](../design/delivery/distribution.zh-CN.md)。
+新格式 `io.vibeone.release.v2` 附带空白[验收单](../../deploy/pilot/ACCEPTANCE.zh-CN.md)，填写前请另存。镜像包还带有通过 Docker 本地管理的 `manage.sh`，按包内 README 在已核验目录中操作。保留 `pilot:pack` 和 `pilot:verify` 命令别名，校验仍按原清单支持 `io.vibeone.pilot.v1` 和 `io.vibeone.release.v1`。旧包不含新增工具。另见[交付设计](../design/delivery/distribution.zh-CN.md)。

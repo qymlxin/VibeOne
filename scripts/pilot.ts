@@ -127,7 +127,8 @@ async function prepare(work: string, withImage: boolean, platform?: string) {
   const study = join(source, 'prototype/delivery')
   run(study, 'npm', ...install, '--workspaces=false', '--include=optional')
   run(study, process.execPath, 'build.mjs')
-  copyFileSync(join(study, 'preview.html'), join(output, 'preview.html'))
+  for (const name of ['preview.html', 'install.html'])
+    copyFileSync(join(study, name), join(output, name), constants.COPYFILE_EXCL)
   copyFileSync(join(source, 'compose.yaml'), join(output, 'compose.yaml'))
   const image = withImage ? imageFor(source, output, version, revision, platform) : undefined
   for (const name of [...acceptanceFiles, ...(image ? ['manage.sh'] : [])])

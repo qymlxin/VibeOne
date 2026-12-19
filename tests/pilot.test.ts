@@ -118,6 +118,7 @@ async function releaseSample(t: TestContext, arch?: string) {
   const file = join(root, 'manifest.json')
   const manifest = JSON.parse(readFileSync(file, 'utf8'))
   manifest.format = releaseFormat
+  writeFileSync(join(root, 'install.html'), 'Offline installer')
   manifest.sourceFiles = 750
   if (arch) {
     manifest.image.architecture = arch
@@ -164,6 +165,18 @@ test('image-less releases carry both acceptance forms and reject image pins and 
   rmSync(join(root, 'manage.sh'))
   rmSync(join(root, 'ACCEPTANCE.md'))
   await assert.rejects(verifyPackage(root), /Incomplete/)
+})
+test('a release requires its own exact installer inventory and older deliveries remain verifiable', async (t) => {
+  const { root, manifest, file } = await releaseSample(t)
+  const install = join(root, 'install.html')
+  rmSync(install)
+  await assert.rejects(verifyPackage(root), /Incomplete/)
+  manifest.format = 'io.vibeone.release.v1'
+  writeFileSync(file, JSON.stringify(manifest))
+  writeFileSync(join(root, 'SHA256SUMS'), await checksumList(root))
+  await verifyPackage(root)
+  writeFileSync(install, 'unexpected')
+  await assert.rejects(verifyPackage(root), /unexpected/)
 })
 test('a release cannot omit offline tooling, alias files with hard links or grow the checksum file', async (t) => {
   const { root } = await releaseSample(t, 'amd64')

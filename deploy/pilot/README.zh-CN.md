@@ -10,6 +10,8 @@
 
 用桌面浏览器打开 `preview.html`。交互使用样例数据，原型操作不会写入企业实例。`contracts/` 包含 OpenAPI 和 JSON Schema。`manifest.json` 记录版本及可选镜像。`sbom/` 提供六份基于锁文件的构建前 CycloneDX 依赖清单，可能包含其他平台可选包。对外分发前请另行核对第三方使用条件、检查构建后的镜像。
 
+离线打开已核验的 `install.html`，准备 Docker Compose 或 Kubernetes / Helm 部署文件。涉及凭据只填对象名称。凭据、配置与下载文件另存到包外。在目标主机核对镜像和实际渲染结果后再部署。Helm Chart 位于源码归档的 `VibeOne/deploy/helm/vibeone`。
+
 ## 源码启动
 
 在没有同名 `VibeOne` 目录的新位置解包。需要 Node.js 22.18 或以上版本、npm 10，以及可访问的软件仓库或完整缓存。源码包含网页服务、执行器源码、测试与部署指南。归档排除了旧桌面文档目录和个人工具。

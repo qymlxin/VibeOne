@@ -50,6 +50,7 @@
     "verify:databases": "node --experimental-strip-types scripts/database-lab.ts",
     "verify:resources": "node --experimental-strip-types scripts/resource-lab.ts",
     "verify:runtimes": "node --experimental-strip-types scripts/runtime-lab.ts",
+    "verify:installer": "node --experimental-strip-types scripts/check-installer.ts",
     "verify:helm": "node --experimental-strip-types scripts/check-helm.ts",
     "verify:kubernetes": "node --experimental-strip-types scripts/check-kubernetes.ts",
     "verify:monitoring": "node --experimental-strip-types scripts/monitoring-lab.ts",

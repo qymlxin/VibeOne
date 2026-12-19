@@ -103,7 +103,8 @@ export function platformArch(platform?: string) {
     throw Error('Expected --platform linux/arm64 or linux/amd64')
   return platform.slice(6)
 }
-export const releaseFormat = 'io.vibeone.release.v1'
+const previousRelease = 'io.vibeone.release.v1'
+export const releaseFormat = 'io.vibeone.release.v2'
 export const acceptanceFiles = ['ACCEPTANCE.md', 'ACCEPTANCE.zh-CN.md']
 function regular(path: string, limit = Number.MAX_SAFE_INTEGER) {
   const file = lstatSync(path)
@@ -128,9 +129,10 @@ function payload(root: string, pins: Pins) {
   }
   regular(join(root, 'manifest.json'), 8192)
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
+  const release = manifest?.format === previousRelease || manifest?.format === releaseFormat
   if (
-    (manifest?.format !== 'io.vibeone.pilot.v1' && manifest?.format !== releaseFormat) ||
-    (manifest.format === releaseFormat &&
+    (manifest?.format !== 'io.vibeone.pilot.v1' && !release) ||
+    (release &&
       (!Number.isSafeInteger(manifest.sourceFiles) ||
         manifest.sourceFiles < 2 ||
         Object.keys(manifest).some(
@@ -145,8 +147,8 @@ function payload(root: string, pins: Pins) {
   if (pins.revision !== undefined && manifest.revision !== pins.revision)
     throw Error('Release revision mismatch')
   if (arch && manifest.image?.architecture !== arch) throw Error('Release platform mismatch')
-  const release = manifest.format === releaseFormat
   const expected = [...standard, ...(release ? acceptanceFiles : [])]
+  if (manifest.format === releaseFormat) expected.push('install.html')
   if (manifest.image !== undefined) {
     const tag = 'vibeone:' + manifest.version + '-' + manifest.revision.slice(0, 12)
     if (

@@ -32,6 +32,7 @@ jobs:
           gzip -dc VibeOne.tar.gz > "$RUNNER_TEMP/VibeOne.tar"
           test "$(git get-tar-commit-id < "$RUNNER_TEMP/VibeOne.tar")" = "$GITHUB_SHA"
       - run: npx playwright install --with-deps chromium
+      - run: npm run verify:installer -- "$RUNNER_TEMP/VibeOne-pilot/install.html"
       - run: npm run test:ui
       - run: bash scripts/test-container.sh
       - run: bash scripts/test-compose.sh

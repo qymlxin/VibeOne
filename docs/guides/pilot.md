@@ -29,6 +29,7 @@ npm run release:verify -- --dir ../VibeOne-with-image
 
 ## Review and receive
 
+- After checksum verification, open `install.html` in an offline browser. It prepares Compose settings or a Helm values file on this computer. To exercise downloads with an installed Playwright browser, run `npm run verify:installer -- ../VibeOne-release/install.html` from the trusted checkout. Keep downloaded settings outside the package. Never enter credential values.
 - Compare `manifest.json` with the approved Git revision. `VibeOne.tar.gz` extracts to `VibeOne/`. Check `preview.html` offline, then exercise the real server and a representative workflow in a test installation. The four documents in `contracts/` describe the public API, project configuration, company setup and project commands.
 
 - The six files in `sbom/` are pre-build CycloneDX software bills of materials generated with [npm sbom](https://docs.npmjs.com/cli/v10/commands/npm-sbom/). They describe each workspace separately. They omit development dependencies and system packages. They can include optional binaries for other platforms. Timestamps and inventory serial numbers change with each run. A source revision alone cannot guarantee identical images across builds.
@@ -51,4 +52,4 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
   --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
 ```
 
-The new format `io.vibeone.release.v1` includes a blank [acceptance record](../../deploy/pilot/ACCEPTANCE.md). Copy it out before filling it in. Image packages also carry `manage.sh` for local administration with Docker. Use it from the verified directory as documented in its README. The `pilot:pack` and `pilot:verify` aliases still work and verification accepts `io.vibeone.pilot.v1`. Old handoffs do not contain the new tools. Review the [distribution design](../design/delivery/distribution.md).
+The new format `io.vibeone.release.v2` includes a blank [acceptance record](../../deploy/pilot/ACCEPTANCE.md). Copy it out before filling it in. Image packages also carry `manage.sh` for local administration with Docker. Use it from the verified directory as documented in its README. The `pilot:pack` and `pilot:verify` aliases still work and verification accepts `io.vibeone.pilot.v1` and `io.vibeone.release.v1` with their original file lists. Old handoffs do not contain the new tools. Review the [distribution design](../design/delivery/distribution.md).
