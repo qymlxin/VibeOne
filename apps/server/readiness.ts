@@ -21,16 +21,20 @@ type Signals = {
   chat: Pick<ChatConnections, 'status'>
 }
 
-function targets(p: Project, origin: string) {
+function targets(p: Project, origin: string, issuer?: string) {
   const host = (url: string) => new URL(url).hostname
   return [
     host(origin),
     ...p.resources.map((r) => ('host' in r ? r.host : host(r.url))),
     ...p.environments.flatMap((e) => (e.delivery === 'webhook' ? [host(e.url)] : [])),
     ...p.subscriptions.map((s) => host(s.url)),
-    ...[p.gitlab?.projectUrl, p.quality?.merge?.projectUrl, p.jira?.site].flatMap((url) =>
-      url ? [host(url)] : [],
-    ),
+    ...[
+      issuer,
+      p.bot?.provider === 'enterprise' ? p.bot.url : undefined,
+      p.gitlab?.projectUrl,
+      p.quality?.merge?.projectUrl,
+      p.jira?.site,
+    ].flatMap((url) => (url ? [host(url)] : [])),
   ]
 }
 const optional = (enabled: boolean, pass: boolean): CheckState =>
@@ -73,7 +77,7 @@ export function readiness(
   const accounts = new Set(config.users.filter((u) => u.subject).map((u) => u.id))
   const mapped = p.members.filter((m) => accounts.has(m.id)).length
   add('identity', optional(!!config.oidc, mapped > 0), mapped, p.members.length)
-  const addresses = targets(p, origin)
+  const addresses = targets(p, origin, config.oidc?.issuer)
   const reserved = addresses.filter((host) =>
     /(?:^|\.)(?:example(?:\.com|\.net|\.org)?|invalid)\.?$/i.test(host),
   ).length
