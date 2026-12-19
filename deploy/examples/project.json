@@ -70,7 +70,11 @@
         }
       ],
       "runnerKey": "SHOP_RUNNER",
-      "runnerPolicy": { "engines": ["codex", "claude"], "readOnly": true, "dailyStarts": 30 },
+      "runnerPolicy": {
+        "engines": ["codex", "claude"],
+        "readOnly": true,
+        "dailyStarts": 30
+      },
       "intakeKey": "SHOP_TICKETS",
       "alertKey": "SHOP_ALERTS",
       "metricsKey": "SHOP_METRICS",
@@ -189,9 +193,33 @@
           "maxLines": 0,
           "environment": "live",
           "owner": "Operations"
+        },
+        {
+          "id": "canary-version",
+          "type": "runtime",
+          "name": "Orders host",
+          "url": "https://canary-ops.example/status",
+          "bearer": "SHOP_CANARY_READ",
+          "environment": "canary",
+          "owner": "Operations",
+          "target": {
+            "kind": "docker",
+            "name": "orders",
+            "scope": "registry.example/shop/orders",
+            "package": "orders",
+            "profile": "sha256:88a9cf0d5fd1cc4f4ec4d3be6786b8fa5b78fafde31e705c5bf44e323e1bd72b"
+          }
+        },
+        {
+          "id": "canary-http",
+          "type": "http",
+          "name": "Canary readiness",
+          "url": "https://canary.example/ready",
+          "environment": "canary",
+          "owner": "Operations"
         }
       ],
-      "promotionPath": ["preview", "live"],
+      "promotionPath": ["preview", "canary", "live"],
       "environments": [
         {
           "id": "preview",
@@ -199,6 +227,16 @@
           "production": false,
           "delivery": "manual",
           "checks": ["preview-http"]
+        },
+        {
+          "id": "canary",
+          "name": "Canary",
+          "production": false,
+          "delivery": "webhook",
+          "url": "https://canary-ops.example/deploy",
+          "signingKey": "SHOP_CANARY_SIGN",
+          "receiptKey": "SHOP_CANARY_RECEIPT",
+          "checks": ["canary-version", "canary-http"]
         },
         {
           "id": "live",

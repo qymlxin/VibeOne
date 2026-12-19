@@ -1,0 +1,16 @@
+{
+  "project": "SHOP",
+  "environment": "canary",
+  "workspace": "https://delivery.example",
+  "package": "orders",
+  "port": 4321,
+  "rolloutSeconds": 180,
+  "profile": {
+    "kind": "swarm",
+    "name": "orders",
+    "port": 8088,
+    "probe": "/healthz",
+    "repository": "registry.example/shop/orders",
+    "serviceId": "abcdeabcdeabcdeabcdeabcde"
+  }
+}

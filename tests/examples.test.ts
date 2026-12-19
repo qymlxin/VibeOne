@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { loadConfig } from '../apps/server/config.ts'
 import { receiverConfig } from '../apps/deployer/settings.ts'
-import { boundImage } from '../apps/server/config.ts'
+import { runtimeKinds } from '../packages/contracts/runtime.ts'
+import { resolveHost } from '../apps/deployer/runtime/profile.ts'
+import { hash } from '../apps/deployer/runtime/bundles.ts'
+import { boundRuntime, boundImage } from '../apps/server/config.ts'
 import { inventory } from '../apps/server/instance.ts'
 import { cloudEvent } from '../apps/server/channels.ts'
 import { parseBuild } from '../apps/server/builds.ts'
@@ -55,6 +58,19 @@ test('the example instance has isolated authority credentials and all sample inp
   assert.equal(target.delivery, 'webhook')
   assert.equal(target.production, true)
   assert.ok(target.checks.includes(alert.labels.vibeone_resource!))
+  for (const kind of runtimeKinds) {
+    const { profile, spec } = resolveHost(example('runtime/' + kind))
+    assert.equal(spec.runtime.kind, kind)
+    assert.equal(spec.runtime.package, p.quality?.package)
+    if (kind === 'docker') assert.deepEqual(spec.runtime, boundRuntime(p, spec.environment)?.target)
+    if (profile.kind === 'compose' || profile.kind === 'nginx') {
+      const filename = profile.kind === 'compose' ? 'compose.yaml' : 'nginx.conf'
+      assert.equal(
+        profile.checksum,
+        hash(readFileSync(new URL('../deploy/examples/runtime/' + filename, import.meta.url))),
+      )
+    }
+  }
   const receiver = receiverConfig.parse(example('deployer/config'))
   assert.equal(receiver.project, p.id)
   assert.equal(receiver.environment, target.id)

@@ -82,7 +82,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 3. 发布环境使用 `environments[].delivery` 的 `webhook` 模式，填写 HTTPS 地址、出站 `signingKey` 和独立的环境回执 `receiptKey`。凭据及环境授权分别隔离。仅非生产环境支持手工模式。每个环境至少关联一个同环境检查项。运维人员应保持现有目标与检查配置稳定，直至关闭或完成回滚。
 
-   [参考项目](../../deploy/examples/project.json)配置 `"promotionPath": ["preview", "live"]`，需同时设置 `quality`。依次指定 2 至 6 个不同的已有环境编号，仅末项允许生产环境。收到成功回执并完成检查后，运维按真实版本和依据向成员操作接口提交 `{"type":"release.promote","id":"SHOP-1","version":24,"nextEnvironment":"live","evidence":"预发验证通过"}`。然后为下一环境另行提交计划。策略或目标变化时暂停向前推进。参见[逐环境验证](../design/delivery/promotion.zh-CN.md)。沿用单环境交付时省略此属性。
+   [参考项目](../../deploy/examples/project.json)配置 `"promotionPath": ["preview", "canary", "live"]`，需同时设置 `quality`。依次指定 2 至 6 个不同的已有环境编号，仅末项允许生产环境。收到成功回执并完成检查后，运维按真实版本和依据向成员操作接口提交 `{"type":"release.promote","id":"SHOP-1","version":24,"nextEnvironment":"live","evidence":"预发验证通过"}`。然后为下一环境另行提交计划。策略或目标变化时暂停向前推进。参见[逐环境验证](../design/delivery/promotion.zh-CN.md)。沿用单环境交付时省略此属性。
 
 4. 流水线通过 `readDeployment` 校验原始字节及目标，持久化去重尝试编号，并针对相同制品执行已批准的部署流程。禁止把用户文本当命令执行。HTTP 2xx 只表示收到请求。实际结果核实后，使用该环境的回执密钥作为 `Authorization: Bearer …` 向 `/api/hooks/SHOP/receipts/live` 投递[回执](../../deploy/examples/receipt.json)。原样保留请求中的 `requirement`、`attempt` 和 `artifact`。回滚请求的制品已经是回退版本。填写 `success` 和可追溯的结果依据，重试必须保持回执一致。
 
