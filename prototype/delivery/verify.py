@@ -820,6 +820,8 @@ with sync_playwright() as playwright:
         button("添加HTTP").click()
         page.get_by_label("资源编号").fill("ready")
         page.locator("[name=name]").fill("服务检查")
+        page.get_by_label("所属环境编号").fill("preview")
+        page.get_by_label("负责人",exact=True).fill("运维组")
         page.locator("[name=url]").fill("https://shop.example/ready")
         button("加入方案").click()
         expect(page.get_by_role("alert").last).to_contain_text("已经接入")
