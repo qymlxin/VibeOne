@@ -1,0 +1,32 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { demoConfig, seedDemo } from '../apps/server/demo.ts'
+import { Store } from '../apps/server/store.ts'
+import { stages } from '../packages/contracts/model.ts'
+
+test('demo data uses normal gates, is isolated and never invents SDK execution', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'demo-'))
+  const file = join(dir, 'demo.sqlite')
+  const config = demoConfig('http://127.0.0.1:4317')
+  seedDemo(file, config)
+  seedDemo(file, config)
+  const store = new Store(file)
+  t.after(() => {
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  assert.deepEqual(
+    store
+      .list('VO', 'requirement')
+      .map((i) => i.stage)
+      .sort(),
+    [...stages].sort(),
+  )
+  assert.equal(store.count('VO', 'run'), 0)
+  assert.equal(store.count('LAB', 'requirement'), 0)
+  assert.equal(store.count('VO', 'intake', 'pending'), 3)
+  assert.ok(!config.projects.some((p) => p.runnerKey || p.bot || p.subscriptions.length))
+})

@@ -24,3 +24,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Integrated GitHub Issues, CloudEvents, Feishu WSClient, DingTalk Stream and an independent Ark or Bailian draft bot. Thirty-four tests passed with signed payloads, vendor message fixtures and stubbed draft HTTP. No external credentials used.
 - Added member-specific queues, favorites, comments, audit search, detail projections and transactional idempotency keys. Thirty-six tests passed, including redaction of private configuration.
 - Wired HTTP API with same-origin browser sessions, project checks, signed raw GitHub payloads, isolated machine credentials and polling workers. Forty tests passed including concurrent requests and session revocation.
+- Demo uses normal workflow gates for nine sample stages, plus a blank project. Loopback service and private key file bootstrap are separate. Forty-one tests passed and demo initialization is repeatable.
