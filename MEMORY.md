@@ -15,3 +15,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Implemented design, plan and task lifecycle, human reviews, acceptance, optional separate reviewers, cascading reopen and version conflict checks. Eleven tests passed.
 - Added explicit engine selection, bounded queue, frozen prompts, structured results, expiry and cancellation handling. Fourteen tests passed. No external runs.
 - Pinned Codex SDK 0.179.0 and Claude Agent SDK 0.3.353. Public APIs, restricted tools, step summaries, cancellation and validated role output only. Eighteen tests passed with installed SDK types and synthetic stream fixtures, no paid calls.
+- An isolated local Git clone persists per requirement. Opt-in diff sharing uses a private index. Worker heartbeat and cancellation are wired. Twenty-one tests passed, including real local clones and unchanged source staging.

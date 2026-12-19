@@ -190,12 +190,10 @@ export async function execute(order: WorkOrder, input: Omit<Execution, 'role'>, 
   if (order.engine === 'codex') {
     const { client, thread } = codexOptions(options)
     const sdk = new Codex(client)
-    const turn = await sdk
-      .startThread(thread)
-      .runStreamed(order.prompt, {
-        outputSchema: outputSchema(order.role),
-        signal: input.controller.signal,
-      })
+    const turn = await sdk.startThread(thread).runStreamed(order.prompt, {
+      outputSchema: outputSchema(order.role),
+      signal: input.controller.signal,
+    })
     return readCodex(turn.events, order.role, push)
   }
   if (order.engine === 'claude') {
