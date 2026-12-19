@@ -10,7 +10,7 @@
 
 - 参考 [Chatwoot 的回声事件处理](https://github.com/chatwoot/chatwoot/blob/develop/app/jobs/webhooks/whatsapp_events_job.rb)与 [GitHub 重投指南](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks)，区分投递与消息身份。GitHub 按项目、仓库 ID 和评论 ID 去重。飞书按项目、应用、会话和消息 ID 去重。重投不改首次原文与任何决定。文字相同或乱序送达的不同消息分别保留。
 
-- [GitLab 评论构建器](https://gitlab.com/gitlab-org/gitlab/-/raw/master/lib/gitlab/data_builder/note.rb)使用的[用户事件字段](https://gitlab.com/gitlab-org/gitlab/-/raw/master/app/models/user.rb)缺少可靠的机器人标记。GitLab、Jira 和钉钉回复匹配暂缓，待适配器能可靠确认身份、可见性和父消息后再接入。现有收件与出站行为保持不变。
+- [GitLab 评论构建器](https://gitlab.com/gitlab-org/gitlab/-/raw/master/lib/gitlab/data_builder/note.rb)使用的[用户事件字段](https://gitlab.com/gitlab-org/gitlab/-/raw/master/app/models/user.rb)缺少可靠的机器人标记。[GitLab 回复核实](gitlab-replies.zh-CN.md)在接收签名评论前增加独立只读查询。Jira 和钉钉回复匹配暂缓，待能可靠确认身份、可见性和父消息后再接入。两者现有收件与出站行为保持不变。
 
 ## 证据与决策
 

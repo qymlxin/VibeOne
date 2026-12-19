@@ -10,7 +10,7 @@ A product member can send an explicit [business question](feedback.md). A verifi
 
 - [Chatwoot's echo handling](https://github.com/chatwoot/chatwoot/blob/develop/app/jobs/webhooks/whatsapp_events_job.rb) and [GitHub redelivery guidance](https://docs.github.com/en/webhooks/using-webhooks/best-practices-for-using-webhooks) inform the separation between delivery and message identity. Deduplicate GitHub by project, repository ID and comment ID. For Feishu use project, app, conversation and message ID. Replays leave the first text and any decision untouched. Keep distinct messages even if text is identical or delivery order differs.
 
-- The [GitLab comment builder](https://gitlab.com/gitlab-org/gitlab/-/raw/master/lib/gitlab/data_builder/note.rb) includes [user hook attributes](https://gitlab.com/gitlab-org/gitlab/-/raw/master/app/models/user.rb) without a reliable bot flag. Defer GitLab, Jira and DingTalk reply matching until the adapter can establish trusted identity, visibility and parentage. Keep their current intake and outbound behavior.
+- The [GitLab comment builder](https://gitlab.com/gitlab-org/gitlab/-/raw/master/lib/gitlab/data_builder/note.rb) includes [user hook attributes](https://gitlab.com/gitlab-org/gitlab/-/raw/master/app/models/user.rb) without a reliable bot flag. [GitLab reply verification](gitlab-replies.md) adds a separate read check before accepting any signed note. Defer Jira and DingTalk replies until identity, visibility and parentage can all be proven. Keep their current intake and outbound behavior.
 
 ## Evidence and decisions
 
