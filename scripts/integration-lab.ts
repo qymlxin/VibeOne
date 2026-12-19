@@ -1,0 +1,325 @@
+import assert from 'node:assert/strict'
+import { createHmac, randomBytes, randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import {
+  buildFinished,
+  deploymentReceipt,
+  intakeRequested,
+} from '../packages/plugin-sdk/src/index.ts'
+import type { Detail, Page } from '../packages/contracts/views.ts'
+import type { Applied, Command } from '../packages/contracts/commands.ts'
+import type { AuditEvent, Probe } from '../packages/contracts/model.ts'
+import { Store } from '../apps/server/store.ts'
+import { loadConfig } from '../apps/server/config.ts'
+import { createServer } from '../apps/server/server.ts'
+import { client, partner } from './partner-lab.ts'
+
+const project = 'SHOP',
+  environment = 'live'
+const source = 'urn:lab:orders-ci'
+const roles = ['admin', 'product', 'developer', 'reviewer', 'operator', 'viewer'] as const
+type Role = (typeof roles)[number]
+const keys = new Map<string, string>()
+const secret = (name: string) => {
+  if (!keys.has(name)) keys.set(name, randomBytes(32).toString('base64url'))
+  return keys.get(name)!
+}
+const member = (role: Role) => secret('MEMBER_' + role.toUpperCase())
+const context = { source, id: 'build-1', time: new Date().toISOString(), subject: 'orders-1' }
+const partnerService = await partner(
+  project,
+  environment,
+  secret('PIPE_SIGN'),
+  secret('EVENT_SIGN'),
+)
+const directory = mkdtempSync(join(tmpdir(), 'vibeone-lab-'))
+const db = join(directory, 'delivery.sqlite')
+const store = new Store(db)
+async function start() {
+  const config = loadConfig(
+    {
+      users: roles.map((id) => ({ id, key: 'MEMBER_' + id.toUpperCase() })),
+      projects: [
+        {
+          id: project,
+          name: 'Local integration exercise',
+          members: roles.map((id) => ({
+            id,
+            name: id,
+            roles: id === 'operator' || id === 'developer' ? [id, 'reviewer'] : [id],
+          })),
+          separateReviews: true,
+          intakeKey: 'TICKETS',
+          alertKey: 'ALERTS',
+          github: { secret: 'ISSUES', repository: 'sample/orders' },
+          quality: { key: 'BUILDS', source, package: 'orders', required: ['unit', 'smoke'] },
+          environments: [
+            {
+              id: environment,
+              name: 'Simulated pipeline',
+              production: true,
+              delivery: 'webhook',
+              url: partnerService.url + '/pipeline',
+              signingKey: 'PIPE_SIGN',
+              receiptKey: 'PIPE_REPLY',
+              checks: ['ready'],
+            },
+          ],
+          resources: [
+            {
+              id: 'ready',
+              environment,
+              name: 'Local workload',
+              type: 'http',
+              url: partnerService.url + '/ready',
+              owner: 'operator',
+            },
+          ],
+          subscriptions: [
+            {
+              id: 'lab',
+              name: 'Lab subscriber',
+              url: partnerService.url + '/events',
+              signingKey: 'EVENT_SIGN',
+              events: ['release'],
+            },
+          ],
+        },
+      ],
+    },
+    secret,
+  )
+  const app = await createServer({ config, store, origin: 'http://127.0.0.1', background: true })
+  try {
+    const address = await app.listen({ host: '127.0.0.1', port: 0 })
+    return await exercise(client(Number(new URL(address).port)))
+  } finally {
+    await app.close()
+  }
+}
+type WithoutRef<T> = T extends { id: string; version: number } ? Omit<T, 'id' | 'version'> : never
+async function exercise(call: ReturnType<typeof client>) {
+  const api = '/api/projects/' + project,
+    hook = '/api/hooks/' + project
+  const media = { 'content-type': 'application/cloudevents+json' }
+  const command = (role: Role, data: Command, expected = 200) =>
+    call<Applied>(api + '/commands', member(role), data, {
+      headers: { 'idempotency-key': randomUUID() },
+      expected,
+    })
+  const ticket = intakeRequested(
+    { ...context, source: 'urn:lab:helpdesk', id: 'ticket-1', subject: 'support/1' },
+    { author: 'Support', text: 'Export a filtered order list' },
+  )
+  const intake = () =>
+    call<{ id: string; duplicate: boolean }>(hook + '/intake', secret('TICKETS'), ticket, {
+      headers: media,
+    })
+  const first = await intake()
+  assert.equal(first.duplicate, false)
+  assert.equal((await intake()).duplicate, true)
+  const issue = {
+    action: 'opened',
+    repository: { full_name: 'sample/orders' },
+    issue: {
+      number: 11,
+      title: 'Export selection',
+      body: 'Preserve the selected filter',
+      user: { login: 'support' },
+    },
+  }
+  const signature =
+    'sha256=' + createHmac('sha256', secret('ISSUES')).update(JSON.stringify(issue)).digest('hex')
+  const second = await call<{ id: string }>(hook + '/github', '', issue, {
+    headers: { 'x-github-event': 'issues', 'x-hub-signature-256': signature },
+  })
+  console.info('1/6  GitHub signature and CloudEvents ticket accepted. Duplicate ignored.')
+  const created = await command('product', {
+    type: 'requirement.create',
+    items: [first.id, second.id],
+    value: {
+      title: 'Filtered orders',
+      description: 'Export current selection.',
+      criteria: ['Only filtered rows are returned'],
+      priority: 1,
+      owner: 'product',
+    },
+  })
+  const id = created.id
+  let version = created.version!
+  const detail = () => call<Detail>(api + '/requirements/' + id, member('viewer'))
+  async function change(role: Role, action: WithoutRef<Command>, expected = 200) {
+    const response = await command(role, { id, version, ...action }, expected)
+    if (expected === 200) version = response.version!
+  }
+  assert.equal((await detail()).sources.length, 2)
+  await change('viewer', { type: 'requirement.confirm' }, 403)
+  await change('product', { type: 'requirement.confirm' })
+  await change('developer', {
+    type: 'design.save',
+    value: {
+      solution: 'Stream the authorized subset',
+      validation: 'Lab exercise for filter states',
+      risks: 'Limit export size',
+    },
+  })
+  await change('developer', {
+    type: 'task.import',
+    items: [
+      { title: 'Export endpoint', role: 'backend', after: [] },
+      { title: 'Coverage', role: 'qa', after: [0] },
+    ],
+    owner: 'developer',
+  })
+  await change('developer', { type: 'review.submit' })
+  const approve = {
+    type: 'review.decide',
+    outcome: 'approve',
+    reason: 'Checked approved scope',
+  } as const
+  await change('reviewer', approve)
+  await change(
+    'reviewer',
+    { type: 'task.move', taskId: 'T-2', status: 'done', evidence: 'Premature' },
+    409,
+  )
+  await change('developer', {
+    type: 'task.move',
+    taskId: 'T-1',
+    status: 'done',
+    evidence: 'Lab change 51',
+  })
+  await change('reviewer', {
+    type: 'task.move',
+    taskId: 'T-2',
+    status: 'done',
+    evidence: 'Lab test 52',
+  })
+  console.info('2/6  Merged both sources. Checked roles, review and task dependencies.')
+  const artifact = 'pkg:oci/orders@sha256%3A' + 'f'.repeat(64)
+  const build = buildFinished(context, artifact, {
+    requirement: id,
+    revision: version,
+    commit: 'a'.repeat(40),
+    checks: [
+      { name: 'unit', status: 'passed' },
+      { name: 'smoke', status: 'passed' },
+    ],
+  })
+  await change('developer', { type: 'review.submit', evidence: 'Lab change 51' }, 409)
+  const report = await call<{ id: string; status: string }>(
+    hook + '/builds',
+    secret('BUILDS'),
+    build,
+    { headers: media },
+  )
+  assert.equal(report.status, 'passed')
+  await change('developer', { type: 'review.submit', build: report.id, evidence: 'Lab change 51' })
+  await change('developer', approve, 403)
+  await change('reviewer', approve)
+  await change('reviewer', { ...approve, reason: 'Lab acceptance result' })
+  assert.equal((await detail()).item.build?.artifact, artifact)
+  console.info('3/6  Bound the CDEvents build to code review and acceptance.')
+  await change('operator', {
+    type: 'release.plan',
+    environment,
+    artifact,
+    fallback: 'orders:v1',
+    strategy: 'Local receiver only',
+  })
+  await change('operator', { type: 'release.decide', outcome: 'approve', reason: 'Applicant' }, 403)
+  await change('reviewer', {
+    type: 'release.decide',
+    outcome: 'approve',
+    reason: 'Checked artifact and fallback',
+  })
+  await change('operator', { type: 'release.dispatch' })
+  const job = await partnerService.firstRequest()
+  assert.equal(job.artifact, artifact)
+  assert.equal(job.action, 'deploy')
+  assert.equal((await detail()).item.stage, 'release')
+  const reply = deploymentReceipt(job, true, 'Lab receiver verified artifact')
+  await call(hook + '/receipts/' + environment, secret('PIPE_SIGN'), reply, { expected: 401 })
+  await call(hook + '/receipts/' + environment, secret('PIPE_REPLY'), reply)
+  const replay = await call<{ duplicate: boolean }>(
+    hook + '/receipts/' + environment,
+    secret('PIPE_REPLY'),
+    reply,
+  )
+  assert.ok(replay.duplicate)
+  assert.equal((await detail()).item.stage, 'observation')
+  console.info(
+    '4/6  Independently approved simulation. Verified signed dispatch, callback and replay.',
+  )
+  const probe = async () => {
+    await delay(5)
+    const record = await call<Probe>(api + '/probes/ready', member('operator'), {})
+    assert.equal(record.status, 'healthy')
+    assert.equal(record.attempt, job.attempt)
+  }
+  await probe()
+  const alert = {
+    fingerprint: 'lab-1',
+    startsAt: new Date().toISOString(),
+    labels: {
+      severity: 'warning',
+      alertname: 'OrderLatency',
+      vibeone_requirement: id,
+      vibeone_resource: 'ready',
+    },
+  }
+  const notify = (status: string) =>
+    call<{ id: string }[]>(hook + '/alerts', secret('ALERTS'), {
+      version: '4',
+      alerts: [{ ...alert, status }],
+    })
+  const incident = (await notify('firing'))[0]!
+  const close = { type: 'release.close', evidence: 'Recovery and health verified in lab' } as const
+  version = (await detail()).item.version
+  await change('operator', close, 409)
+  await command('operator', { type: 'incident.acknowledge', id: incident.id, version: 1 })
+  await notify('resolved')
+  await change('operator', close, 409)
+  await command('operator', { type: 'incident.followUp', id: incident.id, version: 3 })
+  await probe()
+  await change('operator', close)
+  const result = await detail()
+  assert.equal(result.item.stage, 'done')
+  assert.equal(result.item.releases.at(-1)?.observations?.[0]?.attempt, job.attempt)
+  assert.ok(result.incidents[0]?.intake)
+  console.info(
+    '5/6  Alertmanager recovery required fresh health evidence and created a follow-up ticket.',
+  )
+  const notices = await partnerService.completed()
+  const audit = await call<Page<AuditEvent>>(api + '/queue?kind=audit&limit=100', member('viewer'))
+  assert.ok(audit.items.some((e) => e.type === 'release.close' && e.actor.id === 'operator'))
+  console.info(
+    '6/6  Verified ' +
+      notices +
+      ' signed subscription events and ' +
+      audit.total +
+      ' audit entries.',
+  )
+  return id
+}
+try {
+  console.info(
+    'VibeOne · loopback only. Simulated workload and pipeline. No customer credentials or model calls.',
+  )
+  const id = await start()
+  store.close()
+  const reopened = new Store(db)
+  try {
+    assert.equal(reopened.get(project, 'requirement', id).stage, 'done')
+  } finally {
+    reopened.close()
+  }
+  console.info('PASS · ' + id + ' survived a database reopen.')
+} finally {
+  if (store.db.isOpen) store.close()
+  await partnerService.close()
+  rmSync(directory, { recursive: true, force: true })
+}
