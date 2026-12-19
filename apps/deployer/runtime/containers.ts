@@ -101,6 +101,7 @@ function readContainer(data: string, profile: ImageProfile) {
     throw Error('Uncertain container state')
   return {
     status,
+    startedAt: typeof since === 'string' ? since : undefined,
     started,
     neverStarted,
     id,

@@ -193,3 +193,23 @@ export async function machine(t: TestContext, kind: SingleProfile['kind'] = 'doc
       engine().recover(order.attempt, signal, verified),
   }
 }
+
+export type Machine = Awaited<ReturnType<typeof machine>>
+export async function interrupt(m: Machine, edge: number, order: Deployment = m.job) {
+  const stop = () => {
+    throw Error('simulated interruption')
+  }
+  m.controls.before = (op) => {
+    if ((edge === 1 && op === 'stop') || (edge === 5 && op === 'start')) stop()
+  }
+  m.controls.after = (op) => {
+    const boundary = ['create', '', 'stop', 'rename:' + standby, 'rename:' + official, '', 'start']
+    if (boundary[edge] === op) stop()
+  }
+  const held = await m.accept(order).start!(signal)
+  assert.equal(held.state, 'uncertain')
+  m.controls.before = () => {}
+  m.controls.after = () => {}
+  m.restart()
+  return held
+}

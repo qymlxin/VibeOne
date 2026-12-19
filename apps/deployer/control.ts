@@ -36,12 +36,14 @@ export async function control({
   verified,
   listen,
   recover,
+  local,
 }: {
   root: string
   spec: Destination | HostDestination
   command: string
   attempt?: string
   verified: boolean
+  local?: (journal: Journal) => Promise<void>
   listen: (journal: Journal) => Promise<{ close: () => Promise<void> }>
   recover: (
     journal: Journal,
@@ -70,6 +72,8 @@ export async function control({
         if (result.state !== 'settled') process.exitCode = 1
         return
       }
+      if (command === 'reconcile' && local) return await local(journal)
+      if (command !== 'serve') throw Error('Unexpected operation')
       const service = await listen(journal)
       console.info('Deployment receiver · http://127.0.0.1:' + spec.port + '/deploy')
       const held = journal.active()

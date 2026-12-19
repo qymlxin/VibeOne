@@ -4,6 +4,7 @@ import { control } from '../control.ts'
 import { serveReceiver } from '../listener.ts'
 import { read } from '../settings.ts'
 import { hostDelivery, inspectHost } from './engine.ts'
+import { containerRecovery } from './reconcile.ts'
 import { runtimeDriver, render } from './drivers.ts'
 import { hostSettings, resolveHost } from './profile.ts'
 import { packBundle, stageBundle } from './bundles.ts'
@@ -63,8 +64,8 @@ async function main() {
     return
   }
   if (
-    !['serve', 'recover', 'status'].includes(command) ||
-    (command === 'recover' && !arg) ||
+    !['serve', 'recover', 'status', 'reconcile'].includes(command) ||
+    ((command === 'recover' || command === 'reconcile') && !arg) ||
     (arg && (command === 'serve' || !/^[a-f0-9-]{36}$/.test(arg))) ||
     (flag && (command !== 'recover' || flag !== '--verified-unchanged'))
   )
@@ -75,6 +76,13 @@ async function main() {
     command,
     attempt: arg,
     verified: !!flag,
+    local: async (journal) => {
+      if (!arg || (profile.kind !== 'docker' && profile.kind !== 'podman'))
+        throw Error('Expected a standalone container')
+      const result = await containerRecovery({ journal, profile, spec, attempt: arg }).preview()
+      json(result)
+      if (result.decision.action === 'manual-review') process.exitCode = 1
+    },
     listen: (journal) =>
       serveReceiver(spec.port, hostDelivery(spec, secrets, journal, driver), console.info, {
         secrets,
@@ -89,7 +97,7 @@ main().catch(() => {
     'Runtime unavailable. Check the arguments, private configuration, local service, staged versions and exclusive receiver lease.',
   )
   console.error(
-    'Usage: runtime pack SOURCE LAYOUT | pack-route TEMPLATE CANDIDATE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|traffic|check|inspect|serve|status|recover) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged]',
+    'Usage: runtime pack SOURCE LAYOUT | pack-route TEMPLATE CANDIDATE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|traffic|check|inspect|serve|status|recover|reconcile) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged]',
   )
   process.exitCode = 1
 })
