@@ -1,5 +1,6 @@
 import { WorkerSetupStudy } from './worker-setup-study.jsx'
 import { AuditStudy } from './audit-study.jsx'
+import { NotificationsStudy } from './notifications-study.jsx'
 import { IterationStudy } from './iteration-study.jsx'
 import { TopologyStudy } from './topology-study.jsx'
 import { IdentityStudy } from './identity-study.jsx'
@@ -1032,6 +1033,8 @@ createRoot(document.getElementById('root')).render(
     <WorkerSetupStudy />
   ) : location.hash === '#audit-export' ? (
     <AuditStudy />
+  ) : location.hash === '#notifications' ? (
+    <NotificationsStudy Modal={Modal} />
   ) : location.hash === '#iterations' ? (
     <IterationStudy Modal={Modal} />
   ) : location.hash === '#topology' ? (
