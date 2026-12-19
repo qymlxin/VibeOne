@@ -533,6 +533,37 @@ function ReadinessPage() {
     </PageShell>
   )
 }
+function InstallPage() {
+  const { ws, go } = useApp()
+  const admin = allowed(ws.member, 'admin')
+  const ui = useQuery({
+    queryKey: ['install-view'],
+    queryFn: () => import('./install-view.tsx'),
+    enabled: admin,
+    staleTime: Infinity,
+  })
+  return (
+    <PageShell
+      subtitle="准备企业私有部署参数。团队与身份设置请使用新实例向导。"
+      action={
+        <button className="outline" onClick={() => go('integrations')}>
+          返回集成
+        </button>
+      }
+    >
+      {!admin ? (
+        <Empty>仅管理员可以准备部署文件。</Empty>
+      ) : !ui.data ? (
+        <Waiting
+          error={ui.error ? new Error('安装向导加载失败，请刷新后重试。') : undefined}
+          retry={() => location.reload()}
+        />
+      ) : (
+        <ui.data.InstallPlanner key={ws.project.id} />
+      )}
+    </PageShell>
+  )
+}
 function ConfigPage() {
   const { ws, go } = useApp()
   const admin = allowed(ws.member, 'admin')
@@ -595,6 +626,21 @@ function Integrations() {
         <p className="note info">
           本机演示仅连接本服务的健康端点。消息样例、人员和发布演练均使用独立的演示数据。
         </p>
+      )}
+      {allowed(ws.member, 'admin') && (
+        <button
+          type="button"
+          className="wide-row"
+          aria-label="安装 VibeOne"
+          onClick={() => go('install')}
+        >
+          <Server size={18} />
+          <span className="grow">
+            <strong>安装 VibeOne</strong>
+            <p className="muted">在本机准备 Docker Compose 或 Helm 部署文件。</p>
+          </span>
+          <ChevronRight size={16} />
+        </button>
       )}
       {sections.map(([name, types]) => (
         <section key={name} className="integration">
@@ -719,6 +765,8 @@ export function Destination() {
       return <Incidents />
     case 'readiness':
       return <ReadinessPage />
+    case 'install':
+      return <InstallPage />
     case 'connections':
       return <ConfigPage />
     case 'members':

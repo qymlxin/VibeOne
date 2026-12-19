@@ -355,7 +355,8 @@ function Shell({
                   (name === 'runs' && ['usage', 'worker'].includes(current.view)) ||
                   (name === 'releases' && current.view === 'flow') ||
                   (name === 'resources' && current.view === 'topology') ||
-                  (name === 'integrations' && ['connections', 'readiness'].includes(current.view))
+                  (name === 'integrations' &&
+                    ['connections', 'readiness', 'install'].includes(current.view))
                 const count = field ? ws.counts[field] : 0
                 return (
                   <button

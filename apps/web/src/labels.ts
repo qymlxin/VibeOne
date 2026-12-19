@@ -28,6 +28,7 @@ export const navLabels = {
   members: '成员与权限',
   integrations: '集成与插件',
   connections: '接入配置',
+  install: '安装 VibeOne',
   readiness: '交付自检',
   audit: '审计日志',
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Brand } from '../../apps/web/src/brand.tsx'
-import { InstallPlanner } from './install-view.tsx'
+import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
 import './install-shell.css'
 
 export function Installer() {

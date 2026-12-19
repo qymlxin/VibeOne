@@ -18,7 +18,7 @@ import {
   prepareInstall,
   type Field,
   type Output,
-} from '../../packages/contracts/install-values.ts'
+} from '../../../packages/contracts/install-values.ts'
 import './install-view.css'
 const routes: Record<string, string> = {
   internal: '仅 ClusterIP',

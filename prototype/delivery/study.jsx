@@ -1,4 +1,4 @@
-import { InstallPlanner } from './install-view.tsx'
+import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
 import { Installer } from './install-study.tsx'
 import { WorkerSetupStudy } from './worker-setup-study.jsx'
 import { AuditStudy } from './audit-study.jsx'
