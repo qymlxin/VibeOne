@@ -17,7 +17,9 @@ export const memberAction = z.discriminatedUnion('action', [
       .trim()
       .min(1)
       .max(64)
-      .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+      // JSON Schema clients vary in support for Unicode property escapes.
+      .refine((name) => !/[\p{Cc}\p{Cf}]/u.test(name))
+      .describe('A trimmed name without Unicode control or format characters (Cc and Cf).'),
     roles,
   }),
   z.strictObject({ action: z.literal('roles'), ...current, roles }),

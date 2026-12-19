@@ -141,3 +141,12 @@ GitHub、GitLab 和 Jira Cloud 需按计划单独配置评论令牌引用 `feedb
 2. 可信 CI 从已合并的最终提交构建，向 `customData` 写入实际 `commit` 和数字 `change`（PR 编号或项目内 MR IID）。如开启执行器源码核对，还需传准确的 `tree`。若合并改变了源码树，应重新核对改动。跨仓库来源、未合并、未明确返回合并提交或目标分支不符均无法通过。GitLab 仅在没有合并提交时接受明确的压缩提交。
 
 3. 在任务页展开构建检查，核对原始链接。只有最新收到的构建可以送审。重复投递使用同一事件编号，重新查询失败项需新的事件编号。交付快照记录平台、项目编号、合并编号与 JSON 数组 `[projectUrl, branch]` 的 SHA-256 摘要，排除令牌、标题和讨论。详见[核对规则](../design/delivery/merge.zh-CN.md)。
+
+## 查看分工和需求前置分页
+
+使用项目成员令牌及项目前缀 `/api/projects/{project}/`。OpenAPI 已列出两种响应，参数组合不合法时服务端拒绝。以 `total` 和 `offset + items.length` 判断是否需要下一页。
+
+- [迭代分工](iteration-workload.zh-CN.md)使用 `GET iterations/{id}/workload?view=members` 或 `?view=tasks&owner=dev1`。调整参考上限须保留响应中的 `stamp`。未拆解需求不含 `task`。
+- [前置依赖](requirement-dependencies.zh-CN.md)支持项目成员读取 `GET requirements/{id}/dependencies?view=history`。只有产品或管理员能在可编辑的需求上请求 `?view=candidates&q=export`。
+
+管理员可用 `GET members` 读取角色与状态。`POST members` 需要启用本地邀请，不能改动固定身份。邀请和重置可能返回一次性邀请码。响应不得记录到日志、共享构建产物或 HTTP 缓存。按[安装手册](install.zh-CN.md)所述流程单独交给目标成员。

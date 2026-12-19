@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import { memberAction } from '../packages/contracts/members.ts'
+import { workloadQuery } from '../apps/server/workload-views.ts'
+import { dependencyQuery } from '../apps/server/dependency-views.ts'
+import { directoryList, issued, workloadResponse, dependencyResponse } from './member-responses.ts'
 import { auditBatch, auditQuery } from '../packages/contracts/audit.ts'
 import {
   iterationReport,
@@ -57,6 +61,11 @@ const accepted = z.object({ id, duplicate: z.boolean() })
 const applied = z.object({ id, version: z.int().positive().optional(), requirement: id.optional() })
 const shapes = {
   Command: command,
+  MemberAction: memberAction,
+  MemberDirectory: directoryList,
+  MemberResult: issued,
+  WorkloadPage: workloadResponse,
+  DependencyPage: dependencyResponse,
   ConnectionPlan: connectionPlan,
   FeedbackAction: feedbackAction,
   SourceReplyPage: replyPage,
@@ -169,6 +178,22 @@ function query(shape: z.ZodType = pageQuery) {
     schema: part,
   }))
 }
+// One OpenAPI parameter per name. The selected view still governs which combinations are legal.
+function byView(branches: readonly z.ZodType[]) {
+  const groups = branches.map((branch) => query(branch))
+  const names = new Set(groups.flatMap((group) => group.map((p) => p.name)))
+  return [...names].map((name) => {
+    const refs = groups.flatMap((group) => group.filter((p) => p.name === name))
+    const distinct = new Map(refs.map((p) => [JSON.stringify(p.schema), p.schema]))
+    return {
+      in: 'query',
+      name,
+      required: refs.length === groups.length && refs.every((p) => p.required),
+      schema: distinct.size === 1 ? refs[0]!.schema : { anyOf: [...distinct.values()] },
+    }
+  })
+}
+
 interface Operation {
   operationId: string
   summary: string
@@ -214,6 +239,23 @@ function api(version: string) {
     })
   const p = '/api/projects/{project}/'
   const h = '/api/hooks/{project}/'
+  add('get', p + 'members', {
+    operationId: 'memberDirectory',
+    summary: 'List project members and invitations as an administrator',
+    description:
+      'Requires administrator privileges. Identity sources are configuration, enterprise or a project-local invitation. A fixed account has version zero.',
+    auth: 'member',
+    result: 'MemberDirectory',
+  })
+  add('post', p + 'members', {
+    operationId: 'changeMember',
+    summary: 'Manage local members as a project administrator',
+    description:
+      'Requires local invitations and administrator privileges. Invitations require a new request UUID. Other actions require the current member version. An invitation or reset returns a one-time code. Do not log or cache the response. Only the original request can return the code.',
+    auth: 'member',
+    body: { [json]: 'MemberAction' },
+    result: 'MemberResult',
+  })
   add('get', p + 'workspace', {
     operationId: 'workspace',
     summary: 'Read project summary, capabilities and navigation counts',
@@ -310,6 +352,15 @@ function api(version: string) {
     auth: 'member',
     result: 'IterationReport',
   })
+  add('get', p + 'iterations/{id}/workload', {
+    operationId: 'iterationWorkload',
+    summary: 'Inspect open assignments or a saved iteration workload',
+    description:
+      'For view=members the scope defaults to assigned and also accepts all, over or handover. For view=tasks the scope defaults to all. Only tasks accept owner, except with scope=unsplit. Limit 12 rows. Keep the returned stamp for optimistic capacity edits. Earlier closures without a snapshot cannot be reconstructed.',
+    auth: 'member',
+    parameters: byView(workloadQuery.options),
+    result: 'WorkloadPage',
+  })
   add('get', p + 'queue', {
     operationId: 'queue',
     summary: 'Read a page from a project queue',
@@ -330,6 +381,15 @@ function api(version: string) {
     summary: 'Read a requirement with linked delivery evidence',
     auth: 'member',
     result: 'ProjectView',
+  })
+  add('get', p + 'requirements/{id}/dependencies', {
+    operationId: 'requirementDependencies',
+    summary: 'Inspect prerequisite history or search eligible candidates',
+    description:
+      'Project members may read view=history with offset. Only product members and administrators may request view=candidates on an editable requirement. Only candidates accept q. Limit 12 rows. Active links appear in the requirement detail.',
+    auth: 'member',
+    parameters: byView(dependencyQuery.options),
+    result: 'DependencyPage',
   })
   add('get', p + 'requirements/{id}/links', {
     operationId: 'links',

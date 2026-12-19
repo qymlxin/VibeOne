@@ -52,7 +52,14 @@ test('each documented API operation exists with matching parameters, credentials
   assert.ok(seen.has('ownedWork'))
   assert.ok(seen.has('sourceReplies'))
   assert.ok(seen.has('incidentReview'))
-  assert.equal(seen.size, 42)
+  for (const name of [
+    'memberDirectory',
+    'changeMember',
+    'iterationWorkload',
+    'requirementDependencies',
+  ])
+    assert.ok(seen.has(name))
+  assert.equal(seen.size, 46)
   assert.ok(seen.has('workerSetup'))
   assert.ok(seen.has('exportAudit') && seen.has('collectAudit'))
   assert.ok(seen.has('notifications'))

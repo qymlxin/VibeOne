@@ -141,3 +141,12 @@ In the CI connection, enable **核对仓库合并记录**. Set the canonical HTT
 2. From trusted CI, build the final merged commit and send the actual `commit` and numeric `change` (PR number or project-local MR IID) in `customData`. For runner tree matching, also send the exact `tree`. A merge that changes that tree requires another review cycle. A fork, an open change, an unreported merge SHA or an unrelated branch cannot qualify. GitLab's explicit squash SHA is accepted only without a merge SHA.
 
 3. In the task view expand the build checks and inspect the verified link. The newest received build must pass. Duplicate delivery uses the same event ID. To repeat a failed lookup use a new event ID. Frozen delivery evidence records the platform, project ID, number and SHA-256 of the JSON array `[projectUrl, branch]`. No repository token, title or conversation is included. See the [verification rules](../design/delivery/merge.md).
+
+## Inspect workload and prerequisite pages
+
+Use the project member bearer token and the project prefix `/api/projects/{project}/`. The OpenAPI export includes both response shapes. A rejected combination is an error. Compare `total` with `offset + items.length` before requesting more rows.
+
+- For [iteration workload](iteration-workload.md) request `GET iterations/{id}/workload?view=members` or `?view=tasks&owner=dev1`. Keep the returned `stamp` for capacity changes. An unsplit requirement has no `task`.
+- For [prerequisites](requirement-dependencies.md) members can request `GET requirements/{id}/dependencies?view=history`. Only product members or administrators can request `?view=candidates&q=export` for an editable requirement.
+
+Administrator `GET members` returns roles and state. `POST members` requires local invitations to be enabled and cannot change a fixed identity. Issuance and reset can return a one-time code. Never put this response in logs, shared build output or an HTTP cache. Hand it to the intended user privately using the invitation flow described in the [installation guide](install.md).
