@@ -569,7 +569,7 @@ function api(version: string) {
     operationId: 'acceptJiraCreated',
     summary: 'Receive labeled Jira Cloud issues on creation',
     description:
-      'Signed project, key and site must match. Events outside the creation subscription, without the configured label or with an issue security level are ignored.',
+      'Signed project, key and site must match. A labeled creation must explicitly carry issue.fields.security set to null. A missing field returns 422 jira_security_missing. Events outside the creation subscription, without the configured label or with an issue security level are ignored.',
     auth: 'jira',
     body: { [json]: 'JiraCreated' },
     result: 'IssueResult',

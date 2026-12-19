@@ -27,6 +27,7 @@ export const jiraIssue = created.extend({
   user: z.object({ displayName: z.string().max(500).nullish() }).nullish(),
   issue: issue.extend({
     fields: issue.shape.fields.extend({
+      security: z.null(),
       summary: z.string().trim().min(1).max(500),
       description: z.union([z.string(), document]).nullish(),
     }),
@@ -76,32 +77,34 @@ function extract(doc: z.infer<typeof document>) {
   visit(doc.content, 0)
   return lines.join('').trim()
 }
-export function jira(
-  raw: Buffer,
-  signature: string | undefined,
-  link: NonNullable<Project['jira']>,
-  token: string,
-): Incoming | null {
-  const expected = 'sha256=' + createHmac('sha256', token).update(raw).digest('hex')
-  requireThat(sameToken(signature, expected), 'Jira 签名无效', 401)
+type JiraLink = NonNullable<Project['jira']>
+type Classification =
+  | { status: 'compatible'; item: Incoming }
+  | {
+      status: 'other_event' | 'outside_scope' | 'label_missing' | 'security_missing' | 'restricted'
+    }
+
+function classify(raw: Buffer, link: JiraLink): Classification {
   let payload: unknown
   try {
     payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw))
   } catch {
     throw new SyntaxError('Invalid JSON')
   }
-  if (envelope.parse(payload).webhookEvent !== 'jira:issue_created') return null
+  if (envelope.parse(payload).webhookEvent !== 'jira:issue_created')
+    return { status: 'other_event' }
   const { issue: item } = created.parse(payload)
   const { project, security, labels } = item.fields
-  requireThat(
-    project.id === link.projectId &&
-      project.key === link.projectKey &&
-      item.key.startsWith(project.key + '-') &&
-      ['2', '3'].some((v) => item.self === link.site + '/rest/api/' + v + '/issue/' + item.id),
-    'Jira 站点或项目未授权',
-    403,
+  if (
+    project.id !== link.projectId ||
+    project.key !== link.projectKey ||
+    !item.key.startsWith(project.key + '-') ||
+    !['2', '3'].some((v) => item.self === link.site + '/rest/api/' + v + '/issue/' + item.id)
   )
-  if (security != null || !labels?.includes(link.label)) return null
+    return { status: 'outside_scope' }
+  if (!labels?.includes(link.label)) return { status: 'label_missing' }
+  if (security === undefined) return { status: 'security_missing' }
+  if (security !== null) return { status: 'restricted' }
   const {
     user,
     issue: {
@@ -112,15 +115,46 @@ export function jira(
     typeof description === 'string' ? description.trim() : description && extract(description)
   const text = [summary, detail].filter(Boolean).join('\n\n')
   return {
-    source: 'jira',
-    ticket: { number: item.id, objectId: item.id },
-    externalId: JSON.stringify([link.site, link.projectId, item.id]),
-    author: user?.displayName?.trim().slice(0, 180) || 'Jira',
-    origin: item.key,
-    url: link.site + '/browse/' + item.key,
-    text:
-      text.length <= 24000
-        ? text
-        : text.slice(0, 23950).replace(/[\uD800-\uDBFF]$/, '') + '\n… 完整内容见原工单',
+    status: 'compatible',
+    item: {
+      source: 'jira',
+      ticket: { number: item.id, objectId: item.id },
+      externalId: JSON.stringify([link.site, link.projectId, item.id]),
+      author: user?.displayName?.trim().slice(0, 180) || 'Jira',
+      origin: item.key,
+      url: link.site + '/browse/' + item.key,
+      text:
+        text.length <= 24000
+          ? text
+          : text.slice(0, 23950).replace(/[\uD800-\uDBFF]$/, '') + '\n… 完整内容见原工单',
+    },
   }
+}
+
+// The offline upgrade check exposes classification only. It cannot supply trusted intake.
+export function checkJiraSample(raw: Buffer, link: JiraLink) {
+  try {
+    return classify(raw, link).status
+  } catch {
+    return 'invalid_event' as const
+  }
+}
+
+export function jira(
+  raw: Buffer,
+  signature: string | undefined,
+  link: NonNullable<Project['jira']>,
+  token: string,
+): Incoming | null {
+  const expected = 'sha256=' + createHmac('sha256', token).update(raw).digest('hex')
+  requireThat(sameToken(signature, expected), 'Jira 签名无效', 401)
+  const result = classify(raw, link)
+  requireThat(result.status !== 'outside_scope', 'Jira 站点或项目未授权', 403)
+  requireThat(
+    result.status !== 'security_missing',
+    'Jira 建单事件缺少 issue.fields.security，请核对授权和事件结构。',
+    422,
+    'jira_security_missing',
+  )
+  return result.status === 'compatible' ? result.item : null
 }
