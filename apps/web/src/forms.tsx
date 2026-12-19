@@ -1,0 +1,456 @@
+import { useState } from 'react'
+import {
+  taskRoles,
+  type Brief,
+  type Definition,
+  type DesignInput,
+  type Requirement,
+  type Task,
+  type TaskRole,
+} from '../../../packages/contracts/model.ts'
+import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
+import { useApp } from './api.ts'
+import { priorityText, roleText, stagesText } from './labels.ts'
+
+export type Draft = Partial<Brief> & { questions?: string[] }
+export const revision = ({ id, version }: { id: string; version: number }) => ({ id, version })
+type Edit = Close & { item: Requirement }
+
+export function DefinitionForm({
+  item,
+  initial,
+  items = [],
+  close,
+}: Close & {
+  item?: Requirement
+  initial?: Draft
+  items?: string[]
+}) {
+  const { apply, go } = useApp()
+  const draft = initial ?? item
+  return (
+    <Form
+      wide
+      close={close}
+      title={item ? '编辑需求' : items.length ? '从收件创建需求' : '新建需求'}
+      submit={item ? '保存修改' : '创建需求'}
+      success={item ? '已保存需求' : '需求已创建'}
+      send={async (form, _, key) => {
+        const data: Definition = {
+          title: value(form, 'title'),
+          description: value(form, 'description'),
+          criteria: lines(form, 'criteria'),
+          priority: Number(value(form, 'priority')) as Definition['priority'],
+          owner: value(form, 'owner'),
+          due: value(form, 'due') || undefined,
+        }
+        if (
+          !data.criteria.length ||
+          data.criteria.length > 30 ||
+          data.criteria.some((c) => c.length > 2400)
+        )
+          throw Error('请填写 1–30 条验收标准，每条最多 2400 字')
+        if (item) return apply({ type: 'requirement.update', ...revision(item), value: data }, key)
+        const result = await apply({ type: 'requirement.create', value: data, items }, key)
+        go('work', result.id)
+      }}
+    >
+      {!!items.length && (
+        <div className="note info">创建后保留 {items.length} 条原始消息，便于回查。</div>
+      )}
+      {initial?.questions?.length ? (
+        <div className="note">
+          <strong>待确认的问题</strong>
+          {initial.questions.map((q, i) => (
+            <p key={i}>{q}</p>
+          ))}
+        </div>
+      ) : null}
+      <label>
+        需求标题
+        <input
+          name="title"
+          placeholder="用一句话描述期望的变化"
+          defaultValue={draft?.title}
+          required
+          maxLength={180}
+        />
+      </label>
+      <label>
+        需求说明
+        <textarea
+          name="description"
+          rows={5}
+          placeholder="谁在什么场景下遇到了什么问题？这次要解决哪些问题？"
+          defaultValue={draft?.description}
+          required
+          maxLength={12000}
+        />
+      </label>
+      <label>
+        验收标准
+        <textarea
+          name="criteria"
+          rows={3}
+          placeholder="每行一个可验证的结果"
+          defaultValue={draft?.criteria?.join('\n')}
+          required
+        />
+      </label>
+      <div className="field-grid">
+        <MemberSelect selected={item?.owner} />
+        <label>
+          优先级
+          <select name="priority" defaultValue={item?.priority ?? 2}>
+            {priorityText.map((p, i) => (
+              <option value={i} key={i}>
+                P{i} · {p}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          目标日期（可选）
+          <input name="due" type="date" defaultValue={item?.due} />
+        </label>
+      </div>
+    </Form>
+  )
+}
+
+export function DesignForm({ item, initial, close }: Edit & { initial?: DesignInput }) {
+  const { apply, go } = useApp()
+  const draft = initial ?? item.designs.at(-1),
+    next = item.designs.length + 1
+  return (
+    <Form
+      title={'编写方案 v' + next}
+      submit={'保存为 v' + next}
+      wide
+      close={close}
+      send={async (form, _, key) => {
+        await apply(
+          {
+            type: 'design.save',
+            ...revision(item),
+            value: {
+              solution: value(form, 'solution'),
+              risks: value(form, 'risks'),
+              validation: value(form, 'validation'),
+            },
+          },
+          key,
+        )
+        go('work', item.id, 'design')
+      }}
+    >
+      <div className="note">
+        {initial ? '请核对 AI 建议与实际验证记录。' : ''}
+        保存后创建独立版本，保留以前的方案和评审结论。
+      </div>
+      <label>
+        设计方案
+        <textarea
+          name="solution"
+          rows={6}
+          required
+          maxLength={12000}
+          defaultValue={draft?.solution}
+          placeholder="范围、用户流程、接口、数据与关键技术选择"
+        />
+      </label>
+      <label>
+        原型与验证记录
+        <textarea
+          name="validation"
+          rows={4}
+          required
+          maxLength={12000}
+          defaultValue={draft?.validation}
+          placeholder="附上原型地址，记录页面状态走查和技术验证结果"
+        />
+      </label>
+      <label>
+        风险与应对
+        <textarea
+          name="risks"
+          rows={3}
+          required
+          maxLength={12000}
+          defaultValue={draft?.risks}
+          placeholder="列出风险、检测方法与回退措施"
+        />
+      </label>
+    </Form>
+  )
+}
+export function TaskForm({ item, task, close }: Edit & { task?: Task }) {
+  const { apply, go } = useApp()
+  const choices = item.tasks.filter((t) => t.id !== task?.id)
+  return (
+    <Form
+      title={task ? '编辑任务 ' + task.id : '新建任务'}
+      submit={task ? '保存任务' : '添加任务'}
+      close={close}
+      send={async (form, _, key) => {
+        await apply(
+          {
+            type: 'task.save',
+            ...revision(item),
+            taskId: task?.id,
+            value: {
+              title: value(form, 'title'),
+              owner: value(form, 'owner'),
+              role: value(form, 'role') as TaskRole,
+              dependencies: form.getAll('after').map(String),
+            },
+          },
+          key,
+        )
+        go('work', item.id, 'tasks')
+      }}
+    >
+      <label>
+        任务名称
+        <input
+          name="title"
+          required
+          maxLength={180}
+          defaultValue={task?.title}
+          placeholder="说明这项任务的交付结果"
+        />
+      </label>
+      <div className="field-grid">
+        <label>
+          开发角色
+          <select name="role" defaultValue={task?.role ?? 'developer'}>
+            {taskRoles.map((r) => (
+              <option value={r} key={r}>
+                {roleText[r]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <MemberSelect selected={task?.owner} />
+      </div>
+      {choices.length > 0 && (
+        <div>
+          <h3>前置任务</h3>
+          <p className="muted">勾选的任务全部完成后，才能开始这项工作。</p>
+          {choices.map((t) => (
+            <label className="check" key={t.id}>
+              <input
+                type="checkbox"
+                name="after"
+                value={t.id}
+                defaultChecked={task?.dependencies.includes(t.id)}
+              />
+              <code>{t.id}</code>
+              {t.title}
+            </label>
+          ))}
+        </div>
+      )}
+    </Form>
+  )
+}
+export type TaskOperation = 'remove' | 'todo' | 'doing' | 'done'
+export function MoveTaskForm({
+  item,
+  task,
+  action,
+  close,
+}: Edit & { task: Task; action: TaskOperation }) {
+  const { apply } = useApp()
+  const verb = { remove: '移除任务', todo: '重开任务', doing: '开始任务', done: '完成任务' }[action]
+  return (
+    <Form
+      title={verb + ' · ' + task.id}
+      submit={verb}
+      close={close}
+      danger={action === 'remove' || action === 'todo'}
+      send={(form, _, key) =>
+        apply(
+          action === 'remove'
+            ? { type: 'task.remove', ...revision(item), taskId: task.id }
+            : {
+                type: 'task.move',
+                ...revision(item),
+                taskId: task.id,
+                status: action,
+                evidence: value(form, 'evidence') || undefined,
+              },
+          key,
+        )
+      }
+    >
+      <div className="note">{task.title}</div>
+      {action === 'remove' && <p>该任务将从当前计划中移除，已送审的历史版本会保留。</p>}
+      {action === 'todo' && (
+        <p className="warn">这也会重开所有依赖本任务的下游任务，当前完成记录会失效。</p>
+      )}
+      {action === 'done' && (
+        <label>
+          完成证据
+          <textarea
+            required
+            name="evidence"
+            rows={4}
+            maxLength={2400}
+            placeholder="提交编号、测试报告或其他可核查的结果"
+          />
+        </label>
+      )}
+    </Form>
+  )
+}
+export function SubmitForm({ item, close }: Edit) {
+  const { apply, go } = useApp()
+  const first = item.stage === 'definition',
+    design = item.stage === 'design'
+  const title = first ? '确认需求' : design ? '提交方案评审' : '提交代码评审'
+  return (
+    <Form
+      title={title}
+      close={close}
+      submit={title}
+      send={async (form, _, key) => {
+        const id = revision(item)
+        await apply(
+          first
+            ? { type: 'requirement.confirm', ...id }
+            : { type: 'review.submit', ...id, evidence: value(form, 'evidence') || undefined },
+          key,
+        )
+        go('work', item.id, 'design')
+      }}
+    >
+      <div className="note">
+        <strong>
+          {item.id} · {item.title}
+        </strong>
+        <p>
+          {first
+            ? '确认后锁定本次需求范围和验收标准，进入方案设计。'
+            : design
+              ? '提交后冻结方案 v' +
+                item.designs.length +
+                ' 和 ' +
+                item.tasks.length +
+                ' 项任务，等待人工评审。'
+              : '全部任务已完成，请提供本次送审的变更证据。'}
+        </p>
+      </div>
+      {first && (
+        <ul className="criteria">
+          {item.criteria.map((c, i) => (
+            <li key={i}>{c}</li>
+          ))}
+        </ul>
+      )}
+      {design &&
+        item.tasks.map((t) => (
+          <p key={t.id}>
+            {t.id} · {t.title}
+          </p>
+        ))}
+      {!first && !design && (
+        <label>
+          变更证据
+          <textarea
+            required
+            name="evidence"
+            maxLength={2400}
+            rows={4}
+            placeholder="准确的版本、提交或合并请求链接"
+          />
+        </label>
+      )}
+    </Form>
+  )
+}
+export function ReviewForm({ item, close }: Edit) {
+  const { apply, go, ws } = useApp()
+  const own = ws.separateReviews && item.submittedBy?.id === ws.member.id
+  const [outcome, set] = useState<'approve' | 'return'>(own ? 'return' : 'approve')
+  const change = outcome === 'return' && item.stage !== 'review'
+  return (
+    <Form
+      title={stagesText[item.stage] + ' · ' + item.id}
+      submit={outcome === 'approve' ? '确认通过' : '确认退回'}
+      danger={outcome === 'return'}
+      close={close}
+      send={async (form, _, key) => {
+        const reopened = change ? form.getAll('reopened').map(String) : undefined
+        if (change && !reopened?.length) throw Error('请至少选择一项需要返工的任务')
+        await apply(
+          {
+            type: 'review.decide',
+            ...revision(item),
+            reason: value(form, 'reason'),
+            outcome,
+            reopened,
+          },
+          key,
+        )
+        go(
+          'work',
+          item.id,
+          outcome === 'return'
+            ? change
+              ? 'tasks'
+              : 'design'
+            : item.stage === 'review'
+              ? 'tasks'
+              : item.stage === 'codeReview'
+                ? 'design'
+                : 'delivery',
+        )
+      }}
+    >
+      <div className="note">
+        <strong>{item.title}</strong>
+        <p>
+          方案 v{item.designs.length} · {item.tasks.length} 项任务 · {item.submittedBy?.name} 送审
+        </p>
+        {item.evidence && <p className="text">{item.evidence}</p>}
+      </div>
+      {own && <p className="warn">当前项目需要由另一位成员通过评审。</p>}
+      <label>
+        评审结论
+        <select
+          name="outcome"
+          value={outcome}
+          onChange={(e) => set(e.target.value as typeof outcome)}
+        >
+          <option value="approve" disabled={own}>
+            通过
+          </option>
+          <option value="return">退回修改</option>
+        </select>
+      </label>
+      {change && (
+        <div>
+          <h3>重开的任务</h3>
+          <p className="muted">依赖这些任务的下游任务也会重新打开。</p>
+          {item.tasks.map((t) => (
+            <label key={t.id} className="check">
+              <input name="reopened" type="checkbox" value={t.id} />
+              {t.id} · {t.title}
+            </label>
+          ))}
+        </div>
+      )}
+      <label>
+        评审意见
+        <textarea
+          name="reason"
+          rows={4}
+          required
+          maxLength={2400}
+          placeholder="依据验收标准说明结论，列出必要的改动"
+        />
+      </label>
+    </Form>
+  )
+}
