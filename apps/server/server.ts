@@ -5,7 +5,7 @@ import rateLimit from '@fastify/rate-limit'
 import staticFiles from '@fastify/static'
 import { z } from 'zod'
 import { linkQuery } from '../../packages/contracts/links.ts'
-import { idempotencyKey } from '../../packages/contracts/commands.ts'
+import { idempotencyKey, revision } from '../../packages/contracts/commands.ts'
 import { beat, finish, poll } from '../../packages/contracts/runner.ts'
 import { type Config, getProject, authorize } from './config.ts'
 import { secureAccess, machine, parameter, projectId } from './auth.ts'
@@ -140,6 +140,11 @@ export async function createServer(options: ServerOptions) {
     base + '/probes/:id',
     { config: { rateLimit: { max: 60, timeWindow: 60_000 } } },
     async (req) => probes.run(sessions(req), config, parameter(req)),
+  )
+  app.post(
+    base + '/probes/:id/preview',
+    { config: { rateLimit: { max: 20, timeWindow: 60000 } } },
+    async (req) => probes.run(sessions(req), config, parameter(req), revision.parse(req.body)),
   )
   app.post(
     base + '/draft',

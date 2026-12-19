@@ -9,6 +9,7 @@ import {
   type Permission,
   allowed,
 } from '../../packages/contracts/model.ts'
+import { runtimeBinding } from '../../packages/contracts/runtime.ts'
 import { imageBinding, imageMapping } from '../../packages/contracts/kubernetes.ts'
 import { packagePattern, type ImageTarget } from '../../packages/contracts/images.ts'
 import { forbidden, notFound } from './errors.ts'
@@ -37,6 +38,15 @@ const base = name.extend({ environment: slug, owner: label })
 const service = base.extend({ url: endpoint, bearer: secretRef.optional() })
 const resource = z.discriminatedUnion('type', [
   service.extend({ type: z.literal('http') }),
+  service.extend({
+    type: z.literal('runtime'),
+    target: runtimeBinding,
+    bearer: secretRef,
+    url: endpoint.refine(
+      (value) => !new URL(value).search,
+      'No parameters on a runtime status URL',
+    ),
+  }),
   service.extend({ type: z.literal('node') }),
   service.extend({
     type: z.literal('kubernetes'),
@@ -181,6 +191,12 @@ const projectSchema = z.strictObject({
 export type Project = z.infer<typeof projectSchema>
 export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
+export function boundRuntime(project: Project, environment: string) {
+  const resource = project.resources.find(
+    (r) => r.environment === environment && r.type === 'runtime',
+  )
+  return resource?.type === 'runtime' ? resource : undefined
+}
 export function boundImage(project: Project, environment: string): ImageTarget | undefined {
   const resource = project.resources.find(
     (r) => r.environment === environment && r.type === 'kubernetes' && r.image,
@@ -334,6 +350,29 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     register(project.bot?.key, false)
     const mapped = new Set<string>()
     for (const r of project.resources) {
+      if (r.type === 'runtime') {
+        register(r.bearer)
+        const target = project.environments.find((env) => env.id === r.environment)
+        if (
+          target?.delivery !== 'webhook' ||
+          target.url === r.url ||
+          project.quality?.package !== r.target.package ||
+          !target.checks.includes(r.id) ||
+          !project.resources.some(
+            (other) =>
+              other.environment === r.environment &&
+              other.type !== 'runtime' &&
+              target.checks.includes(other.id) &&
+              (other.type === 'postgres' || other.url !== r.url),
+          )
+        )
+          throw Error(
+            'Runtime requires a matching CI package, separate status endpoint and independent check in a webhook environment',
+          )
+        if (mapped.has(r.environment)) throw Error('One managed target per environment')
+        mapped.add(r.environment)
+        continue
+      }
       register(r.type === 'postgres' ? r.password : r.bearer, false)
       if (r.type !== 'kubernetes' || !r.image) continue
       const target = project.environments.find((env) => env.id === r.environment)

@@ -203,3 +203,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added digest-locked single containers, one-service Compose overrides and Swarm replica verification. Changed live images on isolated Docker and rootless Podman and checked the new digest and HTTP health.
 - Connected host preflight, durable attempts, authenticated receipts and identity-bound rollback. Verified interrupted acceptance, lost responses, held work, unhealthy targets and receipt-only retries.
 - Added runtime pack, stage, target, render, check, inspect, serve, status and recover commands. Both receiver types now enforce one writer during live service or recovery. All 34 receiver tests passed.
+- Added target registration, candidate checks and frozen approval evidence for eight runtimes. Tests cover stale previews, changed policies, signed targets, wrong traffic weights, failed business checks and the evidence archive.

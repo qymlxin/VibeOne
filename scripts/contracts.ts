@@ -11,7 +11,7 @@ import { configuration, projectKey } from '../apps/server/config.ts'
 import { alertPayload } from '../apps/server/incidents.ts'
 import { receipt } from '../apps/server/releases.ts'
 import { pageQuery } from '../apps/server/views.ts'
-import { command, id, idempotencyKey } from '../packages/contracts/commands.ts'
+import { command, id, idempotencyKey, revision } from '../packages/contracts/commands.ts'
 
 const json = 'application/json'
 const structured = 'application/cloudevents+json'
@@ -24,6 +24,7 @@ const accepted = z.object({ id, duplicate: z.boolean() })
 const applied = z.object({ id, version: z.int().positive().optional(), requirement: id.optional() })
 const shapes = {
   Command: command,
+  RuntimePreviewRequest: revision,
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
   DraftRequest: draftInput,
@@ -206,6 +207,13 @@ function api(version: string) {
     summary: 'Send selected pending items to the configured intake bot for a draft',
     auth: 'member',
     body: { [json]: 'DraftRequest' },
+    result: 'ProjectView',
+  })
+  add('post', p + 'probes/{id}/preview', {
+    operationId: 'previewRuntime',
+    summary: 'Verify the active version and the approved candidate for a release',
+    auth: 'member',
+    body: { [json]: 'RuntimePreviewRequest' },
     result: 'ProjectView',
   })
   add('post', p + 'probes/{id}', {

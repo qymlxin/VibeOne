@@ -192,6 +192,7 @@ const collaboration = [
 const operations = [
   revision.extend({
     type: z.literal('release.plan'),
+    preview: id.optional(),
     environment: id,
     artifact: line,
     fallback: line,

@@ -1,13 +1,13 @@
-import test, { type TestContext } from 'node:test'
+import { approve, readyRelease } from './release-fixture.ts'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { fixture, scenario, loopback, testKey, type WithoutRef } from './fixtures.ts'
-import { buildEvent, quality, artifact } from './build-fixture.ts'
-import { acceptBuild, parseBuild } from '../apps/server/builds.ts'
+import { fixture, loopback, testKey } from './fixtures.ts'
+import { quality, artifact } from './build-fixture.ts'
 import { boundImage } from '../apps/server/config.ts'
 import { readEvidence } from '../apps/server/evidence.ts'
 import { Probes } from '../apps/server/probes.ts'
-import { confirm, Pipelines, releaseCommand } from '../apps/server/releases.ts'
+import { confirm, Pipelines } from '../apps/server/releases.ts'
 import { readDeployment, type Deployment } from '../packages/plugin-sdk/src/index.ts'
 import {
   toDigest,
@@ -15,8 +15,6 @@ import {
   artifactDigest,
   validRepository,
 } from '../packages/contracts/images.ts'
-import type { ReleaseCommand } from '../packages/contracts/commands.ts'
-import type { Permission } from '../packages/contracts/model.ts'
 const image = { container: 'api', uid: randomUUID(), repository: 'registry.example/shop/orders' }
 const target = { ...image, namespace: 'shop', deployment: 'orders', package: quality.package }
 const previous = 'sha256:' + 'a'.repeat(64)
@@ -28,7 +26,7 @@ const plan = {
   environment: 'live',
   strategy: 'Roll out the reviewed image',
 } as const
-const approve = { type: 'release.decide', outcome: 'approve', reason: 'Verified' } as const
+
 function policy(url = 'https://kubernetes.example') {
   const resource = {
     type: 'kubernetes',
@@ -113,36 +111,6 @@ test('image matching requires CI, a named target, read credentials and an includ
   ])
     assert.throws(() => load(patch))
 })
-function ready(t: TestContext, url: string) {
-  let now = Date.now()
-  const s = scenario(t, policy(url), () => new Date(now).toISOString())
-  const { id, read, store, project, ctx, advance, change } = s
-  const act = (c: WithoutRef<ReleaseCommand>, role: Permission = 'operator') =>
-    store.atomic(() => releaseCommand(ctx(role), { ...c, id, version: read().version }))
-  advance('development')
-  for (const task of read().tasks)
-    change({ type: 'task.move', taskId: task.id, status: 'done', evidence: 'PR #1' }, 'developer')
-  const build = acceptBuild(
-    store,
-    project,
-    parseBuild(buildEvent(id, read().version), { 'content-type': 'application/cloudevents+json' }),
-  )
-  change({ type: 'review.submit', build: build.id, evidence: 'CI passed' }, 'developer')
-  advance('release')
-  const dispatch = () => {
-    act(approve, 'reviewer')
-    act({ type: 'release.dispatch' })
-  }
-  return {
-    ...s,
-    act,
-    dispatch,
-    latest: () => read().releases.at(-1)!,
-    tick: () => {
-      now += 100
-    },
-  }
-}
 test('an image release freezes the checked destination and signs the same binding for the receiver', async (t) => {
   const received: Deployment[] = []
   const url = await loopback(t, async (req, res) => {
@@ -158,7 +126,7 @@ test('an image release freezes the checked destination and signs the same bindin
     )
     res.writeHead(202).end()
   })
-  const s = ready(t, url)
+  const s = readyRelease(t, policy(url))
   for (const value of [
     'v1',
     previous,
@@ -220,7 +188,7 @@ test('ready replicas on a drifted, paused or replaced workload cannot close a ve
     assert.equal(req.url, '/apis/apps/v1/namespaces/shop/deployments/orders')
     res.end(JSON.stringify(object))
   })
-  const s = ready(t, url)
+  const s = readyRelease(t, policy(url))
   const probe = new Probes()
   const check = () => {
     s.tick()

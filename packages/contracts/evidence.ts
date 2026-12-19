@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { id } from './commands.ts'
 import { engines, roles, sources, taskRoles } from './model.ts'
+import { runtimeKinds, sha256 as versionDigest } from './runtime.ts'
 import { checkpoint, objectId } from './runner.ts'
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
@@ -149,6 +150,13 @@ export const deliverySnapshot = z.strictObject({
               .optional(),
           })
           .optional(),
+        runtime: z
+          .strictObject({
+            kind: z.enum(runtimeKinds),
+            profile: versionDigest,
+            changeSha256: sha256,
+          })
+          .optional(),
         artifactSha256: sha256,
         fallbackSha256: sha256,
         buildId: id.optional(),
@@ -165,6 +173,7 @@ export const deliverySnapshot = z.strictObject({
       actor: id,
       startedAt: time,
       latencyMs: z.int().nonnegative(),
+      runtime: z.strictObject({ profile: versionDigest, digest: versionDigest }).optional(),
       image: z
         .strictObject({
           uid: z.uuid(),

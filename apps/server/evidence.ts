@@ -171,6 +171,14 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
           evidenceSha256: optionalDigest(r.observed),
         },
       },
+      runtime:
+        r.runtime && r.change
+          ? {
+              kind: r.runtime.kind,
+              profile: r.runtime.profile,
+              changeSha256: digest(JSON.stringify(r.change)),
+            }
+          : undefined,
       artifactSha256: digest(r.artifact),
       fallbackSha256: digest(r.fallback),
       buildId: r.build?.id,
@@ -197,6 +205,9 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         startedAt: o.startedAt,
         latencyMs: o.latencyMs,
         image: o.image,
+        runtime: o.runtime
+          ? { profile: o.runtime.profile, digest: o.runtime.current.digest }
+          : undefined,
       })),
     recoveries: recoveries(store, p, item),
   })

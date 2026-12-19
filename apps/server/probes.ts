@@ -3,6 +3,8 @@ import {
   isComplete,
   selectedContainer,
 } from '../../packages/contracts/kubernetes.ts'
+import { matchesRuntime } from '../../packages/plugin-sdk/src/runtime.ts'
+import { runtimeReading } from '../../packages/contracts/runtime.ts'
 import { pinnedDigest, artifactDigest } from '../../packages/contracts/images.ts'
 import { Client } from 'pg'
 import { z } from 'zod'
@@ -10,10 +12,10 @@ import type { Probe } from '../../packages/contracts/model.ts'
 import { type Config, type ResourceConfig, authorize, digest } from './config.ts'
 import { actor, type Context } from './context.ts'
 import { requireThat } from './errors.ts'
-import { observing } from './environments.ts'
+import { observing, exclusive } from './environments.ts'
 import { limitedText } from './http.ts'
 
-type Sample = Pick<Probe, 'status' | 'summary' | 'image'>
+type Sample = Pick<Probe, 'status' | 'summary' | 'image' | 'runtime'>
 const measured = (ok: boolean, summary: string): Sample => ({
   status: ok ? 'healthy' : 'unhealthy',
   summary,
@@ -82,11 +84,56 @@ async function checkPostgres(r: Extract<ResourceConfig, { type: 'postgres' }>, c
     await client.end()
   }
 }
+async function sampleRuntime(
+  config: Config,
+  r: Extract<ResourceConfig, { type: 'runtime' }>,
+  expected?: string,
+  candidate?: string,
+): Promise<Sample> {
+  const url = new URL(r.url)
+  if (candidate) url.searchParams.set('candidate', candidate)
+  const response = await fetch(url, {
+    headers: { authorization: 'Bearer ' + config.secret(r.bearer), 'cache-control': 'no-cache' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    return unknown(
+      candidate
+        ? '预检未通过，请核对运行版本、健康状态和制品是否已入库'
+        : '无法读取部署目标，请核对连接和只读凭据',
+    )
+  }
+  const data = runtimeReading.parse(JSON.parse(await limitedText(response, 16384)))
+  if (!matchesRuntime(data.target, r.target) || data.candidate?.digest !== candidate)
+    return unknown('部署目标、策略指纹或候选制品已变化')
+  const mismatch = !!expected && data.current.digest !== expected
+  const runtime = { profile: data.target.profile, current: data.current, candidate: data.candidate }
+  const summary =
+    r.target.name +
+    ' · ' +
+    (mismatch
+      ? '运行版本与审批不符'
+      : !data.healthy
+        ? '运行健康检查未通过'
+        : candidate
+          ? '已核验回退版本'
+          : expected
+            ? '运行版本已匹配'
+            : '当前版本') +
+    ' ' +
+    data.current.digest.slice(0, 19) +
+    '…'
+  return { ...measured(data.healthy && !mismatch, summary), runtime }
+}
 async function sampleResource(
   config: Config,
   r: ResourceConfig,
   expected?: string,
+  candidate?: string,
 ): Promise<Sample> {
+  if (r.type === 'runtime') return sampleRuntime(config, r, expected, candidate)
   if (r.type === 'postgres') return checkPostgres(r, config)
   const time = Date.now()
   let url = new URL(r.url)
@@ -182,36 +229,53 @@ export async function measure(
   config: Config,
   resource: ResourceConfig,
   expected?: string,
+  candidate?: string,
 ): Promise<Sample> {
   try {
-    return await sampleResource(config, resource, expected)
+    return await sampleResource(config, resource, expected, candidate)
   } catch {
     return unknown('连接失败、超时或返回格式不匹配')
   }
 }
 export class Probes {
   private live = new Set<string>()
-  async run(ctx: Context, config: Config, id: string) {
+  async run(ctx: Context, config: Config, id: string, preview?: Probe['preview']) {
     authorize(ctx.member, 'operator', 'reviewer', 'developer')
     const { project, member, store } = ctx
     const resource = project.resources.find((r) => r.id === id)
     requireThat(resource, '资源尚未配置', 404)
+    let candidate: string | undefined
+    if (preview) {
+      authorize(member, 'operator', 'developer')
+      requireThat(resource.type === 'runtime', '此资源不是部署目标')
+      const requirement = store.get(project.id, 'requirement', preview.id, preview.version)
+      requireThat(requirement.stage === 'release' && requirement.build, '请先通过构建和验收', 409)
+      exclusive(store, project.id, resource.environment, preview.id)
+      candidate = artifactDigest(requirement.build.artifact, resource.target.package)
+      requireThat(candidate, '构建制品与部署目标不匹配')
+    }
     const key = project.id + '/' + id
     requireThat(!this.live.has(key), '资源正在检查，请稍后再试', 409)
     this.live.add(key)
     try {
-      const observed = observing(store, project.id, resource.environment, id)
+      const observed = preview ? undefined : observing(store, project.id, resource.environment, id)
       const link = observed?.link
       const expected =
-        observed && resource.type === 'kubernetes' && resource.image
+        observed &&
+        ((resource.type === 'kubernetes' && resource.image) || resource.type === 'runtime')
           ? (artifactDigest(observed.artifact, project.quality!.package) ?? 'invalid')
           : undefined
       const started = performance.now(),
         startedAt = store.now()
-      const result = await measure(config, resource, expected)
+      const result = await measure(config, resource, expected, candidate)
       const latencyMs = Math.round(performance.now() - started)
       return store.atomic(() => {
+        if (preview) {
+          store.get(project.id, 'requirement', preview.id, preview.version)
+          exclusive(store, project.id, resource.environment, preview.id)
+        }
         const probe = store.insert(project.id, 'probe', {
+          preview,
           resource: id,
           ...link,
           ...result,
@@ -223,7 +287,7 @@ export class Probes {
         store.event(project.id, member, {
           type: 'probe.' + probe.status,
           subject: id,
-          requirement: link?.requirement,
+          requirement: link?.requirement ?? preview?.id,
           note: probe.summary,
         })
         return probe

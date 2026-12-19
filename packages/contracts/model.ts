@@ -1,3 +1,4 @@
+import type { RuntimeTarget, RuntimeVersion, RuntimeChange } from './runtime.ts'
 import type { ImageTarget } from './images.ts'
 import type { Clarification } from './clarifications.ts'
 import type { DeliveryEvidence } from './evidence.ts'
@@ -226,6 +227,8 @@ export interface Promotion {
   verification?: { actor: Actor; at: string; recoveries: string[] }
 }
 export interface Release extends ReleasePlan {
+  runtime?: RuntimeTarget
+  change?: RuntimeChange
   image?: ImageTarget
   promotion?: Promotion
   build?: Build
@@ -333,6 +336,7 @@ export interface Incident extends RecordBase {
 export const resourceTypes = [
   'http',
   'kubernetes',
+  'runtime',
   'prometheus',
   'loki',
   'postgres',
@@ -347,6 +351,8 @@ export interface Resource {
   environment: string
 }
 export interface Probe extends RecordBase {
+  preview?: { id: string; version: number }
+  runtime?: { profile: string; current: RuntimeVersion; candidate?: RuntimeVersion }
   image?: { uid: string; generation: number; digest: string }
   requirement?: string
   attempt?: string
@@ -359,6 +365,8 @@ export interface Probe extends RecordBase {
   resourceRevision: string
 }
 export interface Environment {
+  runtime?: RuntimeTarget
+  runtimeResource?: string
   image?: ImageTarget
   occupiedBy?: string
   id: string

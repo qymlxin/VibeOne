@@ -10,7 +10,7 @@ import {
   type Requirement,
 } from '../../packages/contracts/model.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
-import { type Project, type Config, authorize, boundImage } from './config.ts'
+import { type Project, type Config, authorize, boundImage, boundRuntime } from './config.ts'
 import { targetRevision, requirePath, pathMatches, planPromotion } from './promotions.ts'
 import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
 import { requireThat, conflict } from './errors.ts'
@@ -164,6 +164,14 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
         (probe.image?.uid !== r.image.uid ||
           !release.image ||
           probe.image.digest !== artifactDigest(release.artifact, release.image.package))) ||
+      (r.type === 'runtime' &&
+        (!release.runtime ||
+          !release.change ||
+          !probe.runtime ||
+          probe.runtime.profile !== release.runtime.profile ||
+          probe.runtime.current.digest !==
+            artifactDigest(release.artifact, release.runtime.package) ||
+          JSON.stringify(probe.runtime.current) !== JSON.stringify(release.change.candidate))) ||
       probe.resourceRevision !== resourceRevision(r)
     ) {
       issues.push(
@@ -203,6 +211,37 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     const target = targetFor(project, c.environment)
     requireArtifact(project, item, c.artifact)
     const image = boundImage(project, c.environment)
+    const binding = boundRuntime(project, c.environment)
+    const runtime = binding?.target
+    let change: Release['change']
+    if (binding && runtime) {
+      const sample = store.list(project.id, 'probe', { resource: binding.id, limit: 1 })[0]
+      const age = sample ? Date.parse(store.now()) - Date.parse(sample.startedAt) : Infinity
+      requireThat(
+        sample &&
+          sample.id === c.preview &&
+          sample.checkedBy.id === member.id &&
+          sample.preview?.id === item.id &&
+          sample.preview.version === item.version &&
+          sample.resourceRevision === resourceRevision(binding) &&
+          sample.status === 'healthy' &&
+          age >= 0 &&
+          age <= maxAge &&
+          sample.runtime?.profile === runtime.profile &&
+          sample.runtime.candidate,
+        '请重新核验部署目标和制品，预检结果有效期为 10 分钟',
+        409,
+      )
+      const { current, candidate } = sample.runtime
+      requireThat(
+        candidate.digest === artifactDigest(c.artifact, runtime.package) &&
+          current.digest === artifactDigest(c.fallback, runtime.package) &&
+          current.digest !== candidate.digest,
+        '发布或回退制品与预检结果不符',
+        409,
+      )
+      change = { current, candidate }
+    } else requireThat(!c.preview, '此环境未绑定部署目标')
     if (image) {
       const selected = artifactDigest(c.artifact, image.package)
       const previous = artifactDigest(c.fallback, image.package)
@@ -212,6 +251,8 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       )
     }
     item.releases.push({
+      runtime,
+      change,
       image,
       promotion: planPromotion(project, item, c.environment),
       build: item.build,
@@ -455,6 +496,7 @@ export class Pipelines {
             action: attempt.action,
             artifact: targetArtifact(release, attempt),
             image: release.image,
+            runtime: release.runtime,
             fallback: release.fallback,
           },
         )
