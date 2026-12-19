@@ -130,7 +130,7 @@ In the CI connection, enable **核对仓库合并记录**. Set the canonical HTT
 }
 ```
 
-1. Apply the [reviewed patch](workflow.md) in a clean clone. Open a pull request or merge request in the same repository with a title beginning with `[SHOP-1]`. Replace the example ID with the exact requirement ID. Run the protected branch approval process in the repository and merge. Enforce required reviewers and independent approvals there.
+1. Apply the [reviewed patch](workflow.md) in a clean clone. The [review host](review.md) can prepare a verified draft. Open a pull request or merge request in the same repository with a title beginning with `[SHOP-1]`. Replace the example ID with the exact requirement ID. Run the protected branch approval process in the repository and merge. Enforce required reviewers and independent approvals there.
 
 2. From trusted CI, build the final merged commit and send the actual `commit` and numeric `change` (PR number or project-local MR IID) in `customData`. For runner tree matching, also send the exact `tree`. A merge that changes that tree requires another review cycle. A fork, an open change, an unreported merge SHA or an unrelated branch cannot qualify. GitLab's explicit squash SHA is accepted only without a merge SHA.
 

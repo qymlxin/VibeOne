@@ -273,3 +273,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Implemented offline ticket, manifest, binary patch and single-parent commit verification. Real SHA-1 and SHA-256 Git fixtures preserved refs, objects, working files and the staged index. Eight focused tests passed.
 - Added review check, plan, open and inspect on a separate trusted host. Bound the exact destination, API payload and commit to confirmation, with durable attempt records before a single write. Nineteen checks including both simulated forges, interrupted writes, concurrent clients and post-create drift passed. No live draft was sent.
 - Promoted the verified private handoff panel. Browser tests read the downloaded document through the same schema as the review CLI, check accessibility, 320 px width and absence without a merge policy.
+- Added operator handoff and recovery instructions, linked connection and review guides and corrected the resource count to eleven.

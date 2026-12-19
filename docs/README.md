@@ -12,6 +12,7 @@
 6. [Deploy services and control gateway traffic](guides/runtimes.md)
 7. [Prepare, activate and revert project connections](guides/connections.md)
 8. [Prepare and verify a private pilot package](guides/pilot.md)
+9. [Prepare a verified review draft](guides/review.md)
 
 ## Design records
 
@@ -35,6 +36,7 @@
 - [AI handoffs](design/delivery/collaboration.md)
 - [Assigned work](design/delivery/ownership.md)
 - [Change review](design/delivery/code-review.md)
+- [Independent draft publication](design/delivery/review-drafts.md)
 - [Acceptance evidence](design/delivery/acceptance.md)
 - [SDK project limits](design/delivery/runner-policy.md)
 - [Offline worker check](design/delivery/worker-check.md)

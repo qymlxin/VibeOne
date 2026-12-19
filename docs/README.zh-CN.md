@@ -12,6 +12,7 @@
 6. [发布应用与控制网关流量](guides/runtimes.zh-CN.md)
 7. [配置、启用和回退项目接入](guides/connections.zh-CN.md)
 8. [制作和核验试点交接包](guides/pilot.zh-CN.md)
+9. [核验并创建代码评审草稿](guides/review.zh-CN.md)
 
 ## 设计记录
 
@@ -35,6 +36,7 @@
 - [AI 协作](design/delivery/collaboration.zh-CN.md)
 - [个人负责与改派](design/delivery/ownership.zh-CN.md)
 - [代码评审](design/delivery/code-review.zh-CN.md)
+- [独立创建草稿](design/delivery/review-drafts.zh-CN.md)
 - [逐条验收与复测](design/delivery/acceptance.zh-CN.md)
 - [项目编码执行策略](design/delivery/runner-policy.zh-CN.md)
 - [执行器离线自检](design/delivery/worker-check.zh-CN.md)

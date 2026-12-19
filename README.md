@@ -32,10 +32,12 @@ Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integra
 | [Pilot package](docs/guides/pilot.md) | Source, offline UI study, API contracts, dependency inventories and an optional Docker image. |
 | [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |
 | [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
+| [Prepare a code review](docs/guides/review.md) | Verified patch replay and optional GitHub or GitLab drafts on a separate review host. |
+| [Connect project services](docs/guides/connections.md) | Private configuration plans, credentials, activation history and rollback. |
 | [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub, GitLab Issues and Jira Cloud, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
 | [Kubernetes releases](docs/guides/kubernetes.md) | Optional isolated receiver, approved digests, live verification and independently approved rollback. |
 | [Host and gateway releases](docs/guides/runtimes.md) | Docker, Podman, Compose, Swarm, PM2, systemd, Supervisor and weighted routing with NGINX, Traefik, Caddy or HAProxy. |
-| [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, seven resource types, Prometheus, incidents, recovery and rollback. |
+| [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, eleven resource types, scheduled checks, Prometheus, incidents, recovery and rollback. |
 | [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
 
 Use one instance per company with a single SQLite writer. Keep workers, vendor credentials and production deployment authority separate. The service delegates deployment to the customer’s own pipeline. A human approves each gate. Operators need a verified result and fresh observations to close a delivery. The current UI is in Simplified Chinese.

@@ -81,6 +81,8 @@ npm run worker
 npm run runner:export -- --requirement SHOP-1 --base "$BASE_COMMIT" --tree "$REVIEWED_TREE" --to /srv/review/SHOP-1-v1
 ```
 
+项目已启用仓库合并核验时，可在同一检查点下载评审单。按[评审机手册](review.zh-CN.md)核对本地提交，按需创建 GitHub 或 GitLab 草稿。
+
 ## 验证页面原型
 
 在新演示库打开 [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design)，选择“验证原型”。切换桌面与手机，试填一个字段，逐页点击主操作。检查加载与空数据状态，再切到错误态并重试。浏览器对所有页面在 320 与 720 CSS 像素下的四种状态做布局检查。人工核对文案和行为，再写下通过或需修改的结论。试填内容会丢弃，主操作仅模拟流程跳转。
