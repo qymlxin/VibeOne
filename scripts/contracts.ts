@@ -7,6 +7,7 @@ import {
   iterationQuery,
   backlogQuery,
 } from '../packages/contracts/iterations.ts'
+import { workerReport } from '../packages/contracts/worker-setup.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
@@ -50,6 +51,7 @@ const shapes = {
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
   ReadinessReport: readinessReport,
+  WorkerReport: workerReport,
   UsageReport: usageReport,
   AuditBatch: auditBatch,
   IterationList: iterationList,
@@ -196,6 +198,13 @@ function api(version: string) {
     summary: 'Read project delivery checks as an administrator. No external calls are made.',
     auth: 'member',
     result: 'ReadinessReport',
+  })
+  add('get', p + 'worker-setup', {
+    operationId: 'workerSetup',
+    summary:
+      'Review allowed SDKs, worker presence and recent completed tasks as a project administrator',
+    auth: 'member',
+    result: 'WorkerReport',
   })
   add('get', p + 'usage', {
     operationId: 'usage',

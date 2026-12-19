@@ -35,6 +35,7 @@ import { cloudEvent, github } from './channels.ts'
 import { receiveBuild, parseBuild } from './builds.ts'
 import { readiness } from './readiness.ts'
 import { usage } from './usage.ts'
+import { workerSetup, workerPolicy } from './worker-setup.ts'
 import { exportAudit } from './audit-export.ts'
 import { metrics } from './metrics.ts'
 import { acceptAlerts } from './incidents.ts'
@@ -138,6 +139,11 @@ export async function createServer(options: ServerOptions) {
       reply.header('Cache-Control', 'no-store')
       return readiness(sessions(req), { config, origin, demo, runs, chat })
     },
+  )
+  app.get(
+    base + '/worker-setup',
+    { config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+    async (req) => workerSetup(sessions(req), runs, origin, demo),
   )
   app.get(
     base + '/usage',
@@ -275,6 +281,15 @@ export async function createServer(options: ServerOptions) {
       return confirm(store, project, env, receipt.parse(req.body))
     })
     const worker = '/api/runners/:project/'
+    machineApi.get(
+      worker + 'check',
+      { config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+      async (req) => {
+        const p = getProject(config, projectId(req))
+        machine(req, config, p.runnerKey)
+        return workerPolicy(p, origin)
+      },
+    )
     machineApi.post(worker + 'poll', async (req) => {
       const p = getProject(config, projectId(req))
       machine(req, config, p.runnerKey)

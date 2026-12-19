@@ -364,3 +364,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed an administrator handoff and authenticated worker probe with no job consumption, provider traffic or alternate SDK transport. A successful project run remains independent evidence.
 - Validated #worker at 1440, 760, 390 and 320px across light and dark modes. Keyboard selection, stale retry, download fields, access restrictions, receipt links, empty, loading, demo and disabled states passed before implementation.
 - The demo now offers a marked sample when both engines are unconfigured, with neither fake presence nor receipts. All four widths passed again. The integrated platform baseline passed 319 tests and 83 browser cases.
+- Added a credential-scoped private check and a separate admin report of allowed engines, current heartbeats and successful SDK usage receipts over 30 UTC days. Tested before an existing queued job without touching presence, ownership or the database.
