@@ -208,8 +208,8 @@ function batch(body: unknown, maxAgeMinutes: number, now: number): ObjectReading
     '成功 ' +
       status.succeeded +
       ' 次 · ' +
-      Math.floor((now - end) / 60000) +
-      ' 分钟前完成 · 有效期 ' +
+      proof.completedAt.slice(0, 19).replace('T', ' ') +
+      ' UTC 完成 · 有效期 ' +
       maxAgeMinutes +
       ' 分钟',
   )

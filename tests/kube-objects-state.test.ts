@@ -121,11 +121,12 @@ test('Job terminal conditions, outstanding work and age boundaries are rechecked
     { completionTime: 'bad' },
   ])
     check('Job', { status }, 'unknown')
-  check(
+  const boundary = check(
     'Job',
     { status: { startTime: ts(-3601000), completionTime: ts(-3600000), failed: 1 } },
     'healthy',
   )
+  assert.match(boundary.summary, /2026-12-19 02:00:00 UTC 完成/)
   check('Job', { spec: { completions: null }, status: { succeeded: 7 } }, 'healthy')
 })
 

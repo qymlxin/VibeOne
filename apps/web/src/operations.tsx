@@ -370,6 +370,7 @@ export function ResourceRow({
 }) {
   const { ws, url, refresh, notify, apply, go } = useApp()
   const monitor = r.monitor
+  const expired = r.type === 'kubeobject' && r.latest?.status === 'healthy' && r.manual === 'stale'
   const target =
     r.type === 'runtime'
       ? ws.environments.find((env) => env.runtimeResource === r.id)?.runtime
@@ -397,7 +398,7 @@ export function ResourceRow({
       <div className="clusters">
         <Activity size={16} />
         <strong>{r.name}</strong>
-        <ProbeState probe={r.latest} />
+        {expired ? <span className="badge warn">已过期</span> : <ProbeState probe={r.latest} />}
         <span className="grow" />
         {r.latest && (
           <time title={when(r.latest.startedAt)}>
@@ -411,7 +412,12 @@ export function ResourceRow({
         <span>{r.owner}</span>
         <code>{r.id}</code>
       </div>
-      {r.latest && <p>{r.latest.summary}</p>}
+      {r.latest && (
+        <p>
+          {r.latest.summary}
+          {expired ? '。上次检查已过期，请重新检查。' : ''}
+        </p>
+      )}
       {monitor && !compact && (
         <MonitorView
           name={r.name}
