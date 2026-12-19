@@ -1,3 +1,4 @@
+import { CheckpointStudy } from './checkpoint.jsx'
 import { BuildStudy } from './build-study.jsx'
 import { TeamStudy } from './team.jsx'
 import { useState, useRef, useEffect } from 'react'
@@ -933,7 +934,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#build' ? (
+  location.hash === '#checkpoint' ? (
+    <CheckpointStudy />
+  ) : location.hash === '#build' ? (
     <BuildStudy />
   ) : location.hash === '#team' ? (
     <TeamStudy Modal={Modal} />
