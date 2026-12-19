@@ -71,3 +71,11 @@ npm start
 ```
 
 A remote deployment requires your real `VIBEONE_ORIGIN` with HTTPS, including a non-default port when needed, and no trailing slash or path. `VIBEONE_BIND` and `VIBEONE_PORT` control the internal listener. Terminate TLS on a trusted reverse proxy and preserve the public `Host` and `Origin`. See [operations](operations.md).
+
+## Invite project members
+
+In a private instance an administrator opens Members under Project administration. Enter a name, check roles and share the resulting invitation with the intended person over a private channel. Verify the recipient separately. Each code is valid once for 24 hours. The recipient chooses the invitation option on the login page and saves their personal key in a password manager before continuing. An interrupted response requires a new invitation. Keys never appear in the roster or in the audit log.
+
+`localInvitations` is optional per project. Default enabled without OIDC, disabled with OIDC and always disabled in the demo. Setting it to `false` blocks local project access while disabled. Suspensions and resets permanently revoke the old credentials. Only preconfigured administrators manage invitations. Project invites cannot add administrators. Up to 500 project accounts, including suspended accounts, can be recorded. Each has an immutable ID. Manage configuration and enterprise identities at the installation or issuer. Use individual enterprise identities and an independent identity administrator when enforcing separation of duties.
+
+Role changes sign out existing browser sessions. Suspensions and resets also revoke outstanding invitations and bearer keys. Retain attribution, reassign pending work and review any started agent operations. After restoring a data snapshot all invited identities require reissue. Sign in with a configured administrator to do so. [Design and verification](../design/delivery/directory.md).
