@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { randomUUID } from 'node:crypto'
+import { Plugins } from '../apps/server/plugins.ts'
+import { draftFromIntake, draftTarget } from '../apps/server/bot.ts'
 import assert from 'node:assert/strict'
 import { fixture, settings, testKey, sampleBrief } from './fixtures.ts'
 import { moment, wecom, wecomFrame, wecomDirect } from './wecom-fixture.ts'
@@ -40,6 +43,9 @@ test('only exact text callbacks from the current bot, corporate user and authori
     null,
     { ...raw, cmd: 'aibot_event_callback' },
     { ...raw, headers: {} },
+    { ...raw, errcode: 40001 },
+    { ...raw, is_bot: true },
+    { ...raw, corpid: 'another' },
     missingGroup,
     wecomDirect('chen'),
     ...[
@@ -226,4 +232,57 @@ test('a stale or removed policy cannot write an already parsed callback, and old
   assert.throws(() =>
     loadConfig({ ...base, users: [...base.users, { id: 'channel:wecom', key: 'ALIAS' }] }, testKey),
   )
+})
+
+test('approved intake subscriptions see metadata only and reviewed drafting sends only selected text', async (t) => {
+  const { store, config, project, member } = fixture(t, {
+    wecom,
+    bot: { provider: 'enterprise', url: 'https://draft.team.example/intake', key: 'DRAFT_SECRET' },
+    subscriptions: [
+      {
+        id: 'events',
+        name: 'Example',
+        events: ['intake'],
+        url: 'https://plugin.example/events',
+        signingKey: 'EVENT_SIGN',
+      },
+    ],
+  })
+  new Plugins(config, store)
+  const item = read(project, wecomFrame()).entry!
+  const receipt = receiveChat(store, project, item)!
+  const events = store.list('ONE', 'delivery')
+  assert.equal(events.length, 1)
+  assert.equal(events[0]!.event.type, 'intake.received')
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /aibot_test|ww_example|wr_orders|WECOM_TEST|private_header|temporary|CAIQ16|门店|chen/,
+  )
+  assert.equal(store.count('ONE', 'intakeDraft'), 0)
+  const ctx = { store, project, member: member('product') }
+  const request = randomUUID(),
+    items = [receipt.id]
+  const calls: unknown[] = []
+  const send: typeof fetch = async (_, init) => {
+    const raw = JSON.parse(String(init?.body))
+    calls.push(raw)
+    return Response.json({
+      format: raw.format,
+      request: raw.request,
+      draft: { title: '门店退款', description: '报表筛选', criteria: ['可选品类'], questions: [] },
+    })
+  }
+  await assert.rejects(draftFromIntake(ctx, config, { items }, send))
+  assert.equal(calls.length, 0)
+  await draftFromIntake(
+    ctx,
+    config,
+    { items, request, versions: [1], target: draftTarget(project)!.revision },
+    send,
+  )
+  assert.deepEqual(calls, [
+    { format: 'io.vibeone.intake-draft.v1', request, messages: [item.text] },
+  ])
+  assert.equal(store.count('ONE', 'run'), 0)
+  assert.equal(store.count('ONE', 'replyAddress'), 0)
 })

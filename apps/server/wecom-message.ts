@@ -6,8 +6,10 @@ import type { Incoming } from './intake.ts'
 
 // Only known SDK text fields are eligible. In particular, alternative sender, bot,
 // enterprise and time fields must never be treated as missing evidence.
-const frame = z.object({
+const frame = z.strictObject({
   cmd: z.literal('aibot_msg_callback'),
+  errcode: z.literal(0).optional(),
+  errmsg: z.string().optional(),
   headers: z.object({ req_id: z.string().max(500).regex(/^\S+$/) }),
   body: z.strictObject({
     msgid: z
