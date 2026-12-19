@@ -333,7 +333,7 @@ export const catalog: Template[] = [
     deploy,
     'runtime',
     '主机与网关',
-    'Docker、Compose、Podman、Swarm、PM2、systemd、NGINX 和 Traefik。',
+    'Docker、Compose、Podman、Swarm、PM2、systemd、Supervisor、NGINX、Traefik、Caddy 和 HAProxy。',
     [
       ...base,
       url('只读状态地址', 'https://ops.example/status'),

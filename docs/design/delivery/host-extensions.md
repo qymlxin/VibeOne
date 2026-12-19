@@ -15,3 +15,5 @@ Add Supervisor under Processes, and Caddy and HAProxy under Gateways in the rece
 Before returning an approvable candidate or writing a route, check for Caddy's exact weighted round-robin module and the HAProxy unit's reload capability. Test an unavailable capability, invalid native syntax and configuration drift. Keep offline file generation independent of installed executables.
 
 The Linux lab showed NGINX looking for an index file outside the permitted prefix. Generate an explicit 404 fallback for each non-root prefix. A root route already handles every path. Exercise a real file in the lab document root and confirm 404 responses even when the file exists. Older generated routes with a non-root prefix must be re-rendered before switching versions.
+
+Keep every engine name visible and searchable in the host card in the connection catalog. Wrap the description within the card and preserve the add button at 320 pixels.

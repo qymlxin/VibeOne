@@ -1077,6 +1077,18 @@ with sync_playwright() as playwright:
             expect(button("加入接入方案")).to_be_visible()
             expect(button("下载分流文件")).to_have_count(0 if name=="Supervisor" else 1)
             assert dialog.locator('.form-fields').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+    # catalog-host
+    for width in [1440,320]:
+        page.set_viewport_size({"width":width,"height":740})
+        visit("#connections")
+        if width==320:button("切换主题").click()
+        for engine in ["Caddy","HAProxy","Supervisor"]:
+            page.get_by_label("搜索接入项").fill(engine)
+            expect(button("添加主机与网关")).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        button("添加主机与网关").focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("dialog")).to_be_visible()
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

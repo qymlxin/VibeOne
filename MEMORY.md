@@ -252,3 +252,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Preview verifies Caddy's weighted module and the HAProxy user unit reload action. Native validation failures restore the original route bytes without reloading. Twelve targeted tests passed.
 - Eleven Linux targets passed signed deployment and rollback with duplicates, invalid signatures and two receipts each. NGINX, Traefik, Caddy and HAProxy each returned 5 blue and 15 green requests during the split, then 20 blue on rollback. Local test infrastructure only.
 - The isolated NGINX lab now places a real index outside the prefix. Verified explicit fallback 404 with this file, root handling, both new gateway capability checks and reversible traffic shifts.
+- The host card lists all supported engines. Prototype and Chrome checks cover narrow-screen search and keyboard access.

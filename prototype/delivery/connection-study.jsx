@@ -115,7 +115,7 @@ const catalog = [
     '发布与网关',
     'runtime',
     '主机与网关',
-    'Docker、Podman、Compose、Swarm、PM2、systemd、NGINX 和 Traefik。',
+    'Docker、Compose、Podman、Swarm、PM2、systemd、Supervisor、NGINX、Traefik、Caddy 和 HAProxy。',
     Boxes,
     fields,
     true,

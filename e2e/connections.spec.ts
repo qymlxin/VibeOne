@@ -182,3 +182,19 @@ test('merge policy adds a service read credential and keeps it outside the downl
     branch: 'release/orders',
   })
 })
+
+test('host selector is searchable by every new engine at 320px', async ({ page }) => {
+  const { button, dialog } = desk(page)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.goto('/#/VO/connections')
+  for (const engine of ['HAProxy', 'Caddy', 'Supervisor']) {
+    await page.getByLabel('搜索接入项').fill(engine)
+    await expect(button('添加主机与网关')).toBeVisible()
+    expect(await page.locator('main').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
+      true,
+    )
+  }
+  await button('添加主机与网关').focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByLabel('部署方式').locator('option')).toHaveCount(11)
+})
