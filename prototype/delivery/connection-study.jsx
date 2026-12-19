@@ -131,6 +131,54 @@ const domainCards = [
     credential: '使用主机配置的 DNS 服务器，解析结果须与预期完全一致。',
   },
 ]
+const kubeobject = {
+  ...card(
+    '基础设施',
+    'kubeobject',
+    'Kubernetes 对象',
+    '只读检查 StatefulSet、DaemonSet、Job 和持久卷声明（PVC）。',
+    Boxes,
+    [
+      ...dataFields,
+      {
+        id: 'objectKind',
+        title: '对象类型',
+        type: 'select',
+        initial: 'StatefulSet',
+        options: [
+          ['StatefulSet', 'StatefulSet · 有状态服务'],
+          ['DaemonSet', 'DaemonSet · 节点守护'],
+          ['Job', 'Job · 批处理任务'],
+          ['PersistentVolumeClaim', 'PVC · 持久卷声明'],
+        ],
+      },
+      {
+        id: 'url',
+        title: '集群 API 源站',
+        placeholder: 'https://cluster.example:6443',
+        hint: '仅填 HTTPS 源站，可含端口，不带路径或查询参数。',
+      },
+      { id: 'namespace', title: '命名空间', placeholder: 'shop' },
+      { id: 'objectName', title: '对象名称', placeholder: 'orders' },
+      {
+        id: 'uid',
+        title: '对象 UID',
+        placeholder: 'cf379db1-f332-4ba8-b3f6-ad581a25630f',
+        hint: '复制现有对象的 metadata.uid，同名重建后须重新绑定。',
+      },
+      {
+        id: 'maxAgeMinutes',
+        title: '完成结果有效期（分钟）',
+        type: 'number',
+        initial: '60',
+        hint: '1 至 10080 分钟。用于发布时，Job 须在本次下发后启动。',
+        when: ['objectKind', 'Job'],
+      },
+    ],
+    true,
+  ),
+  credential: '在部署主机配置专用令牌，仅授予该对象的 get 权限。',
+}
 const dbFields = (port, user) => [
   ...dataFields,
   {
@@ -232,6 +280,7 @@ const dataCards = [
 const catalog = [
   ...dataCards,
   ...domainCards,
+  kubeobject,
   card(
     '基础设施',
     'dependency',
@@ -427,6 +476,23 @@ export function ConnectionStudy({ Modal }) {
         }
         prepare={(template, values, installed) => {
           if (template.kind === 'bot') return draft(template, values, installed)
+          if (template.kind === 'kubeobject') {
+            if (!/^https:\/\/[^/?#]+$/.test(values.url))
+              throw Error('仅填 HTTPS 源站，可含端口，不带路径或查询参数。')
+            if (!/^[a-f0-9-]{36}$/.test(values.uid))
+              throw Error('请核对「对象 UID」。复制现有对象的 metadata.uid，同名重建后须重新绑定。')
+            if (values.objectKind === 'Job') {
+              if (
+                !Number.isInteger(+values.maxAgeMinutes) ||
+                +values.maxAgeMinutes < 1 ||
+                +values.maxAgeMinutes > 10080
+              )
+                throw Error('1 至 10080 分钟。用于发布时，Job 须在本次下发后启动。')
+            } else {
+              values = { ...values }
+              delete values.maxAgeMinutes
+            }
+          }
           if (
             ['tls', 'dns'].includes(template.kind) &&
             !/^[a-z0-9.-]+\.[a-z]+\.?$/i.test(values.host)
@@ -477,7 +543,7 @@ export function ConnectionStudy({ Modal }) {
               .map((x) => ({
                 name: 'VO_SHOP_' + x.kind.toUpperCase() + '_8E3F11',
                 purpose: catalog.find((t) => t.kind === x.kind).title,
-                source: ['feishu', 'bot'].includes(x.kind) ? 'operator' : 'generated',
+                source: ['feishu', 'bot', 'kubeobject'].includes(x.kind) ? 'operator' : 'generated',
               })),
           }
         }}

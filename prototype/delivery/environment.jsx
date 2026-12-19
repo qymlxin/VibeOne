@@ -80,6 +80,7 @@ export function EnvironmentStudy() {
             <strong>{free ? '观察项已通过' : '交付前还需处理'}</strong>
             <p>{free ? '已获取部署后的健康结果。' : '订单 API 需要在关联事件恢复后重新检查。'}</p>
             {!free && <p>网关证书 · 剩余有效期不足 30 天，请续期后重新检查。</p>}
+            {!free && <p>迁移验收 · 需要在本次下发后启动的 Job，请核对执行时间。</p>}
             <button className="link" onClick={() => set('ready')}>
               立即检查
               <ArrowRight size={14} />

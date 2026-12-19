@@ -17,6 +17,7 @@ export function MonitorStudy({ Modal }) {
         }))
   if (mode === 'recovering') rows.at(-1).status = 'healthy'
   const domain = filter === 'TLS 证书' || filter === 'DNS 记录'
+  const job = filter === 'Kubernetes 对象'
   const data = {
     interval: 60,
     failures: 3,
@@ -26,18 +27,20 @@ export function MonitorStudy({ Modal }) {
     samples: rows,
     summary: !rows.length
       ? undefined
-      : !domain
-        ? 'HTTP 503'
-        : filter === 'DNS 记录'
-          ? 'DNS A · 预期 2 条 · 缺少 1 条 · 新增 1 条'
-          : 'TLS · 剩余 7 天 · 要求 ≥ 30 天 · 2027-01-03 08:00:00 UTC 到期',
+      : job
+        ? 'Job · 完成已超过 60 分钟'
+        : !domain
+          ? 'HTTP 503'
+          : filter === 'DNS 记录'
+            ? 'DNS A · 预期 2 条 · 缺少 1 条 · 新增 1 条'
+            : 'TLS · 剩余 7 天 · 要求 ≥ 30 天 · 2027-01-03 08:00:00 UTC 到期',
     due: new Date(Date.now() + 60000).toISOString(),
     late: mode === 'late',
     hold: mode === 'hold',
     incident: ['incident', 'recovering'].includes(mode) ? 'event' : undefined,
     ...pause,
   }
-  const name = domain ? '订单网关 · ' + filter : '订单服务 · 灰度环境'
+  const name = job ? '迁移验收' : domain ? '订单网关 · ' + filter : '订单服务 · 灰度环境'
   return (
     <main className="group-study">
       <h1>资源检查</h1>
@@ -53,6 +56,7 @@ export function MonitorStudy({ Modal }) {
           'HTTP',
           'TLS 证书',
           'DNS 记录',
+          'Kubernetes 对象',
           'MySQL',
           'Redis',
           'Elasticsearch / OpenSearch',
@@ -63,14 +67,18 @@ export function MonitorStudy({ Modal }) {
       </select>
       {mode === 'none' ? (
         <div className="empty">项目尚未配置资源。管理员可在「接入配置」中添加检查。</div>
-      ) : filter && filter !== 'HTTP' && !domain ? (
+      ) : filter && filter !== 'HTTP' && !domain && !job ? (
         <div className="empty">未找到符合条件的资源。</div>
       ) : (
         <>
           <section className="record">
             <strong>{name}</strong>
             <p>
-              {domain ? filter + ' · 平台工程 · orders-edge' : '业务探针 · 平台工程 · orders-api'}
+              {job
+                ? 'Kubernetes · Job · 平台组 · orders-job'
+                : domain
+                  ? filter + ' · 平台工程 · orders-edge'
+                  : '业务探针 · 平台工程 · orders-api'}
             </p>
             <MonitorView
               data={data}
