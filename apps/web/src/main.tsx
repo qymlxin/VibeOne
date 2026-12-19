@@ -342,7 +342,7 @@ function Shell({
                 if (name === 'members' && !ws.member.roles.includes('admin')) return null
                 const selected =
                   current.view === name ||
-                  (name === 'runs' && current.view === 'usage') ||
+                  (name === 'runs' && ['usage', 'worker'].includes(current.view)) ||
                   (name === 'resources' && current.view === 'topology') ||
                   (name === 'integrations' && ['connections', 'readiness'].includes(current.view))
                 const count = field ? ws.counts[field] : 0

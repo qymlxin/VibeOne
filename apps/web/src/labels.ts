@@ -18,6 +18,7 @@ export const navLabels = {
   reviews: '待我评审',
   runs: 'AI 执行',
   usage: 'AI 用量',
+  worker: '执行器接入',
   releases: '发布中心',
   resources: '资源目录',
   topology: '资源依赖',

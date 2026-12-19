@@ -9,27 +9,14 @@ import {
   Terminal,
   Play,
 } from 'lucide-react'
-import type { Engine, Role } from '../../packages/contracts/model.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
-import { engineText, roleText } from '../../apps/web/src/labels.ts'
+import type { Engine } from '../../../packages/contracts/model.ts'
+import type { WorkerReport, WorkerPlan } from '../../../packages/contracts/worker-setup.ts'
+import { downloadJson } from './download.ts'
+import { engineText, roleText } from './labels.ts'
 import './worker-setup.css'
 
-interface Report {
-  captured: string
-  demo: boolean
-  project: string
-  origin: string
-  configured: boolean
-  readOnly: boolean
-  engines: {
-    engine: Engine
-    allowed: boolean
-    online: boolean
-    success?: { requirement: string; role: Role; at: string }
-  }[]
-}
 interface Props {
-  data?: Report
+  data?: WorkerReport
   loading: boolean
   failed: boolean
   reload: () => void
@@ -64,7 +51,7 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
     .filter((e) => e.allowed && selection.includes(e.engine))
     .map((e) => e.engine)
   const ready = enabled.length > 0 && !unavailable && (data.configured || data.demo)
-  const plan = {
+  const plan: WorkerPlan = {
     format: 'io.vibeone.worker.v1',
     project: data.project,
     origin: data.origin,

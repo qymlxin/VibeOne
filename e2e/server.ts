@@ -53,6 +53,8 @@ Object.assign(cfg, {
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
     { id: 'watch_admin', key: 'USER_WATCH_ADMIN' },
     { id: 'meter_admin', key: 'USER_METER_ADMIN' },
+    { id: 'worker_admin', key: 'USER_WORKER_ADMIN' },
+    { id: 'worker_viewer', key: 'USER_WORKER_VIEWER' },
     { id: 'audit_admin', key: 'USER_AUDIT_ADMIN' },
     { id: 'audit_observer', key: 'USER_AUDIT_OBSERVER' },
     { id: 'watch_viewer', key: 'USER_WATCH_VIEWER' },
@@ -122,6 +124,16 @@ Object.assign(cfg, {
         url: 'https://draft.team.example/v1/intake',
       },
       dingtalk: { appId: 'private-app', secret: 'PRIVATE_DING', conversations: ['a', 'b'] },
+    },
+    {
+      id: 'ENGINE',
+      name: '执行器验收',
+      members: [
+        { id: 'worker_admin', name: '接入人员', roles: ['admin'] },
+        { id: 'worker_viewer', name: '执行器观察员', roles: ['viewer'] },
+      ],
+      runnerKey: 'ENGINE_RUNNER_KEY',
+      runnerPolicy: { readOnly: true, engines: ['codex'] },
     },
     {
       id: 'METER',

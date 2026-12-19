@@ -33,6 +33,8 @@ import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
 import { DirectoryView } from './members.tsx'
 import type { DirectoryList, Issued } from '../../../packages/contracts/members.ts'
 import { RunCapacity } from './runner-policy.tsx'
+import type { WorkerReport } from '../../../packages/contracts/worker-setup.ts'
+import { WorkerSetup } from './worker-setup.tsx'
 import { actionText, age, releaseText, roleText, when } from './labels.ts'
 import {
   Form,
@@ -192,6 +194,46 @@ function UsagePage() {
     </PageShell>
   )
 }
+function WorkerPage() {
+  const { ws, go, workspaceStale } = useApp()
+  const admin = allowed(ws.member, 'admin')
+  const report = useEndpoint<WorkerReport>(admin ? '/worker-setup' : '', 30_000)
+  const data = report.data
+  const policy =
+    data &&
+    [
+      data.project,
+      data.origin,
+      data.demo,
+      data.configured,
+      data.readOnly,
+      ...data.engines.map((e) => e.allowed),
+    ].join('|')
+  return (
+    <PageShell
+      subtitle="核对项目授权与任务回执，为隔离主机准备接入文件。"
+      action={
+        <button className="outline" onClick={() => go('runs')}>
+          返回执行
+        </button>
+      }
+    >
+      {admin ? (
+        <WorkerSetup
+          key={policy}
+          data={data}
+          loading={report.isFetching}
+          failed={!!report.error || workspaceStale}
+          reload={() => void report.refetch()}
+          configure={() => go('connections')}
+          visit={(id) => go('work', id, 'agents')}
+        />
+      ) : (
+        <Empty>仅管理员可以接入项目执行器。</Empty>
+      )}
+    </PageShell>
+  )
+}
 function Runs() {
   const { ws, go } = useApp()
   const [q, search] = useState(''),
@@ -203,10 +245,16 @@ function Runs() {
       subtitle="从需求的 AI 协作页发起执行。在此查看结果、步骤和取消状态。"
       action={
         allowed(ws.member, 'admin') && (
-          <button className="outline" onClick={() => go('usage')}>
-            <ChartColumn size={16} />
-            AI 用量
-          </button>
+          <div className="row worker-actions">
+            <button className="outline" onClick={() => go('worker')}>
+              <Server size={16} />
+              执行器接入
+            </button>
+            <button className="outline" onClick={() => go('usage')}>
+              <ChartColumn size={16} />
+              AI 用量
+            </button>
+          </div>
         )
       }
     >
@@ -645,6 +693,8 @@ export function Destination() {
       return <ProjectQueue review />
     case 'releases':
       return <ProjectQueue />
+    case 'worker':
+      return <WorkerPage />
     case 'usage':
       return <UsagePage />
     case 'runs':
