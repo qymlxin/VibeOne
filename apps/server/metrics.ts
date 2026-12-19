@@ -52,11 +52,7 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     ['queued', 'sending', 'delivered', 'failed'],
     (s) => store.count(p, 'delivery', s),
   )
-  const incidents = store.db
-    .prepare(
-      `SELECT json_extract(body,'$.severity') AS severity, COUNT(*) n FROM records WHERE project=? AND kind='incident' AND status IN ('open','acknowledged') GROUP BY severity`,
-    )
-    .all(p)
+  const incidents = openIncidents(store, project)
   gauge(
     'unresolved_incidents',
     'Open or acknowledged incidents by severity.',
@@ -64,11 +60,7 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     ['critical', 'warning', 'info'],
     (s) => Number(incidents.find((row) => row.severity === s)?.n ?? 0),
   )
-  const pending = store.db
-    .prepare(
-      `SELECT json_extract(body,'$.releases[#-1].attempts[#-1].state') AS phase,COUNT(*) n FROM records WHERE project=? AND kind='requirement' AND status IN ('release','observation') GROUP BY phase`,
-    )
-    .all(p)
+  const pending = dispatches(store, project)
   gauge(
     'pending_dispatches',
     'Current deployments or rollbacks without a final receipt.',
@@ -76,14 +68,7 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     ['pending', 'sending', 'waiting', 'uncertain'],
     (s) => Number(pending.find((row) => row.phase === s)?.n ?? 0),
   )
-  const now = Date.parse(store.now())
-  const health = project.resources.map((resource) => {
-    const last = store.list(p, 'probe', { resource: resource.id, limit: 1 })[0]
-    if (!last || last.resourceRevision !== resourceRevision(resource)) return 'unchecked'
-    const age = now - Date.parse(last.startedAt)
-    if (age < 0 || age > 600_000) return 'stale'
-    return last.status
-  })
+  const health = healthChecks(store, project)
   gauge(
     'resources',
     'Resources by latest observation. Samples expire after ten minutes.',
@@ -91,13 +76,7 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     ['healthy', 'unhealthy', 'unknown', 'unchecked', 'stale'],
     (s) => health.filter((v) => v === s).length,
   )
-  const states = (project.monitors ?? []).map((rule) => {
-    const row = monitorView(store, project, rule.id)
-    if (!row) return 'waiting'
-    if (row.hold || row.until) return 'paused'
-    if (row.late) return 'late'
-    return row.streak ? (row.samples.at(-1)?.status ?? 'waiting') : 'waiting'
-  })
+  const states = scheduleStatuses(store, project)
   gauge(
     'resource_monitors',
     'Configured periodic checks by last reading or scheduling state.',
@@ -106,4 +85,45 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     (s) => states.filter((x) => x === s).length,
   )
   return lines.join('\n') + '\n'
+}
+
+export function openIncidents(store: Store, project: Project) {
+  const p = project.id
+  const incidents = store.db
+    .prepare(
+      `SELECT json_extract(body,'$.severity') AS severity, COUNT(*) n FROM records WHERE project=? AND kind='incident' AND status IN ('open','acknowledged') GROUP BY severity`,
+    )
+    .all(p)
+  return incidents
+}
+export function dispatches(store: Store, project: Project) {
+  const p = project.id
+  const pending = store.db
+    .prepare(
+      `SELECT json_extract(body,'$.releases[#-1].attempts[#-1].state') AS phase,COUNT(*) n FROM records WHERE project=? AND kind='requirement' AND status IN ('release','observation') GROUP BY phase`,
+    )
+    .all(p)
+  return pending
+}
+export function healthChecks(store: Store, project: Project) {
+  const p = project.id
+  const now = Date.parse(store.now())
+  const health = project.resources.map((resource) => {
+    const last = store.list(p, 'probe', { resource: resource.id, limit: 1 })[0]
+    if (!last || last.resourceRevision !== resourceRevision(resource)) return 'unchecked'
+    const age = now - Date.parse(last.startedAt)
+    if (!Number.isFinite(age) || age < 0 || age > 600_000) return 'stale'
+    return last.status
+  })
+  return health
+}
+export function scheduleStatuses(store: Store, project: Project) {
+  const states = (project.monitors ?? []).map((rule) => {
+    const row = monitorView(store, project, rule.id)
+    if (!row) return 'waiting'
+    if (row.hold || row.until) return 'paused'
+    if (row.late) return 'late'
+    return row.streak ? (row.samples.at(-1)?.status ?? 'waiting') : 'waiting'
+  })
+  return states
 }

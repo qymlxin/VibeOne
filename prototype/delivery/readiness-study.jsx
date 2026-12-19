@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun, ListChecks } from 'lucide-react'
 import { Readiness } from './readiness-view.tsx'
-import { checkIds } from './readiness-types.ts'
+import { checkIds } from '../../packages/contracts/readiness.ts'
 const observed = [
   ['verified', 1, 1],
   ['verified', 4, 4],

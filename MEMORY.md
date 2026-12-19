@@ -278,3 +278,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Tested 18 readiness entries, filters, no matches, group links, blocked refresh, retry, keyboard and complete export at seven widths and both themes.
 - Defined a loopback-only Elasticsearch test with disposable file authentication and a short-lived monitor-only API key.
 - Ran Elasticsearch 9.6.0 with ephemeral file authentication and a five-minute monitor-only key. Bad credentials were rejected. Both Elasticsearch and OpenSearch 3.10.1 passed green, yellow, recovery and outage checks in isolated Linux.
+- Added an admin-only OpenAPI report with eighteen checks, expiry, project isolation and no outgoing requests. Reused Prometheus health and incident semantics and verified thirteen focused tests.

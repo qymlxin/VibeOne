@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
 import { feedbackAction } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
@@ -31,6 +32,7 @@ const shapes = {
   RuntimePreviewRequest: revision,
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
+  ReadinessReport: readinessReport,
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
@@ -159,6 +161,12 @@ function api(version: string) {
     summary: 'Read project summary, capabilities and navigation counts',
     auth: 'member',
     result: 'ProjectView',
+  })
+  add('get', p + 'readiness', {
+    operationId: 'readiness',
+    summary: 'Read project delivery checks as an administrator. No external calls are made.',
+    auth: 'member',
+    result: 'ReadinessReport',
   })
   add('get', p + 'queue', {
     operationId: 'queue',

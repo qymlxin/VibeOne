@@ -10,7 +10,11 @@ import {
   TriangleAlert,
   ListChecks,
 } from 'lucide-react'
-import { readinessStates, type CheckState, type ReadinessReport } from './readiness-types.ts'
+import {
+  readinessStates,
+  type CheckState,
+  type ReadinessReport,
+} from '../../packages/contracts/readiness.ts'
 import { details, groups, labels, type Destination } from './readiness-copy.ts'
 import { downloadJson } from '../../apps/web/src/download.ts'
 import './readiness.css'
