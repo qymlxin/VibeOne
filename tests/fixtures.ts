@@ -130,3 +130,19 @@ export function scenario(
   }
   return { ...fixtureData, ctx, id, read, change, advance }
 }
+
+import { createServer, type RequestListener } from 'node:http'
+import { once } from 'node:events'
+
+export async function loopback(t: TestContext, handler: RequestListener) {
+  const server = createServer(handler)
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.close()
+    server.closeAllConnections()
+  })
+  const address = server.address()
+  if (!address || typeof address === 'string') throw Error('No test port')
+  return 'http://127.0.0.1:' + address.port
+}
