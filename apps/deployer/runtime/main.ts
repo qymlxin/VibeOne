@@ -1,0 +1,84 @@
+import { join } from 'node:path'
+import { sha256 } from '../../../packages/contracts/runtime.ts'
+import { control } from '../control.ts'
+import { serveReceiver } from '../listener.ts'
+import { read } from '../settings.ts'
+import { hostDelivery, inspectHost } from './engine.ts'
+import { runtimeDriver, render } from './drivers.ts'
+import { hostSettings, resolveHost } from './profile.ts'
+import { packBundle, stageBundle } from './bundles.ts'
+
+function json(value: unknown) {
+  console.info(JSON.stringify(value, null, 2))
+}
+async function main() {
+  process.umask(0o077)
+  const [command, root, arg, flag, ...rest] = process.argv.slice(2)
+  if (!root || !command || rest.length) throw Error('Arguments')
+  if (command === 'pack' && arg && !flag) {
+    console.info(await packBundle(root, arg))
+    return
+  }
+  if (command === 'stage' && arg && flag) {
+    await stageBundle(root, join(arg, 'releases'), sha256.parse(flag))
+    console.info(flag)
+    return
+  }
+  if ((command === 'target' && !arg) || (command === 'render' && arg && !flag)) {
+    const { profile, spec } = resolveHost(JSON.parse(read(join(root, 'config.json'), 32768)))
+    if (command === 'target') json(spec.runtime)
+    else process.stdout.write(await render(profile, spec, sha256.parse(arg)))
+    return
+  }
+  const { profile, spec, secrets } = hostSettings(root)
+  if (command === 'check' && !arg) {
+    json({
+      project: spec.project,
+      environment: spec.environment,
+      runtime: spec.runtime,
+      port: spec.port,
+    })
+    return
+  }
+  const driver = runtimeDriver(profile, spec)
+  if (command === 'inspect' && !flag) {
+    const status = await inspectHost(
+      spec,
+      driver,
+      arg === undefined ? undefined : sha256.parse(arg),
+    )
+    json(status)
+    if (!status.healthy) process.exitCode = 1
+    return
+  }
+  if (
+    !['serve', 'recover', 'status'].includes(command) ||
+    (command === 'recover' && !arg) ||
+    (arg && (command === 'serve' || !/^[a-f0-9-]{36}$/.test(arg))) ||
+    (flag && (command !== 'recover' || flag !== '--verified-unchanged'))
+  )
+    throw Error('Invalid invocation')
+  await control({
+    root,
+    spec,
+    command,
+    attempt: arg,
+    verified: !!flag,
+    listen: (journal) =>
+      serveReceiver(spec.port, hostDelivery(spec, secrets, journal, driver), console.info, {
+        secrets,
+        read: (digest) => inspectHost(spec, driver, digest),
+      }),
+    recover: (journal, ...params) =>
+      hostDelivery(spec, secrets, journal, driver).recover(...params),
+  })
+}
+main().catch(() => {
+  console.error(
+    'Runtime unavailable. Check the arguments, private configuration, local service, staged versions and exclusive receiver lease.',
+  )
+  console.error(
+    'Usage: runtime pack SOURCE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|check|inspect|serve|status|recover) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged]',
+  )
+  process.exitCode = 1
+})
