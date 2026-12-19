@@ -1,6 +1,6 @@
 # 发布应用与调整流量
 
-[English](runtimes.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md)
+[English](runtimes.md) · [接收器向导](connections.zh-CN.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md)
 
 ## 准备独立目标
 

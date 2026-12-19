@@ -10,12 +10,15 @@
 4. [Deploy, monitor, back up and restore](guides/operations.md)
 5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
 6. [Deploy services and control gateway traffic](guides/runtimes.md)
-7. [Prepare and verify a private pilot package](guides/pilot.md)
+7. [Prepare, activate and revert project connections](guides/connections.md)
+8. [Prepare and verify a private pilot package](guides/pilot.md)
 
 ## Design records
 
 - [Company acceptance](design/delivery/company.md)
 - [Project membership](design/delivery/directory.md)
+- [Connection catalog](design/delivery/connections.md)
+- [Receiver wizard](design/delivery/receiver.md)
 - [Host and gateway targets](design/delivery/runtimes.md)
 - [Research](design/delivery/research.md)
 - [Product and roles](design/delivery/product.md)

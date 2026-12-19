@@ -10,12 +10,15 @@
 4. [部署、监控、备份与恢复](guides/operations.zh-CN.md)
 5. [发布已批准的 Kubernetes 应用镜像](guides/kubernetes.zh-CN.md)
 6. [发布应用与控制网关流量](guides/runtimes.zh-CN.md)
-7. [制作和核验试点交接包](guides/pilot.zh-CN.md)
+7. [配置、启用和回退项目接入](guides/connections.zh-CN.md)
+8. [制作和核验试点交接包](guides/pilot.zh-CN.md)
 
 ## 设计记录
 
 - [企业交付标准](design/delivery/company.zh-CN.md)
 - [团队成员](design/delivery/directory.zh-CN.md)
+- [项目接入目录](design/delivery/connections.zh-CN.md)
+- [接收器向导](design/delivery/receiver.zh-CN.md)
 - [主机与网关目标](design/delivery/runtimes.zh-CN.md)
 - [开源调研](design/delivery/research.zh-CN.md)
 - [产品与角色](design/delivery/product.zh-CN.md)

@@ -40,7 +40,7 @@ npm run instance:check -- --dir .vibeone/SHOP
 npm run instance:start -- .vibeone/SHOP
 ```
 
-Preview is offline. It prints the proposed settings, including names and endpoints. Protect the terminal output. Initialization writes new independent values under `secrets/` and maps each account to a filename in `project.json`. Supply each person only their own value through your secure credential channel. A copied template never reuses those values. The setup file accepts plain UTF-8 JSON up to 64 KiB and 32 accounts with one role each. The account ID starts with a lowercase letter and uses up to 32 lowercase letters, digits or underscores. Keep optional services disabled until needed. Only manual non-production delivery with one HTTPS probe is available through this template. For advanced settings use the configuration below.
+Preview is offline. It prints the proposed settings, including names and endpoints. Protect the terminal output. Initialization writes new independent values under `secrets/` and maps each account to a filename in `project.json`. Supply each person only their own value through your secure credential channel. A copied template never reuses those values. The setup file accepts plain UTF-8 JSON up to 64 KiB and 32 accounts with one role each. The account ID starts with a lowercase letter and uses up to 32 lowercase letters, digits or underscores. Keep optional services disabled until needed. Only manual non-production delivery with one HTTPS probe is available through this template. For managed environments and other integrations use the [connection catalog and offline host check](connections.md).
 
 ## Configure the team
 

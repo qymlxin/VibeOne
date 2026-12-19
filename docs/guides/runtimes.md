@@ -1,6 +1,6 @@
 # Deploy services and change traffic
 
-[简体中文](runtimes.zh-CN.md) · [Design](../design/delivery/runtimes.md) · [Receiver examples](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.md)
+[简体中文](runtimes.zh-CN.md) · [Receiver wizard](connections.md) · [Design](../design/delivery/runtimes.md) · [Receiver examples](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.md)
 
 ## Prepare one destination
 
