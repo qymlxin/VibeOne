@@ -14,6 +14,7 @@ import { numberOfChecks, completeWalkthrough } from '../../packages/contracts/sc
 import { retainedQuestions } from './clarifications.ts'
 import { openQuestions, unresolved } from '../../packages/contracts/clarifications.ts'
 import { pendingFindings } from '../../packages/contracts/review-threads.ts'
+import { finishTask, resetTasks, reworkNote } from './rework.ts'
 import { recordFinding } from './review-threads.ts'
 import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
@@ -60,16 +61,7 @@ export function ready(item: Requirement, task: Task) {
 }
 // Returning a prerequisite also invalidates any evidence that depended on it.
 export function reopen(item: Requirement, ids: string[]) {
-  ids.forEach((id) => taskById(item, id))
-  const affected = new Set(ids)
-  for (const id of affected) {
-    for (const task of item.tasks) if (task.dependencies.includes(id)) affected.add(task.id)
-    const task = taskById(item, id)
-    task.status = 'todo'
-    delete task.evidence
-    delete task.completedBy
-  }
-  return [...affected]
+  return resetTasks(item, ids).prior.map((t) => t.id)
 }
 
 function validateOwner(ctx: Context, owner: string, role: TaskRole) {
@@ -287,15 +279,15 @@ export function work(ctx: Context, c: WorkCommand) {
       authorize(member, ...taskPermissions(task.role))
       requireThat(task.status !== c.status, '任务状态没有变化')
       if (c.status === 'todo') {
-        const affected = reopen(item, [task.id])
-        note = '重开 ' + affected.join('、')
+        const rework = resetTasks(item, [task.id])
+        item.lastManualRework = { actor: by, at: store.now(), rework }
+        note = reworkNote(rework)
       } else {
         requireThat(task.status !== 'done', '请先重开已完成任务')
         ready(item, task)
         if (c.status === 'done') {
           requireThat(c.evidence, '请记录任务完成证据')
-          task.evidence = c.evidence
-          task.completedBy = by
+          return finishTask(ctx, item, task, c.evidence)
         }
         task.status = c.status
         note = task.id + ' · ' + task.title + (c.evidence ? ' · ' + c.evidence : '')
@@ -332,6 +324,7 @@ export function work(ctx: Context, c: WorkCommand) {
         bindBuild(store, project, item, c.build)
         item.evidence = c.evidence
         delete item.checks
+        delete item.lastManualRework
         item.stage = 'codeReview'
         note = c.evidence
       }
@@ -401,7 +394,7 @@ export function work(ctx: Context, c: WorkCommand) {
         change ? c.reopened?.length : !c.reopened?.length,
         change ? '请选择至少一项要重开的任务' : '当前结论无需重开任务',
       )
-      const reopened = change ? reopen(item, c.reopened!) : undefined
+      const rework = change ? resetTasks(item, c.reopened!) : undefined
       item.decisions.push({
         stage,
         actor: by,
@@ -416,7 +409,8 @@ export function work(ctx: Context, c: WorkCommand) {
           stage === 'acceptance'
             ? { criteria: item.criteria, checks: item.checks ?? [] }
             : undefined,
-        reopened,
+        reopened: rework?.prior.map((t) => t.id),
+        rework,
       })
       delete item.checks
       if (c.outcome === 'return') {
@@ -427,6 +421,7 @@ export function work(ctx: Context, c: WorkCommand) {
         item.stage =
           stage === 'review' ? 'development' : stage === 'codeReview' ? 'acceptance' : 'release'
       note = (c.outcome === 'return' ? '退回 · ' : '通过 · ') + c.reason
+      if (rework) note += ' · ' + reworkNote(rework)
     }
   }
   return update(ctx, item, c.type, note)

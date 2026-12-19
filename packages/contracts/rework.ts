@@ -1,10 +1,4 @@
-import type {
-  AcceptanceCheck,
-  Actor,
-  Decision,
-  Requirement,
-  Task,
-} from '../../packages/contracts/model.ts'
+import type { AcceptanceCheck, Actor, Decision, Requirement, Task } from './model.ts'
 
 export interface ReworkImpact {
   revision: number

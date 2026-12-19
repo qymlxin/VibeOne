@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
 import { ReworkPreview, ReworkRecord } from './rework-view.tsx'
-import { affectedTaskIds } from './rework.ts'
+import { affectedTaskIds } from '../../packages/contracts/rework.ts'
 import '../../apps/web/src/form-frame.css'
 
 const titles = [

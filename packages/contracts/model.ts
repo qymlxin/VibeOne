@@ -157,6 +157,7 @@ export interface Task extends TaskInput {
   status: 'todo' | 'doing' | 'done'
   evidence?: string
   completedBy?: Actor
+  completionSequence?: number
 }
 export function readyTask(item: Requirement, t: Task) {
   return t.dependencies.every((id) => item.tasks.find((x) => x.id === id)?.status === 'done')
@@ -242,6 +243,7 @@ export interface Decision {
   revision: number
   releaseId?: string
   reopened?: string[]
+  rework?: import('./rework.ts').ReworkImpact
 }
 export interface ReleasePlan {
   environment: string
@@ -336,6 +338,7 @@ export interface Requirement extends RecordBase, Definition {
   designs: Design[]
   tasks: Task[]
   decisions: Decision[]
+  lastManualRework?: import('./rework.ts').ManualRework
   checks?: AcceptanceCheck[]
   releases: Release[]
   evidence?: string

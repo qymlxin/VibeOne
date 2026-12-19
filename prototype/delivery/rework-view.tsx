@@ -8,7 +8,7 @@ import {
   type CompletionProof,
   type ManualRework,
   type ReworkImpact,
-} from './rework.ts'
+} from '../../packages/contracts/rework.ts'
 import './rework.css'
 
 type Plan = { tasks: Task[]; members: Actor[] }

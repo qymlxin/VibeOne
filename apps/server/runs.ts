@@ -62,6 +62,7 @@ function prompt(store: Store, project: string, item: Requirement, run: Request) 
   const latest = item.designs.at(-1)
   const { id, title, description, criteria, stage, evidence } = item
   const clarification = clarificationContext(item.clarifications)
+  const target = run.taskId ? taskById(item, run.taskId) : undefined
   const context = {
     id,
     clarifications: clarification.items,
@@ -80,7 +81,14 @@ function prompt(store: Store, project: string, item: Requirement, run: Request) 
         notes: latest.verification.notes,
       },
     },
-    target: run.taskId ? taskById(item, run.taskId) : undefined,
+    target: target && {
+      id: target.id,
+      title: target.title,
+      role: target.role,
+      status: target.status,
+      owner: target.owner,
+      dependencies: target.dependencies,
+    },
     tasks: item.tasks.map(({ id, title, role, status, dependencies }) => ({
       id,
       title,
