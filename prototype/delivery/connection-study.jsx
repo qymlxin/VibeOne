@@ -14,6 +14,7 @@ import {
   ClipboardList,
   GitPullRequest,
 } from 'lucide-react'
+import { PlanTarget } from './plan-target.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import '../../apps/web/src/form-frame.css'
 import { downloadJson } from '../../apps/web/src/download.ts'
@@ -91,6 +92,9 @@ const catalog = [
 ]
 export function ConnectionStudy({ Modal }) {
   const [dark, theme] = useState(false)
+  const [project, choose] = useState(undefined)
+  const [drafts] = useState(() => new Map())
+  const key = project ? 'new/' + project : 'existing'
   const [broken, fail] = useState(false)
   return (
     <main
@@ -110,14 +114,22 @@ export function ConnectionStudy({ Modal }) {
           {dark ? <Sun size={17} /> : <Moon size={17} />}
         </button>
       </header>
+      <PlanTarget Modal={Modal} current="SHOP" project={project} choose={choose} />
       <ConnectionView
+        key={key}
+        initial={drafts.get(key)}
+        remember={(ops) => drafts.set(key, ops)}
         Modal={Modal}
-        project="SHOP"
+        project={project ?? 'SHOP'}
         templates={catalog}
-        installed={[
-          { key: 'github', kind: 'github', label: 'orders' },
-          { key: 'resource/ready', kind: 'http', label: '订单服务' },
-        ]}
+        installed={
+          project
+            ? []
+            : [
+                { key: 'github', kind: 'github', label: 'orders' },
+                { key: 'resource/ready', kind: 'http', label: '订单服务' },
+              ]
+        }
         prepare={(template, values, installed) => {
           if (values.id && !/^[a-z][a-z-]+$/.test(values.id)) throw Error('请核对资源编号。')
           return {

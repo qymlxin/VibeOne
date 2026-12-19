@@ -17,3 +17,9 @@ Form validation and operator planning share typed schemas. Integration roles cov
 ## Host activation
 
 An operator reviews the changes against the actual instance directory. Derive credential references on the host. A new trust destination receives a fresh reference. Keep provider secrets in private files. Generate inbound credentials locally, reject missing or reused keys, and never print values. Confirm the exact plan digest after reviewing all destinations. Recheck the current revision, validate the whole instance and avoid changing a target with an active attempt. Make writes exclusive, atomic and recoverable. A private history retains prior settings and fingerprints, with explicit reviewed rollback. Never roll back a different project’s subsequent changes. Do not erase credentials during rollback. Restart and verify the service including any container file bind mounts.
+
+## Preparing a different installation
+
+Above search, show the active scope as a compact line with a folder icon and a link to prepare a new project. Ask for the target project code in one dialog, normalize to upper case, focus errors, and explain the limit on additions. Keep drafts separate in the current signed-in workspace until a project switch or page refresh. A return link restores the live scope. Test both palettes at 320 and 1440 pixels.
+
+A portable preview validates against an empty configuration. It never looks up another project's existence, secrets or resources. The target host must repeat validation against its actual state. Only the host determines the final credential references. Separate the installation template with people and review policy from its additive connection plan.

@@ -215,3 +215,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added admin-only inventory and preview APIs, dependency checks and deterministic reference generation. Covered all connection templates, denied access, stale versions and changes without writes.
 - Added connections inventory, plan, apply, history and rollback with exact approval, project-only restore, an offline lease, active-work checks, atomic files and private credential rotation. Eleven focused tests passed.
 - Integrated the verified connection catalog with 23 templates and revision-bound previews. In-memory drafts survive workspace navigation. Tested real downloads, invalid imports, both themes, 320 px layout, accessibility and direct viewer denial.
+- Validated a separate fresh-project entry in the connection prototype. Checked input correction, scope switching, focus, independent drafts and both themes at 320 and 1440 pixels.
