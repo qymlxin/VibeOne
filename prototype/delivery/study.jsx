@@ -16,7 +16,7 @@ import { TicketStudy } from './ticket-study.jsx'
 import { IntakeStudy } from './intake-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
-import { BusinessStudy } from './business-study.jsx'
+import { BusinessStudy, UpgradeStudy } from './business-study.jsx'
 import { ReceiverStudy } from './receiver-study.jsx'
 import { ConnectionStudy } from './connection-study.jsx'
 import { RuntimeStudy } from './runtime-study.jsx'
@@ -1089,6 +1089,8 @@ createRoot(document.getElementById('root')).render(
     <FeedbackStudy Modal={Modal} />
   ) : location.hash === '#projects' ? (
     <ProjectStudy Modal={Modal} />
+  ) : location.hash === '#business-upgrade' ? (
+    <UpgradeStudy Modal={Modal} />
   ) : location.hash === '#business' ? (
     <BusinessStudy Modal={Modal} />
   ) : location.hash === '#receiver' ? (

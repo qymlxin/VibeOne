@@ -209,3 +209,161 @@ export function BusinessStudy({ Modal }) {
     </main>
   )
 }
+
+const options = [
+  { id: 'orders-verify', name: '订单验收', kind: 'JSON 字段匹配', digest: 'a2e019cb'.repeat(8) },
+  { id: 'orders-text', name: '下单验证', kind: '纯文本匹配', digest: 'a386df30'.repeat(8) },
+]
+export function UpgradeStudy({ Modal }) {
+  const [ready, add] = useState(false)
+  const [reviewer, switchUser] = useState(false)
+  const [approved, approve] = useState()
+  const [open, show] = useState(false)
+  const [id, set] = useState('')
+  const [verified, verify] = useState(false)
+  const [dark, theme] = useState(false)
+  const selected = options.find((o) => o.id === id)
+  function close() {
+    show(false)
+    verify(false)
+    set('')
+  }
+  return (
+    <main className="subpage" style={{ maxWidth: 700, margin: '42px auto', padding: '0 16px' }}>
+      <div className="section-title">
+        <h2>发布与运维</h2>
+        <div className="tools">
+          <button className="outline">申请回滚</button>
+          <button className="primary" disabled>
+            确认交付
+          </button>
+        </div>
+      </div>
+      <div className="note">
+        <strong>补充业务验收</strong>
+        {approved ? (
+          <>
+            <p className="text">
+              林评审已批准 {approved.name} · {approved.id} · {approved.kind}
+            </p>
+            <p>请重新检查以下全部观察项。交付后，将响应验证加入该环境的检查清单。</p>
+          </>
+        ) : (
+          <>
+            <p>本计划在升级前已上线。补充验收仅对本次部署生效，保留原观察项和回滚目标。</p>
+            {!ready ? (
+              <p className="warn">
+                请管理员在接入配置中新增同环境的 HTTP 检查，选择 JSON
+                字段或纯文本匹配，使用新资源编号。
+              </p>
+            ) : reviewer ? (
+              <button className="outline" onClick={() => show(true)}>
+                审批补充检查
+              </button>
+            ) : (
+              <p className="warn">请由原申请人和下发人之外的评审员核对并批准。</p>
+            )}
+          </>
+        )}
+      </div>
+      <div className="actions">
+        <button className="outline" onClick={() => add(true)}>
+          模拟接入
+        </button>
+        <button className="outline" onClick={() => switchUser(true)}>
+          切换评审员
+        </button>
+        <button
+          className="outline"
+          onClick={() => {
+            theme(!dark)
+            document.documentElement.dataset.theme = dark ? 'light' : 'dark'
+          }}
+        >
+          切换主题
+        </button>
+      </div>
+      {open && (
+        <Modal title="审批补充检查 · SHOP-12" close={close}>
+          <form
+            className="form-frame"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (selected && verified) {
+                approve(selected)
+                close()
+              }
+            }}
+          >
+            <div className="form-fields">
+              <fieldset>
+                <div className="note">
+                  <strong>订单生产环境 · live</strong>
+                  <p>部署尝试</p>
+                  <code style={{ overflowWrap: 'anywhere' }}>
+                    3bcdde60-cf48-47db-b123-6b9775309be1
+                  </code>
+                  <p>仅可批准一次。原发布和回滚目标保留。</p>
+                </div>
+                <label>
+                  补充检查
+                  <select
+                    aria-label="补充检查"
+                    required
+                    value={id}
+                    onChange={(e) => {
+                      set(e.target.value)
+                      verify(false)
+                    }}
+                  >
+                    <option value="">请选择业务检查</option>
+                    {options.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name} · {o.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {selected && (
+                  <div className="note">
+                    <strong>{selected.kind} · 资源指纹</strong>
+                    <code style={{ display: 'block', overflowWrap: 'anywhere', marginTop: 6 }}>
+                      {selected.digest}
+                    </code>
+                  </div>
+                )}
+                <label>
+                  审批依据
+                  <textarea
+                    name="reason"
+                    required
+                    rows={3}
+                    placeholder="说明该检查如何验证本次业务变更"
+                  />
+                </label>
+                <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
+                  <input
+                    type="checkbox"
+                    checked={verified}
+                    disabled={!selected}
+                    onChange={(e) => verify(e.target.checked)}
+                  />
+                  <span>已与主机核对检查地址、规则和完整资源指纹</span>
+                </label>
+              </fieldset>
+            </div>
+            <footer className="actions">
+              <button type="button" className="outline" onClick={close}>
+                取消
+              </button>
+              <span className="grow" />
+              <button className="primary" disabled={!verified || !selected}>
+                确认批准
+              </button>
+            </footer>
+          </form>
+        </Modal>
+      )}
+    </main>
+  )
+}
