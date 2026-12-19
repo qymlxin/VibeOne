@@ -1,0 +1,19 @@
+# VibeOne 私有主机的 HTTPS 入口
+
+## 范围与职责
+
+由[安装向导](installer.zh-CN.md)离线生成可审查的文件。企业负责专用 Linux 监听器、域名、证书链、私钥、进程管理与回退。选择一个反向代理，由其终止外部 TLS 并转发至同机 VibeOne。本契约仅生成数据，沿用主机安装向导的预览、编辑后失效与下载交互，向导负责原型与浏览器验证。本次不新增页面、部署动作、证书签发、公开探针或 SDK 通信方式。
+
+`prepareHostProxy` 仅接收 `proxy`、`release`、`hostname` 和 `port`。代理仅可选 `nginx` 或 `traefik`。实例代号为 1 至 24 位，以小写字母开头，只含小写字母、数字和内部连字符。域名采用 Compose 的 DNS 校验规则并排除示例名。端口接受十进制 1024 至 65535。插值前拒绝非法输入且不回显其内容。`Output` 包含 `file`、`content` 和只读 `check`，禁止传入模板、路径、监听器、凭据、命令、其他上游或公开 URL 端口。
+
+## 路由设计
+
+唯一站点为 `https://hostname` 的 443 端口，开放 `/`、`/index.html`、`/assets/`、`/THIRD_PARTY_NOTICES.json` 和 `/api/` 以及对应子路径。唯一上游是 `http://127.0.0.1:port`。应用检查 Host、Origin、Cookie、Bearer 和签名消息，代理需保留这些值及回调查询串。保留应用全局 512 KiB 上限及各接口更严格的限制。关闭响应缓存、重试策略、访问与请求诊断日志。禁止上级代理、信任转发网段、PROXY 协议及继承内容采集的中间件。`/healthz` 和 `/readyz` 仅接受 TCP 对端直接来自 `127.0.0.1` 的请求。禁止在入口前放置公开隧道或其他本机转发服务。
+
+按 [NGINX HTTPS](https://nginx.org/en/docs/http/configuring_https_servers.html) 推荐的默认服务器方式[拒绝未知握手](https://nginx.org/en/docs/http/ngx_http_ssl_module.html#ssl_reject_handshake)。匹配[规范化路径](https://nginx.org/en/docs/http/ngx_http_core_module.html#location)，其余请求显式拒绝。通过[代理请求头](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)保留原始 Host，[proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass) 不替换 URI。对照 [1.26.3 代理实现](https://github.com/nginx/nginx/blob/release-1.26.3/src/http/modules/ngx_http_proxy_module.c)。将 `shop.nginx.conf` 作为 server 片段放在 `/etc/nginx/vibeone/`。用 `nginx -t` 检查已安装的完整主配置，再单独验证 HTTPS。
+
+Traefik 3.8.3 使用专用 `websecure` 入口和受监视的[文件提供器目录](https://doc.traefik.io/traefik/reference/install-configuration/providers/others/file/)。在 `/etc/traefik/vibeone/` 仅放一个 `shop.traefik.yml`，定义一组严格的默认 TLS 参数与[保留 Host 的服务](https://doc.traefik.io/traefik/reference/routing-configuration/http/load-balancing/service/)。对照[路径规范化](https://github.com/traefik/traefik/blob/v3.8.3/pkg/server/server_entrypoint_tcp.go)与 [ClientIP 匹配](https://github.com/traefik/traefik/blob/v3.8.3/pkg/muxer/http/matcher.go)实现。采用[有界请求缓冲](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/buffering/)与[响应流式转发](https://github.com/traefik/traefik/blob/v3.8.3/pkg/middlewares/buffering/buffering.go)。关闭[访问日志](https://doc.traefik.io/traefik/reference/install-configuration/observability/logs-and-accesslogs/)并丢弃进程诊断。[命令行](https://github.com/traefik/traefik/blob/v3.8.3/cmd/traefik/traefik.go)没有针对该组合的离线校验命令。启动后用 [curl --resolve](https://curl.se/docs/manpage.html#--resolve) 配合系统信任、回环地址及真实 TLS 服务名核验，分别检查就绪响应与公开应用。
+
+## 交付验证
+
+证书与私钥固定为实例目录 `/etc/vibeone/tls/shop/` 下的 `fullchain.pem` 与 `privkey.pem`。测试输出、体积与命名边界、非法输入和命令安全。在显式启用的隔离 Linux 演练中仅替换临时路径和回环端口。使用临时 TLS 证书、真实内存服务与两款代理程序，覆盖匿名与认证访问、异源拒绝、签名消息字节边界、回调查询保真、来源地址伪造、探针规范化变体、错误主机、缓存控制及日志哨兵。全程不接触客户流量、站点文件或外部系统。
