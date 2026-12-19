@@ -11,7 +11,7 @@ import type {
 } from '../../packages/contracts/views.ts'
 import {
   allowed,
-  readyTask,
+  type Member,
   sources,
   type Requirement,
   type Run,
@@ -21,6 +21,7 @@ import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
 import { canEditDependencies } from './dependencies.ts'
 import { dependencyGroup, dependencyScope, dependencySummary } from './dependency-views.ts'
+import { activeWork, personalWork } from './workload.ts'
 import { notificationSummary } from './notifications.ts'
 import { withdrawalLock } from './withdrawal.ts'
 import { activeIteration } from './iteration-views.ts'
@@ -90,10 +91,9 @@ export const pageQuery = z
       !q.batch || (q.kind === 'intake' && !q.conversation && (!q.source || q.source === 'csv')),
   )
 type Query = z.infer<typeof pageQuery>
-function header(row: Requirement, member?: string): Head {
+function header(row: Requirement, member?: Member, locked = false): Head {
   const { id, stage, title, owner, updatedAt, priority, due, version } = row
   const last = row.releases.at(-1)
-  const tasks = member ? row.tasks.filter((t) => t.owner === member && t.status !== 'done') : []
   return {
     id,
     stage,
@@ -104,13 +104,7 @@ function header(row: Requirement, member?: string): Head {
     priority,
     due,
     version,
-    assignment: member
-      ? {
-          owner: owner === member,
-          open: tasks.length,
-          ready: stage === 'development' ? tasks.filter((t) => readyTask(row, t)).length : 0,
-        }
-      : undefined,
+    assignment: member ? personalWork(row, member, locked) : undefined,
     release: last && { state: last.state, environment: last.environment, artifact: last.artifact },
   }
 }
@@ -244,7 +238,7 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
   // Resolve only the selected page from authoritative records using their composite key.
   const fields =
     table === 'requirement_queue'
-      ? "(SELECT r.body FROM records r WHERE r.project=requirement_queue.project AND r.kind='requirement' AND r.id=requirement_queue.id) AS body"
+      ? "id,(SELECT r.body FROM records r WHERE r.project=requirement_queue.project AND r.kind='requirement' AND r.id=requirement_queue.id) AS body"
       : table === 'records'
         ? 'body'
         : '*'
@@ -261,6 +255,13 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
         ' LIMIT ? OFFSET ?',
     )
     .all(...values, query.limit, query.offset)
+  const locks =
+    query.kind === 'requirement' && query.scope === 'mine'
+      ? activeWork(
+          ctx,
+          rows.map((row) => String(row.id)),
+        )
+      : undefined
   const items = rows.map((row) => {
     if (table === 'audit')
       return {
@@ -270,7 +271,7 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
       }
     const record = JSON.parse(String(row.body))
     if (query.kind === 'requirement')
-      return header(record, query.scope === 'mine' ? ctx.member.id : undefined)
+      return header(record, locks ? ctx.member : undefined, locks?.has(record.id))
     if (query.kind === 'run') return summary(record)
     return record
   })

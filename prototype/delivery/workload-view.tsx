@@ -7,7 +7,7 @@ import {
   type WorkloadRow,
   type WorkloadCounts,
   type WorkState,
-} from './workload.ts'
+} from '../../packages/contracts/workload.ts'
 import './workload.css'
 
 export const stateText: Record<WorkState, string> = {

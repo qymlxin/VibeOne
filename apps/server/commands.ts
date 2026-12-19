@@ -48,6 +48,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
       return triage(ctx, c)
     case 'iteration.create':
     case 'iteration.update':
+    case 'iteration.capacity':
     case 'iteration.add':
     case 'iteration.move':
     case 'iteration.close':
@@ -120,6 +121,7 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
         authorize(member, 'operator')
       if (
         input.type === 'import.tickets' ||
+        input.type.startsWith('iteration.') ||
         input.type === 'requirement.handover' ||
         input.type === 'intake.dismissReply' ||
         (input.type === 'requirement.answer' && input.reply) ||

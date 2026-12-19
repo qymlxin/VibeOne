@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { WorkloadSummary } from './workload.ts'
 import { maxDependencyLinks } from './dependencies.ts'
 import { stages, type RecordBase } from './model.ts'
 import {
@@ -82,7 +83,22 @@ export const iterationBacklog = z.strictObject({
   ...page,
   items: z.array(choice).max(iterationPageSize),
 })
+const tasks = z.int().nonnegative()
+const workload = z.strictObject({
+  open: tasks,
+  ready: tasks,
+  doing: tasks,
+  waiting: tasks,
+  planned: tasks,
+  held: tasks,
+  handover: tasks,
+  people: tasks,
+  over: tasks,
+  unsplit: tasks,
+  stamp: z.string().regex(/^[a-f0-9]{64}$/),
+})
 export const iterationReport = z.strictObject({
+  workload: workload.optional(),
   today: date,
   plan: summary,
   rows,
@@ -103,6 +119,13 @@ export type Backlog = z.infer<typeof iterationBacklog>
 export type Iteration = RecordBase &
   z.infer<typeof iterationDefinition> & {
     items: string[]
+    limits?: { owner: string; limit: number }[]
   } & (
-    { status: 'open' } | { status: 'closed'; closed: z.infer<typeof closed>; rows: IterationRow[] }
+    | { status: 'open' }
+    | {
+        status: 'closed'
+        closed: z.infer<typeof closed>
+        rows: IterationRow[]
+        workload?: WorkloadSummary
+      }
   )

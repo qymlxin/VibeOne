@@ -562,6 +562,7 @@ export interface EntityMap {
   dependency: import('./dependencies.ts').Dependency
   ticketImport: RecordBase & import('./ticket-imports.ts').Receipt & { entries: string[] }
   iteration: import('./iterations.ts').Iteration
+  iterationWorkload: import('./workload.ts').WorkloadArchive
   monitor: import('./monitor.ts').MonitorState
   replyAddress: import('./feedback.ts').ReplyAddress
   replyThread: import('./source-replies.ts').ReplyThread

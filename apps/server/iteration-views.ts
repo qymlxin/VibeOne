@@ -13,6 +13,7 @@ import type {
   backlogQuery,
   iterationQuery,
 } from '../../packages/contracts/iterations.ts'
+import { currentWorkload, type TeamWork } from './workload.ts'
 import { dependencySummary } from './dependency-views.ts'
 import { digest } from './config.ts'
 import { latestBuild } from './builds.ts'
@@ -168,13 +169,28 @@ export function iterationDetails(ctx: Context, id: string): IterationReport {
   const { project, store } = ctx
   const plan = store.get(project.id, 'iteration', id)
   const today = store.now().slice(0, 10)
-  const overview = summary(ctx, plan)
   if (plan.status === 'closed')
-    return { today, plan: overview, closed: plan.closed, rows: plan.rows, targets: [] }
+    return {
+      today,
+      plan: summary(ctx, plan),
+      closed: plan.closed,
+      rows: plan.rows,
+      targets: [],
+      ...(plan.workload && { workload: plan.workload }),
+    }
+  return openReport(ctx, plan).report
+}
+
+export function openReport(
+  ctx: Context,
+  plan: Extract<Iteration, { status: 'open' }>,
+): { report: IterationReport; team: TeamWork } {
+  const { items, team } = currentWorkload(ctx, plan)
+  const { id } = plan
+  const today = ctx.store.now().slice(0, 10)
   const related = dependencySummary(ctx, plan.items)
-  const rows = plan.items.map((key): IterationRow => {
-    const item = store.get(project.id, 'requirement', key)
-    const waiting = related.get(key)?.waiting
+  const rows = items.map((item): IterationRow => {
+    const waiting = related.get(item.id)?.waiting
     const flags = risks(ctx, item)
     if (waiting?.length) flags.push('prerequisite')
     const deadline = item.due && item.due < plan.end ? item.due : plan.end
@@ -186,9 +202,10 @@ export function iterationDetails(ctx: Context, id: string): IterationReport {
     }
   })
   // Include visible derived state as incidents, checks and UTC date changes need not revise the requirement.
-  const snapshot = digest(JSON.stringify({ id, version: plan.version, today, rows }))
+  const workload = team.summary
+  const snapshot = digest(JSON.stringify({ id, version: plan.version, today, rows, workload }))
   const targets = openPlans(ctx)
     .filter((t) => t.id !== id)
     .map((t) => summary(ctx, t))
-  return { today, plan: overview, rows, targets, snapshot }
+  return { team, report: { today, plan: summary(ctx, plan), rows, targets, snapshot, workload } }
 }

@@ -73,7 +73,7 @@ export type Head = Pick<
 > & {
   dependencies?: DependencyCounts
   release?: Pick<Release, 'state' | 'environment' | 'artifact'>
-  assignment?: { owner: boolean; open: number; ready: number }
+  assignment?: { owner: boolean; open: number; ready: number; doing?: number }
 }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime' | 'incident'>
 export type WithdrawalLock = 'run' | 'release' | 'dispatch' | 'feedback'

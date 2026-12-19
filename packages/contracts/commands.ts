@@ -6,6 +6,7 @@ import { notificationCommands } from './notifications.ts'
 import { replyRef } from './source-replies.ts'
 import { ticketCommit } from './ticket-imports.ts'
 import { iterationDefinition, iterationNote } from './iterations.ts'
+import { maxReference, workloadReasonLimit } from './workload.ts'
 import { maxIterationScope } from './iteration-limits.ts'
 import { clarifyingMax } from './clarifications.ts'
 import { modes, widths } from './screens.ts'
@@ -355,6 +356,18 @@ const target = z.union([z.literal('backlog'), revision])
 const iterations = [
   z.strictObject({ type: z.literal('iteration.create'), value: iterationDefinition }),
   revision.extend({ type: z.literal('iteration.update'), value: iterationDefinition }),
+  revision.extend({
+    type: z.literal('iteration.capacity'),
+    owner: id,
+    limit: z.int().min(0).max(maxReference).nullable(),
+    stamp: z.string().regex(/^[a-f0-9]{64}$/),
+    reason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(workloadReasonLimit)
+      .regex(/^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/u),
+  }),
   revision.extend({
     type: z.literal('iteration.add'),
     items: z

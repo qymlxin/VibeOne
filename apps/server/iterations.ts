@@ -4,7 +4,8 @@ import type { IterationCommand } from '../../packages/contracts/commands.ts'
 import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { authorize } from './config.ts'
 import { requireThat, conflict } from './errors.ts'
-import { iterationDetails, openPlans } from './iteration-views.ts'
+import { changeCapacity } from './workload.ts'
+import { openReport, openPlans } from './iteration-views.ts'
 
 type Revision = { id: string; version: number }
 const identity = ({ id, version }: Revision) => ({ id, version })
@@ -88,6 +89,8 @@ export function iterationCommand(ctx: Context, c: IterationCommand) {
   }
   const plan = loadOpen(ctx, c)
   switch (c.type) {
+    case 'iteration.capacity':
+      return changeCapacity(ctx, plan, c)
     case 'iteration.update': {
       checkName(ctx, c.value.name, plan.id)
       const saved = store.save(p, 'iteration', { ...plan, ...c.value })
@@ -136,7 +139,7 @@ export function iterationCommand(ctx: Context, c: IterationCommand) {
       return identity(saved)
     }
     case 'iteration.close': {
-      const report = iterationDetails(ctx, plan.id)
+      const { report, team } = openReport(ctx, plan)
       const at = store.now()
       if (report.snapshot !== c.snapshot || report.today !== at.slice(0, 10))
         conflict('交付进展已变化，请重新核对后结项')
@@ -145,9 +148,16 @@ export function iterationCommand(ctx: Context, c: IterationCommand) {
       const target = c.destination
         ? appendTo(ctx, plan, c.destination, pending, report.today, true)
         : undefined
+      store.insert(
+        p,
+        'iterationWorkload',
+        { status: 'closed', members: team.members, entries: team.entries },
+        plan.id,
+      )
       const saved = store.save(p, 'iteration', {
         ...plan,
         status: 'closed',
+        workload: team.summary,
         rows: report.rows,
         closed: { at, by: actor(member), reason: c.reason, destination: target },
       })

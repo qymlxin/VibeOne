@@ -11,7 +11,7 @@ import {
   type WorkloadMember,
   type WorkloadPage,
   type WorkloadQuery,
-} from './workload.ts'
+} from '../../packages/contracts/workload.ts'
 
 type Props = {
   Modal: typeof Dialog

@@ -1,4 +1,4 @@
-import type { Stage, TaskRole } from '../../packages/contracts/model.ts'
+import type { Stage, TaskRole } from './model.ts'
 
 export const workloadPageSize = 12
 export const maxReference = 10_000
@@ -45,14 +45,15 @@ export type WorkloadQuery = Search &
 export type WorkloadPage = { offset: number; total: number; stamp: string } & (
   { view: 'members'; items: WorkloadMember[] } | { view: 'tasks'; items: WorkloadRow[] }
 )
-export type CapacityChange = {
-  type: 'iteration.capacity'
-  id: string
-  version: number
-  stamp: string
-  owner: string
-  limit: number | null
-  reason: string
+
+export type CapacityChange = Extract<
+  import('./commands.ts').IterationCommand,
+  { type: 'iteration.capacity' }
+>
+export type WorkloadArchive = import('./model.ts').RecordBase & {
+  status: 'closed'
+  members: WorkloadMember[]
+  entries: { requirement: string; task?: Omit<NonNullable<WorkloadRow['task']>, 'ownerName'> }[]
 }
 export const excess = (member: Pick<WorkloadMember, 'open' | 'limit'>) =>
   member.limit === undefined ? 0 : Math.max(0, member.open - member.limit)

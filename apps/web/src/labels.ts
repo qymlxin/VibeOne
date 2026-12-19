@@ -154,6 +154,7 @@ export const priorityText = ['紧急', '高', '普通', '低']
 const actions: Record<string, string> = {
   'iteration.create': '新建迭代',
   'iteration.update': '调整迭代',
+  'iteration.capacity': '调整任务数参考上限',
   'iteration.add': '排入需求',
   'iteration.move': '调整需求排期',
   'iteration.withdraw': '移出撤回需求',
