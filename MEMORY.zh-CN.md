@@ -93,3 +93,4 @@
 - 新增 Prometheus 抓取、告警触发与恢复测试、Alertmanager 路由及单 Deployment 只读权限样例。已通过 promtool 3.17.0、amtool 0.35.1 和 kubeconform 离线校验。
 - 使用官方 Prometheus 3.17.0 与 Alertmanager 0.35.1 运行 npm run verify:monitoring，实测抓取鉴权、故障通知、不健康检查、同一事件恢复及复查通过。
 - 补齐部署、六类资源探测、告警路由、健康与恢复手册。使用 kubectl 本地渲染配置、凭据、服务、卷和部署对象，再逐一严格校验结构。
+- 插件 SDK 指南新增可运行的 ESM 样例、签名约定与重试说明。两种语言的示例均已在构建后验证。

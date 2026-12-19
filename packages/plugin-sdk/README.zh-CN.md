@@ -1,3 +1,57 @@
 # VibeOne 扩展 SDK 0.2
 
-生命周期工具 `Scope` 和 `Registry` 保留逆序清理与代次检查。交付平台采用限定范围的 HTTP 事件消费者。旧版桌面供应商、脚本、自定义推理循环扩展不兼容。[旧 SDK](https://github.com/qymlxin/VibeOne/tree/2820a8a/packages/plugin-sdk)。
+[English](README.md) · [项目接入指南](../../docs/guides/integration.zh-CN.md) · [接收示例](../../scripts/partner-lab.ts)
+
+在仓库根目录运行 `npm ci` 和 `npm run build:sdk`。这个私有 Node ESM 工作区导出 `@vibeone/plugin-sdk`。SDK 负责构建和验证消息，调用方负责传输、鉴权、持久化去重和业务处理。
+
+## 工单与构建输入
+
+```js
+import { intakeRequested, buildFinished } from '@vibeone/plugin-sdk'
+
+const ticket = intakeRequested({
+  id: 'SUP-458', source: 'urn:example:support',
+  subject: 'tickets/458', time: new Date().toISOString()
+}, { author: 'Support', text: 'Mask phone numbers in order exports.' })
+
+const report = buildFinished({
+  id: 'orders-ci-55', source: 'https://ci.example/orders',
+  subject: 'orders-build-55', time: new Date().toISOString()
+}, 'pkg:oci/orders@sha256%3A' + 'c'.repeat(64), {
+  requirement: 'SHOP-1', revision: 8, commit: '5'.repeat(40),
+  checks: [{ name: 'unit', status: 'passed' }, { name: 'smoke', status: 'passed' }]
+})
+```
+
+用真实事件标识、项目策略和证据替换示例值。将序列化对象以 `application/cloudevents+json` 分别发送到 `/api/hooks/SHOP/intake` 或 `/api/hooks/SHOP/builds`。两个入口使用不同的项目凭据。重试使用原始事件内容、时间和编号。
+
+## 接收签名事件
+
+`subscriptions[].events` 可配置 `requirement`、`intake`、`design`、`proposal`、`task`、`review`、`build`、`run`、`release`、`incident`、`probe`、`comment`。订阅接收精简 [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md)，含事件类型、主题、时间、人员编号、序号和可选需求编号。先验证原始字节，再解码并检查允许的来源和类型。
+
+```js
+import { verifyRequest, readDeployment, deploymentReceipt } from '@vibeone/plugin-sdk'
+
+export function notification(raw, headers, subscriptionKey, allowedTypes) {
+  if (!verifyRequest(raw, headers['x-vibeone-timestamp'],
+    headers['x-vibeone-signature'], subscriptionKey)) throw Error('Invalid signature')
+  const event = JSON.parse(raw.toString('utf8'))
+  if (event.source !== '/vibeone/projects/SHOP' || !allowedTypes.has(event.type) ||
+      event.id !== headers['idempotency-key']) throw Error('Unexpected event')
+  return event
+}
+
+export function deployment(raw, headers, signingKey) {
+  return readDeployment(raw, headers, { project: 'SHOP', environment: 'live', signingKey })
+}
+
+export function receiptFor(job, verifiedResult) {
+  return deploymentReceipt(job, verifiedResult.success, verifiedResult.evidence)
+}
+```
+
+使用原始 Buffer 和 Node 小写请求头。`X-VibeOne-Signature` 由 `sha256=` 和 HMAC-SHA256 十六进制摘要组成。签名原文依次为十进制时间戳、一个点、未改变的正文字节。`X-VibeOne-Timestamp` 使用 Unix 秒，容许五分钟偏差。各接收端分别使用至少 32 个字符的独立随机密钥。保持时钟同步。在处理前按来源与编号原子去重。可用 `signedRequest` 和 `event` 编写本地测试。
+
+持久化接收记录后以 HTTP 2xx 确认订阅。失败后分别间隔 10 秒、1 分钟、5 分钟和 30 分钟重试。原目标配置未变时管理员可手工重试。发布使用不同端点和签名密钥。`readDeployment` 校验项目、环境、尝试与制品语义。先持久化尝试，再下发。用独立回执密钥将核实的结果发送到 `/api/hooks/SHOP/receipts/live`。结果不明时先向流水线核对。
+
+`Scope` 支持逆序清理，`Registry` 在替换扩展时检查归属代次。交付服务不加载外部可执行插件或编码供应商扩展。[原桌面 SDK](https://github.com/qymlxin/VibeOne/tree/2820a8a/packages/plugin-sdk)。
