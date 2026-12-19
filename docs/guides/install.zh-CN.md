@@ -1,0 +1,58 @@
+# 安装 VibeOne 工作台
+
+[English](install.md) · [交付流程](workflow.zh-CN.md) · [接入指南](integration.zh-CN.md) · [部署与恢复](operations.zh-CN.md)
+
+## 选择启动方式
+
+在仓库根目录使用 Node.js 22.18 或更高版本与 npm 10。服务使用 `node:sqlite`，Node 22 可能打印实验性提示。独立编码执行器需要 Git。请勿将桌面版数据复制到服务目录。
+
+```sh
+npm ci
+npm run build
+```
+
+- 体验样例时运行 `npm start -- --demo`，打开 [127.0.0.1:4317](http://127.0.0.1:4317/)，可选有数据的项目或空白实验室。演示仅监听本机，自动登录，修改保存在 `.data/demo.sqlite`。本机其他用户也能访问。凭据、任务和地址仅作演示，不能公开转发演示服务或录入私密数据。如需新数据，可用新的 `VIBEONE_DATA_DIR` 启动。
+
+- 个人试用时运行 `npm start`，打开 [127.0.0.1:4318](http://127.0.0.1:4318/)，使用 `.data/owner.key` 内的密钥。数据库位于 `.data/delivery.sqlite`。团队试点请从下一节开始。前台进程用 Ctrl+C 停止。
+
+## 建立企业实例
+
+每家公司单独部署实例、数据目录与凭据，可在同一企业身份目录下建多个项目。下列命令新建一个私有目录，仅输出路径和功能统计。移除暂时不用的接入开关。
+
+```sh
+npm run instance:init -- --dir .vibeone/company --project SHOP --name Orders --owner Owner --runner --intake --alerts --metrics
+npm run instance:check -- --dir .vibeone/company
+npm run instance:start -- .vibeone/company
+```
+
+打开 [127.0.0.1:4318](http://127.0.0.1:4318/)，用 `.vibeone/company/secrets/VIBEONE_OWNER_KEY` 的内容以 `owner` 身份登录。请妥善保管。`instance:init` 拒绝覆盖已有目录，重启使用 `instance:start`。`data/` 保存状态，`project.json` 保存策略和密钥引用，`secrets/` 每个密钥对应一个文件。源码包不得包含实例数据，请勿通过工单传递密钥。
+
+## 配置团队
+
+离线编辑生成的 `project.json`。[完整样例](../../deploy/examples/project.json)使用示例域名和占位编号，按需复制配置段。即使供应商离线，配置中引用的所有密钥也必须存在。项目编号使用 2 至 12 位大写字母和数字，以字母开头。编号是持久标识，更换项目编号会切换数据分区，不得将离职人员的用户编号重新分配。
+
+1. 在 `users` 中增加唯一的 `id`，在 `key`（个人密钥引用）和 `subject`（OpenID Connect 的稳定 `sub`）中二选一。再在项目 `members` 中填入对应的 `id`、显示名和角色，明确授予成员资格。每个项目需要管理员。`pipeline`、`system-runner`、`system-ci`、`alertmanager`、`recovery` 及内置 `channel-*` 编号由系统保留。
+
+2. 使用密钥管理服务，或为每个个人账号、Webhook、执行器、指标、入站凭据与出站签名分别创建随机值。至少 32 个字符且不含空白。引用名使用 3 至 100 位大写字母、数字或下划线，以字母开头。平台凭据不得与上游账号共用。为外部服务发放最小范围凭据。
+
+```sh
+(umask 077 && set -C && openssl rand -hex 32 > .vibeone/company/secrets/SHOP_REVIEWER)
+```
+
+3. 配置企业单点登录时，按实际域名注册精确回调地址 `https://delivery.example/api/oidc/callback`。填写一个支持发现的 HTTPS 签发方、机密客户端和 `client_secret_basic` 或 `client_secret_post`。按该客户端实际签发的 subject 绑定。授权码流程使用 PKCE 且须返回 ID Token。不会根据邮箱自动匹配或加入项目。先验证测试账号，再决定是否移除应急个人密钥。
+
+4. 正式交付前开启 `separateReviews` 并确保有独立评审人。配置变更或轮换密钥后运行 `instance:check` 并重启。会话在服务内最多保留八小时，重启清除。先在非生产项目验证登录、角色权限、收件和只读检查。
+
+## 环境变量启动方式
+
+挂载配置时，可给 `npm start` 设置明确路径。这些路径变量和 `--instance` 不能混用。仅在每个引用都通过进程环境变量（如 `SHOP_OWNER`）或文件路径变量（如 `SHOP_OWNER_FILE`）提供时省略 `VIBEONE_SECRETS_DIR`。指定密钥挂载目录后，只从该目录按引用名读取文件。
+
+```sh
+export VIBEONE_CONFIG="$PWD/.vibeone/company/project.json"
+export VIBEONE_SECRETS_DIR="$PWD/.vibeone/company/secrets"
+export VIBEONE_DATA_DIR="$PWD/.vibeone/company/data"
+npm run instance:check -- --config "$VIBEONE_CONFIG" --secrets "$VIBEONE_SECRETS_DIR"
+npm start
+```
+
+远程部署将 `VIBEONE_ORIGIN` 设为真实 HTTPS 源，需要时包含非默认端口，不带末尾斜杠和路径。`VIBEONE_BIND` 与 `VIBEONE_PORT` 控制内部监听。由可信反向代理终止 TLS，保留外部 `Host` 和 `Origin`。参见[部署与恢复](operations.zh-CN.md)。
