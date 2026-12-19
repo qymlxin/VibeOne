@@ -12,6 +12,8 @@ import {
 import { numberOfChecks, completeWalkthrough } from '../../packages/contracts/screens.ts'
 import { retainedQuestions } from './clarifications.ts'
 import { openQuestions, unresolved } from '../../packages/contracts/clarifications.ts'
+import { pendingFindings } from '../../packages/contracts/review-threads.ts'
+import { recordFinding } from './review-threads.ts'
 import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
 import {
@@ -326,6 +328,10 @@ export function work(ctx: Context, c: WorkCommand) {
       item.submittedRevision = item.version + 1
       break
     }
+    case 'review.open':
+    case 'review.respond':
+      note = recordFinding(ctx, item, c)
+      break
     case 'review.check': {
       authorize(member, 'reviewer')
       at(item, 'acceptance')
@@ -366,6 +372,14 @@ export function work(ctx: Context, c: WorkCommand) {
       )
       if (project.separateReviews && c.outcome === 'approve') {
         requireThat(!reviewConflict(item, by.id), '请由未参与本轮送审或交付的其他成员审批', 403)
+      }
+      if (c.outcome === 'approve') {
+        const unresolved = pendingFindings(item).length
+        requireThat(
+          !unresolved,
+          '还有 ' + unresolved + ' 项评审问题待核对，请逐项解决或退回修改',
+          409,
+        )
       }
       if (stage === 'acceptance' && c.outcome === 'approve') {
         const { complete, passed, total } = acceptanceProgress(item)

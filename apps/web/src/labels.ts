@@ -176,6 +176,8 @@ const actions: Record<string, string> = {
   'task.remove': '移除任务',
   'review.submit': '提交评审',
   'review.decide': '记录评审',
+  'review.open': '提出评审问题',
+  'review.respond': '跟进评审问题',
   'review.check': '逐项验收',
   'build.passed': '构建检查通过',
   'build.incomplete': '构建检查不完整',

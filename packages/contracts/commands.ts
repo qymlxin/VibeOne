@@ -117,6 +117,12 @@ export const plan = z
 const assignments = { owner: id.optional(), owners: z.array(id).min(1).max(30).optional() }
 const oneAssignment = ({ owner, owners }: { owner?: string; owners?: string[] }) =>
   !!owner !== !!owners
+const findingText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(600)
+  .regex(/^[^\u0000]+$/)
 const work = [
   revision.extend({
     type: z.literal('requirement.update'),
@@ -159,6 +165,22 @@ const work = [
     type: z.literal('review.submit'),
     evidence: note.optional(),
     build: id.optional(),
+  }),
+  revision.extend({
+    type: z.literal('review.open'),
+    anchor: z
+      .string()
+      .max(140)
+      .regex(
+        /^(solution|validation|risks|change|build|(?:screen|criterion):(?:0|[1-9][0-9]?)|task:[A-Za-z0-9][A-Za-z0-9_-]{0,127})$/,
+      ),
+    note: findingText,
+  }),
+  revision.extend({
+    type: z.literal('review.respond'),
+    finding: id,
+    action: z.enum(['reply', 'resolve', 'reopen']),
+    note: findingText,
   }),
   revision.extend({
     type: z.literal('review.check'),

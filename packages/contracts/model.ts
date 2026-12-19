@@ -313,6 +313,7 @@ export interface Release extends ReleasePlan {
 export interface Requirement extends RecordBase, Definition {
   follows?: { id: string; version: number; reason: string }
   clarifications?: Clarification[]
+  findings?: import('./review-threads.ts').Finding[]
   createdBy: Actor
   stage: Stage
   designs: Design[]
