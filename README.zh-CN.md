@@ -8,6 +8,8 @@
 
 ## 本机体验
 
+[用 17 个步骤体验周报交付](docs/guides/walkthrough.zh-CN.md) · [对比 NGINX 与 Traefik 首轮及后续访问](docs/guides/capacity-0.3.zh-CN.md)
+
 使用 Node.js 22.18 或以上版本及 npm 10。在项目根目录运行以下命令。
 
 ```sh

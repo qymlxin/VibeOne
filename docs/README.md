@@ -4,6 +4,8 @@
 
 Start with the scenario below. Each section pairs operating instructions with design decisions and test scope. For extension points, see the [plugin SDK](../packages/plugin-sdk/README.md).
 
+[Follow one requirement from intake to incident recovery](guides/walkthrough.md)
+
 ## Receive and install a release
 
 - [VibeOne 0.3.1 · Release scope and open acceptance work](guides/release-0.3.md)

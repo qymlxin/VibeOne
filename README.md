@@ -8,6 +8,8 @@ Bring chat messages and issues into a shared requirement. Review the design, spl
 
 ## Run locally
 
+[Walk through a weekly report in 17 steps](docs/guides/walkthrough.md) · [Compare first and sustained requests behind NGINX and Traefik](docs/guides/capacity-0.3.md)
+
 Use Node.js 22.18+ and npm 10. From the project root run the following.
 
 ```sh

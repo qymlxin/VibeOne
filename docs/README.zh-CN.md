@@ -4,6 +4,8 @@
 
 按使用场景查找操作步骤、设计依据和验证范围。需要对接扩展时，查看[插件 SDK](../packages/plugin-sdk/README.zh-CN.md)。
 
+[从收件到事件恢复，跟进同一项需求](guides/walkthrough.zh-CN.md)
+
 ## 接收与安装
 
 - [VibeOne 0.3.1 · 交付范围与未结事项](guides/release-0.3.zh-CN.md)
