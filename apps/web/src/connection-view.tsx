@@ -92,6 +92,9 @@ function EditSheet({
       ? { dependsOn: installed.dependsOn?.join('\n') ?? '' }
       : {}),
     ...(installed?.checksMount ? { checkMount: 'yes' } : {}),
+    ...(installed?.windowSeconds
+      ? { checkWindow: 'yes', windowSeconds: String(installed.windowSeconds) }
+      : {}),
     ...draft?.values,
   }))
   const [error, fail] = useState('')

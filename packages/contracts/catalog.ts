@@ -53,6 +53,7 @@ export type Field = {
     | 'draftUrl'
     | 'slug'
     | 'integer'
+    | 'metric'
     | 'percent'
     | 'mountpoint'
     | 'host'
@@ -135,6 +136,11 @@ const number = (id: string, title: string, initial?: string): Field => ({
   type: 'number',
   format: 'integer',
   initial,
+})
+const windowField = (id: string, title: string, initial: string, hint: string): Field => ({
+  ...number(id, title, initial),
+  when: ['checkWindow', 'yes'],
+  hint,
 })
 const capacityLimit = (id: string, title: string, initial: string, hint?: string): Field => ({
   ...number(id, title, initial),
@@ -698,16 +704,42 @@ export const catalog: Template[] = [
     { ...number('windowMinutes', '时间范围（分钟）', '15'), hint: '1 至 1440 分钟。' },
     { ...number('maxTraces', '最多允许链路数', '0'), hint: '0 至 99 条，按链路去重。' },
   ]),
-  resource('prometheus', 'Prometheus', '根据 PromQL 结果及阈值判断健康状态。', [
-    url('服务地址', 'https://metrics.example'),
-    auth,
-    { ...query, placeholder: 'min(up{job="orders"})' },
-    select('operator', '通过条件', [
-      ['gte', '大于或等于'],
-      ['lte', '小于或等于'],
-    ]),
-    { ...number('threshold', '阈值', '1'), format: 'decimal' },
-  ]),
+  resource(
+    'prometheus',
+    'Prometheus',
+    '检查当前 PromQL 结果，或要求指定指标在整个观察窗口内达标。',
+    [
+      url('服务地址', 'https://metrics.example'),
+      auth,
+      flag('checkWindow', '连续窗口验收', false, '要求每个样本达标，部署后须完整观察一个窗口。'),
+      { ...query, placeholder: 'min(up{job="orders"})', when: ['checkWindow', 'no'] },
+      text('metric', '指标名称', 'up', {
+        format: 'metric',
+        limit: 127,
+        when: ['checkWindow', 'yes'],
+        hint: '填写单个指标名。复杂计算请先配置 Prometheus 记录规则。',
+      }),
+      text('seriesLabels', '精确标签', 'job=orders\nenvironment=live', {
+        type: 'memo',
+        limit: 2304,
+        when: ['checkWindow', 'yes'],
+        hint: '每行一个名称=值，最多 8 行。请勿填写密钥。',
+      }),
+      windowField('windowSeconds', '观察窗口（秒）', '300', '15 至 3600 秒。'),
+      windowField(
+        'maxGapSeconds',
+        '最大采样间隔（秒）',
+        '45',
+        '3 至 300 秒，最多为窗口的三分之一。应略大于抓取周期。',
+      ),
+      windowField('expectedSeries', '预期序列数', '1', '1 至 32 条。缺失或新增序列都需要核对。'),
+      select('operator', '通过条件', [
+        ['gte', '大于或等于'],
+        ['lte', '小于或等于'],
+      ]),
+      { ...number('threshold', '阈值', '1'), format: 'decimal' },
+    ],
+  ),
   resource('loki', 'Loki', '在指定时间内检查日志命中行数。', [
     url('服务地址', 'https://logs.example'),
     auth,

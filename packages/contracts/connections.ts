@@ -1,3 +1,4 @@
+import { metricName, prometheusBase, prometheusWindow, seriesLabels } from './prometheus.ts'
 import { mountpoint, nodeCapacity, nodeCapacityUrl } from './node-capacity.ts'
 import { businessRule, businessUrl, type BusinessRule } from './business.ts'
 import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
@@ -42,6 +43,7 @@ export type Installed = {
   label: string
   dependsOn?: string[]
   checksMount?: true
+  windowSeconds?: number
 }
 export interface ConnectionInventory {
   project: string
@@ -148,6 +150,8 @@ function valid(f: Field, s: string) {
       return validDraftEndpoint(s)
     case 'url':
       return serviceUrl(s)
+    case 'metric':
+      return metricName.safeParse(s).success
     case 'mountpoint':
       return mountpoint.safeParse(s).success
     case 'percent':
@@ -177,7 +181,7 @@ function valid(f: Field, s: string) {
     case 'scope':
       return /^[a-z0-9][a-z0-9._:/-]*(?: \/[a-zA-Z0-9._/-]*)?$/.test(s)
     default:
-      return s.length <= (f.type === 'memo' ? 1200 : 100)
+      return s.length <= (f.type === 'memo' ? (f.limit ?? 1200) : 100)
   }
 }
 export function targetFromPlan(values: Inputs) {
@@ -188,6 +192,50 @@ export function targetFromPlan(values: Inputs) {
     uid: values.uid,
     ...(values.objectKind === 'Job' ? { maxAgeMinutes: Number(values.maxAgeMinutes) } : {}),
   })
+}
+export function windowFromPlan(v: Inputs) {
+  if (v.checkWindow !== 'yes') return
+  if (!v.url || !prometheusBase(v.url))
+    throw Error(
+      '请核对「服务地址」。使用固定 HTTPS 或回环地址，路径仅含字母、数字、点、横线、下划线和波浪线。',
+    )
+  if (!metricName.safeParse(v.metric).success)
+    throw Error('请核对「指标名称」。填写单个指标名，不含表达式或时间范围。')
+  const labels = seriesLabels.safeParse(
+    (v.seriesLabels ?? '').split('\n').map((row) => {
+      const eq = row.indexOf('=')
+      return {
+        name: eq > 0 && row[eq + 1] !== '~' ? row.slice(0, eq) : '',
+        value: row.slice(eq + 1),
+      }
+    }),
+  )
+  if (!labels.success)
+    throw Error('请核对「精确标签」。每行一个名称=值，名称不能重复，不含空格、引号或运算符。')
+  const [seconds, gap, series] = [
+    Number(v.windowSeconds),
+    Number(v.maxGapSeconds),
+    Number(v.expectedSeries),
+  ] as const
+  if (!Number.isInteger(seconds) || seconds < 15 || seconds > 3600)
+    throw Error('观察窗口须为 15 至 3600 秒。')
+  if (!Number.isInteger(gap) || gap < 3 || gap > 300 || gap * 3 > seconds)
+    throw Error('最大采样间隔须为 3 至 300 秒，且不超过窗口的三分之一。')
+  if (!Number.isInteger(series) || series < 1 || series > 32)
+    throw Error('预期序列数须为 1 至 32。')
+  const result = prometheusWindow.safeParse({
+    metric: v.metric,
+    labels: labels.data,
+    seconds,
+    maxGapSeconds: gap,
+    expectedSeries: series,
+  })
+  if (!result.success) throw Error('最少样本数超过 16,384，请缩短观察窗口或减少序列。')
+  return result.data
+}
+export function requireWindowChoice(row: Draft, installed?: Installed) {
+  if (installed?.windowSeconds && row.action === 'replace' && !row.values.checkWindow)
+    throw Error('替换连续检查时，请明确选择是否启用连续窗口验收。')
 }
 export function capacityFromPlan(v: Inputs) {
   if (v.checkMount !== 'yes') return
@@ -268,6 +316,11 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     [values.failures, values.recoveries].some((v) => Number(v) < 1 || Number(v) > 10)
   )
     throw Error('巡检触发和恢复次数须为 1 至 10。')
+  if (template.kind === 'prometheus') {
+    windowFromPlan(values)
+    // Preserve the shape of approved instant-query plans.
+    if (!Object.hasOwn(raw, 'checkWindow')) delete values.checkWindow
+  }
   if (template.kind === 'node') {
     capacityFromPlan(values)
     // An earlier reviewed memory-only plan has no scope checkbox.
@@ -395,6 +448,7 @@ export function restorePlan(source: ConnectionInventory, text: string) {
     const installed = source.installed.find((item) => item.key === row.key)
     if (row.action === 'add' ? !!installed : installed?.kind !== row.kind)
       throw Error('方案与已接入项冲突。')
+    requireWindowChoice(row, installed)
   }
   return plan.changes
 }

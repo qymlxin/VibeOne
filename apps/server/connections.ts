@@ -1,6 +1,8 @@
 import {
   businessFromPlan,
   capacityFromPlan,
+  windowFromPlan,
+  requireWindowChoice,
   items,
   githubReplies,
   gitlabReplies,
@@ -61,6 +63,7 @@ export function connectionInventory(project: Project): ConnectionInventory {
   for (const e of project.environments)
     add(e.delivery, 'environment/' + e.id, e.name + ' · ' + e.id)
   for (const r of project.resources) {
+    const windowSeconds = r.type === 'prometheus' ? r.window?.seconds : undefined
     const checksMount = r.type === 'node' && !!r.capacity
     installed.push({
       kind: r.type,
@@ -71,7 +74,13 @@ export function connectionInventory(project: Project): ConnectionInventory {
         r.id +
         (r.type === 'kubeobject' ? ' · ' + objectLabels[r.target.kind] : '') +
         (r.type === 'http' ? ' · ' + businessLabel(r.acceptance?.kind) : '') +
-        (r.type === 'node' ? (checksMount ? ' · 内存和挂载点' : ' · 仅内存') : ''),
+        (r.type === 'node' ? (checksMount ? ' · 内存和挂载点' : ' · 仅内存') : '') +
+        (r.type === 'prometheus'
+          ? windowSeconds
+            ? ' · 连续 ' + windowSeconds + ' 秒'
+            : ' · 瞬时'
+          : ''),
+      ...(windowSeconds ? { windowSeconds } : {}),
       ...(checksMount ? { checksMount: true } : {}),
     })
   }
@@ -211,14 +220,16 @@ function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
         windowMinutes: Number(v.windowMinutes),
         maxTraces: Number(v.maxTraces),
       }
-    case 'prometheus':
+    case 'prometheus': {
+      const window = windowFromPlan(v)
       return {
         ...service,
         type: kind,
-        query: v.query!,
+        ...(window ? { window } : { query: v.query! }),
         operator: v.operator as 'gte' | 'lte',
         threshold: Number(v.threshold),
       }
+    }
     case 'loki':
       return {
         ...service,
@@ -494,6 +505,7 @@ export function compileConnections(
       drop(updated, row)
       continue
     }
+    requireWindowChoice(row, prior)
     if (prior?.checksMount && row.action === 'replace' && !row.values.checkMount)
       throw Error('替换已启用挂载点检查的资源时，请明确选择检查范围。')
     if (row.action === 'replace' && row.kind !== 'runner') drop(updated, row)
