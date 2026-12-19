@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { notificationCommands } from './notifications.ts'
 import { iterationDefinition, iterationNote } from './iterations.ts'
 import { maxIterationScope } from './iteration-limits.ts'
 import { clarifyingMax } from './clarifications.ts'
@@ -271,6 +272,7 @@ export const command = z.discriminatedUnion('type', [
   ...collaboration,
   ...operations,
   ...iterations,
+  ...notificationCommands,
 ])
 export type Command = z.infer<typeof command>
 export type IterationCommand = z.infer<(typeof iterations)[number]>

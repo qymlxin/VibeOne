@@ -54,7 +54,14 @@ export interface Workspace {
   environments: Environment[]
   resources: import('./topology.ts').Asset[]
   integrations: Integration[]
-  counts: { pending: number; reviews: number; incidents: number; runs: number }
+  notificationRevision: string
+  counts: {
+    notifications: number
+    pending: number
+    reviews: number
+    incidents: number
+    runs: number
+  }
   latest: number
 }
 export type Head = Pick<

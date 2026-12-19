@@ -18,6 +18,7 @@ import {
 } from '../../packages/contracts/model.ts'
 import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
+import { notificationSummary } from './notifications.ts'
 import { activeIteration } from './iteration-views.ts'
 import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
@@ -229,6 +230,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
   const dependencies = new Map((project.dependencies ?? []).map((r) => [r.id, r.dependsOn]))
   const captured = Date.parse(store.now())
   const available = runs.available(p).filter((e) => allowedEngine(project, e))
+  const personal = notificationSummary(ctx)
   const favorites = store.db
     .prepare('SELECT requirement FROM favorites WHERE project=? AND member=?')
     .all(p, member.id)
@@ -352,7 +354,9 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     draftBot: project.bot?.provider,
     draftTarget: allowed(member, 'product') ? draftTarget(project) : undefined,
     integrations,
+    notificationRevision: personal.revision,
     counts: {
+      notifications: personal.unread,
       pending: store.count(p, 'intake', 'pending'),
       reviews: count(ctx, pageQuery.parse({ kind: 'requirement', scope: 'reviews' })),
       incidents: store.count(p, 'incident', 'open') + store.count(p, 'incident', 'acknowledged'),

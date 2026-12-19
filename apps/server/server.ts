@@ -15,6 +15,8 @@ import { executeCommand } from './commands.ts'
 import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
 import { Pipelines, receipt, confirm } from './releases.ts'
+import { notificationQuery } from '../../packages/contracts/notifications.ts'
+import { notifications } from './notifications.ts'
 import { iterationQuery, backlogQuery } from '../../packages/contracts/iterations.ts'
 import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
 import { feedbackDesk, performFeedback } from './feedback.ts'
@@ -167,6 +169,9 @@ export async function createServer(options: ServerOptions) {
     base + '/connections/preview',
     { bodyLimit: 262144, config: { rateLimit: { max: 30, timeWindow: 60000 } } },
     async (req) => previewConnections(sessions(req), req.body),
+  )
+  app.get(base + '/notifications', async (req) =>
+    notifications(sessions(req), notificationQuery.parse(req.query)),
   )
   app.get(base + '/iterations', async (req) =>
     iterationPage(sessions(req), iterationQuery.parse(req.query)),

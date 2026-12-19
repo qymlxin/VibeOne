@@ -8,6 +8,7 @@ import {
   backlogQuery,
 } from '../packages/contracts/iterations.ts'
 import { workerReport } from '../packages/contracts/worker-setup.ts'
+import { notificationPage, notificationQuery } from '../packages/contracts/notifications.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
@@ -54,6 +55,7 @@ const shapes = {
   WorkerReport: workerReport,
   UsageReport: usageReport,
   AuditBatch: auditBatch,
+  NotificationPage: notificationPage,
   IterationList: iterationList,
   IterationReport: iterationReport,
   IterationBacklog: iterationBacklog,
@@ -232,6 +234,13 @@ function api(version: string) {
       result: 'AuditBatch',
     })
   }
+  add('get', p + 'notifications', {
+    operationId: 'notifications',
+    summary: 'Read a page of personal notifications and the observed read boundary',
+    auth: 'member',
+    parameters: query(notificationQuery),
+    result: 'NotificationPage',
+  })
   add('get', p + 'iterations', {
     operationId: 'iterations',
     summary: 'Read open and historical iteration schedules in this project',

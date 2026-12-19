@@ -48,9 +48,10 @@ test('each documented API operation exists with matching parameters, credentials
     }
   assert.ok(seen.has('previewRuntime'))
   assert.ok(seen.has('previewConnections'))
-  assert.equal(seen.size, 35)
+  assert.equal(seen.size, 36)
   assert.ok(seen.has('workerSetup'))
   assert.ok(seen.has('exportAudit') && seen.has('collectAudit'))
+  assert.ok(seen.has('notifications'))
   for (const operation of ['iterations', 'iterationBacklog', 'iteration'])
     assert.ok(seen.has(operation))
   assert.ok(seen.has('readDraft'))

@@ -7,6 +7,7 @@ import { work } from './work.ts'
 import type { Runs } from './runs.ts'
 import { releaseCommand } from './releases.ts'
 import { controlMonitor } from './monitor.ts'
+import { acknowledge } from './notifications.ts'
 import { iterationCommand } from './iterations.ts'
 import { incidentCommand } from './incidents.ts'
 
@@ -49,6 +50,9 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'incident.link':
     case 'incident.followUp':
       return incidentCommand(ctx, c)
+    case 'notification.read':
+    case 'notification.readAll':
+      return acknowledge(ctx, c)
     case 'favorite.set': {
       store.get(p, 'requirement', c.id)
       const sql = c.active
