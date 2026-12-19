@@ -336,3 +336,13 @@ test('cold restart preserves closed state, open membership and idempotency witho
   assert.equal(restored.get('ONE', 'iteration', first.id).status, 'closed')
   assert.deepEqual(restored.get('ONE', 'iteration', next.id).items, [work.id])
 })
+
+test('an expired plan accepts rescheduling, but a stale add cannot bypass the expiry check', (t) => {
+  const { act, tick, add, plan, review } = setup(t)
+  tick(86400000)
+  assert.throws(() => act(add), /已过结束日期/)
+  assert.equal(review().rows.length, 0)
+  const updated = act({ type: 'iteration.update', ...plan, value: { ...value, end: '2028-03-05' } })
+  act({ ...add, ...updated })
+  assert.equal(review().rows.length, 1)
+})

@@ -99,6 +99,7 @@ export function iterationCommand(ctx: Context, c: IterationCommand) {
       return identity(saved)
     }
     case 'iteration.add': {
+      requireThat(plan.end >= store.now().slice(0, 10), '已过结束日期，请先调整排期', 409)
       ensureRoom(plan, c.items.length)
       const assigned = new Set(openPlans(ctx).flatMap((s) => s.items))
       for (const ref of c.items) {

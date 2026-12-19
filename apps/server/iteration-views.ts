@@ -80,9 +80,10 @@ function summary({ store, project }: Context, plan: Iteration): IterationSummary
       : Number(
           store.db
             .prepare(
-              "SELECT count(*) n FROM records WHERE project=? AND kind='requirement' AND id IN (SELECT value FROM json_each(?)) AND status='done'",
+              // Start from at most one plan's keys, even if millions of completed rows share by_state.
+              "SELECT count(*) n FROM json_each(?) AS ids CROSS JOIN records AS r WHERE r.project=? AND r.kind='requirement' AND r.id=ids.value AND r.status='done'",
             )
-            .get(project.id, JSON.stringify(plan.items))?.n,
+            .get(JSON.stringify(plan.items), project.id)?.n,
         )
   return { id, version, status, name, goal, start, end, total: plan.items.length, delivered }
 }
