@@ -1,6 +1,6 @@
 # 发布应用与调整流量
 
-[English](runtimes.md) · [接收器向导](connections.zh-CN.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md) · [多路径分流](gateway-routes.zh-CN.md)
+[English](runtimes.md) · [接收器向导](connections.zh-CN.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md) · [多路径分流](gateway-routes.zh-CN.md) · [容器对账](container-reconciliation.zh-CN.md)
 
 ## 准备独立目标
 
@@ -87,6 +87,8 @@ npm run runtime -- recover "$R" "$ATTEMPT"
 ```
 
 恢复前停止接收器，使用发布记录中的尝试编号。`recover` 核对实际身份或重发已记录的回执，不会重复操作业务服务。已确认的激活失败可核对回执并申请回滚。切换中断时先对照日志、引擎、端口、文件、标记及在运行的进程。只有原版本和身份均完整且确认没有在途操作时，才能加 `--verified-unchanged` 记录失败。未能判断的状态交由运维人员处理。禁止删除日志解锁。
+
+正式名称空缺或容器切换中断时，按 [Docker 与 Podman 对账流程](container-reconciliation.zh-CN.md) 处理。仅主机管理员能批准启动前的固定恢复操作。交付页只提供只读指引。
 
 ## 复现 Linux 验收
 

@@ -1,6 +1,6 @@
 # Deploy services and change traffic
 
-[简体中文](runtimes.zh-CN.md) · [Receiver wizard](connections.md) · [Design](../design/delivery/runtimes.md) · [Receiver examples](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.md) · [Multi-path traffic](gateway-routes.md)
+[简体中文](runtimes.zh-CN.md) · [Receiver wizard](connections.md) · [Design](../design/delivery/runtimes.md) · [Receiver examples](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.md) · [Multi-path traffic](gateway-routes.md) · [Container reconciliation](container-reconciliation.md)
 
 ## Prepare one destination
 
@@ -87,6 +87,8 @@ npm run runtime -- recover "$R" "$ATTEMPT"
 ```
 
 Stop the receiver before recovery. Use the attempt ID in the release timeline. `recover` observes the actual identity or resends a recorded receipt. It never repeats a write to the managed service. For a known failed activation check the receipt and request rollback. For an interrupted switch compare the journal, live engine, ports, files, labels and active processes before any intervention. If the original version and identity are intact and no operation is pending, `--verified-unchanged` records a failed attempt. Escalate ambiguous states. Never delete the journal to unlock a target.
+
+For a missing name or interrupted container switch, use the [Docker and Podman reconciliation procedure](container-reconciliation.md). Only the host administrator can authorize a fixed pre-start restoration. The delivery page exposes read-only instructions.
 
 ## Repeat the Linux acceptance exercise
 
