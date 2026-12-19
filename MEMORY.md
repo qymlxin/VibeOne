@@ -35,3 +35,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Connected paged requirement filters, favorites, the eight-step rail and six detail tabs to the project API. Typecheck, workflow and projection tests passed.
 - Inbox supports batch selection, linking, draft review, dismissal and restoration. Drafting shows exactly which texts go to the configured provider. Intake and channel tests passed.
 - The session shell, project switching, reviews, execution, releases, integration status and audit search are wired. Built production assets and scanned 105 browser layout combinations after a 320 px fix. Accessibility audit identified contrast, heading and naming improvements.
+- Adjusted text contrast, names, heading hierarchy and keyboard scrolling. Browser axe scans reported no violations in 14 desktop states per theme.

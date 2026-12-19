@@ -60,7 +60,15 @@ export function Icon({
     </button>
   )
 }
-export function MemberName({ id, avatarOnly = false }: { id: string; avatarOnly?: boolean }) {
+export function MemberName({
+  id,
+  avatarOnly = false,
+  decorative = false,
+}: {
+  id: string
+  avatarOnly?: boolean
+  decorative?: boolean
+}) {
   const { ws } = useApp(),
     idx = ws.members.findIndex((m) => m.id === id)
   const name = ws.members[idx]?.name ?? id
@@ -71,7 +79,9 @@ export function MemberName({ id, avatarOnly = false }: { id: string; avatarOnly?
     <span
       className="avatar"
       title={name}
-      aria-label={avatarOnly ? name : undefined}
+      role={avatarOnly && !decorative ? 'img' : undefined}
+      aria-hidden={decorative || !avatarOnly}
+      aria-label={avatarOnly && !decorative ? name : undefined}
       style={{ '--avatar': color } as CSSProperties}
     >
       {[...name][0]}
@@ -135,7 +145,7 @@ export function PageShell({
   const { ws, current } = useApp()
   const name = navLabels[current.view]
   return (
-    <main className="destination scroll">
+    <main className="destination scroll" tabIndex={0}>
       <div className="crumb">
         <MenuButton />
         {ws.project.name}

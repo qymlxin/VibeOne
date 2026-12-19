@@ -55,12 +55,12 @@ function Rail({ stage, visit }: { stage: Stage; visit: (t: Tab) => void }) {
       {steps.map(([label, short, target], i) => (
         <button
           key={label}
-          aria-label={label}
+          title={label}
           aria-current={i === current ? 'step' : undefined}
           onClick={() => visit(target)}
           className={i < current ? 'past' : i === current ? 'current' : ''}
         >
-          <i>{i < current ? <Check size={12} strokeWidth={3} /> : i + 1}</i>
+          <i aria-hidden="true">{i < current ? <Check size={12} strokeWidth={3} /> : i + 1}</i>
           <span className="full-label">{label}</span>
           <span className="short-label">{short}</span>
         </button>

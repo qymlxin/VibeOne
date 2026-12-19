@@ -147,6 +147,7 @@ export function Overview({ data }: DetailProps) {
     visit = (tab: Tab) => go('work', item.id, tab)
   return (
     <div className="overview">
+      <h2 className="sr-only">需求概览</h2>
       <article>
         <div className="section-title">
           <h3>需求说明</h3>

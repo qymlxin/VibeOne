@@ -234,7 +234,7 @@ function Shell({
           </div>
           <button
             className="project"
-            aria-label="切换项目"
+            aria-label={'切换项目 ' + ws.project.name}
             title={ws.project.name}
             onClick={() => open('project')}
           >
@@ -251,7 +251,7 @@ function Shell({
                 const count = field ? ws.counts[field] : 0
                 return (
                   <button
-                    aria-label={navLabels[name]}
+                    aria-label={navLabels[name] + (count > 0 ? ' ' + count : '')}
                     title={navLabels[name]}
                     key={name}
                     aria-current={current.view === name ? 'page' : undefined}
@@ -268,13 +268,9 @@ function Shell({
           ))}
           <div className="grow" />
           <div className="identity">
-            <button
-              className="account"
-              aria-label="个人与权限"
-              title="个人与权限"
-              onClick={() => open('identity')}
-            >
-              <MemberName id={ws.member.id} avatarOnly />
+            <button className="account" title="个人与权限" onClick={() => open('identity')}>
+              <span className="sr-only">个人与权限</span>
+              <MemberName id={ws.member.id} avatarOnly decorative />
               <span>
                 <strong>{ws.member.name}</strong>
                 <small>{session.demo ? '演示项目' : permissionText[ws.member.roles[0]!]}</small>
