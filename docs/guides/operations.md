@@ -1,6 +1,6 @@
 # Deploy, observe and recover VibeOne
 
-[简体中文](operations.zh-CN.md) · [Setup](install.md) · [Connections](integration.md) · [Continuity design](../design/delivery/operations.md)
+[简体中文](operations.zh-CN.md) · [Setup](install.md) · [Compose and Helm planner](installer.md) · [Connections](integration.md) · [Continuity design](../design/delivery/operations.md)
 
 ## Deployment assumptions
 

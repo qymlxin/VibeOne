@@ -1,6 +1,6 @@
 # 部署、观测与恢复 VibeOne
 
-[English](operations.md) · [安装](install.zh-CN.md) · [接入](integration.zh-CN.md) · [连续性设计](../design/delivery/operations.zh-CN.md)
+[English](operations.md) · [安装](install.zh-CN.md) · [Compose 与 Helm 向导](installer.zh-CN.md) · [接入](integration.zh-CN.md) · [连续性设计](../design/delivery/operations.zh-CN.md)
 
 ## 部署前提
 

@@ -4,7 +4,7 @@
 
 ## Guides
 
-1. [Install a company instance and configure identity](guides/install.md)
+1. [Install a company instance and configure identity](guides/install.md) · [Prepare Compose and Helm](guides/installer.md)
 2. [Deliver a requirement and run official SDK workers](guides/workflow.md) · [Plan an iteration](guides/iterations.md) · [Personal notifications](guides/notifications.md)
 3. [Import historical tickets](guides/ticket-imports.md) · [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
 4. [Deploy, monitor, back up and restore](guides/operations.md) · [Offline diagnostics](guides/support.md)
@@ -16,6 +16,7 @@
 
 ## Design records
 
+- [Offline installation planner](design/delivery/installer.md)
 - [Offline diagnostics](design/delivery/support.md)
 - [Company acceptance](design/delivery/company.md)
 - [Project membership](design/delivery/directory.md)

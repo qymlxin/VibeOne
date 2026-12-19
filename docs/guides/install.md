@@ -1,6 +1,6 @@
 # Install a VibeOne workspace
 
-[简体中文](install.zh-CN.md) · [Workflow](workflow.md) · [Connections](integration.md) · [Deploy and recover](operations.md)
+[简体中文](install.zh-CN.md) · [Workflow](workflow.md) · [Connections](integration.md) · [Deploy and recover](operations.md) · [Compose and Helm planner](installer.md)
 
 ## Pick a starting point
 

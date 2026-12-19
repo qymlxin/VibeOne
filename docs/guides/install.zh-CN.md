@@ -1,6 +1,6 @@
 # 安装 VibeOne 工作台
 
-[English](install.md) · [交付流程](workflow.zh-CN.md) · [接入指南](integration.zh-CN.md) · [部署与恢复](operations.zh-CN.md)
+[English](install.md) · [交付流程](workflow.zh-CN.md) · [接入指南](integration.zh-CN.md) · [部署与恢复](operations.zh-CN.md) · [Compose 与 Helm 向导](installer.zh-CN.md)
 
 ## 选择启动方式
 
@@ -70,7 +70,7 @@ npm run instance:check -- --config "$VIBEONE_CONFIG" --secrets "$VIBEONE_SECRETS
 npm start
 ```
 
-远程部署将 `VIBEONE_ORIGIN` 设为真实 HTTPS 源，需要时包含非默认端口，不带末尾斜杠和路径。`VIBEONE_BIND` 与 `VIBEONE_PORT` 控制内部监听。由可信反向代理终止 TLS，保留外部 `Host` 和 `Origin`。参见[部署与恢复](operations.zh-CN.md)。
+远程部署将 `VIBEONE_ORIGIN` 设为真实 HTTPS 源，需要时包含非默认端口，不带末尾斜杠和路径。`VIBEONE_BIND` 与 `VIBEONE_PORT` 控制内部监听。由可信反向代理终止 TLS，保留外部 `Host` 和 `Origin`。参见[部署与恢复](operations.zh-CN.md) · [Compose 与 Helm 向导](installer.zh-CN.md)。
 
 ## 邀请项目成员
 
