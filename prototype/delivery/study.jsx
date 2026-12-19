@@ -1,3 +1,4 @@
+import { ClarifyStudy } from './clarify-study.jsx'
 import { SetupStudy } from './setup-study.jsx'
 import { EvidenceStudy } from './evidence-study.jsx'
 import { AssignmentStudy } from './assignment.jsx'
@@ -951,7 +952,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#setup' ? (
+  location.hash === '#clarification' ? (
+    <ClarifyStudy Modal={Modal} />
+  ) : location.hash === '#setup' ? (
     <SetupStudy Modal={Modal} />
   ) : location.hash === '#evidence' ? (
     <EvidenceStudy Modal={Modal} />

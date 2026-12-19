@@ -17,6 +17,7 @@
 - [Prototype verification](design/delivery/validation.md)
 - [Design prototypes](design/delivery/wireframes.md)
 - [API and storage](design/delivery/service.md)
+- [Scope clarification](design/delivery/clarification.md)
 - [New company wizard](design/delivery/setup.md)
 - [Identity](design/delivery/identity.md)
 - [Independent approval](design/delivery/accountability.md)
