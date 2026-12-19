@@ -39,7 +39,7 @@ Open [我的通知](notifications.md) for assignments, decisions, due dates and 
 
 2. Confirm priority, owner, due date and measurable outcomes. For example, export only filtered orders, mask phone numbers and reject unauthorized downloads. Confirmation freezes this scope. When scope changes, product members can choose 新建跟进 in the overview and explain the change. The new requirement starts with its own scope, tasks and reviews. Both pages link to the other requirement.
 
-3. Save a design with a prototype or a testable interaction description, actual validation evidence and risks. Split implementation and validation into tasks with owners and dependencies. Example order: export authorization, server job, download UI, permission tests, monitoring. Submission freezes this plan. The reviewer can approve it or send it back for a new version.
+3. Save a design with a prototype or a testable interaction description, actual validation evidence and risks. Split implementation and validation into tasks with owners and dependencies. Optionally [link tasks to frozen acceptance criteria](criteria-map.md) and review any gaps. Each criterion still requires its own test. Example order: export authorization, server job, download UI, permission tests, monitoring. Submission freezes this plan. The reviewer can approve it or send it back for a new version.
 
    [Resolve review findings](review-threads.md) against the submitted pages, tasks and change evidence. Returned findings remain open until an eligible reviewer verifies the revision.
 

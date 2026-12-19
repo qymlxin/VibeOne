@@ -19,6 +19,8 @@
 
 - **Task** is one dependent piece of work. **Role** describes an assignment. An **agent run** is a single attempt by one SDK in a requirement's **working directory**. The **runner** is the project-authorized process executing it. The role grants no human permission.
 
+- [**Task coverage**](docs/guides/criteria-map.md) counts the distinct acceptance criteria explicitly linked to planned tasks. Test results are recorded separately for each submission.
+
 - [**Reopening a task**](docs/guides/task-rework.md) resets it and its downstream dependants to pending. The **direct selection** contains only the tasks the operator explicitly chose.
 
 - **Release** ties an artifact, target environment and fallback to a requirement. **Receipt** describes what an external pipeline observed. A **probe** checks a registered operational **resource**. An **incident** records impact and recovery.
