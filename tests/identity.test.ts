@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose'
 import { calculatePKCECodeChallenge } from 'openid-client'
 import { loadConfig } from '../apps/server/config.ts'
+import { checkIdentityService } from '../apps/server/oidc.ts'
 import { createServer } from '../apps/server/server.ts'
 import { Store } from '../apps/server/store.ts'
 import { testKey } from './fixtures.ts'
@@ -157,4 +158,44 @@ test('OIDC code flow binds browser and subject, checks signed identity and consu
   assert.equal((await callback(wrongNonce)).headers.location, '/#auth-error')
   subject = 'unknown-user'
   assert.equal((await callback(await begin(''))).headers.location, '/#auth-error')
+})
+
+test('the discovery-only check makes one anonymous GET, flags missing capabilities, and never starts sign-in', async (t) => {
+  const seen: { url: string; auth: string | null; body: BodyInit | null | undefined }[] = []
+  const meta = {
+    issuer,
+    authorization_endpoint: issuer + '/auth',
+    token_endpoint: issuer + '/token',
+    jwks_uri: issuer + '/keys',
+    response_types_supported: ['code'],
+    token_endpoint_auth_methods_supported: ['client_secret_basic'],
+    code_challenge_methods_supported: ['S256'],
+  }
+  const service = { issuer, clientId: 'id', method: 'client_secret_basic' as const }
+  t.mock.method(globalThis, 'fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
+    seen.push({
+      url: String(url),
+      auth: new Headers(init?.headers).get('authorization'),
+      body: init?.body,
+    })
+    return Response.json(meta)
+  })
+  const result = await checkIdentityService(service)
+  assert.deepEqual(result, {
+    issuer,
+    features: { code: 'supported', pkce: 'supported', method: 'supported' },
+    compatible: true,
+    loginVerified: false,
+  })
+  assert.deepEqual(seen, [
+    { url: issuer + '/.well-known/openid-configuration', auth: null, body: undefined },
+  ])
+  meta.code_challenge_methods_supported = ['plain']
+  assert.equal((await checkIdentityService(service)).compatible, false)
+  meta.jwks_uri = 'http://localhost/keys'
+  await assert.rejects(checkIdentityService(service), /Discovery failed/)
+  meta.jwks_uri = issuer + '/keys'
+  meta.issuer = 'https://elsewhere.example.org'
+  await assert.rejects(checkIdentityService(service), /Discovery failed/)
+  assert.equal(seen.length, 4)
 })

@@ -15,6 +15,60 @@ const start = z.strictObject({
 })
 const lifetime = 300
 const limit = { config: { rateLimit: { max: 20, timeWindow: 60_000 } } }
+type Provider = Pick<NonNullable<Config['oidc']>, 'issuer' | 'clientId' | 'method'>
+function discoverIdentity(settings: Provider, secret?: string) {
+  const auth =
+    secret === undefined
+      ? client.None()
+      : settings.method === 'client_secret_basic'
+        ? client.ClientSecretBasic(secret)
+        : client.ClientSecretPost(secret)
+  return client
+    .discovery(
+      new URL(settings.issuer),
+      settings.clientId,
+      secret ? { client_secret: secret } : undefined,
+      auth,
+      {
+        timeout: 8,
+        execute: [client.enableNonRepudiationChecks],
+      },
+    )
+    .then((c) => {
+      const meta = c.serverMetadata()
+      for (const endpoint of [meta.authorization_endpoint, meta.token_endpoint, meta.jwks_uri]) {
+        requireThat(endpoint, '身份服务端点缺失')
+        const url = new URL(endpoint)
+        requireThat(
+          url.protocol === 'https:' && !url.username && !url.password && !url.hash,
+          '身份服务端点不可用',
+        )
+      }
+      return c
+    })
+}
+export async function checkIdentityService(settings: Provider) {
+  try {
+    const metadata = (await discoverIdentity(settings)).serverMetadata()
+    const capability = (items: readonly string[] | undefined, expected: string) =>
+      items === undefined ? 'unspecified' : items.includes(expected) ? 'supported' : 'unsupported'
+    const features = {
+      code: capability(metadata.response_types_supported, 'code'),
+      pkce: capability(metadata.code_challenge_methods_supported, 'S256'),
+      method: capability(metadata.token_endpoint_auth_methods_supported, settings.method),
+    }
+    return {
+      issuer: metadata.issuer,
+      features,
+      compatible: !Object.values(features).includes('unsupported'),
+      loginVerified: false as const,
+    }
+  } catch {
+    throw Error(
+      'Discovery failed. Check the issuer, HTTPS endpoints, trust chain and connectivity.',
+    )
+  }
+}
 export function enterpriseAccess(
   app: FastifyInstance,
   config: Config,
@@ -31,36 +85,10 @@ export function enterpriseAccess(
   let discovery: Promise<client.Configuration> | undefined
   function provider() {
     if (!discovery) {
-      const secret = config.secret(settings!.secret)
-      const auth =
-        settings!.method === 'client_secret_basic'
-          ? client.ClientSecretBasic(secret)
-          : client.ClientSecretPost(secret)
-      discovery = client
-        .discovery(new URL(settings!.issuer), settings!.clientId, { client_secret: secret }, auth, {
-          timeout: 8,
-          execute: [client.enableNonRepudiationChecks],
-        })
-        .then((c) => {
-          const meta = c.serverMetadata()
-          for (const endpoint of [
-            meta.authorization_endpoint,
-            meta.token_endpoint,
-            meta.jwks_uri,
-          ]) {
-            requireThat(endpoint, '身份服务端点缺失')
-            const url = new URL(endpoint)
-            requireThat(
-              url.protocol === 'https:' && !url.username && !url.password && !url.hash,
-              '身份服务端点不可用',
-            )
-          }
-          return c
-        })
-        .catch(() => {
-          discovery = undefined
-          throw new Problem(503, 'sso_unavailable', '暂时无法连接企业身份服务，请稍后重试')
-        })
+      discovery = discoverIdentity(settings!, config.secret(settings!.secret)).catch(() => {
+        discovery = undefined
+        throw new Problem(503, 'sso_unavailable', '暂时无法连接企业身份服务，请稍后重试')
+      })
     }
     return discovery
   }
