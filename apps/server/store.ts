@@ -159,6 +159,7 @@ export class Store {
       .run(project, kind, id, at, JSON.stringify(record))
     if (kind === 'requirement')
       this.notifications.update(project, record as EntityMap['requirement'])
+    if (kind === 'incident') this.notifications.incident(project, record as EntityMap['incident'])
     return record
   }
   save<K extends Kind>(project: string, kind: K, data: EntityMap[K]): EntityMap[K] {
@@ -171,6 +172,7 @@ export class Store {
       .run(JSON.stringify(next), next.version, next.updatedAt, project, kind, data.id, data.version)
     if (!result.changes) conflict()
     if (kind === 'requirement') this.notifications.update(project, next as EntityMap['requirement'])
+    if (kind === 'incident') this.notifications.incident(project, next as EntityMap['incident'])
     return next
   }
   find<K extends Kind>(project: string, kind: K, id: string): EntityMap[K] | undefined {

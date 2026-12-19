@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Bell,
+  Siren,
   CalendarClock,
   Check,
   CheckCheck,
@@ -30,7 +31,7 @@ type Props = {
   project: string
   feed: (q: Filter) => { data?: Page; failed: boolean; reload: () => void }
   mark: (page: Page, row?: Item) => Promise<void>
-  visit: (key: string, tab: Tab) => void
+  visit: (key: string, tab: Tab | 'incidents') => void
   eventName: (event: string) => string
 }
 
@@ -39,6 +40,7 @@ const labels = {
   clarification: '待澄清',
   review: '待评审',
   finding: '评审问题',
+  incident: '事件响应',
   deadline: '截止提醒',
   following: '关注动态',
 }
@@ -47,6 +49,7 @@ const glyphs = {
   clarification: CircleHelp,
   review: ClipboardCheck,
   finding: MessageSquareWarning,
+  incident: Siren,
   deadline: CalendarClock,
   following: Star,
 }
@@ -61,8 +64,28 @@ function describe(
   { source: s }: Item,
   today: string,
   eventName: Props['eventName'],
-): [Tab, string] {
+): [Tab | 'incidents', string] {
   switch (s.kind) {
+    case 'incident': {
+      const count = 'count' in s ? s.count : 0
+      const description = {
+        claim: '等待运维认领',
+        handover: '已交接给你，请核对进展',
+        review: '事件已解决，请核对并复盘',
+        verify: count + ' 项整改有新进度，待运维验证',
+        action: '你有 ' + count + ' 项待整改',
+      }[s.event]
+      return [
+        'incidents',
+        description +
+          (s.event === 'action'
+            ? ' · ' +
+              (s.due === today ? '今天截止' : s.due < today ? '已逾期' : '最早截止') +
+              ' ' +
+              s.due
+            : ''),
+      ]
+    }
     case 'review':
       return [
         s.stage === 'review' || s.stage === 'codeReview'
@@ -119,11 +142,11 @@ export function NotificationList({ Modal, project, feed: useFeed, mark, visit, e
       dest?.focus()
     })
   }
-  async function acknowledge(page: Page, index?: number, tab?: Tab) {
+  async function acknowledge(page: Page, index?: number, tab?: Tab | 'incidents') {
     if (busy) return
     const row = index === undefined ? undefined : page.items[index]!
     if (row && tab && (row.read || failed)) {
-      visit(row.requirement, tab)
+      visit(row.source.kind === 'incident' ? row.source.incident : row.requirement!, tab)
       return
     }
     if (failed) return
@@ -132,7 +155,8 @@ export function NotificationList({ Modal, project, feed: useFeed, mark, visit, e
     try {
       await mark(page, row)
       if (!holder.current) return
-      if (row && tab) visit(row.requirement, tab)
+      if (row && tab)
+        visit(row.source.kind === 'incident' ? row.source.incident : row.requirement!, tab)
       else {
         confirm(undefined)
         restore(index ?? -1)
@@ -237,7 +261,10 @@ export function NotificationList({ Modal, project, feed: useFeed, mark, visit, e
               'nt-row ' +
               (row.read ? 'nt-read' : '') +
               ' ' +
-              (src.kind === 'deadline' ? 'nt-due' : '')
+              (src.kind === 'deadline' ||
+              (src.kind === 'incident' && src.event === 'action' && src.due <= data.today)
+                ? 'nt-due'
+                : '')
             }
           >
             <button
@@ -251,7 +278,7 @@ export function NotificationList({ Modal, project, feed: useFeed, mark, visit, e
               </span>
               <span className="nt-main">
                 <span className="nt-title">
-                  <code>{row.requirement}</code>
+                  {row.requirement && <code>{row.requirement}</code>}
                   <strong>{row.title}</strong>
                   <ArrowUpRight size={13} aria-hidden />
                 </span>
@@ -267,7 +294,12 @@ export function NotificationList({ Modal, project, feed: useFeed, mark, visit, e
             {!row.read && (
               <button
                 className="nt-mark"
-                aria-label={'标为已读 ' + row.requirement + ' ' + labels[src.kind]}
+                aria-label={
+                  '标为已读 ' +
+                  (src.kind === 'incident' ? row.title : row.requirement) +
+                  ' ' +
+                  labels[src.kind]
+                }
                 aria-disabled={busy || failed}
                 onClick={() => void acknowledge(data, index)}
               >

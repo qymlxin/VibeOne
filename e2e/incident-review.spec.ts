@@ -332,3 +332,56 @@ test('SRE summary stays private until explicitly sent and results flag a later r
   await expect(page.locator('.record.incident')).toContainText('已解决')
   expect((await s.read()).reviews.length).toBe(0)
 })
+
+test('an action reminder opens the exact event and only the operator feed receives the evidence request', async ({
+  browser,
+  page,
+  request,
+}, info) => {
+  const s = await example(request)
+  await s.write(fixed)
+  await s.write(review)
+  await page.setViewportSize({ width: 320, height: 760 })
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  async function feed(p: Page, role: string) {
+    await enter(p, s.id, role, 'notifications')
+    await p.getByLabel('通知来源').selectOption('incident')
+    return p.locator('.nt-row').filter({ hasText: s.req })
+  }
+  const row = await feed(page, 'DEV')
+  await expect(row).toContainText('你有 1 项待整改')
+  await expect(row).toContainText('最早截止 2099-12-01')
+  await expect(row).not.toContainText(secret)
+  await expect(row).not.toContainText(title)
+  await fit(page, '.nt-list')
+  await page.screenshot({ path: info.outputPath('incident-notification-320.png') })
+  await row.locator('.nt-open').focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(privateUrl + '/#/INC/incidents/' + s.id + '/overview')
+  const { click, fill, submit } = desk(page)
+  await click('处置与复盘')
+  await click('提交进度')
+  await fill('note', '负载检查结果待核对')
+  await submit()
+  await page.goto(privateUrl + '/#/INC/notifications')
+  await page.getByLabel('通知来源').selectOption('incident')
+  await expect(row.locator('.nt-state')).toHaveText('已读')
+  const c = await browser.newContext()
+  try {
+    const ops = await c.newPage()
+    const inspect = await feed(ops, 'OPS')
+    await expect(inspect).toContainText('待运维验证')
+    await expect(inspect).not.toContainText('负载检查结果')
+    await inspect.locator('.nt-open').click()
+    await desk(ops).click('处置与复盘')
+    await expect(desk(ops).dialog).toContainText('负载检查结果')
+    await desk(ops).click('验证通过')
+    await desk(ops).fill('note', '已核实')
+    await desk(ops).submit()
+    await page.reload()
+    await page.getByLabel('通知来源').selectOption('incident')
+    await expect(row).toHaveCount(0)
+  } finally {
+    await c.close()
+  }
+})

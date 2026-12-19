@@ -40,7 +40,7 @@ export function Notifications() {
         Modal={Modal}
         feed={useFeed}
         eventName={(type) => actionText({ type })}
-        visit={(id, tab) => go('work', id, tab)}
+        visit={(id, tab) => (tab === 'incidents' ? go('incidents', id) : go('work', id, tab))}
         mark={async ({ through, stamp, today }, row) => {
           const boundary = { through, stamp, today }
           try {

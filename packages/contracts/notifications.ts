@@ -10,6 +10,7 @@ const kind = z.enum([
   'clarification',
   'review',
   'finding',
+  'incident',
   'deadline',
   'following',
 ])
@@ -18,6 +19,12 @@ export const notificationQuery = z.strictObject({
   state: z.enum(['all', 'unread']).default('all'),
   offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
 })
+const incidentRef = { kind: z.literal('incident'), incident: z.string().min(1) }
+const incidentSource = z.discriminatedUnion('event', [
+  z.strictObject({ ...incidentRef, event: z.enum(['claim', 'handover', 'review']) }),
+  z.strictObject({ ...incidentRef, event: z.literal('verify'), count: id }),
+  z.strictObject({ ...incidentRef, event: z.literal('action'), count: id, due: day }),
+])
 const source = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('assignment'), owner: z.boolean(), tasks: count }),
   z.strictObject({ kind: z.literal('clarification'), count: id }),
@@ -40,14 +47,11 @@ const source = z.discriminatedUnion('kind', [
   }),
 ])
 const boundary = { through: count, today: day, stamp: z.string().regex(/^[0-9a-f]{64}$/) }
-const row = z.strictObject({
-  id,
-  read: z.boolean(),
-  at: z.iso.datetime(),
-  title: z.string(),
-  requirement: z.string(),
-  source,
-})
+const base = { id, read: z.boolean(), at: z.iso.datetime(), title: z.string() }
+const row = z.union([
+  z.strictObject({ ...base, requirement: z.string().min(1), source }),
+  z.strictObject({ ...base, requirement: z.string().optional(), source: incidentSource }),
+])
 export const notificationPage = z.strictObject({
   ...boundary,
   revision: z.string().regex(/^[0-9a-f]{64}$/),
@@ -61,7 +65,7 @@ export const notificationCommands = [
   z.strictObject({ type: z.literal('notification.read'), ...boundary, id }),
   z.strictObject({ type: z.literal('notification.readAll'), ...boundary }),
 ] as const
-export type NotificationSource = z.infer<typeof source>
+export type NotificationSource = NotificationRow['source']
 export type NotificationRow = z.infer<typeof row>
 export type NotificationPage = z.infer<typeof notificationPage>
 export type NotificationQuery = z.infer<typeof notificationQuery>

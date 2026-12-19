@@ -1,5 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import type { Requirement } from '../../packages/contracts/model.ts'
+import type { Action } from '../../packages/contracts/incident-review.ts'
+import type { Requirement, Incident, RecordBase } from '../../packages/contracts/model.ts'
 import { findingOpen } from '../../packages/contracts/review-threads.ts'
 import { reviewConflict } from '../../packages/contracts/model.ts'
 import { openQuestions } from '../../packages/contracts/clarifications.ts'
@@ -15,6 +16,62 @@ type Topic = {
   restricted?: string[]
   production?: boolean
 }
+export const operators = '@operator'
+// Only identifiers and numeric state are projected. Assignment changes renew a receipt even
+// when the same person is assigned again. Progress does not reopen the owner's notification.
+function incidentTopics(item: Incident, actions: Action[]): Topic[] {
+  const identity = { kind: 'incident' as const, incident: item.id }
+  const team = (event: 'claim' | 'review'): Topic => ({
+    recipient: operators,
+    source: { ...identity, event },
+    causes: [event],
+  })
+  if (item.status === 'open') return [team('claim')]
+  if (item.status === 'acknowledged') {
+    if (!item.coordinator) return []
+    return [
+      {
+        recipient: item.coordinator.id,
+        source: { ...identity, event: 'handover' },
+        causes: ['handover'],
+      },
+    ]
+  }
+  if (!item.review) return [team('review')]
+  const result: Topic[] = []
+  const pending = new Map<string, Action[]>()
+  const reports: string[] = []
+  for (const a of actions) {
+    if (a.status !== 'open') continue
+    const group = pending.get(a.owner.id) ?? []
+    group.push(a)
+    pending.set(a.owner.id, group)
+    if (a.history.at(-1)?.kind === 'report') reports.push('report/' + a.id + '/' + a.history.length)
+  }
+  if (reports.length)
+    result.push({
+      recipient: operators,
+      source: { ...identity, event: 'verify', count: reports.length },
+      causes: reports,
+    })
+  for (const [recipient, assigned] of pending) {
+    result.push({
+      recipient,
+      source: {
+        ...identity,
+        event: 'action',
+        count: assigned.length,
+        due: assigned.map((a) => a.due).sort()[0]!,
+      },
+      causes: assigned.map(
+        (a) =>
+          a.id + '/' + a.history.filter((e) => e.kind === 'assign' || e.kind === 'reopen').length,
+      ),
+    })
+  }
+  return result
+}
+
 // Pending findings survive rework. A reply changes a reviewer's reminder, never the
 // author's receipt. Keep the actual discussion on the requirement.
 function findingTopics(item: Requirement, result: Topic[]) {
@@ -157,6 +214,7 @@ END;
 
 // The caller owns the same transaction as the corresponding requirement change.
 export class NotificationIndex {
+  private readonly actions: StatementSync
   private readonly existing: StatementSync
   private readonly remove: StatementSync
   private readonly add: StatementSync
@@ -179,8 +237,11 @@ export class NotificationIndex {
         .get()
     )
       db.exec('ALTER TABLE notification_versions ADD COLUMN generation INTEGER NOT NULL DEFAULT 1')
+    this.actions = db.prepare(
+      "SELECT json_extract(body,'$.actions') actions FROM records WHERE project=? AND kind='incidentBook' AND id=?",
+    )
     this.existing = db.prepare(
-      "SELECT id,recipient,kind,causes,source,restricted,production FROM notification_topics WHERE project=? AND requirement=? AND kind<>'following'",
+      "SELECT id,recipient,kind,causes,source,restricted,production,due FROM notification_topics WHERE project=? AND requirement=? AND kind<>'following'",
     )
     this.remove = db.prepare('DELETE FROM notification_topics WHERE id=?')
     this.add =
@@ -199,12 +260,31 @@ export class NotificationIndex {
       const item = JSON.parse(String(row.body)) as Requirement
       if (item.id && item.owner && item.updatedAt) this.update(String(row.project), item)
     }
+    // @ cannot start a requirement key. Keep the existing receipt table compatible on upgrade.
+    const missing =
+      db.prepare(`SELECT r.project,r.body FROM records r LEFT JOIN notification_versions v
+    ON v.project=r.project AND v.requirement='@incident/'||r.id
+    WHERE r.kind='incident' AND (v.version IS NULL OR v.version<>r.version)`)
+    for (const row of missing.iterate()) {
+      const item = JSON.parse(String(row.body)) as Incident
+      if (item.id && item.status && item.updatedAt) this.incident(String(row.project), item)
+    }
+  }
+  incident(project: string, item: Incident) {
+    const actions: Action[] = item.review?.pending
+      ? JSON.parse(String(this.actions.get(project, item.id)?.actions ?? '[]'))
+      : []
+    this.refresh(project, { ...item, id: '@incident/' + item.id }, incidentTopics(item, actions))
   }
   update(project: string, item: Requirement) {
+    this.refresh(project, item, topics(item))
+  }
+  private refresh(project: string, item: RecordBase, next: Topic[]) {
     const old = new Map(
       this.existing.all(project, item.id).map((row) => [row.recipient + '/' + row.kind, row]),
     )
-    for (const { recipient, source, causes, restricted = [], production = false } of topics(item)) {
+    for (const { recipient, source, causes, restricted = [], production = false } of next) {
+      const due = 'due' in source ? source.due : ''
       const key = recipient + '/' + source.kind
       const prior = old.get(key)
       const detail = JSON.stringify(source)
@@ -215,6 +295,7 @@ export class NotificationIndex {
         const before = new Set<string>(JSON.parse(String(prior.causes)))
         // A shrinking assignment or question list does not erase a personal read receipt.
         if (
+          prior.due === due &&
           prior.restricted === exclusions &&
           prior.production === Number(production) &&
           causes.every((c) => before.has(c))
@@ -231,7 +312,7 @@ export class NotificationIndex {
         recipient,
         source.kind,
         item.updatedAt,
-        source.kind === 'deadline' ? source.due : '',
+        due,
         encoded,
         exclusions,
         Number(production),

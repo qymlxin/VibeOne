@@ -7,13 +7,16 @@ import {
 } from '../../packages/contracts/notifications.ts'
 import { digest } from './config.ts'
 import type { Context } from './context.ts'
-import { products, reviewers } from './notification-index.ts'
+import { products, reviewers, operators } from './notification-index.ts'
 import { conflict, notFound } from './errors.ts'
 
-// A due-day receipt has phase zero. The next UTC date increments the phase once, for overdue.
-const phase = "(t.due<>'' AND t.due<:today)"
+// Action assignments are visible immediately, with new phases at due and overdue.
+const phase = `(CASE WHEN t.due='' THEN 0 WHEN t.kind='incident'
+ THEN (t.due<=:today)+(t.due<:today) ELSE (t.due<:today) END)`
 const unread = '(r.phase IS NULL OR r.phase<' + phase + ')'
-const eligible = `t.project=:project AND t.recipient IN (:member,:product,:reviewer) AND t.due<=:today
+const eligible = `t.project=:project AND t.recipient IN (:member,:product,:reviewer,:operator)
+ AND (t.due<=:today OR t.kind='incident')
+ AND (t.kind<>'incident' OR :operator IS NOT NULL OR (:working=1 AND json_extract(t.source,'$.event')='action'))
  AND (t.kind<>'finding' OR :working=1)
  AND (t.kind<>'review' OR (:separate=0 AND t.production=0)
    OR NOT EXISTS (SELECT 1 FROM json_each(t.restricted) WHERE value=:member))`
@@ -21,7 +24,7 @@ const audience =
   `FROM notification_topics t
  LEFT JOIN notification_reads r ON t.id=r.topic AND r.project=t.project AND r.member=:member
  WHERE ` + eligible
-const effectiveTime = `CASE WHEN t.due='' THEN t.at
+const effectiveTime = `CASE WHEN t.due='' OR t.due>:today THEN t.at
  ELSE max(t.at,date(t.due, CASE WHEN t.due<:today THEN '+1 day' ELSE '+0 days' END)||'T00:00:00.000Z') END`
 function scope({ member, project }: Context, today: string) {
   return {
@@ -30,6 +33,7 @@ function scope({ member, project }: Context, today: string) {
     product: allowed(member, 'product') ? products : null,
     reviewer: allowed(member, 'reviewer') ? reviewers : null,
     working: Number(coordinator(member)),
+    operator: allowed(member, 'operator') ? operators : null,
     separate: Number(project.separateReviews),
     today,
   }
@@ -79,10 +83,13 @@ export function notifications(
       `WITH page AS MATERIALIZED (
    SELECT t.id,t.requirement,${effectiveTime} AS at,${unread} AS pending
    ${filter} ORDER BY at DESC,t.id DESC LIMIT :size OFFSET :offset)
-   SELECT p.*,t.source,json_extract(w.body,'$.title') title FROM page p
+   SELECT p.*,t.source,json_extract(w.body,'$.title') title,
+      CASE WHEN t.kind='incident' THEN w.requirement ELSE p.requirement END AS linked FROM page p
    CROSS JOIN notification_topics t CROSS JOIN records w
-   WHERE t.id=p.id AND t.project=:project AND w.project=:project AND w.kind='requirement'
-    AND w.id=p.requirement ORDER BY p.at DESC,p.id DESC`,
+   WHERE t.id=p.id AND t.project=:project AND w.project=:project
+    AND w.kind=CASE WHEN t.kind='incident' THEN 'incident' ELSE 'requirement' END
+    AND w.id=CASE WHEN t.kind='incident' THEN json_extract(t.source,'$.incident') ELSE p.requirement END
+    ORDER BY p.at DESC,p.id DESC`,
     )
     .all({ ...params, size: notificationLimit, offset })
   return {
@@ -97,7 +104,7 @@ export function notifications(
     items: data.map((row) => ({
       id: Number(row.id),
       read: !row.pending,
-      requirement: String(row.requirement),
+      requirement: row.linked ? String(row.linked) : undefined,
       title: String(row.title),
       at: String(row.at),
       source: JSON.parse(String(row.source)),
