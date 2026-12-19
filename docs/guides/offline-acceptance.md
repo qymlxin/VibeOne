@@ -26,3 +26,21 @@ node --experimental-strip-types scripts/pilot.ts verify \
 ```
 
 The command verifies the package first. It rejects mismatched installer metadata, other environments, unsupported older pages, symlinks and modified JSON layouts. The result includes counts, never evidence content. Omit `--require-complete` for an interim check. With that flag any pending or blocked item fails. Review every exclusion separately. A record is editable and unsigned. Corroborate the evidence, retain the final copy in the customer's access-controlled records and obtain explicit authorization before release.
+
+## Match the approved copy and scope
+
+Use the independently trusted verification supplement or a checkout containing these flags. The original 0.3.0 installer produces compatible JSON. Its bundled CLI predates this extra check. Preserve the downloaded bytes and keep all records and approval material outside the package. Have the customer review the original evidence and agree on the latest full record digest and exact exclusions using a separate trusted channel.
+
+`RECORD_DIGEST` is the approved lowercase SHA-256 of the complete record. `LIST_DIGEST` identifies `SHA256SUMS`. Both are independent inputs. Computing `RECORD_DIGEST` from the file under review at verification time defeats the comparison. A reviewer can obtain the proposed digest with `shasum -a 256 "$RECORD"` before approving it. Specify the intended release platform and environment explicitly.
+
+```sh
+node --experimental-strip-types scripts/pilot.ts verify \
+  --dir "$KIT" --revision "$FULL_COMMIT" --sha256 "$LIST_DIGEST" \
+  --platform "$PLATFORM" --image-sbom \
+  --acceptance "$RECORD" --environment "$SITE" --require-complete \
+  --record-sha256 "$RECORD_DIGEST" --expected-exclusions none
+```
+
+`none` requires all 16 checks to pass. If the contract excludes exactly the separate intake draft service and coding, replace `none` with `drafts,coding`. Use only the agreed IDs, comma-separated without spaces. The order is immaterial. Empty values, duplicates, extra or missing IDs, later edits, pending and blocked items all stop verification. An amended agreement or reopened check requires fresh evidence and approval.
+
+`origin` · `signature` · `components` · `instance` · `identity` · `intake` · `drafts` · `delivery` · `rehearsal` · `coding` · `engineering` · `operations` · `incidents` · `continuity` · `upgrade` · `accountability`

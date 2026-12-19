@@ -200,6 +200,8 @@ try {
       acceptance: { type: 'string' },
       environment: { type: 'string' },
       'require-complete': { type: 'boolean' },
+      'record-sha256': { type: 'string' },
+      'expected-exclusions': { type: 'string' },
       signature: { type: 'string' },
       'allowed-signers': { type: 'string' },
       'revoked-keys': { type: 'string' },
@@ -212,6 +214,13 @@ try {
     revokedKeys: values['revoked-keys'],
   }
   const signed = hasSignatureOptions(policy)
+  const recordDigest = values['record-sha256']
+  const exclusions = values['expected-exclusions']
+  const exactReview = recordDigest !== undefined || exclusions !== undefined
+  if (exactReview && (!values['require-complete'] || !recordDigest || !exclusions))
+    throw Error(
+      'Use --require-complete, --record-sha256 DIGEST and --expected-exclusions none|CHECKS together for a final review',
+    )
   const checksRecord =
     values.acceptance !== undefined ||
     values.environment !== undefined ||
@@ -257,9 +266,19 @@ try {
   )
   console.info('SHA256SUMS SHA256', digest)
   if (checksRecord) {
-    const counts = checkRecord(target, values.acceptance!, revision!, digest, values.environment!)
+    const review = exactReview ? { sha256: recordDigest!, exclusions: exclusions! } : undefined
+    const counts = checkRecord(
+      target,
+      values.acceptance!,
+      revision!,
+      digest,
+      values.environment!,
+      review,
+    )
     console.info(
-      'Unsigned acceptance record (review exclusions separately)',
+      review
+        ? 'Verified acceptance digest and exact exclusions (no record signature checked)'
+        : 'Unsigned acceptance record (review exclusions separately)',
       JSON.stringify(counts),
     )
     if (values['require-complete'] && counts.pending + counts.blocked > 0)

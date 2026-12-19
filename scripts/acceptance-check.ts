@@ -9,7 +9,7 @@ import {
   lstatSync,
 } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
-import { bookLimit, identifier, summary } from '../packages/contracts/handover.ts'
+import { bookLimit, checks, identifier, summary } from '../packages/contracts/handover.ts'
 import { decodeRecord, parseBuild } from '../packages/contracts/acceptance-record.ts'
 import { assertBinding } from './acceptance-binding.ts'
 
@@ -38,6 +38,17 @@ const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const utf8 = (bytes: Buffer) =>
   new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
 
+export type FinalReview = { sha256: string; exclusions: string }
+
+function checkFinalReview(bytes: Buffer, results: ReturnType<typeof summary>, review: FinalReview) {
+  const { counts, status } = results
+  if (counts.pending || counts.blocked || hash(bytes) !== review.sha256) throw Error()
+  const expected = review.exclusions === 'none' ? [] : review.exclusions.split(',')
+  const actual = checks.filter((check) => status(check) === 'excluded')
+  if (expected.length !== actual.length || !actual.every((id) => expected.includes(id)))
+    throw Error()
+}
+
 // Invoke only after verifying the full package against the operator's pins and signature policy.
 export function checkRecord(
   root: string,
@@ -45,6 +56,7 @@ export function checkRecord(
   revision: string,
   fingerprint: string,
   environment: string,
+  review?: FinalReview,
 ) {
   try {
     const suffix = relative(realpathSync(root), realpathSync(file))
@@ -61,11 +73,16 @@ export function checkRecord(
     const release = parseBuild(JSON.parse(checked('manifest.json', 8192)))
     if (release.revision !== revision) throw Error()
     assertBinding(checked('install.html', 8 * 1024 * 1024), release)
-    const book = decodeRecord(utf8(bounded(file, bookLimit)), { release, environment, fingerprint })
-    return summary(book.entries).counts
+    const bytes = bounded(file, bookLimit)
+    const book = decodeRecord(utf8(bytes), { release, environment, fingerprint })
+    const results = summary(book.entries)
+    if (review !== undefined) checkFinalReview(bytes, results, review)
+    return results.counts
   } catch {
     throw Error(
-      'Cannot verify acceptance record. Check the external file, environment, installer and pinned release.',
+      review
+        ? 'Cannot verify acceptance record. Check the pinned record, complete status and exact exclusions against the approved release and environment.'
+        : 'Cannot verify acceptance record. Check the external file, environment, installer and pinned release.',
     )
   }
 }

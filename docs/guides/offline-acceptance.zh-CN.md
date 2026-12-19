@@ -26,3 +26,21 @@ node --experimental-strip-types scripts/pilot.ts verify \
 ```
 
 命令先核验交付包。安装页标识不符、串用环境、旧页面不支持、文件为符号链接或 JSON 排版被修改都会失败。验收输出只有计数。中途核验可省略 `--require-complete`，指定后有任何待验或阻塞项都会失败。约定排除需逐一复核。记录本身可编辑且无签名，须另查原始证据，将最终版本归档到客户受控系统，上线前取得明确授权。
+
+## 核对批准的原文和约定范围
+
+请使用独立可信的核验附件或含有下列参数的源码。原 0.3.0 安装页导出的 JSON 可以直接使用，包内原始命令行工具早于这项增强。保留下载文件的原始字节，验收记录和批准材料均放在包外。由客户复查原始证据，经另一条可信渠道确认最新完整记录的摘要和准确排除范围。
+
+`RECORD_DIGEST` 是获批完整验收记录的 SHA-256 小写十六进制值。`LIST_DIGEST` 是 `SHA256SUMS` 文件的摘要。两者均为独立输入。核验时从待查文件临时计算期望值会失去比对作用。核验人可在批准前用 `shasum -a 256 "$RECORD"` 取得待批准的摘要。明确指定发行平台和环境。
+
+```sh
+node --experimental-strip-types scripts/pilot.ts verify \
+  --dir "$KIT" --revision "$FULL_COMMIT" --sha256 "$LIST_DIGEST" \
+  --platform "$PLATFORM" --image-sbom \
+  --acceptance "$RECORD" --environment "$SITE" --require-complete \
+  --record-sha256 "$RECORD_DIGEST" --expected-exclusions none
+```
+
+`none` 要求 16 项全部通过。如果合同仅排除独立草稿服务和编码执行，将 `none` 改为 `drafts,coding`。仅填写已约定的代号，英文逗号分隔，无空格，顺序不限。空值、重复、多写、漏写、后续编辑、待验及阻塞都会阻止核验通过。变更约定或重开后需重新取得证据和批准。
+
+`origin` · `signature` · `components` · `instance` · `identity` · `intake` · `drafts` · `delivery` · `rehearsal` · `coding` · `engineering` · `operations` · `incidents` · `continuity` · `upgrade` · `accountability`

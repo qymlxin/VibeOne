@@ -394,3 +394,121 @@ test('legacy kits without a bound installer remain usable but cannot attest to a
   t.after(() => rmSync(file))
   assert.throws(() => checkRecord(root, file, revision, sha256, 'LEGACY'), /Cannot verify/)
 })
+
+async function reviewFixture(t: TestContext) {
+  const { root, manifest } = await releaseSample(t, 'arm64')
+  const temp = mkdtempSync(join(tmpdir(), 'vo-record-review-'))
+  t.after(() => rmSync(temp, { recursive: true, force: true }))
+  const file = join(temp, 'customer-reviewed.json')
+  const environment = 'REVIEW-ONLY'
+  writeFileSync(join(root, 'install.html'), bindInstaller('<head></head>', manifest))
+  const list = await checksumList(root)
+  writeFileSync(join(root, 'SHA256SUMS'), list)
+  const fingerprint = createHash('sha256').update(list).digest('hex')
+  const common = {
+    at: '2026-12-19T00:00:00.000Z',
+    reviewer: 'internal-reviewer',
+    evidence: 'private-proof',
+  }
+  const book: RecordBook = {
+    format: 'io.vibeone.acceptance.v1',
+    release: parseBuild(manifest),
+    environment,
+    fingerprint,
+    entries: checks.map((check) => ({ ...common, check, result: 'passed' })),
+  }
+  function save() {
+    const bytes = recordText(book)
+    writeFileSync(file, bytes)
+    return createHash('sha256').update(bytes).digest('hex')
+  }
+  const digest = save()
+  const args = [
+    '--dir',
+    root,
+    '--revision',
+    revision,
+    '--sha256',
+    fingerprint,
+    '--platform',
+    'linux/arm64',
+    '--acceptance',
+    file,
+    '--environment',
+    environment,
+    '--require-complete',
+  ]
+  function run(flags: string[], expected: number, base = args) {
+    const out = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', 'scripts/pilot.ts', 'verify', ...base, ...flags],
+      { encoding: 'utf8', timeout: 10000 },
+    )
+    assert.doesNotMatch(
+      out.stdout + out.stderr,
+      /internal-reviewer|private-proof|internal-note|REVIEW-ONLY|customer-reviewed\.json|signatory@example/,
+    )
+    assert.equal(out.status, expected, out.stderr + out.stdout)
+    return out
+  }
+  const final = (pin: string, exclusions: string) => [
+    '--record-sha256',
+    pin,
+    '--expected-exclusions',
+    exclusions,
+  ]
+  const review = (pin: string, exclusions: string) =>
+    checkRecord(root, file, revision, fingerprint, environment, { sha256: pin, exclusions })
+  return { root, temp, book, file, common, digest, save, args, run, final, review }
+}
+
+test('final acceptance binds exact bytes and the latest agreed exclusion set', async (t) => {
+  const { book, common, digest, save, args, run, final, review } = await reviewFixture(t)
+  const none = final(digest, 'none')
+  assert.match(run(none, 0).stdout, /Verified acceptance digest and exact exclusions/)
+  for (const flags of [none.slice(0, 2), none.slice(2), final('', 'none'), final(digest, '')])
+    assert.match(run(flags, 1).stderr, /together/)
+  assert.match(run(none, 1, args.slice(0, -1)).stderr, /together/)
+  run([...none, ...none], 1)
+  run(none, 1, args.slice(0, 8))
+  for (const pin of ['0'.repeat(64), digest.toUpperCase(), digest + ' ', digest.slice(1)])
+    assert.throws(() => review(pin, 'none'), /Cannot verify acceptance/)
+  for (const list of ['', 'unknown', 'coding', 'none,none', 'none ', 'NONE'])
+    assert.throws(() => review(digest, list), /Cannot verify acceptance/)
+  book.entries[0]!.evidence = 'private-proof-changed'
+  save()
+  assert.match(run(none, 1).stderr, /Cannot verify acceptance/)
+  for (const check of ['drafts', 'coding'] as const)
+    book.entries.push({ ...common, check, result: 'excluded', reason: 'internal-note' })
+  let pin = save()
+  assert.equal(review(pin, 'coding,drafts').excluded, 2)
+  assert.equal(review(pin, 'drafts,coding').passed, 14)
+  for (const list of [
+    'none',
+    'coding',
+    'drafts,drafts',
+    'drafts,coding,',
+    'drafts, coding',
+    'drafts,intake',
+    'coding,drafts,identity',
+    'coding,unknown',
+    'Coding,drafts',
+  ])
+    assert.throws(() => review(pin, list), /Cannot verify acceptance/)
+  book.entries.push({ ...common, check: 'coding', result: 'passed' })
+  pin = save()
+  assert.equal(review(pin, 'drafts').excluded, 1)
+  run(final(pin, 'drafts,coding'), 1)
+  run(final(pin, 'drafts'), 0)
+  book.entries.push({ ...common, check: 'origin', result: 'pending', reason: 'internal-note' })
+  assert.throws(() => review(save(), 'drafts'), /Cannot verify acceptance/)
+  book.entries.push({
+    ...common,
+    check: 'origin',
+    result: 'blocked',
+    reason: 'internal-note',
+    owner: 'operations',
+    due: '2027-04-07',
+  })
+  assert.throws(() => review(save(), 'drafts'), /Cannot verify acceptance/)
+})
