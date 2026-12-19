@@ -1,3 +1,4 @@
+import { EvidenceStudy } from './evidence-study.jsx'
 import { AssignmentStudy } from './assignment.jsx'
 import { AcceptanceStudy } from './acceptance-study.jsx'
 import { ScreenStudy } from './screen-study.jsx'
@@ -949,7 +950,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#assignment' ? (
+  location.hash === '#evidence' ? (
+    <EvidenceStudy Modal={Modal} />
+  ) : location.hash === '#assignment' ? (
     <AssignmentStudy Modal={Modal} />
   ) : location.hash === '#acceptance' ? (
     <AcceptanceStudy Modal={Modal} />

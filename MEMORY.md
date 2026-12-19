@@ -108,3 +108,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Validated project roles for bulk and manual planning, kept the shared-owner API, and added explicit handovers for unfinished tasks. Chrome exercised two identities, preserved a reviewed plan and checked dark mobile forms.
 - Reviewed GitLab signing and event documentation. Verified the integration and multi-source inbox prototype with a phone-sized dark view before implementation.
 - Bound GitLab project intake to Standard Webhooks, checked time, signature, project, confidentiality and duplicates, and added examples. The three-source HTTP lab, Chrome intake, schemas and npm audit passed.
+- Specified an allowlisted delivery snapshot based on GitLab release evidence. Verified the #evidence prototype with Chrome at 320–1250 px, both themes, keyboard return, missing records, failure and the SHA-256 of actual downloaded bytes.

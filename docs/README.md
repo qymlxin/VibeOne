@@ -24,6 +24,7 @@
 - [Change review](design/delivery/code-review.md)
 - [Acceptance evidence](design/delivery/acceptance.md)
 - [CI checks](design/delivery/builds.md)
+- [Delivery snapshot](design/delivery/evidence.md)
 - [Release ownership](design/delivery/environments.md)
 - [Account sessions](design/delivery/continuity.md)
 - [GitLab intake](design/delivery/gitlab.md)

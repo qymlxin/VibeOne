@@ -1,4 +1,5 @@
 """Build preview.html first. Use a local Playwright installation with Chrome."""
+from hashlib import sha256
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -343,6 +344,37 @@ with sync_playwright() as playwright:
     button("整理为需求 (2)").click()
     draft=page.get_by_label("原始背景").input_value()
     assert "隐藏客户联系方式" in draft and "一个月的订单" in draft
+    visit("#evidence")
+    button("查看档案").focus()
+    page.keyboard.press("Enter")
+    expect(button("下载 JSON")).to_be_visible()
+    for width in (320,390,768,1250):
+        page.set_viewport_size({"width":width,"height":680})
+        assert page.get_by_role("dialog").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    with page.expect_download() as downloading:
+        button("下载 JSON").click()
+    downloaded=downloading.value
+    assert downloaded.suggested_filename == "VO-120-v29.json"
+    assert sha256(downloaded.path().read_bytes()).hexdigest()==page.locator(".file-hash code").inner_text()
+    page.keyboard.press("Escape")
+    expect(button("查看档案")).to_be_focused()
+    page.set_viewport_size({"width":320,"height":650})
+    button("切换主题").click()
+    button("查看档案").click()
+    expect(button("下载 JSON")).to_be_visible()
+    page.locator(".file-meta strong").evaluate("el=>el.textContent='ENTERPRISE1234-123456789 · 版本 23342'")
+    page.locator(".file-meta small").evaluate("el=>el.textContent='operator'.repeat(8)+' 交付 · 审计 #500'")
+    assert page.get_by_role("dialog").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    page.keyboard.press("Escape")
+    button("校验异常").click()
+    button("查看档案").click()
+    expect(page.get_by_role("alert")).to_contain_text("校验失败")
+    expect(button("下载 JSON")).to_have_count(0)
+    page.keyboard.press("Escape")
+    button("历史记录").click()
+    expect(button("查看档案")).to_have_count(0)
+    expect(page.get_by_text("该次交付未保存档案",exact=False)).to_be_visible()
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
