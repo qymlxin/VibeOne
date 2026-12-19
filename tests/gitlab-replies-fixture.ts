@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { Webhook } from 'standardwebhooks'
-import type { Project } from '../apps/server/config.ts'
+import { digest, type Project } from '../apps/server/config.ts'
 import { testKey } from './fixtures.ts'
 
 export const labKey = (name: string) =>
   name.startsWith('LAB_SIGN')
-    ? 'whsec_' + Buffer.from(testKey(name)).toString('base64')
+    ? 'whsec_' + Buffer.from(digest(testKey(name)), 'hex').toString('base64')
     : testKey(name)
 export const labLink = {
   secret: 'LAB_SIGN',

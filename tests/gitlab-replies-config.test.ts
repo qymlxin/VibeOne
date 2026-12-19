@@ -137,14 +137,18 @@ test('direct configuration rejects reused GitLab readers, ambiguous roles and mi
     audienceApproved: true,
     token: 'LAB_READ',
   }
-  function parse(policy?: unknown, reader = testKey('LAB_READ'), post = true) {
+  function parse(policy?: unknown, reader = testKey('LAB_READ'), post = true, sign = signing) {
     const input = settings()
     Object.assign(input.projects[0]!, {
       gitlab: { ...binding, replies: policy, ...(post ? { feedback } : {}) },
     })
     return loadConfig(input, (key) =>
-      key === 'LAB_SIGN' ? signing : key === 'LAB_READ' ? reader : testKey(key),
+      key === 'LAB_SIGN' ? sign : key === 'LAB_READ' ? reader : testKey(key),
     )
+  }
+  for (const size of [31, 33]) {
+    const value = 'whsec_' + Buffer.alloc(size, 5).toString('base64')
+    assert.throws(() => parse(replies, undefined, true, value), /32-byte signing key/)
   }
   const before = identity(parse().projects[0]!, 'gitlab')
   const accepted = parse(replies)

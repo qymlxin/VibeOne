@@ -532,6 +532,8 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       if (!token.startsWith('whsec_') || !z.base64().safeParse(token.slice(6)).success)
         throw Error('Invalid GitLab signing token for ' + project.gitlab.secret)
       if (project.gitlab.replies) {
+        if (Buffer.from(token.slice(6), 'base64').length !== 32)
+          throw Error('GitLab reply webhooks require a 32-byte signing key')
         const { token: key } = project.gitlab.replies
         register(key, false)
         const value = secret(key)

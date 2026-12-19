@@ -530,7 +530,7 @@ export function compileConnections(
         },
         (name) =>
           updated.gitlab?.secret === name
-            ? 'whsec_' + Buffer.from('preview-only/'.repeat(4) + name).toString('base64')
+            ? 'whsec_' + Buffer.from(digest('preview-only/' + name), 'hex').toString('base64')
             : 'non-secret-project-plan-validation/' + name,
       )
     } catch {
