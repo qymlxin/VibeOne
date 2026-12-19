@@ -12,6 +12,7 @@ import unittest
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "scripts" / "receive_release.py"
@@ -199,6 +200,25 @@ class TestReceipt(unittest.TestCase):
             with self.subTest(damage=damage):
                 self.digest = fixture(self.archive, self.contents, damage)
                 self.invoke()
+
+    def test_partial_writes_clean_only_the_fresh_directory(self):
+        receive = runpy.run_path(str(SCRIPT))["receive"]
+        before = set(self.parent.iterdir())
+        original = receive.__globals__["write_payload"]
+        for error in (OSError(28, "simulated disk full"), KeyboardInterrupt()):
+
+            def stop_after_write(stream, path, length, cause=error):
+                original(stream, path, length)
+                self.assertTrue(path.exists())
+                raise cause
+
+            replace = patch.dict(receive.__globals__, write_payload=stop_after_write)
+            with replace, self.assertRaises(type(error)):
+                receive(
+                    self.archive, self.parent, REV, "linux/arm64", self.digest, self.pin
+                )
+            self.assertEqual(before, set(self.parent.iterdir()))
+            self.assertEqual((self.parent / "private-marker").read_text(), "intact")
 
     def test_pins_platform_links_and_existing_files(self):
         for flag, value in [
