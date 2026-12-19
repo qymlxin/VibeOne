@@ -36,3 +36,7 @@ An enterprise may need a separate calendar or portfolio reader. Follow [CloudEve
 Append 迭代计划 as an unchecked category in the existing event subscription dialog. Keep the defaults for release and incident. Explain the minimum metadata in the group help text. Test the existing connection prototype first with keyboard selection, no selection, review and narrow layouts in both themes. Include the exact event groups in the normal host review.
 
 Match only the `iteration.` event prefix. Use the iteration UUID as subject. Only add and move events also identify the affected requirement. Keep names, goals, dates of planned work, comments, closure reasons, titles and report content out of both the queued event and the outgoing request. Preserve the action type, audit sequence, project, time, actor ID and standard event identity. Verify the signed bytes at a real loopback receiver, project and category isolation, stable redelivery after a temporary rejection, no enqueue after rollback and unchanged previous defaults. No real external notification.
+
+## Large project integration
+
+Use the same [transactional requirement index](load.md) as the queue to select backlog IDs. Keep the project filter, exact search semantics, exclusion of open memberships and ordering by priority, due day, last update and stable ordinal. Only read complete records on the visible page. Include a backlog read in each load cycle, cross-check the totals against seeded active work and the page order against raw records. No response or screen changes.

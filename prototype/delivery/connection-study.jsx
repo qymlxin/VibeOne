@@ -20,7 +20,6 @@ import {
   ClipboardList,
   GitPullRequest,
 } from 'lucide-react'
-import { templateFor } from '../../packages/contracts/catalog.ts'
 import { draft } from '../../packages/contracts/connections.ts'
 import { PlanTarget } from '../../apps/web/src/plan-target.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
