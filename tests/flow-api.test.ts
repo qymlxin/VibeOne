@@ -1,3 +1,4 @@
+import { acceptingProbe } from './release-fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture, loopback, scenario, testKey, type WithoutRef } from './fixtures.ts'
@@ -145,6 +146,7 @@ test('authenticated receipts, duplicates, and a completed rollback retain distin
     res.writeHead(202).end()
   })
   const { store, config, advance, id, ctx, read } = scenario(t, {
+    resources: [acceptingProbe(url + '/ready')],
     environments: [
       {
         id: 'stage',

@@ -1,3 +1,4 @@
+import { acceptingProbe } from './release-fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -214,6 +215,7 @@ test('review reminders respect current permissions, approval separation and stag
 })
 test('production approvals exclude applicants even when separate reviews are disabled', (t) => {
   const { advance, act, id, list, read } = setup(t, {
+    resources: [acceptingProbe('https://shop.example/ready')],
     environments: [
       {
         id: 'stage',

@@ -1,4 +1,4 @@
-import { approve, readyRelease } from './release-fixture.ts'
+import { approve, readyRelease, acceptingProbe } from './release-fixture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -27,7 +27,7 @@ const plan = {
   strategy: 'Roll out the reviewed image',
 } as const
 
-function policy(url = 'https://kubernetes.example') {
+function policy(url = 'https://kubernetes.example', ready = 'https://shop.example/ready') {
   const resource = {
     type: 'kubernetes',
     namespace: target.namespace,
@@ -48,9 +48,13 @@ function policy(url = 'https://kubernetes.example') {
     url,
     signingKey: 'SIGN',
     receiptKey: 'RECEIPT',
-    checks: ['app'],
+    checks: ['app', 'api'],
   }
-  return { quality, resources: [resource], environments: [env] }
+  return {
+    quality,
+    resources: [resource, acceptingProbe(ready, 'live', 'api')],
+    environments: [env],
+  }
 }
 test('only exact registry paths and digests of the same package are accepted', () => {
   for (const value of [
@@ -188,7 +192,10 @@ test('ready replicas on a drifted, paused or replaced workload cannot close a ve
     assert.equal(req.url, '/apis/apps/v1/namespaces/shop/deployments/orders')
     res.end(JSON.stringify(object))
   })
-  const s = readyRelease(t, policy(url))
+  const ready = await loopback(t, (_, res) =>
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'),
+  )
+  const s = readyRelease(t, policy(url, ready))
   const probe = new Probes()
   const check = () => {
     s.tick()
@@ -235,6 +242,8 @@ test('ready replicas on a drifted, paused or replaced workload cannot close a ve
   assert.throws(finish, /健康/)
   object.status.observedGeneration = 7
   assert.equal((await check()).status, 'healthy')
+  assert.throws(finish, /Order API/)
+  await probe.run(s.ctx('operator'), s.config, 'api')
   finish()
   const { snapshot } = readEvidence(s.ctx(), s.id)
   assert.equal(snapshot.observations[0]?.image?.digest, expected)

@@ -15,7 +15,7 @@ export async function partner(
   let invalid = false
   const receiver = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/ready') {
-      res.writeHead(200).end('OK')
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }).end('OK')
       return
     }
     try {

@@ -39,6 +39,11 @@ const originalApp = await createServer({
   publicDir,
   demo: true,
 })
+originalApp.get('/orders-ready', async () => ({ status: 'UP' }))
+const businessCheck = {
+  url: freshUrl + '/orders-ready',
+  acceptance: { kind: 'json', pointer: '/status', expected: 'UP' },
+}
 const cfg = settings()
 await installIssuer()
 Object.assign(cfg, {
@@ -242,7 +247,7 @@ Object.assign(cfg, {
           url: privateUrl + '/test-sink',
           signingKey: 'IMAGE_SIGN',
           receiptKey: 'IMAGE_RECEIPT',
-          checks: ['orders'],
+          checks: ['orders', 'orders-business'],
         },
         {
           id: 'edge',
@@ -267,6 +272,14 @@ Object.assign(cfg, {
       ],
       resources: [
         {
+          id: 'orders-business',
+          name: '订单接口',
+          owner: 'Ops',
+          environment: 'live',
+          type: 'http',
+          ...businessCheck,
+        },
+        {
           id: 'routes-read',
           name: '多路径检查',
           owner: 'Ops',
@@ -282,7 +295,7 @@ Object.assign(cfg, {
           owner: 'Ops',
           environment: 'routes',
           type: 'http',
-          url: privateUrl + '/healthz',
+          ...businessCheck,
         },
         {
           id: 'traffic',
@@ -300,7 +313,7 @@ Object.assign(cfg, {
           owner: 'Ops',
           environment: 'edge',
           type: 'http',
-          url: privateUrl + '/readyz',
+          ...businessCheck,
         },
         {
           id: 'orders',

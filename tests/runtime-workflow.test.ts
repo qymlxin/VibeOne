@@ -37,7 +37,14 @@ function policy(url: string) {
     name: 'Orders',
     url: url + '/status',
   }
-  const probe = { ...base, type: 'http', id: 'business', name: 'Checkout', url: url + '/ready' }
+  const probe = {
+    ...base,
+    type: 'http',
+    id: 'business',
+    name: 'Checkout',
+    url: url + '/ready',
+    acceptance: { kind: 'text', expected: 'ok' },
+  }
   const env = {
     id: 'live',
     name: 'Live',
@@ -96,7 +103,7 @@ async function verifyTraffic(t: TestContext, baseline: RuntimeVersion, selected:
     }
     if (req.url === '/ready') {
       assert.equal(req.headers.authorization, undefined)
-      res.writeHead(business ? 200 : 503).end()
+      res.writeHead(business ? 200 : 503, { 'content-type': 'text/plain' }).end('ok')
       return
     }
     const candidate = new URL(req.url!, 'http://example.org').searchParams.get('candidate')

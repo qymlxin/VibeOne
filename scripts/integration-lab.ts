@@ -110,6 +110,7 @@ async function start() {
               id: 'ready',
               environment,
               name: 'Local workload',
+              acceptance: { kind: 'text', expected: 'OK' },
               type: 'http',
               url: partnerService.url + '/ready',
               owner: 'operator',
@@ -399,6 +400,7 @@ async function exercise(call: ReturnType<typeof client>) {
     const record = await call<Probe>(api + '/probes/ready', member('operator'), {})
     assert.equal(record.status, 'healthy')
     assert.equal(record.attempt, job.attempt)
+    assert.deepEqual(record.business, { kind: 'text', status: 200 })
   }
   await probe()
   const alert = {
@@ -462,6 +464,7 @@ async function exercise(call: ReturnType<typeof client>) {
     snapshot.observations.map((o) => o.attempt),
     [preview.id, job.attempt],
   )
+  assert.deepEqual(snapshot.observations[1]?.business?.proof, { kind: 'text', status: 200 })
   assert.equal(snapshot.requirement.version, result.item.version)
   assert.ok(!JSON.stringify(snapshot).includes(tested.evidence))
   const next = await command('product', {

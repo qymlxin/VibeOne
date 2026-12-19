@@ -1,3 +1,4 @@
+import { acceptingProbe } from './release-fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -40,7 +41,16 @@ function setup(t: TestContext, url: string, production = false) {
     {
       environments: [target],
       resources: [
-        { id: 'probe', name: 'health', owner: 'operator', type: 'http', url, environment: 'stage' },
+        production
+          ? acceptingProbe(url + '/ready')
+          : {
+              id: 'probe',
+              name: 'health',
+              owner: 'operator',
+              type: 'http',
+              url,
+              environment: 'stage',
+            },
       ],
     },
     () => new Date(now).toISOString(),

@@ -38,7 +38,8 @@ function config(url: string) {
       owner: 'Ops',
       environment,
       type: 'http',
-      url,
+      url: url + '/ready',
+      acceptance: { kind: 'text', expected: 'ok' },
     })),
     environments: path.map((id) => ({
       id,
@@ -64,7 +65,9 @@ test('route validation requires checked immutable builds, known distinct steps a
 
 async function setup(t: TestContext) {
   let now = Date.now()
-  const url = await loopback(t, (_req, res) => res.writeHead(200).end())
+  const url = await loopback(t, (_req, res) =>
+    res.writeHead(200, { 'content-type': 'text/plain' }).end('ok'),
+  )
   const s = scenario(t, config(url), () => new Date(now).toISOString())
   const { id, store, project, read, advance, change, ctx } = s
   const act = (c: WithoutRef<ReleaseCommand>, role: Permission = 'admin') =>

@@ -129,6 +129,7 @@
           "name": "Orders readiness",
           "type": "http",
           "url": "https://orders.example/readyz",
+          "acceptance": { "kind": "json", "pointer": "/status", "expected": "UP" },
           "bearer": "SHOP_READY_READ",
           "environment": "live",
           "owner": "Operations"
