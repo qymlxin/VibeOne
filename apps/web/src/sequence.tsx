@@ -11,7 +11,8 @@ import {
 } from '../../../packages/contracts/model.ts'
 import type { RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint } from './api.ts'
-import { Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
+import { Assignments, canAssign } from './assignment.tsx'
+import { Form, Waiting, value, type Close } from './ui.tsx'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { revision } from './forms.tsx'
 import { roleText } from './labels.ts'
@@ -70,7 +71,7 @@ export function SequenceView({ roles, run }: { roles: Role[]; run?: RunSummary }
   )
 }
 export function AdoptProposal({ item, run, close }: Close & { item: Requirement; run: Run }) {
-  const { apply, go } = useApp()
+  const { apply, go, ws } = useApp()
   const design = useEndpoint<Run>('/runs/' + run.sequence!.previous[0])
   const architecture = useEndpoint<Run>('/runs/' + run.sequence!.previous[1])
   const ux = design.data?.result?.design,
@@ -82,7 +83,7 @@ export function AdoptProposal({ item, run, close }: Close & { item: Requirement;
       title="核对方案和任务"
       submit="保存方案与任务"
       close={close}
-      disabled={!ux || !tech}
+      disabled={!ux || !tech || !canAssign(ws.members, plan)}
       send={async (form, _, key) => {
         const solution = value(form, 'solution'),
           risks = value(form, 'risks')
@@ -93,7 +94,7 @@ export function AdoptProposal({ item, run, close }: Close & { item: Requirement;
             type: 'proposal.adopt',
             ...revision(item),
             run: run.id,
-            owner: value(form, 'owner'),
+            owners: form.getAll('owners').map(String),
             value: {
               solution,
               risks,
@@ -157,21 +158,7 @@ export function AdoptProposal({ item, run, close }: Close & { item: Requirement;
               defaultValue={ux.risks + '\n\n' + tech.risks}
             />
           </label>
-          <ol className="sequence">
-            {plan.map((t, i) => (
-              <li key={i}>
-                <i>{i + 1}</i>
-                <div>
-                  {t.title}
-                  <small>
-                    {roleText[t.role]}
-                    {t.after.length ? ' · 前置 ' + t.after.map((j) => j + 1).join('、') : ''}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <MemberSelect label="初始负责人" />
+          <Assignments plan={plan} />
         </>
       )}
     </Form>

@@ -96,6 +96,9 @@ export const plan = z
         })
     })
   })
+const assignments = { owner: id.optional(), owners: z.array(id).min(1).max(30).optional() }
+const oneAssignment = ({ owner, owners }: { owner?: string; owners?: string[] }) =>
+  !!owner !== !!owners
 const work = [
   revision.extend({ type: z.literal('requirement.update'), value: definition }),
   revision.extend({ type: z.literal('requirement.confirm') }),
@@ -107,10 +110,16 @@ const work = [
     verdict: z.enum(['pass', 'changes']),
     notes: note,
   }),
-  revision.extend({ type: z.literal('proposal.adopt'), run: id, value: design, owner: id }),
+  revision
+    .extend({ type: z.literal('proposal.adopt'), run: id, value: design, ...assignments })
+    .refine(oneAssignment),
   revision.extend({ type: z.literal('task.save'), taskId: id.optional(), value: taskInput }),
   revision.extend({ type: z.literal('task.remove'), taskId: id }),
-  revision.extend({ type: z.literal('task.import'), items: plan, owner: id }),
+  revision
+    .extend({ type: z.literal('task.import'), items: plan, ...assignments })
+    .refine(oneAssignment)
+    .refine((c) => !c.owners || c.owners.length === c.items.length),
+  revision.extend({ type: z.literal('task.reassign'), taskId: id, owner: id, reason: note }),
   revision.extend({
     type: z.literal('task.move'),
     taskId: id,

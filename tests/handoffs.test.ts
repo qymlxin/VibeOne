@@ -183,7 +183,17 @@ test('accept a proposal atomically only at its original requirement revision', (
   assert.throws(() => change({ ...adopt, run: designer.id }), /当前需求版本/)
   assert.throws(() => change(adopt, 'reviewer'), /权限/)
   assert.deepEqual(read(), original)
-  change(adopt, 'product')
+  assert.throws(() => change({ ...adopt, owner: undefined, owners: ['developer'] }), /每项任务/)
+  assert.throws(
+    () => change({ ...adopt, owner: undefined, owners: ['developer', 'viewer'] }),
+    /有权执行/,
+  )
+  assert.deepEqual(read(), original)
+  change({ ...adopt, owner: undefined, owners: ['developer', 'admin'] }, 'product')
+  assert.deepEqual(
+    read().tasks.map((t) => t.owner),
+    ['developer', 'admin'],
+  )
   const item = read()
   assert.equal(item.stage, 'design')
   assert.equal(item.designs[0]?.sourceRun, planner.id)

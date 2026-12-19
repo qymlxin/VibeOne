@@ -128,6 +128,7 @@ const actions: Record<string, string> = {
   'run.stopped': '停止后续协作',
   'task.save': '编辑任务',
   'task.move': '更新任务',
+  'task.reassign': '改派任务',
   'task.import': '采纳任务计划',
   'task.remove': '移除任务',
   'review.submit': '提交评审',

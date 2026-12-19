@@ -17,6 +17,8 @@ Follow the order export example in the [demo](http://127.0.0.1:4317/#/VO/work/VO
 
 Membership grants access to project content, including source messages, audit items and returned agent results. Put sensitive work in a separate project. Naming an owner does not grant permissions. Agents have roles for one execution, never human sign-off rights.
 
+The [personal filter](../design/delivery/ownership.md) 我负责 combines open requirements you own with unfinished tasks assigned to you. Items are ordered by priority, then by earliest due date. Readiness counts tasks in development whose prerequisites have been met. Choosing a row with open assignments goes to its task list.
+
 ## From tickets to a release
 
 1. In 收件箱 select related messages, for example a customer asking for exports and an operator asking to mask phone numbers. Combine them into one requirement. Attach later context to the existing item. Record why irrelevant input was dismissed. A product member can optionally ask a [draft bot](integration.md) to extract a title, scope, criteria and questions. Check unresolved questions with the requester before saving.
@@ -24,6 +26,8 @@ Membership grants access to project content, including source messages, audit it
 2. Confirm priority, owner, due date and measurable outcomes. For example, export only filtered orders, mask phone numbers and reject unauthorized downloads. Confirmation freezes this scope. For a changed scope, create a new requirement and record the relationship in the discussion.
 
 3. Save a design with a prototype or a testable interaction description, actual validation evidence and risks. Split implementation and validation into tasks with owners and dependencies. Example order: export authorization, server job, download UI, permission tests, monitoring. Submission freezes this plan. The reviewer can approve it or send it back for a new version.
+
+   When adopting a suggested plan, review the owner of each task before saving. Developers and admins can perform all task roles. A reviewer can also take a QA task and an operator can take an SRE task. In development, a product member or developer can hand over an unfinished task with 改派. Record progress and remaining work. Check the original plan under 方案与评审 and the reason under 动态.
 
 4. Complete prerequisites before starting dependent tasks. For every finished task, provide evidence such as a reviewed commit and test result. Completing an AI run does not close the task. Reopening a prerequisite clears downstream completion evidence. End active AI runs before changing the plan or stage.
 

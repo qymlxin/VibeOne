@@ -96,3 +96,86 @@ test('frozen scope and review rights are enforced by the service', (t) => {
   change({ type: 'review.decide', outcome: 'return', reopened: ['T-2'], reason: '修订 UI' })
   advance('release')
 })
+
+test('bulk owner lists and manual assignments enforce each role and commit atomically', (t) => {
+  const { id, advance, change, read, project } = scenario(t)
+  advance('design')
+  change({ type: 'design.save', value: sampleDesign })
+  const items = [
+    ...planTasks,
+    { title: '回归测试', role: 'qa' as const, after: [1] },
+    { title: '监控', role: 'sre' as const, after: [0] },
+  ]
+  const owners = ['developer', 'admin', 'reviewer', 'operator']
+  const batch = { type: 'task.import' as const, items, owners }
+  const original = read()
+  for (const invalid of [{ owners: undefined }, { owner: 'admin' }, { owners: ['developer'] }]) {
+    assert.equal(
+      command.safeParse({ id, version: original.version, ...batch, ...invalid }).success,
+      false,
+    )
+  }
+  for (const owner of ['reviewer', 'operator', 'viewer', 'product']) {
+    assert.throws(
+      () =>
+        change({
+          type: 'task.save',
+          value: { title: 'X', owner, role: 'backend', dependencies: [] },
+        }),
+      /有权执行/,
+    )
+  }
+  for (const last of ['reviewer', 'viewer', 'removed']) {
+    assert.throws(() => change({ ...batch, owners: [...owners.slice(0, 3), last] }), /成员/)
+    assert.deepEqual(read(), original)
+  }
+  change(batch, 'product')
+  assert.deepEqual(
+    read().tasks.map((t) => t.owner),
+    owners,
+  )
+  assert.equal(read().tasks[0]?.id, 'T-1')
+  const member = project.members.find((m) => m.id === 'operator')!
+  member.roles = ['viewer']
+  assert.throws(() => change({ type: 'review.submit' }), /有权执行/)
+  member.roles = ['operator']
+  change({ type: 'review.submit' })
+  assert.deepEqual(
+    read().designs[0]?.submittedPlan?.map((t) => t.owner),
+    owners,
+  )
+})
+
+test('handover preserves the reviewed plan, active state and actual signer', (t) => {
+  const { id, advance, change, read, store, project } = scenario(t, { separateReviews: true })
+  advance('review')
+  const action = {
+    type: 'task.reassign' as const,
+    taskId: 'T-1',
+    owner: 'admin',
+    reason: '排期变更，请接手剩余工作',
+  }
+  assert.throws(() => change(action), /阶段/)
+  advance('development')
+  assert.throws(() => change({ ...action, owner: 'developer' }), /其他成员/)
+  assert.throws(() => change(action, 'reviewer'), /权限/)
+  assert.throws(() => change({ ...action, owner: 'operator' }), /有权执行/)
+  change({ type: 'task.move', taskId: 'T-1', status: 'doing' }, 'developer')
+  const original = read()
+  change(action, 'product')
+  assert.throws(() => change(action, 'product', original.version), /更新/)
+  assert.equal(read().tasks[0]?.owner, 'admin')
+  assert.equal(read().tasks[0]?.status, 'doing')
+  assert.deepEqual(read().designs, original.designs)
+  const event = store.history('ONE', { requirement: id })[0]!
+  assert.equal(event.type, 'task.reassign')
+  assert.equal(event.actor.id, 'product')
+  assert.match(event.note, /T-1 · developer → admin · 排期变更/)
+  change({ type: 'task.move', taskId: 'T-1', status: 'done', evidence: 'MR #1' }, 'admin')
+  assert.throws(() => change({ ...action, owner: 'developer' }), /完成/)
+  project.members.find((m) => m.id === 'developer')!.roles = ['viewer']
+  change({ ...action, taskId: 'T-2' }, 'product')
+  assert.deepEqual(read().tasks[1]?.dependencies, ['T-1'])
+  change({ type: 'task.move', taskId: 'T-2', status: 'done', evidence: 'MR #2' }, 'admin')
+  assert.equal(read().tasks[1]?.completedBy?.id, 'admin')
+})

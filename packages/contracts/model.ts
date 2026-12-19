@@ -42,6 +42,11 @@ export const roles = [
 export type Role = (typeof roles)[number]
 export const taskRoles = ['frontend', 'backend', 'developer', 'qa', 'sre'] as const
 export type TaskRole = (typeof taskRoles)[number]
+export function taskPermissions(role: TaskRole): Permission[] {
+  if (role === 'qa') return ['reviewer', 'developer']
+  if (role === 'sre') return ['operator', 'developer']
+  return ['developer']
+}
 export const stageRoles: Record<Stage, readonly Role[]> = {
   definition: ['analyst'],
   design: ['architect', 'designer', 'planner'],

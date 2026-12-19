@@ -1,6 +1,9 @@
 import type { WorkCommand } from '../../packages/contracts/commands.ts'
 import {
   acceptanceProgress,
+  allowed,
+  taskPermissions,
+  type TaskRole,
   reviewConflict,
   type Requirement,
   type Stage,
@@ -63,6 +66,10 @@ export function reopen(item: Requirement, ids: string[]) {
   return [...affected]
 }
 
+function validateOwner(ctx: Context, owner: string, role: TaskRole) {
+  const member = existingMember(ctx.project, owner)
+  requireThat(allowed(member, ...taskPermissions(role)), '请选择有权执行该任务的成员')
+}
 function planTasks(
   ctx: Context,
   item: Requirement,
@@ -73,7 +80,7 @@ function planTasks(
   let message: string
   switch (command.type) {
     case 'task.save': {
-      existingMember(ctx.project, command.value.owner)
+      validateOwner(ctx, command.value.owner, command.value.role)
       const target = command.taskId ? taskById(item, command.taskId) : undefined
       if (target) Object.assign(target, command.value)
       else item.tasks.push({ ...command.value, id: nextId(), status: 'todo' })
@@ -91,14 +98,17 @@ function planTasks(
       break
     }
     case 'task.import': {
-      existingMember(ctx.project, command.owner)
+      requireThat(!!command.owner !== !!command.owners, '请选择统一负责人或逐项指派')
+      const owners = command.owners ?? command.items.map(() => command.owner!)
+      requireThat(owners.length === command.items.length, '请为每项任务指派一名成员')
+      command.items.forEach((t, i) => validateOwner(ctx, owners[i]!, t.role))
       const ids = command.items.map(nextId)
       command.items.forEach((t, i) =>
         item.tasks.push({
           id: ids[i]!,
           title: t.title,
           role: t.role,
-          owner: command.owner,
+          owner: owners[i]!,
           dependencies: t.after.map((index) => ids[index]!),
           status: 'todo',
         }),
@@ -186,6 +196,7 @@ export function work(ctx: Context, c: WorkCommand) {
           id: item.id,
           version: item.version,
           owner: c.owner,
+          owners: c.owners,
           items: run.result.plan,
         })
         store.event(project.id, by, {
@@ -205,18 +216,21 @@ export function work(ctx: Context, c: WorkCommand) {
       authorize(member, 'developer', 'product')
       note = planTasks(ctx, item, c)
       break
+    case 'task.reassign': {
+      at(item, 'development')
+      authorize(member, 'developer', 'product')
+      const task = taskById(item, c.taskId)
+      requireThat(task.status !== 'done', '已完成的任务不能改派')
+      requireThat(task.owner !== c.owner, '请选择其他成员')
+      validateOwner(ctx, c.owner, task.role)
+      note = task.id + ' · ' + task.owner + ' → ' + c.owner + ' · ' + c.reason
+      task.owner = c.owner
+      break
+    }
     case 'task.move': {
       at(item, 'development')
       const task = taskById(item, c.taskId)
-      authorize(
-        member,
-        'developer',
-        ...(task.role === 'qa'
-          ? ['reviewer' as const]
-          : task.role === 'sre'
-            ? ['operator' as const]
-            : []),
-      )
+      authorize(member, ...taskPermissions(task.role))
       requireThat(task.status !== c.status, '任务状态没有变化')
       if (c.status === 'todo') {
         const affected = reopen(item, [task.id])
@@ -250,7 +264,7 @@ export function work(ctx: Context, c: WorkCommand) {
         )
         requireThat(item.tasks.length > 0, '请先拆解任务')
         validateGraph(item)
-        for (const task of item.tasks) existingMember(project, task.owner)
+        for (const task of item.tasks) validateOwner(ctx, task.owner, task.role)
         latest.submittedPlan = structuredClone(item.tasks)
         item.stage = 'review'
         note = '提交方案 v' + latest.revision

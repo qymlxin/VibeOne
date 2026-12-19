@@ -14,6 +14,7 @@ import {
 } from '../../../packages/contracts/model.ts'
 import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
+import { TaskOwner, candidates } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import { priorityText, roleText, stagesText } from './labels.ts'
@@ -202,12 +203,14 @@ export function DesignForm({ item, initial, close }: Edit & { initial?: DesignIn
   )
 }
 export function TaskForm({ item, task, close }: Edit & { task?: Task }) {
-  const { apply, go } = useApp()
+  const { apply, go, ws } = useApp()
+  const [role, selectRole] = useState<TaskRole>(task?.role ?? 'developer')
   const choices = item.tasks.filter((t) => t.id !== task?.id)
   return (
     <Form
       title={task ? '编辑任务 ' + task.id : '新建任务'}
       submit={task ? '保存任务' : '添加任务'}
+      disabled={!candidates(ws.members, role).length}
       close={close}
       send={async (form, _, key) => {
         await apply(
@@ -240,7 +243,7 @@ export function TaskForm({ item, task, close }: Edit & { task?: Task }) {
       <div className="field-grid">
         <label>
           开发角色
-          <select name="role" defaultValue={task?.role ?? 'developer'}>
+          <select name="role" value={role} onChange={(e) => selectRole(e.target.value as TaskRole)}>
             {taskRoles.map((r) => (
               <option value={r} key={r}>
                 {roleText[r]}
@@ -248,7 +251,10 @@ export function TaskForm({ item, task, close }: Edit & { task?: Task }) {
             ))}
           </select>
         </label>
-        <MemberSelect selected={task?.owner} />
+        <label>
+          负责人
+          <TaskOwner role={role} selected={task?.owner} />
+        </label>
       </div>
       {choices.length > 0 && (
         <div>

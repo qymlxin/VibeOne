@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import {
   allowed,
+  taskPermissions,
   acceptanceProgress,
   reviewConflict,
   readyTask,
@@ -30,6 +31,7 @@ import {
 import type { Detail } from '../../../packages/contracts/views.ts'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { Checklist, CheckFields } from './checklist.tsx'
+import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import {
@@ -544,10 +546,12 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
       ) : (
         item.tasks.map((t) => {
           const ready = readyTask(item, t)
-          const permitted =
-            allowed(ws.member, 'developer') ||
-            (t.role === 'sre' && allowed(ws.member, 'operator')) ||
-            (t.role === 'qa' && allowed(ws.member, 'reviewer'))
+          const permitted = allowed(ws.member, ...taskPermissions(t.role))
+          const canReassign =
+            item.stage === 'development' &&
+            t.status !== 'done' &&
+            allowed(ws.member, 'developer', 'product') &&
+            !blocked(data)
           const canWork = item.stage === 'development' && permitted && !blocked(data)
           const taskProps = { ...props, task: t }
           return (
@@ -586,6 +590,16 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
                       onClick={() => open(<MoveTaskForm {...taskProps} action="remove" />)}
                     />
                   </>
+                )}
+                {canReassign && (
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={'改派 ' + t.id}
+                    onClick={() => open(<Reassign {...taskProps} />)}
+                  >
+                    改派
+                  </button>
                 )}
                 {canWork && ready && (
                   <div className="tools">

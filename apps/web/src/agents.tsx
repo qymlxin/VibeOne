@@ -30,7 +30,8 @@ import { DefinitionForm, DesignForm, revision } from './forms.tsx'
 import { TestCases } from './checklist.tsx'
 import { FlowPreview } from './wireflow.tsx'
 import { blocked, DesignBody, type DetailProps } from './work.tsx'
-import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
+import { Assignments, canAssign } from './assignment.tsx'
+import { Empty, Form, Waiting, value, type Close } from './ui.tsx'
 import { SharedSummary, RuntimeChoice } from './telemetry.tsx'
 import { CheckoutReview } from './checkpoint.tsx'
 
@@ -396,6 +397,7 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
                       <Form
                         close={close}
                         title="采纳任务计划"
+                        disabled={!canAssign(ws.members, plan)}
                         submit={'添加 ' + plan.length + ' 项任务'}
                         send={async (form, _, key) => {
                           await apply(
@@ -403,7 +405,7 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
                               type: 'task.import',
                               ...revision(item),
                               items: plan,
-                              owner: value(form, 'owner'),
+                              owners: form.getAll('owners').map(String),
                             },
                             key,
                           )
@@ -411,8 +413,7 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
                         }}
                       >
                         <p>这些任务会追加到现有计划，可在送审前修改负责人和依赖。</p>
-                        <Suggestions plan={plan} />
-                        <MemberSelect label="初始负责人" />
+                        <Assignments plan={plan} />
                       </Form>,
                     )
                   }

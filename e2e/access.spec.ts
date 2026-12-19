@@ -238,6 +238,10 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
   await dialog.getByRole('button', { name: '保存方案与任务' }).click()
   await expect(dialog.locator('[name=validation]')).toBeFocused()
   await fill('validation', '人工复查交互与接口')
+  await expect(dialog.locator('select[name=owners]')).toHaveCount(2)
+  await expect(dialog.getByLabel('任务 1 负责人').locator('option')).toHaveCount(2)
+  await dialog.getByLabel('任务 1 负责人').selectOption('admin')
+  await dialog.getByLabel('任务 2 负责人').selectOption('developer')
   await submit()
   await expect(page.locator('.subpage')).toContainText('人工复查交互与接口')
   await expect(page.locator('.wire-card')).toContainText('核对待导出订单')
@@ -245,6 +249,8 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
   await expect(page.locator('.meta')).toContainText('方案设计')
   await click('查看当前任务')
   await expect(page.locator('.task-detail')).toHaveCount(2)
+  await expect(page.locator('.task-detail .person').first()).toContainText('admin')
+  await expect(page.locator('.task-detail .person').nth(1)).toContainText('developer')
   await expect(page.locator('.task-detail').last()).toContainText('前置 T-1')
 })
 
@@ -746,4 +752,64 @@ test('an independent reviewer can inspect QA suggestions, record retests and rev
   expect(await page.locator('.paper').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
     true,
   )
+})
+
+test('hand over an open task, keep the approved owner and find it from a different account', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { id, issue } = await completedTasks(request, 'ONE')
+  await issue({ type: 'review.submit', evidence: 'PR #77' })
+  await issue(
+    { type: 'review.decide', outcome: 'return', reason: '请复核文件大小', reopened: ['T-1'] },
+    'USER_REVIEWER',
+  )
+  const { dialog, button, click, submit, fill } = desk(page)
+  await page.goto(privateUrl + '/#/ONE/work/' + id + '/tasks')
+  await login(page, 'admin')
+  const handover = button('改派 T-1')
+  await handover.focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByLabel('新负责人')).toHaveValue('developer')
+  await expect(dialog.getByLabel('新负责人').locator('option')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(handover).toBeFocused()
+  await click('切换主题')
+  await page.setViewportSize({ width: 320, height: 740 })
+  await handover.click()
+  await dialog.locator('[type=submit]').click()
+  await expect(dialog.getByLabel('交接说明')).toBeFocused()
+  await fill('reason', '请处理剩余的分片逻辑')
+  expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
+  expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
+  await page.screenshot({ path: testInfo.outputPath('handover-mobile.png') })
+  await submit('确认改派')
+  await expect(page.locator('.task-detail').first()).toContainText('developer')
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.locator('.tabs').getByText('方案与评审').click()
+  const plan = page.locator('details').filter({ hasText: '送审时的任务计划' })
+  await plan.locator('summary').click()
+  await expect(plan.locator('.person').first()).toContainText('admin')
+  await page.locator('.tabs').getByText('动态').click()
+  await expect(
+    page.getByText('T-1 · admin → developer · 请处理剩余的分片逻辑', { exact: true }),
+  ).toBeVisible()
+  await page.locator('.account').click()
+  await click('退出登录')
+  await login(page, 'developer')
+  await click('我负责')
+  await page.getByRole('textbox', { name: '搜索标题或编号' }).fill(id)
+  const row = page.locator('.item').filter({ hasText: id }).first()
+  await expect(row).toContainText('任务 1 项 · 就绪 1 项')
+  await row.click()
+  await expect(page.locator('.task-detail').first()).toContainText('developer')
+  await page
+    .locator('.task-detail')
+    .first()
+    .getByRole('button', { name: '完成', exact: true })
+    .click()
+  await fill('evidence', '分片验证通过')
+  await submit()
+  await expect(button('改派 T-1')).toHaveCount(0)
+  await expect(row).toHaveCount(0)
 })

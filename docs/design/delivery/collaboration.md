@@ -6,7 +6,7 @@
 
 Single-role execution remains the default. A member may explicitly choose a bounded sequence and one engine for that sequence. Show the number of calls, ordered responsibilities, input, edit scope and cost notice. No engine switching, tool-driven orchestration or self-generated role extension.
 
-- In design, product or engineering can request an interaction outline, then a technical design, then a dependency plan. Role suggestions carry forward. A member checks the designs and validation evidence and may append one revised design and the proposed tasks together. The member assigns an initial owner. Review remains separate.
+- In design, product or engineering can request an interaction outline, then a technical design, then a dependency plan. Role suggestions carry forward. A member checks the designs and validation evidence and may append one revised design and the proposed tasks together. The member [assigns an owner to each task](ownership.md). Review remains separate.
 
 - In development, a developer may choose one eligible coding task, then run implementation, read-only review and test analysis on the same checkout. Each step leaves its own record. Verification advice cannot mark tasks complete.
 
