@@ -153,11 +153,13 @@ export function Redeem({
 export function DirectoryView({
   items,
   enabled,
+  handover,
   hint,
   submit,
   Modal,
 }: {
   items: Person[]
+  handover?: (member: Person) => ReactNode
   enabled: boolean
   hint?: string
   submit: (intent: Intent) => Promise<Result>
@@ -278,6 +280,7 @@ export function DirectoryView({
           </div>
           <span className={'dir-state ' + person.state}>{states[person.state]}</span>
           <div className="dir-actions">
+            {handover?.(person)}
             {person.source === 'local' && enabled ? (
               <>
                 <button

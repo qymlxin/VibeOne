@@ -2027,6 +2027,9 @@ with sync_playwright() as playwright:
             for el in page.locator('.oh-panel,.oh-actions,.oh-slot,.oh-item,.dialog,.oh-list,.oh-field,.queue-head,.dir-person,.oh-controls,.oh-heading').all():
                 assert el.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,el.evaluate('e=>e.className'))
         fit_ho()
+        desktop_actions=page.locator('.dir-actions').first
+        if width>=768:
+            assert desktop_actions.evaluate('e=>new Set([...e.children].map(x=>Math.round(x.offsetTop+x.offsetHeight/2))).size===1')
         expect(page.get_by_label('负责人',exact=True).locator('option')).to_have_count(5)
         mode.select_option('viewer')
         expect(hand).to_have_count(0)

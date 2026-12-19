@@ -7,19 +7,17 @@ import {
   CheckCheck,
   TriangleAlert,
 } from 'lucide-react'
-import type { Member } from '../../packages/contracts/model.ts'
-import { stagesText, roleText, permissionText } from '../../apps/web/src/labels.ts'
-import type { Modal as Dialog } from '../../apps/web/src/ui.tsx'
-import {
-  canTake,
-  handoverLimit,
-  ownershipPageSize,
-  type Handover,
-  type Position,
-  type OwnershipFilter,
-  type OwnershipPage,
-  type Affected,
-} from '../../packages/contracts/ownership.ts'
+import { canTake, type Member } from '../../../packages/contracts/model.ts'
+import { stagesText, roleText, permissionText } from './labels.ts'
+import type { Modal as Dialog } from './ui.tsx'
+import { handoverLimit, ownershipPageSize } from '../../../packages/contracts/ownership-limits.ts'
+import type {
+  Handover,
+  Position,
+  OwnershipFilter,
+  OwnershipPage,
+  Affected,
+} from '../../../packages/contracts/ownership.ts'
 import './ownership-view.css'
 
 type Props = {

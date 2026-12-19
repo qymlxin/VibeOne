@@ -26,6 +26,7 @@ import {
   Status,
   Waiting,
 } from './ui.tsx'
+import { useHandover, WorkHandoverButton } from './ownership.tsx'
 import { DefinitionForm } from './forms.tsx'
 import {
   Activity,
@@ -79,7 +80,8 @@ function Back() {
     </span>
   )
 }
-function Document({ data }: DetailProps) {
+type HandoverAction = { handover?: () => void }
+function Document({ data, handover }: DetailProps & HandoverAction) {
   const { current, ws, go, apply, notify } = useApp()
   const [modal, open] = useState<ReactNode>(),
     [saving, save] = useState(false)
@@ -175,7 +177,7 @@ function Document({ data }: DetailProps) {
             </div>
           )}
           {tab === 'overview' ? (
-            <Overview data={data} />
+            <Overview data={data} handover={handover} />
           ) : tab === 'design' ? (
             <Planning data={data} />
           ) : tab === 'tasks' ? (
@@ -193,7 +195,7 @@ function Document({ data }: DetailProps) {
     </>
   )
 }
-function Body({ id }: { id: string }) {
+function Body({ id, handover }: { id: string } & HandoverAction) {
   const { current } = useApp()
   const { data, error, refetch } = useEndpoint<Detail>(
     '/requirements/' + id,
@@ -211,7 +213,7 @@ function Body({ id }: { id: string }) {
     )
   return (
     <>
-      <Document data={data} />
+      <Document data={data} handover={handover} />
       {error && (
         <div className="error" role="alert">
           {failure(error)} <button onClick={() => void refetch()}>重试</button>
@@ -229,6 +231,7 @@ export function Requirements() {
   const page = usePage('requirement', scope, q)
   const rows = useRef<HTMLDivElement>(null)
   const canCreate = allowed(ws.member, 'product')
+  const handover = useHandover()
   const id = current.id ?? page.data?.items[0]?.id
   const offset = page.data?.offset
   useEffect(() => {
@@ -259,6 +262,7 @@ export function Requirements() {
             <h2>需求池</h2>
             <small className="counter">{page.data?.total ?? '–'}</small>
             <span className="grow" />
+            {canCreate && <WorkHandoverButton compact open={() => handover.open({})} />}
             {canCreate && (
               <button className="primary small" onClick={create}>
                 <Plus size={15} />
@@ -329,7 +333,11 @@ export function Requirements() {
       </section>
       <main className="detail">
         {id ? (
-          <Body key={id} id={id} />
+          <Body
+            key={id}
+            id={id}
+            handover={canCreate ? () => handover.open({ requirement: id }) : undefined}
+          />
         ) : page.isPending ? (
           <Waiting />
         ) : (
@@ -349,6 +357,7 @@ export function Requirements() {
           </Empty>
         )}
       </main>
+      {handover.dialog}
       {adding && <DefinitionForm close={() => show(false)} />}
     </>
   )

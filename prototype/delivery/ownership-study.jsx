@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react'
-import { HandoverDialog, WorkHandoverButton } from './ownership-view.tsx'
+import { HandoverDialog, WorkHandoverButton } from '../../apps/web/src/ownership-view.tsx'
 import { coordinator, ownershipPageSize } from '../../packages/contracts/ownership.ts'
 import '../../apps/web/src/members.css'
 
@@ -187,6 +187,28 @@ export function OwnershipStudy({ Modal }) {
       {mode !== 'viewer' && (
         <>
           <section className="directory">
+            <article className="dir-person">
+              <div className="dir-id">
+                <span>陆</span>
+                <div>
+                  <strong>陆扬</strong>
+                  <small>本地 · lu</small>
+                </div>
+              </div>
+              <div className="dir-roles">
+                <span>开发人员</span>
+              </div>
+              <span className="dir-state active">可用</span>
+              <div className="dir-actions">
+                <WorkHandoverButton
+                  label="查看陆扬的交接工作"
+                  compact
+                  open={() => open({ member: 'lu', name: '陆扬' })}
+                />
+                <button className="outline">管理权限</button>
+                <button className="link">停用</button>
+              </div>
+            </article>
             <article className="dir-person">
               <div className="dir-id">
                 <span>姚</span>

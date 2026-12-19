@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { taskRoles, stages } from './model.ts'
 export { canTake, coordinator } from './model.ts'
 
-export const handoverLimit = 30
-export const ownershipPageSize = 10
+import { handoverLimit, ownershipPageSize } from './ownership-limits.ts'
+export { handoverLimit, ownershipPageSize } from './ownership-limits.ts'
 const key = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
 export const ownershipQuery = z
   .strictObject({

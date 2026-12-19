@@ -207,6 +207,11 @@
   color: var(--blue);
   font-size: 13px;
 }
+@container (min-width: 681px) {
+  .dir-person:has(.oh-action) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr) 80px 184px;
+  }
+}
 @container (max-width:680px) {
   .dir-person {
     grid-template-columns: minmax(0, 1fr) auto;

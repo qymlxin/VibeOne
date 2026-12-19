@@ -31,6 +31,7 @@ import { FlowPage } from './flow-page.tsx'
 import { Usage } from './usage-view.tsx'
 import { Readiness } from './readiness-view.tsx'
 import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
+import { useHandover, WorkHandoverButton } from './ownership.tsx'
 import { DirectoryView } from './members.tsx'
 import type { DirectoryList, Issued } from '../../../packages/contracts/members.ts'
 import { RunCapacity } from './runner-policy.tsx'
@@ -422,6 +423,7 @@ function Members() {
   const allowedHere = allowed(ws.member, 'admin')
   const list = useEndpoint<DirectoryList>(allowedHere ? '/members' : '', 15000)
   const [identity, open] = useState(false)
+  const handover = useHandover()
   const show = allowedHere && identity && !!list.data
   const code = useQuery({
     queryKey: ['identity-view'],
@@ -445,6 +447,7 @@ function Members() {
         )
       }
     >
+      {handover.dialog}
       {show && list.data && (
         <Modal title="企业登录" wide close={() => open(false)}>
           {code.data ? (
@@ -472,6 +475,13 @@ function Members() {
       ) : (
         <DirectoryView
           {...list.data}
+          handover={({ id, name }) => (
+            <WorkHandoverButton
+              compact
+              label={'查看' + name + '的交接工作'}
+              open={() => handover.open({ member: id, name })}
+            />
+          )}
           Modal={Modal}
           hint={
             demo

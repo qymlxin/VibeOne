@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import {
   allowed,
+  needsHandover,
   taskPermissions,
   acceptanceProgress,
   reviewConflict,
@@ -30,6 +31,7 @@ import {
 } from '../../../packages/contracts/model.ts'
 import type { Detail, Page } from '../../../packages/contracts/views.ts'
 import type { Relation } from '../../../packages/contracts/links.ts'
+import { WorkHandoverButton } from './ownership-view.tsx'
 import { IterationLink } from './iteration-link.tsx'
 import { AdoptedDraft } from './draft-dialogs.tsx'
 import { Provenance } from './ticket-origin.tsx'
@@ -302,7 +304,7 @@ function RelatedList({ id, close }: Close & { id: string }) {
     </Modal>
   )
 }
-export function Overview({ data }: DetailProps) {
+export function Overview({ data, handover }: DetailProps & { handover?: () => void }) {
   const { item, events, sources } = data
   const { go, ws } = useApp()
   const [dialog, set] = useState<ReactNode>()
@@ -373,13 +375,19 @@ export function Overview({ data }: DetailProps) {
         )}
       </article>
       <aside>
-        <h4>协作成员</h4>
+        <div className="section-title">
+          <h4>协作成员</h4>
+          {handover && item.stage !== 'done' && <WorkHandoverButton label="交接" open={handover} />}
+        </div>
         {[...people].map(([id, role]) => (
           <div key={id} className="fact">
             <small>{role}</small>
             <MemberName id={id} />
           </div>
         ))}
+        {needsHandover(ws.members, item) && (
+          <p className="oh-warning">部分负责人不可用或权限不符。</p>
+        )}
         {data.iteration && (
           <IterationLink plan={data.iteration} visit={(id) => go('iterations', id)} />
         )}
