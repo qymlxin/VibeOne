@@ -235,3 +235,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added bounded single-attempt sends with ticket prechecks and typed provider acceptance. Local HTTP substitutes verified five exact request formats, changed visibility, stale scope, errors and ambiguous responses. No live sends.
 - Added product-authorized feedback previews and submissions to the API contract. Durable per-target reservations prevent duplicate sends, retries retain earlier checks, and stale or restored attempts require human reconciliation. Verified replay, role, revision and recovery cases.
 - Open replies beside verified sources. Require fresh consent on each send, show pending checks and retain per-attempt receipts after reload. Browser tests exercise failed delivery, reconciliation, retry and historical source restrictions.
+- Document per-channel reply grants, new source requirements, manual approval and lost receipt handling for the operator.
