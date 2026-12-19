@@ -16,6 +16,7 @@ import { actor, type Context, loadRequirement, noActiveRun, update } from './con
 import { requireThat, conflict } from './errors.ts'
 import { deliver } from './http.ts'
 import type { Store } from './store.ts'
+import { wholeDaysLeft } from '../../packages/contracts/domain-health.ts'
 import { manualState } from '../../packages/contracts/topology.ts'
 import { resourceRevision } from './probes.ts'
 import { exclusive, holder } from './environments.ts'
@@ -149,6 +150,17 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
   for (const id of release.checks) {
     const r = project.resources.find((row) => row.id === id)
     const probe = store.list(p, 'probe', { resource: id, limit: 1 })[0]
+    if (
+      r?.type === 'tls' &&
+      probe?.domain?.type === 'tls' &&
+      probe.attempt === attempt?.id &&
+      probe.requirement === item.id &&
+      probe.resourceRevision === resourceRevision(r) &&
+      wholeDaysLeft(Date.parse(probe.domain.expiresAt), now) < r.minDays
+    ) {
+      issues.push(r.name + ' · 剩余有效期不足 ' + r.minDays + ' 天，请续期后重新检查。')
+      continue
+    }
     if (
       !r ||
       !probe ||

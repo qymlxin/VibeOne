@@ -381,3 +381,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Defined a credential-free example plan, rejection of manual request overrides and an actionable renewal notice in the existing release panel.
 - Validated the renewal blocker, keyboard check, disabled closure and resulting HTTP, TLS and DNS records in the independent environment prototype. Desktop and 320 px screenshots in light and dark themes passed visual review.
 - Manual domain probes reject caller-supplied query or body options before any network use. HTTP tests verified role checks, rejected overrides, bound targets, private workspace projections and healthy results against the loopback fixtures.
+- A previously passing certificate that crosses its minimum now names the exact renewal threshold and recheck action at release. Typecheck and 24 focused domain, release and promotion tests passed.

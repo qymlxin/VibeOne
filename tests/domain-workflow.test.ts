@@ -134,7 +134,7 @@ test('domain monitors recover independently and a release needs new healthy evid
   advance(1)
   assert.deepEqual(healthChecks(store, project), ['stale', 'healthy'])
   assert.equal(previewRuntime(ctx(), s.read())?.summary.checks[0]?.stale, true)
-  assert.throws(close, /Certificate.*健康结果/)
+  assert.throws(close, /Certificate.*剩余有效期不足 30 天，请续期后重新检查/)
   assert.equal((await check('cert')).status, 'unhealthy')
   gateway.present('renewed')
   advance()
