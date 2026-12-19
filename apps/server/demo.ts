@@ -9,7 +9,7 @@ import { iterationCommand } from './iterations.ts'
 import { releaseCommand } from './releases.ts'
 import { resourceRevision } from './probes.ts'
 import { incidentCommand } from './incidents.ts'
-import { stockScreens, orderScreens } from './demo-screens.ts'
+import { checkoutDesign, stockScreens, orderScreens } from './demo-screens.ts'
 import { actor } from './context.ts'
 
 export const people = ['林知夏', '陈舟', '许言', '苏楠', '周衡', '顾星辰']
@@ -275,26 +275,30 @@ export function seedDemo(file: string, config: Config) {
         work(ctx(1), {
           ...ref(),
           type: 'design.save',
-          value: main
-            ? {
-                screens: orderScreens,
-                solution:
-                  '增加导出记录页，创建任务时冻结查询条件。后台分页读取订单，每 1,000 条写入一个分片，合并后提供限时下载。创建与下载环节分别检查数据权限。',
-                validation:
-                  '走查了选择筛选条件、后台生成、超限提示及文件失效 4 个原型状态。补充 5 万条数据边界用例。',
-                risks:
-                  '高峰期限制并发，失败后保留状态。必要时关闭导出入口，已生成文件继续按原有效期清理。',
-              }
-            : {
-                screens: stage === 'design' ? stockScreens : undefined,
-                solution:
-                  title + '。先核对现有接口与权限，在预发环境启用新流程，保留原流程作为回退选项。',
-                validation:
-                  stage === 'design'
-                    ? '待核对补货阈值、提醒预览与发送失败后的重试。'
-                    : '原型已覆盖正常、空数据与异常状态。按验收标准逐项完成演练。',
-                risks: '关注错误率和响应时间，异常时回退到原流程。',
-              },
+          value:
+            stage === 'review'
+              ? checkoutDesign(false)
+              : main
+                ? {
+                    screens: orderScreens,
+                    solution:
+                      '增加导出记录页，创建任务时冻结查询条件。后台分页读取订单，每 1,000 条写入一个分片，合并后提供限时下载。创建与下载环节分别检查数据权限。',
+                    validation:
+                      '走查了选择筛选条件、后台生成、超限提示及文件失效 4 个原型状态。补充 5 万条数据边界用例。',
+                    risks:
+                      '高峰期限制并发，失败后保留状态。必要时关闭导出入口，已生成文件继续按原有效期清理。',
+                  }
+                : {
+                    screens: stage === 'design' ? stockScreens : undefined,
+                    solution:
+                      title +
+                      '。先核对现有接口与权限，在预发环境启用新流程，保留原流程作为回退选项。',
+                    validation:
+                      stage === 'design'
+                        ? '待核对补货阈值、提醒预览与发送失败后的重试。'
+                        : '原型已覆盖正常、空数据与异常状态。按验收标准逐项完成演练。',
+                    risks: '关注错误率和响应时间，异常时回退到原流程。',
+                  },
         })
         if (main)
           work(ctx(3), {
@@ -305,6 +309,16 @@ export function seedDemo(file: string, config: Config) {
             report: { checked: 24, issues: [], navigated: true, retried: true },
             notes: '演示记录 · 已走查导出范围、文件确认与后台生成，核对了空列表和错误重试。',
           })
+        if (stage === 'review') {
+          work(ctx(3), {
+            ...ref(),
+            type: 'design.verify',
+            designRevision: 1,
+            verdict: 'pass',
+            report: { checked: 8, issues: [], navigated: true, retried: true },
+            notes: '演示记录 · 已走查地址填写、提交与错误重试。',
+          })
+        }
         if (stage === 'design') {
           finish()
           return
@@ -313,7 +327,7 @@ export function seedDemo(file: string, config: Config) {
           ? exportTasks
           : [
               [criteria[0]!, 'backend', 1, []],
-              [criteria[1]!, 'frontend', 2, [0]],
+              [stage === 'review' ? '提交前提示地址缺项' : criteria[1]!, 'frontend', 2, [0]],
               ['验证验收条件与边界', 'qa', 3, [1]],
             ]
         tasks.forEach(([title, role, who, deps]) =>
@@ -331,6 +345,51 @@ export function seedDemo(file: string, config: Config) {
         cursor += 300000
         work(ctx(1), { ...ref(), type: 'review.submit' })
         if (stage === 'review') {
+          cursor += 180000
+          work(ctx(3), {
+            ...ref(),
+            type: 'review.decide',
+            outcome: 'return',
+            reason:
+              '修改地址后用户还要重新选券和支付方式。请保留结算草稿，并补充配送范围变化时的提示与复测。',
+          })
+          cursor += 600000
+          work(ctx(1), { ...ref(), type: 'design.save', value: checkoutDesign(true) })
+          work(ctx(2), {
+            ...ref(),
+            type: 'task.save',
+            taskId: 'T-2',
+            value: {
+              title: '改址时保留优惠和支付选择，原位提示配送限制',
+              role: 'frontend',
+              owner: ctx(2).member.id,
+              dependencies: ['T-1'],
+              criterionIndices: [0, 1],
+            },
+          })
+          work(ctx(1), {
+            ...ref(),
+            type: 'task.save',
+            taskId: 'T-3',
+            value: {
+              title: '验证跨区、改址后优惠保留和弱网重试',
+              role: 'qa',
+              owner: ctx(3).member.id,
+              dependencies: ['T-2'],
+              criterionIndices: [0, 1],
+            },
+          })
+          cursor += 300000
+          work(ctx(3), {
+            ...ref(),
+            type: 'design.verify',
+            designRevision: 2,
+            verdict: 'pass',
+            report: { checked: 8, issues: [], navigated: true, retried: true },
+            notes: '演示记录 · 已复核保留优惠的地址编辑与跨区提示。',
+          })
+          cursor += 60000
+          work(ctx(1), { ...ref(), type: 'review.submit' })
           finish()
           return
         }

@@ -28,6 +28,15 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
       .sort(),
     [...stages].sort(),
   )
+  const comparison = store.get('VO', 'requirement', 'VO-127')
+  assert.equal(comparison.stage, 'review')
+  assert.equal(comparison.designs.length, 2)
+  assert.equal(comparison.decisions[0]?.outcome, 'return')
+  assert.equal(comparison.decisions[0]?.designRevision, 1)
+  const [first, second] = comparison.designs
+  assert.equal(first?.submittedPlan?.[1]?.title, '提交前提示地址缺项')
+  assert.deepEqual(second?.submittedPlan?.[1]?.criterionIndices, [0, 1])
+  assert.equal(second?.verification?.verdict, 'pass')
   const plans = store.list('VO', 'iteration')
   assert.equal(plans.length, 2)
   const current = plans.find((s) => s.items.length > 0)!

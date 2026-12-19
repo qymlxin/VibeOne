@@ -379,3 +379,15 @@ test('a reader compares two real submissions across an intervening draft without
   expect(writes).toEqual([])
   expect((await sample.get()).version).toBe(actual.version)
 })
+
+test('the checkout demo highlights the return reason and its revised tasks', async ({ page }) => {
+  await page.goto('/#/VO/work/VO-127/design')
+  const compare = page.getByRole('region', { name: '方案版本对比' })
+  await compare.locator('.dc-trigger').click()
+  await expect(compare.getByLabel('对比基准版本')).toHaveValue('1')
+  await expect(compare.locator('.dc-return')).toContainText('请保留结算草稿')
+  await expect(compare).toContainText('已选优惠')
+  await compare.getByRole('button', { name: /^任务计划/ }).click()
+  await expect(compare.locator('.dc-line')).toHaveCount(2)
+  await expect(compare).toContainText('1、2')
+})

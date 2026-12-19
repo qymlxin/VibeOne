@@ -69,3 +69,33 @@ export const stockScreens: ScreenSpec[] = [
     error: '提醒发送失败，请重试。',
   },
 ]
+
+export function checkoutDesign(revised: boolean) {
+  const screen: ScreenSpec = {
+    kind: 'form',
+    title: '确认收货地址',
+    caption: revised
+      ? '修改地址会重新核对配送范围，保留已选优惠和支付方式。'
+      : '提交订单前请检查收货地址。',
+    fields: [
+      { label: '收货地址', value: '春和路 18 号' },
+      { label: '门牌号', value: '2 号楼 302 室' },
+      ...(revised ? [{ label: '已选优惠', value: '满 100 减 10' }] : []),
+    ],
+    action: '确认地址',
+    empty: '请先添加收货地址。',
+    error: revised
+      ? '当前地址超出配送范围，请更换地址。原优惠和支付方式已保留。'
+      : '请检查收货地址。',
+  }
+  return {
+    solution: revised
+      ? '在结算页校验门牌号与配送范围。修改地址后保留结算草稿，只刷新配送选项，继续使用原有优惠和支付方式。'
+      : '在结算页校验门牌号与配送范围。修改地址后重新生成结算单。',
+    validation: revised
+      ? '验证漏填门牌号、跨区和弱网重试。复核改址前后优惠和支付方式，确认重复请求只更新一次。'
+      : '验证门牌号缺失和超出配送范围时能看到提示。',
+    risks: '地址服务不可用时暂停提交，保留结算草稿并提示稍后重试。',
+    screens: [screen],
+  }
+}
