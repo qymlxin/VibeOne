@@ -213,3 +213,84 @@ test('post-write timeout, unexpected response or server error requires reconcili
     assert.equal(calls.length, 2)
   }
 })
+
+test('only a direct Feishu text acknowledgement can identify a public question', async () => {
+  const auth = { code: 0, tenant_access_token: 'feishu' }
+  const data = {
+    chat_id: 'chat',
+    message_id: 'om_2',
+    root_id: 'om_1',
+    parent_id: 'om_1',
+    msg_type: 'text',
+    create_time: '1797600010000',
+    sender: { sender_type: 'app', id_type: 'app_id', id: 'app' },
+    body: { content: JSON.stringify({ text: message }) },
+  }
+  const task = { ...input('feishu'), question: true as const }
+  const { post, calls } = transport([auth, { code: 0, data }])
+  assert.deepEqual(await post(task), {
+    state: 'accepted',
+    reference: 'om_2',
+    postedAt: new Date(1797600010000).toISOString(),
+  })
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1]?.url, fs + '/im/v1/messages/om_1/reply')
+  assert.deepEqual(calls[1]?.body, {
+    content: JSON.stringify({ text: message }),
+    msg_type: 'text',
+    uuid: request,
+    reply_in_thread: false,
+  })
+
+  for (const patch of [
+    { root_id: undefined },
+    { parent_id: undefined },
+    { parent_id: 'om_9' },
+    { root_id: 'om_9' },
+    { msg_type: 'post' },
+    { create_time: 'invalid' },
+    { thread_id: 'omt_topic' },
+    { deleted: true },
+    { updated: true },
+    { sender: { sender_type: 'user' } },
+    { sender: { sender_type: 'app', id_type: 'app_id', id: 'different' } },
+    { body: { content: 'private malformed response' } },
+    { body: { content: JSON.stringify({ text: 'altered' }) } },
+  ]) {
+    const { post } = transport([auth, { code: 0, data: { ...data, ...patch } }])
+    assert.deepEqual(await post(task), { state: 'accepted', reference: 'om_2' })
+  }
+  for (const patch of [
+    { chat_id: 'other' },
+    { message_id: 'om_1' },
+    { message_id: 'other' },
+    { message_id: undefined },
+  ]) {
+    const { post } = transport([auth, { code: 0, data: { ...data, ...patch } }])
+    assert.equal((await post(task)).state, 'unknown')
+  }
+  for (const other of [
+    { ...task, current: () => false },
+    { ...input('dingtalk'), question: true as const },
+  ]) {
+    const { post, calls } = transport([])
+    assert.equal((await post(other)).state, 'rejected')
+    assert.equal(calls.length, 0)
+  }
+  let valid = true
+  const revoked = transport([auth, { code: 0, data }])
+  assert.equal(
+    (
+      await revoked.post({
+        ...task,
+        current: () => {
+          const old = valid
+          valid = false
+          return old
+        },
+      })
+    ).state,
+    'rejected',
+  )
+  assert.equal(revoked.calls.length, 1)
+})

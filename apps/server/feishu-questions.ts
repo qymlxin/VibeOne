@@ -13,6 +13,7 @@ import type { Intake, Requirement } from '../../packages/contracts/model.ts'
 import { authorize, digest } from './config.ts'
 import { hasActiveRun, type Context } from './context.ts'
 import { conflict } from './errors.ts'
+import { feishuMessageId } from './feishu-receipt.ts'
 import { availability } from './feedback-state.ts'
 import { currentThread } from './reply-thread.ts'
 import { replyAddress, destination } from './return-address.ts'
@@ -35,7 +36,7 @@ export function questionGrant(ctx: Context, item: Requirement, entry: Intake, ro
     entry.requirement !== item.id ||
     item.status === 'withdrawn' ||
     item.stage !== 'definition' ||
-    !/^om_[\w-]{1,177}$/.test(entry.externalId) ||
+    !feishuMessageId.safeParse(entry.externalId).success ||
     hasActiveRun(ctx, item.id)
   )
     return

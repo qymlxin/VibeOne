@@ -2,15 +2,18 @@ import { z } from 'zod'
 import { limitedText } from '../../packages/contracts/http.ts'
 import type { ReplyAddress } from '../../packages/contracts/feedback.ts'
 import type { Config, Project } from './config.ts'
+import { feishuMessageId, questionPostedAt } from './feishu-receipt.ts'
 import { identity } from './return-address.ts'
 
 export type PostResult =
-  { state: 'accepted'; reference: string } | { state: 'rejected' | 'unknown'; reason: string }
+  | { state: 'accepted'; reference: string; postedAt?: string }
+  | { state: 'rejected' | 'unknown'; reason: string }
 export type PostRequest = {
   project: Project
   route: ReplyAddress
   message: string
   request: string
+  question?: true
   current: () => boolean
 }
 export type PostFeedback = (input: PostRequest) => Promise<PostResult>
@@ -25,7 +28,8 @@ const denied = () => rejected('原工单、站点或可见性已变化，请核�
 const bearer = (value: string) => ({ Authorization: 'Bearer ' + token.parse(value) })
 // A single network attempt, bounded responses, no redirects or transport-level retries.
 export function poster(config: Config, send: typeof fetch = fetch): PostFeedback {
-  return async ({ project, route, message, request, current }) => {
+  return async ({ project, route, message, request, question, current }) => {
+    if (question && (route.provider !== 'feishu' || !current())) return denied()
     if (!route.authority || route.authority !== identity(project, route.provider)) return denied()
     let writing = false
     const signal = AbortSignal.timeout(14000)
@@ -176,6 +180,7 @@ export function poster(config: Config, send: typeof fetch = fetch): PostFeedback
             .string()
             .regex(/^[a-zA-Z0-9_-]{1,180}$/)
             .parse(route.objectId)
+          if (question && !feishuMessageId.safeParse(msg).success) return denied()
           const base = 'https://open.feishu.cn/open-apis'
           const auth = z
             .object({ code: z.literal(0), tenant_access_token: token })
@@ -189,7 +194,12 @@ export function poster(config: Config, send: typeof fetch = fetch): PostFeedback
           const output = await call(
             base + '/im/v1/messages/' + msg + '/reply',
             bearer(auth.tenant_access_token),
-            { content: JSON.stringify({ text: message }), msg_type: 'text', uuid: request },
+            {
+              content: JSON.stringify({ text: message }),
+              msg_type: 'text',
+              uuid: request,
+              ...(question ? { reply_in_thread: false } : {}),
+            },
             true,
           )
           const result = z
@@ -199,9 +209,12 @@ export function poster(config: Config, send: typeof fetch = fetch): PostFeedback
             })
             .parse(output)
           if (result.code !== 0) return rejected('飞书拒绝了该请求，请检查应用权限与原消息。')
-          return result.data?.chat_id === route.address
-            ? accepted(result.data.message_id)
-            : unknown()
+          if (result.data?.chat_id !== route.address) return unknown()
+          const id = result.data.message_id
+          if (!question) return accepted(id)
+          if (!feishuMessageId.safeParse(id).success || id === msg) return unknown()
+          const postedAt = questionPostedAt(output, msg, app.appId, message)
+          return postedAt ? { state: 'accepted', reference: id, postedAt } : accepted(id)
         }
         case 'dingtalk': {
           const app = project.dingtalk!
@@ -216,21 +229,19 @@ export function poster(config: Config, send: typeof fetch = fetch): PostFeedback
                 { appKey: app.appId, appSecret: config.secret(app.secret) },
               ),
             )
-          const result = z
-            .object({ processQueryKey: reference })
-            .parse(
-              await call(
-                base + '/robot/groupMessages/send',
-                { 'x-acs-dingtalk-access-token': auth.accessToken },
-                {
-                  openConversationId: route.address,
-                  robotCode: app.feedback.robotCode,
-                  msgKey: 'sampleText',
-                  msgParam: JSON.stringify({ content: message }),
-                },
-                true,
-              ),
-            )
+          const result = z.object({ processQueryKey: reference }).parse(
+            await call(
+              base + '/robot/groupMessages/send',
+              { 'x-acs-dingtalk-access-token': auth.accessToken },
+              {
+                openConversationId: route.address,
+                robotCode: app.feedback.robotCode,
+                msgKey: 'sampleText',
+                msgParam: JSON.stringify({ content: message }),
+              },
+              true,
+            ),
+          )
           return accepted(result.processQueryKey)
         }
       }
