@@ -30,6 +30,7 @@
 - [SDK project limits](design/delivery/runner-policy.md)
 - [Offline worker check](design/delivery/worker-check.md)
 - [CI checks](design/delivery/builds.md)
+- [Compare CI and runner trees](design/delivery/build-source.md)
 - [Delivery snapshot](design/delivery/evidence.md)
 - [Multi-environment verification](design/delivery/promotion.md)
 - [Kubernetes image delivery](design/delivery/kubernetes.md)

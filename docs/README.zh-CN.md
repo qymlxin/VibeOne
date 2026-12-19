@@ -30,6 +30,7 @@
 - [项目编码执行策略](design/delivery/runner-policy.zh-CN.md)
 - [执行器离线自检](design/delivery/worker-check.zh-CN.md)
 - [构建检查](design/delivery/builds.zh-CN.md)
+- [核对 CI 与执行器源码](design/delivery/build-source.zh-CN.md)
 - [交付档案](design/delivery/evidence.zh-CN.md)
 - [逐环境验证](design/delivery/promotion.zh-CN.md)
 - [Kubernetes 镜像交付](design/delivery/kubernetes.zh-CN.md)
