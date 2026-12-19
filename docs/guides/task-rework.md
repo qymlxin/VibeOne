@@ -48,3 +48,9 @@ The saved decision's `reopened` contains the complete affected set. On new retur
 `GET /api/projects/VO/requirements/VO-128/rework/42/T-1`
 
 The authenticated project member receives only `sequence`, `at`, `actor` and `evidence` for that recorded completion. Missing or mismatched links return 404. Keep old evidence out of the new return reason. Project members can already read the requirement and its audit history. The new references add no test or completion text to plugin messages, personal notifications or SDK instructions. The return reason itself can inform later SDK runs. Delivery snapshots keep identifiers, status and digests for new returns. Previously frozen snapshots are unchanged.
+
+## Enter and check evidence
+
+Give a readable report number, test observation or decision reason. `task.move.evidence`, `review.submit.evidence`, `review.check.evidence` and `review.decide.reason` support tabs and line breaks within the text. They are limited to 2,400 UTF-16 units after trimming. If you receive `400 invalid_input`, check the named field for embedded NUL, other unsupported control characters, broken Unicode or invisible-only content. Copy the relevant lines as plain text and retry. An invalid request changes no records.
+
+Older audit entries can contain a NUL. The timeline and original-proof viewer preserve text on both sides, even when the separator itself is invisible. To verify an archived SHA-256 digest, decode the JSON response and hash the exact UTF-8 bytes of the `evidence` value, preserving line endings and any embedded `\u0000`. The display may hide invisible characters. The upgrade does not amend earlier observations or signatures. If an earlier observation is unreadable, retest before approval. For an unusable completion record, return or reopen the task and record fresh evidence.

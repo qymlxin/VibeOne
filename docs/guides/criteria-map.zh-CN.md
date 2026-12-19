@@ -48,4 +48,4 @@
 
 送审计划保留 `criterionIndices`。每次验收决定的 `acceptance.linkedTasks` 按已关联任务各保留一份状态，有原完成引用和摘要时同时留存。按结论的 `designRevision` 查当时的送审计划。假设已有结论的 `revision` 是 19，有权限的项目成员可调用 `GET /api/projects/VO/requirements/VO-128/acceptance/19/T-1`。这里使用代码送审版本。接口只返回该次引用的单份完成凭据，关联不可核验时返回 404。
 
-交付档案保留下标、任务状态、人员编号和证据摘要。通过方案版本、任务编号关联 `decisions[].linkedTasks` 与 `designs[].plan`，通过送审版本和标准下标定位 `checks[]` 的验收记录。已冻结的旧档案保持不变。
+交付档案保留下标、任务状态、人员编号和证据摘要。若需检查旧凭据或修正输入，请参阅[填写与核对证据](task-rework.zh-CN.md#填写与核对证据)。通过方案版本、任务编号关联 `decisions[].linkedTasks` 与 `designs[].plan`，通过送审版本和标准下标定位 `checks[]` 的验收记录。已冻结的旧档案保持不变。
