@@ -66,12 +66,19 @@ export function WithdrawalStudy({ Modal }) {
   async function save(input, key) {
     if (mode === 'slow') await new Promise((done) => setTimeout(done, 600))
     if (mode === 'conflict') throw Error('迭代范围已变化，请重新核对。')
-    if (mode === 'lost') {
+    if (mode === 'lost' || mode === 'superseded') {
       if (!lost.current) {
         lost.current = key
         throw new TypeError('network')
       }
       if (lost.current !== key) throw Error('请求编号已变化')
+      if (mode === 'superseded') {
+        apply(undefined)
+        scope('active')
+        tell('操作已记录，需求已有后续变更')
+        open(false)
+        return
+      }
     }
     apply(
       input.type === 'requirement.withdraw'
@@ -113,6 +120,7 @@ export function WithdrawalStudy({ Modal }) {
             stale: '过期',
             conflict: '冲突',
             lost: '连接中断',
+            superseded: '重试前已恢复',
             slow: '提交中',
             long: '长记录',
           }).map(([k, v]) => (
@@ -211,7 +219,9 @@ export function WithdrawalStudy({ Modal }) {
               </aside>
             </>
           )}
-          <p className="rw-message">{message}</p>
+          <p role="status" className="rw-message">
+            {message}
+          </p>
         </article>
       </div>
       {receipts && (
