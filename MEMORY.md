@@ -49,3 +49,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Optional enterprise login uses openid-client, single-use browser-bound code flow, checked ID token signatures and exact preassigned subjects. Local issuer responses passed including expiry, wrong state, nonce, subject and replay.
 - Kept private-key and enterprise access separate. Chrome verified the provider redirect, signed local issuer, return to the audit page and local session revocation. All five access tests passed.
 - Updated esbuild to 0.28.2 and checked in the standalone prototype lock. Both npm audits reported zero advisories. The prototype suite and production build passed.
+- Specified single-writer deployment, file-based credentials, consistent snapshots and a stopped state for recovered external work. No new UI in this slice.
