@@ -55,3 +55,5 @@ export function receiptFor(job, verifiedResult) {
 持久化接收记录后以 HTTP 2xx 确认订阅。失败后分别间隔 10 秒、1 分钟、5 分钟和 30 分钟重试。原目标配置未变时管理员可手工重试。发布使用不同端点和签名密钥。`readDeployment` 校验项目、环境、尝试与制品语义。先持久化尝试，再下发。用独立回执密钥将核实的结果发送到 `/api/hooks/SHOP/receipts/live`。结果不明时先向流水线核对。
 
 `Scope` 支持逆序清理，`Registry` 在替换扩展时检查归属代次。交付服务不加载外部可执行插件或编码供应商扩展。[原桌面 SDK](https://github.com/qymlxin/VibeOne/tree/2820a8a/packages/plugin-sdk)。
+
+对于[绑定镜像的 Kubernetes 发布](../../docs/design/delivery/kubernetes.zh-CN.md)，在接收端配置中指定可信 `image` 对象，包含 `namespace`、`deployment`、`uid`、`container`、`repository`、`package`。`readDeployment` 会逐项核对。即使签名有效，也会拒绝缺失、多余或不一致的映射。配置需独立维护，不得从来件推导。

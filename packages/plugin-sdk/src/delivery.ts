@@ -58,7 +58,39 @@ export function buildFinished(
     },
   })
 }
+export interface ImageTarget {
+  namespace: string
+  deployment: string
+  uid: string
+  container: string
+  repository: string
+  package: string
+}
+const imageFields = [
+  'namespace',
+  'deployment',
+  'uid',
+  'container',
+  'repository',
+  'package',
+] as const
+function matchesImage(actual: unknown, expected?: ImageTarget) {
+  if (expected === undefined) return actual === undefined
+  return (
+    !!actual &&
+    typeof actual === 'object' &&
+    !Array.isArray(actual) &&
+    Object.keys(actual).length === imageFields.length &&
+    imageFields.every(
+      (key) =>
+        typeof expected[key] === 'string' &&
+        !!expected[key] &&
+        (actual as Record<string, unknown>)[key] === expected[key],
+    )
+  )
+}
 export interface Deployment {
+  image?: ImageTarget
   project: string
   environment: string
   requirement: string
@@ -69,6 +101,7 @@ export interface Deployment {
   fallback: string
 }
 export interface Destination {
+  image?: ImageTarget
   project: string
   environment: string
   signingKey: string
@@ -118,6 +151,7 @@ export function readDeployment(
     !Number.isFinite(Date.parse(data.time)) ||
     !/^[A-Z][A-Z0-9]{1,11}$/.test(project) ||
     !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(environment) ||
+    !matchesImage(task.image, destination.image) ||
     task.project !== project ||
     data.source !== '/vibeone/projects/' + project ||
     task.environment !== environment ||
@@ -139,6 +173,7 @@ export function readDeployment(
   return {
     project,
     environment,
+    ...(destination.image ? { image: { ...destination.image } } : {}),
     requirement: task.requirement,
     attempt: task.attempt,
     release: task.release,

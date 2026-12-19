@@ -143,3 +143,4 @@
 - 新增 verify:resources，Linux ARM64 上 node_exporter 1.11.1 和 Loki 3.7.2 两次通过。核对内存、日志阈值、响应和探测审计不留原文、断连未知。
 - 调研 Flux、Argo Rollouts 与 Kubernetes 接口，设计绑定镜像的签名计划、独立只读核对、隔离发布接收端与故障恢复规则。先验证 image-delivery 原型。
 - #image-delivery 原型通过双主题、键盘和窄屏到桌面检查。核对检查缺失与可用、目标 UID、完整引用、错误仓库、标签、相同摘要和包名。
+- 签名部署和回滚支持选填镜像映射。通过 SDK 构建及两项互通测试，拒绝字段不符、额外键、意外或缺失的映射。

@@ -66,6 +66,34 @@ test('deployment helpers verify one expected direction, target, raw payload, eve
     const { body, headers } = signedRequest(msg, signingKey)
     const accepted = readDeployment(Buffer.from(body), headers, receiver)
     assert.deepEqual(accepted, job)
+    const image = {
+      namespace: 'shop',
+      deployment: 'orders',
+      container: 'app',
+      package: 'orders',
+      uid: randomUUID(),
+      repository: 'registry.example/shop/orders',
+    }
+    const bound = signedRequest({ ...msg, data: { ...job, image } }, signingKey)
+    const target = { ...receiver, image }
+    assert.deepEqual(readDeployment(bound.body, bound.headers, target), { ...job, image })
+    assert.throws(() => readDeployment(body, headers, target), /target/)
+    assert.throws(() => readDeployment(bound.body, bound.headers, receiver), /target/)
+    for (const field of Object.keys(image)) {
+      assert.throws(
+        () =>
+          readDeployment(bound.body, bound.headers, {
+            ...target,
+            image: { ...image, [field]: 'changed' },
+          }),
+        /target/,
+      )
+    }
+    const extra = signedRequest(
+      { ...msg, data: { ...job, image: { ...image, url: 'https://outside.example' } } },
+      signingKey,
+    )
+    assert.throws(() => readDeployment(extra.body, extra.headers, target), /target/)
     assert.equal(receipt.parse(deploymentReceipt(accepted, false, 'Failed')).success, false)
     assert.throws(() => deploymentReceipt(accepted, true, ' '))
     assert.throws(() => readDeployment(body + ' ', headers, receiver), /signature/)
