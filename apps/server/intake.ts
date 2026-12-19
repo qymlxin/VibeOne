@@ -1,0 +1,131 @@
+import type { Actor, Intake, Source } from '../../packages/contracts/model.ts'
+import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
+import { actor, type Context, existingMember, loadRequirement, update } from './context.ts'
+import { authorize, digest } from './config.ts'
+import { conflict, requireThat } from './errors.ts'
+import type { Store } from './store.ts'
+import { randomUUID } from 'node:crypto'
+
+export interface Incoming {
+  source: Source
+  externalId: string
+  author: string
+  origin: string
+  text: string
+  url?: string
+}
+
+export function receive(
+  store: Store,
+  project: string,
+  source: Incoming,
+  by: Actor = { id: 'channel-' + source.source, name: source.source },
+) {
+  const id = digest(JSON.stringify([project, source.source, source.externalId]))
+  const previous = store.find(project, 'intake', id)
+  if (previous) return { id, duplicate: true }
+  requireThat(
+    source.text.trim().length > 0 && source.text.length <= 24000 && source.externalId.length <= 500,
+    '收件内容或编号长度不符合限制',
+  )
+  const entry = store.insert(
+    project,
+    'intake',
+    {
+      ...source,
+      author: source.author.slice(0, 180),
+      origin: source.origin.slice(0, 180),
+      state: 'pending',
+    },
+    id,
+  )
+  store.event(project, by, {
+    type: 'intake.received',
+    subject: entry.id,
+    note: entry.source + ' · ' + entry.origin,
+  })
+  return { id, duplicate: false }
+}
+export function pending(
+  store: Store,
+  project: string,
+  ids: string[],
+  state: Intake['state'] = 'pending',
+) {
+  return ids.map((id) => {
+    const item = store.get(project, 'intake', id)
+    if (item.state !== state) conflict('部分收件已经处理，请刷新后重选')
+    return item
+  })
+}
+export function triage(ctx: Context, command: IntakeCommand): Applied {
+  const { store, member, project } = ctx
+  const p = project.id
+  if (command.type === 'intake.add') {
+    authorize(member, 'product', 'developer', 'reviewer', 'operator')
+    return {
+      id: receive(
+        store,
+        p,
+        {
+          source: 'manual',
+          externalId: randomUUID(),
+          text: command.text,
+          author: command.author ?? member.name,
+          origin: command.origin ?? '手动录入',
+        },
+        member,
+      ).id,
+    }
+  }
+  authorize(member, 'product')
+  const selection = pending(
+    store,
+    p,
+    command.items,
+    command.type === 'intake.restore' ? 'dismissed' : 'pending',
+  )
+  if (command.type === 'intake.dismiss' || command.type === 'intake.restore') {
+    for (const entry of selection) {
+      const reason = command.type === 'intake.dismiss' ? command.reason : undefined
+      store.save(p, 'intake', { ...entry, state: reason ? 'dismissed' : 'pending', reason })
+      store.event(p, member, { type: command.type, subject: entry.id, note: reason ?? '重新分拣' })
+    }
+    return { id: selection[0]!.id }
+  }
+  const requirement =
+    command.type === 'intake.link' ? loadRequirement(ctx, command, 'product') : undefined
+  if (requirement)
+    requireThat(requirement.stage !== 'done', '已交付需求不能追加来源，请新建跟进需求')
+  if (command.type === 'requirement.create') existingMember(project, command.value.owner)
+  const id = requirement?.id ?? store.nextId(p)
+  for (const entry of selection) {
+    store.save(p, 'intake', { ...entry, state: 'linked', requirement: id })
+    store.event(p, member, {
+      type: 'intake.linked',
+      subject: entry.id,
+      requirement: id,
+      note: entry.source + ' · ' + entry.origin,
+    })
+  }
+  if (command.type === 'requirement.create') {
+    const item = store.insert(
+      p,
+      'requirement',
+      {
+        ...command.value,
+        createdBy: actor(member),
+        stage: 'definition',
+        tasks: [],
+        taskSequence: 0,
+        decisions: [],
+        designs: [],
+        releases: [],
+      },
+      id,
+    )
+    store.event(p, member, { type: command.type, subject: id, requirement: id, note: item.title })
+    return { id, version: item.version, requirement: id }
+  }
+  return update(ctx, requirement!, 'requirement.sources', '新增来源 ' + selection.length)
+}

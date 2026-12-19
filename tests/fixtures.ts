@@ -57,3 +57,16 @@ export function fixture(t: TestContext, patch: Record<string, unknown> = {}, clo
   const member = (id: Permission) => project.members.find((m) => m.id === id)!
   return { store, config, project, member }
 }
+
+export const sampleBrief = {
+  title: '订单导出',
+  description: '订单下载需支持筛选',
+  criteria: ['文件可用', '脱敏已生效'],
+  owner: 'product',
+  priority: 1 as const,
+}
+export const sampleDesign = {
+  solution: '使用导出队列',
+  validation: '原型验证正常与超时状态',
+  risks: '下载需要鉴权',
+}

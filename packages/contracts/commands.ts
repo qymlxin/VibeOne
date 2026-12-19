@@ -1,0 +1,153 @@
+import { z } from 'zod'
+import { taskRoles, roles, engines } from './model.ts'
+
+export const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
+export const line = z
+  .string()
+  .trim()
+  .min(1)
+  .max(180)
+  .refine((text) => !/[\r\n\u0000]/.test(text))
+export const text = z.string().trim().min(1).max(12000)
+export const note = z.string().trim().min(1).max(2400)
+export const brief = z.strictObject({
+  title: line,
+  description: text,
+  criteria: z.array(note).min(1).max(30),
+})
+export const definition = brief.extend({
+  priority: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  owner: id,
+  due: z.iso.date().optional(),
+})
+export const design = z.strictObject({ solution: text, validation: text, risks: text })
+const unique = (values: string[]) => values.length === new Set(values).size
+export const selection = z.array(id).min(1).max(30).refine(unique)
+export const revision = z.strictObject({ id, version: z.number().int().positive() })
+const create = z.strictObject({
+  type: z.literal('requirement.create'),
+  value: definition,
+  items: z.array(id).max(30).refine(unique),
+})
+const intake = [
+  z.strictObject({
+    type: z.literal('intake.add'),
+    text,
+    author: line.optional(),
+    origin: line.optional(),
+  }),
+  z.strictObject({ type: z.literal('intake.dismiss'), items: selection, reason: note }),
+  z.strictObject({ type: z.literal('intake.restore'), items: selection }),
+  revision.extend({ type: z.literal('intake.link'), items: selection }),
+] as const
+export const taskInput = z.strictObject({
+  title: line,
+  role: z.enum(taskRoles),
+  owner: id,
+  dependencies: z.array(id).max(50).refine(unique),
+})
+const suggestion = z.strictObject({
+  title: line,
+  role: z.enum(taskRoles),
+  after: z.array(z.number().int().min(0).max(29)).max(29),
+})
+export const plan = z
+  .array(suggestion)
+  .min(1)
+  .max(30)
+  .superRefine((tasks, ctx) => {
+    tasks.forEach((t, index) => {
+      if (t.after.some((n) => n >= index) || new Set(t.after).size !== t.after.length)
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'after'],
+          message: 'Only earlier tasks may be dependencies',
+        })
+    })
+  })
+const work = [
+  revision.extend({ type: z.literal('requirement.update'), value: definition }),
+  revision.extend({ type: z.literal('requirement.confirm') }),
+  revision.extend({ type: z.literal('design.save'), value: design }),
+  revision.extend({ type: z.literal('task.save'), taskId: id.optional(), value: taskInput }),
+  revision.extend({ type: z.literal('task.remove'), taskId: id }),
+  revision.extend({ type: z.literal('task.import'), items: plan, owner: id }),
+  revision.extend({
+    type: z.literal('task.move'),
+    taskId: id,
+    status: z.enum(['todo', 'doing', 'done']),
+    evidence: note.optional(),
+  }),
+  revision.extend({ type: z.literal('review.submit'), evidence: note.optional() }),
+  revision.extend({
+    type: z.literal('review.decide'),
+    outcome: z.enum(['approve', 'return']),
+    reason: note,
+    reopened: z.array(id).max(100).refine(unique).optional(),
+  }),
+] as const
+const collaboration = [
+  z.strictObject({ type: z.literal('comment.add'), id, text: note }),
+  z.strictObject({ type: z.literal('favorite.set'), id, active: z.boolean() }),
+  revision.extend({
+    type: z.literal('run.queue'),
+    role: z.enum(roles),
+    taskId: id.optional(),
+    engine: z.enum(engines),
+    instruction: note.optional(),
+  }),
+  z.strictObject({ type: z.literal('run.cancel'), id }),
+] as const
+const operations = [
+  revision.extend({
+    type: z.literal('release.plan'),
+    environment: id,
+    artifact: line,
+    fallback: line,
+    strategy: note,
+  }),
+  revision.extend({
+    type: z.literal('release.decide'),
+    outcome: z.enum(['approve', 'return']),
+    reason: note,
+  }),
+  revision.extend({ type: z.literal('release.dispatch') }),
+  revision.extend({ type: z.literal('release.rollback'), reason: note }),
+  revision.extend({
+    type: z.literal('release.receipt'),
+    attempt: id,
+    success: z.boolean(),
+    evidence: note,
+  }),
+  revision.extend({ type: z.literal('release.close'), evidence: note }),
+  z.strictObject({
+    type: z.literal('incident.report'),
+    title: line,
+    detail: note,
+    severity: z.enum(['critical', 'warning', 'info']),
+    requirement: id.optional(),
+    resource: id.optional(),
+  }),
+  revision.extend({ type: z.literal('incident.acknowledge') }),
+  revision.extend({ type: z.literal('incident.resolve'), resolution: note }),
+  revision.extend({ type: z.literal('incident.followUp') }),
+  revision.extend({ type: z.literal('incident.link'), requirement: id }),
+] as const
+export const command = z.discriminatedUnion('type', [
+  create,
+  ...intake,
+  ...work,
+  ...collaboration,
+  ...operations,
+])
+export type Command = z.infer<typeof command>
+export type IntakeCommand = z.infer<(typeof intake)[number]> | z.infer<typeof create>
+export type WorkCommand = z.infer<(typeof work)[number]>
+export type RunCommand = Extract<Command, { type: 'run.queue' | 'run.cancel' }>
+export type ReleaseCommand = Extract<Command, { type: `release.${string}` }>
+export type IncidentCommand = Extract<Command, { type: `incident.${string}` }>
+export interface Applied {
+  id: string
+  version?: number
+  requirement?: string
+}
