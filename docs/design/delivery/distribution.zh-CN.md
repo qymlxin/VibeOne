@@ -1,18 +1,26 @@
-# 随交付物提供第三方组件记录
+# 企业发行与离线管理
 
-[English](distribution.md) · [简体中文](distribution.zh-CN.md) · [企业交付](company.zh-CN.md)
+企业主机只安装 Docker 和 Compose 就应能够初始化和维护实例，无需再安装宿主 Node。保留旧版快照与试点包验证。参考 [Docker 多平台构建](https://docs.docker.com/build/building/multi-platform/)、[Buildx 目标选择](https://docs.docker.com/reference/cli/docker/buildx/build/)、[Docker 镜像导出](https://docs.docker.com/reference/cli/docker/image/save/)、[OCI 标记](https://github.com/opencontainers/image-spec/blob/main/annotations.md)和 [Node 官方镜像](https://github.com/nodejs/docker-node)。不改变产品页面。
 
-## 客户审核要核对什么
+在服务镜像中按白名单打包管理脚本，沿用服务依赖。离线操作无需编码执行器、模型密钥、部署接收器、评审凭据、套接字挂载或安装包管理工具。辅助脚本只运行指定管理命令，使用当前非 root 身份、只读容器、默认断网，明确指定独立的实例与交接目录。服务生命周期仍由原部署负责人控制。替换单文件挂载的配置后必须重建服务容器。需要停服的操作仍使用原独占锁。
+
+每个 Linux 平台（`linux/arm64` 或 `linux/amd64`）从同一 Git 提交制作独立交接目录，使用各自本地镜像标签。在构建主机生成通用网页产物，为目标平台安装运行依赖。保存前后核对版本、提交、平台及镜像身份。不推送、不替换现有标签。目标目录必须全新，使用限长清单和严格交付文件白名单。验证时支持核对独立留存的提交号及校验文件指纹。附双语上手、客户验收记录和离线管理脚本。兼容 v1 试点包验证。
+
+在隔离主机测试原生及可用的模拟架构。核实断网配置、启动与授权写入、运行中禁止离线变更、备份与恢复、替换容器后的数据，以及镜像中无编码 SDK。区分原生实测与模拟验证。不能替代客户网络、主机架构、厂商凭据、授权、签名或独立验收。
+
+## 随交付物提供第三方组件记录
+
+### 客户审核要核对什么
 
 保留六份基于 [npm 锁文件](https://docs.npmjs.com/cli/v10/commands/npm-sbom/)的工作区清单。清单描述依赖解析结果，可能含可选平台。客户另需核对浏览器收到的依赖声明及服务镜像的软件物料清单（SBOM）。三者分开验收。
 
-## 浏览器交付物
+### 浏览器交付物
 
 通过 [Vite 许可报告](https://vite.dev/config/build-options.html#build-license)核对页面脚本。实测报告漏掉两款可变字体，需从产物的原始资源路径补全。在 `index.html` 同级输出 `THIRD_PARTY_NOTICES.json`。两个单文件页面分别按 [esbuild 产物元数据](https://esbuild.github.io/api/#metafile)选取有贡献的依赖，保留安装包内的声明正文，作为不可执行的 JSON 数据块嵌入各文件。运行时不新增依赖请求、遥测或页面控件。保留原有内容安全策略、品牌及交互。
 
 发现有贡献的依赖缺少可读声明正文时中止构建。核对[字体声明](https://openfontlicense.org/open-font-license-official-text/)、React 与图标署名、去重、内嵌标记转义及各页面依赖隔离。使用 Chromium 验证离线操作，以新访客身份获取部署后的 JSON。
 
-## 可选的镜像归档清单
+### 可选的镜像归档清单
 
 分发人员选择 `--with-image --image-sbom` 时，在镜像保存完成后由 [Syft](https://github.com/anchore/syft) 仅读取[本机 Docker 归档](https://oss.anchore.com/docs/guides/sbom/scan-targets/)。关闭更新查询与远程补充数据。扫描过程不拉取或启动镜像。在 `io.vibeone.release.v3` 内加入 `sbom/service.cdx.json`，格式为 [CycloneDX JSON](https://oss.anchore.com/docs/guides/sbom/formats/)。绑定归档 SHA-256、预期镜像 ID、架构和源码提交。检查系统包和应用包，服务端排除编码引擎，保留扫描器版本。
 

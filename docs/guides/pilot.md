@@ -52,8 +52,25 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
   --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
 ```
 
-The new format `io.vibeone.release.v2` includes a blank [acceptance record](../../deploy/pilot/ACCEPTANCE.md). Copy it out before filling it in. Image packages also carry `manage.sh` for local administration with Docker. Use it from the verified directory as documented in its README. The `pilot:pack` and `pilot:verify` aliases still work and verification accepts `io.vibeone.pilot.v1` and `io.vibeone.release.v1` with their original file lists. Old handoffs do not contain the new tools. Review the [distribution design](../design/delivery/distribution.md).
+Each `io.vibeone.release.v2` or `io.vibeone.release.v3` package includes a blank [acceptance record](../../deploy/pilot/ACCEPTANCE.md). Copy it out before filling it in. Image packages also carry `manage.sh` for local administration with Docker. Use it from the verified directory as documented in its README. The `pilot:pack` and `pilot:verify` aliases still work and verification accepts `io.vibeone.pilot.v1` and `io.vibeone.release.v1` with their original file lists. Old handoffs do not contain the new tools. Review the [distribution design](../design/delivery/distribution.md).
 
 ## Diagnostics without Node
 
 Use the verified image and [administration instructions](../../deploy/pilot/README.md) to collect or verify a [support report](support.md) without a running web server. `support collect` mounts the instance read-only and writes a new file in the transfer directory. `support verify` has only a read-only transfer mount. Both actions refuse `--online`.
+
+## Review the contents of each build
+
+A deployed web build serves `/THIRD_PARTY_NOTICES.json` as a static file. The `third-party-notices` JSON element in each standalone HTML file contains notices for that page. Review these records alongside the source and service dependencies.
+
+For a customer who requires a post-build image inventory, prepare an isolated builder with a verified [Syft](https://github.com/anchore/syft/releases/tag/v1.58.0) executable on `PATH`. Tested with 1.58.0. Run the following for each target, adjusting the architecture, directory and independent digest. Do this in place of the ordinary image build to avoid reusing an existing tag.
+
+```sh
+npm run release:pack -- --with-image --image-sbom --platform linux/amd64 \
+  --dir ../VibeOne-amd64
+npm run release:verify -- --dir ../VibeOne-amd64 --image-sbom --platform linux/amd64 \
+  --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
+```
+
+The build scans the local `service.tar`. Release v3 adds `sbom/service.cdx.json` to the checksummed files. If the scan fails, inspect the builder for the exact tag before retrying on a clean builder. No package is published. The verifier checks the archived bytes, metadata, installed OS package architecture and selected application records locally without invoking Syft or Docker. Verify before loading. Keep the separately approved commit and digest outside the package.
+
+Omitting the flag at build time keeps the v2 file set. The verifier always checks a declared v3 report. With `--image-sbom` it also rejects older packages. This inventory includes file records. Filter by component type when counting packages. Perform separate checks of the UI, selected SDK installation, deployment host, vulnerability reports and permissions to distribute.

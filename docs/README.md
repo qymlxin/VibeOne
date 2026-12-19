@@ -11,11 +11,12 @@
 5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
 6. [Deploy services and control gateway traffic](guides/runtimes.md)
 7. [Prepare, activate and revert project connections](guides/connections.md)
-8. [Prepare and verify a private pilot package](guides/pilot.md)
+8. [Prepare and verify a private release](guides/pilot.md)
 9. [Prepare a verified review draft](guides/review.md)
 
 ## Design records
 
+- [Distribution, offline administration and inventories](design/delivery/distribution.md)
 - [Offline installation planner](design/delivery/installer.md)
 - [Offline diagnostics](design/delivery/support.md)
 - [Company acceptance](design/delivery/company.md)

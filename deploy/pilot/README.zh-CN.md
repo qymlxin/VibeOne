@@ -10,6 +10,8 @@
 
 用桌面浏览器打开 `preview.html`。交互使用样例数据，原型操作不会写入企业实例。`contracts/` 包含 OpenAPI 和 JSON Schema。`manifest.json` 记录版本及可选镜像。`sbom/` 提供六份基于锁文件的构建前 CycloneDX 依赖清单，可能包含其他平台可选包。对外分发前请另行核对第三方使用条件、检查构建后的镜像。
 
+单文件页面在 `third-party-notices` JSON 元素保留声明。部署后的网页提供 `/THIRD_PARTY_NOTICES.json`。v3 镜像交付还包含对本次服务归档扫描生成的 `sbom/service.cdx.json`。按约定核对范围，使用源码内 `docs/guides/pilot.zh-CN.md` 说明的可信核验程序。
+
 离线打开已核验的 `install.html`，准备 Docker Compose 或 Kubernetes / Helm 部署文件。涉及凭据只填对象名称。凭据、配置与下载文件另存到包外。在目标主机核对镜像和实际渲染结果后再部署。Helm Chart 位于源码归档的 `VibeOne/deploy/helm/vibeone`。按 `VibeOne/docs/guides/installer.zh-CN.md` 准备挂载并核对渲染结果。
 
 ## 源码启动

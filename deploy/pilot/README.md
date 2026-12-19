@@ -10,6 +10,8 @@ Keep [the acceptance record](ACCEPTANCE.md) outside the verified directory when 
 
 Open `preview.html` in a desktop browser. The interactions use sample data. Changes in the prototype do not create work in an instance. See `contracts/` for OpenAPI and JSON Schemas. `manifest.json` identifies the revision and optional image. `sbom/` contains six lockfile-based CycloneDX dependency inventories before build, including optional platforms. Review third-party usage and inspect the built image separately before distributing it.
 
+The standalone pages carry notices in the `third-party-notices` JSON element. The installed web service exposes `/THIRD_PARTY_NOTICES.json`. A v3 image delivery also contains `sbom/service.cdx.json` for the saved service archive. Confirm the required scope against the agreement and use the trusted verifier described in `docs/guides/pilot.md` in the source tree.
+
 Open the verified `install.html` without a network connection to prepare Docker Compose or Kubernetes / Helm settings. The page asks for object names only. Keep credentials, configuration files and downloads outside this package. Verify the image and the rendered configuration on the target host before deployment. The Helm chart is in `VibeOne/deploy/helm/vibeone` inside the source archive. Follow `VibeOne/docs/guides/installer.md` to prepare the mounts and review the rendered configuration.
 
 ## Run from source

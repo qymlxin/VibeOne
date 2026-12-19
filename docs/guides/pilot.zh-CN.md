@@ -52,8 +52,25 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
   --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
 ```
 
-新格式 `io.vibeone.release.v2` 附带空白[验收单](../../deploy/pilot/ACCEPTANCE.zh-CN.md)，填写前请另存。镜像包还带有通过 Docker 本地管理的 `manage.sh`，按包内 README 在已核验目录中操作。保留 `pilot:pack` 和 `pilot:verify` 命令别名，校验仍按原清单支持 `io.vibeone.pilot.v1` 和 `io.vibeone.release.v1`。旧包不含新增工具。另见[交付设计](../design/delivery/distribution.zh-CN.md)。
+`io.vibeone.release.v2` 和 `io.vibeone.release.v3` 均附带空白[验收单](../../deploy/pilot/ACCEPTANCE.zh-CN.md)，填写前请另存。镜像包还带有通过 Docker 本地管理的 `manage.sh`，按包内 README 在已核验目录中操作。保留 `pilot:pack` 和 `pilot:verify` 命令别名，校验仍按原清单支持 `io.vibeone.pilot.v1` 和 `io.vibeone.release.v1`。旧包不含新增工具。另见[交付设计](../design/delivery/distribution.zh-CN.md)。
 
 ## 无需 Node 的排障
 
 使用已核验的镜像并参照[主机管理说明](../../deploy/pilot/README.zh-CN.md)，网页服务未启动也可采集或核验[诊断报告](support.zh-CN.md)。`support collect` 只读挂载实例，在传递目录新建文件。`support verify` 只挂只读传递目录。两项操作均拒绝 `--online`。
+
+## 核对本次构建实际交付内容
+
+部署后的网页在 `/THIRD_PARTY_NOTICES.json` 提供静态声明。两个 HTML 单文件各自在 `third-party-notices` JSON 元素内保留本页的声明。请与源码及服务依赖一同核对。
+
+客户要求核对构建后的镜像时，在隔离构建机的 `PATH` 中安装已验证的 [Syft](https://github.com/anchore/syft/releases/tag/v1.58.0) 可执行文件。已测试 1.58.0。每个目标架构分别执行下列命令，替换架构、目录和独立摘要。该步骤与上面的普通镜像构建二选一，避免重复使用镜像标签。
+
+```sh
+npm run release:pack -- --with-image --image-sbom --platform linux/amd64 \
+  --dir ../VibeOne-amd64
+npm run release:verify -- --dir ../VibeOne-amd64 --image-sbom --platform linux/amd64 \
+  --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
+```
+
+构建时扫描本地 `service.tar`。v3 将 `sbom/service.cdx.json` 纳入校验。扫描失败时请先核对构建机上留下的确切标签，再到干净环境重试。该操作不会发布交付包。接收端在加载前核对归档字节、元数据、系统包架构及部分应用组件，不调用 Syft 或 Docker。独立批准的提交号和摘要应放在包外。
+
+打包时省略参数即保持 v2 文件范围。核验命令总会校验 v3 报告，增加 `--image-sbom` 还会拒绝旧版本。报告中含文件记录，统计软件包时按组件类型筛选。网页、所选 SDK 安装、部署主机、漏洞报告及分发授权仍需分别审阅。

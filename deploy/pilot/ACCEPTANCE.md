@@ -13,6 +13,7 @@ Mark each row passed, blocked or excluded with a reason. Record the reviewer, ti
 | Area | Check and evidence | Result | Reviewer, UTC, reference |
 | --- | --- | --- | --- |
 | Origin | Verify the sender, independent digest, revision, architecture, loaded image ID and third-party review record. | Pending | ___ |
+| Components | Check browser notices and six workspace inventories. If required, verify `sbom/service.cdx.json` against the delivered archive with `--image-sbom`. Record separate vulnerability and licensing reviews. | Pending | ___ |
 | Instance | Confirm readiness over the approved TLS route, persistent volume, single writer and separate customer instance. Restart and read a new record. | Pending | ___ |
 | Identity | Exercise the chosen sign-in method, invitation, permission change, revocation and emergency access. Check cross-project reads fail. | Pending | ___ |
 | Intake | Deliver a signed test message and ticket twice from each enabled channel. Confirm deduplication, conversation limits, reviewed fields and origin links. | Pending | ___ |
