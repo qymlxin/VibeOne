@@ -1,0 +1,135 @@
+import { test, type TestContext } from 'node:test'
+import assert from 'node:assert/strict'
+import { Runs } from '../apps/server/runs.ts'
+import { command } from '../packages/contracts/commands.ts'
+import type { Track, Permission, Result, WorkOrder } from '../packages/contracts/model.ts'
+import { scenario, sampleDesign, planTasks } from './fixtures.ts'
+
+function group(t: TestContext) {
+  const fixture = scenario(t)
+  const { project, store, ctx, read, id } = fixture
+  const queue = new Runs(store)
+  const poll = () => queue.claim(project, 'active', ['codex', 'claude'])
+  poll()
+  const send = (track: Track, taskId?: string, member: Permission = 'developer') =>
+    store.atomic(() =>
+      queue.command(ctx(member), {
+        type: 'run.sequence',
+        track,
+        engine: 'codex',
+        id,
+        version: read().version,
+        taskId,
+        instruction: '内部标准',
+      }),
+    )
+  const finish = (job: WorkOrder, result: Result) =>
+    queue.finish(project, {
+      id: job.id,
+      lease: job.lease,
+      steps: [],
+      completion: { status: 'succeeded', result },
+    })
+  const run = (job: WorkOrder) => store.get('ONE', 'run', job.id)
+  return { ...fixture, queue, poll, send, finish, run }
+}
+test('proposal steps carry structured evidence under the same engine and frozen revision', (t) => {
+  const { poll, send, finish, run, advance, read, store } = group(t)
+  assert.throws(() => send('proposal'), /设计/)
+  advance('design')
+  const original = read()
+  assert.throws(() => send('proposal', undefined, 'reviewer'), /权限/)
+  assert.throws(() => send('proposal', 'T-1'), /指定/)
+  send('proposal', undefined, 'product')
+  const first = poll()!
+  assert.equal(first.role, 'designer')
+  assert.equal(
+    command.safeParse({
+      type: 'run.sequence',
+      track: 'proposal',
+      role: 'developer',
+      engine: 'codex',
+      id: original.id,
+      version: 1,
+    }).success,
+    false,
+  )
+  finish(first, {
+    summary: '交互摘要',
+    design: { ...sampleDesign, solution: '窄屏结构' },
+    diff: 'not-for-handoff',
+  })
+  const second = poll()!
+  assert.equal(second.role, 'architect')
+  assert.match(second.prompt, /窄屏结构/)
+  assert.doesNotMatch(second.prompt, /not-for-handoff/)
+  finish(second, { summary: '技术摘要', design: sampleDesign })
+  const third = poll()!
+  assert.equal(third.role, 'planner')
+  assert.match(third.prompt, /交互摘要/)
+  assert.match(third.prompt, /技术摘要/)
+  assert.equal(third.engine, 'codex')
+  assert.deepEqual(run(third).sequence?.previous, [first.id, second.id])
+  assert.equal(run(first).sequence?.id, run(third).sequence?.id)
+  finish(third, { summary: '建议', plan: planTasks })
+  assert.equal(poll(), null)
+  assert.equal(store.count('ONE', 'run', 'succeeded'), 3)
+  assert.deepEqual(read(), original)
+})
+test('one coding role, read-only handoff and cancellation cannot auto-complete a task', (t) => {
+  const { queue, ctx, poll, send, finish, run, advance, read, store } = group(t)
+  advance('development')
+  assert.throws(() => send('implementation', 'T-2'), /前置/)
+  assert.throws(() => send('implementation', 'T-1', 'product'), /权限/)
+  send('implementation', 'T-1')
+  const job = poll()!
+  assert.equal(job.role, 'backend')
+  finish(job, { summary: '变更要点' })
+  const reviewer = poll()!
+  assert.equal(reviewer.role, 'reviewer')
+  assert.match(reviewer.prompt, /变更要点/)
+  store.atomic(() => queue.command(ctx('developer'), { type: 'run.cancel', id: reviewer.id }))
+  finish(reviewer, { summary: '迟到的评审' })
+  assert.equal(run(reviewer).status, 'cancelled')
+  assert.equal(poll(), null)
+  assert.equal(read().tasks[0]?.status, 'todo')
+})
+test('a failed review, updated content, and revoked permissions all stop advancement', (t) => {
+  const { project, poll, send, finish, run, advance, read, queue, store } = group(t)
+  advance('review')
+  send('inspection', undefined, 'reviewer')
+  const job = poll()!
+  queue.finish(project, {
+    id: job.id,
+    lease: job.lease,
+    steps: [],
+    completion: { status: 'failed', error: 'sdk_error' },
+  })
+  assert.equal(poll(), null)
+  send('inspection')
+  const step = poll()!
+  store.atomic(() => store.save('ONE', 'requirement', { ...read(), description: '新信息' }))
+  finish(step, { summary: '旧版审查记录' })
+  assert.match(run(step).sequence!.stopped!, /更新/)
+  assert.equal(run(step).result?.summary, '旧版审查记录')
+  assert.equal(poll(), null)
+  const last = send('inspection')
+  project.members.find((x) => x.id === 'developer')!.roles = ['viewer']
+  assert.equal(poll(), null)
+  assert.equal(store.get('ONE', 'run', last.id).error, 'assignment_changed')
+  assert.equal(store.count('ONE', 'run', 'queued'), 0)
+})
+test('inspection transfers concerns to QA without casting a human vote', (t) => {
+  const { poll, send, finish, advance, read } = group(t)
+  advance('acceptance')
+  const original = read()
+  send('inspection', undefined, 'reviewer')
+  const job = poll()!
+  assert.equal(job.role, 'reviewer')
+  finish(job, { summary: '边界场景未测' })
+  const qa = poll()!
+  assert.equal(qa.role, 'qa')
+  assert.match(qa.prompt, /边界场景未测/)
+  finish(qa, { summary: '补充空文件覆盖' })
+  assert.deepEqual(read(), original)
+})

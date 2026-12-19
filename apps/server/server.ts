@@ -169,7 +169,7 @@ export async function createServer(options: ServerOptions) {
     machineApi.post(worker + 'finish', async (req) => {
       const p = getProject(config, projectId(req))
       machine(req, config, p.runnerKey)
-      return runs.finish(p.id, finish.parse(req.body))
+      return runs.finish(p, finish.parse(req.body))
     })
   })
   await app.register(async (githubApi) => {

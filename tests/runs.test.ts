@@ -49,8 +49,8 @@ test('one live run per requirement, explicit SDK and no implicit completion', (t
     ...lease,
     completion: { status: 'succeeded', result: { summary: 'done' } },
   })
-  assert.equal(queue.finish('ONE', result).status, 'succeeded')
-  assert.throws(() => queue.finish('ONE', result), Problem)
+  assert.equal(queue.finish(project, result).status, 'succeeded')
+  assert.throws(() => queue.finish(project, result), Problem)
   assert.equal(read().version, revision)
   assert.equal(read().tasks[0]?.status, 'todo')
   assert.equal(store.get('ONE', 'run', job.id).result?.summary, 'done')
@@ -87,7 +87,7 @@ test('live cancellation wins over a late result and queued cancellation cleans u
   const lease = { id: job.id, lease: job.lease, steps: [] }
   assert.throws(
     () =>
-      runs.finish('ONE', {
+      runs.finish(project, {
         ...lease,
         completion: { status: 'succeeded', result: { summary: 'missing brief' } },
       }),
@@ -96,7 +96,7 @@ test('live cancellation wins over a late result and queued cancellation cleans u
   cancel(next.id)
   assert.deepEqual(runs.heartbeat('ONE', lease), { cancel: true })
   assert.equal(
-    runs.finish('ONE', {
+    runs.finish(project, {
       ...lease,
       completion: { status: 'succeeded', result: { summary: 'stale' } },
     }).status,

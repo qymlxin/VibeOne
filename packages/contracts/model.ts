@@ -263,7 +263,17 @@ export type RunStep = {
   tag: 'start' | 'read' | 'edit' | 'command' | 'message' | 'other'
   text: string
 }
+export const tracks = ['proposal', 'implementation', 'inspection'] as const
+export type Track = (typeof tracks)[number]
+export interface Sequence {
+  id: string
+  track: Track
+  roles: Role[]
+  previous: string[]
+  stopped?: string
+}
 export interface Run extends RecordBase {
+  sequence?: Sequence
   requirement: string
   revision: number
   engine: Engine

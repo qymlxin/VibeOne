@@ -18,6 +18,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'intake.restore':
     case 'requirement.create':
       return triage(ctx, c)
+    case 'run.sequence':
     case 'run.queue':
     case 'run.cancel':
       return runs.command(ctx, c)

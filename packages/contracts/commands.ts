@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { taskRoles, roles, engines } from './model.ts'
+import { taskRoles, roles, engines, tracks } from './model.ts'
 
 export const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
 export const line = z
@@ -96,6 +96,13 @@ const collaboration = [
     engine: z.enum(engines),
     instruction: note.optional(),
   }),
+  revision.extend({
+    type: z.literal('run.sequence'),
+    track: z.enum(tracks),
+    taskId: id.optional(),
+    engine: z.enum(engines),
+    instruction: note.optional(),
+  }),
   z.strictObject({ type: z.literal('run.cancel'), id }),
 ] as const
 const operations = [
@@ -143,7 +150,7 @@ export const command = z.discriminatedUnion('type', [
 export type Command = z.infer<typeof command>
 export type IntakeCommand = z.infer<(typeof intake)[number]> | z.infer<typeof create>
 export type WorkCommand = z.infer<(typeof work)[number]>
-export type RunCommand = Extract<Command, { type: 'run.queue' | 'run.cancel' }>
+export type RunCommand = Extract<Command, { type: 'run.queue' | 'run.sequence' | 'run.cancel' }>
 export type ReleaseCommand = Extract<Command, { type: `release.${string}` }>
 export type IncidentCommand = Extract<Command, { type: `incident.${string}` }>
 export interface Applied {
