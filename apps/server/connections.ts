@@ -42,7 +42,12 @@ export function connectionInventory(project: Project): ConnectionInventory {
     add('subscription', 'subscription/' + sub.id, sub.name + ' · ' + sub.id)
   // Dynamic invitations never change the credential trust policy or appear in this inventory.
   const { members: _members, ...persistent } = project
-  return { project: project.id, revision: digest(JSON.stringify(persistent)), installed }
+  return {
+    project: project.id,
+    revision: digest(JSON.stringify(persistent)),
+    installed,
+    ...(project.quality ? { ciPackage: project.quality.package } : {}),
+  }
 }
 function drop(project: Project, row: Draft) {
   const [group, id] = row.key.split('/')
@@ -330,6 +335,13 @@ export function compileConnections(
     write(updated, row, key)
   }
   const issues = problems(updated)
+  for (const row of plan.changes)
+    if (
+      row.kind === 'kubernetes' &&
+      row.values.package &&
+      row.values.package !== updated.quality?.package
+    )
+      issues.push('集群接收器的包名与持续集成不一致。')
   if (!issues.length) {
     // Validate the resulting project with non-secret placeholders. Activation checks the entire instance.
     try {

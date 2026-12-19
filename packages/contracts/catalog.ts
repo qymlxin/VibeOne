@@ -131,6 +131,7 @@ const query = text('query', '查询表达式', undefined, { type: 'memo', limit:
 const box = [
   flag('pinned', '发布时绑定镜像', false, '绑定后还需 CI、签名发布环境及读权限。'),
   ...[
+    { ...pkg, optional: true, hint: '填写后核对受管接收器与持续集成的包名。' },
     text('uid', 'Deployment UID', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', { format: 'uuid' }),
     slug('container', '容器名称', 'api'),
     text('repository', '镜像仓库', 'registry.example/shop/orders', { format: 'repository' }),

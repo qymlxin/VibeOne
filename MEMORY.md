@@ -219,3 +219,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Fresh-project previews validate only submitted additions against an empty project. Verified a browser export from the demo, host approval and activation on a clean isolated instance, and duplicate rejection.
 - Designed and exercised the four-step receiver prototype before production integration. Verified step focus, in-place correction, narrow and dark layouts, weighted pools and two downloaded files.
 - Separated pure Kubernetes and host rules from local files and credential access. Preserved receiver profile identity and verified 37 tests across runtime, deployer and examples.
+- Verified production config and identity equality with all nine examples and control-plane target bindings. Excluded local paths and pool addresses from shared plans, tested standby weights, duplicate pools, CI mismatches and port conflicts.

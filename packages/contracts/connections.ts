@@ -24,6 +24,7 @@ export interface ConnectionInventory {
   project: string
   revision: string
   installed: Installed[]
+  ciPackage?: string
 }
 export type Credential = {
   name: string
