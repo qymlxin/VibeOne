@@ -2,6 +2,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { files, fromFile } from './instance.ts'
 import { loadConfig } from './config.ts'
 import { Store } from './store.ts'
 import { createServer } from './server.ts'
@@ -18,13 +19,25 @@ if (
   (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && url.protocol !== 'https:')
 )
   throw Error('Use an HTTPS origin without a path, or loopback HTTP')
-const dir = resolve(process.env.VIBEONE_DATA_DIR ?? '.data')
+const at = process.argv.indexOf('--instance')
+if (
+  at !== -1 &&
+  (demo ||
+    process.env.VIBEONE_CONFIG ||
+    process.env.VIBEONE_SECRETS_DIR ||
+    process.env.VIBEONE_DATA_DIR)
+)
+  throw Error('Do not mix --instance with demo or environment file paths')
+const instance = at === -1 ? undefined : files(process.argv[at + 1] || '.vibeone/company')
+const dir = instance?.data ?? resolve(process.env.VIBEONE_DATA_DIR ?? '.data')
 const publicDir = fileURLToPath(new URL('../web/dist/', import.meta.url))
 if (!existsSync(join(publicDir, 'index.html'))) throw Error('Run npm run build first')
-mkdirSync(dir, { recursive: true, mode: 0o700 })
+if (!instance) mkdirSync(dir, { recursive: true, mode: 0o700 })
 function localConfig() {
+  if (instance) return fromFile(instance.config, instance.secrets)
   const file = process.env.VIBEONE_CONFIG
-  if (file) return loadConfig(JSON.parse(readFileSync(file, 'utf8')))
+  if (file) return fromFile(file, process.env.VIBEONE_SECRETS_DIR)
+  if (process.env.VIBEONE_SECRETS_DIR) throw Error('A secret mount requires VIBEONE_CONFIG')
   if (host !== '127.0.0.1' || url.hostname !== '127.0.0.1')
     throw Error('Remote service requires VIBEONE_CONFIG')
   const path = join(dir, 'owner.key')
