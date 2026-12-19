@@ -21,6 +21,7 @@ import { QuestionField } from './clarify-view.tsx'
 import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { TaskOwner, candidates } from './assignment.tsx'
+import { CriteriaPanel, CriterionPicker, RemovalWarning } from './criteria-view.tsx'
 import { ReworkPreview } from './rework-view.tsx'
 import { ReviewWarning } from './review-threads-view.tsx'
 import { Reviewers } from './reviewers.tsx'
@@ -270,6 +271,7 @@ export function TaskForm({ item, task, close }: Edit & { task?: Task }) {
               owner: value(form, 'owner'),
               role: value(form, 'role') as TaskRole,
               dependencies: form.getAll('after').map(String),
+              criterionIndices: form.getAll('criterionIndices').map(Number),
             },
           },
           key,
@@ -303,6 +305,7 @@ export function TaskForm({ item, task, close }: Edit & { task?: Task }) {
           <TaskOwner role={role} selected={task?.owner} />
         </label>
       </div>
+      <CriterionPicker criteria={item.criteria} tasks={item.tasks} task={task} />
       {choices.length > 0 && (
         <div>
           <h3>前置任务</h3>
@@ -355,7 +358,12 @@ export function MoveTaskForm({
       }
     >
       <div className="note">{task.title}</div>
-      {action === 'remove' && <p>该任务将从当前计划中移除，已送审的历史版本会保留。</p>}
+      {action === 'remove' && (
+        <>
+          <p>该任务将从当前计划中移除，已送审的历史版本会保留。</p>
+          <RemovalWarning criteria={item.criteria} tasks={item.tasks} id={task.id} />
+        </>
+      )}
       {action === 'todo' && (
         <ReworkPreview tasks={item.tasks} members={ws.members} manual={task.id} />
       )}
@@ -381,7 +389,7 @@ export function SubmitForm({
   stale,
   changed,
 }: Edit & { build?: Build; stale?: boolean; changed?: boolean }) {
-  const { apply, go } = useApp()
+  const { apply, go, ws } = useApp()
   const first = item.stage === 'definition',
     design = item.stage === 'design'
   const title = first ? '确认需求' : design ? '提交方案评审' : '提交代码评审'
@@ -423,6 +431,7 @@ export function SubmitForm({
         </p>
       </div>
       {!first && <Reviewers item={item} preview stale={stale} changed={changed} />}
+      {!first && <CriteriaPanel criteria={item.criteria} tasks={item.tasks} members={ws.members} />}
       {first && (
         <ul className="criteria">
           {item.criteria.map((c, i) => (
@@ -515,6 +524,12 @@ export function ReviewForm({ item, close, viewFindings }: Edit & { viewFindings:
         {item.evidence && <p className="text">{item.evidence}</p>}
       </div>
       {item.build && <BuildPanel item={item} build={item.build} />}
+      <CriteriaPanel
+        criteria={item.criteria}
+        tasks={item.tasks}
+        members={ws.members}
+        frozen={item.stage === 'review'}
+      />
       {pending > 0 && (
         <ReviewWarning
           count={pending}

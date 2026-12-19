@@ -7,6 +7,7 @@ import {
   type Decision,
   type Task,
 } from '../../../packages/contracts/model.ts'
+import { criterionNumbers } from '../../../packages/contracts/criteria-map.ts'
 import { taskText, when } from './labels.ts'
 import {
   affectedTaskIds,
@@ -100,6 +101,9 @@ export function ReworkPreview({
                 </strong>
                 <span>
                   {name(t.owner)} · {taskText[t.status]}
+                  {t.criterionIndices?.length
+                    ? ' · 标准 ' + criterionNumbers(t.criterionIndices)
+                    : ''}
                   {impact && t.evidence ? ' · 证据将失效' : ''}
                 </span>
               </span>

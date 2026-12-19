@@ -1,5 +1,7 @@
 import { ReviewFindings, focusFindings } from './review-findings.tsx'
 import { ReplyEntry } from './replies.tsx'
+import { CriteriaPanel } from './criteria-view.tsx'
+import { criterionNumbers } from '../../../packages/contracts/criteria-map.ts'
 import { CurrentRework, ReworkInfo } from './rework.tsx'
 import { TaskRecord, MissingTask } from './workload-task.tsx'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
@@ -693,6 +695,20 @@ export function Planning({
             blocked={blocked(data)}
           />
           <DesignBody design={design} />
+          {(design.submittedPlan || design === active) && (
+            <CriteriaPanel
+              key={design.revision}
+              criteria={item.criteria}
+              tasks={design.submittedPlan ?? item.tasks}
+              members={ws.members}
+              frozen={!!design.submittedPlan}
+              locate={
+                design === active && (!design.submittedPlan || item.stage !== 'design')
+                  ? (task) => go('work', item.id, 'tasks', task)
+                  : undefined
+              }
+            />
+          )}
           {design.submittedPlan && (
             <details className="foldout">
               <summary>送审时的任务计划 · {design.submittedPlan.length}</summary>
@@ -704,6 +720,9 @@ export function Planning({
                   <p className="muted">
                     {roleText[t.role]} · <MemberName id={t.owner} />
                     {t.dependencies.length ? ' · 前置 ' + t.dependencies.join('、') : ''}
+                    {t.criterionIndices?.length
+                      ? ' · 标准 ' + criterionNumbers(t.criterionIndices)
+                      : ''}
                   </p>
                 </div>
               ))}
@@ -777,6 +796,14 @@ export function Tasks({
         )}
       </div>
       <BuildPanel item={item} build={data.build} />
+      {item.stage !== 'definition' && (
+        <CriteriaPanel
+          criteria={item.criteria}
+          tasks={item.tasks}
+          members={ws.members}
+          locate={openTask}
+        />
+      )}
       <CurrentRework item={item} openTask={openTask} review={review} />
       {current.task && !item.tasks.some((t) => t.id === current.task) && (
         <MissingTask id={current.task} />
@@ -819,6 +846,9 @@ export function Tasks({
               <div className="clusters task-meta">
                 <MemberName id={t.owner} />
                 <span>{roleText[t.role]}</span>
+                {t.criterionIndices?.length ? (
+                  <span>标准 {criterionNumbers(t.criterionIndices)}</span>
+                ) : null}
                 {t.dependencies.length > 0 && (
                   <span className={ready ? '' : 'warn'}>前置 {t.dependencies.join('、')}</span>
                 )}

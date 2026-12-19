@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ArrowUpRight, ListChecks } from 'lucide-react'
-import type { Actor } from '../../packages/contracts/model.ts'
-import { taskText } from '../../apps/web/src/labels.ts'
+import type { Actor } from '../../../packages/contracts/model.ts'
+import { taskText } from './labels.ts'
 import {
   criteriaMap,
   criterionNumbers,
@@ -9,7 +9,7 @@ import {
   type CriterionRow,
   type MappedTask,
   type TaskCheckpoint,
-} from '../../packages/contracts/criteria-map.ts'
+} from '../../../packages/contracts/criteria-map.ts'
 import './criteria.css'
 
 type Plan = { criteria: string[]; tasks: MappedTask[] }
@@ -136,9 +136,10 @@ export function CriterionLinks({ row, members, locate, proof }: Links & { row: C
                 ) : (
                   <strong>{text}</strong>
                 )}
-                <div className="cm-actor">
+                <div className="cm-actor" title={t.owner}>
                   {people?.get(t.owner) ?? t.owner} ·{' '}
                   {t.status === 'waiting' ? '等待前置' : taskText[t.status]}
+                  {t.checkpoint && people?.has(t.owner) ? ' · ' + t.owner : ''}
                 </div>
                 {proof && t.checkpoint && proof(t.checkpoint)}
               </li>

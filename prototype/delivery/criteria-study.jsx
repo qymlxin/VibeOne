@@ -6,7 +6,7 @@ import {
   RemovalWarning,
   CoverageCount,
   CriterionLinks,
-} from './criteria-view.tsx'
+} from '../../apps/web/src/criteria-view.tsx'
 import { criteriaMap } from '../../packages/contracts/criteria-map.ts'
 import { TaskProof } from './task-proof.tsx'
 import '../../apps/web/src/checklist.css'
