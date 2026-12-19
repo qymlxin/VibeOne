@@ -1,0 +1,146 @@
+.audit-panel {
+  container-type: inline-size;
+  margin: 0 0 26px;
+  border-block: 1px solid var(--line);
+  padding: 17px 0 20px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.audit-panel .audit-caption,
+.audit-choose,
+.audit-commands,
+.audit-interval,
+.audit-panel h2,
+.audit-panel label,
+.audit-panel .link {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.audit-panel h2 {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 600;
+  gap: 6px;
+}
+.audit-panel h2 svg {
+  color: var(--blue);
+}
+.audit-panel .link {
+  font-size: 12.5px;
+  gap: 4px;
+}
+.audit-panel .audit-caption,
+.audit-interval {
+  justify-content: space-between;
+}
+.audit-panel p,
+.audit-interval > span {
+  margin: 4px 0;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+.audit-choose,
+.audit-commands {
+  margin-top: 12px;
+}
+.audit-panel select,
+.audit-panel input {
+  padding: 0 10px;
+  max-width: 100%;
+  height: 34px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+  border-radius: 7px;
+  border: 1px solid var(--stroke);
+  min-width: 0;
+}
+.audit-panel input {
+  width: 154px;
+}
+.audit-choose label {
+  font-size: 12.5px;
+  color: var(--text);
+  font-weight: 500;
+}
+.audit-panel .small {
+  height: 34px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+.audit-panel [role='alert'],
+.audit-panel .audit-hint {
+  margin-top: 8px;
+}
+.audit-panel [role='alert'],
+.audit-panel:has([aria-invalid='true']) .audit-hint {
+  color: var(--bad);
+}
+.audit-panel [role='alert'] .link {
+  display: inline-flex;
+}
+.audit-interval {
+  margin-top: 16px;
+  border-top: 1px dashed var(--stroke);
+  padding-top: 12px;
+  color: var(--ink);
+}
+.audit-interval b {
+  font-size: 16px;
+}
+.audit-panel ul {
+  margin: 12px 0;
+  padding: 6px 14px;
+  list-style: none;
+  background: var(--soft);
+  border-radius: 7px;
+}
+.audit-panel li {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(48px, 0.4fr) minmax(132px, 1fr) 1.1fr;
+  font-size: 12.5px;
+  color: var(--dim);
+  padding: 5px 0;
+}
+.audit-panel li code {
+  color: var(--ink);
+  font-size: 12px;
+}
+@container (max-width:520px) {
+  .audit-panel .audit-caption,
+  .audit-choose {
+    gap: 8px;
+  }
+  .audit-panel label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    flex: 0 1 100%;
+  }
+  .audit-panel input {
+    width: 100%;
+  }
+  .audit-panel select {
+    flex: 1 1 auto;
+  }
+  .audit-panel li {
+    grid-template-columns: auto 1fr;
+    gap: 0 12px;
+  }
+  .audit-panel li span:last-child {
+    grid-column: 2;
+  }
+  .audit-interval {
+    gap: 0 7px;
+  }
+}
+.audit-time {
+  display: inline-block;
+}
