@@ -4,7 +4,14 @@ import {
   selectedContainer,
 } from '../../packages/contracts/kubernetes.ts'
 import { matchesRuntime } from '../../packages/plugin-sdk/src/runtime.ts'
-import { runtimeReading } from '../../packages/contracts/runtime.ts'
+import {
+  gatewayLimits,
+  isGateway,
+  runtimeProbeMs,
+  runtimeReadMs,
+  runtimeReading,
+  type RuntimeReading,
+} from '../../packages/contracts/runtime.ts'
 import { pinnedDigest, artifactDigest } from '../../packages/contracts/images.ts'
 import { Client } from 'pg'
 import { z } from 'zod'
@@ -141,20 +148,38 @@ async function sampleRuntime(
 ): Promise<Sample> {
   const url = new URL(r.url)
   if (candidate) url.searchParams.set('candidate', candidate)
-  const response = await fetch(url, {
-    headers: { authorization: 'Bearer ' + config.secret(r.bearer), 'cache-control': 'no-cache' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(15000),
-  })
-  if (!response.ok) {
-    await response.body?.cancel()
-    return unknown(
-      candidate
-        ? '预检未通过，请核对运行版本、健康状态和制品是否已入库'
-        : '无法读取部署目标，请核对连接和只读凭据',
+  const gateway = isGateway(r.target.kind)
+  const deadline = AbortSignal.timeout(
+    gateway && candidate ? gatewayLimits.workspacePreviewMs : runtimeReadMs,
+  )
+  const timeout = () =>
+    unknown(
+      '网关核验超时。请核查上游能否在 ' +
+        runtimeProbeMs / 1000 +
+        ' 秒内响应，以及代理等待时长，再重试。',
     )
+  let data: RuntimeReading
+  try {
+    const response = await fetch(url, {
+      headers: { authorization: 'Bearer ' + config.secret(r.bearer), 'cache-control': 'no-cache' },
+      redirect: 'error',
+      signal: deadline,
+    })
+    if (!response.ok) {
+      await response.body?.cancel()
+      if (gateway && response.status === 504) return timeout()
+      return unknown(
+        candidate
+          ? '预检未通过，请核对运行版本、健康状态和制品是否已入库'
+          : '无法读取部署目标，请核对连接和只读凭据',
+      )
+    }
+    data = runtimeReading.parse(JSON.parse(await limitedText(response, 16384)))
+    deadline.throwIfAborted()
+  } catch (error) {
+    if (gateway && deadline.aborted) return timeout()
+    throw error
   }
-  const data = runtimeReading.parse(JSON.parse(await limitedText(response, 16384)))
   if (!matchesRuntime(data.target, r.target) || data.candidate?.digest !== candidate)
     return unknown('部署目标、策略指纹或候选制品已变化')
   const mismatch = !!expected && data.current.digest !== expected

@@ -28,7 +28,10 @@ export async function listen(
 ) {
   return serveReceiver(spec.port, delivery(spec, secrets, journal), log)
 }
-type Reader = { secrets: Secrets; read: (candidate?: string) => Promise<RuntimeReading> }
+type Reader = {
+  secrets: Secrets
+  read: (candidate: string | undefined, signal: AbortSignal) => Promise<RuntimeReading>
+}
 function hash(value: string) {
   return createHash('sha256').update(value).digest()
 }
@@ -39,7 +42,7 @@ export async function serveReceiver(
   reader?: Reader,
 ) {
   let inspecting = false
-  const running = new Set<Promise<void>>()
+  const running = new Set<Promise<unknown>>()
   const signal = new AbortController()
   const server = createServer(
     { headersTimeout: 5000, requestTimeout: 10000, keepAliveTimeout: 2000, maxHeaderSize: 8192 },
@@ -68,14 +71,27 @@ export async function serveReceiver(
             return res.writeHead(400).end()
           if (inspecting || signal.signal.aborted) return res.writeHead(503).end()
           inspecting = true
+          const disconnected = new AbortController()
+          const cancel = () => disconnected.abort()
+          res.once('close', cancel)
+          let inspection: Promise<RuntimeReading> | undefined
           try {
-            const status = await reader.read(candidate)
+            const scope = AbortSignal.any([signal.signal, disconnected.signal])
+            inspection = reader.read(candidate, scope)
+            running.add(inspection)
+            const status = await inspection
+            scope.throwIfAborted()
             res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(status))
           } finally {
+            res.off('close', cancel)
+            if (inspection) running.delete(inspection)
             inspecting = false
           }
-        } catch {
-          res.writeHead(503).end()
+        } catch (error) {
+          if (!res.destroyed && !res.headersSent)
+            res
+              .writeHead(error instanceof DOMException && error.name === 'TimeoutError' ? 504 : 503)
+              .end()
         }
         return
       }

@@ -92,7 +92,7 @@ async function main() {
     listen: (journal) =>
       serveReceiver(spec.port, hostDelivery(spec, secrets, journal, driver), console.info, {
         secrets,
-        read: (digest) => inspectHost(spec, driver, digest),
+        read: (digest, signal) => inspectHost(spec, driver, digest, signal),
       }),
     recover: (journal, ...params) =>
       hostDelivery(spec, secrets, journal, driver).recover(...params),

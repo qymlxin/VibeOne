@@ -83,3 +83,77 @@ test('one journal serializes only bound runtime changes and records the observed
   assert.equal(log.active()?.appliedIdentity, 'after')
   assert.equal(log.active()?.host?.previous, priorDigest)
 })
+
+test(
+  'runtime inspection cancels on disconnect and shutdown, returns a private timeout and admits a fresh request',
+  { timeout: 8000 },
+  async (t) => {
+    const gate = () => {
+      let release!: () => void
+      const wait = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return { wait, release }
+    }
+    let mode = 'waiting',
+      opened = gate(),
+      aborted = gate(),
+      closed = false
+    const service = await serveReceiver(
+      0,
+      {
+        accept() {
+          throw Error('unexpected write')
+        },
+      },
+      () => {},
+      {
+        secrets,
+        async read(_digest, signal) {
+          if (mode === 'waiting') {
+            opened.release()
+            await new Promise<void>((resolve) =>
+              signal.addEventListener('abort', () => resolve(), { once: true }),
+            )
+            aborted.release()
+            signal.throwIfAborted()
+          }
+          if (mode === 'timeout') throw new DOMException('private peer address', 'TimeoutError')
+          return { target: host, current: { digest: priorDigest }, healthy: true }
+        },
+      },
+    )
+    t.after(async () => {
+      if (!closed) await service.close()
+    })
+    const address = service.address
+    assert.ok(address && typeof address !== 'string')
+    const get = (signal?: AbortSignal) =>
+      fetch('http://127.0.0.1:' + address.port + '/status', {
+        headers: { authorization: 'Bearer ' + secrets().token },
+        signal,
+      })
+    const controller = new AbortController()
+    const request = get(controller.signal).catch(() => undefined)
+    await opened.wait
+    assert.equal((await get()).status, 503)
+    controller.abort()
+    await aborted.wait
+    assert.equal(await request, undefined)
+    mode = 'timeout'
+    const timeout = await get()
+    assert.equal(timeout.status, 504)
+    assert.equal(await timeout.text(), '')
+    mode = 'healthy'
+    assert.equal((await get()).status, 200)
+    mode = 'waiting'
+    opened = gate()
+    aborted = gate()
+    const final = get().catch(() => undefined)
+    await opened.wait
+    await service.close()
+    closed = true
+    await aborted.wait
+    assert.equal(await final, undefined)
+  },
+)

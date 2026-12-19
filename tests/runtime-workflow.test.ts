@@ -109,8 +109,8 @@ async function verifyTraffic(t: TestContext, baseline: RuntimeVersion, selected:
     const candidate = new URL(req.url!, 'http://example.org').searchParams.get('candidate')
     if (candidate) assert.equal(candidate, nextDigest)
     assert.equal(req.headers.authorization, 'Bearer ' + testKey('RUNTIME_READ'))
-    if (mode === 'down') {
-      res.writeHead(503).end('private-error')
+    if (mode === 'down' || mode === 'timeout') {
+      res.writeHead(mode === 'timeout' ? 504 : 503).end('private-error')
       return
     }
     res.end(
@@ -137,9 +137,14 @@ async function verifyTraffic(t: TestContext, baseline: RuntimeVersion, selected:
   await assert.rejects(probes.run(s.ctx('reviewer'), s.config, 'gateway', ref))
   await assert.rejects(run('business', true))
   assert.throws(() => s.act(plan), /重新核验/)
-  for (mode of ['down', 'ill', 'profile', 'wrong']) {
+  for (mode of ['down', 'ill', 'profile', 'wrong', 'timeout']) {
     const failed = await run('gateway', true)
     assert.notEqual(failed.status, 'healthy')
+    if (mode === 'timeout') {
+      assert.equal(failed.status, 'unknown')
+      assert.equal(failed.runtime, undefined)
+      assert.match(failed.summary, /网关核验超时.*2\.5 秒/)
+    }
     assert.throws(() => s.act({ ...plan, preview: failed.id }), /重新核验/)
   }
   mode = 'normal'
