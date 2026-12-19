@@ -48,6 +48,11 @@ export const ticketRows = z
   .max(recordLimit)
   .refine((rows) => rows.every((row, i) => i === 0 || row.line > rows[i - 1]!.line))
   .refine((rows) => new TextEncoder().encode(JSON.stringify(rows)).byteLength <= rowsLimit)
+export const ticketInput = z.strictObject({ rows: ticketRows })
+const proof = z.string().regex(/^[a-f0-9]{64}$/)
+export const ticketCommit = ticketInput.extend({ type: z.literal('import.tickets'), token: proof })
+export type TicketCommit = z.infer<typeof ticketCommit>
+
 const editable = ['title', 'body', 'author', 'opened'] as const
 const state = z.enum(['pending', 'linked', 'dismissed'])
 export type PreviousTicket = {
@@ -72,20 +77,30 @@ export const ticketPreview = z.strictObject({
   skipped: count,
   conflicts: count,
   items: z.array(decision).max(recordLimit),
-  token: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/)
-    .optional(),
+  token: proof.optional(),
 })
 export type TicketPreview = z.infer<typeof ticketPreview>
-export type Receipt = {
-  id: string
-  createdAt: string
-  by: { id: string; name: string }
-  added: number
-  skipped: number
+export const ticketHistoryQuery = z.strictObject({
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+})
+const receipt = z.strictObject({
+  id: z.uuid(),
+  createdAt: z.iso.datetime(),
+  by: z.strictObject({ id: z.string(), name: z.string() }),
+  added: count.min(1),
+  skipped: count,
+})
+export const ticketHistory = z.strictObject({
+  offset: z.int().nonnegative(),
+  total: z.int().nonnegative(),
+  items: z.array(receipt).max(historyLimit),
+})
+export type Receipt = z.infer<typeof receipt>
+export type TicketHistory = z.infer<typeof ticketHistory>
+export type TicketOrigin = Pick<TicketRow, 'line' | 'system' | 'ticket' | 'title' | 'opened'> & {
+  batch: string
+  hasAuthor: boolean
 }
-export type TicketHistory = { offset: number; total: number; items: Receipt[] }
 
 function changed(a: TicketRow, b: TicketRow) {
   return editable.filter((key) => a[key] !== b[key])

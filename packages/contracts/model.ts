@@ -66,7 +66,7 @@ export const stageRoles: Record<Stage, readonly Role[]> = {
 }
 export const canEditCode = (role: Role) =>
   role === 'frontend' || role === 'backend' || role === 'developer'
-export const sources = [
+export const channelSources = [
   'manual',
   'github',
   'gitlab',
@@ -76,6 +76,7 @@ export const sources = [
   'cloudevents',
   'incident',
 ] as const
+export const sources = [...channelSources, 'csv'] as const
 export type Source = (typeof sources)[number]
 export interface RecordBase {
   id: string
@@ -85,6 +86,7 @@ export interface RecordBase {
 }
 export interface Intake extends RecordBase {
   source: Source
+  imported?: import('./ticket-imports.ts').TicketOrigin
   conversation?: string
   externalId: string
   author: string
@@ -498,6 +500,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
+  ticketImport: RecordBase & import('./ticket-imports.ts').Receipt
   iteration: import('./iterations.ts').Iteration
   monitor: import('./monitor.ts').MonitorState
   replyAddress: import('./feedback.ts').ReplyAddress

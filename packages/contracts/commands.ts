@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { notificationCommands } from './notifications.ts'
+import { ticketCommit } from './ticket-imports.ts'
 import { iterationDefinition, iterationNote } from './iterations.ts'
 import { maxIterationScope } from './iteration-limits.ts'
 import { clarifyingMax } from './clarifications.ts'
@@ -267,6 +268,7 @@ const iterations = [
 ] as const
 export const command = z.discriminatedUnion('type', [
   create,
+  ticketCommit,
   ...intake,
   ...work,
   ...collaboration,

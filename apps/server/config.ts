@@ -14,7 +14,7 @@ import { z } from 'zod'
 import {
   permissions,
   engines,
-  sources,
+  channelSources,
   type Member,
   type Permission,
   allowed,
@@ -311,7 +311,7 @@ const machineActors = new Set([
   'system-monitor',
   'pipeline',
   'recovery',
-  ...sources.map((source) => 'channel-' + source),
+  ...channelSources.map((source) => 'channel-' + source),
 ])
 export const configuration = z.strictObject({
   users: z

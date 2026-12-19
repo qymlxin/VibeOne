@@ -3,6 +3,7 @@ import { actor, type Context } from './context.ts'
 import { conflict } from './errors.ts'
 import { authorize, digest } from './config.ts'
 import { triage } from './intake.ts'
+import { commitTickets } from './ticket-imports.ts'
 import { work } from './work.ts'
 import type { Runs } from './runs.ts'
 import { releaseCommand } from './releases.ts'
@@ -23,6 +24,8 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
   const { store, project, member } = ctx,
     p = project.id
   switch (c.type) {
+    case 'import.tickets':
+      return commitTickets(ctx, c)
     case 'intake.add':
     case 'intake.link':
     case 'intake.dismiss':
@@ -88,6 +91,7 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
       .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
       .get(...args)
     if (prior) {
+      if (input.type === 'import.tickets') authorize(member, 'product')
       if (prior.digest !== hash) conflict('请求编号已用于不同的操作')
       return JSON.parse(String(prior.result)) as Applied
     }

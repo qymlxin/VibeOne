@@ -75,6 +75,7 @@ export const roleText: Record<Role, string> = {
 }
 export const sourceText: Record<Source, string> = {
   manual: '手动',
+  csv: '历史工单',
   github: 'GitHub',
   gitlab: 'GitLab',
   jira: 'Jira',
@@ -203,6 +204,8 @@ const actions: Record<string, string> = {
   'member.joined': '成员加入',
   'member.disable': '停用成员',
   'member.reset': '重发邀请',
+  'import.item': '导入历史工单',
+  'import.complete': '完成工单导入',
   'intake.received': '收到消息',
   'intake.linked': '关联来源',
   'intake.dismiss': '忽略收件',

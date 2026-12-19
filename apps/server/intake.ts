@@ -1,4 +1,4 @@
-import type { Actor, Intake, Source } from '../../packages/contracts/model.ts'
+import type { Actor, Intake, channelSources } from '../../packages/contracts/model.ts'
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
 import { adoptDraft, discardDraft } from './draft-receipts.ts'
 import { retainedQuestions } from './clarifications.ts'
@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto'
 export interface Incoming {
   ticket?: { number: string; objectId: string }
   chat?: { address: string; group?: boolean; robotCode?: string }
-  source: Source
+  source: (typeof channelSources)[number]
   externalId: string
   author: string
   origin: string
@@ -123,7 +123,9 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
       type: 'intake.linked',
       subject: entry.id,
       requirement: id,
-      note: entry.source + ' · ' + entry.origin,
+      note: entry.imported
+        ? entry.imported.batch + ' · CSV 第 ' + entry.imported.line + ' 行'
+        : entry.source + ' · ' + entry.origin,
     })
   }
   if (command.type === 'requirement.create') {
