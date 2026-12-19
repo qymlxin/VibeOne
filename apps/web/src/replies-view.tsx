@@ -21,6 +21,7 @@ import type {
   ReplyAction,
 } from '../../../packages/contracts/reply-page.ts'
 import { replyPageSize } from '../../../packages/contracts/clarifications.ts'
+import { DirectQuestion } from './question-fields.tsx'
 import './replies-view.css'
 
 type Props = {
@@ -260,7 +261,7 @@ export function ReplyView({ Modal, close, scope, load, act, visit, follow }: Pro
                       >
                         <span className="rp-line">
                           <span className="rp-kind">{provider(r)}</span>
-                          <strong>{r.source}</strong>
+                          <strong>{r.direct ? '直接回复 ' + r.direct.questionId : r.source}</strong>
                           <time dateTime={r.postedAt}>{format(r.postedAt)}</time>
                         </span>
                         <span className="rp-excerpt">{r.text.slice(0, 160)}</span>
@@ -317,6 +318,7 @@ export function ReplyView({ Modal, close, scope, load, act, visit, follow }: Pro
               返回列表
             </button>
             <ReplyEvidence row={row} />
+            {row.direct && <DirectQuestion question={row.direct} />}
             <div className="rp-context">
               <span>原消息 · {row.original}</span>
               {row.item && (

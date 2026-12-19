@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from 'react'
 import { ArrowLeft, CheckCircle2, RefreshCw, Send, ShieldCheck } from 'lucide-react'
+import type { QuestionChoice, QuestionMenu } from '../../../packages/contracts/feishu-questions.ts'
+import { QuestionFields, QuestionPreview, QuestionStatus } from './question-fields.tsx'
 import './feedback-view.css'
 import type { Action, State, Receipt, Report } from '../../../packages/contracts/feedback.ts'
 type Props = {
@@ -14,6 +16,7 @@ type Props = {
   close: () => void
   Modal: ComponentType<{ title: string; close: () => void; busy?: boolean; children: ReactNode }>
   load: () => Promise<Report>
+  questions?: (source: string) => Promise<QuestionMenu>
   act: (input: Action) => Promise<Receipt>
 }
 const status: Record<State, string> = {
@@ -42,6 +45,7 @@ function ReceiptRow({ receipt: r, select }: { receipt: Receipt; select?: (r: Rec
           凭证编号 <code>{r.reference}</code>
         </small>
       )}
+      <QuestionStatus direct={r.direct} />
       {r.reason && <p>{r.reason}</p>}
       {r.state === 'unknown' && select && (
         <button className="link" type="button" onClick={() => select(r)}>
@@ -51,10 +55,11 @@ function ReceiptRow({ receipt: r, select }: { receipt: Receipt; select?: (r: Rec
     </article>
   )
 }
-export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
+export function FeedbackView({ Modal, load, act, close, historyOnly, questions }: Props) {
   const [data, set] = useState<Report>()
   const [source, pick] = useState('')
   const [topic, choose] = useState('')
+  const [choice, setChoice] = useState<QuestionChoice>()
   const [busy, wait] = useState(false)
   const [loading, start] = useState(true)
   const [error, fail] = useState('')
@@ -67,7 +72,9 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
   const target = historyOnly
     ? undefined
     : (data?.targets.find((t) => t.source === source) ?? data?.targets[0])
-  const option = target?.options.find((o) => o.topic === topic) ?? target?.options[0]
+  const standard = target?.options.find((o) => o.topic === topic) ?? target?.options[0]
+  const asking = topic === 'ask' && !!target?.canAsk && !!questions
+  const option = asking ? choice : standard
   const valid =
     !historyOnly && !busy && !loading && consent && (receipt ? !!reference.trim() : option?.canSend)
   const alive = useRef(true)
@@ -83,6 +90,7 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
     start(true)
     fail('')
     check(false)
+    setChoice(undefined)
     focus(undefined)
     try {
       const result = await load()
@@ -103,6 +111,7 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
   }, [])
   function reconcile(row?: Receipt) {
     reset()
+    setChoice(undefined)
     focus(row)
     write('')
     resolve('confirmed')
@@ -119,7 +128,21 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
           resolution,
           reference: reference.trim(),
         }
-      : { action: 'send', source: target!.source, topic: option!.topic, review: option!.review }
+      : asking
+        ? {
+            action: 'ask',
+            source: target!.source,
+            questionId: choice!.questionId,
+            template: choice!.template,
+            review: choice!.review,
+            confirmed: true,
+          }
+        : {
+            action: 'send',
+            source: target!.source,
+            topic: standard!.topic,
+            review: standard!.review,
+          }
     wait(true)
     reset()
     try {
@@ -212,6 +235,7 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
                         value={target.source}
                         onChange={(e) => {
                           reset()
+                          setChoice(undefined)
                           pick(e.target.value)
                           choose('')
                         }}
@@ -227,14 +251,16 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
                     {target.issue ? (
                       <p className="feedback-help">{target.issue}</p>
                     ) : (
-                      option && (
+                      standard && (
                         <>
                           <label>
                             反馈内容
                             <select
-                              value={option.topic}
+                              aria-label="反馈内容"
+                              value={asking ? 'ask' : standard.topic}
                               onChange={(e) => {
                                 reset()
+                                setChoice(undefined)
                                 choose(e.target.value)
                               }}
                             >
@@ -243,21 +269,41 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
                                   {o.title}
                                 </option>
                               ))}
+                              {target.canAsk && questions && <option value="ask">逐题追问</option>}
                             </select>
                           </label>
-                          <div className="feedback-preview">
-                            <strong>
-                              <ShieldCheck size={15} />
-                              对外全文
-                            </strong>
-                            <p>{option.message}</p>
-                          </div>
-                          <p className="feedback-help">
-                            仅发送以上文字至所选来源。平台受理不代表对方已读。
-                          </p>
-                          {option.state && (
+                          {asking ? (
+                            <>
+                              <QuestionFields
+                                key={target.source}
+                                source={target.source}
+                                load={questions}
+                                select={(value) => {
+                                  setChoice(value)
+                                  check(false)
+                                }}
+                              />
+                              {choice && (
+                                <QuestionPreview value={choice} consent={consent} agree={check} />
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <div className="feedback-preview">
+                                <strong>
+                                  <ShieldCheck size={15} />
+                                  对外全文
+                                </strong>
+                                <p>{standard.message}</p>
+                              </div>
+                              <p className="feedback-help">
+                                仅发送以上文字至所选来源。平台受理不代表对方已读。
+                              </p>
+                            </>
+                          )}
+                          {option?.state && (
                             <p role="status">
-                              本条反馈 · {status[option.state]}
+                              {asking ? '本题本轮' : '本条反馈'} · {status[option.state]}
                               {!option.canSend && ['rejected', 'missing'].includes(option.state)
                                 ? ' · 已达重试上限'
                                 : ''}
@@ -305,7 +351,7 @@ export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
             )}
           </fieldset>
         </div>
-        {!receipt && option?.canSend && !loading && (
+        {!receipt && !asking && option?.canSend && !loading && (
           <label className="feedback-check">
             <input
               type="checkbox"

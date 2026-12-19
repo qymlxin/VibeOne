@@ -1,17 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LockKeyhole, CornerDownRight, ShieldCheck } from 'lucide-react'
+import type {
+  QuestionChoice as Choice,
+  QuestionMenu as Menu,
+} from '../../../packages/contracts/feishu-questions.ts'
+import type { ReplyRow } from '../../../packages/contracts/reply-page.ts'
 import './question-fields.css'
 
-type Choice = {
-  questionId: string
-  template: string
-  title: string
-  message: string
-  review: string
-  state?: string
-  canSend: boolean
-}
-type Menu = { source: string; questions: { id: string; question: string; options: Choice[] }[] }
 export function QuestionFields({
   source,
   load,
@@ -139,12 +134,7 @@ export function QuestionPreview({
 
       {value.canSend && (
         <label className="feedback-check">
-          <input
-            type="checkbox"
-            checked={consent}
-
-            onChange={(e) => agree(e.target.checked)}
-          />
+          <input type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
           我已确认该问法可公开，并核对接收方和对外全文
         </label>
       )}
@@ -158,11 +148,7 @@ function PublicScope() {
     </p>
   )
 }
-export function DirectQuestion({
-  question,
-}: {
-  question: { questionId: string; title: string; message: string }
-}) {
+export function DirectQuestion({ question }: { question: NonNullable<ReplyRow['direct']> }) {
   return (
     <section aria-label="被直接回复的追问" className="fq-direct">
       <strong>

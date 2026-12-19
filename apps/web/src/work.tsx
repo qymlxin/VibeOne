@@ -49,6 +49,7 @@ import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
 import { Dependencies } from './dependencies.tsx'
 import { WithdrawAction } from './withdrawal-view.tsx'
+import type { QuestionMenu } from '../../../packages/contracts/feishu-questions.ts'
 import { FeedbackView } from './feedback-view.tsx'
 import {
   feedbackProviders,
@@ -197,6 +198,9 @@ function Feedback({
       Modal={Modal}
       close={close}
       load={() => request<FeedbackReport>(endpoint)}
+      questions={(source) =>
+        request<QuestionMenu>(endpoint + '/questions?source=' + encodeURIComponent(source))
+      }
       act={async (input) => {
         try {
           const result = await request<Receipt>(endpoint, input)

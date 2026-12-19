@@ -5,7 +5,7 @@ import {
   QuestionFields,
   QuestionPreview,
   QuestionStatus,
-} from './question-fields.tsx'
+} from '../../apps/web/src/question-fields.tsx'
 import { ReplyEvidence } from '../../apps/web/src/replies-view.tsx'
 import '../../apps/web/src/feedback-view.css'
 import '../../apps/web/src/form-frame.css'
