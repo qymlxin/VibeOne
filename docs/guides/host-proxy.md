@@ -55,6 +55,14 @@ for path in / /api/session /THIRD_PARTY_NOTICES.json; do
 done
 ```
 
+If upgrading an older NGINX profile, regenerate and review the server include after updating VibeOne. An older include can reject requests that carry an explicit HTTPS default port. Validate, reload and require HTTP 200 from the check below. Prometheus clients can send this form of Host. Traefik needs the updated application and the existing Host-preserving service. Keep the configured domain bare and the browser origin exactly `https://desk.corp.test`. Other ports remain outside that origin.
+
+```sh
+curl --disable --fail --silent --show-error --max-time 10 --noproxy '*' \
+  --resolve desk.corp.test:443:127.0.0.1 --header 'Host: desk.corp.test:443' \
+  --output /dev/null --write-out 'HTTP %{response_code}\n' https://desk.corp.test/api/session
+```
+
 From an authorized client on another machine, check DNS and the sign-in page. Without credentials, `/api/session` must return a null user. Sign in with a test account and verify the intended project. The secure cookie should carry `Secure`, `HttpOnly` and `SameSite=Strict`. Reopen a separate anonymous session and check that no project data remains. Do not copy cookies, keys or callback URLs into tickets or command history.
 
 From that same external client, every probe below must be denied even with a spoofed forwarding header. Expect 403 or 404, or 400 for a rejected encoding. Any 2xx, redirect or upstream health response blocks publication. Do not use a local tunnel for this test.

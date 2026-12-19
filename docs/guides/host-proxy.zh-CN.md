@@ -55,6 +55,14 @@ for path in / /api/session /THIRD_PARTY_NOTICES.json; do
 done
 ```
 
+旧版 NGINX 站点升级 VibeOne 后，请重新生成并审查 server 片段。旧片段可能拒绝显式携带默认 HTTPS 端口的请求。验证并重载后，下列命令应返回 HTTP 200。Prometheus 客户端可能使用这种 Host。Traefik 只需升级应用并保留现有的 Host 透传服务。安装域名仍不含端口，浏览器源仍为 `https://desk.corp.test`，不允许其他端口。
+
+```sh
+curl --disable --fail --silent --show-error --max-time 10 --noproxy '*' \
+  --resolve desk.corp.test:443:127.0.0.1 --header 'Host: desk.corp.test:443' \
+  --output /dev/null --write-out 'HTTP %{response_code}\n' https://desk.corp.test/api/session
+```
+
 在另一台获授权的客户端检查 DNS 和登录页。无凭据时 `/api/session` 应返回空用户。使用测试账号登录，确认能访问预期项目，登录 Cookie 带有 `Secure`、`HttpOnly` 和 `SameSite=Strict`。再开启独立匿名会话，确认没有项目数据残留。不要把 Cookie、密钥或回调 URL 粘贴到工单或命令历史。
 
 在同一外部客户端执行以下检查。即使带有伪造转发头，每条探针也应被拒绝，预期为 403、404 或因编码被拒绝返回 400。任何 2xx、重定向或上游健康响应均需阻止发布。测试期间禁用本机隧道。

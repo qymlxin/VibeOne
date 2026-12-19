@@ -28,6 +28,17 @@ export function machine(req: FastifyRequest, config: Config, secret?: string) {
     'invalid_credential',
   )
 }
+// Node's normalized header map keeps only the first Host. Reject ambiguous HTTP/1 requests.
+function singleHost(raw: readonly string[]) {
+  let seen = false
+  for (let i = 0; i < raw.length; i += 2) {
+    if (raw[i]?.toLowerCase() !== 'host') continue
+    if (seen) return false
+    seen = true
+  }
+  return seen
+}
+
 export function secureAccess(
   app: FastifyInstance,
   config: Config,
@@ -38,6 +49,9 @@ export function secureAccess(
   const directory = new Directory(config, store, demo)
   const publicUrl = new URL(origin)
   const secure = publicUrl.protocol === 'https:'
+  const authorities = new Set([publicUrl.host])
+  // Some scrapers include :443. Do not normalize incoming Host as a URL or trust forwarding headers.
+  if (secure && !publicUrl.port) authorities.add(publicUrl.hostname + ':443')
   const cookie = secure ? '__Host-vibeone' : 'vibeone-' + (publicUrl.port || 'local')
   const sessions = new Map<string, { id: string; expires: number; revision: string }>()
   function clean() {
@@ -116,11 +130,9 @@ export function secureAccess(
   app.addHook('onRequest', async (req, reply) => {
     if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store')
     if (req.url === '/healthz' || req.url === '/readyz') return
-    requireThat(
-      req.headers.host?.toLowerCase() === publicUrl.host.toLowerCase(),
-      '主机与服务配置不符',
-      403,
-    )
+    requireThat(singleHost(req.raw.rawHeaders), '请求必须有且只有一个 Host', 400)
+    const host = req.headers.host
+    requireThat(host && authorities.has(host.toLowerCase()), '主机与服务配置不符', 403)
     if (req.headers.origin !== undefined)
       requireThat(req.headers.origin === publicUrl.origin, '禁止跨站请求', 403)
     if (

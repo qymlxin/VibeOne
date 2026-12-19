@@ -223,3 +223,66 @@ test('members and service integrations behind the same proxy receive independent
     undefined,
   )
 })
+
+test('HTTPS accepts its explicit default port without broadening Host, Origin or bearer scope', async (t) => {
+  const { config, store } = fixture(t, { metricsKey: 'METRICS_KEY' })
+  const app = await createServer({ config, store, origin })
+  t.after(() => app.close())
+  const scrape = (value: string | string[], token = 'METRICS_KEY') => {
+    const request: Record<string, string | string[]> = {
+      host: value,
+      'x-forwarded-host': host,
+      authorization: 'Bearer ' + testKey(token),
+    }
+    return app.inject({ url: '/api/metrics/ONE', headers: request })
+  }
+  for (const authority of [host, host.toUpperCase(), host + ':443', host.toUpperCase() + ':443']) {
+    const result = await scrape(authority)
+    assert.equal(result.statusCode, 200, authority)
+    assert.equal(result.headers['cache-control'], 'no-store')
+    assert.match(result.body, /vibeone_requirements/)
+  }
+  assert.equal((await scrape(host + ':443', 'USER_ADMIN')).statusCode, 401)
+  for (const invalid of [
+    'other.test',
+    host + '.',
+    host + ':',
+    host + ':80',
+    host + ':0443',
+    host + ':443:443',
+    host + ':8443',
+    'other@' + host + ':443',
+    host + ':443/',
+    'example.' + host + ':443',
+    host.replaceAll('.', 'x') + ':443',
+    host + ',other.test',
+  ]) {
+    assert.equal((await scrape(invalid)).statusCode, 403, invalid)
+  }
+  for (const more of [host, 'other.test'])
+    assert.equal((await scrape([host + ':443', more])).statusCode, 400)
+  const login = (source: string) =>
+    app.inject({
+      url: '/api/session',
+      method: 'POST',
+      headers: { ...headers, host: host + ':443', origin: source },
+      payload: { token: testKey('USER_ADMIN') },
+    })
+  assert.equal((await login(origin + ':443')).statusCode, 403)
+  assert.equal((await login('https://other.test')).statusCode, 403)
+  assert.equal((await login(origin)).statusCode, 200)
+})
+
+test('custom HTTPS and loopback HTTP origins keep their exact port', async (t) => {
+  for (const site of [origin + ':8443', 'http://127.0.0.1:4318', 'http://localhost']) {
+    const { config, store } = fixture(t)
+    const app = await createServer({ config, store, origin: site })
+    t.after(() => app.close())
+    const url = new URL(site)
+    const get = (authority: string) =>
+      app.inject({ url: '/api/session', headers: { host: authority } })
+    assert.equal((await get(url.host)).statusCode, 200)
+    assert.equal((await get(url.hostname + ':443')).statusCode, 403)
+    if (url.port) assert.equal((await get(url.hostname)).statusCode, 403)
+  }
+})

@@ -25,7 +25,7 @@ ${local ? '        allow 127.0.0.1;\n        deny all;\n' : ''}        proxy_pas
     ssl_certificate ${tls}/fullchain.pem;
     ssl_certificate_key ${tls}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
-    if ($http_host != "${hostname}") { return 421; }
+    if ($http_host !~* "^${hostname.replaceAll('.', '[.]')}(:443)?$") { return 421; }
 
     access_log off;
     error_log /dev/null crit;

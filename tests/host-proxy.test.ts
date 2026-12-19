@@ -142,7 +142,7 @@ test('NGINX site preserves upstream requests, denies unknown routes and isolates
   for (const line of [
     'listen 443 ssl;',
     'server_name desk.corp.test;',
-    'if ($http_host != "desk.corp.test") { return 421; }',
+    'if ($http_host !~* "^desk[.]corp[.]test(:443)?$") { return 421; }',
     'proxy_set_header Host $http_host;',
     'proxy_set_header Forwarded "";',
     'proxy_set_header X-Forwarded-For $remote_addr;',
@@ -420,6 +420,35 @@ async function checkPaths(visit: Visit, received: () => number) {
   }
 }
 
+async function checkScrape(visit: Visit, token: string) {
+  const authorization = 'Bearer ' + token
+  for (const host of [
+    site.hostname,
+    site.hostname + ':443',
+    site.hostname.toUpperCase() + ':443',
+  ]) {
+    const result = await visit('/api/metrics/ONE', { headers: { host, authorization } })
+    assert.equal(result.status, 200, host)
+    assert.match(result.body, /vibeone_requirements/)
+    assert.equal(result.headers['cache-control'], 'no-store')
+  }
+  for (const host of [
+    site.hostname + ':8443',
+    site.hostname + ':0443',
+    site.hostname + '.:443',
+    site.hostname.replaceAll('.', 'x') + ':443',
+  ]) {
+    const result = await visit('/api/metrics/ONE', {
+      headers: { host, authorization, 'x-forwarded-host': site.hostname },
+    })
+    assert.ok(
+      [400, 403, 404, 421].includes(result.status),
+      host + ' should be refused, got ' + result.status,
+    )
+    assert.equal(result.body.includes('vibeone_requirements'), false)
+  }
+}
+
 async function checkIdentity(visit: Visit, token: string, seen: () => string | undefined) {
   const session = '/api/session'
   const page = await visit(session)
@@ -491,6 +520,7 @@ if (requested) {
         const config = loadConfig(
           {
             ...data,
+            projects: data.projects.map((project) => ({ ...project, metricsKey: 'METRICS_KEY' })),
             users: [...data.users, { id: 'sso', subject: 'lab-user' }],
             oidc: {
               issuer: 'https://127.0.0.1:9',
@@ -520,11 +550,14 @@ if (requested) {
         assert.ok(address && typeof address === 'object')
         const { visit, logs } = await startProxy(lab, proxy, address.port)
         await checkPaths(visit, () => seen.length)
+        await checkScrape(visit, testKey('METRICS_KEY'))
         const token = testKey('USER_ADMIN')
         const cookie = await checkIdentity(visit, token, () => seen.at(-1))
         const signature = await checkHook(visit, testKey('GITHUB_KEY'), () => seen.length)
         const output = await logs()
         for (const value of [
+          testKey('METRICS_KEY'),
+          '/api/metrics/',
           'vo-query-sentinel',
           'vo-body-sentinel',
           token,
