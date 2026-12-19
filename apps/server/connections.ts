@@ -224,6 +224,17 @@ function write(project: Project, row: Draft, key: Reference) {
         required: items(v.required),
         requireRunnerTree: v.requireRunnerTree === 'yes',
         key: key('BUILD'),
+        ...(v.requireMerge === 'yes'
+          ? {
+              merge: {
+                provider: v.forge as 'github' | 'gitlab',
+                projectId: Number(v.repositoryId),
+                projectUrl: v.repositoryUrl!,
+                branch: v.branch!,
+                token: key('MERGE_READ', 'operator'),
+              },
+            }
+          : {}),
       }
       break
     case 'promotion':

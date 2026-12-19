@@ -113,6 +113,19 @@ const number = (id: string, title: string, initial?: string): Field => ({
   format: 'integer',
   initial,
 })
+const mergeFields: Field[] = [
+  select('forge', '代码平台', [
+    ['github', 'GitHub'],
+    ['gitlab', 'GitLab'],
+  ]),
+  text('repositoryUrl', '代码仓库地址', 'https://github.com/org/orders', {
+    format: 'url',
+    limit: 1000,
+    hint: '填写 HTTPS 项目主页地址，省略末尾的 / 或 .git。',
+  }),
+  number('repositoryId', '仓库数字编号'),
+  text('branch', '目标分支', 'main', { limit: 180 }),
+]
 const feedback = flag('feedback', '允许人工回告业务方', false, '仅新收件生效，发送前需要逐次确认。')
 const reply: Field = {
   ...list('replyTo', '回告会话白名单', '仅允许已启用的接收会话', 'labels'),
@@ -290,6 +303,8 @@ export const catalog: Template[] = [
         false,
         '要求项目启用允许写入的编码执行器。',
       ),
+      flag('requireMerge', '核对仓库合并记录', false, '需要独立的只读令牌，CI 需上报合并编号。'),
+      ...mergeFields.map((field): Field => ({ ...field, when: ['requireMerge', 'yes'] })),
     ],
     generated,
   ),

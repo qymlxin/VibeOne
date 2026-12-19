@@ -11,6 +11,7 @@ import {
   type Permission,
   allowed,
 } from '../../packages/contracts/model.ts'
+import { mergeTarget, validProject } from '../../packages/contracts/merge.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
 import { imageBinding, imageMapping } from '../../packages/contracts/kubernetes.ts'
 import { packagePattern, type ImageTarget } from '../../packages/contracts/images.ts'
@@ -174,6 +175,7 @@ const projectSchema = z.strictObject({
       package: z.string().regex(packagePattern),
       required: z.array(slug).min(1).max(30),
       requireRunnerTree: z.boolean().optional(),
+      merge: mergeTarget.extend({ token: secretRef }).refine(validProject).optional(),
     })
     .optional(),
   feishu: chat.extend({ feedback: replyChat.optional() }).optional(),
@@ -308,6 +310,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   register(oidc?.secret, false)
   users.forEach((user) => register(user.key))
   const apps: string[] = []
+  const mergeCredentials: string[] = []
   const replyCredentials: string[] = []
   for (const project of projects) {
     unique(ids(project.members), 'membership')
@@ -343,6 +346,14 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         throw Error('Invalid GitLab signing token for ' + project.gitlab.secret)
     }
     if (project.runnerPolicy) unique(project.runnerPolicy.engines, 'official SDK engine')
+    if (project.quality?.merge) {
+      const { token } = project.quality.merge
+      register(token, false)
+      const value = secret(token)
+      if (!/^[\x21-\x7e]{8,8192}$/.test(value))
+        throw Error('Invalid read token for merge verification')
+      mergeCredentials.push(value)
+    }
     if (project.quality) unique(project.quality.required, 'build check')
     const path = project.promotionPath
     if (path) {
@@ -423,6 +434,8 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     }
     for (const sub of project.subscriptions) register(sub.signingKey)
   }
+  if (mergeCredentials.some((v) => count.get(v) !== 1))
+    throw Error('Merge read tokens must be dedicated to one project')
   if (replyCredentials.some((v) => count.get(v) !== 1))
     throw Error('Feedback tokens must be dedicated to one service')
   unique(apps, 'chat application')

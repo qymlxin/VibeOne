@@ -1,3 +1,4 @@
+import { mergeTarget, validProject } from './merge.ts'
 import { z } from 'zod'
 import { catalog, keyFor, templateFor, type Field, type Inputs, type Template } from './catalog.ts'
 import { dnsName, packagePattern, validDigest, validRepository } from './images.ts'
@@ -123,6 +124,17 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     !items(values.replyTo).every((item) => items(values.conversations).includes(item))
   )
     throw Error('回告会话必须包含在收件白名单内。')
+  if (
+    template.kind === 'quality' &&
+    values.requireMerge === 'yes' &&
+    !mergeTarget.refine(validProject).safeParse({
+      provider: values.forge,
+      projectId: Number(values.repositoryId),
+      projectUrl: values.repositoryUrl,
+      branch: values.branch,
+    }).success
+  )
+    throw Error('请核对代码平台、HTTPS 仓库地址、数字编号和目标分支。')
   if (values.robot && !/^[A-Za-z0-9_-]{1,128}$/.test(values.robot))
     throw Error('请核对机器人编码。')
   if (template.kind === 'kubernetes' && values.pinned === 'yes' && values.auth !== 'yes')

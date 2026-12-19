@@ -237,6 +237,16 @@ function policy(project: Project, key: string) {
           package: item.package,
           checks: item.required,
           requireRunnerTree: !!item.requireRunnerTree,
+          ...(item.merge
+            ? {
+                merge: {
+                  provider: item.merge.provider,
+                  projectId: item.merge.projectId,
+                  projectUrl: item.merge.projectUrl,
+                  branch: item.merge.branch,
+                },
+              }
+            : {}),
         }
       break
     }
