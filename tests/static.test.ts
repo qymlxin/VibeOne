@@ -38,6 +38,12 @@ test('an upgrade revalidates the shell and caches only content-addressed static 
       name,
     )
   }
-  assert.equal((await get('api/session')).headers['cache-control'], 'no-store')
+  const session = await get('api/session')
+  assert.equal(session.headers['cache-control'], 'no-store')
+  assert.equal(session.headers['x-ratelimit-remaining'], '599')
+  assert.equal(
+    (await get('index.html')).headers['x-ratelimit-remaining'],
+    String(600 - 2 - fixed.length - versioned.length),
+  )
   assert.equal((await get('assets/index-9tji7gnx.js')).statusCode, 404)
 })

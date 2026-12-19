@@ -5,3 +5,7 @@ The 7069835 production build sends a 619642 byte application script to the unaut
 Follow [Vite load-error guidance](https://vite.dev/guide/build#load-error-handling) and [Fastify static](https://github.com/fastify/fastify-static) for revalidating HTML and caching only versioned static files. Keep APIs private. When a script cannot load, preserve the app shell and navigation. Give an explicit manual reload action that preserves the hash and warns about local drafts. Never auto-reload or echo module URLs to users. Exercise loading and error previews under slow or offline conditions before wiring. Verify small screens, both themes, keyboard and low-motion settings.
 
 Production checks must exercise an unauthenticated login, deep links for both code paths, switching screens, a failed dynamic fetch on an upgrade, explicit recovery, and cache headers. Compare the initial resource set and actual entry size without raising the bundler warning threshold.
+
+## Shared limits under rapid navigation
+
+The 65-case browser run hit a 429 on the administrator inventory while entering the systemd guide. Static content shared the general API bucket. Split the Fastify static handler into a separate rate key for each existing client identity, classified by the matched route. Keep both ceilings at 600/minute and retain all narrower authentication and project limits. Test the actual counters and repeat the full run with the same workload.

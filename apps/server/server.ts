@@ -58,7 +58,8 @@ export async function createServer(options: ServerOptions) {
   await app.register(rateLimit, {
     max: 600,
     timeWindow: 60_000,
-    keyGenerator: (req) => bucket(req),
+    // Keep module, font and stylesheet loads out of the project's API allowance.
+    keyGenerator: (req) => (req.routeOptions.url === '/*' ? 'static/' : '') + bucket(req),
   })
   await app.register(helmet, {
     contentSecurityPolicy: {
