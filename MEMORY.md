@@ -229,3 +229,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The verified setup wizard exports a separate project template. Tested keyboard selection, clearing consent after changes, a 320 px accessibility check and activation on an existing instance.
 - Documented identity matching, backup and review, new authorization, postchecks and project-history safeguards for operators.
 - Designed optional public status replies for five channels with verified destinations, explicit per-post review and durable ambiguity handling. Provider validation will use isolated transports.
+- Exercised private feedback prototypes across three widths, both themes, disabled and unavailable targets, changing consent, uncertain sends, reconciliation and confirmed retry. No outbound calls.

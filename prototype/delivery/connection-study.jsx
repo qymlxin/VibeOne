@@ -18,9 +18,25 @@ import { PlanTarget } from '../../apps/web/src/plan-target.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import '../../apps/web/src/form-frame.css'
 import { downloadJson } from '../../apps/web/src/download.ts'
+const feedback = {
+  id: 'feedback',
+  title: '允许人工回告业务方',
+  type: 'check',
+  initial: 'no',
+  hint: '仅新收件生效，发送前需要逐次确认。',
+}
+const replyTo = {
+  id: 'replyTo',
+  title: '回告会话白名单',
+  type: 'memo',
+  when: ['feedback', 'yes'],
+  hint: '限收件白名单中的会话。',
+}
 const chat = [
   { id: 'appId', title: '应用 ID', placeholder: 'cli_abcd1234' },
   { id: 'conversations', title: '会话白名单', hint: '每行填写一个会话编号。', type: 'memo' },
+  feedback,
+  replyTo,
 ]
 const fields = [
   { id: 'id', title: '资源编号', placeholder: 'orders-api' },
@@ -39,12 +55,19 @@ const card = (section, kind, title, about, icon, fields = [], repeat = false) =>
 })
 const catalog = [
   card('业务收集', 'feishu', '飞书', '通过长连接接收指定群聊中的业务消息。', MessageSquare, chat),
-  card('业务收集', 'dingtalk', '钉钉', '订阅企业应用消息，限制允许接入的会话。', Inbox, chat),
+  card('业务收集', 'dingtalk', '钉钉', '订阅企业应用消息，限制允许接入的会话。', Inbox, [
+    ...chat,
+    { id: 'robot', title: '机器人编码', when: ['feedback', 'yes'] },
+  ]),
   card('业务收集', 'github', 'GitHub Issues', '将指定仓库的问题整理为需求来源。', GitBranch, [
     { id: 'repository', title: '代码仓库', placeholder: 'org/repo' },
+    feedback,
   ]),
   card('业务收集', 'gitlab', 'GitLab Issues', '接收指定项目的工单。', GitPullRequest),
-  card('业务收集', 'jira', 'Jira Cloud', '按站点、项目和标签筛选工单。', ClipboardList),
+  card('业务收集', 'jira', 'Jira Cloud', '按站点、项目和标签筛选工单。', ClipboardList, [
+    feedback,
+    { id: 'cloudId', title: '云端站点编号', when: ['feedback', 'yes'] },
+  ]),
   card('业务收集', 'intake', 'CloudEvents', '使用标准事件对接自有系统。', Webhook),
   card('开发与评审', 'runner', '编码执行器', '仅允许 Codex 和 Claude Code 官方 SDK。', Bot, [
     {
