@@ -200,3 +200,5 @@ npm run verify:load -- --gateway traefik --start direct --size 5000 --clients 16
 ```
 
 Run the same workload with `--start pooled`. Each run uses its own test site and ephemeral certificate, verifies the service name, and binds to local unprivileged ports. It invokes the selected binary, leaving the machine’s active site configuration untouched. The NGINX test uses one worker. `gateway` is `null` on the plain HTTP control. Check the version, the first and subsequent distributions, agent pool preparation and the separate count of service connection events. A pooled client reuses connections up to the proxy. The proxy may open its own upstream connections. Do not apply one product’s settings or results to another gateway or version.
+
+The `seconds` field includes only the timed requests. `shutdownAndVerificationMs` starts after the last response and includes releasing the clients, stopping the temporary proxy, closing the service and checking the reopened database. Initial data creation, gateway startup, warm-up and cleanup of temporary directories are outside both measurements. Check the process exit status and `integrity` before using the report.

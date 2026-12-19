@@ -165,6 +165,8 @@ async function service(settings: Lab) {
       parentPort!.postMessage('ready')
       await once(parentPort!, 'message')
       lag.disable()
+      parentPort!.postMessage('draining')
+      await once(parentPort!, 'message')
     } finally {
       await app.close()
     }
@@ -368,8 +370,16 @@ async function run(settings: Lab) {
         for (let n = 0; n < cycles; n++) await client(i, n)
       }),
     )
-    const seconds = (performance.now() - start) / 1000
+    const finished = performance.now()
+    const seconds = (finished - start) / 1000
+    assert.equal(await advance(), 'draining')
+    // Release all upstream owners before closing the server. A proxy can still
+    // hold connections that have not sent an HTTP request on this socket.
+    agent.destroy()
+    await lab?.close()
+    lab = undefined
     const details = await advance()
+    const shutdownAndVerificationMs = round(performance.now() - finished)
     const all = distribution([...samples.values()].flat())
     assert.equal(all.count, clients * cycles * 12)
     assert.equal(opening.length, clients)
@@ -393,6 +403,7 @@ async function run(settings: Lab) {
           clients,
           cycles,
           seconds: round(seconds),
+          shutdownAndVerificationMs,
           requestsPerSecond: round(all.count / seconds),
           milliseconds: all,
           workspace,

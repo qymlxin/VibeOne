@@ -26,6 +26,7 @@ test('the default workload keeps the opening wave even without a later sample', 
   const report = JSON.parse(result.stdout)
   const { workspace, server } = report
   assert.equal(report.gateway, null)
+  assert.ok(report.shutdownAndVerificationMs >= 0)
   assert.equal(workspace.start, 'direct')
   assert.equal(workspace.preparationMs, 0)
   assert.equal(workspace.preparedConnections, 0)
@@ -104,6 +105,7 @@ if (requested) {
         assert.equal(result.status, 0, result.stderr)
         const report = JSON.parse(result.stdout)
         assert.equal(report.gateway, gateway)
+        assert.ok(report.shutdownAndVerificationMs >= 0)
         assert.equal(report.workspace.start, start)
         assert.equal(report.workspace.preparedConnectionsUsed, start === 'pooled' ? 4 : 0)
         assert.equal(report.workspace.openingMs.count, 4)
