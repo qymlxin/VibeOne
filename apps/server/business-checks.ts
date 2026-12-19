@@ -4,7 +4,7 @@ import {
   type BusinessProof,
   type BusinessRule,
 } from '../../packages/contracts/business.ts'
-import { limitedText } from '../../packages/contracts/http.ts'
+import { assertUniqueJsonKeys, limitedText } from './http.ts'
 
 type Reading = {
   status: 'healthy' | 'unhealthy' | 'unknown'
@@ -18,28 +18,7 @@ function unknown(reason: string): Reading {
 // A successful JSON.parse alone hides repeated names and can round a decimal to an integer.
 // Inspect structure first, then use the original numeric token supplied by Node 22.
 function scalar(source: string, pointer: string): unknown {
-  const stack: Set<string>[] = []
-  for (let i = 0; i < source.length; i++) {
-    const part = source[i]
-    if (part === '{' || part === '[') {
-      if (stack.length >= 32) throw Error('depth')
-      stack.push(new Set())
-    } else if (part === '}' || part === ']') stack.pop()
-    else if (part === '"') {
-      const start = i
-      while (++i < source.length && source[i] !== '"') {
-        if (source[i] === '\\') i++
-      }
-      if (i >= source.length) throw Error('quote')
-      const end = i + 1
-      while (i + 1 < source.length && /\s/.test(source[i + 1]!)) i++
-      if (source[i + 1] !== ':') continue
-      const names = stack.at(-1)
-      const name = JSON.parse(source.slice(start, end)) as string
-      if (!names || names.has(name)) throw Error('duplicate')
-      names.add(name)
-    }
-  }
+  assertUniqueJsonKeys(source)
   let current: unknown = JSON.parse(
     source,
     (_key: string, value: unknown, context?: { source?: string }) =>
