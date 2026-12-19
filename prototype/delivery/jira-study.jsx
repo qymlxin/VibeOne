@@ -6,30 +6,7 @@ import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { JiraCheck } from './jira-check.tsx'
 import '../../apps/web/src/form-frame.css'
 
-const source = templateFor('jira')
-const template = {
-  ...source,
-  icon: ClipboardList,
-  fields: source.fields.map((f) =>
-    f.id === 'site'
-      ? { ...f, hint: '仅填写 https://站点名.atlassian.net，不含路径和结尾斜杠。' }
-      : f,
-  ),
-  about: '仅接收带指定标签、明确无安全级别的新工单。',
-  credential:
-    source.credential +
-    '创建事件必须含 issue.fields.security 且值为 null。缺失时拒收。启用前在源码目录运行 npm run jira:check 核对样本。',
-}
-function simulatedPrepare(t, v) {
-  if (v.site === 'http://127.0.0.1:9090')
-    throw Error('请填写完整 Jira Cloud 站点地址，格式为 https://站点名.atlassian.net。')
-  if (v.projectId === '0') throw Error('请填写正整数形式的项目数字 ID。')
-  if (v.projectKey === 'shop')
-    throw Error('项目键须为 2 至 32 位，以大写字母开头，仅含大写字母、数字和下划线。')
-  if (v.label === 'bad label')
-    throw Error('入站标签须为 1 至 100 位，仅含英文字母、数字、点、短横线和下划线。')
-  return draft(t, v)
-}
+const template = { ...templateFor('jira'), icon: ClipboardList }
 export function JiraStudy({ Modal }) {
   const [dark, theme] = useState(false)
   const [admin, allow] = useState(true)
@@ -76,7 +53,7 @@ export function JiraStudy({ Modal }) {
           installed={[]}
           project={project}
           commands="在主机执行检查。"
-          prepare={simulatedPrepare}
+          prepare={draft}
           restore={() => []}
           save={() => {}}
           review={async () => ({ issues: [], credentials: [] })}

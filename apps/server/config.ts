@@ -8,6 +8,7 @@ import {
   gitlabProjectUrl,
   gitlabReplyPolicy,
 } from '../../packages/contracts/gitlab-replies.ts'
+import { jiraTarget } from '../../packages/contracts/jira-target.ts'
 import { wecomScope } from '../../packages/contracts/wecom-scope.ts'
 import { githubReplyPolicy, feishuReplyPolicy } from '../../packages/contracts/source-replies.ts'
 import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
@@ -222,10 +223,7 @@ const projectSchema = z.strictObject({
     .strictObject({
       secret: secretRef,
       feedback: comment.extend({ cloudId: z.uuid() }).optional(),
-      site: z.string().regex(/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/),
-      projectId: z.string().regex(/^[1-9]\d{0,19}$/),
-      projectKey: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/),
-      label: z.string().regex(/^[\w.-]{1,100}$/),
+      ...jiraTarget.shape,
     })
     .optional(),
   gitlab: z

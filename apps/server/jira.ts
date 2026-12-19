@@ -1,11 +1,11 @@
 import { createHmac } from 'node:crypto'
 import { z } from 'zod'
+import { jiraTarget } from '../../packages/contracts/jira-target.ts'
 import { sameToken, type Project } from './config.ts'
 import { requireThat } from './errors.ts'
 import type { Incoming } from './intake.ts'
 
-const numeric = z.string().regex(/^[1-9]\d{0,19}$/)
-const key = z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/)
+const { projectId: numeric, projectKey: key } = jiraTarget.shape
 const document = z.object({
   version: z.literal(1),
   type: z.literal('doc'),

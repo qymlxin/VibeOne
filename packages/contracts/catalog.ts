@@ -358,9 +358,12 @@ export const catalog: Template[] = [
     intake,
     'jira',
     'Jira Cloud',
-    '按站点、项目和标签筛选工单。',
+    '仅接收带指定标签、明确无安全级别的新工单。',
     [
-      url('站点地址', 'https://company.atlassian.net', 'site'),
+      {
+        ...url('站点地址', 'https://company.atlassian.net', 'site'),
+        hint: '仅填写 https://站点名.atlassian.net，不含路径和结尾斜杠。',
+      },
       number('projectId', '项目数字 ID'),
       text('projectKey', '项目键', 'SHOP'),
       text('label', '入站标签', 'vibeone'),
@@ -371,7 +374,8 @@ export const catalog: Template[] = [
         hint: '填写 Jira Cloud 站点的 Cloud ID，使用服务账号的限定范围令牌。',
       },
     ],
-    generated,
+    generated +
+      '创建事件必须含 issue.fields.security 且值为 null。缺失时拒收。启用前在源码目录运行 npm run jira:check 核对样本。',
   ),
   entry(intake, 'intake', 'CloudEvents', '从自有工单系统接收标准事件。', [], generated),
   entry(

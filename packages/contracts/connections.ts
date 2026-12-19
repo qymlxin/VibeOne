@@ -3,6 +3,7 @@ import { mountpoint, nodeCapacity, nodeCapacityUrl } from './node-capacity.ts'
 import { businessRule, businessUrl, type BusinessRule } from './business.ts'
 import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
 import { gitlabGraphqlInt, gitlabProjectUrl, gitlabReplyPolicy } from './gitlab-replies.ts'
+import { jiraTarget } from './jira-target.ts'
 import { wecomFields } from './wecom-scope.ts'
 import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
@@ -383,6 +384,10 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
   if (template.kind === 'gitlab') gitlabReplies(values)
   if (template.kind === 'wecom') wecomFields(values)
   if (template.kind === 'feishu') feishuReplies(values)
+  if (template.kind === 'jira') {
+    const target = jiraTarget.safeParse(values)
+    if (!target.success) throw Error(target.error.issues[0]!.message)
+  }
   const key = keyFor(template, values)
   if (installed && (installed.key !== key || installed.kind !== template.kind))
     throw Error('替换时不能修改编号或类型。')
