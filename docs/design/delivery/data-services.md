@@ -15,3 +15,7 @@ Reuse the project resource inventory, environment, owner, manual probes, schedul
 ## Interaction and verification
 
 Add four searchable cards to the infrastructure tab. Use the existing grid, neutral borders and focus ring. The dialog starts with resource identity and ownership, then shows DNS, port and user, or service URL and thresholds. Default ports are 3306 and 6379. Show TLS, permission and offline credential hints without a password field. Keep validation inline and drafts on errors. Include the types in resource filters and preserve loading, empty, retry and read-only states. Validate keyboard, theme and 320 px width on the prototype before applying it. Exercise isolated TLS services and bounded HTTP fixtures before packaging.
+
+## Native Elasticsearch exercise
+
+Extend the disposable search exercise to a stock standalone Elasticsearch archive. Bind to random loopback ports and a private configuration with a temporary setup account. Issue a short-lived API key limited to cluster monitoring. Verify that missing authorization yields unknown, the authorized read can observe green and yellow, and recovery after replica adjustment still works. No requests use customer URLs. Keep archives and test credentials outside the distribution.
