@@ -25,3 +25,7 @@ Show target origin, size, numbered messages and an explicit confirmation. Lock d
 ### Revisiting personal drafts
 
 Open a read-only page of 20 current-user summaries in the same dialog. Reuse the pager and loading and retry states. Show a request as in progress for 60 seconds. After that, mark it as requiring reconciliation. A discard never cancels or replays upstream work. The host may have lost an acknowledgement. Disable resubmission in the current review after failure. If the service changes, reopen the approval with the new destination. Keep earlier private drafts accessible after a service is removed. A newly generated draft can open the editable definition. Its source comparison is collapsed by default and remains available in the requirement after adoption.
+
+### Overlapping notices
+
+On a 320 px screen an earlier success notice can cover the button that reveals all originals. Hide earlier notices while a draft dialog is open. Show discard confirmation in the draft list so it stays readable. Verify while the notice is still present, without waiting for its timer.

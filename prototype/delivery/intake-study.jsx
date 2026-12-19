@@ -94,6 +94,7 @@ export function IntakeStudy({ Modal }) {
     [mode, open] = useState(),
     [rows, change] = useState(summary),
     [offset, page] = useState(0),
+    [notice, inform] = useState(''),
     [loading, load] = useState(false),
     [agreed, accept] = useState(false),
     [broken, fail] = useState(false),
@@ -105,6 +106,7 @@ export function IntakeStudy({ Modal }) {
   const visible = samples.filter((e) => !conversation || e.group === conversation)
   const available = visible.filter((e) => !picked.includes(e)).reverse()
   const close = () => {
+    inform('')
     open(undefined)
     accept(false)
     report('')
@@ -124,6 +126,7 @@ export function IntakeStudy({ Modal }) {
   }
   return (
     <main className="intake-study">
+      {mode === 'history' && <div className="toast">需求已创建</div>}
       <div className="intake-test">
         <h1>收件箱</h1>
         <button
@@ -284,6 +287,7 @@ export function IntakeStudy({ Modal }) {
             <p role="status">正在加载…</p>
           ) : (
             <>
+              {notice && <p role="status">{notice}</p>}
               <DraftShelf
                 rows={rows.slice(offset, offset + 20)}
                 disabled={false}
@@ -291,7 +295,10 @@ export function IntakeStudy({ Modal }) {
                   select([samples[2], samples[0]])
                   open('draft')
                 }}
-                drop={(row) => change(rows.filter((r) => r.id !== row.id))}
+                drop={(row) => {
+                  change(rows.filter((r) => r.id !== row.id))
+                  inform('草稿已丢弃，原始收件已保留')
+                }}
               />
               {rows.length > 20 && (
                 <div className="actions">

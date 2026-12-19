@@ -32,3 +32,7 @@
 .intake-study small {
   color: var(--dim);
 }
+body:has(.dialog :is(.draft-readout, .draft-recipient, .draft-shelf, .draft-empty)) .toast {
+  visibility: hidden;
+  pointer-events: none;
+}
