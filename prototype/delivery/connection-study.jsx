@@ -166,6 +166,24 @@ const catalog = [
   ...dataCards,
   card(
     '基础设施',
+    'dependency',
+    '资源依赖',
+    '登记使用方与直接依赖，辅助判断发布影响。',
+    Workflow,
+    [
+      { id: 'id', title: '使用方资源编号', placeholder: 'gateway' },
+      {
+        id: 'dependsOn',
+        title: '直接依赖的资源编号',
+        type: 'memo',
+        placeholder: 'orders-api, inventory',
+        hint: '每行一项或用英文逗号分隔，最多 50 项。',
+      },
+    ],
+    true,
+  ),
+  card(
+    '基础设施',
     'monitor',
     '定时巡检',
     '连续未通过时创建事件，健康后自动恢复。',
@@ -340,10 +358,18 @@ export function ConnectionStudy({ Modal }) {
         }
         prepare={(template, values, installed) => {
           if (values.id && !/^[a-z][a-z-]+$/.test(values.id)) throw Error('请核对资源编号。')
+          if (template.kind === 'dependency' && values.dependsOn.split(/[,\n]/).includes(values.id))
+            throw Error('使用方不能依赖自身。')
           return {
             action: installed ? 'replace' : 'add',
             kind: template.kind,
-            key: installed?.key ?? (template.repeat ? 'resource/' + values.id : template.kind),
+            key:
+              installed?.key ??
+              (template.kind === 'dependency'
+                ? 'dependency/' + values.id
+                : template.repeat
+                  ? 'resource/' + values.id
+                  : template.kind),
             values,
           }
         }}

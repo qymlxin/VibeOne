@@ -1,0 +1,60 @@
+import type { Resource, Environment, Probe } from '../../packages/contracts/model.ts'
+import type { MonitorViewData } from '../../packages/contracts/monitor.ts'
+export type ManualState = Probe['status'] | 'unchecked' | 'stale'
+export interface Asset extends Resource {
+  dependsOn?: string[]
+  manual?: ManualState
+  latest?: Probe
+  monitor?: MonitorViewData
+}
+export function impact(resources: Asset[], environments: Environment[], id: string) {
+  const index = new Map(resources.map((r) => [r.id, r]))
+  const selected = index.get(id)
+  if (!selected) return
+  const consumers = new Map<string, Asset[]>()
+  for (const row of resources)
+    for (const dep of row.dependsOn ?? []) {
+      const peers = consumers.get(dep) ?? []
+      peers.push(row)
+      consumers.set(dep, peers)
+    }
+  const adjacent = (id: string) => consumers.get(id) ?? []
+  const queue = [selected]
+  const distance = new Map<string, number>([[id, 0]])
+  const links = new Map<string, string>()
+  for (let i = 0; i < queue.length; i++) {
+    const current = queue[i]!.id
+    for (const other of adjacent(current)) {
+      if (distance.has(other.id)) continue
+      distance.set(other.id, distance.get(current)! + 1)
+      links.set(other.id, current)
+      queue.push(other)
+    }
+  }
+  const environmentsAtRisk = environments.flatMap((env) => {
+    let first: string | undefined
+    for (const key of env.checks) {
+      if (distance.has(key) && (!first || distance.get(key)! < distance.get(first)!)) first = key
+    }
+    return first ? [{ env, first }] : []
+  })
+  function path(start: string) {
+    if (!distance.has(start)) return []
+    const nodes: Asset[] = []
+    let next: string | undefined = start
+    while (next) {
+      nodes.push(index.get(next)!)
+      next = links.get(next)
+    }
+    return nodes
+  }
+  return {
+    selected,
+    inputs: (selected.dependsOn ?? []).flatMap((key) => index.get(key) ?? []),
+    direct: adjacent(id),
+    all: queue.slice(1),
+    environments: environmentsAtRisk,
+    distance,
+    path,
+  }
+}

@@ -1,3 +1,4 @@
+import { TopologyStudy } from './topology-study.jsx'
 import { IdentityStudy } from './identity-study.jsx'
 import { LoadingStudy } from './loading-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
@@ -1023,7 +1024,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#identity-setup' ? (
+  location.hash === '#topology' ? (
+    <TopologyStudy />
+  ) : location.hash === '#identity-setup' ? (
     <IdentityStudy Modal={Modal} />
   ) : location.hash === '#loading' ? (
     <LoadingStudy />
