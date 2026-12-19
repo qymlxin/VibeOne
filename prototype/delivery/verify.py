@@ -1138,6 +1138,36 @@ with sync_playwright() as playwright:
         page.get_by_label("触发次数").fill("4")
         expect(dialog.get_by_label("恢复次数")).to_have_value("2")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    # container
+    for width,dark in [(1440,False),(1280,True),(390,False),(320,True),(320,False)]:
+        page.set_viewport_size({'width':width,'height':815})
+        visit('#container')
+        if dark:button('切换主题').click()
+        expect(page.get_by_text("Docker 主机对账指引")).to_be_visible()
+        expect(page.locator('details code').first).to_be_hidden()
+        if dark:button('切换容器引擎').click()
+        button('模拟中断').click()
+        disclosure=page.locator('details summary')
+        expect(disclosure).to_have_text(('Podman' if dark else 'Docker')+' 主机对账指引')
+        disclosure.focus()
+        page.keyboard.press('Enter')
+        expect(disclosure).to_be_focused()
+        expect(page.locator('details')).to_contain_text('候选从未启动')
+        for cmd in ('status','reconcile'):
+            page.keyboard.press('Tab')
+            code=page.locator('details code',has_text=cmd)
+            expect(code).to_be_focused()
+            assert page.evaluate('getSelection().toString()')=='npm run -s runtime -- '+cmd+' "$R" 530c601f-c7cb-487f-9aaf-a1938dd37670'
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.screenshot(path=f'/tmp/vo-container-{width}-{dark}.png',full_page=True)
+        disclosure.focus()
+        page.keyboard.press('Space')
+        expect(page.locator('details code').first).to_be_hidden()
+        button('模拟人工核对完成').click()
+        expect(disclosure).to_have_count(0)
+        button('重查').click()
+        expect(disclosure).to_be_visible()
+
     # business-upgrade
     for width,dark in [(1440,False),(1280,True),(390,False),(320,True),(320,False)]:
         page.set_viewport_size({'width':width,'height':790})
