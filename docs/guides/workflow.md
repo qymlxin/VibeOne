@@ -41,6 +41,8 @@ Open [我的通知](notifications.md) for assignments, decisions, due dates and 
 
 3. Save a design with a prototype or a testable interaction description, actual validation evidence and risks. Split implementation and validation into tasks with owners and dependencies. Optionally [link tasks to frozen acceptance criteria](criteria-map.md) and review any gaps. Each criterion still requires its own test. Example order: export authorization, server job, download UI, permission tests, monitoring. Submission freezes this plan. The reviewer can approve it or send it back for a new version.
 
+   Before another sign-off, [compare the updated design and frozen task plan](design-comparison.md) with the earlier submission.
+
    [Resolve review findings](review-threads.md) against the submitted pages, tasks and change evidence. Returned findings remain open until an eligible reviewer verifies the revision.
 
    When adopting a suggested plan, review the owner of each task before saving. Developers and admins can perform all task roles. A reviewer can also take a QA task and an operator can take an SRE task. In development, a product member or developer can hand over an unfinished task with 改派. Record progress and remaining work. Check the original plan under 方案与评审 and the reason under 动态.
