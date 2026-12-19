@@ -99,6 +99,31 @@ export const deliverySnapshot = z.strictObject({
       }),
     )
     .optional(),
+  findings: z
+    .array(
+      z.strictObject({
+        id,
+        stage: z.enum(['review', 'codeReview']),
+        designRevision: revision,
+        submittedRevision: revision,
+        revision,
+        actor: id,
+        at: time,
+        anchorSha256: sha256,
+        noteSha256: sha256,
+        events: z.array(
+          z.strictObject({
+            actor: id,
+            at: time,
+            revision,
+            submittedRevision: revision,
+            action: z.enum(['reply', 'resolve', 'reopen']),
+            noteSha256: sha256,
+          }),
+        ),
+      }),
+    )
+    .optional(),
   designs: z.array(
     z.strictObject({
       revision,

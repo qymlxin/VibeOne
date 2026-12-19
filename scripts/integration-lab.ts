@@ -274,6 +274,25 @@ async function exercise(call: ReturnType<typeof client>) {
     outcome: 'approve',
     reason: 'Checked approved scope',
   } as const
+  const findingNote = 'Check the archived filter is applied before export'
+  const findingReply = 'Verified archived records are excluded'
+  const findingProof = 'Rechecked with an archived fixture'
+  await change('reviewer', { type: 'review.open', anchor: 'task:T-1', note: findingNote })
+  await change('reviewer', approve, 409)
+  await change('developer', {
+    type: 'review.respond',
+    finding: 'R-1',
+    action: 'reply',
+    note: findingReply,
+  })
+  const verifyFinding = {
+    type: 'review.respond',
+    finding: 'R-1',
+    action: 'resolve',
+    note: findingProof,
+  } as const
+  await change('developer', verifyFinding, 403)
+  await change('reviewer', verifyFinding)
   await change('reviewer', approve)
   await change(
     'tester',
@@ -442,6 +461,19 @@ async function exercise(call: ReturnType<typeof client>) {
     'gitlab',
     'jira',
   ])
+  const finding = snapshot.findings?.[0]
+  assert.equal(finding?.noteSha256, digest(findingNote))
+  assert.equal(finding?.anchorSha256, digest('task:T-1'))
+  assert.equal(finding?.submittedRevision, snapshot.decisions[0]?.revision)
+  assert.deepEqual(
+    finding?.events.map((e) => [e.actor, e.action, e.noteSha256]),
+    [
+      ['developer', 'reply', digest(findingReply)],
+      ['reviewer', 'resolve', digest(findingProof)],
+    ],
+  )
+  for (const content of [findingNote, findingReply, findingProof])
+    assert.ok(!JSON.stringify(snapshot).includes(content))
   assert.equal(snapshot.builds[0]?.artifact, artifact)
   assert.equal(snapshot.releases[0]?.buildId, report.id)
   assert.equal(snapshot.releases.length, 2)
