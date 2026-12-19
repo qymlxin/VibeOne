@@ -90,6 +90,19 @@ Stop the receiver before recovery. Use the attempt ID in the release timeline. `
 
 For a missing name or interrupted container switch, use the [Docker and Podman reconciliation procedure](container-reconciliation.md). Only the host administrator can authorize a fixed pre-start restoration. The delivery page exposes read-only instructions.
 
+### Interrupted Compose update with incomplete evidence
+
+An [override file](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/) can already contain the candidate digest when the receiver stops before `docker compose up`. The original container may still answer health checks. Treat the result as uncertain until the controller and journal agree. Stop the receiver, suspend other deployment jobs, and retain a protected copy of the journal with its WAL, base configuration and override. Record the files' identities before moving or editing anything. Run these local observations from the original receiver installation.
+
+```sh
+npm run -s runtime -- status "$R" "$ATTEMPT"
+npm run -s runtime -- inspect "$R"
+```
+
+Compare the attempt, Compose project and service, running container ID, image digest and health with the reviewed plan and the daemon's activity. `inspect` can fail when the override and running image differ. Older journals bind the prior container ID together with the override's file identity. Recreating the previous file byte for byte changes its identity, so even a successful health check can leave `recover --verified-unchanged` unable to confirm the original state.
+
+If the journal lacks independent evidence of the original container and whether an update was submitted, keep the attempt open for incident review. Do not rerun `up`, apply the standalone container procedure, alter the journal or report a successful rollback to clear the queue. If the approved candidate did activate, use the standard recovery procedure after independent verification. Keep raw daemon output, credentials and private paths out of shared tickets.
+
 ## Repeat the Linux acceptance exercise
 
 Only use a disposable Linux VM. Prepare Docker with Compose, a single-node Swarm, rootless Podman, PM2, a systemd user session, Supervisor, NGINX, Traefik, Caddy and HAProxy on PATH. The test HAProxy unit expects `/usr/sbin/haproxy` and `/usr/bin/kill`. Run a temporary registry on `127.0.0.1:5050` using an isolated network. Install static BusyBox with `httpd`. From a clean fixture directory build [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile) with the static binary named `busybox` and an `index.html` containing `old` for the first image, `new` for the second. Publish to the loopback registry and pre-pull both digests in both engines. Never send these test images to an external registry.

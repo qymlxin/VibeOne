@@ -90,6 +90,19 @@ npm run runtime -- recover "$R" "$ATTEMPT"
 
 正式名称空缺或容器切换中断时，按 [Docker 与 Podman 对账流程](container-reconciliation.zh-CN.md) 处理。仅主机管理员能批准启动前的固定恢复操作。交付页只提供只读指引。
 
+### Compose 更新中断且证据不完整
+
+接收器可能已将候选摘要写入[覆盖文件](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)，却在执行 `docker compose up` 前停止。此时原容器可能仍能通过健康检查。控制器状态与操作日志一致前，结果保持不确定。停止接收器并暂停其他部署任务，受控保存操作日志及 WAL、基准配置和覆盖文件。移动或修改文件前记录其身份信息。使用原接收器安装目录执行以下本机检查。
+
+```sh
+npm run -s runtime -- status "$R" "$ATTEMPT"
+npm run -s runtime -- inspect "$R"
+```
+
+将尝试编号、Compose 项目和服务、运行中的容器 ID、镜像摘要及健康状态，与获批计划和守护进程操作记录逐项比对。若覆盖文件与运行镜像不一致，`inspect` 可能失败。旧日志将原容器 ID 与覆盖文件身份一起绑定。即使按原内容逐字节重建文件，其身份也已改变，健康检查通过后 `recover --verified-unchanged` 仍可能无法确认恢复原状。
+
+若日志缺少独立核验原容器及更新是否已提交的证据，保留未结尝试并进入事件排查。禁止为了清空队列重复执行 `up`、套用独立容器恢复流程、修改操作日志或上报回滚成功。若已确认获批候选实际生效，独立核验后使用常规恢复流程。共享工单中不得附带守护进程原始输出、凭据或私有路径。
+
 ## 复现 Linux 验收
 
 仅使用一次性 Linux 虚拟机。准备带 Compose 的 Docker、单节点 Swarm、无特权 Podman、PM2、systemd 用户会话，并将 Supervisor、NGINX、Traefik、Caddy 和 HAProxy 加入 PATH。HAProxy 测试服务使用 `/usr/sbin/haproxy` 与 `/usr/bin/kill`。在隔离网络的 `127.0.0.1:5050` 启动临时镜像仓库。安装带 `httpd` 的静态 BusyBox。使用干净目录中的 [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile)、名为 `busybox` 的静态程序和 `index.html` 构建镜像，第一版内容为 `old`，第二版为 `new`。推送到回环仓库，并在两种引擎中提前拉取两个摘要。不要外发测试镜像。
