@@ -21,3 +21,11 @@ Traefik 3.8.3 使用专用 `websecure` 入口和受监视的[文件提供器目�
 ## 验收记录
 
 [主机代理指南](../../guides/host-proxy.zh-CN.md)记录了命令与边界。本机 macOS 上 NGINX 1.27.5 通过，第二个回环监听器使用 `::1`。Debian 13 上的 4 项契约检查及 NGINX 1.26.3、Traefik 3.8.3 两组协议演练均通过，包括以 `127.0.0.2` 模拟外部来源。演练将进程文件及诊断输出限制在临时目录内，NGINX 使用单个工作进程。另有 4 组安装在 443 端口分别搭配 systemd 257 和 PM2 7.1.4，客户端显式信任临时证书，包括停机与恢复验证在内全部通过。未变更公开 DNS，未接入真实客户认证，未代客户签发证书。
+
+## HTTPS 主机与国际化安装域名
+
+[Prometheus 2.53 抓取目标实现](https://github.com/prometheus/prometheus/blob/v2.53.3/scrape/target.go#L207-L216)可能保留目标中的显式端口。两份 Prometheus 示例均指定 `delivery.example:443`。有效项目令牌使用纯域名时请求成功，但生成的 NGINX 配置会对含显式默认端口的 Host 返回 421，应用拒绝并返回 403。依据 [HTTP 同源比较](https://www.rfc-editor.org/rfc/rfc9110.html#section-4.3.1)，仅当站点为默认 HTTPS 端口时，接受忽略大小写的既定主机名及其后附字面量 `:443` 的形式。其他指定端口和回环 HTTP 继续精确匹配。禁止依据转发头推断公开源或放宽浏览器 Origin 要求。
+
+使用首尾锚定的 [NGINX 条件](https://nginx.org/en/docs/http/ngx_http_rewrite_module.html#if)，将域名中的点按字面量匹配，继续转发原始 Host。保留 Traefik 现有的 Host 透传。使用 Node 的[原始请求头键值对](https://nodejs.org/api/http.html#messagerawheaders)识别[重复的 Host 字段](https://www.rfc-editor.org/rfc/rfc9112.html#section-3.2)，即使归一化后的映射仅保留首个值也要拒绝。覆盖纯域名、混合大小写、显式 443、其他端口、非法后缀、重复主机、错误 Origin 和 Bearer 权限隔离。保持直连就绪探针行为。
+
+国际化域名使用 `xn--` 开头的 ASCII 标签。单靠 DNS 字符检查会放过 `xn--x.corp.test` 等错误编码，导致服务启动失败。Compose、Helm、Linux 主机服务和两款代理共用站点域名校验。在已有语法限制之后，用浏览器和 [Node.js](https://github.com/nodejs/node/blob/v22.22.0/lib/internal/url.js) 使用的 [URL 标准](https://url.spec.whatwg.org/#concept-domain-to-ascii)解析并核对域名，结果必须与原 ASCII 名称一致。沿用现有字段报错和确认交互，无需新增界面状态。同时在指南记录替换 [Compose 覆盖文件](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)与更新服务之间中断的处置限制，保持不确定日志受保护。

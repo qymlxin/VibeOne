@@ -734,3 +734,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented how to correct rejected evidence and verify pre-upgrade text using the original JSON. Existing decisions stay unchanged. Reviewed both guides and validated local links and examples.
 - Specify a durable pre-submission boundary for Compose and verified recovery of a restored override without weakening live identity checks.
 - Journal override replacement and submission separately. A restored file only permits failure settlement with explicit operator confirmation, unchanged live ID, exact start, base file identity, digest, staged image and two healthy reads. Confirm candidate start and submitted override. All 40 focused tests passed.
+- Plan literal HTTPS port 443 handling for Prometheus targets, strict raw Host checks and a shared installation domain round trip. Document the separate Compose interruption risk without changing its recovery policy.
