@@ -1,9 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { initialize, fromFile } from '../apps/server/instance.ts'
+import { planChanges, activateChanges } from '../scripts/connection-changes.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { compileConnections, connectionInventory } from '../apps/server/connections.ts'
 import { resourceRevision } from '../apps/server/probes.ts'
-import { makePlan, normalizePlan } from '../packages/contracts/connections.ts'
+import { makePlan, normalizePlan, restorePlan } from '../packages/contracts/connections.ts'
 import { operation, simplePlan } from './connections-fixture.ts'
 import { fixture, settings, testKey } from './fixtures.ts'
 
@@ -143,4 +149,39 @@ test('domain checks only supplement the independent health signal required by a 
     () => fixture(t, build('version,orders-dns,orders-tls').updated),
     /independent check/,
   )
+})
+
+test('the EDGE example imports, activates with no new secret and rolls back entirely offline', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vo-gateways-domain-example-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const directory = join(root, 'instance')
+  const paths = initialize({ project: 'EDGE', name: 'Demo', owner: 'Owner', directory })
+  const project = () => fromFile(paths.config, paths.secrets).projects[0]!
+  const request = {
+    from: fileURLToPath(
+      new URL('../deploy/examples/domain-health.connections.json', import.meta.url),
+    ),
+  }
+  const changes = restorePlan(connectionInventory(project()), readFileSync(request.from, 'utf8'))
+  assert.equal(changes.length, 7)
+  const preview = planChanges(directory, request)
+  assert.deepEqual(preview.issues, [])
+  assert.deepEqual(preview.credentials, [])
+  const applied = activateChanges(directory, request, preview.approval)
+  assert.deepEqual(
+    project().resources.map((r) => r.type),
+    ['http', 'tls', 'dns'],
+  )
+  assert.deepEqual(project().environments[0]?.checks, ['orders-ready', 'orders-tls', 'orders-dns'])
+  assert.deepEqual(
+    project().monitors?.map((r) => r.interval),
+    [3600, 300],
+  )
+  assert.deepEqual(project().dependencies, [
+    { id: 'orders-ready', dependsOn: ['orders-tls', 'orders-dns'] },
+  ])
+  const previous = { revision: applied.history }
+  activateChanges(directory, previous, planChanges(directory, previous).approval)
+  assert.deepEqual(project().resources, [])
+  assert.deepEqual(project().environments, [])
 })

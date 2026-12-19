@@ -1,0 +1,90 @@
+{
+  "format": "io.vibeone.connections.v1",
+  "project": "EDGE",
+  "revision": "new",
+  "changes": [
+    {
+      "kind": "http",
+      "key": "resource/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "name": "Orders readiness",
+        "environment": "stage",
+        "owner": "Platform",
+        "url": "https://orders.example/readyz",
+        "auth": "no"
+      }
+    },
+    {
+      "kind": "tls",
+      "key": "resource/orders-tls",
+      "action": "add",
+      "values": {
+        "id": "orders-tls",
+        "name": "Gateway certificate",
+        "environment": "stage",
+        "owner": "Platform",
+        "host": "orders.example",
+        "minDays": "30"
+      }
+    },
+    {
+      "kind": "dns",
+      "key": "resource/orders-dns",
+      "action": "add",
+      "values": {
+        "id": "orders-dns",
+        "name": "Gateway addresses",
+        "environment": "stage",
+        "owner": "Platform",
+        "host": "orders.example",
+        "record": "A",
+        "expected": "192.0.2.10\n192.0.2.11"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-tls",
+      "action": "add",
+      "values": {
+        "id": "orders-tls",
+        "interval": "3600",
+        "failures": "2",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-dns",
+      "action": "add",
+      "values": {
+        "id": "orders-dns",
+        "interval": "300",
+        "failures": "3",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "dependency",
+      "key": "dependency/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "dependsOn": "orders-tls,orders-dns"
+      }
+    },
+    {
+      "kind": "manual",
+      "key": "environment/stage",
+      "action": "add",
+      "values": {
+        "id": "stage",
+        "name": "Gateway validation",
+        "checks": "orders-ready,orders-tls,orders-dns"
+      }
+    }
+  ]
+}

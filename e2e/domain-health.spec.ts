@@ -148,3 +148,26 @@ for (const [width, mode] of [
       }
     },
   )
+
+test('an administrator can import the example with two monitors and a separate application check', async ({
+  page,
+}, info) => {
+  const { click, submit, dialog, button } = desk(page)
+  await page.goto('/#/VO/connections')
+  await click('为新项目配置')
+  await dialog.getByLabel('新装项目编号').fill('EDGE')
+  await submit('开始配置')
+  await expect(button('回到当前项目')).toBeFocused()
+  await page
+    .getByLabel('选择接入方案')
+    .setInputFiles('deploy/examples/domain-health.connections.json')
+  await click('核对方案 7')
+  const pane = page.locator('.connection-review')
+  await expect(pane).toContainText('Gateway certificate')
+  await expect(pane).toContainText('Gateway addresses')
+  await expect(pane).toContainText('Orders readiness')
+  await expect(pane).toContainText('本次变更不需要新增凭据。')
+  await page.screenshot({ path: info.outputPath('domain-sample.png') })
+  await page.getByLabel('我已核对变更范围与目标').check()
+  await expect(button('下载接入方案')).toBeEnabled()
+})
