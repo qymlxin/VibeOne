@@ -70,7 +70,7 @@ const report = z.strictObject({
 })
 export const narrative = z.strictObject({ solution: text, validation: text, risks: text })
 export const design = narrative.extend({ screens: screenList.optional() })
-const unique = (values: string[]) => values.length === new Set(values).size
+const unique = (values: (number | string)[]) => values.length === new Set(values).size
 export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
 const dependency = revision.extend({
@@ -130,11 +130,13 @@ const intake = [
   revision.extend({ type: z.literal('intake.discardDraft') }),
   revision.extend({ type: z.literal('intake.link'), items: selection }),
 ] as const
+export const criterionIndices = z.array(z.int().min(0).max(29)).max(30).refine(unique)
 export const taskInput = z.strictObject({
   title: line,
   role: z.enum(taskRoles),
   owner: id,
   dependencies: z.array(id).max(50).refine(unique),
+  criterionIndices: criterionIndices.optional(),
 })
 const suggestion = z.strictObject({
   title: line,

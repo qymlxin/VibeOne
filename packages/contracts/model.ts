@@ -151,6 +151,7 @@ export interface TaskInput {
   role: TaskRole
   owner: string
   dependencies: string[]
+  criterionIndices?: number[]
 }
 export interface Task extends TaskInput {
   id: string

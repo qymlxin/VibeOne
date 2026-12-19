@@ -9,7 +9,7 @@ import {
   type CriterionRow,
   type MappedTask,
   type TaskCheckpoint,
-} from './criteria-map.ts'
+} from '../../packages/contracts/criteria-map.ts'
 import './criteria.css'
 
 type Plan = { criteria: string[]; tasks: MappedTask[] }

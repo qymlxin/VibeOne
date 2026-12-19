@@ -7,7 +7,7 @@ import {
   CoverageCount,
   CriterionLinks,
 } from './criteria-view.tsx'
-import { criteriaMap } from './criteria-map.ts'
+import { criteriaMap } from '../../packages/contracts/criteria-map.ts'
 import { TaskProof } from './task-proof.tsx'
 import '../../apps/web/src/checklist.css'
 import '../../apps/web/src/form-frame.css'

@@ -1,9 +1,10 @@
-import type { Task } from '../../packages/contracts/model.ts'
-import type { ReworkImpact } from '../../packages/contracts/rework.ts'
+import type { Task } from './model.ts'
+import type { ReworkImpact } from './rework.ts'
 
-export type MappedTask = Pick<Task, 'id' | 'title' | 'status' | 'owner' | 'dependencies'> & {
-  criterionIndices?: number[]
-}
+export type MappedTask = Pick<
+  Task,
+  'id' | 'title' | 'status' | 'owner' | 'dependencies' | 'criterionIndices'
+>
 export type TaskCheckpoint = ReworkImpact['prior'][number]
 export interface RelatedTask {
   id: string
@@ -28,6 +29,7 @@ export function criteriaMap(
   const past = checkpoints && new Map(checkpoints.map((t) => [t.id, t]))
   const done = new Set(plan.filter((t) => t.status === 'done').map((t) => t.id))
   for (const t of plan) {
+    if (!t.criterionIndices?.length) continue
     const checkpoint = past?.get(t.id)
     if (past && !checkpoint) continue
     const task: RelatedTask = {

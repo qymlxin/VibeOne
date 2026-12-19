@@ -13,6 +13,7 @@ import {
 import { numberOfChecks, completeWalkthrough } from '../../packages/contracts/screens.ts'
 import { retainedQuestions } from './clarifications.ts'
 import { openQuestions, unresolved } from '../../packages/contracts/clarifications.ts'
+import { criterionNumbers } from '../../packages/contracts/criteria-map.ts'
 import { pendingFindings } from '../../packages/contracts/review-threads.ts'
 import { finishTask, resetTasks, reworkNote } from './rework.ts'
 import { recordFinding } from './review-threads.ts'
@@ -79,10 +80,28 @@ function planTasks(
   switch (command.type) {
     case 'task.save': {
       validateOwner(ctx, command.value.owner, command.value.role)
-      const target = command.taskId ? taskById(item, command.taskId) : undefined
-      if (target) Object.assign(target, command.value)
-      else item.tasks.push({ ...command.value, id: nextId(), status: 'todo' })
-      message = command.value.title
+      const { criterionIndices, ...fields } = command.value
+      const target: Task = command.taskId
+        ? taskById(item, command.taskId)
+        : { ...fields, id: nextId(), status: 'todo' }
+      const before = criterionNumbers(target.criterionIndices)
+      if (criterionIndices !== undefined) {
+        requireThat(
+          criterionIndices.every(
+            (i) => Number.isInteger(i) && i >= 0 && i < item.criteria.length,
+          ) && new Set(criterionIndices).size === criterionIndices.length,
+          '请选择本需求内不重复的验收标准',
+        )
+        if (criterionIndices.length)
+          target.criterionIndices = [...criterionIndices].sort((a, b) => a - b)
+        else delete target.criterionIndices
+      }
+      if (command.taskId) Object.assign(target, fields)
+      else item.tasks.push(target)
+      const after = criterionNumbers(target.criterionIndices)
+      message = target.title
+      if (before !== after)
+        message += ' · ' + target.id + ' · 关联标准 ' + (before || '无') + ' → ' + (after || '无')
       break
     }
     case 'task.remove': {
@@ -93,6 +112,9 @@ function planTasks(
       )
       item.tasks = item.tasks.filter((t) => t !== target)
       message = target.title
+      if (target.criterionIndices?.length)
+        message +=
+          ' · ' + target.id + ' · 移除关联标准 ' + criterionNumbers(target.criterionIndices)
       break
     }
     case 'task.import': {
