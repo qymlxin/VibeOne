@@ -461,7 +461,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   const count = new Map<string, number>()
   function register(key: string | undefined, privateKey = true) {
     if (!key) return
-    const value = read(key)
+    const value = secrets.get(key) ?? read(key)
     if (!value || /[\r\n]/.test(value) || (privateKey && value.length < 32))
       throw Error('Invalid secret for ' + key)
     secrets.set(key, value)

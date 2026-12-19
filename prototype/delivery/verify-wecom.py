@@ -102,6 +102,7 @@ with sync_playwright() as browser:
         button("加入方案").click()
         expect(alert).to_contain_text("机器人自身")
         field("directUsers").fill("lin")
+        field("groups").fill("wr_orders chen\nwr_orders luo\n"+"g"*100+" "+"u"*100)
         field("corpId").focus()
         inspect(f"settings-{width}")
         corp.focus()

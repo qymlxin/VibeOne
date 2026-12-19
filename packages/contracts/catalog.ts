@@ -42,6 +42,7 @@ export type Field = {
   initial?: string
   when?: [string, string, ...string[]]
   limit?: number
+  itemLimit?: number
   format?:
     | 'url'
     | 'draftUrl'

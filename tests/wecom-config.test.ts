@@ -26,11 +26,14 @@ test('WeCom separates group pairs from direct permissions and defaults to strict
   assert.equal(row.values.allowMissingTime, 'no')
   assert.ok(operation('wecom', { groups: 'wr_a chen\nwr_a lin\nwr_b lin', directUsers: '' }))
   assert.ok(operation('wecom', { groups: '' }))
+  assert.ok(operation('wecom', { groups: 'g'.repeat(100) + ' ' + 'u'.repeat(100) }))
   const invalid: Inputs[] = [
     { groups: '', directUsers: '' },
     { groups: 'wr_a' },
     { groups: 'wr_a chen lin' },
     { groups: 'wr_a *' },
+    { groups: 'g'.repeat(101) + ' chen' },
+    { groups: 'wr_a ' + 'u'.repeat(101) },
     { groups: 'wr_a chen\nwr_a  chen' },
     { groups: 'wr_a aibot_example' },
     { directUsers: 'aibot_example' },
@@ -95,6 +98,11 @@ test('direct WeCom settings require dedicated bot identity and credential values
     assert.throws(() => check(patch))
   const other = { ...link, botId: 'aibot_other', secret: 'OTHER_SECRET' }
   assert.ok(check({}, other))
+  let readCount = 0
+  assert.throws(
+    () => check({ secret: 'GITHUB_KEY' }, undefined, (key) => testKey(key) + '-' + ++readCount),
+    /dedicated/,
+  )
   assert.throws(
     () => check({}, { ...other, corpId: 'ww_other', botId: link.botId }),
     /chat application/,

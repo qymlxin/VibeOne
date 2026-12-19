@@ -21,6 +21,7 @@ export const wecomTemplate: Template = {
       optional: true,
       format: 'labels',
       limit: 4400,
+      itemLimit: 201, // Two 100-character IDs and a separator.
       placeholder: 'wr_orders chen\nwr_orders luo',
       hint: '每行填写群 ID 和一名发言人的用户 ID，用空格隔开。最多 100 对。',
     },

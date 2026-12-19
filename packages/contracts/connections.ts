@@ -110,7 +110,7 @@ function valid(f: Field, s: string) {
         f.options
           ? f.options.some(([value]) => value === item)
           : f.format === 'labels'
-            ? item.length <= 100
+            ? item.length <= (f.itemLimit ?? 100)
             : slug.test(item),
       )
     )
