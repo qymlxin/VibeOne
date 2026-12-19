@@ -67,6 +67,7 @@
 - [运维摘要](design/delivery/telemetry.zh-CN.md)
 - [合并核验](design/delivery/merge.zh-CN.md)
 - [业务回告](design/delivery/feedback.zh-CN.md)
+- [飞书逐题追问](guides/feishu-questions.zh-CN.md) · [协议设计](design/delivery/feishu-questions.zh-CN.md)
 - [定时巡检](design/delivery/monitor.zh-CN.md)
 - [数据服务与链路](design/delivery/data-services.zh-CN.md)
 - [运维恢复](design/delivery/operations.zh-CN.md)

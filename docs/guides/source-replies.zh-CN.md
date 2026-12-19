@@ -52,6 +52,8 @@
 
 ### 飞书
 
+若原消息同时具备回流和回告授权，可使用[逐题追问](feishu-questions.zh-CN.md)，对照当时的公开问法核对直接跟帖。仍由人工选择内部题目。
+
 沿用 `im.message.receive_v1` 的[官方 SDK 长连接](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/server-side-sdk/nodejs-sdk/handling-events)。在「接收回复的会话」中选择收件白名单内的 1 至 100 个 `chat_id`。与客户在隔离会话中核对应用权限。要求应用 ID、会话、[根消息和父消息编号](https://open.feishu.cn/document/server-docs/im-v1/message/intro)、文本类型及原发送人的 Open ID 满足策略。同一根消息内允许嵌套回复的父编号不同。未使用平台回复操作的新消息仍作为普通收件。
 
 已选会话中无法匹配或格式不合规的回复会跳过。其余已允许会话继续普通收件。本版未支持 Jira Cloud 和钉钉的可信回复绑定。这些渠道已有的收件和单独授权回告功能保持不变。不要用复制的链接、姓名或文本相似性关联回复。

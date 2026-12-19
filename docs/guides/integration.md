@@ -114,6 +114,8 @@ A product member creating a change can add `"follows":{"id":"SHOP-1","version":1
 
 [Business replies](source-replies.md) opt selected GitHub and [GitLab](gitlab-replies.md) issue comments and Feishu threads into human review. Set the inbound scope independently from the outgoing feedback policy. A reply can remain pending until its verified original has been linked.
 
+For Feishu originals approved for both directions, [ask one public question](feishu-questions.md) from the definition stage. Verify the outgoing audience, question number and fixed public text. A verified direct reply can show the parent question for manual review.
+
 ## Reply to a verified source
 
 An administrator can enable manual replies in [Connections](connections.md) for selected channels. This is off by default. Review the scope, configure credentials on the host and activate the change. Collect a **new** signed ticket or official chat event and link it to a requirement. An earlier import, a pasted link or a different organization cannot supply a destination. Removing the authorization disables further sends.

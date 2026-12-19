@@ -2,6 +2,8 @@
 
 [Chatwoot](https://github.com/chatwoot/chatwoot) separates replies from private notes. This design keeps public text separate from work discussions. Reference protocols are [GitHub issue comments](https://docs.github.com/en/rest/issues/comments), [GitLab issue notes](https://docs.gitlab.com/api/notes/), [Jira Cloud comments](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/) with [scoped service credentials](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts/), [Feishu replies](https://open.feishu.cn/document/server-docs/im-v1/message/reply) and [DingTalk group messages](https://open.dingtalk.com/document/development/the-robot-sends-a-group-message).
 
+[Per-question Feishu clarification](feishu-questions.md) additionally binds the public wording to an open question and checks direct replies for manual review.
+
 ## Operator policy
 
 Reply access starts off. The connection editor exposes it only on supported sources. Ticket services require dedicated operator-provided comment credentials independent of inbound signatures. Jira also requires its cloud ID. Chat replies require an explicit subset of the intake allowlist. DingTalk additionally requires the enterprise robot code and a verified group callback. Never retain a session webhook. Bind the return address to the project, configured authority and trusted incoming event at receipt. Old or unverified contacts need a new authorized message. Do not allow manual, imported or model-generated destinations. A new connection never silently takes over another authority's messages.

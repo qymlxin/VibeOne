@@ -2,6 +2,8 @@
 
 参考 [Chatwoot](https://github.com/chatwoot/chatwoot) 区分回复与私有备注的交互方式，公开内容与内部讨论分开。接入依据为 [GitHub 工单评论](https://docs.github.com/en/rest/issues/comments)、[GitLab 工单备注](https://docs.gitlab.com/api/notes/)、[Jira Cloud 评论](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/)和[范围受限的服务账号凭据](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts/)、[飞书回复](https://open.feishu.cn/document/server-docs/im-v1/message/reply)、[钉钉群消息](https://open.dingtalk.com/document/development/the-robot-sends-a-group-message)。
 
+[飞书逐题追问](feishu-questions.zh-CN.md)可另将公开问法对应到开放问题，核对直接跟帖后供人工处置。
+
 ## 管理策略
 
 默认不开放回告。接入目录仅在支持的渠道显示开关。工单使用独立于收件签名的评论凭据，由运维提供。Jira 还需要云端站点编号。聊天回告须另外列出允许回复的收件会话子集。钉钉还需指定企业机器人编码且只接收可核实的群回调。禁止保存会话临时地址。在收件时把回告地址同项目、已配置的来源身份和可信事件绑定。历史或未核实的联系人需重新发送获得授权的消息。不得手填、导入或由模型生成目标地址。不同身份的新连接不能接管原消息。

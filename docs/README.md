@@ -67,6 +67,7 @@
 - [Runtime evidence](design/delivery/telemetry.md)
 - [Source merge verification](design/delivery/merge.md)
 - [Business replies](design/delivery/feedback.md)
+- [Ask one Feishu question](guides/feishu-questions.md) · [Protocol design](design/delivery/feishu-questions.md)
 - [Periodic monitoring](design/delivery/monitor.md)
 - [Data services and tracing](design/delivery/data-services.md)
 - [Operations](design/delivery/operations.md)

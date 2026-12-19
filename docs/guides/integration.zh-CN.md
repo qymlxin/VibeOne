@@ -114,6 +114,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 [业务回复](source-replies.zh-CN.md)可将指定 GitHub 和 [GitLab](gitlab-replies.zh-CN.md) 工单评论以及飞书消息回复纳入人工核对。接收范围和对外回告策略分别设置。原消息待关联时，已核实的回复可先留在待处理列表中。
 
+同时具备双向授权的飞书原消息可在需求定义阶段使用[逐题追问](feishu-questions.zh-CN.md)。发送前核对接收范围、题号与固定公开问法。可核实的直接回复会提供父问题供人工比对。
+
 ## 回告已核实的业务来源
 
 管理员可在[接入配置](connections.zh-CN.md)为指定渠道开启「允许人工回告业务方」，默认关闭。先检查范围，在主机放置凭据并启用变更，再让业务方发送**新的**签名工单事件或来自官方客户端的聊天消息，关联到需求。历史导入、粘贴链接或其他企业均不能提供回告地址。撤掉授权后停止发送。
