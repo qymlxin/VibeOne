@@ -239,3 +239,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed opt-in GitHub and GitLab merge verification inside CI, keeping read credentials outside the worker and independent reviews intact.
 - Checked merge result states, link visibility, submission, keyboard and optional provider fields in both themes at 320, 390 and 1440 CSS pixels.
 - CI can require merge evidence for a specific GitHub or GitLab project, numeric identity and branch. Verified independent host read token and plan validation.
+- Added bounded read-only lookups for merged GitHub and GitLab changes. Tests cover exact project, target, title prefix, commit, redirects, invalid responses and privacy using isolated HTTP fixtures.

@@ -58,3 +58,10 @@ export function publicTarget({
 }: MergeTarget): MergeTarget {
   return { provider, projectId, projectUrl, branch }
 }
+
+export type MergeEvidence = MergeTarget & {
+  number?: number
+} & (
+    | { state: 'checking' | 'missing' | 'skipped' | 'unavailable' | 'mismatch' }
+    | { state: 'matched'; number: number; commit: string; url: string }
+  )
