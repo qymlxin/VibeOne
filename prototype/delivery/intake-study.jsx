@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import {
   DraftReadout,
   DraftShelf,
@@ -7,6 +8,30 @@ import {
   ConversationBar,
 } from '../../apps/web/src/draft-review.tsx'
 import './intake-study.css'
+const trace = '98a0fdf2-85fc-4cdf-9591-4950fbd5c179'
+function DraftTrace({ request }) {
+  if (!request) return null
+  return (
+    <details className="draft-trace">
+      <summary>
+        <ChevronRight size={13} />
+        企业请求编号
+      </summary>
+      <code
+        tabIndex={0}
+        onFocus={(event) => {
+          const range = document.createRange()
+          range.selectNodeContents(event.currentTarget)
+          const selection = window.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
+        }}
+      >
+        {request}
+      </code>
+    </details>
+  )
+}
 const samples = [
   {
     id: 'm3',
@@ -164,6 +189,9 @@ export function IntakeStudy({ Modal }) {
         >
           模拟多页
         </button>
+        <button className="link" onClick={() => open('trace')}>
+          核对编号
+        </button>
         <button className="link" onClick={() => open('history')}>
           查看建单草稿
         </button>
@@ -211,6 +239,32 @@ export function IntakeStudy({ Modal }) {
           </div>
         </article>
       ))}
+      {mode === 'trace' && (
+        <Modal title="我的草稿" close={close}>
+          <ul className="draft-shelf">
+            <li>
+              <div>
+                <strong>整理请求</strong>
+                <small>企业接口 · 2 条 · 今天 12:15</small>
+                <DraftTrace request={trace} />
+              </div>
+              <div className="draft-actions">
+                <span>待核实</span>
+                <button className="link" onClick={close}>
+                  关闭记录
+                </button>
+              </div>
+            </li>
+          </ul>
+          <div className="draft-readout">
+            <div className="draft-body">
+              <small>企业接口 · 沈仪 · 今天 12:15</small>
+              <DraftTrace request={trace} />
+              <strong>按门店导出月度账单</strong>
+            </div>
+          </div>
+        </Modal>
+      )}
       {mode === 'originals' && (
         <Modal title={'已选消息 · ' + picked.length} close={close}>
           <OriginalList

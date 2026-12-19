@@ -32,3 +32,33 @@
 .intake-study small {
   color: var(--dim);
 }
+.draft-trace > summary {
+  width: fit-content;
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 5px 0;
+  color: var(--blue);
+  cursor: pointer;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  list-style: none;
+  font-weight: 500;
+  background: none;
+}
+.draft-trace[open] > summary svg {
+  transform: rotate(90deg);
+}
+.draft-trace code {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

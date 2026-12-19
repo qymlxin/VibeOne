@@ -1736,6 +1736,18 @@ with sync_playwright() as playwright:
         if width in (760,320):
             button("切换主题").click()
         dialog=page.get_by_role("dialog")
+        trace_id='98a0fdf2-85fc-4cdf-9591-4950fbd5c179'
+        button("核对编号").click()
+        for slot in [".draft-shelf", ".draft-readout"]:
+            trace=dialog.locator(slot+" .draft-trace")
+            trace.locator("summary").focus()
+            page.keyboard.press("Enter")
+            page.keyboard.press("Tab")
+            expect(trace.locator("code")).to_be_focused()
+            expect(trace.locator("code")).to_have_text(trace_id)
+            assert page.evaluate("getSelection().toString()")==trace_id
+            assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.keyboard.press("Escape")
         button("同会话").first.focus()
         page.keyboard.press("Enter")
         expect(page.get_by_text("同名群消息不能合并。")).to_have_count(0)

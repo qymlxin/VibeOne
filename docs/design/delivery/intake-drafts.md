@@ -33,3 +33,7 @@ On a 320 px screen an earlier success notice can cover the button that reveals a
 ## Isolated transport rehearsal
 
 Start a temporary host and a loopback HTTPS receiver with a one-day certificate trusted only by this process. Activate the endpoint through the same reviewed plan and private credential file an operator uses. Collect two synthetic CloudEvents over the application API. Confirm that intake, previews and a stale approval leave the receiver untouched. Exercise a redirect and an unrelated response, then obtain a valid draft. Reopen the database, recover the draft without sending again and adopt it with a changed title. The fixture must reject any sender, origin or source ID leaking into the body. Report only the stage and outcome. Remove the temporary instance and certificates on exit.
+
+### Matching service records
+
+An interrupted or failed request can still incur a charge. A short ID prefix cannot uniquely reconcile it. In each private enterprise row and the opened draft, put a small **企业请求编号** disclosure under the service metadata. On expansion show only the full request UUID as selectable monospaced text. Let the user focus the code by keyboard for manual copying, with no clipboard permissions, navigation or network calls. Keep the business text and decision controls in view. Cloud services never receive this protocol field, so their rows omit the disclosure. Verify keyboard selection, the empty and loading states, narrow wrapping and both themes before integration.
