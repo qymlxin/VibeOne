@@ -21,6 +21,8 @@ An administrator can disable a local account in **成员与权限** immediately.
 3. Enter a short **交接原因** without sensitive details. Project members can read it in **动态**. Select **确认交接** and verify the count and recipient. **继续交接** reloads the list. Check **我负责** and [personal notifications](notifications.md) as the new member.
 4. When a simpler change is enough, product members or developers can still use **改派** on one unfinished task during development.
 
+When choosing a requirement or task owner, look for the member ID beside a shared name. After selecting a person, check their full ID under **成员编号** before saving. Long IDs wrap on phones. If the person loses eligibility, select an eligible replacement.
+
 ## Resolve blocks and conflicts
 
 - End or cancel active AI work first. Wait for confirmed deployment and rollback receipts, including attempts with an uncertain result.
