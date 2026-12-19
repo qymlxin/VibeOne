@@ -24,6 +24,7 @@ import { dependencyQuery, dependencyPage } from './dependency-views.ts'
 import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
 import { workloadPage, workloadQuery } from './workload-views.ts'
 import { sourceReplies } from './source-replies.ts'
+import { questionMenu } from './feishu-questions.ts'
 import { feedbackDesk, performFeedback } from './feedback.ts'
 import { poster } from './feedback-post.ts'
 import { Plugins } from './plugins.ts'
@@ -218,6 +219,11 @@ export async function createServer(options: ServerOptions) {
     base + '/source-replies',
     { config: { rateLimit: { max: 60, timeWindow: 60000 } } },
     async (req) => sourceReplies(sessions(req), req.query),
+  )
+  app.get(
+    base + '/requirements/:id/feedback/questions',
+    { config: { rateLimit: { max: 60, timeWindow: 60000 } } },
+    async (req) => questionMenu(sessions(req), parameter(req), req.query),
   )
   const postFeedback = poster(config, options.feedbackHttp)
   app.get(base + '/requirements/:id/feedback', async (req) =>

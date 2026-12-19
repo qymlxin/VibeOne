@@ -50,7 +50,7 @@ export interface Receipt {
   reason?: string
 }
 export interface Report {
-  targets: { source: string; target: string; options: Option[]; issue?: string }[]
+  targets: { source: string; target: string; options: Option[]; issue?: string; canAsk?: true }[]
   history: Receipt[]
 }
 export interface ReplyRecord extends RecordBase {

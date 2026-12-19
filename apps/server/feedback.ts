@@ -6,9 +6,10 @@ import {
   type Report,
   type Action,
   type Option,
-  type ReplyRecord,
   type Topic,
 } from '../../packages/contracts/feedback.ts'
+import { availability, receipt } from './feedback-state.ts'
+import { questionGrant } from './feishu-questions.ts'
 import { authorize, digest } from './config.ts'
 import { destination, replyAddress } from './return-address.ts'
 import { type Context, requireNotWithdrawn } from './context.ts'
@@ -43,22 +44,6 @@ function texts(item: Requirement) {
     message: '【VibeOne · ' + item.id + '】' + content[topic],
   }))
 }
-function receipt(r: ReplyRecord, now: string): Receipt {
-  // A lost process cannot initiate another send. Let a person reconcile a stale attempt.
-  const stale = r.status === 'sending' && Date.parse(now) - Date.parse(r.updatedAt) > 60000
-  return {
-    id: r.id,
-    version: r.version,
-    at: r.updatedAt,
-    actor: r.actor,
-    title: r.title,
-    target: r.target,
-    attempts: r.attempts,
-    state: stale ? 'unknown' : r.status,
-    reference: r.reference,
-    reason: stale ? '发送已中断，请在原渠道核对。' : r.reason,
-  }
-}
 function optionsFor(ctx: Context, item: Requirement, source: string) {
   const { store, member, project } = ctx
   const entry = store.get(project.id, 'intake', source)
@@ -73,8 +58,7 @@ function optionsFor(ctx: Context, item: Requirement, source: string) {
   const options = texts(item).map((text) => {
     const id = digest(JSON.stringify([project.id, item.id, route.provider, target, text.message]))
     const prior = store.find(project.id, 'feedback', id)
-    const state = prior ? receipt(prior, store.now()).state : undefined
-    const canSend = !prior || ((state === 'rejected' || state === 'missing') && prior.attempts < 5)
+    const { state, canSend } = availability(prior, store.now())
     const review = digest(
       JSON.stringify([
         id,
@@ -108,6 +92,7 @@ export function feedbackDesk(ctx: Context, id: string): Report {
       source: entry.id,
       target: data.target,
       options: data.options.map((p) => p.option),
+      ...(questionGrant(ctx, item, entry, data.route) ? { canAsk: true as const } : {}),
     })
   }
   const all = store

@@ -19,6 +19,7 @@ import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
 import { replyPage, replyQuery } from '../packages/contracts/reply-page.ts'
+import { feishuQuestionMenu, feishuQuestionQuery } from '../packages/contracts/feishu-questions.ts'
 import { feedbackAction } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
@@ -68,6 +69,7 @@ const shapes = {
   DependencyPage: dependencyResponse,
   ConnectionPlan: connectionPlan,
   FeedbackAction: feedbackAction,
+  FeishuQuestionMenu: feishuQuestionMenu,
   SourceReplyPage: replyPage,
   RuntimePreviewRequest: revision,
   DeliveryEvidence: deliveryEvidence,
@@ -486,6 +488,22 @@ function api(version: string) {
     summary: 'Review eligible business recipients and progress messages as product staff',
     auth: 'member',
     result: 'ProjectView',
+  })
+  add('get', p + 'requirements/{id}/feedback/questions', {
+    operationId: 'feishuQuestions',
+    summary: 'Review fixed public questions for one verified Feishu source',
+    description:
+      'Product staff or administrators only. Use the source returned by feedbackDesk when canAsk is true. The internal question stays local. Only the exact message in the chosen option may be sent.',
+    auth: 'member',
+    parameters: [
+      {
+        in: 'query',
+        name: 'source',
+        required: true,
+        schema: schema(feishuQuestionQuery.shape.source),
+      },
+    ],
+    result: 'FeishuQuestionMenu',
   })
   add('post', p + 'requirements/{id}/feedback', {
     operationId: 'performFeedback',
