@@ -16,6 +16,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { initialize } from '../apps/server/instance.ts'
 import { snapshot, restore } from '../apps/server/recovery.ts'
 import { Store } from '../apps/server/store.ts'
+import { acquireLease } from '../packages/contracts/lease.ts'
 import { collectReport } from '../scripts/support-collect.ts'
 import { databaseReport, supportedSchema } from '../scripts/support-report.ts'
 
@@ -143,6 +144,30 @@ test('support sees committed WAL changes during a write and leaves the database 
   }
 })
 
+test('a restricted live directory retains its service lease and open WAL', (t) => {
+  const f = fixture(t)
+  const lease = acquireLease(join(f.data, 'service.lock.sqlite'))
+  const store = new Store(f.path)
+  try {
+    records(store)('intake', { state: 'pending' })
+    const before = contents(f.data)
+    for (const file of Object.keys(before)) chmodSync(join(f.data, file), 0o400)
+    chmodSync(f.data, 0o500)
+    const db = collectReport(f.dir).database
+    assert.ok(db.state === 'ready')
+    assert.equal(db.mode, 'wal')
+    assert.equal(db.work.pendingIntake, 1)
+    assert.deepEqual(db.audit, { events: 0, latest: 'none' })
+    assert.deepEqual(contents(f.data), before)
+    assert.equal(lease.isTransaction, true)
+  } finally {
+    chmodSync(f.data, 0o700)
+    for (const file of readdirSync(f.data)) chmodSync(join(f.data, file), 0o600)
+    store.close()
+    lease.close()
+  }
+})
+
 test('a restored test instance reports real reconciliation holds without replaying work', async (t) => {
   const f = fixture(t)
   const store = new Store(f.path)
@@ -215,6 +240,9 @@ test('damaged, empty, incomplete and linked storage cannot produce invented zero
   check('unreadable')
   writeFileSync(f.path + '-wal', 'orphan')
   check('incomplete')
+  writeFileSync(f.path + '-shm', 'incomplete')
+  check('incomplete')
+  rmSync(f.path + '-shm')
   rmSync(f.path + '-wal')
   writeFileSync(f.path + '-journal', 'journal')
   check('incomplete')

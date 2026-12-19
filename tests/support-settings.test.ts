@@ -145,6 +145,18 @@ test('invalid or missing files never leak parse errors or fall through to a link
   assert.throws(() => storage(alias))
 })
 
+test('excess credential references stop metadata lookups without suggesting complete coverage', (t) => {
+  const f = fixture(t)
+  const settings = JSON.parse(readFileSync(f.config, 'utf8'))
+  settings.users.push(
+    ...Array.from({ length: 4096 }, (_, i) => ({ id: 'user' + i, key: 'CANARY_' + i })),
+  )
+  writeFileSync(f.config, JSON.stringify(settings))
+  const s = readSettings(f.dir)
+  assert.ok(s.state === 'ready')
+  assert.deepEqual(s.references, { state: 'limited' })
+})
+
 test('linked credentials and data directories are never traversed', (t) => {
   const f = fixture(t)
   for (const folder of [f.data, f.secrets]) {

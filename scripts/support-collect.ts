@@ -31,7 +31,11 @@ function probe(directory: string, part: 'configuration' | 'database', capturedAt
       maxBuffer: reportLimit,
     },
   )
-  if (result.signal || result.error) return { state: 'limited' }
+  if (result.error) {
+    const code = (result.error as NodeJS.ErrnoException).code
+    return { state: code === 'ETIMEDOUT' || code === 'ENOBUFS' ? 'limited' : 'unreadable' }
+  }
+  if (result.signal) return { state: 'limited' }
   if (result.status !== 0) return { state: 'unreadable' }
   try {
     const schema = part === 'database' ? databaseReport : settingsReport

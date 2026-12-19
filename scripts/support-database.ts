@@ -111,7 +111,13 @@ export function readDatabase(directory: string, now: number): DatabaseReport {
   const files = [main, journal, wal, shm]
   if (files.some((f) => f.state === 'unsafe')) return { state: 'unsafe' }
   if (files.some((f) => f.state === 'unreadable')) return { state: 'unreadable' }
-  if (journal.info || !!wal.info !== !!shm.info || (wal.info && !main.info))
+  if (journal.info || !!wal.info !== !!shm.info) return { state: 'incomplete' }
+  // A checkpoint can leave an empty WAL, but a partially written header is not a usable pair.
+  if (
+    wal.info &&
+    shm.info &&
+    (!main.info?.size || !shm.info.size || (wal.info.size > 0n && wal.info.size < 32n))
+  )
     return { state: 'incomplete' }
   if (!main.info) return { state: 'missing' }
   if (!main.info.size) return { state: 'empty' }
