@@ -23,3 +23,7 @@ Offer `npm run --silent jira:check -- --dir DIR --project SHOP --sample FILE` fr
 ## Interface and verification
 
 In the configured Jira row on Integrations, show an administrator-only, keyboard-operable disclosure with the requirement, failure consequence and local command. Keep the status badge aligned and allow the command to wrap at 320 px. Surface the same constraint and command name in the existing Jira connection editor. Do not request a browser upload or a credential. This is static guidance with no background check. Validate the standalone prototype first using both themes, keyboard, Axe and screenshots at 1440, 930, 390 and 320 px. Test signed requests, missing versus null, unrelated events, comments, invalid or conflicting identifiers, project isolation, bounded files, existing configurations, no disclosure or side effects, and current operator flows.
+
+## Catch invalid Jira targets at entry
+
+The first editor screenshot also showed generic loopback guidance on the Jira site field. An offline draft accepted a loopback site, project ID 0, a lowercase project key and a spaced label, each already invalid on the server. Share the four existing host restrictions with local plan preparation and the checker. Preserve the project configuration schema. Show the exact HTTPS site format and use the existing focused alert to explain a mismatch while retaining edits. Keep command options with their values on narrow lines. Exercise each invalid input and a corrected plan in the prototype and browser.
