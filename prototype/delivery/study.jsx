@@ -26,6 +26,7 @@ import { OwnershipStudy } from './ownership-study.jsx'
 import { TicketStudy } from './ticket-study.jsx'
 import { ExcerptStudy } from './excerpt-study.jsx'
 import { IntakeStudy } from './intake-study.jsx'
+import { JiraStudy } from './jira-study.jsx'
 import { WecomStudy } from './wecom-study.jsx'
 import { RepliesStudy } from './replies-study.jsx'
 import { FeishuStudy } from './feishu-study.jsx'
@@ -1138,6 +1139,8 @@ createRoot(document.getElementById('root')).render(
     <ExcerptStudy Modal={Modal} />
   ) : location.hash === '#intake-drafts' ? (
     <IntakeStudy Modal={Modal} />
+  ) : location.hash === '#jira-visibility' ? (
+    <JiraStudy Modal={Modal} />
   ) : location.hash === '#wecom' ? (
     <WecomStudy Modal={Modal} />
   ) : location.hash === '#gitlab-replies' ? (
