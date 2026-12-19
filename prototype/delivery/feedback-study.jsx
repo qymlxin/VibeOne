@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { FeedbackView } from './feedback-view.tsx'
+import { FeedbackView } from '../../apps/web/src/feedback-view.tsx'
 export function FeedbackStudy({ Modal }) {
   const [show, open] = useState(false),
     [empty, hide] = useState(false),

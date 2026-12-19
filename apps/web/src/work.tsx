@@ -37,7 +37,13 @@ import { Answer, ScopeQuestions } from './clarifications.tsx'
 import { openQuestions } from '../../../packages/contracts/clarifications.ts'
 import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
-import { useApp, useEndpoint } from './api.ts'
+import { FeedbackView } from './feedback-view.tsx'
+import {
+  feedbackProviders,
+  type Report as FeedbackReport,
+  type Receipt,
+} from '../../../packages/contracts/feedback.ts'
+import { useApp, useEndpoint, request, failure } from './api.ts'
 import {
   actionText,
   age,
@@ -143,6 +149,26 @@ export function NextStep({ data }: { data: Detail }) {
   )
 }
 
+function Feedback({ id, close }: { id: string; close: () => void }) {
+  const { url, refresh } = useApp()
+  const endpoint = url + '/requirements/' + id + '/feedback'
+  return (
+    <FeedbackView
+      Modal={Modal}
+      close={close}
+      load={() => request<FeedbackReport>(endpoint)}
+      act={async (input) => {
+        try {
+          const result = await request<Receipt>(endpoint, input)
+          void refresh()
+          return result
+        } catch (err) {
+          throw Error(failure(err) + '，请先刷新记录。')
+        }
+      }}
+    />
+  )
+}
 export function SourceDetails({ entries }: { entries: Intake[] }) {
   return (
     <>
@@ -351,7 +377,15 @@ export function Overview({ data }: DetailProps) {
           </div>
         ))}
         <div className="separator" />
-        <h4>需求来源</h4>
+        <div className="section-title">
+          <h4>需求来源</h4>
+          {allowed(ws.member, 'product') &&
+            sources.some((e) => feedbackProviders.some((p) => p === e.source)) && (
+              <button className="link" onClick={() => set(<Feedback id={item.id} close={close} />)}>
+                业务反馈
+              </button>
+            )}
+        </div>
         {origin ? (
           <button
             className="source"

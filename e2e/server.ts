@@ -65,6 +65,11 @@ Object.assign(cfg, {
     {
       id: 'DIRECTORY',
       name: '成员测试',
+      github: {
+        repository: 'Example/Desk',
+        secret: 'DESK_INGRESS',
+        feedback: { token: 'DESK_COMMENT' },
+      },
       localInvitations: true,
       members: [{ id: 'directory_admin', name: '成员管理员', roles: ['admin'] }],
     },
@@ -190,7 +195,29 @@ Object.assign(cfg, {
     },
   ],
 })
+// This fixture never reaches a real provider. The first send loses its receipt.
+let submissions = 0
 const access = await createServer({
+  feedbackHttp: async (input, init) => {
+    const url = 'https://api.github.com/repos/Example/Desk/issues/12'
+    if (new Headers(init?.headers).get('Authorization') !== 'Bearer ' + testKey('DESK_COMMENT'))
+      throw Error()
+    if (String(input) === url)
+      return Response.json({
+        id: 55,
+        number: 12,
+        html_url: 'https://github.com/Example/Desk/issues/12',
+        locked: false,
+      })
+    if (
+      String(input) !== url + '/comments' ||
+      JSON.parse(String(init?.body)).body.indexOf('【VibeOne · DIRECTORY-') !== 0
+    )
+      throw Error()
+    submissions++
+    if (submissions === 1) throw Error('Lost receipt')
+    return Response.json({ id: 5550 + submissions, issue_url: url }, { status: 201 })
+  },
   config: loadConfig(cfg, (key) =>
     key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
   ),

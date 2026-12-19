@@ -8,40 +8,7 @@ import {
 } from 'react'
 import { ArrowLeft, CheckCircle2, RefreshCw, Send, ShieldCheck } from 'lucide-react'
 import './feedback-view.css'
-type State = 'sending' | 'accepted' | 'rejected' | 'unknown' | 'confirmed' | 'missing'
-type Option = {
-  topic: string
-  title: string
-  message: string
-  review: string
-  state?: State
-  canSend: boolean
-}
-type Receipt = {
-  id: string
-  version: number
-  at: string
-  target: string
-  title: string
-  state: State
-  reference?: string
-  actor: string
-  attempts: number
-  reason?: string
-}
-type Report = {
-  targets: { source: string; target: string; options: Option[]; issue?: string }[]
-  history: Receipt[]
-}
-type Action =
-  | { action: 'send'; source: string; topic: string; review: string }
-  | {
-      action: 'reconcile'
-      id: string
-      version: number
-      resolution: 'confirmed' | 'missing'
-      reference: string
-    }
+import type { Action, State, Receipt, Report } from '../../../packages/contracts/feedback.ts'
 type Props = {
   close: () => void
   Modal: ComponentType<{ title: string; close: () => void; busy?: boolean; children: ReactNode }>
@@ -211,6 +178,8 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
                     value={reference}
                     required
                     maxLength={128}
+                    pattern="[A-Za-z0-9_.:\/\-]{1,128}"
+                    title="仅限字母、数字、下划线、点、冒号、斜线或连字符"
                     autoComplete="off"
                     onChange={(e) => {
                       write(e.target.value)
@@ -250,7 +219,7 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
                         ))}
                       </select>
                     </label>
-                    <p className="feedback-help">{target.target}</p>
+                    {target.target.length > 22 && <p className="feedback-help">{target.target}</p>}
                     {target.issue ? (
                       <p className="feedback-help">{target.issue}</p>
                     ) : (
@@ -282,7 +251,14 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
                           <p className="feedback-help">
                             仅发送以上文字至所选来源。平台受理不代表对方已读。
                           </p>
-                          {option.state && <p role="status">本条反馈 · {status[option.state]}</p>}
+                          {option.state && (
+                            <p role="status">
+                              本条反馈 · {status[option.state]}
+                              {!option.canSend && ['rejected', 'missing'].includes(option.state)
+                                ? ' · 已达重试上限'
+                                : ''}
+                            </p>
+                          )}
                         </>
                       )
                     )}
@@ -307,7 +283,11 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
                   </div>
                   {data.history.length ? (
                     data.history.map((row) => (
-                      <ReceiptRow key={row.id} receipt={row} select={reconcile} />
+                      <ReceiptRow
+                        key={row.id + '/' + row.version}
+                        receipt={row}
+                        select={reconcile}
+                      />
                     ))
                   ) : (
                     <p>暂无发送记录。</p>
