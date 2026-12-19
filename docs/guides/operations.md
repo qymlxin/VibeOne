@@ -58,7 +58,7 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 
 | Type | What is checked |
 | --- | --- |
-| `http` | GET the exact endpoint. 2xx is healthy. Redirects are disabled. |
+| `http` | Connectivity accepts 2xx. Production also requires an explicit [business response rule](business-checks.md) with HTTP 200 and an exact match. Redirects are disabled. |
 | `tls` | [Gateway TLS policy](domain-health.md). Verify one hostname on 443 and its remaining lifetime. The default minimum is 30 full days. |
 | `dns` | [Approved records](domain-health.md). Require an exact A, AAAA or CNAME answer set through the configured resolver. |
 | `node` | Linux node exporter metrics. Available memory must be at least 5% of total. |

@@ -58,7 +58,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 | 类型 | 检查内容 |
 | --- | --- |
-| `http` | GET 指定端点，仅 2xx 通过，禁止重定向。 |
+| `http` | 连通性接受 2xx。生产环境还须明确配置[业务响应验收](business-checks.zh-CN.md)，要求 HTTP 200 且值精确匹配。禁止重定向。 |
 | `tls` | [网关证书](domain-health.zh-CN.md)。在 443 端口校验单一域名和有效期，默认至少剩余 30 个完整日。 |
 | `dns` | [核对解析](domain-health.zh-CN.md)。通过主机已配置的解析器验证 A、AAAA 或 CNAME 全量匹配。 |
 | `node` | Linux node exporter 指标，可用内存至少为总内存的 5%。 |

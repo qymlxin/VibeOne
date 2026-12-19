@@ -215,3 +215,29 @@ for (const [width, theme, project] of [
     },
   )
 }
+
+test('the production example imports and round-trips without credential bytes or a live send', async ({
+  page,
+}) => {
+  const { click, dialog, submit, button } = desk(page)
+  const source = 'deploy/examples/business-checks.connections.json'
+  await page.goto('/#/VO/connections')
+  await click('为新项目配置')
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET') requests.push(r.url())
+  })
+  await dialog.getByLabel('新装项目编号').fill('CHECK')
+  await submit('开始配置')
+  await page.getByLabel('选择接入方案').setInputFiles(source)
+  await expect(button('核对方案 3')).toBeEnabled()
+  await click('核对方案 3')
+  await page.getByLabel('我已核对变更范围与目标').check()
+  const data = await download(page, '下载接入方案')
+  expect(normalizePlan(JSON.parse(data))).toEqual(
+    normalizePlan(JSON.parse(readFileSync(source, 'utf8'))),
+  )
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toContain('/connections/preview')
+  expect(data).not.toMatch(/test-only|VO_CHECK_/)
+})

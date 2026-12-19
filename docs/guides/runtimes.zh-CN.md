@@ -17,7 +17,7 @@ npm run -s runtime -- target "$R"
 
 选择对应的 JSON 示例，按现场设置路径、服务名、端口、项目、环境、CI 包名和工作台 HTTPS 源地址。服务状态检查通过固定的本地 HTTP 端口进行。使用可信 PATH。导出 `target` 前先确定主机目录及输入文件。该命令只输出可登记的策略绑定，不读取密钥。策略修改后先完成旧操作，备份原日志，再用新的专属日志重新绑定并审批。同一服务只能有一个写入控制端。
 
-在 `$R` 内挂载不同的 `secrets/DEPLOY_SIGN`、`secrets/DEPLOY_RECEIPT` 和 `secrets/RUNTIME_READ` 文件。各用至少 32 位可打印非空格 ASCII 高熵独立值。分别对应环境签名密钥、回执密钥和资源只读凭据。工作台采用 Webhook 环境及 `runtime` 资源，原样登记 `target` 的输出。[示例](../../deploy/examples/project.json)还要求独立 HTTP 业务探针。密钥保存在文件内。对 `/deploy` 和 `/status` 使用受信 HTTPS 代理，保留请求原文、查询参数和鉴权，禁用缓存并限制访问源。不要公开 `/readyz` 或守护进程套接字。
+在 `$R` 内挂载不同的 `secrets/DEPLOY_SIGN`、`secrets/DEPLOY_RECEIPT` 和 `secrets/RUNTIME_READ` 文件。各用至少 32 位可打印非空格 ASCII 高熵独立值。分别对应环境签名密钥、回执密钥和资源只读凭据。工作台采用 Webhook 环境及 `runtime` 资源，原样登记 `target` 的输出。[示例](../../deploy/examples/project.json)还要求独立 HTTP 业务探针。生产环境须配置[业务响应验收](business-checks.zh-CN.md)。密钥保存在文件内。对 `/deploy` 和 `/status` 使用受信 HTTPS 代理，保留请求原文、查询参数和鉴权，禁用缓存并限制访问源。不要公开 `/readyz` 或守护进程套接字。
 
 ## 容器目标
 
