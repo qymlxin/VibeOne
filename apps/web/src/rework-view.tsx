@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TaskProof } from './task-proof.tsx'
 import { CornerDownRight, RotateCcw } from 'lucide-react'
 import {
   readyTask,
@@ -14,7 +15,6 @@ import {
   openStandards,
   type CompletionProof,
   type ManualRework,
-  type ReworkImpact,
 } from '../../../packages/contracts/rework.ts'
 import './rework.css'
 
@@ -142,76 +142,6 @@ export function ReworkPreview({
   )
 }
 
-function PriorProof({
-  prior,
-  revision,
-  read,
-}: {
-  prior: ReworkImpact['prior'][number]
-  revision: number
-  read: Reader
-}) {
-  const [state, set] = useState<'closed' | 'loading' | 'error' | CompletionProof>('closed')
-  if (!prior.evidenceSha256) return null
-  const digest = <code>SHA-256 · {prior.evidenceSha256}</code>
-  if (!prior.sequence)
-    return (
-      <details className="rw-proof">
-        <summary>原证据仅有摘要</summary>
-        {digest}
-      </details>
-    )
-  const open = state !== 'closed'
-  const load = async () => {
-    set('loading')
-    try {
-      const result = await read(revision, prior.id)
-      set(result.sequence === prior.sequence ? result : 'error')
-    } catch {
-      set('error')
-    }
-  }
-  return (
-    <div className="rw-proof">
-      <button
-        type="button"
-        className="link"
-        aria-expanded={open}
-        aria-disabled={state === 'loading'}
-        onClick={() => {
-          if (state === 'loading') return
-          if (state === 'closed' || state === 'error') void load()
-          else set('closed')
-        }}
-      >
-        {state === 'loading'
-          ? '读取原证据'
-          : state === 'error'
-            ? '重试原证据'
-            : open
-              ? '收起原证据'
-              : '查看原证据'}{' '}
-        #{prior.sequence}
-      </button>
-      <div aria-live="polite">
-        {state === 'error' ? (
-          <p>原证据暂不可用，请重试或核对审计记录。</p>
-        ) : (
-          typeof state !== 'string' && (
-            <>
-              <p>
-                {state.actor.name} · {when(state.at)} · 失效的完成证据
-              </p>
-              <p className="rw-text">{state.evidence}</p>
-            </>
-          )
-        )}
-        {open && state !== 'loading' && digest}
-      </div>
-    </div>
-  )
-}
-
 type Entry = Decision | ManualRework
 export function ReworkRecord({
   entry,
@@ -300,7 +230,8 @@ export function ReworkRecord({
                   <span>
                     重开前 · {name(before.owner)} · {taskText[before.status]}
                   </span>
-                  <PriorProof
+                  <TaskProof
+                    label="失效的完成证据"
                     key={rework.revision}
                     prior={before}
                     revision={rework.revision}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Circle, CircleCheckBig, Ban, CircleX } from 'lucide-react'
 import './checklist.css'
 import type {
@@ -30,11 +31,13 @@ export function Checklist({
   results,
   date,
   open,
+  related,
 }: {
   criteria: string[]
   results: Check[]
   date: (s: string) => string
   open?: (i: number) => void
+  related?: (i: number) => ReactNode
 }) {
   const groups = criteria.map((_, criterion) => results.filter((r) => r.criterion === criterion))
   const count = groups.filter((g) => g.at(-1)?.verdict === 'passed').length
@@ -70,6 +73,7 @@ export function Checklist({
               )}
             </div>
             <div className="qa-criterion">{value}</div>
+            {related?.(i)}
             {last && (
               <details className="qa-attempts">
                 <summary>

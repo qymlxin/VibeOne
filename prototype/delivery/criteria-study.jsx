@@ -8,7 +8,7 @@ import {
   CriterionLinks,
 } from '../../apps/web/src/criteria-view.tsx'
 import { criteriaMap } from '../../packages/contracts/criteria-map.ts'
-import { TaskProof } from './task-proof.tsx'
+import { TaskProof } from '../../apps/web/src/task-proof.tsx'
 import '../../apps/web/src/checklist.css'
 import '../../apps/web/src/form-frame.css'
 const choices = {

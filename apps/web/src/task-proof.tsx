@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import type { ReworkImpact, CompletionProof } from '../../packages/contracts/rework.ts'
-import { when } from '../../apps/web/src/labels.ts'
-import '../../apps/web/src/rework.css'
+import type { TaskCheckpoint, CompletionProof } from '../../../packages/contracts/task-proof.ts'
+import { when } from './labels.ts'
+import './rework.css'
 type Reader = (revision: number, task: string) => Promise<CompletionProof>
 export function TaskProof({
   label,
@@ -10,7 +10,7 @@ export function TaskProof({
   read,
 }: {
   label: string
-  prior: ReworkImpact['prior'][number]
+  prior: TaskCheckpoint
   revision: number
   read: Reader
 }) {
@@ -63,7 +63,7 @@ export function TaskProof({
           typeof state !== 'string' && (
             <>
               <p>
-                {state.actor.name} · {when(state.at)} · {label}
+                {state.actor.name} · {when(state.at)} · <span className="proof-kind">{label}</span>
               </p>
               <p className="rw-text">{state.evidence}</p>
             </>

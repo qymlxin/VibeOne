@@ -164,6 +164,9 @@
   display: block;
   white-space: normal;
 }
+.rw-proof .proof-kind {
+  display: inline-block;
+}
 .rw-proof .rw-text {
   padding: 8px;
   background: var(--bg);

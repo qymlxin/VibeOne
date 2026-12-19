@@ -44,7 +44,8 @@ import { WecomProof } from './wecom-view.tsx'
 import { Provenance } from './ticket-origin.tsx'
 import { RelatedPanel, LinkRows } from './follow-view.tsx'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
-import { Checklist, CheckFields } from './checklist.tsx'
+import { CheckFields } from './checklist.tsx'
+import { AcceptanceByTask, OverviewStandards } from './criteria.tsx'
 import { Answer, ScopeQuestions } from './clarifications.tsx'
 import { openQuestions } from '../../../packages/contracts/clarifications.ts'
 import { Reassign } from './assignment.tsx'
@@ -285,10 +286,8 @@ function Acceptance({ data }: DetailProps) {
   }
   return (
     <>
-      <Checklist
-        criteria={item.criteria}
-        results={item.checks ?? []}
-        date={when}
+      <AcceptanceByTask
+        item={item}
         open={reviewer && !conflict && !blocked(data) ? open : undefined}
       />
       {reviewer && conflict ? (
@@ -382,16 +381,7 @@ export function Overview({
         {item.stage === 'acceptance' ? (
           <Acceptance data={data} />
         ) : (
-          <>
-            <h3>验收标准</h3>
-            <ul className="criteria">
-              {item.criteria.map((c, i) => (
-                <li className="text" key={i}>
-                  {c}
-                </li>
-              ))}
-            </ul>
-          </>
+          <OverviewStandards item={item} />
         )}
         <ScopeQuestions data={data} />
         <Dependencies data={data} stale={stale} />
@@ -571,11 +561,7 @@ export function Decisions({ entries, item }: { entries: Decision[]; item?: Detai
                 <summary>
                   验收明细 · 送审版本 {d.revision} · {d.acceptance.checks.length} 次记录
                 </summary>
-                <Checklist
-                  criteria={d.acceptance.criteria}
-                  results={d.acceptance.checks}
-                  date={when}
-                />
+                <AcceptanceByTask item={item} decision={d} />
               </details>
             )}
             {d.build && (
