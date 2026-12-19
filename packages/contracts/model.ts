@@ -289,8 +289,14 @@ export interface TaskSuggestion {
   role: TaskRole
   after: number[]
 }
+export interface Checkpoint {
+  base: string
+  tree: string
+  files: number
+}
 export interface Result {
   summary: string
+  checkpoint?: Checkpoint
   design?: DesignInput
   plan?: TaskSuggestion[]
   brief?: Brief
@@ -334,6 +340,7 @@ export interface Run extends RecordBase {
 export const isActive = (run: Pick<Run, 'status'>) =>
   activeStates.some((state) => state === run.status)
 export interface WorkOrder {
+  expected?: Checkpoint
   project: string
   id: string
   requirement: string

@@ -3,10 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { Engine, WorkOrder } from '../../packages/contracts/model.ts'
+import { canEditCode, type Engine, type WorkOrder } from '../../packages/contracts/model.ts'
 import { order, outcome, type Completion, type Progress } from '../../packages/contracts/runner.ts'
 import { execute, configured, MissingKey, InvalidOutput } from './sdk.ts'
-import { prepare, snapshot } from './workspace.ts'
+import { prepare, snapshot, verifyCheckpoint, CheckoutChanged } from './workspace.ts'
 
 export interface WorkerOptions {
   url: string
@@ -78,7 +78,11 @@ export async function runJob(
   let completion: Completion
   let failure: 'sdk_error' | 'workspace_error' = 'workspace_error'
   try {
-    const checkout = await prepare(settings.repo, settings.root, job.requirement)
+    const checkout = await prepare(settings.repo, settings.root, job.requirement, !!job.expected)
+    const readOnly = !canEditCode(job.role)
+    const before =
+      readOnly || job.expected ? (await snapshot(checkout, false)).checkpoint : undefined
+    if (job.expected) verifyCheckpoint(before!, job.expected)
     home = await mkdtemp(join(tmpdir(), 'vibeone-sdk-'))
     failure = 'sdk_error'
     const answer = await execute(
@@ -89,8 +93,9 @@ export async function runJob(
       },
     )
     failure = 'workspace_error'
-    const { changes, diff } = await snapshot(checkout, settings.shareDiff)
-    const result = safeAnswer({ ...answer, changes, diff }, [
+    const review = await snapshot(checkout, settings.shareDiff)
+    if (readOnly) verifyCheckpoint(review.checkpoint, before!)
+    const result = safeAnswer({ ...answer, ...review }, [
       settings.token,
       job.lease,
       ...Object.values(settings.keys),
@@ -100,11 +105,13 @@ export async function runJob(
     completion = {
       status: 'failed',
       error:
-        error instanceof MissingKey
-          ? 'credentials'
-          : error instanceof InvalidOutput
-            ? 'invalid_output'
-            : failure,
+        error instanceof CheckoutChanged
+          ? 'checkout_changed'
+          : error instanceof MissingKey
+            ? 'credentials'
+            : error instanceof InvalidOutput
+              ? 'invalid_output'
+              : failure,
     }
   } finally {
     clearTimeout(timeout)

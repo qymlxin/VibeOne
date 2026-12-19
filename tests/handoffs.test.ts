@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Runs } from '../apps/server/runs.ts'
 import { command } from '../packages/contracts/commands.ts'
 import type { Track, Permission, Result, WorkOrder } from '../packages/contracts/model.ts'
-import { scenario, sampleDesign, planTasks } from './fixtures.ts'
+import { checkpoint, scenario, sampleDesign, planTasks } from './fixtures.ts'
 
 function group(t: TestContext) {
   const fixture = scenario(t)
@@ -28,7 +28,7 @@ function group(t: TestContext) {
       id: job.id,
       lease: job.lease,
       steps: [],
-      completion: { status: 'succeeded', result },
+      completion: { status: 'succeeded', result: { checkpoint, ...result } },
     })
   const run = (job: WorkOrder) => store.get('ONE', 'run', job.id)
   return { ...fixture, queue, poll, send, finish, run }
@@ -167,4 +167,22 @@ test('accept a proposal atomically only at its original requirement revision', (
   )
   assert.throws(() => change(adopt), /当前需求版本/)
   assert.deepEqual(read(), item)
+})
+
+test('multi-role handoffs stop when a reviewed checkout changed', (t) => {
+  const { poll, send, finish, advance, run, read } = group(t)
+  advance('development')
+  send('implementation', 'T-1')
+  const job = poll()!
+  assert.equal(job.expected, undefined)
+  const edited = { ...checkpoint, files: 1 }
+  finish(job, { summary: '已实现', checkpoint: edited, changes: ['src/orders.ts'] })
+  const next = poll()!
+  assert.deepEqual(next.expected, edited)
+  finish(next, { summary: '不一致的版本', checkpoint: { ...edited, tree: 'f'.repeat(40) } })
+  assert.equal(run(next).error, 'checkout_changed')
+  assert.equal(run(next).status, 'failed')
+  assert.equal(run(next).result, undefined)
+  assert.equal(poll(), null)
+  assert.equal(read().tasks[0]?.status, 'todo')
 })

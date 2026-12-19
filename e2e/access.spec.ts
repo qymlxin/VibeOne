@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { testKey, sampleBrief, sampleDesign, planTasks } from '../tests/fixtures.ts'
+import { checkpoint, testKey, sampleBrief, sampleDesign, planTasks } from '../tests/fixtures.ts'
 import { quality, artifact, buildEvent } from '../tests/build-fixture.ts'
 import AxeBuilder from '@axe-core/playwright'
 import { desk } from './support.ts'
@@ -81,6 +81,7 @@ test('choose an official engine, receive an isolated fixture and review a draft 
     completion: {
       status: 'succeeded',
       result: {
+        checkpoint,
         brief,
         summary:
           '**来自测试夹具**\n\n![hidden](https://invalid.example/image) <script>never()</script>',
@@ -198,7 +199,7 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
       id: job.id,
       lease: job.lease,
       steps: [],
-      completion: { status: 'succeeded', result: { summary: role, ...result } },
+      completion: { status: 'succeeded', result: { checkpoint, summary: role, ...result } },
     })
   }
   await page.reload()

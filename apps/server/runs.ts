@@ -198,6 +198,20 @@ export class Runs {
       }
     })
   }
+  private previousCheckpoint(p: string, run: Run) {
+    const previous = run.sequence?.previous.at(-1)
+    if (!previous) return
+    const record = this.store.get(p, 'run', previous)
+    requireThat(
+      record.status === 'succeeded' &&
+        record.sequence?.id === run.sequence?.id &&
+        record.requirement === run.requirement &&
+        record.result?.checkpoint,
+      '交接缺少可核对的代码版本',
+      409,
+    )
+    return record.result.checkpoint
+  }
   claim(project: Project, instance: string, engines: Engine[]): WorkOrder | null {
     const { store } = this,
       p = project.id,
@@ -214,7 +228,9 @@ export class Runs {
         .reverse()
         .find((r) => engines.includes(r.engine))
       if (!run) return null
+      let expected
       try {
+        expected = this.previousCheckpoint(p, run)
         validateAssignment(
           getMember(project, run.requester.id),
           store.get(p, 'requirement', run.requirement),
@@ -248,6 +264,7 @@ export class Runs {
       return {
         id: run.id,
         project: p,
+        expected,
         role: run.role,
         engine: run.engine,
         requirement: run.requirement,
@@ -302,11 +319,22 @@ export class Runs {
         run.error = completion.error
         run.status = completion.error === 'interrupted' ? 'interrupted' : 'failed'
       } else {
-        const { diff, changes, usage, ...answer } = completion.result
+        const { diff, changes, usage, checkpoint, ...answer } = completion.result
+        const previous = this.previousCheckpoint(p, run)
         const parsed = expectedOutput(run.role).safeParse(answer)
         requireThat(parsed.success, '执行器返回的角色结果无效')
-        run.result = { ...parsed.data, changes, diff, usage }
-        run.status = 'succeeded'
+        if (
+          previous &&
+          (previous.base !== checkpoint.base ||
+            previous.tree !== checkpoint.tree ||
+            previous.files !== checkpoint.files)
+        ) {
+          run.status = 'failed'
+          run.error = 'checkout_changed'
+        } else {
+          run.result = { ...parsed.data, changes, diff, usage, checkpoint }
+          run.status = 'succeeded'
+        }
       }
       const finished = this.end(p, run)
       if (run.status === 'succeeded' && run.sequence) this.advance(project, finished)

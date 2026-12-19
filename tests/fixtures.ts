@@ -58,6 +58,7 @@ export function fixture(t: TestContext, patch: Record<string, unknown> = {}, clo
   return { store, config, project, member }
 }
 
+export const checkpoint = { base: 'a'.repeat(40), tree: 'b'.repeat(40), files: 0 }
 export const sampleBrief = {
   title: '订单导出',
   description: '订单下载需支持筛选',

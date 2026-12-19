@@ -1,3 +1,4 @@
+import type { Checkpoint } from '../../packages/contracts/model.ts'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { devNull } from 'node:os'
@@ -112,11 +113,6 @@ const excluded = [
   'id_rsa',
   'id_ed25519',
 ].map((glob) => ':(exclude,glob,icase)**/' + glob)
-export interface Checkpoint {
-  base: string
-  tree: string
-  files: number
-}
 export class CheckoutChanged extends Error {}
 export function verifyCheckpoint(actual: Checkpoint, expected: Pick<Checkpoint, 'base' | 'tree'>) {
   if (actual.base !== expected.base || actual.tree !== expected.tree)

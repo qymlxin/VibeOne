@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Runs } from '../apps/server/runs.ts'
-import { scenario, testKey } from './fixtures.ts'
+import { checkpoint, scenario, testKey } from './fixtures.ts'
 import { Problem } from '../apps/server/errors.ts'
 import { command } from '../packages/contracts/commands.ts'
 import { finish, order } from '../packages/contracts/runner.ts'
@@ -47,7 +47,7 @@ test('one live run per requirement, explicit SDK and no implicit completion', (t
   assert.equal(queue.heartbeat('ONE', lease).cancel, false)
   const result = finish.parse({
     ...lease,
-    completion: { status: 'succeeded', result: { summary: 'done' } },
+    completion: { status: 'succeeded', result: { checkpoint, summary: 'done' } },
   })
   assert.equal(queue.finish(project, result).status, 'succeeded')
   assert.throws(() => queue.finish(project, result), Problem)
@@ -89,7 +89,7 @@ test('live cancellation wins over a late result and queued cancellation cleans u
     () =>
       runs.finish(project, {
         ...lease,
-        completion: { status: 'succeeded', result: { summary: 'missing brief' } },
+        completion: { status: 'succeeded', result: { checkpoint, summary: 'missing brief' } },
       }),
     /无效/,
   )
@@ -98,7 +98,7 @@ test('live cancellation wins over a late result and queued cancellation cleans u
   assert.equal(
     runs.finish(project, {
       ...lease,
-      completion: { status: 'succeeded', result: { summary: 'stale' } },
+      completion: { status: 'succeeded', result: { checkpoint, summary: 'stale' } },
     }).status,
     'cancelled',
   )

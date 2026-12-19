@@ -99,6 +99,25 @@ test('isolated clones retain work between roles, include untracked changes, and 
   writeFileSync(join(one.cwd, '图.bin'), Buffer.from([0, 1, 2, 255]))
   await assert.rejects(exportReview(request), /differs/)
   assert.equal(existsSync(request.to), false)
+  const outcomes: unknown[] = []
+  await runJob(
+    { ...options, repo, root, keys: {} },
+    {
+      id: 'drift',
+      project: 'ONE',
+      engine: 'codex',
+      requirement: 'ONE-1',
+      role: 'reviewer',
+      expected: preview.checkpoint,
+      prompt: '',
+      lease: 'lease',
+    },
+    async (action, body) => {
+      if (action === 'finish') outcomes.push(body)
+    },
+    new AbortController().signal,
+  )
+  assert.match(JSON.stringify(outcomes), /checkout_changed/)
   const snapshot2 = await snapshot(one, false)
   const final = { ...request, ...snapshot2.checkpoint }
   const manifest = await exportReview(final)
