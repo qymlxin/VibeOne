@@ -455,9 +455,12 @@ export async function createServer(options: ServerOptions) {
     })
     app.addHook('onClose', async () => {
       clearInterval(interval)
-      await Promise.allSettled(inflight.values())
-      await monitors.drain()
-      await chat.close()
+      try {
+        await chat.close()
+      } finally {
+        await Promise.allSettled(inflight.values())
+        await monitors.drain()
+      }
     })
   }
   return app

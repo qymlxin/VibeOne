@@ -1,3 +1,4 @@
+import type { WecomCheck } from '../../packages/contracts/wecom.ts'
 import { Scope, Registry } from '../../packages/plugin-sdk/src/index.ts'
 import { type Config, type Project } from './config.ts'
 import type { Store } from './store.ts'
@@ -21,36 +22,52 @@ export function receiveChat(store: Store, project: Project, entry: Delivery) {
 }
 
 export type Connection = 'disabled' | 'starting' | 'connected' | 'disconnected' | 'failed'
-type Channel = 'feishu' | 'dingtalk'
+const channels = ['feishu', 'dingtalk', 'wecom'] as const
+type Channel = (typeof channels)[number]
+type Client = { status: () => Connection; check?: () => WecomCheck | undefined }
 
 export class ChatConnections {
   private readonly scope = new Scope()
-  private readonly clients = new Registry<() => Connection>()
+  private readonly clients = new Registry<Client>()
   private closed = false
   constructor() {}
 
   status(project: string, channel: Channel): Connection {
-    return this.clients.get(project + '/' + channel)?.() ?? 'disabled'
+    return this.clients.get(project + '/' + channel)?.status() ?? 'disabled'
+  }
+  wecomCheck(project: string) {
+    const status = this.status(project, 'wecom')
+    return status === 'failed' || status === 'disconnected'
+      ? 'failed'
+      : this.clients.get(project + '/wecom')?.check?.()
   }
   async start(config: Config, store: Store) {
     for (const project of config.projects)
-      for (const channel of ['feishu', 'dingtalk'] as const) {
+      for (const channel of channels) {
+        if (this.closed) return
         if (!project[channel]) continue
         const key = project.id + '/' + channel
-        let status: () => Connection = () => 'starting'
-        this.scope.add(
-          this.clients.register(key, { instanceId: key, generation: 1 }, () => status()),
-        )
+        const client: Client = { status: () => 'starting' }
+        this.scope.add(this.clients.register(key, { instanceId: key, generation: 1 }, client))
         const ingest = (entry: Delivery) => {
-          if (!this.closed) receiveChat(store, project, entry)
+          if (!this.closed) return receiveChat(store, project, entry)
         }
         try {
-          status =
+          if (channel === 'wecom') {
+            const { connectWecom } = await import('./wecom.ts')
+            if (this.closed) return
+            const listener = connectWecom(project, config, ingest, () => Date.parse(store.now()))
+            client.status = listener.status
+            client.check = listener.check
+            this.scope.add(listener.close)
+            continue
+          }
+          client.status =
             channel === 'feishu'
               ? await this.lark(project, config, ingest)
               : await this.ding(project, config, ingest)
         } catch {
-          status = () => 'failed'
+          client.status = () => 'failed'
         }
       }
   }
