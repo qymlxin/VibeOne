@@ -149,6 +149,7 @@ const projectSchema = z.strictObject({
   bot: bot.optional(),
   resources: z.array(resource).default([]),
   environments: z.array(environment).default([]),
+  promotionPath: z.array(slug).min(2).max(6).optional(),
   subscriptions: z.array(subscription).default([]),
 })
 export type Project = z.infer<typeof projectSchema>
@@ -274,6 +275,17 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         throw Error('Invalid GitLab signing token for ' + project.gitlab.secret)
     }
     if (project.quality) unique(project.quality.required, 'build check')
+    const path = project.promotionPath
+    if (path) {
+      if (!project.quality) throw Error('A promotion path requires build checks')
+      unique(path, 'promotion environment')
+      for (const [index, id] of path.entries()) {
+        const target = project.environments.find((env) => env.id === id)
+        if (!target) throw Error('Unknown environment in promotion path')
+        if (target.production && index !== path.length - 1)
+          throw Error('Production must come last in promotion path')
+      }
+    }
     for (const type of ['feishu', 'dingtalk'] as const)
       if (project[type]) {
         register(project[type].secret, false)

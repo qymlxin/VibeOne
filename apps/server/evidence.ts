@@ -11,7 +11,7 @@ const assignment = ({ id, owner, role, dependencies }: Task) => ({ id, owner, ro
 export const relatedIncidents = `WHERE project=? AND kind='incident'
     AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?)))`
 
-function recoveries(store: Store, p: string, item: Requirement) {
+export function recoveries(store: Store, p: string, item: Requirement) {
   const release = item.releases.at(-1)!
   const since = release.attempts.at(-1)!.receivedAt!
   return store.db
@@ -24,6 +24,7 @@ function recoveries(store: Store, p: string, item: Requirement) {
     .all(p, item.id, release.environment, JSON.stringify(release.checks), since)
     .map((row) => ({
       ...row,
+      id: String(row.id),
       resource: row.resource ?? undefined,
       environment: row.environment ?? undefined,
       resolvedBy: row.resolvedBy ?? undefined,
@@ -50,7 +51,6 @@ function builds(item: Requirement) {
 
 export function freezeEvidence(store: Store, item: Requirement, event: AuditEvent) {
   const p = event.project
-  const release = item.releases.at(-1)!
   // Project the full history without materializing raw messages, instructions, steps or diffs.
   const sources = store.db
     .prepare(
@@ -158,6 +158,14 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
       applicant: r.createdBy.id,
       rollbackApplicant: r.rollbackBy?.id,
       state: r.state,
+      promotion: r.promotion && {
+        ...r.promotion,
+        verification: r.promotion.verification && {
+          ...r.promotion.verification,
+          actor: r.promotion.verification.actor.id,
+          evidenceSha256: optionalDigest(r.observed),
+        },
+      },
       artifactSha256: digest(r.artifact),
       fallbackSha256: digest(r.fallback),
       buildId: r.build?.id,
@@ -173,15 +181,17 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         evidenceSha256: optionalDigest(a.evidence),
       })),
     })),
-    observations: release.observations?.map((o) => ({
-      id: o.id,
-      resource: o.resource,
-      attempt: o.attempt,
-      status: o.status,
-      actor: o.checkedBy.id,
-      startedAt: o.startedAt,
-      latencyMs: o.latencyMs,
-    })),
+    observations: item.releases
+      .flatMap((r) => r.observations ?? [])
+      .map((o) => ({
+        id: o.id,
+        resource: o.resource,
+        attempt: o.attempt,
+        status: o.status,
+        actor: o.checkedBy.id,
+        startedAt: o.startedAt,
+        latencyMs: o.latencyMs,
+      })),
     recoveries: recoveries(store, p, item),
   })
   store.insert(p, 'evidence', { snapshot, sha256: digest(JSON.stringify(snapshot)) }, item.id)

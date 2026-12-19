@@ -19,6 +19,7 @@ import { holder } from './environments.ts'
 import { previewRuntime } from './telemetry.ts'
 import { latestBuild } from './builds.ts'
 import { resourceRevision } from './probes.ts'
+import { promotionView } from './promotions.ts'
 
 export const pageQuery = z.strictObject({
   kind: z.enum(['requirement', 'intake', 'incident', 'run', 'delivery', 'audit', 'probe']),
@@ -386,6 +387,7 @@ export function detail(ctx: Context, id: string): Detail {
   return {
     item,
     links: links(ctx, id, 0, 2),
+    promotion: promotionView(project, item),
     hasEvidence:
       item.stage === 'done' &&
       !!store.db

@@ -28,6 +28,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'release.dispatch':
     case 'release.receipt':
     case 'release.rollback':
+    case 'release.promote':
     case 'release.close':
       return releaseCommand(ctx, c)
     case 'incident.report':

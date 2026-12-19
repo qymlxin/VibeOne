@@ -9,7 +9,8 @@ import {
   type Release,
   type Requirement,
 } from '../../packages/contracts/model.ts'
-import { type Project, type Config, type Target, authorize, digest } from './config.ts'
+import { type Project, type Config, authorize } from './config.ts'
+import { targetRevision, requirePath, pathMatches, planPromotion } from './promotions.ts'
 import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
 import { requireThat, conflict } from './errors.ts'
 import { deliver } from './http.ts'
@@ -17,7 +18,7 @@ import type { Store } from './store.ts'
 import { resourceRevision } from './probes.ts'
 import { exclusive, holder } from './environments.ts'
 import { reopen } from './work.ts'
-import { freezeEvidence, relatedIncidents } from './evidence.ts'
+import { freezeEvidence, relatedIncidents, recoveries } from './evidence.ts'
 import { approvedArtifact, requireArtifact } from './builds.ts'
 
 const pipeline: Actor = { id: 'pipeline', name: '部署流水线' }
@@ -26,11 +27,6 @@ function targetFor(project: Project, id: string) {
   const target = project.environments.find((row) => row.id === id)
   requireThat(target, '环境未配置或已下线')
   return target
-}
-function revision(p: Project, target: Target) {
-  return digest(
-    JSON.stringify([target, target.checks.map((id) => p.resources.find((r) => r.id === id))]),
-  )
 }
 function current(item: Requirement) {
   const release = item.releases.at(-1)
@@ -43,7 +39,7 @@ function targetArtifact(release: Release, attempt: Dispatch) {
 function validTarget(project: Project, release: Release) {
   const target = targetFor(project, release.environment)
   requireThat(
-    revision(project, target) === release.targetRevision,
+    targetRevision(project, target) === release.targetRevision,
     '环境或观察项已变更，请先核对原配置',
     409,
   )
@@ -194,13 +190,14 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     const prior = item.releases.at(-1)
     requireThat(
       item.stage === 'release' &&
-        (!prior || ['failed', 'rejected', 'rolledBack'].includes(prior.state)),
+        (!prior || ['failed', 'rejected', 'rolledBack', 'promoted'].includes(prior.state)),
       '当前计划尚未结束',
     )
     requireThat(c.artifact !== c.fallback, '发布版本和回退版本必须不同')
     const target = targetFor(project, c.environment)
     requireArtifact(project, item, c.artifact)
     item.releases.push({
+      promotion: planPromotion(project, item, c.environment),
       build: item.build,
       id: randomUUID(),
       at: store.now(),
@@ -213,7 +210,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       artifact: c.artifact,
       fallback: c.fallback,
       strategy: c.strategy,
-      targetRevision: revision(project, target),
+      targetRevision: targetRevision(project, target),
       attempts: [],
     })
     return update(ctx, item, c.type, target.name + ' · ' + c.artifact)
@@ -255,7 +252,10 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       if (c.outcome === 'approve') {
         validTarget(project, release)
         exclusive(store, project.id, release.environment, item.id)
-        if (!back) requireArtifact(project, item, release.artifact)
+        if (!back) {
+          requirePath(project, release)
+          requireArtifact(project, item, release.artifact)
+        }
         const applicant = back ? release.rollbackBy : release.createdBy
         if (release.production || project.separateReviews)
           requireThat(applicant?.id !== by.id, '需要由申请人之外的成员审批', 403)
@@ -281,7 +281,10 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       exclusive(store, project.id, release.environment, item.id)
       const back = release.state === 'rollbackApproved'
       requireThat(back || release.state === 'approved', '尚未批准或已下发，请勿重复执行', 409)
-      if (!back) requireArtifact(project, item, release.artifact)
+      if (!back) {
+        requirePath(project, release)
+        requireArtifact(project, item, release.artifact)
+      }
       const attempt: Dispatch = {
         id: randomUUID(),
         actor: by,
@@ -320,6 +323,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       message = c.reason
       break
     }
+    case 'release.promote':
     case 'release.close': {
       authorize(member, 'operator')
       requireThat(
@@ -328,11 +332,28 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       )
       validTarget(project, release)
       exclusive(store, project.id, release.environment, item.id)
+      requirePath(project, release)
+      const path = release.promotion
+      const next = path?.path[path.index + 1]
+      if (path) requireArtifact(project, item, release.artifact)
+      if (c.type === 'release.close') requireThat(!next, '本环境通过后还需验证下一环境', 409)
+      else requireThat(next === c.nextEnvironment, '下一环境不匹配，请核对发布路径', 409)
       const { issues, evidence } = observationEvidence(store, project, item)
       requireThat(!issues.length, issues.join('，'), 409)
       release.observations = evidence
-      release.state = 'closed'
       release.observed = c.evidence
+      if (c.type === 'release.promote') {
+        requireThat(path && next, '当前环境已是最后一站', 409)
+        path.verification = {
+          actor: by,
+          at: store.now(),
+          recoveries: recoveries(store, project.id, item).map((r) => r.id),
+        }
+        release.state = 'promoted'
+        item.stage = 'release'
+        return update(ctx, item, c.type, release.environment + ' → ' + next + ' · ' + c.evidence)
+      }
+      release.state = 'closed'
       item.stage = 'done'
       const saved = store.save(project.id, 'requirement', item)
       const event = store.event(project.id, by, {
@@ -379,8 +400,10 @@ export class Pipelines {
           !target ||
           target.delivery !== 'webhook' ||
           holder(store, p, release.environment, item.id) ||
-          revision(project, target) !== release.targetRevision ||
-          (attempt.action === 'deploy' && !approvedArtifact(project, item, release.artifact)) ||
+          targetRevision(project, target) !== release.targetRevision ||
+          (attempt.action === 'deploy' &&
+            (!pathMatches(project, release) ||
+              !approvedArtifact(project, item, release.artifact))) ||
           attempt.state === 'sending'
         ) {
           if (

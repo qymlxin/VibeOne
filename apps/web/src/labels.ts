@@ -95,6 +95,7 @@ export const releaseText: Record<Release['state'], string> = {
   rollbackFailed: '回滚失败',
   rolledBack: '已回滚',
   closed: '已交付',
+  promoted: '本环境已通过',
 }
 export const resourceText: Record<ResourceType, string> = {
   http: 'HTTP',
@@ -148,6 +149,7 @@ const actions: Record<string, string> = {
   'release.dispatch': '下发变更',
   'release.rollback': '申请回滚',
   'release.close': '确认交付',
+  'release.promote': '通过环境验证',
   'release.waiting': '等待发布回执',
   'release.uncertain': '下发待核对',
   'release.deploy.succeeded': '收到部署成功回执',

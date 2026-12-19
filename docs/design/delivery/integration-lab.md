@@ -6,7 +6,7 @@ Use the existing [CloudEvents HTTP binding](https://github.com/cloudevents/spec/
 
 ## Executable acceptance exercise
 
-Start an empty throwaway instance and a local partner endpoint on ephemeral loopback ports with one-time, in-memory credentials. Go through real HTTP interfaces, including negative cases. Merge GitHub, [GitLab](gitlab.md) and CloudEvents tickets, route human roles, enforce tasks and CI, verify production-style separation of duties, dispatch a signed request, receive its authenticated receipt, check health, exercise incident recovery, confirm delivery and verify a sanitized signed subscription. Close all listeners and remove only the temporary directory. Never load user settings, authenticate to a live provider or invoke deployment software. Display that the pipeline and workloads are simulations.
+Start an empty throwaway instance and a local partner endpoint on ephemeral loopback ports with one-time, in-memory credentials. Go through real HTTP interfaces, including negative cases. Merge GitHub, [GitLab](gitlab.md) and CloudEvents tickets, route human roles, enforce tasks and CI, reject a skipped preview, verify the same build across [preview and simulated production](promotion.md), verify production-style separation of duties, dispatch a signed request, receive its authenticated receipt, check health, exercise incident recovery, confirm delivery and verify a sanitized signed subscription. Close all listeners and remove only the temporary directory. Never load user settings, authenticate to a live provider or invoke deployment software. Display that the pipeline and workloads are simulations.
 
 ## Customer handoff
 

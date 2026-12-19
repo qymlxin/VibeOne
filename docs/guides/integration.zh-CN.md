@@ -68,6 +68,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 3. 发布环境使用 `environments[].delivery` 的 `webhook` 模式，填写 HTTPS 地址、出站 `signingKey` 和独立的环境回执 `receiptKey`。凭据及环境授权分别隔离。仅非生产环境支持手工模式。每个环境至少关联一个同环境检查项。运维人员应保持现有目标与检查配置稳定，直至关闭或完成回滚。
 
+   [参考项目](../../deploy/examples/project.json)配置 `"promotionPath": ["preview", "live"]`，需同时设置 `quality`。依次指定 2 至 6 个不同的已有环境编号，仅末项允许生产环境。收到成功回执并完成检查后，运维按真实版本和依据向成员操作接口提交 `{"type":"release.promote","id":"SHOP-1","version":24,"nextEnvironment":"live","evidence":"预发验证通过"}`。然后为下一环境另行提交计划。策略或目标变化时暂停向前推进。参见[逐环境验证](../design/delivery/promotion.zh-CN.md)。沿用单环境交付时省略此属性。
+
 4. 流水线通过 `readDeployment` 校验原始字节及目标，持久化去重尝试编号，并针对相同制品执行已批准的部署流程。禁止把用户文本当命令执行。HTTP 2xx 只表示收到请求。实际结果核实后，使用该环境的回执密钥作为 `Authorization: Bearer …` 向 `/api/hooks/SHOP/receipts/live` 投递[回执](../../deploy/examples/receipt.json)。原样保留请求中的 `requirement`、`attempt` 和 `artifact`。回滚请求的制品已经是回退版本。填写 `success` 和可追溯的结果依据，重试必须保持回执一致。
 
 5. 结果不确定的下发不会自动重发。用尝试编号核查流水线和目标环境的真实状态，并使用匹配且通过鉴权的回执进行核对。不能为了释放环境伪造成功回执。按审计事件扩展时，给 `subscriptions` 配置专用签名密钥和事件组。订阅方仅收到编号及事件元数据，不包含业务正文或代码。参见[接收示例](../../packages/plugin-sdk/README.zh-CN.md)和[本地模拟流水线](../../scripts/partner-lab.ts)。
@@ -80,7 +82,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 响应包含 `snapshot` 和 `sha256`。按返回的属性顺序执行 `JSON.stringify(snapshot)`，对紧凑 JSON 的 UTF-8 字节计算 SHA-256，末尾无换行。浏览器导出的文件就是这些字节。保存可信校验值可以发现后续变动。校验值无法证明文件来源。两部分都按内部资料保护，尤其要考虑容易猜测的短文本。
 
-`io.vibeone.delivery.v1` 收录关联编号、审批历史、从零计数的验收条件、执行检查点、发布尝试、相关恢复事件和最终健康检查。证据原文与制品引用以摘要保存，另含已校验的 CI 包标识。详见[字段白名单](../../packages/contracts/evidence.ts)。
+`io.vibeone.delivery.v1` 收录关联编号、审批历史、从零计数的验收条件、执行检查点、发布尝试、相关恢复事件和各阶段通过时的健康检查。前序环境的恢复编号保存在 `promotion.verification`，顶层恢复清单对应末次部署。证据原文与制品引用以摘要保存，另含已校验的 CI 包标识。详见[字段白名单](../../packages/contracts/evidence.ts)。
 
 ## 将业务问题写入需求
 

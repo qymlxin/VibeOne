@@ -70,7 +70,15 @@ async function start() {
             projectUrl: 'https://gitlab.example/orders/team/shop',
           },
           quality: { key: 'BUILDS', source, package: 'orders', required: ['unit', 'smoke'] },
+          promotionPath: ['preview', environment],
           environments: [
+            {
+              id: 'preview',
+              name: 'Simulated pre-production',
+              production: false,
+              delivery: 'manual',
+              checks: ['preview-ready'],
+            },
             {
               id: environment,
               name: 'Simulated pipeline',
@@ -83,6 +91,14 @@ async function start() {
             },
           ],
           resources: [
+            {
+              id: 'preview-ready',
+              environment: 'preview',
+              name: 'Preview workload',
+              type: 'http',
+              url: partnerService.url + '/ready',
+              owner: 'operator',
+            },
             {
               id: 'ready',
               environment,
@@ -286,13 +302,42 @@ async function exercise(call: ReturnType<typeof client>) {
   assert.equal((await detail()).item.decisions.at(-1)?.acceptance?.checks.length, 2)
   assert.equal((await detail()).item.build?.artifact, artifact)
   console.info('3/6  Bound the CDEvents build to code review and acceptance.')
-  await change('operator', {
+  const plan = {
     type: 'release.plan',
     environment,
     artifact,
     fallback: 'orders:v1',
     strategy: 'Local receiver only',
+  } as const
+  await change('operator', plan, 409)
+  await change('operator', { ...plan, environment: 'preview' })
+  await change('reviewer', {
+    type: 'release.decide',
+    outcome: 'approve',
+    reason: 'Verified preview target',
   })
+  await change('operator', { type: 'release.dispatch' })
+  const preview = (await detail()).item.releases.at(-1)!.attempts[0]!
+  await change('operator', {
+    type: 'release.receipt',
+    attempt: preview.id,
+    success: true,
+    evidence: 'Preview ready',
+  })
+  await delay(5)
+  const measured = await call<Probe>(api + '/probes/preview-ready', member('operator'), {})
+  assert.equal(measured.attempt, preview.id)
+  await change('operator', { type: 'release.close', evidence: 'Skip live step' }, 409)
+  await change('operator', {
+    type: 'release.promote',
+    nextEnvironment: environment,
+    evidence: 'Preview verified',
+  })
+  const passed = await detail()
+  assert.equal(passed.item.stage, 'release')
+  assert.equal(passed.promotion?.index, 1)
+  assert.ok(!passed.hasEvidence)
+  await change('operator', plan)
   await change('operator', { type: 'release.decide', outcome: 'approve', reason: 'Applicant' }, 403)
   await change('reviewer', {
     type: 'release.decide',
@@ -315,7 +360,7 @@ async function exercise(call: ReturnType<typeof client>) {
   assert.ok(replay.duplicate)
   assert.equal((await detail()).item.stage, 'observation')
   console.info(
-    '4/6  Independently approved simulation. Verified signed dispatch, callback and replay.',
+    '4/6  Promoted one verified build from preview. Verified independent approvals, signed dispatch and callback replay.',
   )
   const probe = async () => {
     await delay(5)
@@ -364,7 +409,11 @@ async function exercise(call: ReturnType<typeof client>) {
   ])
   assert.equal(snapshot.builds[0]?.artifact, artifact)
   assert.equal(snapshot.releases[0]?.buildId, report.id)
-  assert.equal(snapshot.releases[0]?.attempts[0]?.receivedBy, 'pipeline')
+  assert.equal(snapshot.releases.length, 2)
+  assert.equal(snapshot.releases[0]?.promotion?.verification?.actor, 'operator')
+  assert.equal(snapshot.releases[1]?.promotion?.from, snapshot.releases[0]?.id)
+  assert.equal(snapshot.releases[1]?.buildId, report.id)
+  assert.equal(snapshot.releases[1]?.attempts[0]?.receivedBy, 'pipeline')
   assert.deepEqual(
     snapshot.checks.map((c) => c.verdict),
     ['blocked', 'passed'],
@@ -376,7 +425,10 @@ async function exercise(call: ReturnType<typeof client>) {
     digest('Excluded archive data'),
   )
   assert.ok(!JSON.stringify(snapshot).includes('Include archived orders?'))
-  assert.equal(snapshot.observations[0]?.attempt, job.attempt)
+  assert.deepEqual(
+    snapshot.observations.map((o) => o.attempt),
+    [preview.id, job.attempt],
+  )
   assert.equal(snapshot.requirement.version, result.item.version)
   assert.ok(!JSON.stringify(snapshot).includes(tested.evidence))
   const next = await command('product', {

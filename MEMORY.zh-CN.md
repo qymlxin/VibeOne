@@ -127,3 +127,4 @@
 - 复核工作区锁文件。测试发送端应直接声明依赖，运行镜像独立加载接收端版本，移除测试对 Claude 间接依赖的耦合。
 - 在根清单显式声明 Standard Webhooks 1.3.0 测试端，接收端保留 1.4.2。GitLab 专项、HTTP 演练和官方源依赖审计通过。
 - 参考 Kargo、GitHub 环境审批和 Argo Rollouts，设计可选 promotionPath。Chrome 验证 #promotion 原型在 320、390、768、1260 像素时的键盘焦点、长名称、缺少证据、锁定目标与配置变化。
+- 新增可选 promotionPath、各环境证据与 release.promote。通过前序环境不会自动部署。27 项测试覆盖配置修改、回滚、重试、独立检查、过期回执和越级。HTTP 演练核对预发和模拟生产的 11 个签名事件、42 条审计。

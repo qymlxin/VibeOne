@@ -130,7 +130,23 @@ export const deliverySnapshot = z.strictObject({
         at: time,
         applicant: id,
         rollbackApplicant: id.optional(),
-        state: z.enum(['closed', 'rejected', 'failed', 'rolledBack']),
+        state: z.enum(['closed', 'rejected', 'failed', 'rolledBack', 'promoted']),
+        promotion: z
+          .strictObject({
+            path: z.array(id).min(2).max(6),
+            index: z.int().nonnegative(),
+            revision: sha256,
+            from: id.optional(),
+            verification: z
+              .strictObject({
+                actor: id,
+                at: time,
+                evidenceSha256: sha256,
+                recoveries: z.array(id),
+              })
+              .optional(),
+          })
+          .optional(),
         artifactSha256: sha256,
         fallbackSha256: sha256,
         buildId: id.optional(),

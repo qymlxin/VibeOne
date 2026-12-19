@@ -178,6 +178,7 @@
           "owner": "Operations"
         }
       ],
+      "promotionPath": ["preview", "live"],
       "environments": [
         {
           "id": "preview",

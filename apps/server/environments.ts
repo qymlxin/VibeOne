@@ -9,7 +9,7 @@ export function holder(store: Store, project: string, environment: string, excep
       `SELECT id, json_extract(body,'$.releases[#-1]') AS plan FROM records
  WHERE project=? AND kind='requirement' AND status IN ('release','observation') AND id<>?
  AND json_extract(body,'$.releases[#-1].environment')=?
- AND json_extract(body,'$.releases[#-1].state') NOT IN ('requested','rejected','rolledBack','closed')
+ AND json_extract(body,'$.releases[#-1].state') NOT IN ('requested','rejected','rolledBack','closed','promoted')
  ORDER BY updated ASC, rowid ASC LIMIT 1`,
     )
     .get(project, except, environment)

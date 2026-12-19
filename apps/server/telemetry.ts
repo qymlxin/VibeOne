@@ -13,7 +13,7 @@ export function releaseSummary(release?: Release) {
 export function previewRuntime({ member, project, store }: Context, item: Requirement) {
   if (!allowed(member, 'operator') || !['release', 'observation'].includes(item.stage)) return
   const release = item.releases.at(-1)
-  if (!release || ['rolledBack', 'rejected'].includes(release.state)) return
+  if (!release || ['rolledBack', 'rejected', 'promoted'].includes(release.state)) return
   const p = project.id,
     latest = release.attempts.at(-1),
     now = Date.parse(store.now())

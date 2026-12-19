@@ -206,7 +206,15 @@ export interface Dispatch {
   receivedBy?: Actor
   dispatchedAt?: string
 }
+export interface Promotion {
+  path: string[]
+  index: number
+  revision: string
+  from?: string
+  verification?: { actor: Actor; at: string; recoveries: string[] }
+}
 export interface Release extends ReleasePlan {
+  promotion?: Promotion
   build?: Build
   id: string
   createdBy: Actor
@@ -223,6 +231,7 @@ export interface Release extends ReleasePlan {
     | 'rollingBack'
     | 'rollbackFailed'
     | 'rolledBack'
+    | 'promoted'
     | 'closed'
   production: boolean
   delivery: 'manual' | 'webhook'
@@ -273,7 +282,8 @@ export function canRework(item: Requirement) {
   const prior = item.releases.at(-1)
   return (
     item.stage === 'release' &&
-    (!prior || ['requested', 'approved', 'rejected', 'rolledBack'].includes(prior.state))
+    (!prior ||
+      ['requested', 'approved', 'rejected', 'rolledBack', 'promoted'].includes(prior.state))
   )
 }
 export interface AuditEvent {

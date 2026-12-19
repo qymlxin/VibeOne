@@ -211,6 +211,7 @@ const operations = [
     success: z.boolean(),
     evidence: note,
   }),
+  revision.extend({ type: z.literal('release.promote'), nextEnvironment: id, evidence: note }),
   revision.extend({ type: z.literal('release.close'), evidence: note }),
   z.strictObject({
     type: z.literal('incident.report'),
