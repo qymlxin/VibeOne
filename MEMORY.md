@@ -181,3 +181,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added commands for obtaining the actual commit and root tree in trusted CI and explained when to leave the policy off. The plugin guide points to the same procedure.
 - Designed a local pilot handoff. A dry run identified missing npm workspace versions and duplicate CycloneDX references for identical nested packages. Preserve distinct paths and reject conflicting records.
 - Fixed the missing versions without changing any resolved dependency. All six npm lockfile inventory commands now run with development dependencies omitted.
+- Six pre-build inventories passed the CycloneDX 1.5 JSON schema. The tests check unique references, all dependency edges, ambiguous duplicates and coding SDK isolation.
