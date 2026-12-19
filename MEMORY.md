@@ -40,3 +40,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified login, sign-out, viewer restrictions, version conflicts, SDK queue cancellation and explicit draft adoption in Chrome. Test workers supply local responses only.
 - All nine Chrome scenarios pass, with keyboard history and theme switching, 105 page-width combinations and 32 axe checks. The tests start two isolated servers and clean up their databases.
 - Studied Spec Kit, BMad and Symphony and designed opt-in role sequences with fixed permissions, review evidence and transactional handoffs. Prototype validation is next.
+- Prototype #team passed at four widths with both themes, keyboard focus, cancellation and required evidence. Verified the ordered role preview visually.

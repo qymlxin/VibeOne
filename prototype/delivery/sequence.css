@@ -1,0 +1,85 @@
+.group-study {
+  max-width: 730px;
+  margin: 5vh auto;
+  padding: 24px;
+}
+.group-study p {
+  margin: 14px 0;
+}
+.group-study .filters {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tools-study {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.sequence {
+  list-style: none;
+  padding: 0;
+  margin: 15px 0;
+}
+.sequence li {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px 0;
+  align-items: center;
+  position: relative;
+  font-size: 13px;
+}
+.sequence i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  background: var(--soft);
+  border: 1px solid var(--stroke);
+  font-style: normal;
+  font-size: 12px;
+  color: var(--dim);
+}
+.sequence li:not(:last-child):after {
+  content: '';
+  position: absolute;
+  width: 1px;
+  left: 12px;
+  height: calc(100% - 30px);
+  top: calc(50% + 15px);
+  background: var(--stroke);
+}
+.sequence li.completed i {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: transparent;
+}
+.sequence li.now i {
+  color: white;
+  background: var(--accent);
+  border-color: transparent;
+}
+.sequence li.now strong {
+  color: var(--blue);
+}
+.sequence small {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.sequence li > span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.sequence-note {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}

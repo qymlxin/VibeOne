@@ -1,3 +1,4 @@
+import { TeamStudy } from './team.jsx'
 import { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -890,5 +891,11 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#access' ? <AccessStudy /> : <Study />,
+  location.hash === '#team' ? (
+    <TeamStudy Modal={Modal} />
+  ) : location.hash === '#access' ? (
+    <AccessStudy />
+  ) : (
+    <Study />
+  ),
 )
