@@ -1,3 +1,4 @@
+import { mountpoint, nodeCapacity, nodeCapacityUrl } from './node-capacity.ts'
 import { businessRule, businessUrl, type BusinessRule } from './business.ts'
 import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
 import { wecomFields } from './wecom-scope.ts'
@@ -34,7 +35,13 @@ export const connectionPlan = z.strictObject({
 })
 export type ConnectionPlan = z.infer<typeof connectionPlan>
 export type Draft = z.infer<typeof change>
-export type Installed = { key: string; kind: string; label: string; dependsOn?: string[] }
+export type Installed = {
+  key: string
+  kind: string
+  label: string
+  dependsOn?: string[]
+  checksMount?: true
+}
 export interface ConnectionInventory {
   project: string
   revision: string
@@ -120,6 +127,10 @@ function valid(f: Field, s: string) {
       return validDraftEndpoint(s)
     case 'url':
       return serviceUrl(s)
+    case 'mountpoint':
+      return mountpoint.safeParse(s).success
+    case 'percent':
+      return /^(?:[1-9]\d?|100)$/.test(s)
     case 'integer':
       return /^(?:0|[1-9]\d{0,19})$/.test(s)
     case 'decimal':
@@ -155,6 +166,19 @@ export function targetFromPlan(values: Inputs) {
     name: values.objectName,
     uid: values.uid,
     ...(values.objectKind === 'Job' ? { maxAgeMinutes: Number(values.maxAgeMinutes) } : {}),
+  })
+}
+export function capacityFromPlan(v: Inputs) {
+  if (v.checkMount !== 'yes') return
+  if (!v.url || !nodeCapacityUrl(v.url))
+    throw Error(
+      '请核对「指标地址」。请使用固定 HTTPS 或回环地址，路径仅含字母、数字、点、横线、下划线和波浪线。',
+    )
+  return nodeCapacity.parse({
+    mountpoint: v.mountpoint,
+    minMemoryPercent: Number(v.minMemoryPercent),
+    minSpacePercent: Number(v.minSpacePercent),
+    minInodesPercent: Number(v.minInodesPercent),
   })
 }
 export function businessFromPlan(v: Inputs): BusinessRule | undefined {
@@ -193,8 +217,12 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     if (!visibleField(f, { ...raw, ...values })) continue
     const value = (raw[f.id] ?? f.initial ?? '').trim().replace(/\r\n/g, '\n')
     if (!value && f.optional) continue
-    if (!value || !valid(f, value))
+    if (!value || !valid(f, value) || (f.format === 'mountpoint' && value !== raw[f.id])) {
+      if (f.format === 'mountpoint')
+        throw Error('请核对「挂载点」。填写 / 或单个绝对路径，不能包含通配符、空格或相对路径段。')
+      if (f.format === 'percent') throw Error('请核对「' + f.title + '」。填写 1 至 100 的整数。')
       throw Error('请核对「' + f.title + '」' + (f.hint ? '。' + f.hint : '。'))
+    }
     values[f.id] = value
   }
   if (
@@ -219,6 +247,11 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     [values.failures, values.recoveries].some((v) => Number(v) < 1 || Number(v) > 10)
   )
     throw Error('巡检触发和恢复次数须为 1 至 10。')
+  if (template.kind === 'node') {
+    capacityFromPlan(values)
+    // An earlier reviewed memory-only plan has no scope checkbox.
+    if (!Object.hasOwn(raw, 'checkMount')) delete values.checkMount
+  }
   if (template.kind === 'http') {
     businessFromPlan(values)
     // Preserve the shape of older, reviewed connectivity-only plans.

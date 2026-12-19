@@ -1,5 +1,6 @@
 import {
   businessFromPlan,
+  capacityFromPlan,
   items,
   githubReplies,
   feishuReplies,
@@ -58,16 +59,21 @@ export function connectionInventory(project: Project): ConnectionInventory {
   }
   for (const e of project.environments)
     add(e.delivery, 'environment/' + e.id, e.name + ' · ' + e.id)
-  for (const r of project.resources)
-    add(
-      r.type,
-      'resource/' + r.id,
-      r.name +
+  for (const r of project.resources) {
+    const checksMount = r.type === 'node' && !!r.capacity
+    installed.push({
+      kind: r.type,
+      key: 'resource/' + r.id,
+      label:
+        r.name +
         ' · ' +
         r.id +
         (r.type === 'kubeobject' ? ' · ' + objectLabels[r.target.kind] : '') +
-        (r.type === 'http' ? ' · ' + businessLabel(r.acceptance?.kind) : ''),
-    )
+        (r.type === 'http' ? ' · ' + businessLabel(r.acceptance?.kind) : '') +
+        (r.type === 'node' ? (checksMount ? ' · 内存和挂载点' : ' · 仅内存') : ''),
+      ...(checksMount ? { checksMount: true } : {}),
+    })
+  }
   for (const rule of project.dependencies ?? [])
     installed.push({
       kind: 'dependency',
@@ -182,8 +188,10 @@ function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
       const acceptance = businessFromPlan(v)
       return { ...service, type: kind, ...(acceptance ? { acceptance } : {}) }
     }
-    case 'node':
-      return { ...service, type: kind }
+    case 'node': {
+      const capacity = capacityFromPlan(v)
+      return { ...service, type: kind, ...(capacity ? { capacity } : {}) }
+    }
     case 'search':
       return {
         ...service,
@@ -482,6 +490,8 @@ export function compileConnections(
       drop(updated, row)
       continue
     }
+    if (prior?.checksMount && row.action === 'replace' && !row.values.checkMount)
+      throw Error('替换已启用挂载点检查的资源时，请明确选择检查范围。')
     if (row.action === 'replace' && row.kind !== 'runner') drop(updated, row)
     const fingerprint = digest(JSON.stringify([project.id, plan.revision, row]))
       .slice(0, 16)

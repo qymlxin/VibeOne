@@ -50,6 +50,8 @@ export type Field = {
     | 'draftUrl'
     | 'slug'
     | 'integer'
+    | 'percent'
+    | 'mountpoint'
     | 'host'
     | 'domain'
     | 'digest'
@@ -127,6 +129,13 @@ const number = (id: string, title: string, initial?: string): Field => ({
   type: 'number',
   format: 'integer',
   initial,
+})
+const capacityLimit = (id: string, title: string, initial: string, hint?: string): Field => ({
+  ...number(id, title, initial),
+  format: 'percent',
+  limit: 3,
+  when: ['checkMount', 'yes'],
+  hint,
 })
 const mergeFields: Field[] = [
   select('forge', '代码平台', [
@@ -607,10 +616,35 @@ export const catalog: Template[] = [
     ],
     '在部署主机配置专用令牌，仅授予该对象的 get 权限。',
   ),
-  resource('node', 'Node Exporter', '读取 Linux 主机可用内存比例。', [
-    url('指标地址', 'https://node.example/metrics'),
-    auth,
-  ]),
+  resource(
+    'node',
+    'Node Exporter',
+    '检查 Linux 主机可用内存，可同时检查磁盘空间、inode 余量和挂载点是否可写。',
+    [
+      url('指标地址', 'https://node.example/metrics'),
+      flag(
+        'checkMount',
+        '同时检查一个可写挂载点',
+        false,
+        '默认仅检查可用内存是否达到 5%。启用后，三个下限均填 1 至 100 的整数。',
+      ),
+      text('mountpoint', '挂载点', '/var/lib/docker', {
+        format: 'mountpoint',
+        limit: 256,
+        when: ['checkMount', 'yes'],
+        hint: '填写主机已挂载的绝对路径，如 / 或 /data。只匹配该挂载点。',
+      }),
+      capacityLimit('minMemoryPercent', '最低可用内存（%）', '5'),
+      capacityLimit('minSpacePercent', '最低可用磁盘空间（%）', '10'),
+      capacityLimit(
+        'minInodesPercent',
+        '最低空闲 inode（%）',
+        '10',
+        'inode 用尽时，即使磁盘还有空间也无法创建文件。',
+      ),
+      auth,
+    ],
+  ),
   resource('postgres', 'PostgreSQL', '通过只读连接执行 SELECT 1。', [
     text('host', '数据库主机', 'postgres.example', { format: 'host' }),
     number('port', '端口', '5432'),

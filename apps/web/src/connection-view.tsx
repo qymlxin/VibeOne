@@ -91,6 +91,7 @@ function EditSheet({
     ...(installed?.kind === 'dependency'
       ? { dependsOn: installed.dependsOn?.join('\n') ?? '' }
       : {}),
+    ...(installed?.checksMount ? { checkMount: 'yes' } : {}),
     ...draft?.values,
   }))
   const [error, fail] = useState('')

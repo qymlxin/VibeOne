@@ -228,6 +228,8 @@ function policy(project: Project, key: string) {
           ruleDigest: hashObject(item.acceptance),
           resourceRevision: hashObject(item),
         }
+      if (item.type === 'node' && item.capacity)
+        return { ...base, capacity: item.capacity, resourceRevision: hashObject(item) }
       if (item.type === 'kubeobject') return { ...base, target: item.target }
       if (item.type === 'runtime') return { ...base, target: item.target }
       if (item.type === 'kubernetes')
