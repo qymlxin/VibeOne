@@ -4,6 +4,7 @@ import type { Stage, TaskRole, Definition } from '../../packages/contracts/model
 import { Store } from './store.ts'
 import { triage, receive } from './intake.ts'
 import { work } from './work.ts'
+import { iterationCommand } from './iterations.ts'
 import { releaseCommand } from './releases.ts'
 import { resourceRevision } from './probes.ts'
 import { incidentCommand } from './incidents.ts'
@@ -211,6 +212,25 @@ export function seedDemo(file: string, config: Config) {
           '最好导出时可以做别的事，完成后在后台下载文件。',
         ),
       ]
+      const day = (offset: number) => new Date(base + offset * 86400000).toISOString().slice(0, 10)
+      let cycle = iterationCommand(ctx(5), {
+        type: 'iteration.create',
+        value: {
+          name: '订单体验 · 第 12 期',
+          goal: '跟踪从采购下单到财务回款的异常，交付批量导出与退款修复。',
+          start: day(-7),
+          end: day(6),
+        },
+      })
+      iterationCommand(ctx(5), {
+        type: 'iteration.create',
+        value: {
+          name: '商户工作台 · 第 13 期',
+          goal: '打通多门店登录和库存提醒，准备下一次演练。',
+          start: day(7),
+          end: day(20),
+        },
+      })
       samples.forEach(([title, stage, priority, owner, minutes, description, criteria], index) => {
         const main = index === samples.length - 1
         const latest = base - minutes * 60000
@@ -226,6 +246,13 @@ export function seedDemo(file: string, config: Config) {
           value: { title, description, criteria, owner: ctx(owner).member.id, due, priority },
         })
         const ref = () => ({ id, version: store.get(p, 'requirement', id).version })
+        if (
+          ['done', 'observation', 'release', 'definition', 'acceptance', 'development'].includes(
+            stage,
+          )
+        ) {
+          cycle = iterationCommand(ctx(5), { ...cycle, type: 'iteration.add', items: [ref()] })
+        }
         const finish = () => {
           const item = store.get(p, 'requirement', id)
           cursor = latest

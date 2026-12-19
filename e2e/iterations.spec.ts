@@ -210,3 +210,31 @@ test('stale revisions, responses and failures do not silently submit another sco
   await click('取消')
   await expect(page.locator('.it-milestone')).toContainText('同步修改')
 })
+
+test('the fresh demo leaves work to schedule and links an active iteration to the original requirement', async ({
+  page,
+}, info) => {
+  const { click, button } = desk(page)
+  await page.goto('/#/VO/work/VO-128/overview')
+  await expect(page.locator('.iteration-link')).toContainText('订单体验')
+  await page.locator('.iteration-link').click()
+  await expect(page).toHaveURL(/#\/VO\/iterations\/[a-z0-9-]+$/)
+  await expect(page.getByRole('progressbar', { name: '交付进度' })).toHaveAttribute(
+    'aria-valuetext',
+    '1 / 6',
+  )
+  await expect(page.locator('.it-item')).toHaveCount(6)
+  await expect(button('有阻塞 2')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('planning-demo.png') })
+  await scan(page)
+  await click('全部迭代')
+  await expect(page.locator('.it-summary')).toHaveCount(2)
+  await page.setViewportSize({ width: 320, height: 800 })
+  await fit(page)
+  await page.getByRole('button', { name: /商户工作台 · 第 13 期/ }).click()
+  await click('排入需求')
+  await expect(page.getByRole('checkbox')).toHaveCount(3)
+  await fit(page)
+  await page.keyboard.press('Escape')
+  await expect(button('排入需求')).toBeFocused()
+})

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
+import { iterationDetails, availableWork } from '../apps/server/iteration-views.ts'
 import { Store } from '../apps/server/store.ts'
 import { stages } from '../packages/contracts/model.ts'
 
@@ -25,6 +26,18 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
       .sort(),
     [...stages].sort(),
   )
+  const plans = store.list('VO', 'iteration')
+  assert.equal(plans.length, 2)
+  const current = plans.find((s) => s.items.length > 0)!
+  const project = config.projects[0]!
+  const ctx = { project, member: project.members[0]!, store }
+  const report = iterationDetails(ctx, current.id)
+  assert.equal(report.plan.total, 6)
+  assert.equal(report.plan.delivered, 1)
+  assert.deepEqual(report.rows.find((row) => row.id === 'VO-123')!.risks, ['questions'])
+  assert.ok(report.rows.find((row) => row.id === 'VO-121')!.risks.includes('observation'))
+  assert.equal(availableWork(ctx, { offset: 0, q: '' }).total, 3)
+  assert.equal(store.count('LAB', 'iteration'), 0)
   const closed = store.get('VO', 'requirement', 'VO-120')
   const archive = store.get('VO', 'evidence', closed.id)
   assert.equal(closed.version, archive.snapshot.requirement.version)
