@@ -331,3 +331,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Before exporting a revision, surface authorized standby names and root traffic scope. Compare the template with a registered target and a recent local reading when available.
 - The prototype and product now show standby authorizations and root scope and block known policy or measured baseline mismatches. Four study groups and 14 browser tests passed, including stale and matching references on an authenticated project.
 - Published a bilingual operator guide with a private Traefik profile, public editing template and two reproducible OCI route revisions. Forty-nine targeted checks passed including exact example digests and all existing runtime drivers.
+- Designed project-only iteration planning with UTC deadlines, bounded scope, reviewed rollover, immutable reports and no changes to delivery evidence. See [iterations](docs/design/delivery/iterations.md).
