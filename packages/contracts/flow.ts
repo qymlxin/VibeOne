@@ -1,5 +1,5 @@
-import type { Stage } from '../../packages/contracts/model.ts'
-import type { UsageWindow } from '../../packages/contracts/usage.ts'
+import type { Stage } from './model.ts'
+import type { UsageWindow } from './usage.ts'
 
 export const measurements = ['delivery', 'deploy', 'rollback', 'recovery'] as const
 export const queues = ['backlog', 'overdue', 'blocked'] as const

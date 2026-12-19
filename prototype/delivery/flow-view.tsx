@@ -10,7 +10,7 @@ import {
   type FlowScope,
   type FlowSelection,
   type FlowStage,
-} from './flow-types.ts'
+} from '../../packages/contracts/flow.ts'
 import { downloadJson } from '../../apps/web/src/download.ts'
 import { stagesText } from '../../apps/web/src/labels.ts'
 import '../../apps/web/src/usage.css'
