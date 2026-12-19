@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dnsName } from './images.ts'
+import { validDraftEndpoint } from './draft-url.ts'
 import type { Actor, Intake, RecordBase } from './model.ts'
 import { brief, questions, selection } from './commands.ts'
 
@@ -8,24 +8,10 @@ export const draftEndpoint = z
   .string()
   .regex(/^https:\/\//)
   .max(1000)
-  .refine((value) => {
-    let u: URL
-    try {
-      u = new URL(value)
-    } catch {
-      return false
-    }
-    return (
-      u.href === value &&
-      u.protocol === 'https:' &&
-      u.port !== '0' &&
-      (dnsName(u.hostname) || u.hostname.startsWith('[')) &&
-      !u.username &&
-      !u.password &&
-      !/[?#\\%\s]/.test(value) &&
-      /^\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~-]+)*\/?$/.test(u.pathname)
-    )
-  }, 'Use the exact HTTPS endpoint with a path, no credentials, query or fragment')
+  .refine(
+    validDraftEndpoint,
+    'Use the exact HTTPS endpoint with a path, no credentials, query or fragment',
+  )
 
 export const draftBrief = brief.extend({ questions })
 export const serviceDraft = draftBrief.extend({

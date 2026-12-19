@@ -39,10 +39,11 @@ export type Field = {
   type?: 'check' | 'select' | 'memo' | 'multi' | 'number'
   options?: [string, string][]
   initial?: string
-  when?: [string, string]
+  when?: [string, string, ...string[]]
   limit?: number
   format?:
     | 'url'
+    | 'draftUrl'
     | 'slug'
     | 'integer'
     | 'host'
@@ -56,6 +57,9 @@ export type Field = {
     | 'ids'
     | 'repo'
     | 'scope'
+}
+export function visibleField(field: Field, values: Inputs) {
+  return !field.when || field.when.slice(1).includes(values[field.when[0]] ?? '')
 }
 export type Template = {
   kind: string
@@ -263,13 +267,22 @@ export const catalog: Template[] = [
     intake,
     'bot',
     '需求整理机器人',
-    '用火山方舟或阿里云百炼 API 整理收件，结果保存为草稿。',
+    '用企业自有接口、火山方舟或阿里云百炼起草需求。',
     [
       select('provider', '服务商', [
         ['ark', '火山方舟'],
         ['bailian', '阿里云百炼'],
+        ['enterprise', '企业自有接口'],
       ]),
-      text('model', '模型或推理接入点', '服务商提供的模型标识'),
+      text('model', '模型或推理接入点', '服务商提供的模型标识', {
+        when: ['provider', 'ark', 'bailian'],
+      }),
+      text('url', '企业整理服务地址', 'https://intake.example/v1/draft', {
+        format: 'draftUrl',
+        limit: 1000,
+        when: ['provider', 'enterprise'],
+        hint: '固定 HTTPS 地址，包含路径，不含令牌、查询参数或片段。仅支持需求草稿协议 v1。',
+      }),
       { ...slug('workspace', '百炼工作空间 ID'), when: ['provider', 'bailian'] },
       {
         ...select('region', '服务区域', [

@@ -85,3 +85,56 @@ test('readers can filter the same conversation but cannot triage it', async ({ p
   await expect(button('我的草稿')).toHaveCount(0)
   await expect(page.locator('.intake input')).toHaveCount(0)
 })
+
+test('the reviewed enterprise bot configuration has a fixed HTTPS endpoint, no model and no private credentials', async ({
+  page,
+}, info) => {
+  const { button, click, dialog } = desk(page)
+  const external: string[] = []
+  await page.goto('/#/VO/connections/bot')
+  await expect(page.locator('h1')).toHaveText('接入配置')
+  const origin = new URL(page.url()).origin
+  page.on('request', (r) => {
+    if (new URL(r.url()).origin !== origin) external.push(r.url())
+  })
+  await page.getByLabel('搜索接入项').fill('整理')
+  await click('添加需求整理机器人')
+  await dialog.getByLabel('模型或推理接入点').fill('do-not-keep')
+  await dialog.getByLabel('服务商').selectOption('enterprise')
+  await expect(dialog.getByLabel('模型或推理接入点')).toHaveCount(0)
+  await expect(dialog.locator('input')).toHaveCount(1)
+  const url = dialog.getByLabel('企业整理服务地址')
+  await url.fill('https://intake.example/triage?token=do-not-keep')
+  await click('加入方案')
+  await expect(dialog.getByRole('alert')).toContainText('服务地址')
+  await expect(dialog.getByRole('alert')).toBeFocused()
+  await url.fill('https://intake.example/v1/draft')
+  await page.setViewportSize({ width: 320, height: 662 })
+  expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBeTruthy()
+  await page.screenshot({ path: info.outputPath('draft-config.png') })
+  await scan(page, '[role=dialog]')
+  await click('加入方案')
+  await click('核对方案 1')
+  await page.locator('.connection-review summary').click()
+  await expect(page.getByText('https://intake.example/v1/draft', { exact: true })).toBeVisible()
+  await expect(page.getByText('单独提供', { exact: true })).toBeVisible()
+  await expect(button('下载接入方案')).toBeDisabled()
+  await page.getByLabel('我已核对变更范围与目标').check()
+  const download = page.waitForEvent('download')
+  await click('下载接入方案')
+  const file = await download
+  const reader = await file.createReadStream()
+  let text = ''
+  for await (const chunk of reader) text += chunk.toString()
+  await file.delete()
+  expect(text).not.toContain('do-not-keep')
+  expect(JSON.parse(text).changes).toEqual([
+    {
+      key: 'bot',
+      action: 'add',
+      kind: 'bot',
+      values: { provider: 'enterprise', url: 'https://intake.example/v1/draft' },
+    },
+  ])
+  expect(external).toEqual([])
+})

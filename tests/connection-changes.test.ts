@@ -247,3 +247,42 @@ test('resource edges survive preview, host activation and replacement and preven
   activateChanges(dir, unlink, planChanges(dir, unlink).approval)
   assert.deepEqual(read().dependencies, [])
 })
+
+test('company draft destinations require exact approval, operator files and a fresh reference on replacement', (t) => {
+  const { paths, dir, write, active } = setup(t)
+  const url = 'https://draft.example/department/intake'
+  const row = operation('bot', { provider: 'enterprise', url })
+  assert.deepEqual(row.values, { provider: 'enterprise', url })
+  for (const address of [
+    'https://draft.example',
+    'http://127.0.0.1/v1/draft',
+    url + '?token=private',
+    'https://name:pass@draft.example/path',
+  ])
+    assert.throws(() => operation('bot', { provider: 'enterprise', url: address }))
+  const request = write(row)
+  const first = planChanges(dir, request)
+  assert.deepEqual(first.destinations, [{ key: 'bot', destination: url }])
+  assert.equal(first.credentials[0]?.source, 'operator')
+  assert.deepEqual(first.issues, [])
+  const key = first.missing[0]!
+  const secret = 'private-draft-only-token-'.repeat(2)
+  writeFileSync(join(paths.secrets, key), secret, { mode: 0o600 })
+  const activated = activateChanges(dir, request, first.approval)
+  assert.deepEqual(active().projects[0]!.bot, { provider: 'enterprise', url, key })
+  assert.ok(!JSON.stringify([first, activated]).includes(secret))
+  const replacement = write({
+    ...row,
+    action: 'replace',
+    values: { provider: 'enterprise', url: url + '-new' },
+  })
+  const next = planChanges(dir, replacement)
+  assert.notEqual(next.missing[0], key)
+  assert.deepEqual(next.previousDestinations, first.destinations)
+  assert.throws(() => activateChanges(dir, replacement, first.approval), /approval/)
+  assert.throws(() => activateChanges(dir, replacement, next.approval), /private/)
+  const rollback = { revision: activated.history }
+  const undo = planChanges(dir, rollback)
+  activateChanges(dir, rollback, undo.approval)
+  assert.equal(active().projects[0]!.bot, undefined)
+})

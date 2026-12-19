@@ -253,6 +253,10 @@ function write(project: Project, row: Draft, key: Reference) {
       break
     }
     case 'bot': {
+      if (v.provider === 'enterprise') {
+        project.bot = { provider: 'enterprise', url: v.url!, key: key('API', 'operator') }
+        break
+      }
       const base = { model: v.model!, key: key('API', 'operator') }
       project.bot =
         v.provider === 'ark'

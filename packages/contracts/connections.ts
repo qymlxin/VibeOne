@@ -1,6 +1,15 @@
 import { mergeTarget, validProject } from './merge.ts'
 import { z } from 'zod'
-import { catalog, keyFor, templateFor, type Field, type Inputs, type Template } from './catalog.ts'
+import { validDraftEndpoint } from './draft-url.ts'
+import {
+  catalog,
+  visibleField,
+  keyFor,
+  templateFor,
+  type Field,
+  type Inputs,
+  type Template,
+} from './catalog.ts'
 import { dnsName, packagePattern, validDigest, validRepository } from './images.ts'
 
 const projectKey = z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/)
@@ -80,6 +89,8 @@ function valid(f: Field, s: string) {
     )
   }
   switch (f.format) {
+    case 'draftUrl':
+      return validDraftEndpoint(s)
     case 'url':
       return serviceUrl(s)
     case 'integer':
@@ -111,7 +122,7 @@ function valid(f: Field, s: string) {
 export function draft(template: Template, raw: Inputs, installed?: Installed): Draft {
   const values: Inputs = {}
   for (const f of template.fields) {
-    if (f.when && raw[f.when[0]] !== f.when[1]) continue
+    if (!visibleField(f, { ...raw, ...values })) continue
     const value = (raw[f.id] ?? f.initial ?? '').trim().replace(/\r\n/g, '\n')
     if (!value && f.optional) continue
     if (!value || !valid(f, value))

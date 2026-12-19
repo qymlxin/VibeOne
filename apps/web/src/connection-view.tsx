@@ -28,7 +28,11 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import './connection-view.css'
-import type { Inputs, Template as SchemaTemplate } from '../../../packages/contracts/catalog.ts'
+import {
+  visibleField,
+  type Inputs,
+  type Template as SchemaTemplate,
+} from '../../../packages/contracts/catalog.ts'
 import type { Draft, Installed, PlanReview } from '../../../packages/contracts/connections.ts'
 type ModalType = ComponentType<{
   title: string
@@ -114,7 +118,7 @@ function EditSheet({
             </div>
           )}
           {template.fields
-            .filter((f) => !f.when || values[f.when[0]] === f.when[1])
+            .filter((f) => visibleField(f, values))
             .map((field) => {
               const { id, title, hint, type, options } = field
               const value = values[id] ?? ''

@@ -269,7 +269,7 @@ export function Inbox() {
       </Entries>
       {canSort && !ws.draftBot && scope === 'pending' && (
         <div className="muted list-actions">
-          可手动合并消息。配置独立的火山方舟或阿里云百炼机器人后，可选用 AI 整理草稿。
+          可手动合并消息。接入企业自有接口、火山方舟或阿里云百炼后，可选用 AI 整理草稿。
           <button className="link" onClick={() => go('integrations')}>
             查看集成
             <ChevronRight size={13} />

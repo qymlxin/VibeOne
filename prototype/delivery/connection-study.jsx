@@ -20,6 +20,8 @@ import {
   ClipboardList,
   GitPullRequest,
 } from 'lucide-react'
+import { templateFor } from '../../packages/contracts/catalog.ts'
+import { draft } from '../../packages/contracts/connections.ts'
 import { PlanTarget } from '../../apps/web/src/plan-target.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import '../../apps/web/src/form-frame.css'
@@ -246,32 +248,7 @@ const catalog = [
     { id: 'cloudId', title: '云端站点编号', when: ['feedback', 'yes'] },
   ]),
   card('业务收集', 'intake', 'CloudEvents', '使用标准事件对接自有系统。', Webhook),
-  card('业务收集', 'bot', '需求整理机器人', '用企业自有接口、火山方舟或阿里云百炼起草需求。', Bot, [
-    {
-      id: 'provider',
-      title: '服务商',
-      type: 'select',
-      options: [
-        ['ark', '火山方舟'],
-        ['bailian', '阿里云百炼'],
-        ['enterprise', '企业自有接口'],
-      ],
-      initial: 'ark',
-    },
-    ...['ark', 'bailian'].map((provider) => ({
-      id: 'model',
-      title: '模型或推理接入点',
-      when: ['provider', provider],
-    })),
-    { id: 'workspace', title: '百炼工作空间 ID', when: ['provider', 'bailian'] },
-    {
-      id: 'url',
-      title: '企业整理服务地址',
-      hint: '固定 HTTPS 地址，包含路径，不含令牌、查询参数或片段。仅支持需求草稿协议 v1。',
-      placeholder: 'https://intake.example/v1/draft',
-      when: ['provider', 'enterprise'],
-    },
-  ]),
+  { ...templateFor('bot'), icon: Bot },
   card('开发与评审', 'runner', '编码执行器', '仅允许 Codex 和 Claude Code 官方 SDK。', Bot, [
     {
       id: 'engines',
@@ -384,11 +361,7 @@ export function ConnectionStudy({ Modal }) {
               ]
         }
         prepare={(template, values, installed) => {
-          if (template.kind === 'bot' && values.provider === 'enterprise') {
-            if (!/^https:\/\/[a-z\d.-]+\/[A-Za-z\d/._-]+$/.test(values.url))
-              throw Error('请核对企业整理服务地址。')
-            values = { provider: values.provider, url: values.url }
-          }
+          if (template.kind === 'bot') return draft(template, values, installed)
           if (values.id && !/^[a-z][a-z-]+$/.test(values.id)) throw Error('请核对资源编号。')
           if (template.kind === 'subscription' && !values.events) throw Error('请填写订阅事件。')
           if (template.kind === 'dependency' && values.dependsOn.split(/[,\n]/).includes(values.id))
