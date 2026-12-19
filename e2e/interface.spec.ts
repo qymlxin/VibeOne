@@ -121,3 +121,35 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+
+test('personal filter retains search and handles small widths and empty projects', async ({
+  page,
+}, testInfo) => {
+  const { click, button, dialog } = desk(page)
+  await page.goto('/#/VO/work/VO-127/overview')
+  const search = page.getByRole('textbox', { name: '搜索标题或编号' })
+  await search.fill('VO-12')
+  await click('我负责')
+  await expect(button('我负责')).toHaveAttribute('aria-pressed', 'true')
+  const rows = page.locator('.item')
+  await expect(rows.getByText('VO-123')).toBeVisible()
+  await expect(rows.getByText('VO-127')).toHaveCount(0)
+  await expect(search).toHaveValue('VO-12')
+  for (const w of [1200, 870, 768, 390, 320]) {
+    await page.setViewportSize({ width: w, height: 780 })
+    expect(
+      await page.locator('.queue .filters').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+    ).toBe(true)
+  }
+  await expect(rows.first()).toContainText('需求负责人')
+  await page.screenshot({ path: testInfo.outputPath('mine.png') })
+  await rows.getByText('VO-123').click()
+  await expect(page.locator('.crumb code')).toHaveText('VO-123')
+  await click('返回列表')
+  await expect(button('我负责')).toHaveAttribute('aria-pressed', 'true')
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.locator('.project').click()
+  await dialog.getByRole('button', { name: /空白项目/ }).click()
+  await click('我负责')
+  await expect(page.locator('.queue .empty')).toHaveText('暂无我负责的工作')
+})

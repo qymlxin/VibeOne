@@ -123,6 +123,9 @@ export interface Task extends TaskInput {
   evidence?: string
   completedBy?: Actor
 }
+export function readyTask(item: Requirement, t: Task) {
+  return t.dependencies.every((id) => item.tasks.find((x) => x.id === id)?.status === 'done')
+}
 export interface Build extends RecordBase {
   requirement: string
   revision: number

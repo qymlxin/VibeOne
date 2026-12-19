@@ -56,7 +56,10 @@ export interface Workspace {
 export type Head = Pick<
   Requirement,
   'id' | 'updatedAt' | 'title' | 'stage' | 'priority' | 'owner' | 'due' | 'version'
-> & { release?: Pick<Release, 'state' | 'environment' | 'artifact'> }
+> & {
+  release?: Pick<Release, 'state' | 'environment' | 'artifact'>
+  assignment?: { owner: boolean; open: number; ready: number }
+}
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
 export interface Detail {
   testPlan?: { run: string; cases: TestSuggestion[] }

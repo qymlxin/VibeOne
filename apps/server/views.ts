@@ -9,7 +9,7 @@ import type {
   QueueMap,
   QueueName,
 } from '../../packages/contracts/views.ts'
-import { allowed, type Requirement, type Run } from '../../packages/contracts/model.ts'
+import { allowed, readyTask, type Requirement, type Run } from '../../packages/contracts/model.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
@@ -26,6 +26,7 @@ export const pageQuery = z.strictObject({
       'all',
       'active',
       'following',
+      'mine',
       'reviews',
       'releases',
       'pending',
@@ -41,9 +42,10 @@ export const pageQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).default(40),
 })
 type Query = z.infer<typeof pageQuery>
-function header(row: Requirement): Head {
+function header(row: Requirement, member?: string): Head {
   const { id, stage, title, owner, updatedAt, priority, due, version } = row
   const last = row.releases.at(-1)
+  const tasks = member ? row.tasks.filter((t) => t.owner === member && t.status !== 'done') : []
   return {
     id,
     stage,
@@ -53,6 +55,13 @@ function header(row: Requirement): Head {
     priority,
     due,
     version,
+    assignment: member
+      ? {
+          owner: owner === member,
+          open: tasks.length,
+          ready: stage === 'development' ? tasks.filter((t) => readyTask(row, t)).length : 0,
+        }
+      : undefined,
     release: last && { state: last.state, environment: last.environment, artifact: last.artifact },
   }
 }
@@ -63,6 +72,7 @@ const auditFilter = " AND instr(lower(actor||' '||subject||' '||type||' '||note)
 function buildFilter({ project, member }: Context, query: Query) {
   const { kind, q, scope, resource } = query
   let where = 'project=?'
+  let sort = 'updated DESC,rowid DESC'
   const values: SQLInputValue[] = [project.id]
   if (kind === 'audit') {
     if (q) {
@@ -75,6 +85,16 @@ function buildFilter({ project, member }: Context, query: Query) {
   values.push(kind)
   if (kind === 'requirement') {
     if (scope === 'active') where += " AND status<>'done'"
+    if (scope === 'mine') {
+      where += ` AND status<>'done' AND (json_extract(body,'$.owner')=? OR EXISTS (
+       SELECT 1 FROM json_each(records.body,'$.tasks') AS todo
+       WHERE json_extract(todo.value,'$.owner')=? AND json_extract(todo.value,'$.status')<>'done'
+      ))`
+      values.push(member.id, member.id)
+      sort =
+        "json_extract(body,'$.priority') ASC, coalesce(json_extract(body,'$.due'),'9999-99-99') ASC, " +
+        sort
+    }
     if (scope === 'following') {
       where += ' AND id IN (SELECT requirement FROM favorites WHERE project=? AND member=?)'
       values.push(project.id, member.id)
@@ -122,7 +142,7 @@ function buildFilter({ project, member }: Context, query: Query) {
     where += ' AND instr(lower(' + text + '),lower(?))>0'
     values.push(q)
   }
-  return { where, values, table: 'records', sort: 'updated DESC,rowid DESC' }
+  return { where, values, table: 'records', sort }
 }
 function count(ctx: Context, query: Query) {
   const { where, values, table } = buildFilter(ctx, query)
@@ -154,7 +174,8 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
         requirement: row.requirement ?? undefined,
       }
     const record = JSON.parse(String(row.body))
-    if (query.kind === 'requirement') return header(record)
+    if (query.kind === 'requirement')
+      return header(record, query.scope === 'mine' ? ctx.member.id : undefined)
     if (query.kind === 'run') return summary(record)
     return record
   })

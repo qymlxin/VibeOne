@@ -88,3 +88,61 @@ test('delegation cannot give authors or task finishers approval authority or que
   advance('codeReview')
   assertEligibility(1, 1)
 })
+
+test('personal queue derives identity, paginates after deduplication and tracks dependencies', (t) => {
+  const { ctx, store, id, read, advance, change } = scenario(t)
+  const runs = new Runs(store)
+  const mine = (
+    as: 'product' | 'developer' | 'admin' = 'developer',
+    extra: Record<string, unknown> = {},
+  ) => page(ctx(as), pageQuery.parse({ kind: 'requirement', scope: 'mine', ...extra }))
+  assert.equal(mine().total, 0)
+  assert.equal(mine('product').total, 1)
+  assert.equal(mine('admin').total, 0)
+  assert.throws(() => pageQuery.parse({ kind: 'requirement', scope: 'mine', member: 'developer' }))
+  advance('review')
+  assert.equal(mine().total, 1)
+  assert.deepEqual((mine().items[0] as { assignment: unknown }).assignment, {
+    owner: false,
+    open: 2,
+    ready: 0,
+  })
+  advance('development')
+  assert.deepEqual((mine().items[0] as { assignment: unknown }).assignment, {
+    owner: false,
+    open: 2,
+    ready: 1,
+  })
+  change({ type: 'task.move', taskId: 'T-1', status: 'done', evidence: '已交付' })
+  assert.deepEqual((mine().items[0] as { assignment: unknown }).assignment, {
+    owner: false,
+    open: 1,
+    ready: 1,
+  })
+  assert.equal(mine('developer', { q: 'xxx' }).total, 0)
+  advance('release')
+  assert.equal(mine().total, 0)
+  assert.equal(mine('product').total, 1)
+  store.atomic(() => store.save('ONE', 'requirement', { ...read(), stage: 'done' }))
+  assert.equal(mine('product').total, 0)
+  function add(title: string, priority: number, due?: string) {
+    return executeCommand(ctx(), runs, title, {
+      type: 'requirement.create',
+      items: [],
+      value: { ...sampleBrief, title, priority, due },
+    }).id
+  }
+  const low = add('P1 early', 1, '2026-02-02')
+  const undated = add('P0 undated', 0)
+  const late = add('P0 late', 0, '2026-10-02')
+  const early = add('P0 early', 0, '2026-05-14')
+  const all = mine('product')
+  assert.equal(all.total, 4)
+  assert.ok(!JSON.stringify(all).includes('"tasks"'))
+  assert.deepEqual(
+    all.items.map((i) => ('id' in i ? i.id : null)),
+    [early, late, undated, low],
+  )
+  assert.deepEqual(mine('product', { limit: 1, offset: 1 }).items, [all.items[1]])
+  assert.equal(mine('product', { q: id }).total, 0)
+})

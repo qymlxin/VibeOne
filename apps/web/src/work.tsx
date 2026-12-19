@@ -18,10 +18,10 @@ import {
   allowed,
   acceptanceProgress,
   reviewConflict,
+  readyTask,
   buildPasses,
   isActive,
   type Task,
-  type Requirement,
   type Decision,
   type AuditEvent,
   type DesignInput,
@@ -56,8 +56,6 @@ export interface DetailProps {
   data: Detail
 }
 export const blocked = (data: Detail) => data.runs.some(isActive)
-export const readyTask = (item: Requirement, t: Task) =>
-  t.dependencies.every((id) => item.tasks.find((x) => x.id === id)?.status === 'done')
 
 export function NextStep({ data }: { data: Detail }) {
   const { current, ws, go } = useApp()

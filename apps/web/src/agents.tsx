@@ -13,6 +13,7 @@ import {
   canEditCode,
   engines,
   isActive,
+  readyTask,
   stageRoles,
   type Engine,
   type Requirement,
@@ -28,7 +29,7 @@ import { engineText, roleText, runText, stagesText, when } from './labels.ts'
 import { DefinitionForm, DesignForm, revision } from './forms.tsx'
 import { TestCases } from './checklist.tsx'
 import { FlowPreview } from './wireflow.tsx'
-import { blocked, DesignBody, readyTask, type DetailProps } from './work.tsx'
+import { blocked, DesignBody, type DetailProps } from './work.tsx'
 import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
 import { SharedSummary, RuntimeChoice } from './telemetry.tsx'
 import { CheckoutReview } from './checkpoint.tsx'

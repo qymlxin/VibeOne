@@ -37,6 +37,7 @@ import {
 } from './work.tsx'
 import { Agents, QueueRun } from './agents.tsx'
 import { Delivery } from './delivery.tsx'
+import './assignment.css'
 
 const steps: [string, string, Tab][] = [
   ['需求', '需求', 'overview'],
@@ -225,7 +226,7 @@ function Body({ id }: { id: string }) {
     </>
   )
 }
-type Filter = 'active' | 'all' | 'following'
+type Filter = 'active' | 'all' | 'following' | 'mine'
 export function Requirements() {
   const { go, current, ws } = useApp()
   const [q, search] = useState(''),
@@ -273,9 +274,12 @@ export function Requirements() {
           </div>
           <SearchBox value={q} change={search} />
           <Filters
-            options={{ active: '进行中', all: '全部', following: '已关注' }}
+            options={{ active: '进行中', all: '全部', following: '已关注', mine: '我负责' }}
             value={scope}
-            change={set}
+            change={(next) => {
+              if (next !== scope && (next === 'mine' || scope === 'mine') && current.id) go('work')
+              set(next)
+            }}
           />
         </div>
         <div className="scroll rows" ref={rows}>
@@ -287,7 +291,7 @@ export function Requirements() {
                 key={i.id}
                 className={'item' + (id === i.id ? ' chosen' : '')}
                 aria-current={id === i.id ? 'true' : undefined}
-                onClick={() => go('work', i.id)}
+                onClick={() => go('work', i.id, i.assignment?.open ? 'tasks' : 'overview')}
               >
                 <div>
                   <code>{i.id}</code>
@@ -300,6 +304,19 @@ export function Requirements() {
                   <span className="grow" />
                   <MemberName id={i.owner} avatarOnly />
                 </div>
+                {i.assignment && (
+                  <span className="mine-note">
+                    {i.assignment.owner ? '需求负责人' : ''}
+                    {i.assignment.open > 0 && (
+                      <>
+                        {i.assignment.owner ? ' · ' : ''}任务 {i.assignment.open} 项 ·{' '}
+                        {i.stage === 'development'
+                          ? '就绪 ' + i.assignment.ready + ' 项'
+                          : '待开工'}
+                      </>
+                    )}
+                  </span>
+                )}
               </button>
             ))
           ) : (
@@ -308,7 +325,9 @@ export function Requirements() {
                 ? '没有匹配的需求'
                 : scope === 'following'
                   ? '还没有关注的需求'
-                  : '这里暂时没有需求'}
+                  : scope === 'mine'
+                    ? '暂无我负责的工作'
+                    : '这里暂时没有需求'}
             </Empty>
           )}
         </div>
@@ -330,7 +349,7 @@ export function Requirements() {
               )
             }
           >
-            {q || scope === 'following'
+            {q || scope === 'following' || scope === 'mine'
               ? '切换筛选条件或清空搜索。'
               : '从左边选择需求，或去收件箱整理新反馈。'}
           </Empty>

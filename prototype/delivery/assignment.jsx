@@ -1,6 +1,6 @@
 import { Sun, Moon } from 'lucide-react'
 import { useState } from 'react'
-import './assignment.css'
+import '../../apps/web/src/assignment.css'
 const tasks = [
   ['实现异步导出', '后端开发', ['陈舟', '许言']],
   ['验证权限边界', '测试 · 前置 1', ['苏楠', '陈舟', '许言']],
