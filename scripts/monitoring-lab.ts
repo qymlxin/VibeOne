@@ -1,86 +1,23 @@
 // Optional integration exercise. No customer configuration, SDK calls or remote listeners.
 import assert from 'node:assert/strict'
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { once } from 'node:events'
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
-import { createServer, type Server } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
+import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { localLab } from './local-lab.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { createServer as workspace } from '../apps/server/server.ts'
 import { Store } from '../apps/server/store.ts'
 
-const host = '127.0.0.1'
-const scratch = mkdtempSync(join(tmpdir(), 'vibeone-monitor-'))
-const env = { PATH: process.env.PATH, HOME: scratch, LANG: 'C' }
-const children: ChildProcess[] = []
+const { host, scratch, env, reserve, save, launch, until, close } = localLab()
 const store = new Store(':memory:')
 const apiKey = randomBytes(32).toString('hex')
 const alertKey = randomBytes(32).toString('hex')
 const scrapeKey = randomBytes(32).toString('hex')
-const services = new Set<Server>()
 let healthy = false
 let app: Awaited<ReturnType<typeof workspace>> | undefined
-let interrupted = false
-function interrupt() {
-  interrupted = true
-}
-process.once('SIGINT', interrupt)
-process.once('SIGTERM', interrupt)
-function save(name: string, data: string) {
-  writeFileSync(join(scratch, name), data, { mode: 0o600, flag: 'wx' })
-}
 function template(name: string) {
   return readFileSync(new URL('../deploy/examples/monitoring/' + name, import.meta.url), 'utf8')
-}
-async function reserve(server = createServer()) {
-  services.add(server)
-  server.listen(0, host)
-  await once(server, 'listening')
-  const address = server.address()
-  assert.ok(address && typeof address === 'object')
-  return {
-    socket: host + ':' + address.port,
-    port: address.port,
-    release: async () => {
-      server.close()
-      server.closeAllConnections()
-      await once(server, 'close')
-      services.delete(server)
-    },
-  }
-}
-async function launch(name: string, args: string[]) {
-  const child = spawn(name, [...args, '--log.level=error'], {
-    env,
-    cwd: scratch,
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  children.push(child)
-  await once(child, 'spawn')
-}
-async function until(label: string, probe: () => Promise<boolean> | boolean) {
-  const end = Date.now() + 45_000
-  while (Date.now() < end) {
-    if (interrupted || children.some((c) => c.exitCode !== null || c.signalCode !== null))
-      throw Error('Monitoring lab interrupted or process exited')
-    if (await probe()) return
-    await delay(250)
-  }
-  throw Error('Timed out waiting for ' + label)
-}
-async function stop(child: ChildProcess) {
-  if (!child.pid || child.exitCode !== null || child.signalCode !== null) return
-  const done = once(child, 'exit')
-  child.kill('SIGTERM')
-  const timer = setTimeout(() => child.kill('SIGKILL'), 5000)
-  try {
-    await done
-  } finally {
-    clearTimeout(timer)
-  }
 }
 try {
   console.info(
@@ -164,6 +101,7 @@ try {
   execFileSync('promtool', ['check', 'config', 'prometheus.yml'], opts)
   await alerts.release()
   await launch('alertmanager', [
+    '--log.level=error',
     '--config.file=alertmanager.yml',
     '--storage.path=am',
     '--cluster.listen-address=',
@@ -171,6 +109,7 @@ try {
   ])
   await prom.release()
   await launch('prometheus', [
+    '--log.level=error',
     '--config.file=prometheus.yml',
     '--storage.tsdb.path=prom',
     '--web.listen-address=' + prom.socket,
@@ -211,12 +150,7 @@ try {
     'PASS · authenticated scrape, recovery of the same incident and healthy Prometheus query.',
   )
 } finally {
-  await Promise.allSettled(children.map(stop))
+  await close()
   await app?.close()
-  for (const server of services) {
-    server.closeAllConnections()
-    server.close()
-  }
   store.close()
-  rmSync(scratch, { recursive: true, force: true })
 }

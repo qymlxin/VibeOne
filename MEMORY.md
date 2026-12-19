@@ -138,3 +138,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Reproduced the Service overriding the numeric listener on K3s. Set the Pod policy and restart acceptance check before changing the base.
 - Disabled service links and set 4318 explicitly. Offline Kustomize checks and server dry run passed. K3s with a lab RWO volume retained SHOP-1 after restart and scale down. Scoped reads reported 1/1, 0/0 and recovery. Another deployment returned 403.
 - Planned an unmodified Kustomize rollout and a second-Pod exclusion check on a disposable CSI sample driver.
+- Shared disposable process, port, environment and cleanup handling for observability tests. Real Prometheus and Alertmanager authenticated scrape, incident and recovery passed again.
