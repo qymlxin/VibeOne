@@ -1,4 +1,4 @@
-import type { Engine, Role } from '../../packages/contracts/model.ts'
+import type { Engine, Role } from './model.ts'
 export const usageWindows = [7, 30, 90] as const
 export type UsageWindow = (typeof usageWindows)[number]
 export type UsageRow = {
@@ -7,8 +7,8 @@ export type UsageRow = {
   role: Role
   started: number
   reported: number
-  input: number
-  output: number
+  input: number | null
+  output: number | null
 }
 export interface UsageReport {
   format: 1

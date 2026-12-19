@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
 import { feedbackAction } from '../packages/contracts/feedback.ts'
@@ -33,6 +34,7 @@ const shapes = {
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
   ReadinessReport: readinessReport,
+  UsageReport: usageReport,
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
@@ -167,6 +169,15 @@ function api(version: string) {
     summary: 'Read project delivery checks as an administrator. No external calls are made.',
     auth: 'member',
     result: 'ReadinessReport',
+  })
+  add('get', p + 'usage', {
+    operationId: 'usage',
+    summary: 'Read aggregated UTC role starts and reported SDK tokens as an administrator',
+    auth: 'member',
+    parameters: [
+      { in: 'query', name: 'days', required: false, schema: schema(usageQuery.shape.days) },
+    ],
+    result: 'UsageReport',
   })
   add('get', p + 'queue', {
     operationId: 'queue',

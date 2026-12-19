@@ -7,7 +7,7 @@ import {
   type UsageWindow,
   type UsageReport,
   type UsageRow,
-} from './usage.ts'
+} from '../../packages/contracts/usage.ts'
 import { downloadJson } from '../../apps/web/src/download.ts'
 import { engineText, roleText } from '../../apps/web/src/labels.ts'
 import './usage.css'
@@ -20,8 +20,8 @@ function counts(rows: UsageRow[]) {
   for (const r of rows) {
     started += r.started
     reported += r.reported
-    input += r.input
-    output += r.output
+    input += r.input ?? 0
+    output += r.output ?? 0
   }
   return { started, reported, input, output }
 }

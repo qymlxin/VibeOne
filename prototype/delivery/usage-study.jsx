@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Usage } from './usage-view.tsx'
-import { usageDates } from './usage.ts'
+import { usageDates } from '../../packages/contracts/usage.ts'
 import { MonthlyAllowance } from '../../apps/web/src/monthly.tsx'
 const captured = '2026-12-19T16:07:41.000Z'
 export function UsageStudy() {

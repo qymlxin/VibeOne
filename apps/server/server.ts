@@ -30,6 +30,7 @@ import { jira } from './jira.ts'
 import { cloudEvent, github } from './channels.ts'
 import { receiveBuild, parseBuild } from './builds.ts'
 import { readiness } from './readiness.ts'
+import { usage } from './usage.ts'
 import { metrics } from './metrics.ts'
 import { acceptAlerts } from './incidents.ts'
 import { detail, links, pageQuery, page, workspace } from './views.ts'
@@ -129,6 +130,14 @@ export async function createServer(options: ServerOptions) {
     async (req, reply) => {
       reply.header('Cache-Control', 'no-store')
       return readiness(sessions(req), { config, origin, demo, runs, chat })
+    },
+  )
+  app.get(
+    base + '/usage',
+    { config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+    async (req, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      return usage(sessions(req), req.query, demo)
     },
   )
   app.get(base + '/connections', async (req) => installedConnections(sessions(req)))
