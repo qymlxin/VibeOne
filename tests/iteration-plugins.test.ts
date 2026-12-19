@@ -141,10 +141,18 @@ test('signed iteration changes reach only their registered loopback receiver wit
     items: [{ id: work.id, version: work.version }],
   })
   const route = 'iterations/' + source.id
+  const limited = await act({
+    type: 'iteration.capacity',
+    ...revised,
+    owner: 'developer',
+    limit: 1,
+    stamp: (await request(route)).json().workload.stamp,
+    reason: 'CONFIDENTIAL SCHEDULE',
+  })
   const report = (await request(route)).json()
   await act({
     type: 'iteration.close',
-    ...revised,
+    ...limited,
     destination: target,
     snapshot: report.snapshot,
     reason: 'CONFIDENTIAL HANDOFF',
@@ -152,33 +160,37 @@ test('signed iteration changes reach only their registered loopback receiver wit
   assert.equal((await request(route, undefined, signingKey)).statusCode, 401)
   assert.equal(store.count('OTHER', 'delivery'), 0)
   const queue = store.list('ONE', 'delivery')
-  assert.equal(queue.length, 7)
+  assert.equal(queue.length, 8)
   assert.ok(
     queue.every((d) => d.subscription === 'calendar' && !d.event.note && !d.event.actor.name),
   )
-  assert.doesNotMatch(JSON.stringify(queue), /CONFIDENTIAL|2099-12|PRIVATE|test-only|http:/)
+  assert.doesNotMatch(
+    JSON.stringify(queue),
+    /CONFIDENTIAL|developer|2099-12|PRIVATE|test-only|http:/,
+  )
   await plugins.drain()
-  assert.equal(store.count('ONE', 'delivery', 'delivered'), 6)
+  assert.equal(store.count('ONE', 'delivery', 'delivered'), 7)
   assert.equal(store.count('ONE', 'delivery', 'queued'), 1)
   now += 11000
   await plugins.drain()
-  assert.equal(store.count('ONE', 'delivery', 'delivered'), 7)
-  assert.equal(received.length, 8)
+  assert.equal(store.count('ONE', 'delivery', 'delivered'), 8)
+  assert.equal(received.length, 9)
   const ordered = received.sort((a, b) => a.event.data.sequence - b.event.data.sequence)
   assert.deepEqual(
     ordered.map((r) => r.event.type),
-    ['create', 'create', 'update', 'add', 'receive', 'move', 'close', 'close'].map(
+    ['create', 'create', 'update', 'add', 'capacity', 'receive', 'move', 'close', 'close'].map(
       (s) => 'io.vibeone.iteration.' + s,
     ),
   )
-  assert.deepEqual(ordered[6], ordered[7])
+  assert.equal(ordered[4]?.event.subject, source.id)
+  assert.deepEqual(ordered[7], ordered[8])
   for (const { event, key, raw } of ordered) {
     assert.equal(event.source, '/vibeone/projects/ONE')
     assert.equal(event.id, 'ONE-' + event.data.sequence)
     assert.equal(event.id, key)
     assert.equal(event.data.actor, 'product')
     assert.ok([source.id, target.id].includes(event.subject))
-    assert.doesNotMatch(raw, /CONFIDENTIAL|2099-12|PRIVATE|test-only|http:/)
+    assert.doesNotMatch(raw, /CONFIDENTIAL|developer|2099-12|PRIVATE|test-only|http:/)
     const linked = /\.(?:add|move)$/.test(event.type)
     assert.deepEqual(
       Object.keys(event.data).sort(),

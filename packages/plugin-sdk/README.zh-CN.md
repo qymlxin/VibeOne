@@ -66,4 +66,4 @@ export function receiptFor(job, verifiedResult) {
 
 ### 迭代订阅
 
-仅在明确选择 `iteration` 后发送 `io.vibeone.iteration.create`、`.update`、`.add`、`.move`、`.receive` 和 `.close`。主题是迭代 UUID。排入和移出时，`data.requirement` 指向一条需求。批量结转时，目标产生一次接收事件，来源每条未完成需求产生一次移出事件，随后记录来源结项。队列可能乱序投递。按项目内审计序号排序，按事件来源与编号去重。姓名、目标、排期详情与原因不会外发。订阅密钥没有项目报告读取权限。
+仅在明确选择 `iteration` 后发送 `io.vibeone.iteration.create`、`.update`、`.add`、`.move`、`.receive`、`.capacity` 和 `.close`。主题是迭代 UUID。`.capacity` 表示任务数参考上限有变，省略涉及的任务负责人、原上限、新上限、分工情况与原因。排入和移出时，`data.requirement` 指向一条需求。批量结转时，目标产生一次接收事件，来源每条未完成需求产生一次移出事件，随后记录来源结项。队列可能乱序投递。按项目内审计序号排序，按事件来源与编号去重。姓名、目标、排期详情与原因不会外发。订阅密钥没有项目报告读取权限。
