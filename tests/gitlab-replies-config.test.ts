@@ -8,6 +8,7 @@ import { connectionInventory } from '../apps/server/connections.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { fromFile, initialize } from '../apps/server/instance.ts'
 import { identity } from '../apps/server/return-address.ts'
+import { gitlabProjectUrl } from '../packages/contracts/gitlab-replies.ts'
 import { makePlan, normalizePlan } from '../packages/contracts/connections.ts'
 import { planChanges, activateChanges } from '../scripts/connection-changes.ts'
 import { inventory, operation } from './connections-fixture.ts'
@@ -22,6 +23,9 @@ const scope = {
 const projectUrl = 'https://gitlab.example:8443/region/team/orders'
 
 test('GitLab reply plans keep prior disabled values stable and reject hidden or unsafe account scopes', () => {
+  assert.ok(gitlabProjectUrl.safeParse(projectUrl).success)
+  for (const delimiter of ['?', '#'])
+    assert.equal(gitlabProjectUrl.safeParse(projectUrl + delimiter).success, false)
   const disabled = operation('gitlab')
   assert.deepEqual(disabled.values, {
     projectId: '42',

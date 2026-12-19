@@ -238,6 +238,8 @@ test('review links accept only the corresponding provider and canonical project 
     url.replace('https:', 'http:'),
     url.replace('code.example', 'user@code.example'),
     url.replace('#note_', '#issuecomment-'),
+    url.replace('/-/issues/', '?/-/issues/'),
+    url.replace('/-/issues/', '#/-/issues/'),
     url + '?x=1',
     url + '/../',
     url.replace('shop', '../shop'),

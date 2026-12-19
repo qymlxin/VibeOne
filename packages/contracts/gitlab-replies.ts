@@ -9,8 +9,8 @@ export const gitlabProjectUrl = z
     return (
       url.href === value &&
       url.origin.length <= 360 &&
-      !url.search &&
-      !url.hash &&
+      // URL.search and URL.hash hide an empty delimiter that would consume the issue path.
+      !/[?#]/.test(value) &&
       !url.username &&
       !url.password &&
       /^\/[\w.-]+(?:\/[\w.-]+)+$/.test(url.pathname)
