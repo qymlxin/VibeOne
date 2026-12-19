@@ -196,3 +196,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed native host and gateway targets, verified releases, independent observation and failure recovery in docs/design/delivery/runtimes.
 - Validated the #runtimes prototype for eight engines, gateway splits, keyboard operation, failures and rollback at 320, 390 and 1440 px in both themes.
 - Added exact runtime target matching to the plugin SDK and strict version and weighted traffic readbacks. Fourteen focused tests passed.
+- Shared the durable journal, callback and loopback listener across receiver types. Added authenticated read-only checks and tests for mixed bindings, query restrictions and private failures.

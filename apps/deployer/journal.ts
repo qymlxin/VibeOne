@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Deployment, deploymentReceipt } from '../../packages/plugin-sdk/src/delivery.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
+import { matchesRuntime, type RuntimeTarget } from '../../packages/plugin-sdk/src/runtime.ts'
 import type { Destination } from './settings.ts'
 
 export type Change = {
@@ -9,12 +10,18 @@ export type Change = {
   previous: string
   next: string
 }
+type RuntimeSpec = Pick<Destination, 'project' | 'environment' | 'workspace'> & {
+  runtime: RuntimeTarget
+}
+export type HostChange = { previous: string; next: string; identity: string }
 export interface Entry {
   job: Deployment
   at: string
   updatedAt: string
   state: 'accepted' | 'applying' | 'uncertain' | 'receipt' | 'settled'
   change?: Change
+  host?: HostChange
+  appliedIdentity?: string
   report?: ReturnType<typeof deploymentReceipt>
 }
 export class Conflict extends Error {}
@@ -25,7 +32,9 @@ function parse(row?: Row): Entry | undefined {
 // One dedicated journal per destination. Never store credentials, raw objects or request headers.
 export class Journal {
   readonly db: DatabaseSync
-  constructor(path: string, spec: Destination) {
+  private readonly runtime?: RuntimeTarget
+  constructor(path: string, spec: Destination | RuntimeSpec) {
+    this.runtime = 'runtime' in spec ? spec.runtime : undefined
     const db = new DatabaseSync(path)
     this.db = db
     try {
@@ -38,8 +47,12 @@ export class Journal {
         );
         CREATE UNIQUE INDEX IF NOT EXISTS single_deploy ON attempts(release) WHERE action='deploy';
         CREATE UNIQUE INDEX IF NOT EXISTS one_active ON attempts((1)) WHERE state<>'settled';`)
-      const { project, environment, image, kubernetes, workspace } = spec
-      const target = JSON.stringify({ project, environment, image, kubernetes, workspace })
+      const { project, environment, workspace } = spec
+      const target = JSON.stringify(
+        'runtime' in spec
+          ? { project, environment, runtime: spec.runtime, workspace }
+          : { project, environment, image: spec.image, kubernetes: spec.kubernetes, workspace },
+      )
       db.prepare('INSERT OR IGNORE INTO binding VALUES(1,?)').run(target)
       if (db.prepare('SELECT target FROM binding WHERE id=1').get()?.target !== target)
         throw Error('Journal belongs to a different destination')
@@ -69,6 +82,8 @@ export class Journal {
     )
   }
   reserve(job: Deployment) {
+    if (!matchesRuntime(job.runtime, this.runtime) || (job.runtime && job.image))
+      throw new Conflict('Invalid runtime binding')
     const db = this.db
     db.exec('BEGIN IMMEDIATE')
     try {
@@ -81,7 +96,7 @@ export class Journal {
       if (this.active()) throw new Conflict('Destination busy')
       const previous = this.deployed(job.release)
       if (job.action === 'deploy' && previous) throw new Conflict('Release already attempted')
-      const target = job.image
+      const target = job.image ?? job.runtime
       const selected = target && artifactDigest(job.artifact, target.package)
       const fallback = target && artifactDigest(job.fallback, target.package)
       if (!selected || !fallback || (job.action === 'deploy' && selected === fallback))
@@ -115,8 +130,9 @@ export class Journal {
     current: Entry,
     update:
       | { state: 'applying'; change: Change }
+      | { state: 'applying'; host: HostChange }
       | { state: 'uncertain' }
-      | { state: 'receipt'; report: NonNullable<Entry['report']> }
+      | { state: 'receipt'; report: NonNullable<Entry['report']>; appliedIdentity?: string }
       | { state: 'settled' },
   ) {
     const allowed: Record<Entry['state'], Entry['state'][]> = {
@@ -126,6 +142,8 @@ export class Journal {
       receipt: ['settled'],
       settled: [],
     }
+    if (update.state === 'applying' && 'host' in update !== !!current.job.runtime)
+      throw new Conflict('Invalid change type')
     if (!allowed[current.state].includes(update.state)) throw new Conflict('Invalid transition')
     if (
       update.state === 'receipt' &&

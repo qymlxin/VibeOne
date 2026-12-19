@@ -1,4 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http'
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { validDigest } from '../../packages/contracts/images.ts'
+import type { RuntimeReading } from '../../packages/contracts/runtime.ts'
 import { once } from 'node:events'
 import { delivery } from './delivery.ts'
 import { Conflict, type Entry, type Journal } from './journal.ts'
@@ -23,7 +26,19 @@ export async function listen(
   journal: Journal,
   log: (message: string) => void = console.info,
 ) {
-  const engine = delivery(spec, secrets, journal)
+  return serveReceiver(spec.port, delivery(spec, secrets, journal), log)
+}
+type Reader = { secrets: Secrets; read: (candidate?: string) => Promise<RuntimeReading> }
+function hash(value: string) {
+  return createHash('sha256').update(value).digest()
+}
+export async function serveReceiver(
+  port: number,
+  engine: Pick<ReturnType<typeof delivery>, 'accept'>,
+  log: (message: string) => void = console.info,
+  reader?: Reader,
+) {
+  let inspecting = false
   const running = new Set<Promise<void>>()
   const signal = new AbortController()
   const server = createServer(
@@ -32,6 +47,36 @@ export async function listen(
       res.setHeader('Cache-Control', 'no-store')
       if (req.method === 'GET' && req.url === '/readyz') {
         res.writeHead(signal.signal.aborted ? 503 : 200).end()
+        return
+      }
+      if (reader && req.method === 'GET' && req.url?.split('?')[0] === '/status') {
+        try {
+          if (
+            !timingSafeEqual(
+              hash(req.headers.authorization ?? ''),
+              hash('Bearer ' + reader.secrets().token),
+            )
+          )
+            return res.writeHead(401).end()
+          const url = new URL(req.url, 'http://localhost')
+          const candidate = url.searchParams.get('candidate') ?? undefined
+          if (
+            url.hash ||
+            url.searchParams.size > (candidate === undefined ? 0 : 1) ||
+            (candidate !== undefined && !validDigest(candidate))
+          )
+            return res.writeHead(400).end()
+          if (inspecting || signal.signal.aborted) return res.writeHead(503).end()
+          inspecting = true
+          try {
+            const status = await reader.read(candidate)
+            res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(status))
+          } finally {
+            inspecting = false
+          }
+        } catch {
+          res.writeHead(503).end()
+        }
         return
       }
       if (req.method !== 'POST' || req.url !== '/deploy') return res.writeHead(404).end()
@@ -62,7 +107,7 @@ export async function listen(
     },
   )
   server.maxConnections = 64
-  server.listen(spec.port, '127.0.0.1')
+  server.listen(port, '127.0.0.1')
   await once(server, 'listening')
   return {
     address: server.address(),

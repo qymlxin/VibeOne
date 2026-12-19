@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { limitedText } from '../../packages/contracts/http.ts'
-import { deploymentReceipt, readDeployment } from '../../packages/plugin-sdk/src/delivery.ts'
+import { receipts } from './receipts.ts'
+import { readDeployment } from '../../packages/plugin-sdk/src/delivery.ts'
 import type { IncomingHttpHeaders } from 'node:http'
 import { cluster, Declined, matchesChange, outcome, prepare, unchanged } from './cluster.ts'
 import type { Destination, Secrets } from './settings.ts'
@@ -14,41 +14,10 @@ export function delivery(
   send: typeof fetch = fetch,
 ) {
   const api = cluster(spec, secrets, send)
-  const callback = spec.workspace + '/api/hooks/' + spec.project + '/receipts/' + spec.environment
   const route =
     spec.image.namespace + '/' + spec.image.deployment + ' [' + spec.image.container + ']'
 
-  async function post(entry: Entry) {
-    if (entry.state !== 'receipt' || !entry.report) throw new Conflict('No recorded receipt')
-    try {
-      const response = await send(callback, {
-        method: 'POST',
-        headers: {
-          authorization: 'Bearer ' + secrets().receiptKey,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(entry.report),
-        redirect: 'error',
-        signal: AbortSignal.timeout(10000),
-      })
-      const result = JSON.parse(await limitedText(response, 16384))
-      if (
-        result?.id !== entry.job.requirement ||
-        (!Number.isSafeInteger(result.version) && result.duplicate !== true)
-      )
-        return entry
-    } catch {
-      return entry
-    }
-    return journal.move(entry, { state: 'settled' })
-  }
-  function finish(entry: Entry, success: boolean, detail: string) {
-    const report = deploymentReceipt(entry.job, success, route + ' · ' + detail)
-    return post(journal.move(entry, { state: 'receipt', report }))
-  }
-  function hold(entry: Entry) {
-    return entry.state === 'uncertain' ? entry : journal.move(entry, { state: 'uncertain' })
-  }
+  const { post, finish, hold } = receipts(spec, secrets, journal, send, route)
   async function observe(entry: Entry, signal: AbortSignal, confirmUnchanged = false) {
     const until = Date.now() + spec.rolloutSeconds * 1000
     while (!signal.aborted && Date.now() < until) {
