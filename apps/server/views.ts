@@ -62,11 +62,19 @@ export const pageQuery = z
         'Exact conversation key from a verified chat intake item. Only applies to kind=intake.',
       )
       .optional(),
+    batch: z
+      .uuid()
+      .describe('Exact import receipt for historical inbox items. Only applies to kind=intake.')
+      .optional(),
     source: z.enum(sources).describe('Intake channel. Only applies to kind=intake.').optional(),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(40),
   })
   .refine((q) => (q.source === undefined && q.conversation === undefined) || q.kind === 'intake')
+  .refine(
+    (q) =>
+      !q.batch || (q.kind === 'intake' && !q.conversation && (!q.source || q.source === 'csv')),
+  )
 type Query = z.infer<typeof pageQuery>
 function header(row: Requirement, member?: string): Head {
   const { id, stage, title, owner, updatedAt, priority, due, version } = row
@@ -162,7 +170,15 @@ function buildFilter({ project, member }: Context, query: Query) {
     where += " AND json_extract(body,'$.conversation')=?"
     values.push(query.conversation)
   }
-  if (kind === 'intake' && query.source) {
+  if (kind === 'intake' && query.batch) {
+    // The bounded receipt selects up to 200 inbox IDs via the composite record key.
+    where += ` AND id IN (
+      SELECT j.value FROM records r, json_each(r.body,'$.entries') j
+      WHERE r.project=? AND r.kind='ticketImport' AND r.id=?
+    ) AND json_extract(body,'$.source')='csv' AND json_extract(body,'$.imported.batch')=?`
+    values.push(project.id, query.batch, query.batch)
+    sort = "json_extract(body,'$.imported.line'),rowid"
+  } else if (kind === 'intake' && query.source) {
     where += " AND json_extract(body,'$.source')=?"
     values.push(query.source)
   }

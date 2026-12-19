@@ -25,6 +25,12 @@ import {
   reviewedDraft,
   draftBrief,
 } from '../packages/contracts/intake-drafts.ts'
+import {
+  ticketInput,
+  ticketPreview,
+  ticketHistoryQuery,
+  ticketHistory,
+} from '../packages/contracts/ticket-imports.ts'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
 import { jiraIssue } from '../apps/server/jira.ts'
@@ -68,6 +74,9 @@ const shapes = {
   IntakeDraftRequest: intakeDraftRequest,
   IntakeDraftResponse: intakeDraftResponse,
   Ticket: eventInput,
+  TicketImportInput: ticketInput,
+  TicketImportPreview: ticketPreview,
+  TicketImportHistory: ticketHistory,
   GitHubIssues: issue,
   GitLabIssues: gitlabIssue,
   JiraCreated: jiraIssue,
@@ -323,6 +332,25 @@ function api(version: string) {
     parameters: [header('Idempotency-Key', idempotencyKey)],
     body: { [json]: 'Command' },
     result: 'Applied',
+  })
+  add('post', p + 'ticket-imports/preview', {
+    operationId: 'previewTicketImport',
+    summary: 'Review mapped historical tickets without writing to the inbox',
+    description:
+      'Product staff or administrators only. Submit up to 200 mapped rows in increasing source line order (448 KiB of canonical JSON). A token is returned only when new items can be added without conflicts. Use import.tickets with the same rows and token after confirmation.',
+    auth: 'member',
+    body: { [json]: 'TicketImportInput' },
+    result: 'TicketImportPreview',
+  })
+  add('get', p + 'ticket-imports', {
+    operationId: 'ticketImports',
+    summary:
+      'List successful import receipts for project product staff and administrators, 20 per page',
+    description:
+      'Read the inbox with kind=intake and batch set to the receipt id to see the added rows.',
+    auth: 'member',
+    parameters: query(ticketHistoryQuery),
+    result: 'TicketImportHistory',
   })
   add('post', p + 'draft', {
     operationId: 'draft',

@@ -48,7 +48,8 @@ test('each documented API operation exists with matching parameters, credentials
     }
   assert.ok(seen.has('previewRuntime'))
   assert.ok(seen.has('previewConnections'))
-  assert.equal(seen.size, 37)
+  assert.ok(seen.has('previewTicketImport') && seen.has('ticketImports'))
+  assert.equal(seen.size, 39)
   assert.ok(seen.has('workerSetup'))
   assert.ok(seen.has('exportAudit') && seen.has('collectAudit'))
   assert.ok(seen.has('notifications'))

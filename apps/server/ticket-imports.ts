@@ -76,9 +76,10 @@ export function commitTickets(ctx: Context, command: TicketCommit) {
     conflict('预览已失效，请返回映射并重新预览。')
   const p = project.id
   const { added, skipped } = current
-  const batch = store.insert(p, 'ticketImport', { by: actor(member), added, skipped })
-  for (const [i, row] of rows.entries()) {
-    if (current.items[i]!.status !== 'add') continue
+  const fresh = rows.filter((_, i) => current.items[i]!.status === 'add')
+  const entries = fresh.map((row) => inboxId(p, row))
+  const batch = store.insert(p, 'ticketImport', { by: actor(member), added, skipped, entries })
+  for (const [i, row] of fresh.entries()) {
     const { line, system, ticket, title, opened, author } = row
     // Never route historical labels through verified ingress, bot, or reply-address handling.
     const item = store.insert(
@@ -93,7 +94,7 @@ export function commitTickets(ctx: Context, command: TicketCommit) {
         state: 'pending',
         imported: { batch: batch.id, line, system, ticket, title, opened, hasAuthor: !!author },
       },
-      inboxId(p, row),
+      entries[i]!,
     )
     store.event(p, member, {
       type: 'import.item',

@@ -31,6 +31,7 @@ import { draftQuery } from '../../packages/contracts/intake-drafts.ts'
 import { draftFromIntake } from './bot.ts'
 import { receiveVerified } from './return-address.ts'
 import { receive } from './intake.ts'
+import { previewTickets, ticketImports } from './ticket-imports.ts'
 import { gitlab } from './gitlab.ts'
 import { jira } from './jira.ts'
 import { cloudEvent, github } from './channels.ts'
@@ -239,6 +240,12 @@ export async function createServer(options: ServerOptions) {
     { config: { rateLimit: { max: 20, timeWindow: 60000 } } },
     async (req) => probes.run(sessions(req), config, parameter(req), revision.parse(req.body)),
   )
+  app.post(
+    base + '/ticket-imports/preview',
+    { config: { rateLimit: { max: 30, timeWindow: 60_000 } } },
+    async (req) => previewTickets(sessions(req), req.body),
+  )
+  app.get(base + '/ticket-imports', async (req) => ticketImports(sessions(req), req.query))
   app.post(
     base + '/draft',
     { config: { rateLimit: { max: 12, timeWindow: 60_000 } } },

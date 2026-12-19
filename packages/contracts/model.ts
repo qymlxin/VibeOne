@@ -500,7 +500,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
-  ticketImport: RecordBase & import('./ticket-imports.ts').Receipt
+  ticketImport: RecordBase & import('./ticket-imports.ts').Receipt & { entries: string[] }
   iteration: import('./iterations.ts').Iteration
   monitor: import('./monitor.ts').MonitorState
   replyAddress: import('./feedback.ts').ReplyAddress
