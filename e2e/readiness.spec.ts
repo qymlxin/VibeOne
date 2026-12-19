@@ -89,3 +89,34 @@ test('the direct readiness link never loads diagnostics for a viewer', async ({ 
   await expect(button('交付自检')).toHaveCount(0)
   expect(hits).toEqual([])
 })
+
+test('an unconfigured workspace guides administrators to the right catalog without staging any operation', async ({
+  page,
+}) => {
+  const { click, button } = desk(page)
+  await page.goto('/#/VO/readiness')
+  await expect(page.locator('.readiness-row')).toHaveCount(18)
+  await expect(page.locator('.readiness')).not.toContainText('0 / 0')
+  await click('执行器连接 · 配置接入')
+  await expect(page).toHaveURL(/#\/VO\/connections\/runner$/)
+  await expect(page.getByRole('button', { name: /^开发与评审/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(button('添加编码执行器')).toBeVisible()
+  await expect(button('核对方案 0')).toBeDisabled()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goto('/#/VO/connections/monitor')
+  await expect(page.getByRole('button', { name: /^基础设施/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.goto('/#/VO/connections/unknown')
+  await expect(page.getByRole('button', { name: /^业务收集/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.goto('/#/VO/readiness')
+  await click('企业身份 · 成员权限')
+  await expect(button('企业登录')).toBeEnabled()
+})

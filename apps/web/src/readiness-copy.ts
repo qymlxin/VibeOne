@@ -134,7 +134,7 @@ const rules: Record<CheckId, Spec> = {
     2,
     '下发结果',
     'releases',
-    (n, t) => t + ' 项未完结下发中有 ' + n + ' 项结果不确定',
+    (n, t) => (!t ? '当前没有未完结的下发' : t + ' 项未完结下发中有 ' + n + ' 项结果不确定'),
     '先查流水线和当前版本，核实结果后再操作，避免重复下发。',
   ],
   probes: [
@@ -155,7 +155,7 @@ const rules: Record<CheckId, Spec> = {
     3,
     '待处理事件',
     'incidents',
-    (n, t) => t + ' 起未解决事件中有 ' + n + ' 起严重事件',
+    (n, t) => (!t ? '当前没有未解决事件' : t + ' 起未解决事件中有 ' + n + ' 起严重事件'),
     '处理严重事件并完成复查，按需创建后续需求。',
   ],
   extensions: [
@@ -166,14 +166,35 @@ const rules: Record<CheckId, Spec> = {
     '检查投递队列和订阅方状态，先确认幂等再重试。',
   ],
 }
+const unused: Partial<Record<CheckId, [string, string, string?]>> = {
+  identity: ['本实例尚未接入企业登录', '如需统一身份，在成员页准备登录方案，交由部署人员核对。'],
+  sources: ['尚未配置收件渠道', '可选择企业聊天、工单系统或标准事件接入。', 'intake'],
+  chat: ['尚未连接聊天渠道', '按业务需要添加飞书或钉钉应用。', 'feishu'],
+  drafts: ['未启用需求整理机器人', '如需辅助起草，可独立配置火山方舟或阿里云百炼。', 'bot'],
+  runners: ['尚未配置编码执行器', '选择允许的官方 SDK、权限和启动限额。', 'runner'],
+  completed: ['编码执行器当前未启用', '接入后用隔离仓库验证首个只读任务。', 'runner'],
+  prototype: ['当前没有强制原型走查', '可在评审规则中要求提供验证记录。', 'security'],
+  builds: ['未设置构建检查', '配置受信任的 CI 和必需的质量检查。', 'quality'],
+  production: ['未配置生产发布目标', '先验证测试环境，再配置签名生产目标和独立审批。', 'webhook'],
+  deployment: ['暂无发布环境', '按需选择现有流水线或受管接收器。', 'webhook'],
+  probes: ['发布环境尚未要求健康检查', '将健康检查资源关联到发布环境。', 'webhook'],
+  schedules: ['未启用定时巡检', '为现有资源设置巡检间隔及事件触发条件。', 'monitor'],
+  extensions: ['未配置事件订阅', '通过签名 Webhook 向插件发送选定事件。', 'subscription'],
+}
 export function details(row: CheckResult) {
   const [group, title, destination, fact, next] = rules[row.id]
+  const hint = row.status === 'unused' ? unused[row.id] : undefined
+  const focus = hint?.[2]
+  const target = focus ? 'connections' : destination
+  const prior =
+    row.id === 'completed' && row.total ? '，近 7 天有 ' + row.total + ' 次历史执行' : ''
   return {
     group,
     title,
-    destination,
-    fact: fact(row.count, row.total),
-    next,
-    action: action[destination],
+    destination: target,
+    fact: hint ? hint[0] + prior : fact(row.count, row.total),
+    next: hint?.[1] ?? next,
+    focus,
+    action: action[target],
   }
 }

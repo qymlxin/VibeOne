@@ -1359,6 +1359,20 @@ with sync_playwright() as playwright:
         expect(dialog.get_by_role('alert')).to_contain_text('过期')
         check_identity_width()
         button('取消').click()
+    # readiness-first
+    for width in [1120,520,320]:
+        page.set_viewport_size({'width':width,'height':756})
+        visit('#readiness')
+        if width==320:button('切换主题').click()
+        page.get_by_label('模拟状态').select_option('fresh')
+        button('未启用 13').click()
+        expect(page.locator('.readiness')).not_to_contain_text('0 / 0')
+        expect(page.locator('.readiness')).to_contain_text('尚未配置编码执行器')
+        for title,focus in [('执行器连接','connections/runner'),('需求整理','connections/bot'),('生产目标','connections/webhook'),('周期巡检','connections/monitor'),('插件投递','connections/subscription'),('企业身份','members')]:
+            button(title+' · '+('成员权限' if focus=='members' else '配置接入')).click()
+            expect(page.locator('output')).to_have_text(focus)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert page.locator('.readiness-row').evaluate_all('rows=>rows.every(e=>e.scrollWidth<=e.clientWidth+1)')
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

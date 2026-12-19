@@ -38,7 +38,7 @@ export function Readiness({
   loading: boolean
   failed: boolean
   reload: () => void
-  visit: (page: Destination) => void
+  visit: (page: Destination, focus?: string) => void
 }) {
   const [filter, pick] = useState<Filter>('all')
   const [saved, notify] = useState<'error' | 'started'>()
@@ -145,14 +145,15 @@ export function Readiness({
                       <h3>{row.title}</h3>
                       <div className="readiness-fact">
                         {row.fact}
-                        {(needs(row.status) ||
+                        {(row.status === 'unused' ||
+                          needs(row.status) ||
                           row.id === 'production' ||
                           row.id === 'identity') && <p>{row.next}</p>}
                       </div>
                       <button
                         className="link"
                         aria-label={row.title + ' · ' + row.action}
-                        onClick={() => visit(row.destination)}
+                        onClick={() => visit(row.destination, row.focus)}
                       >
                         {row.action}
                         <ArrowUpRight size={14} />

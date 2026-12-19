@@ -295,3 +295,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added identity check for a first setup plan or installed issuer. The shared discovery helper enforces HTTPS endpoints and reports code, PKCE and authentication method compatibility without sending a secret or claiming a login.
 - The optional enterprise sign-in editor loads for administrators on demand. The browser handoff applied to an isolated host with private subjects. Tested both themes, member isolation, no outbound form requests, and access denial without loading the module.
 - Verified a first-use prototype with 13 optional services, no empty ratios, distinct next actions and links for the relevant connection groups and members at 320, 520 and 1120 px.
+- Administrators now see a next action instead of empty ratios. Verified real routing to members and the relevant connection catalog categories, safe fallback, no automatic edits, theme and small-screen behavior.

@@ -179,7 +179,8 @@ function Login({ methods }: { methods: Session['login'] }) {
   )
 }
 function visit(project: string, view: View = 'work', id?: string, tab?: Tab) {
-  location.hash = ['', project, view, ...(id ? [id, tab ?? 'overview'] : [])].join('/')
+  const segments = id ? (view === 'connections' ? [id] : [id, tab ?? 'overview']) : []
+  location.hash = ['', project, view, ...segments].join('/')
 }
 function Shell({
   session,

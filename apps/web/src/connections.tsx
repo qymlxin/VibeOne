@@ -75,7 +75,7 @@ const icons: Record<string, LucideIcon> = {
 }
 const templates = catalog.map((t) => ({ ...t, icon: icons[t.kind] ?? Webhook }))
 export function Connections() {
-  const { url, connectionDrafts } = useApp()
+  const { url, connectionDrafts, current: route } = useApp()
   const result = useEndpoint<ConnectionInventory>('/connections')
   const [project, choose] = useState<string>()
   const current = result.data
@@ -90,6 +90,7 @@ export function Connections() {
       <PlanTarget Modal={Modal} current={current.project} project={project} choose={choose} />
       <ConnectionView
         key={slot}
+        focusKind={route.id}
         project={source.project}
         templates={project ? templates.filter((t) => t.kind !== 'security') : templates}
         installed={source.installed}

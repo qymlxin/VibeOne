@@ -49,6 +49,7 @@ type Props = {
   restore: (input: string) => Draft[]
   commands: string
   initial?: Draft[]
+  focusKind?: string
   remember?: (ops: Draft[]) => void
   extra?: (insert: (rows: Draft[]) => void, list: Draft[]) => ReactNode
 }
@@ -235,9 +236,12 @@ export function ConnectionView({
   commands,
   extra,
   initial,
+  focusKind,
   remember,
 }: Props) {
-  const [section, select] = useState(categories[0]!.name),
+  const [section, select] = useState(
+      () => templates.find((t) => t.kind === focusKind)?.section ?? categories[0]!.name,
+    ),
     [search, find] = useState('')
   const [list, setList] = useState<Draft[]>(initial ?? [])
   const [exported, setExported] = useState(false)

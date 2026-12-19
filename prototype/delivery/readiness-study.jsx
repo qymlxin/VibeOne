@@ -66,6 +66,7 @@ export function ReadinessStudy() {
         >
           {Object.entries({
             items: '项目报告',
+            fresh: '首次接入',
             empty: '无阻塞',
             loading: '首次加载',
             stale: '刷新中',
@@ -84,11 +85,34 @@ export function ReadinessStudy() {
       ) : (
         <Readiness
           data={
-            mode === 'loading'
-              ? undefined
-              : mode === 'empty'
-                ? { ...sample, checks: sample.checks.filter((row) => row.status !== 'blocked') }
-                : sample
+            mode === 'fresh'
+              ? {
+                  ...sample,
+                  checks: sample.checks.map((row) =>
+                    [
+                      'identity',
+                      'sources',
+                      'chat',
+                      'drafts',
+                      'runners',
+                      'completed',
+                      'prototype',
+                      'builds',
+                      'production',
+                      'deployment',
+                      'probes',
+                      'schedules',
+                      'extensions',
+                    ].includes(row.id)
+                      ? { id: row.id, status: 'unused', count: 0, total: 0 }
+                      : row,
+                  ),
+                }
+              : mode === 'loading'
+                ? undefined
+                : mode === 'empty'
+                  ? { ...sample, checks: sample.checks.filter((row) => row.status !== 'blocked') }
+                  : sample
           }
           loading={['loading', 'stale'].includes(mode)}
           failed={mode === 'error'}
@@ -96,7 +120,7 @@ export function ReadinessStudy() {
             set('stale')
             setTimeout(() => set('items'), 380)
           }}
-          visit={go}
+          visit={(page, focus) => go([page, focus].filter(Boolean).join('/'))}
         />
       )}
     </main>
