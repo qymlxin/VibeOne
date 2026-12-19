@@ -64,7 +64,7 @@ export function probe(
   path: string,
   host?: string,
   hostname = '127.0.0.1',
-): Promise<{ healthy: boolean; release?: string }> {
+): Promise<{ healthy: boolean; release?: string; route?: string }> {
   return new Promise((resolve) => {
     const req = request(
       {
@@ -78,9 +78,11 @@ export function probe(
       },
       (res) => {
         const marker = res.headers['x-vibeone-release']
+        const route = res.headers['x-vibeone-route']
         resolve({
           healthy: !!res.statusCode && res.statusCode >= 200 && res.statusCode < 300,
           release: typeof marker === 'string' ? marker : undefined,
+          ...(typeof route === 'string' ? { route } : {}),
         })
         res.destroy()
       },

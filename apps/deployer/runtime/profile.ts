@@ -19,7 +19,7 @@ export function resolveHost(input: unknown) {
 export type HostDestination = ReturnType<typeof resolveHost>['spec']
 export function hostSettings(dir: string) {
   const root = resolve(dir)
-  const host = resolveHost(JSON.parse(read(join(root, 'config.json'), 32768)))
+  const host = resolveHost(JSON.parse(read(join(root, 'config.json'), 65536)))
   const secrets = credentials(root, 'RUNTIME_READ')
   secrets()
   return { ...host, secrets, root }

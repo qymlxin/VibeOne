@@ -17,7 +17,7 @@ const pools = [
 const digest = 'sha256:' + 'f'.repeat(64)
 test('Caddy uses a private admin and a reduced weight cycle with an explicit fallback', async () => {
   const p = { ...base, kind: 'caddy' as const, file: '/srv/edge/orders.caddyfile' }
-  const file = edgeFile(p, pools, digest)
+  const file = edgeFile(p, [{ prefix: p.prefix, peers: pools }], digest)
   for (const rule of [
     'admin unix//srv/orders/caddy-admin.sock',
     'bind 127.0.0.1',
@@ -40,7 +40,7 @@ test('Caddy uses a private admin and a reduced weight cycle with an explicit fal
 })
 test('HAProxy validates only the managed file and reloads only the named user service', async () => {
   const p = { ...base, kind: 'haproxy' as const }
-  const file = edgeFile(p, pools, digest)
+  const file = edgeFile(p, [{ prefix: p.prefix, peers: pools }], digest)
   for (const rule of [
     'master-worker',
     'bind 127.0.0.1:8088',

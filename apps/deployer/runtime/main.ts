@@ -25,7 +25,7 @@ async function main() {
     return
   }
   if ((command === 'target' && !arg) || (command === 'render' && arg && !flag)) {
-    const { profile, spec } = resolveHost(JSON.parse(read(join(root, 'config.json'), 32768)))
+    const { profile, spec } = resolveHost(JSON.parse(read(join(root, 'config.json'), 65536)))
     if (command === 'target') json(spec.runtime)
     else process.stdout.write(await render(profile, spec, sha256.parse(arg)))
     return

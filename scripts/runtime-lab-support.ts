@@ -44,31 +44,34 @@ async function free() {
   return temp.port
 }
 export function sample(port: number, host: string, path: string) {
-  return new Promise<{ status?: number; body: string; marker: unknown }>((resolve, reject) => {
-    const req = request(
-      {
-        hostname: '127.0.0.1',
-        port,
-        path,
-        headers: { host },
-        agent: false,
-        signal: AbortSignal.timeout(3000),
-      },
-      (res) => {
-        let body = ''
-        res.on('data', (chunk) => (body += chunk))
-        res.on('end', () =>
-          resolve({
-            status: res.statusCode,
-            body: body.trim(),
-            marker: res.headers['x-vibeone-release'],
-          }),
-        )
-      },
-    )
-    req.on('error', reject)
-    req.end()
-  })
+  return new Promise<{ status?: number; body: string; marker: unknown; route: unknown }>(
+    (resolve, reject) => {
+      const req = request(
+        {
+          hostname: '127.0.0.1',
+          port,
+          path,
+          headers: { host },
+          agent: false,
+          signal: AbortSignal.timeout(3000),
+        },
+        (res) => {
+          let body = ''
+          res.on('data', (chunk) => (body += chunk))
+          res.on('end', () =>
+            resolve({
+              status: res.statusCode,
+              body: body.trim(),
+              marker: res.headers['x-vibeone-release'],
+              route: res.headers['x-vibeone-route'],
+            }),
+          )
+        },
+      )
+      req.on('error', reject)
+      req.end()
+    },
+  )
 }
 export async function stop(proc: ChildProcess) {
   if (proc.exitCode !== null || proc.signalCode !== null) return
@@ -95,6 +98,7 @@ export async function laboratory(
     after: string
     runtime: RuntimeTarget
   }) => Promise<void>,
+  multi = false,
 ) {
   const root = await mkdtemp(join(tmpdir(), 'vo-lab-'))
   const name = 'vo' + randomUUID().replaceAll('-', '').slice(0, 10)
@@ -116,7 +120,16 @@ export async function laboratory(
               { pool: 'green', weight: green },
             ]
           : [{ pool: 'blue', weight: 100 }]
-        await writeFile(join(source, 'routes', name + '.json'), JSON.stringify({ traffic }))
+        const policy = multi
+          ? {
+              routes: [
+                { prefix: '/orders/', traffic },
+                { prefix: '/orders/admin/', traffic: [{ pool: 'green', weight: 100 }] },
+                { prefix: '/billing/', traffic: [{ pool: green ? 'blue' : 'green', weight: 100 }] },
+              ],
+            }
+          : { traffic }
+        await writeFile(join(source, 'routes', name + '.json'), JSON.stringify(policy))
         const app =
           "const release='sha256:'+require('node:path').basename(__dirname);require('node:http').createServer((req,res)=>res.writeHead(200,{'x-vibeone-release':release}).end('" +
           value +
@@ -193,8 +206,15 @@ export async function laboratory(
         const peers = []
         for (const pool of ['blue', 'green']) {
           const upstream = await server((req, res) => {
-            if (req.headers.host !== host || req.url !== '/orders/') res.writeHead(404).end()
-            else res.writeHead(200, { 'x-vibeone-release': 'upstream-must-not-win' }).end(pool)
+            if (req.headers.host !== host || (!multi && req.url !== '/orders/'))
+              res.writeHead(404).end()
+            else
+              res
+                .writeHead(200, {
+                  'x-vibeone-release': 'upstream-must-not-win',
+                  ...(multi ? { 'x-vibeone-route': 'wrong' } : {}),
+                })
+                .end(pool)
           })
           cleanup.push(upstream.close)
           peers.push({ pool, host: '127.0.0.1', port: upstream.port })
@@ -204,7 +224,16 @@ export async function laboratory(
         Object.assign(profile, {
           host,
           pools: peers,
-          prefix: '/orders/',
+          prefix: multi ? '/' : '/orders/',
+          ...(multi
+            ? {
+                paths: [
+                  { prefix: '/orders/', pools: ['blue', 'green'] },
+                  { prefix: '/orders/admin/', pools: ['green'] },
+                  { prefix: '/billing/', pools: ['blue', 'green'] },
+                ],
+              }
+            : {}),
           file: join(
             folder,
             kind === 'nginx'

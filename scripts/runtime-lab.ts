@@ -5,11 +5,15 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { event, signedRequest, type Deployment } from '../packages/plugin-sdk/src/index.ts'
-import { runtimeKinds, runtimeReading, sha256 } from '../packages/contracts/runtime.ts'
+import { isGateway, runtimeKinds, runtimeReading, sha256 } from '../packages/contracts/runtime.ts'
 import { asArtifact, validRepository } from '../packages/contracts/images.ts'
 import { laboratory, server, until, sample, stop, type Kind } from './runtime-lab-support.ts'
 
-async function exercise(kind: Kind, images: { repository: string; before: string; after: string }) {
+async function exercise(
+  kind: Kind,
+  images: { repository: string; before: string; after: string },
+  multi = false,
+) {
   const signingKey = randomUUID(),
     token = randomUUID(),
     receiptKey = randomUUID()
@@ -83,18 +87,43 @@ async function exercise(kind: Kind, images: { repository: string; before: string
               const wrong = await sample(profile.port, 'invalid.example', '/orders/')
               assert.equal(wrong.status, 404)
               assert.equal((await sample(profile.port, profile.host, '/not-orders/')).status, 404)
+              if (multi) {
+                assert.equal(state.current.routes?.length, 3)
+                for (const path of ['/', '/ORDERS/', '/orders-old/', '/billing-new/'])
+                  assert.equal(
+                    (await sample(profile.port, profile.host, path)).status,
+                    404,
+                    kind + ' rejected ' + path,
+                  )
+                for (const [path, route, expected] of [
+                  ['/orders', 'r1', ''],
+                  ['/orders/administer/', 'r1', ''],
+                  ['/orders/admin', 'r2', 'green'],
+                  ['/orders/admin/?x=1', 'r2', 'green'],
+                  ['/orders/admin/42', 'r2', 'green'],
+                  ['/billing', 'r3', digest === after ? 'blue' : 'green'],
+                  ['/billing/42', 'r3', digest === after ? 'blue' : 'green'],
+                ] as const) {
+                  const result = await sample(profile.port, profile.host, path)
+                  assert.equal(result.status, 200, path)
+                  assert.equal(result.marker, digest, path)
+                  assert.equal(result.route, route, path)
+                  if (expected) assert.equal(result.body, expected, path)
+                }
+              }
               let green = 0
               for (let sampleNo = 0; sampleNo < 20; sampleNo++) {
                 const result = await sample(profile.port, profile.host, '/orders/')
                 assert.equal(result.status, 200)
                 assert.equal(result.marker, digest)
+                if (multi) assert.equal(result.route, 'r1')
                 assert.ok(['green', 'blue'].includes(result.body))
                 if (result.body === 'green') green++
               }
               assert.equal(green, digest === after ? 15 : 0)
               console.log(
                 kind +
-                  ' route verified · blue ' +
+                  (multi ? ' 3 paths verified · blue ' : ' route verified · blue ') +
                   (20 - green) +
                   ' / green ' +
                   green +
@@ -148,12 +177,14 @@ async function exercise(kind: Kind, images: { repository: string; before: string
           console.info(
             'PASS',
             kind,
+            multi ? 'multi-path' : 'single',
             'signed change, duplicate suppression, live traffic, rollback and two receipts',
           )
         } finally {
           await stop(child)
         }
       },
+      multi,
     )
   } finally {
     await receiver.close()
@@ -173,5 +204,7 @@ if (
     'Run only on a disposable Linux host. Expected --disposable 127.0.0.1:PORT/REPOSITORY OLD_DIGEST NEW_DIGEST [KINDS...]',
   )
 const images = { repository, before: sha256.parse(before), after: sha256.parse(after) }
-for (const kind of selected.length ? (selected as Kind[]) : runtimeKinds)
+for (const kind of selected.length ? (selected as Kind[]) : runtimeKinds) {
   await exercise(kind, images)
+  if (isGateway(kind)) await exercise(kind, images, true)
+}

@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { SitePath } from './sites.ts'
 import { localSocket, type Invoke } from './platform.ts'
 
 interface Edge {
@@ -10,7 +11,6 @@ interface Edge {
   host: string
   kind: 'haproxy' | 'caddy'
 }
-type Peer = { pool: string; host: string; port: number; weight: number }
 
 function divisor(a: number, b: number): number {
   return b === 0 ? a : divisor(b, a % b)
@@ -19,12 +19,57 @@ const admin = 'caddy-admin.sock'
 const address = (p: Edge) => 'unix/' + join(p.home, admin)
 const unit = (p: Edge) => p.name + '.service'
 
-// Only call with a validated, pinned profile and a resolved traffic list.
-export function edgeFile(p: Edge, peers: Peer[], digest: string) {
+function caddyProxy(p: Edge, { peers, marker }: SitePath, digest: string) {
+  const factor = peers.map((x) => x.weight).reduce(divisor)
+  return [
+    '\t\treverse_proxy ' +
+      (marker ? '@' + marker + ' ' : '') +
+      peers.map((x) => x.host + ':' + x.port).join(' ') +
+      ' {',
+    '\t\t\tlb_policy weighted_round_robin ' + peers.map((x) => x.weight / factor).join(' '),
+    '\t\t\theader_up Host ' + p.host,
+    '\t\t\theader_down X-VibeOne-Release ' + digest,
+    ...(marker ? ['\t\t\theader_down X-VibeOne-Route ' + marker] : []),
+    '\t\t}',
+  ]
+}
+
+// Only call with a validated, pinned profile and resolved traffic groups.
+export function edgeFile(p: Edge, paths: SitePath[], digest: string) {
   const listen = '127.0.0.1:' + p.port
   const banner = '# VibeOne ' + digest
+  const multiple = paths.length > 1
   if (p.kind === 'caddy') {
-    const factor = peers.map((x) => x.weight).reduce(divisor)
+    // The normal path matcher ignores case. Generate anchored RE2 patterns only
+    // from validated literal segments, and retain order with a route block.
+    const routes = multiple
+      ? [
+          ...paths.flatMap(({ marker, prefix }) => [
+            '\t@' + marker + ' {',
+            '\t\thost ' + p.host,
+            '\t\tpath_regexp ' +
+              marker +
+              ' ' +
+              (prefix === '/' ? '^/' : '^' + prefix.slice(0, -1) + '(/|$)'),
+            '\t}',
+          ]),
+          '\troute {',
+          ...paths.flatMap((r) => caddyProxy(p, r, digest)),
+          '\t\trespond 404',
+          '\t}',
+        ]
+      : [
+          '\t@workload {',
+          '\t\thost ' + p.host,
+          '\t\tpath ' + p.prefix + '*',
+          '\t}',
+          '\thandle @workload {',
+          ...caddyProxy(p, paths[0]!, digest),
+          '\t}',
+          '\thandle {',
+          '\t\trespond 404',
+          '\t}',
+        ]
     return [
       banner,
       '{',
@@ -35,25 +80,33 @@ export function edgeFile(p: Edge, peers: Peer[], digest: string) {
       '',
       'http://:' + p.port + ' {',
       '\tbind 127.0.0.1',
-      '\t@workload {',
-      '\t\thost ' + p.host,
-      '\t\tpath ' + p.prefix + '*',
-      '\t}',
-      '\thandle @workload {',
-      '\t\treverse_proxy ' + peers.map((x) => x.host + ':' + x.port).join(' ') + ' {',
-      '\t\t\tlb_policy weighted_round_robin ' + peers.map((x) => x.weight / factor).join(' '),
-      '\t\t\theader_up Host ' + p.host,
-      '\t\t\theader_down X-VibeOne-Release ' + digest,
-      '\t\t}',
-      '\t}',
-      '\thandle {',
-      '\t\trespond 404',
-      '\t}',
+      ...routes,
       '}',
       '',
     ].join('\n')
   }
   const group = 'vo_' + p.name
+  const backend = ({ marker }: SitePath) => group + '_' + (marker ?? 'upstream')
+  const frontend = multiple
+    ? [
+        ...paths.flatMap(({ marker, prefix }) => [
+          '    acl approved_' + marker + ' path_beg ' + prefix,
+          ...(prefix === '/'
+            ? []
+            : ['    acl approved_' + marker + ' path -m str ' + prefix.slice(0, -1)]),
+        ]),
+        '    http-request return status 404 unless approved_host',
+        '    http-request return status 404 unless ' +
+          paths.map((r) => 'approved_' + r.marker).join(' or '),
+        '    http-request set-header Host ' + p.host,
+        ...paths.map((r) => '    use_backend ' + backend(r) + ' if approved_' + r.marker),
+      ]
+    : [
+        '    acl approved_path path_beg ' + p.prefix,
+        '    http-request return status 404 unless approved_host approved_path',
+        '    http-request set-header Host ' + p.host,
+        '    default_backend ' + group + '_upstream',
+      ]
   return [
     banner,
     'global',
@@ -70,17 +123,17 @@ export function edgeFile(p: Edge, peers: Peer[], digest: string) {
     'frontend ' + group,
     '    bind ' + listen,
     '    acl approved_host hdr(host) -i ' + p.host + ' ' + p.host + ':' + p.port,
-    '    acl approved_path path_beg ' + p.prefix,
-    '    http-request return status 404 unless approved_host approved_path',
-    '    http-request set-header Host ' + p.host,
-    '    default_backend ' + group + '_upstream',
-    '',
-    'backend ' + group + '_upstream',
-    '    balance roundrobin',
-    '    http-response set-header X-VibeOne-Release ' + digest,
-    ...peers.map(
-      (x) => '    server pool_' + x.pool + ' ' + x.host + ':' + x.port + ' weight ' + x.weight,
-    ),
+    ...frontend,
+    ...paths.flatMap((r) => [
+      '',
+      'backend ' + backend(r),
+      '    balance roundrobin',
+      '    http-response set-header X-VibeOne-Release ' + digest,
+      ...(r.marker ? ['    http-response set-header X-VibeOne-Route ' + r.marker] : []),
+      ...r.peers.map(
+        (x) => '    server pool_' + x.pool + ' ' + x.host + ':' + x.port + ' weight ' + x.weight,
+      ),
+    ]),
     '',
   ].join('\n')
 }
