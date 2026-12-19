@@ -13,6 +13,7 @@ import type {
 
 export const navLabels = {
   work: '需求池',
+  notifications: '我的通知',
   iterations: '迭代计划',
   inbox: '收件箱',
   reviews: '待我评审',
@@ -219,7 +220,7 @@ const actions: Record<string, string> = {
   'run.cancelled': '取消执行',
   'plugin.retry': '重试投递',
 }
-export const actionText = (entry: AuditEvent) => actions[entry.type] ?? entry.type
+export const actionText = (entry: Pick<AuditEvent, 'type'>) => actions[entry.type] ?? entry.type
 export function when(iso: string) {
   return new Date(iso).toLocaleString('zh-CN', {
     month: 'short',

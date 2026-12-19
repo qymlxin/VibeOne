@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Bell } from 'lucide-react'
-import { NotificationList } from './notification-view.tsx'
+import { NotificationList } from '../../apps/web/src/notification-view.tsx'
 const mock = [
   ['VO-129', '订单中心支持批量导出', { kind: 'review', stage: 'review', actor: '顾星辰' }],
   ['VO-128', '移动端结算页增加地址校验', { kind: 'deadline', due: '2026-12-17', tasks: 2 }],

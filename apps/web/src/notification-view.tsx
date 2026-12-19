@@ -13,44 +13,26 @@ import {
   LoaderCircle,
   ArrowUpRight,
 } from 'lucide-react'
-import type { Tab } from '../../apps/web/src/labels.ts'
-import type { Modal as Dialog } from '../../apps/web/src/ui.tsx'
+import type { Tab } from './labels.ts'
+import type { Modal as Dialog } from './ui.tsx'
 import './notification-view.css'
 
-type Kind = 'assignment' | 'clarification' | 'review' | 'deadline' | 'following'
-type Query = { kind: Kind | 'all'; unread: boolean; offset: number }
-type Item = {
-  id: number
-  title: string
-  requirement: string
-  at: string
-  read: boolean
-  source:
-    | { kind: 'review'; stage: keyof typeof stages; actor?: string }
-    | { kind: 'assignment'; owner: boolean; tasks: number }
-    | { kind: 'clarification'; count: number }
-    | { kind: 'deadline'; due: string; tasks: number }
-    | { kind: 'following'; actor: string; event: string }
-}
-type Page = {
-  today: string
-  unread: number
-  all: number
-  total: number
-  offset: number
-  through: number
-  stamp: string
-  items: Item[]
-}
+import {
+  notificationLimit as limit,
+  type NotificationQuery,
+  type NotificationRow as Item,
+  type NotificationPage as Page,
+} from '../../../packages/contracts/notifications.ts'
+export type Filter = Pick<NotificationQuery, 'kind' | 'offset'> & { unread: boolean }
 type Props = {
   Modal: typeof Dialog
   project: string
-  feed: (q: Query) => { data?: Page; failed: boolean; reload: () => void }
+  feed: (q: Filter) => { data?: Page; failed: boolean; reload: () => void }
   mark: (page: Page, row?: Item) => Promise<void>
   visit: (key: string, tab: Tab) => void
   eventName: (event: string) => string
 }
-const limit = 20
+
 const labels = {
   assignment: '工作分派',
   clarification: '待澄清',
@@ -105,16 +87,16 @@ function describe(
       return ['activity', s.actor + ' · ' + eventName(s.event)]
   }
 }
-const initial: Query = { kind: 'all', unread: false, offset: 0 }
+const initial: Filter = { kind: 'all', unread: false, offset: 0 }
 export function NotificationList({ Modal, project, feed: useFeed, mark, visit, eventName }: Props) {
-  const [query, setQuery] = useState<Query>(initial)
+  const [query, setQuery] = useState<Filter>(initial)
   const { data, failed, reload } = useFeed(query)
   const [bound, confirm] = useState<Page>()
   const [pending, wait] = useState<number | 'all'>()
   const [error, warn] = useState('')
   const holder = useRef<HTMLElement>(null)
   const busy = pending !== undefined
-  function filter(next: Partial<Query>) {
+  function filter(next: Partial<Filter>) {
     warn('')
     setQuery({ ...query, offset: 0, ...next })
   }
@@ -180,7 +162,7 @@ export function NotificationList({ Modal, project, feed: useFeed, mark, visit, e
           aria-label="通知来源"
           disabled={busy}
           value={query.kind}
-          onChange={(e) => filter({ kind: e.target.value as Query['kind'] })}
+          onChange={(e) => filter({ kind: e.target.value as Filter['kind'] })}
         >
           <option value="all">全部来源</option>
           {Object.entries(labels).map(([key, label]) => (

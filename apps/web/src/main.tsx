@@ -7,6 +7,7 @@ import {
   Layers,
   CircleCheckBig,
   CalendarRange,
+  Bell,
   Bot,
   Activity,
   ChevronsUpDown,
@@ -40,6 +41,7 @@ const groups: [string, [View, LucideIcon, (keyof Workspace['counts'])?][]][] = [
     '工作空间',
     [
       ['work', Layers],
+      ['notifications', Bell, 'notifications'],
       ['iterations', CalendarRange],
       ['inbox', Inbox, 'pending'],
       ['reviews', CircleCheckBig, 'reviews'],
@@ -199,18 +201,26 @@ function Shell({
 }) {
   const url = '/api/projects/' + project
   const work = current.view === 'work'
+  const section = work
+    ? 'requirements'
+    : current.view === 'iterations' || current.view === 'notifications'
+      ? current.view
+      : 'destinations'
   const screen = useQuery({
-    queryKey: [
-      'screen',
-      work ? 'requirements' : current.view === 'iterations' ? 'iterations' : 'destinations',
-    ],
+    queryKey: ['screen', section],
     staleTime: Infinity,
-    queryFn: async () =>
-      work
-        ? (await import('./requirements.tsx')).Requirements
-        : current.view === 'iterations'
-          ? (await import('./iterations.tsx')).Iterations
-          : (await import('./destinations.tsx')).Destination,
+    queryFn: async () => {
+      switch (section) {
+        case 'requirements':
+          return (await import('./requirements.tsx')).Requirements
+        case 'iterations':
+          return (await import('./iterations.tsx')).Iterations
+        case 'notifications':
+          return (await import('./notifications.tsx')).Notifications
+        case 'destinations':
+          return (await import('./destinations.tsx')).Destination
+      }
+    },
   })
   const Screen = screen.data
   const [dark, theme] = useState(document.documentElement.dataset.theme === 'dark')

@@ -45,6 +45,9 @@ Object.assign(cfg, {
   // The directory lifecycle has its own actor and keeps the production per-person login limit.
   users: [
     ...cfg.users,
+    { id: 'notice_product', key: 'USER_NOTICE_PRODUCT' },
+    { id: 'notice_viewer', key: 'USER_NOTICE_VIEWER' },
+    { id: 'notice_reader', key: 'USER_NOTICE_READER' },
     { id: 'plan_admin', key: 'USER_PLAN_ADMIN' },
     { id: 'plan_product', key: 'USER_PLAN_PRODUCT' },
     { id: 'plan_viewer', key: 'USER_PLAN_VIEWER' },
@@ -101,6 +104,20 @@ Object.assign(cfg, {
         { id: 'audit_admin', name: '内审管理员', roles: ['admin'] },
         { id: 'audit_observer', name: '内审观察员', roles: ['viewer'] },
       ],
+    },
+    {
+      id: 'NOTICE',
+      name: '团队提醒',
+      members: [
+        { id: 'notice_product', name: '陆经理', roles: ['product', 'admin'] },
+        { id: 'notice_viewer', name: '冉观察', roles: ['viewer'] },
+        { id: 'notice_reader', name: '周观察', roles: ['viewer'] },
+      ],
+    },
+    {
+      id: 'QUIET',
+      name: '静默项目',
+      members: [{ id: 'notice_product', name: '陆经理', roles: ['admin'] }],
     },
     {
       id: 'PLAN',
