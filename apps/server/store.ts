@@ -77,6 +77,25 @@ function decode<T>(row: Record<string, unknown>): T {
   return JSON.parse(String(row.body)) as T
 }
 
+// A TEXT read can stop at the first embedded NUL in a legacy audit note.
+// Fetch the whole UTF-8 value for both history views and referenced completions.
+export const auditFields =
+  'seq,project,actor,type,subject,requirement,CAST(note AS BLOB) AS note,at'
+
+export function auditEntry(row: Record<string, unknown>): AuditEvent {
+  if (!(row.note instanceof Uint8Array)) throw Error('Expected audit note bytes')
+  return {
+    seq: Number(row.seq),
+    project: String(row.project),
+    actor: JSON.parse(String(row.actor)),
+    type: String(row.type),
+    subject: String(row.subject),
+    requirement: row.requirement ? String(row.requirement) : undefined,
+    note: Buffer.from(row.note).toString('utf8'),
+    at: String(row.at),
+  }
+}
+
 export class Store {
   readonly db: DatabaseSync
   readonly now: () => string
@@ -238,7 +257,7 @@ export class Store {
     options: { requirement?: string; before?: number; limit?: number; query?: string } = {},
   ): AuditEvent[] {
     const values: SQLInputValue[] = [project, options.before ?? Number.MAX_SAFE_INTEGER]
-    let sql = 'SELECT * FROM audit WHERE project=? AND seq<?'
+    let sql = 'SELECT ' + auditFields + ' FROM audit WHERE project=? AND seq<?'
     if (options.requirement) {
       sql += ' AND requirement=?'
       values.push(options.requirement)
@@ -250,15 +269,6 @@ export class Store {
     return this.db
       .prepare(sql + ' ORDER BY seq DESC LIMIT ?')
       .all(...values, options.limit ?? 100)
-      .map((row) => ({
-        seq: Number(row.seq),
-        project,
-        actor: JSON.parse(String(row.actor)),
-        type: String(row.type),
-        subject: String(row.subject),
-        requirement: row.requirement ? String(row.requirement) : undefined,
-        note: String(row.note),
-        at: String(row.at),
-      }))
+      .map(auditEntry)
   }
 }

@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import { z } from 'zod'
 import { id } from '../../packages/contracts/commands.ts'
 import type { Requirement, Task } from '../../packages/contracts/model.ts'
@@ -5,6 +6,7 @@ import type { TaskCheckpoint, CompletionProof } from '../../packages/contracts/t
 import { digest } from './config.ts'
 import { actor, type Context } from './context.ts'
 import { notFound } from './errors.ts'
+import { auditEntry, auditFields } from './store.ts'
 
 const completionPrefix = (task: Task) => task.id + ' · ' + task.title + ' · '
 
@@ -88,24 +90,27 @@ export function readRecordedProof(
     notFound()
   const row = store.db
     .prepare(
-      "SELECT at,note,json_extract(actor,'$.name') AS name FROM audit WHERE seq=? AND project=? AND requirement=? AND subject=? AND type='task.move' AND json_extract(actor,'$.id')=?",
+      'SELECT ' +
+        auditFields +
+        " FROM audit WHERE seq=? AND project=? AND requirement=? AND subject=? AND type='task.move' AND json_extract(actor,'$.id')=?",
     )
     .get(previous.sequence, project.id, id, id, previous.completedBy)
+  if (!row || !(row.note instanceof Uint8Array) || !isUtf8(row.note) || typeof row.at !== 'string')
+    notFound()
+  const event = auditEntry(row)
   const prefix = completionPrefix(target)
   if (
-    !row ||
-    typeof row.note !== 'string' ||
-    !row.note.startsWith(prefix) ||
-    typeof row.name !== 'string' ||
-    typeof row.at !== 'string'
+    event.actor?.id !== previous.completedBy ||
+    typeof event.actor.name !== 'string' ||
+    !event.note.startsWith(prefix)
   )
     notFound()
-  const evidence = row.note.slice(prefix.length)
+  const evidence = event.note.slice(prefix.length)
   if (digest(evidence) !== previous.evidenceSha256) notFound()
   return {
     sequence: previous.sequence,
-    actor: { id: previous.completedBy, name: row.name },
-    at: row.at,
+    actor: { id: previous.completedBy, name: event.actor.name },
+    at: event.at,
     evidence,
   }
 }

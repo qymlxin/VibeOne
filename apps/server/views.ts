@@ -40,6 +40,7 @@ import { manualState } from '../../packages/contracts/topology.ts'
 import { monitorView } from './monitor.ts'
 import { resourceRevision } from './probes.ts'
 import { promotionView } from './promotions.ts'
+import { auditEntry, auditFields } from './store.ts'
 
 export const pageQuery = z
   .strictObject({
@@ -241,7 +242,7 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
       ? "id,(SELECT r.body FROM records r WHERE r.project=requirement_queue.project AND r.kind='requirement' AND r.id=requirement_queue.id) AS body"
       : table === 'records'
         ? 'body'
-        : '*'
+        : auditFields
   const rows = ctx.store.db
     .prepare(
       'SELECT ' +
@@ -263,12 +264,7 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
         )
       : undefined
   const items = rows.map((row) => {
-    if (table === 'audit')
-      return {
-        ...row,
-        actor: JSON.parse(String(row.actor)),
-        requirement: row.requirement ?? undefined,
-      }
+    if (table === 'audit') return auditEntry(row)
     const record = JSON.parse(String(row.body))
     if (query.kind === 'requirement')
       return header(record, locks ? ctx.member : undefined, locks?.has(record.id))

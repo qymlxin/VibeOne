@@ -1,5 +1,11 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
+import { exportAudit } from '../apps/server/audit-export.ts'
+import { backup } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Store } from '../apps/server/store.ts'
 import { createServer } from '../apps/server/server.ts'
 import { digest, loadConfig } from '../apps/server/config.ts'
 import { readAcceptanceProof } from '../apps/server/task-proof.ts'
@@ -19,11 +25,18 @@ const back = {
   reason: 'Investigate the filter',
 }
 const firstEvidence = 'A private completion · first\n<em>original</em>'
+// The fixture calls work() directly to recreate a completion accepted by an earlier server.
+const legacyCompletion = 'private before\0suffix\r\n中文\t🧑‍💻\0end\ufffd'
 const checkText = 'Private acceptance trace'
 const submit = { type: 'review.submit' as const, evidence: 'private change' }
 const done = (evidence: string) =>
   ({ type: 'task.move', taskId: 'T-1', status: 'done', evidence }) as const
-function prepared(t: TestContext, options: Record<string, unknown> = {}, clock?: () => string) {
+function prepared(
+  t: TestContext,
+  options: Record<string, unknown> = {},
+  clock?: () => string,
+  completion = firstEvidence,
+) {
   const s = scenario(t, { ...options, separateReviews: true }, clock)
   const { advance, change } = s
   advance('design')
@@ -46,7 +59,7 @@ function prepared(t: TestContext, options: Record<string, unknown> = {}, clock?:
   change({ type: 'review.submit' }, 'product')
   advance('development')
   change({ type: 'task.reassign', taskId: 'T-1', owner: 'admin', reason: 'New owner' }, 'product')
-  change(done(firstEvidence), 'admin')
+  change(done(completion), 'admin')
   advance('acceptance')
   change({ type: 'review.check', criterion: 0, verdict: 'failed', evidence: checkText }, 'reviewer')
   return s
@@ -177,6 +190,67 @@ test('only members of the same project can read a completion linked to the exact
   assert.equal((await get(path('T-2'))).statusCode, 200)
 })
 
+test('a legacy completion remains byte-exact in the audit, return and acceptance views', async (t) => {
+  const { read, change, store: source, id, config } = prepared(t, {}, undefined, legacyCompletion)
+  const { submittedRevision, tasks } = read()
+  const task = tasks[0]!
+  const seq = task.completionSequence
+  const prefix = task.id + ' · ' + task.title + ' · '
+  change(back, 'reviewer')
+  const { version } = read()
+  const folder = mkdtempSync(join(tmpdir(), 'vo-planning-proof-'))
+  const path = join(folder, 'legacy.sqlite')
+  await backup(source.db, path)
+  const store = new Store(path)
+  t.after(() => {
+    store.close()
+    rmSync(folder, { recursive: true, force: true })
+  })
+  const app = await createServer({ store, config, origin: 'https://criteria.example.test' })
+  t.after(() => app.close())
+  const get = (path: string) =>
+    app.inject({
+      method: 'GET',
+      url: '/api/projects/ONE/' + path,
+      headers: { host: 'criteria.example.test', authorization: 'Bearer ' + testKey('USER_VIEWER') },
+    })
+  const base = 'requirements/' + id
+  const proofPaths = [
+    base + '/acceptance/' + submittedRevision + '/T-1',
+    base + '/rework/' + version + '/T-1',
+  ]
+  for (const path of proofPaths) {
+    const response = await get(path)
+    assert.equal(response.statusCode, 200, response.body)
+    assert.equal(response.json().evidence, legacyCompletion)
+    assert.equal(response.json().sequence, seq)
+  }
+  const full = prefix + legacyCompletion
+  const entry = store.history('ONE', { requirement: id, query: 'suffix' })[0]
+  assert.equal(entry?.note, full)
+  const detail = (await get(base)).json()
+  assert.deepEqual(
+    detail.events.find((r: { seq: number }) => r.seq === seq),
+    entry,
+  )
+  const audit = (await get('queue?kind=audit&q=suffix')).json()
+  assert.deepEqual(audit.items, [entry])
+  assert.equal(audit.total, 1)
+  assert.doesNotMatch(JSON.stringify(exportAudit(store, 'ONE', {})), /suffix|private/i)
+
+  // The final U+FFFD must be encoded correctly, not substituted after a decoding error.
+  const badByte = Buffer.concat([Buffer.from(full.slice(0, -1)), Buffer.from([0xff])])
+  const replace = store.db.prepare('UPDATE audit SET note=CAST(? AS TEXT) WHERE seq=?')
+  for (const bad of [Buffer.from(full.replace('suffix', 'changed')), badByte]) {
+    replace.run(bad, seq!)
+    for (const path of proofPaths) {
+      const response = await get(path)
+      assert.equal(response.statusCode, 404)
+      assert.doesNotMatch(response.body, /suffix|changed|private/i)
+    }
+  }
+})
+
 test('delivery evidence joins the frozen plan, decision checkpoints and criterion check by revision without prose', async (t) => {
   let now = Date.now()
   const url = await loopback(t, (_req, res) => res.writeHead(200).end())
@@ -188,6 +262,7 @@ test('delivery evidence joins the frozen plan, decision checkpoints and criterio
       ],
     },
     () => new Date(now).toISOString(),
+    legacyCompletion,
   )
   change(back, 'reviewer')
   const first = read().decisions.at(-1)!
@@ -225,6 +300,8 @@ test('delivery evidence joins the frozen plan, decision checkpoints and criterio
   const decisions = snapshot.decisions.filter((d) => d.stage === 'acceptance')
   assert.equal(decisions.length, 2)
   assert.deepEqual(decisions[0]?.linkedTasks, first.acceptance?.linkedTasks)
+  assert.equal(decisions[0]?.linkedTasks?.[0]?.evidenceSha256, digest(legacyCompletion))
+  assert.equal(decisions[0]?.rework?.prior[0]?.evidenceSha256, digest(legacyCompletion))
   assert.equal(decisions[1]?.linkedTasks?.[0]?.evidenceSha256, digest('second evidence'))
   const plan = snapshot.designs.find((d) => d.revision === decisions[0]?.designRevision)?.plan
   assert.deepEqual(
@@ -241,7 +318,7 @@ test('delivery evidence joins the frozen plan, decision checkpoints and criterio
   )
   assert.doesNotMatch(
     JSON.stringify(snapshot),
-    /Private|private|original|second evidence|文件可用|脱敏已生效/,
+    /Private|private|suffix|original|second evidence|文件可用|脱敏已生效/,
   )
   const bad = structuredClone(snapshot)
   bad.designs[0]!.plan![0]!.criterionIndices = [0, 0]
