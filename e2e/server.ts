@@ -189,7 +189,7 @@ Object.assign(cfg, {
       id: 'RD',
       name: '团队试点',
       runnerKey: 'RD_RUNNER',
-      runnerPolicy: { engines: ['codex'], readOnly: true, dailyStarts: 2 },
+      runnerPolicy: { engines: ['codex'], readOnly: true, dailyStarts: 2, monthlyStarts: 9 },
       members: [
         { id: 'admin', name: 'RD Owner', roles: ['admin'] },
         { id: 'reviewer', name: 'RD Review', roles: ['reviewer'] },

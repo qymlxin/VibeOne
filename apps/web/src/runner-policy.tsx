@@ -1,5 +1,6 @@
 import { LockKeyhole } from 'lucide-react'
 import './runner-policy.css'
+import { MonthlyAllowance } from './monthly.tsx'
 
 import { type Capacity, remaining, policyBlock } from '../../../packages/contracts/capacity.ts'
 export function RunCapacity({
@@ -45,6 +46,7 @@ export function RunCapacity({
           )}
         </span>
       </div>
+      <MonthlyAllowance data={data} />
       <div className="capacity-access">
         {data.readOnly && (
           <strong>
@@ -61,7 +63,13 @@ export function RunCapacity({
           {reason}
         </div>
       )}
-      <p>每个角色启动计一次，按 UTC 自然日重置。费用以供应商账单为准。</p>
+      <p>
+        每个角色启动计一次，
+        {data.monthlyStarts
+          ? '按 UTC 自然日和自然月分别重置，任一额度不足时暂停新增启动。'
+          : '按 UTC 自然日重置。'}
+        费用以供应商账单为准。
+      </p>
     </section>
   )
 }

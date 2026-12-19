@@ -259,6 +259,7 @@ function write(project: Project, row: Draft, key: Reference) {
         engines: items(v.engines) as ('codex' | 'claude')[],
         readOnly: v.readOnly === 'yes',
         ...(v.dailyStarts ? { dailyStarts: Number(v.dailyStarts) } : {}),
+        ...(v.monthlyStarts ? { monthlyStarts: Number(v.monthlyStarts) } : {}),
       }
       break
     case 'quality':

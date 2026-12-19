@@ -39,6 +39,8 @@ test('import cannot add credentials, privileged properties, restricted providers
   assert.throws(() => normalizePlan({ ...original, changes: [{ ...row, key: 'resource/other' }] }))
   assert.throws(() => operation('runner', { engines: 'acp' }))
   assert.throws(() => operation('runner', { dailyStarts: '0' }))
+  for (const monthlyStarts of ['0', '1.25', '3100001'])
+    assert.throws(() => operation('runner', { monthlyStarts }))
   assert.throws(() => operation('quality', { source: 'https://name:pass@ci.example' }))
   assert.throws(() => operation('promotion', { path: 'same,same' }))
   assert.throws(() => operation('kubernetes', { pinned: 'yes', auth: 'no' }))

@@ -70,6 +70,7 @@ test('offline activation checks exact approval, credential files and writer owne
   assert.equal(current.secret(project.feishu!.secret), marker)
   assert.match(current.secret(project.gitlab!.secret), /^whsec_/)
   assert.equal(project.runnerPolicy!.dailyStarts, 10)
+  assert.equal(project.runnerPolicy!.monthlyStarts, 90)
   assert.equal(history(dir)[0]?.matchesCurrent, true)
   assert.throws(() => activateChanges(dir, request, preview.approval), /版次/)
   const stored = readFileSync(join(dir, 'connection-history', result.history + '.json'), 'utf8')

@@ -289,6 +289,11 @@ export const catalog: Template[] = [
         optional: true,
         hint: '按 UTC 自然日计数，最多 100000。',
       },
+      {
+        ...number('monthlyStarts', '每月启动上限'),
+        optional: true,
+        hint: '按 UTC 自然月计数，最多 3100000。日、月限额同时生效。',
+      },
     ],
     generated,
   ),

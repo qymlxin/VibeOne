@@ -283,3 +283,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented how administrators and APIs retrieve readiness, interpret evidence windows and separate local signals from customer acceptance.
 - Designed UTC usage reporting without inferred costs. Verified the usage prototype at 320–1200 px, dark mode, keyboard and pointer day changes, explicit missing or zero values, stale export blocking, aggregate downloads and monthly limits.
 - Optional per-project monthlyStarts applies at enqueue and lease. Verified cancellations, role preallocation, lower limits, leap day, cross-project isolation, month and year rollover in seven runner policy tests.
+- Added the monthly option to reviewed runner plans and all role launch controls. Seventeen server tests plus two browser scenarios cover the installed configuration, mobile display, keyboard operation, contrast, and cancellation.

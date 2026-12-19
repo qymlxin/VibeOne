@@ -152,6 +152,12 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     (+values.dailyStarts < 1 || +values.dailyStarts > 100000)
   )
     throw Error('每日启动上限应在 1 至 100000 之间。')
+  if (
+    template.kind === 'runner' &&
+    values.monthlyStarts &&
+    (+values.monthlyStarts < 1 || +values.monthlyStarts > 3100000)
+  )
+    throw Error('每月启动上限应在 1 至 3100000 之间。')
   const key = keyFor(template, values)
   if (installed && (installed.key !== key || installed.kind !== template.kind))
     throw Error('替换时不能修改编号或类型。')

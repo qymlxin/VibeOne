@@ -1,5 +1,5 @@
-type Monthly = { monthlyStarts?: number; monthStarted?: number; reserved: number; day: string }
-export function MonthlyAllowance({ data }: { data: Monthly }) {
+import { type Capacity, remainingMonth } from '../../../packages/contracts/capacity.ts'
+export function MonthlyAllowance({ data }: { data: Capacity }) {
   const { monthlyStarts: limit, monthStarted: started, reserved } = data
   if (limit === undefined || started === undefined) return null
   return (
@@ -21,7 +21,7 @@ export function MonthlyAllowance({ data }: { data: Monthly }) {
           预留 <b>{reserved}</b>
         </span>
         <span>
-          剩余 <b>{Math.max(0, limit - started - reserved)}</b>
+          剩余 <b>{remainingMonth(data)}</b>
         </span>
       </div>
     </>

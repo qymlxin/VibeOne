@@ -21,7 +21,7 @@ export const fields: Record<string, Inputs> = {
   gitlab: { projectUrl: 'https://code.example/demo/orders', projectId: '42' },
   jira: { projectId: '1', projectKey: 'SHOP', site: 'https://shop.atlassian.net', label: 'new' },
   bot: { provider: 'ark', model: 'ep-demo' },
-  runner: { engines: 'codex,claude', readOnly: 'no', dailyStarts: '10' },
+  runner: { engines: 'codex,claude', readOnly: 'no', dailyStarts: '10', monthlyStarts: '90' },
   security: { requirePrototype: 'yes', separateReviews: 'yes' },
   quality: {
     source: 'urn:build:order',

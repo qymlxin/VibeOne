@@ -1011,6 +1011,7 @@ test('project limits distinguish disconnected and restricted engines, read-only 
   await page.keyboard.press('Enter')
   const quota = dialog.locator('.run-capacity')
   await expect(quota).toContainText('剩余 2')
+  await expect(quota).toContainText('每月上限 9')
   await expect(quota).toContainText('仅开放 Codex')
   await expect(dialog.locator('option[value=claude]')).toBeDisabled()
   await choose('mode', 'sequence')
@@ -1027,8 +1028,9 @@ test('project limits distinguish disconnected and restricted engines, read-only 
   await submit('提交执行')
   await expect(button('取消执行')).toBeVisible()
   await page.goto(privateUrl + '/#/RD/runs')
-  await expect(page.locator('.capacity-facts')).toContainText('预留 1')
-  await expect(page.locator('.capacity-facts')).toContainText('剩余 1')
+  await expect(page.locator('.capacity-facts').first()).toContainText('预留 1')
+  await expect(page.locator('.capacity-facts').first()).toContainText('剩余 1')
+  await expect(page.locator('.capacity-facts').last()).toContainText('剩余 8')
   for (const scheme of ['light', 'dark']) {
     await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), scheme)
     expect((await new AxeBuilder({ page }).include('.run-capacity').analyze()).violations).toEqual(
@@ -1039,7 +1041,7 @@ test('project limits distinguish disconnected and restricted engines, read-only 
   await click('取消执行')
   await submit('确认取消')
   await page.goto(privateUrl + '/#/RD/runs')
-  await expect(page.locator('.capacity-facts')).toContainText('剩余 2')
+  await expect(page.locator('.capacity-facts').first()).toContainText('剩余 2')
   const ready = await completedTasks(request, 'RD')
   await page.goto(work + ready.id + '/agents')
   await click('发起 AI 协作')
