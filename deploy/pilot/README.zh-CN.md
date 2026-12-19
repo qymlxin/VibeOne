@@ -14,6 +14,8 @@
 
 离线打开已核验的 `install.html`，准备 Docker Compose 或 Kubernetes / Helm 部署文件。涉及凭据只填对象名称。凭据、配置与下载文件另存到包外。在目标主机核对镜像和实际渲染结果后再部署。Helm Chart 位于源码归档的 `VibeOne/deploy/helm/vibeone`。按 `VibeOne/docs/guides/installer.zh-CN.md` 准备挂载并核对渲染结果。
 
+在不使用容器的 Linux 主机上，选择「Linux 主机」。为网页服务核对 systemd 或 PM2 文件。需要专用站点时，可另选配套的 NGINX 或 Traefik 入口。按解包源码中 `VibeOne/docs/guides/host-install.zh-CN.md` 与 `VibeOne/docs/guides/host-proxy.zh-CN.md` 操作。在匹配的主机上构建，自行准备 TLS 配置。
+
 ## 现场验收
 
 在已核验的 `install.html` 选择「现场验收」。各实例使用独立环境代号，填写由独立渠道核实的 `SHA256SUMS` 文件 SHA-256 指纹。仅填代号和内部证据编号。关闭前将完整记录下载到包外，未结清单无法续填。按 `VibeOne/docs/guides/offline-acceptance.zh-CN.md` 独立复核，逐项核实排除范围，单独签署上线决定。

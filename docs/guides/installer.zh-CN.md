@@ -1,4 +1,4 @@
-# 用 Compose 或 Helm 准备企业部署
+# 用 Compose、Helm 或 Linux 服务准备企业部署
 
 [English](installer.md) · [企业实例与身份](install.zh-CN.md) · [交付包](pilot.zh-CN.md) · [备份与恢复](operations.zh-CN.md) · [设计](../design/delivery/installer.zh-CN.md)
 
@@ -10,7 +10,13 @@
 
 3. 替换所有示例值。Compose 可使用已核验交付包 `manifest.json` 中的镜像标签或仓库清单摘要。Kubernetes 使用仓库全路径及已批准的 `@sha256:…` 仓库清单摘要。本地 Docker 镜像 ID 和压缩包校验值各有用途，不能替代仓库清单摘要。镜像平台需与目标一致。
 
-4. 在预览页核对内容、确认并下载。部署主机需用本地工具复核。仅发布工作台服务容器，编码执行器和部署接收端放在各自独立的授权主机。
+4. 在预览页核对内容、确认并下载。部署主机需用本地工具复核。每个实例只启动一个工作台服务，编码执行器和部署接收端放在各自独立的授权主机。
+
+## Linux 主机
+
+在向导选择「Linux 主机」。第一次进入会带入当前实例名、域名和端口。此后主机与容器草稿分别保留。选择 systemd 或 PM2，核对 Node.js 路径并下载服务文件。需要时再选 NGINX 或 Traefik，下载相同主机参数的入口文件。更改共用参数后，两份都应重新生成并用已信任源码复核。
+
+按 [Linux 主机指南](host-install.zh-CN.md)构建服务、设置权限并复核管理器。仅在同机专用入口且只有一个站点时使用 [HTTPS 配置](host-proxy.zh-CN.md)。Traefik 检查访问已启动的服务，需要信任其证书链。NGINX 命令检查已安装配置。两者均不启动服务。安装页不保存证书或私钥。
 
 ## Docker Compose
 

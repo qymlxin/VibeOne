@@ -45,6 +45,8 @@ npm run host:install -- check --dir ./handoff --name shop --hostname desk.corp.t
   --port 4599 --service systemd --node local
 ```
 
+To include a same-host [HTTPS site](host-proxy.md), append `--proxy nginx` or `--proxy traefik` to **both** commands. The checker inspects the proxy only when this option is present. Prepare the matching listener and certificates separately.
+
 For PM2, replace both `--service systemd` arguments with `--service pm2`. Keep the file private and inspect it before enabling it. A host instance name is independent of project membership.
 
 ## Option A · systemd

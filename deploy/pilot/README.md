@@ -14,6 +14,8 @@ The standalone pages carry notices in the `third-party-notices` JSON element. Th
 
 Open the verified `install.html` without a network connection to prepare Docker Compose or Kubernetes / Helm settings. The page asks for object names only. Keep credentials, configuration files and downloads outside this package. Verify the image and the rendered configuration on the target host before deployment. The Helm chart is in `VibeOne/deploy/helm/vibeone` inside the source archive. Follow `VibeOne/docs/guides/installer.md` to prepare the mounts and review the rendered configuration.
 
+For a Linux host without a container runtime, select **Linux 主机**. Review systemd or PM2 for the web service and, if needed, the matching NGINX or Traefik profile for a dedicated site. Follow `VibeOne/docs/guides/host-install.md` and `VibeOne/docs/guides/host-proxy.md` in the extracted source. Build for the target host and supply your own TLS setup.
+
 ## Customer review
 
 Select **现场验收** on the verified `install.html`. Use a separate environment code for each installation and the independently verified SHA-256 digest of `SHA256SUMS`. Download the full record outside this package before closing. Keep only aliases and internal evidence references. The list of open items cannot resume a review. Follow `VibeOne/docs/guides/offline-acceptance.md` for independent verification. Review all exclusions and sign off separately.

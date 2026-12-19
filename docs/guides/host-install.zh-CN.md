@@ -45,6 +45,8 @@ npm run host:install -- check --dir ./handoff --name shop --hostname desk.corp.t
   --port 4599 --service systemd --node local
 ```
 
+若需要同机 [HTTPS 站点](host-proxy.zh-CN.md)，在**两条命令**末尾均添加 `--proxy nginx` 或 `--proxy traefik`。指定后才核对入口文件。另行准备对应的监听器和证书。
+
 若使用 PM2，将两处 `--service systemd` 都换成 `--service pm2`。妥善保管文件，启用前逐项审阅。主机实例名称与项目成员权限相互独立。
 
 ## 方式一 · systemd

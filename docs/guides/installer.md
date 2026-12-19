@@ -1,4 +1,4 @@
-# Prepare a company deployment with Compose or Helm
+# Prepare a company deployment with Compose, Helm or a Linux service
 
 [简体中文](installer.zh-CN.md) · [Instance and identity](install.md) · [Release package](pilot.md) · [Backup and recovery](operations.md) · [Design](../design/delivery/installer.md)
 
@@ -10,7 +10,13 @@ Use a verified `install.html` offline or select **集成与插件 → 安装 Vib
 
 3. Replace all sample values. For Compose use a verified package image tag from `manifest.json` or a registry manifest digest. On Kubernetes use the full registry path and the approved `@sha256:…` registry digest. A local Docker image ID and the archive checksum identify different objects. Keep the image platform consistent with the destination.
 
-4. Review the exact file, confirm and download. Verify again with the tools on the deployment host. Publish only the service container. Coding workers and deployment receivers stay on separate, authorized hosts.
+4. Review the exact file, confirm and download. Verify again with the tools on the deployment host. Run one workspace service per instance. Coding workers and deployment receivers stay on separate, authorized hosts.
+
+## Linux host
+
+Choose **Linux 主机** in the installer. The first visit copies the current instance name, hostname and port. Edits to the native and container drafts then stay separate. Pick systemd or PM2, set the Node.js path and download a service file. Choose NGINX or Traefik to prepare a matching proxy file when needed. Use the same host parameters for both files. After any change, regenerate both and compare them with the trusted checkout.
+
+Follow [Linux hosting](host-install.md) to build the service, set permissions and review the manager. Use [the HTTPS profiles](host-proxy.md) only with a dedicated same-machine entry and one site. The Traefik check uses the live endpoint with a trusted TLS chain. The NGINX command checks the installed configuration. Neither activates the service. The installer saves no certificate or key.
 
 ## Docker Compose
 
