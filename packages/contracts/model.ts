@@ -219,6 +219,16 @@ export interface Requirement extends RecordBase, Definition {
   build?: Build
   taskSequence: number
 }
+export function reviewConflict(item: Requirement, member: string) {
+  if (item.submittedBy?.id === member) return 'submitter'
+  if (item.stage === 'review' && item.designs.at(-1)?.author.id === member) return 'author'
+  if (
+    (item.stage === 'codeReview' || item.stage === 'acceptance') &&
+    item.tasks.some((t) => t.completedBy?.id === member)
+  )
+    return 'finisher'
+  return undefined
+}
 export function canRework(item: Requirement) {
   const prior = item.releases.at(-1)
   return (

@@ -84,3 +84,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Export a self-contained public API and two input schemas using npm run contracts. All 16 routes match Fastify, with separate credentials. Independent OpenAPI and JSON Schema validators checked the bundle and examples.
 - Validated #accountability and #recovery prototypes with keyboard, narrow and dark layouts before changing review rules and recovery behavior.
 - Reject personal IDs reserved for internal channel, CI, runner, recovery, alert and pipeline actors. Names can still be customized.
+- In projects with separateReviews, delegated submissions cannot bypass independent design or code sign-off. Navigation, approval queues, return-only dialog and writes agree. Verified a narrow-screen contributor return.

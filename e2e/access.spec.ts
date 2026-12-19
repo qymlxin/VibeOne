@@ -12,7 +12,8 @@ async function login(page: Page, id: string) {
   if (!(await page.getByLabel('访问密钥').isVisible())) await desk(page).click('改用个人访问密钥')
   await page.getByLabel('访问密钥').fill(testKey('USER_' + id.toUpperCase()))
   await desk(page).click('登录')
-  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(page.locator('.access')).toBeHidden()
+  await expect(page.getByRole('main')).toBeVisible()
 }
 test('sessions hide private content, reject bad keys and enforce read-only permissions after logout', async ({
   page,
@@ -461,4 +462,28 @@ test('an operator must re-confirm the exact runtime evidence before sharing it w
   })
   await page.reload()
   await expect(page.locator('.telemetry')).toContainText('本次已共享的运维摘要')
+})
+
+test('delegated submission explains who can approve and still allows a contributor to return it', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { id, issue } = await completedTasks(request, 'ONE')
+  await issue({ type: 'review.submit', evidence: 'PR #55' }, 'USER_DEVELOPER')
+  const { click, dialog, fill, submit } = desk(page)
+  await page.setViewportSize({ width: 350, height: 760 })
+  await page.goto(privateUrl + '/#/ONE/work/' + id + '/design')
+  await login(page, 'admin')
+  await click('评审代码')
+  const status = dialog.getByRole('status')
+  await expect(status).toContainText('你完成了本轮任务')
+  await expect(status).toContainText('reviewer')
+  await expect(dialog.locator('option[value="approve"]')).toBeDisabled()
+  await expect(dialog.getByRole('combobox')).toHaveValue('return')
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('review-warning.png') })
+  await dialog.locator('[name=reopened]').first().check()
+  await fill('reason', '请核对关联测试')
+  await submit('确认退回')
+  await expect(page).toHaveURL(new RegExp(id + '/tasks'))
 })

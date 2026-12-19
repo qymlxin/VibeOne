@@ -86,9 +86,15 @@ function buildFilter({ project, member }: Context, query: Query) {
         (CASE WHEN json_extract(body,'$.releases[#-1].state')='rollbackRequested' THEN json_extract(body,'$.releases[#-1].rollbackBy.id') ELSE json_extract(body,'$.releases[#-1].createdBy.id') END)=?)`
       values.push(Number(project.separateReviews), member.id)
       if (project.separateReviews) {
-        where +=
-          " AND (status NOT IN ('review','codeReview','acceptance') OR json_extract(body,'$.submittedBy.id')<>?)"
-        values.push(member.id)
+        // Mirror reviewConflict before sorting and pagination, including the count in navigation.
+        where += ` AND (status NOT IN ('review','codeReview','acceptance') OR (
+          COALESCE(json_extract(body,'$.submittedBy.id'),'')<>?
+          AND (status<>'review' OR COALESCE(json_extract(body,'$.designs[#-1].author.id'),'')<>?)
+          AND (status='review' OR NOT EXISTS (
+             SELECT 1 FROM json_each(records.body,'$.tasks') AS task
+             WHERE json_extract(task.value,'$.completedBy.id')=?
+          ))))`
+        values.push(member.id, member.id, member.id)
       }
     }
     if (scope === 'releases')

@@ -1,5 +1,10 @@
 import type { WorkCommand } from '../../packages/contracts/commands.ts'
-import type { Requirement, Stage, Task } from '../../packages/contracts/model.ts'
+import {
+  reviewConflict,
+  type Requirement,
+  type Stage,
+  type Task,
+} from '../../packages/contracts/model.ts'
 import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
 import {
@@ -237,7 +242,7 @@ export function work(ctx: Context, c: WorkCommand) {
         409,
       )
       if (project.separateReviews && c.outcome === 'approve') {
-        requireThat(item.submittedBy?.id !== by.id, '此项目要求其他成员审批送审内容', 403)
+        requireThat(!reviewConflict(item, by.id), '请由未参与本轮送审或交付的其他成员审批', 403)
       }
       const change = c.outcome === 'return' && stage !== 'review'
       requireThat(

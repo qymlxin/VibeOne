@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import {
+  allowed,
+  reviewConflict,
   taskRoles,
   type Brief,
   type Build,
@@ -385,7 +387,16 @@ export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
 }
 export function ReviewForm({ item, close }: Edit) {
   const { apply, go, ws } = useApp()
-  const own = ws.separateReviews && item.submittedBy?.id === ws.member.id
+  const conflict = ws.separateReviews ? reviewConflict(item, ws.member.id) : undefined
+  const own = !!conflict
+  const eligible = own
+    ? ws.members.filter((m) => allowed(m, 'reviewer') && !reviewConflict(item, m.id))
+    : []
+  const explanation = {
+    submitter: '你是本次送审人',
+    author: '你是本版方案作者',
+    finisher: '你完成了本轮任务',
+  }
   const [outcome, set] = useState<'approve' | 'return'>(own ? 'return' : 'approve')
   const change = outcome === 'return' && item.stage !== 'review'
   return (
@@ -430,7 +441,20 @@ export function ReviewForm({ item, close }: Edit) {
         {item.evidence && <p className="text">{item.evidence}</p>}
       </div>
       {item.build && <BuildPanel item={item} build={item.build} />}
-      {own && <p className="warn">当前项目需要由另一位成员通过评审。</p>}
+      {conflict && (
+        <p className="warn text" role="status">
+          {explanation[conflict]}，可以退回修改。
+          {eligible.length
+            ? '可由' +
+              eligible
+                .slice(0, 3)
+                .map((m) => m.name)
+                .join('、') +
+              (eligible.length > 3 ? '等成员' : '') +
+              '通过。'
+            : '暂无可审批成员，请联系管理员增配独立评审人。'}
+        </p>
+      )}
       <label>
         评审结论
         <select

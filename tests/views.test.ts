@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { scenario, sampleBrief, testKey } from './fixtures.ts'
+import { scenario, sampleBrief, sampleDesign, planTasks, testKey } from './fixtures.ts'
 import { Runs } from '../apps/server/runs.ts'
 import { ChatConnections } from '../apps/server/chat.ts'
 import { executeCommand } from '../apps/server/commands.ts'
@@ -42,4 +42,49 @@ test('queues, comments and scoped favorites share the same record and expose no 
   const query = pageQuery.parse({ kind: 'requirement', scope: 'following' })
   assert.equal(page(ctx('viewer'), query).total, 1)
   assert.equal(page(ctx('admin'), query).total, 0)
+})
+
+test('delegation cannot give authors or task finishers approval authority or queue entries', (t) => {
+  const { ctx, store, advance, read, change, project } = scenario(t, { separateReviews: true })
+  const runs = new Runs(store)
+  const chat = new ChatConnections()
+  const assertEligibility = (admin: number, reviewer: number) => {
+    for (const member of ['admin', 'reviewer'] as const) {
+      const requests = member === 'admin' ? admin : reviewer
+      const result = page(
+        ctx(member),
+        pageQuery.parse({ kind: 'requirement', scope: 'reviews', limit: 1 }),
+      )
+      assert.equal(result.total, requests)
+      assert.equal(result.items.length, requests)
+      assert.equal(workspace(ctx(member), runs, chat).counts.reviews, requests)
+    }
+  }
+  const approval = { type: 'review.decide', outcome: 'approve', reason: 'reviewed' } as const
+  advance('design')
+  change({ type: 'design.save', value: sampleDesign }, 'admin')
+  change({ type: 'task.import', items: planTasks, owner: 'developer' }, 'developer')
+  change({ type: 'review.submit' }, 'developer')
+  const submitted = read()
+  assertEligibility(0, 1)
+  assert.throws(() => change(approval, 'admin'), /其他成员/)
+  assert.deepEqual(read(), submitted)
+  change(approval, 'reviewer')
+  change({ type: 'task.move', taskId: 'T-1', status: 'done', evidence: 'PR 70' }, 'admin')
+  change({ type: 'task.move', taskId: 'T-2', status: 'done', evidence: 'PR 71' }, 'developer')
+  change({ type: 'review.submit', evidence: 'PR 70,71' }, 'developer')
+  assertEligibility(0, 1)
+  assert.throws(() => change(approval, 'admin'), /其他成员/)
+  change(approval, 'reviewer')
+  assertEligibility(0, 1)
+  assert.throws(() => change(approval, 'admin'), /其他成员/)
+  project.separateReviews = false
+  assertEligibility(1, 1)
+  project.separateReviews = true
+  change(
+    { type: 'review.decide', outcome: 'return', reason: 'please recheck', reopened: ['T-1'] },
+    'admin',
+  )
+  advance('codeReview')
+  assertEligibility(1, 1)
 })
