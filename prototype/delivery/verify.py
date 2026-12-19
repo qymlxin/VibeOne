@@ -174,7 +174,7 @@ with sync_playwright() as playwright:
     button("退回开发").click()
     expect(button("提交代码评审")).to_be_disabled()
     visit("#checkpoint")
-    page.locator(".checkpoint summary").focus()
+    page.locator(".checkpoint summary").first.focus()
     page.keyboard.press("Enter")
     expect(button("复制命令")).to_be_visible()
     button("复制命令").click()
@@ -1179,6 +1179,33 @@ with sync_playwright() as playwright:
         expect(page.locator(".monitor-band")).to_be_visible()
         page.get_by_label("模拟状态").select_option("none")
         expect(page.locator(".empty")).to_contain_text("接入配置")
+    # review-ticket
+    for width in [1440,768,390,320]:
+        page.set_viewport_size({"width":width,"height":820})
+        visit('#checkpoint')
+        if width in [768,320]:button("切换主题").click()
+        for scenario,forge in [('有改动','github'),('GitLab','gitlab')]:
+            button(scenario).click()
+            section=page.locator('.review-ticket')
+            section.locator("summary").focus()
+            page.keyboard.press('Enter')
+            expect(button("下载评审单")).to_be_visible()
+            page.evaluate("window.oldCreate=URL.createObjectURL;URL.createObjectURL=()=>{throw Error('blocked')};true")
+            button("下载评审单").click()
+            expect(section.get_by_role("alert")).to_contain_text("浏览器权限")
+            page.evaluate("URL.createObjectURL=window.oldCreate;true")
+            with page.expect_download() as pending:
+                button("重试下载").click()
+            body=json.loads(pending.value.path().read_text())
+            assert body["requirement"]=="VO-128" and body["target"]["provider"]==forge
+            assert set(body)=={'format','requirement','target','checkpoint'}
+            assert body["checkpoint"]["files"]==225
+            expect(section.get_by_role("status")).to_contain_text("已请求下载")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert section.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        for choice in ['空差异','无合并核验','不一致']:
+            button(choice).click()
+            expect(page.locator('.review-ticket')).to_have_count(0)
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

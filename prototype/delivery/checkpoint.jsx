@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Copy, GitCommitHorizontal, Moon, Sun } from 'lucide-react'
 import './checkpoint.css'
+import { ReviewTicket } from './review-ticket.tsx'
 export function CheckpointStudy() {
   const [mode, set] = useState('present'),
     [dark, theme] = useState(false),
@@ -33,6 +34,8 @@ export function CheckpointStudy() {
         {[
           ['present', '有改动'],
           ['empty', '空差异'],
+          ['gitlab', 'GitLab'],
+          ['disabled', '无合并核验'],
           ['drift', '不一致'],
         ].map(([id, name]) => (
           <button
@@ -84,6 +87,28 @@ export function CheckpointStudy() {
                   <span role="status">{info}</span>
                 </div>
               </details>
+              {mode !== 'disabled' && (
+                <ReviewTicket
+                  key={mode}
+                  requirement="VO-128"
+                  record={{ base, tree, files: 225 }}
+                  target={
+                    mode === 'gitlab'
+                      ? {
+                          provider: 'gitlab',
+                          projectId: 421,
+                          projectUrl: 'https://git.example/business/platform/region/europe/orders',
+                          branch: 'release/2026.12',
+                        }
+                      : {
+                          provider: 'github',
+                          projectId: 88,
+                          projectUrl: 'https://github.com/Example/orders',
+                          branch: 'main',
+                        }
+                  }
+                />
+              )}
             </>
           )}
         </section>

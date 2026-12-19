@@ -269,3 +269,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified four connection forms, accessible dialogs, focus navigation, plan preview, download without tokens, and resource filters at 320 px in a real browser.
 - Documented internal certificate trust, monitor privileges, query bounds and disposable integration checks. Linked data services, periodic monitoring, merge and channel feedback designs.
 - Defined a secret-free ticket, offline replay, independent review host, approved draft creation and read-only recovery. Kept publishing permissions out of AI execution.
+- Verified GitHub and GitLab downloads, retry after browser errors, absence for empty or invalid handoffs and stacked mobile metadata. Verified 320–1440 px and keyboard access.
