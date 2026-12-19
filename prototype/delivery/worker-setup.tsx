@@ -69,13 +69,14 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
     project: data.project,
     origin: data.origin,
     engines: enabled,
+    readOnly: data.readOnly,
     demo: data.demo,
   }
   function save() {
     if (!ready) return
     try {
       downloadJson(new TextEncoder().encode(JSON.stringify(plan, null, 2) + '\n'), file)
-      announce('已生成 ' + file + '，请在执行器独立核对项目与平台地址。')
+      announce('已生成 ' + file + '，请在执行器核对项目、平台地址与读写策略。')
     } catch {
       announce('文件未生成，请检查浏览器下载权限。')
     }
@@ -166,7 +167,7 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
           <strong>
             {enabled.length ? '已选 ' + enabled.length + ' 个引擎' : '选择执行器实际配置的引擎'}
           </strong>
-          <p>文件只含项目、平台地址、所选引擎及格式标记。密钥与本地路径留在主机。</p>
+          <p>文件只含项目、平台地址、所选引擎、读写策略及格式标记。密钥与本地路径留在主机。</p>
         </div>
         <button className="primary" type="button" onClick={save} disabled={!ready}>
           <Download size={15} />

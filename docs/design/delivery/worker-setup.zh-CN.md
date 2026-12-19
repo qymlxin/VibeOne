@@ -15,3 +15,7 @@
 先做[离线检查](worker-check.zh-CN.md)，再用 `worker:probe` 检查平台。检查阶段不调用厂商、不发提示、不领取任务、不占额度、不改动业务。启动正式执行器可能立即产生费用。实际联调使用经审核的合成内容与只读任务。仅接纳通过项目鉴权的执行器返回的成功结果，且需包含两项用量计数。该回执供操作人员核对，不能代替厂商账单。采用与[用量报告](usage.zh-CN.md)相同的 30 天时间窗和项目隔离。
 
 实际执行仍只经过 `apps/runner/sdk.ts` 内[官方 Codex SDK 流式结果和结构约束](https://github.com/openai/codex/blob/main/sdk/typescript/README.md)、[Claude Agent SDK 结构化结果](https://code.claude.com/docs/en/agent-sdk/structured-outputs)及其[公开权限选项](https://code.claude.com/docs/en/agent-sdk/permissions)。不加其他编码通道、可执行程序探测、账号导入或后备调用。本地验收需证明确切 API 请求、失败不泄露内容，排队任务、在线状态及归属均不改变。
+
+## 交接时锁定读写策略
+
+执行器可能在平台修改策略后继续运行。交接文件增加页面可见的 `readOnly` 值。平台检查时核对，并在带方案启动后的每次领单前核对。与项目读写策略或引擎范围冲突时，拒绝注册和领取。只读方案下，执行器也独立拒绝可改写代码的角色。读写策略改变后必须复核并重新下载。原有仅环境变量启动的客户端保持原请求结构。实现前复验只读方案下载及策略切换。

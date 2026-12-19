@@ -1882,13 +1882,19 @@ with sync_playwright() as playwright:
         with page.expect_download() as download:save.click()
         file=download.value
         assert file.suggested_filename=='SHOP.worker.json'
-        assert json.loads(file.path().read_bytes())=={'format':'io.vibeone.worker.v1','project':'SHOP','origin':'https://delivery.example','engines':['codex','claude'],'demo':False}
+        assert json.loads(file.path().read_bytes())=={'format':'io.vibeone.worker.v1','project':'SHOP','origin':'https://delivery.example','engines':['codex','claude'],'readOnly':False,'demo':False}
         file.delete()
         worker_fit()
         mode.select_option('locked')
         expect(claude).to_be_disabled()
         expect(codex).not_to_be_checked()
         expect(page.locator('.worker-setup')).to_contain_text('仅允许只读协作')
+        codex.check()
+        with page.expect_download() as download:save.click()
+        file=download.value
+        locked=json.loads(file.path().read_bytes())
+        assert locked['readOnly']==True and locked['engines']==['codex']
+        file.delete()
         worker_fit()
         mode.select_option('empty')
         expect(codex).to_be_disabled()
