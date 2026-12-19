@@ -43,6 +43,8 @@ export type Field = {
   options?: [string, string][]
   initial?: string
   when?: [string, string, ...string[]]
+  alsoWhen?: [string, string]
+  confirmation?: boolean
   limit?: number
   itemLimit?: number
   format?:
@@ -66,7 +68,10 @@ export type Field = {
     | 'scope'
 }
 export function visibleField(field: Field, values: Inputs) {
-  return !field.when || field.when.slice(1).includes(values[field.when[0]] ?? '')
+  return (
+    (!field.when || field.when.slice(1).includes(values[field.when[0]] ?? '')) &&
+    (!field.alsoWhen || values[field.alsoWhen[0]] === field.alsoWhen[1])
+  )
 }
 export type Template = {
   kind: string
@@ -330,13 +335,16 @@ export const catalog: Template[] = [
     intake,
     'gitlab',
     'GitLab Issues',
-    '通过签名 Webhook 接收项目工单。',
+    '通过签名 Webhook 接收非保密工单。',
     [
       number('projectId', '项目数字 ID'),
-      url('项目地址', 'https://gitlab.example/org/orders', 'projectUrl'),
+      {
+        ...url('项目地址', 'https://gitlab.example/org/orders', 'projectUrl'),
+        hint: '填写 HTTPS 项目主页地址，省略末尾的 / 或 .git。',
+      },
       comments,
     ],
-    generated,
+    '签名密钥由主机生成。启用回复或回告时，请在主机另配各自的令牌。',
   ),
   entry(
     intake,

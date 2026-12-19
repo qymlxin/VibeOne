@@ -1116,6 +1116,8 @@ createRoot(document.getElementById('root')).render(
     <IntakeStudy Modal={Modal} />
   ) : location.hash === '#wecom' ? (
     <WecomStudy Modal={Modal} />
+  ) : location.hash === '#gitlab-replies' ? (
+    <RepliesStudy Modal={Modal} gitlab />
   ) : location.hash === '#source-replies' ? (
     <RepliesStudy Modal={Modal} />
   ) : location.hash === '#feedback' ? (

@@ -6,10 +6,31 @@ import {
   ReplyEvidence,
   ReplyReference,
 } from '../../apps/web/src/replies-view.tsx'
+import { gitlabReplyFields } from './gitlab-reply-fields.ts'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { OriginField } from '../../apps/web/src/follow-view.tsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
-import { draft } from '../../packages/contracts/connections.ts'
+import { draft, items } from '../../packages/contracts/connections.ts'
+
+const gl = templateFor('gitlab')
+const gltemplate = { ...gl, fields: [...gl.fields, ...gitlabReplyFields] }
+function prepare(template, raw, installed) {
+  const next = draft(template, raw, installed)
+  const { values } = next
+  if (next.kind === 'gitlab' && values.receiveReplies === 'yes') {
+    const accounts = [values.replyReader, ...items(values.replyAuthors)]
+    if (values.replyService) accounts.push(values.replyService)
+    if (
+      !accounts.every((x) => /^[1-9]\d*$/.test(x) && Number.isSafeInteger(Number(x))) ||
+      new Set(accounts).size !== accounts.length
+    )
+      throw Error('请核对数字 ID，读取、回复和回告须使用不同账号。')
+    if (values.feedback === 'yes' && !values.replyService)
+      throw Error('同时启用回告时，请填写回告服务账号 ID。')
+    if (values.replyAudience !== 'yes') throw Error('请先确认项目全体成员均有权阅读来源评论。')
+  }
+  return next
+}
 
 const templates = ['github', 'feishu'].map(templateFor)
 const github = {
@@ -63,12 +84,20 @@ const base = [
   },
 ]
 const delay = () => new Promise((resolve) => setTimeout(resolve, 150))
-export function RepliesStudy({ Modal }) {
+export function RepliesStudy({ Modal, gitlab = false }) {
   const [visible, open] = useState('')
   const [mode, change] = useState('normal')
   const [toast, notify] = useState('')
   const [dark, set] = useState(false)
-  const [items, save] = useState(base)
+  const first = gitlab
+    ? {
+        ...github,
+        provider: 'gitlab',
+        source: 'orders #418',
+        url: 'https://code.example/shop/orders/-/issues/418#note_1101',
+      }
+    : github
+  const [items, save] = useState(gitlab ? [first] : base)
   const [origin, follow] = useState()
   const entry = useRef(null)
   const launch = (which) => {
@@ -93,7 +122,7 @@ export function RepliesStudy({ Modal }) {
         : mode === 'long'
           ? [
               {
-                ...github,
+                ...first,
                 source: 'shop/' + 'repository-'.repeat(8) + ' #418',
                 text: '<script>test</script>' + 'a'.repeat(900),
               },
@@ -162,7 +191,9 @@ export function RepliesStudy({ Modal }) {
             业务反馈
           </button>
         </div>
-        <p>GitHub · shop/orders #418</p>
+        <p>
+          {gitlab ? 'GitLab' : 'GitHub'} · {first.source}
+        </p>
         {authorized && (
           <button type="button" className="link" onClick={() => launch('work')}>
             业务回复
@@ -183,9 +214,9 @@ export function RepliesStudy({ Modal }) {
       {authorized && (
         <ConnectionView
           Modal={Modal}
-          templates={templates}
+          templates={gitlab ? [gltemplate] : templates}
           installed={[]}
-          prepare={draft}
+          prepare={prepare}
           project="SHOP"
           commands="在主机核对并应用"
           review={async () => ({ issues: [], credentials: [] })}

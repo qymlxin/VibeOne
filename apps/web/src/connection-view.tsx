@@ -100,7 +100,12 @@ function EditSheet({
     if (error) issue.current?.focus()
   }, [error])
   function set(id: string, value: string) {
-    edit((old) => ({ ...old, [id]: value }))
+    edit((old) => {
+      const updated = { ...old, [id]: value }
+      for (const field of template.fields)
+        if (field.confirmation && field.id !== id) updated[field.id] = 'no'
+      return updated
+    })
     fail('')
   }
   function submit(e: FormEvent<HTMLFormElement>) {

@@ -44,8 +44,8 @@ const help = {
   answer: '请核对外部原文，另写内部结论。不会发送给业务方。',
 }
 const format = (at: string) => new Date(at).toLocaleString('zh-CN', { hour12: false })
-const provider = (row: Pick<ReplyRow, 'provider'>) =>
-  row.provider === 'github' ? 'GitHub' : '飞书'
+const providerNames = { github: 'GitHub', gitlab: 'GitLab', feishu: '飞书' }
+const provider = (row: Pick<ReplyRow, 'provider'>) => providerNames[row.provider]
 export function RepliesButton({ count, open }: { count?: number; open: () => void }) {
   return (
     <button type="button" className="outline replies-button" onClick={open}>
