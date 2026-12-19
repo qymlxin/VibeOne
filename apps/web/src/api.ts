@@ -50,6 +50,7 @@ export function failure(error: unknown) {
 interface State {
   connectionDrafts: Map<string, Draft[]>
   ws: Workspace
+  workspaceStale: boolean
   sessionRevision?: string
   url: string
   demo: boolean

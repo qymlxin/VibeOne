@@ -49,6 +49,7 @@ import { Entries, Toolbar } from './collection.tsx'
 import { Timeline } from './work.tsx'
 import { Evidence, RunLine } from './agents.tsx'
 import { Inbox } from './inbox.tsx'
+import { TopologyView } from './topology-view.tsx'
 import { Incidents, Resources } from './operations.tsx'
 
 function ProjectQueue({ review = false }: { review?: boolean }) {
@@ -135,6 +136,28 @@ function Inspect({ selected, close }: Close & { selected: RunSummary }) {
         />
       )}
     </Modal>
+  )
+}
+function Dependencies() {
+  const { ws, go, current, workspaceStale } = useApp()
+  return (
+    <PageShell
+      subtitle="按已配置的依赖关系查看上下游、责任人和发布范围。"
+      action={
+        <button className="outline" onClick={() => go('resources')}>
+          返回资源目录
+        </button>
+      }
+    >
+      <TopologyView
+        id={current.id}
+        resources={ws.resources}
+        environments={ws.environments}
+        stale={workspaceStale}
+        configure={allowed(ws.member, 'admin')}
+        visit={(page, id) => (page === 'work' ? go('work', id, 'delivery') : go(page, id))}
+      />
+    </PageShell>
   )
 }
 function UsagePage() {
@@ -598,6 +621,8 @@ export function Destination() {
       return <UsagePage />
     case 'runs':
       return <Runs />
+    case 'topology':
+      return <Dependencies />
     case 'resources':
       return <Resources />
     case 'incidents':

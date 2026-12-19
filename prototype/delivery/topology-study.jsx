@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { TopologyView } from './topology-view.tsx'
+import { TopologyView } from '../../apps/web/src/topology-view.tsx'
 const sample = [
   ['api', '订单 API', 'runtime', '开发组', ['db', 'redis']],
   ['db', '订单主库', 'postgres', '数据组', []],

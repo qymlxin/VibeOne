@@ -116,3 +116,9 @@ npm run restore -- --from .vibeone/snapshots/first --to .vibeone/recovered/data
 在资源目录查看最近 24 次结果、时间和耗时。`vibeone_resource_monitors{state=...}` 指标按 `healthy`、`unhealthy`、`unknown`、`waiting`、`paused` 和 `late` 统计规则数量。延迟表示超过下次计划时间一个检查周期。持续延迟时排查服务与容量。可通过 `incident` 订阅状态变化。避免和 Alertmanager 针对同一故障重复告警。
 
 运维可填写原因暂停 15、30、60、120 或 480 分钟。暂停保留活动事件。从备份恢复后逐项核对已有巡检并手动恢复。规则调整或停用后，原有事件可能失去关联。先核验实际恢复情况再手动解决。参见[设计](../design/delivery/monitor.zh-CN.md)。
+
+## 资源依赖和发布影响
+
+在「接入配置 → 基础设施」添加资源依赖，填写已登记的使用方资源编号和它的直接依赖。例如网关 `gateway` 使用 `orders-api`，后者依赖 `db` 与 `cache`，添加两条关系后在主机核对启用。等效的可选项目属性为 `"dependencies":[{"id":"gateway","dependsOn":["orders-api"]},{"id":"orders-api","dependsOn":["db","cache"]}]`。无需填写凭据或端点。删除资源时一并更新或移除引用。每个使用方最多有 50 项直接依赖，每个项目最多登记 500 个使用方。
+
+打开「资源目录 → 资源依赖」。选择 `db` 即可查看直接使用方和可能受影响的发布环境。沿路径回溯必需检查，查看所有直接与间接使用方及负责人，跳转至占用环境的需求、巡检事件或手动检查。浏览器后退可返回上个资源。只沿已配置的依赖追溯，支持跨环境共享设施，遇到环路只访问一次。每个环境展示一条最短路径。不能据此确认根因或批准发布。必需的检查仍须属于发布环境。见[设计](../design/delivery/topology.zh-CN.md)。

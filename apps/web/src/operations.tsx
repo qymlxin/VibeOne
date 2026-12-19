@@ -7,6 +7,7 @@ import {
   CircleAlert,
   History,
   LoaderCircle,
+  Network,
   Plus,
 } from 'lucide-react'
 import { allowed, type Incident, type Probe } from '../../../packages/contracts/model.ts'
@@ -450,6 +451,16 @@ export function ResourceRow({
           <History size={14} />
           检查记录
         </button>
+        {!compact && (
+          <button
+            className="link"
+            aria-label={'查看依赖 ' + r.name}
+            onClick={() => go('topology', r.id)}
+          >
+            查看依赖
+            <ChevronRight size={14} />
+          </button>
+        )}
         {!compact && allowed(ws.member, 'operator', 'reviewer', 'developer', 'product') && (
           <button className="link" onClick={() => open(<Report resource={r.id} close={close} />)}>
             上报事件
@@ -462,7 +473,7 @@ export function ResourceRow({
   )
 }
 export function Resources() {
-  const { ws, current } = useApp()
+  const { ws, current, go } = useApp()
   const [q, search] = useState(current.id ?? ''),
     [filter, set] = useState('')
   const rows = ws.resources.filter(
@@ -483,7 +494,15 @@ export function Resources() {
         .includes(q.trim().toLowerCase()),
   )
   return (
-    <PageShell subtitle="只读检查由管理员配置的目标。结果用于上线观察和事件分析。">
+    <PageShell
+      subtitle="只读检查由管理员配置的目标。结果用于上线观察和事件分析。"
+      action={
+        <button className="outline" onClick={() => go('topology', current.id)}>
+          <Network size={16} />
+          资源依赖
+        </button>
+      }
+    >
       <Toolbar query={q} search={search} placeholder="搜索资源、负责人或环境">
         <select
           aria-label="资源类型"

@@ -1388,7 +1388,7 @@ with sync_playwright() as playwright:
         expect(page.locator('.map-row').first).to_contain_text('间接依赖')
         button('SHOP-128').click()
         expect(page.locator('output')).to_have_text('work/SHOP-128')
-        button('定位资源 订单主库 · db').focus()
+        page.locator('button.map-node').filter(has_text='订单主库').focus()
         page.keyboard.press('Enter')
         expect(page.locator('.map-center')).to_contain_text('巡检 异常')
         expect(page.locator('.map-center')).to_contain_text('手动 已过期')

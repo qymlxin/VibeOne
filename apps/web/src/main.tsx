@@ -179,7 +179,11 @@ function Login({ methods }: { methods: Session['login'] }) {
   )
 }
 function visit(project: string, view: View = 'work', id?: string, tab?: Tab) {
-  const segments = id ? (view === 'connections' ? [id] : [id, tab ?? 'overview']) : []
+  const segments = id
+    ? view === 'connections' || view === 'topology'
+      ? [id]
+      : [id, tab ?? 'overview']
+    : []
   location.hash = ['', project, view, ...segments].join('/')
 }
 function Shell({
@@ -277,6 +281,7 @@ function Shell({
       value={{
         connectionDrafts,
         ws,
+        workspaceStale: !!error,
         url,
         demo: session.demo,
         sessionRevision: session.sessionRevision,
@@ -331,6 +336,7 @@ function Shell({
                 const selected =
                   current.view === name ||
                   (name === 'runs' && current.view === 'usage') ||
+                  (name === 'resources' && current.view === 'topology') ||
                   (name === 'integrations' && ['connections', 'readiness'].includes(current.view))
                 const count = field ? ws.counts[field] : 0
                 return (

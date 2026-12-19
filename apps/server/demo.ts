@@ -42,6 +42,18 @@ export function demoConfig(origin: string) {
               owner: '周衡',
               environment: 'trial',
             },
+            {
+              id: 'shared-data',
+              type: 'http',
+              name: '共享存储就绪检查',
+              url: origin + '/readyz',
+              owner: '周衡',
+              environment: 'shared',
+            },
+          ],
+          dependencies: [
+            { id: 'portal', dependsOn: ['shared-data'] },
+            { id: 'trial-http', dependsOn: ['shared-data'] },
           ],
           environments: [
             {

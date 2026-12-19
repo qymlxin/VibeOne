@@ -13,9 +13,10 @@ import {
   HardDrive,
   Search,
 } from 'lucide-react'
-import { resourceText } from '../../apps/web/src/labels.ts'
-import type { Environment } from '../../packages/contracts/model.ts'
-import { impact, type Asset } from '../../packages/contracts/topology.ts'
+import { resourceText } from './labels.ts'
+import { engineLabels } from '../../../packages/contracts/catalog.ts'
+import type { Environment } from '../../../packages/contracts/model.ts'
+import { impact, type Asset } from '../../../packages/contracts/topology.ts'
 import './topology.css'
 type Visit = (
   where: 'topology' | 'resources' | 'work' | 'incidents' | 'connections',
@@ -54,7 +55,7 @@ function Symbol({ r }: { r: Asset }) {
               : Activity
   return <Icon size={16} aria-hidden />
 }
-function Info({ r }: { r: Asset }) {
+function Info({ r, kind }: { r: Asset; kind?: string }) {
   const manual = r.manual ?? 'unchecked'
   const auto = scheduled(r)
   return (
@@ -64,7 +65,7 @@ function Info({ r }: { r: Asset }) {
         <b>{r.name}</b>
       </div>
       <div>
-        {resourceText[r.type]} · {r.environment}
+        {kind ?? resourceText[r.type]} · {r.environment}
       </div>
       <div>
         <code>{r.id}</code> · {r.owner}
@@ -160,15 +161,17 @@ export function TopologyView({
       </div>
     )
   const { selected, all, direct, inputs } = view
+  const kinds = new Map(
+    environments.flatMap((e) =>
+      e.runtime && e.runtimeResource
+        ? [[e.runtimeResource, engineLabels[e.runtime.kind]] as const]
+        : [],
+    ),
+  )
   function neighbor(r: Asset) {
     return (
-      <button
-        className="map-node"
-        key={r.id}
-        aria-label={'定位资源 ' + r.name + ' · ' + r.id}
-        onClick={() => visit('topology', r.id)}
-      >
-        <Info r={r} />
+      <button className="map-node" key={r.id} onClick={() => visit('topology', r.id)}>
+        <Info r={r} kind={kinds.get(r.id)} />
       </button>
     )
   }
@@ -186,7 +189,7 @@ export function TopologyView({
               ) : (
                 <button
                   className="link"
-                  aria-label={'沿路径定位 ' + r.id}
+                  aria-label={r.name + ' · 沿路径定位 ' + r.id}
                   onClick={() => visit('topology', r.id)}
                 >
                   {r.name}
@@ -245,7 +248,7 @@ export function TopologyView({
         <section className="map-center">
           <h2>当前资源</h2>
           <div className="map-node">
-            <Info r={selected} />
+            <Info r={selected} kind={kinds.get(selected.id)} />
             <div className="map-actions">
               <button className="link" onClick={() => visit('resources', selected.id)}>
                 资源检查 <ArrowUpRight size={13} />
@@ -303,7 +306,7 @@ export function TopologyView({
                 <button
                   className="link"
                   onClick={() => visit('topology', r.id)}
-                  aria-label={'查看 ' + r.id + ' 的依赖'}
+                  aria-label={'查看依赖 ' + r.id}
                 >
                   查看依赖 <ArrowUpRight size={13} />
                 </button>

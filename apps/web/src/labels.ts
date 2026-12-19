@@ -19,6 +19,7 @@ export const navLabels = {
   usage: 'AI 用量',
   releases: '发布中心',
   resources: '资源目录',
+  topology: '资源依赖',
   incidents: '事件响应',
   members: '成员与权限',
   integrations: '集成与插件',
