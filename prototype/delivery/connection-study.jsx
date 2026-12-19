@@ -1,3 +1,4 @@
+import { templateFor } from '../../packages/contracts/catalog.ts'
 import { useState } from 'react'
 import {
   Moon,
@@ -312,7 +313,15 @@ const catalog = [
     '事件订阅',
     '向外部服务发送经签名的项目事件。',
     Webhook,
-    fields,
+    templateFor('subscription').fields.map((f) =>
+      f.id === 'events'
+        ? {
+            ...f,
+            options: [...f.options, ['iteration', '迭代计划']],
+            hint: '仅发事件元数据和编号，省略业务正文。',
+          }
+        : f,
+    ),
     true,
   ),
 ]
@@ -358,6 +367,7 @@ export function ConnectionStudy({ Modal }) {
         }
         prepare={(template, values, installed) => {
           if (values.id && !/^[a-z][a-z-]+$/.test(values.id)) throw Error('请核对资源编号。')
+          if (template.kind === 'subscription' && !values.events) throw Error('请填写订阅事件。')
           if (template.kind === 'dependency' && values.dependsOn.split(/[,\n]/).includes(values.id))
             throw Error('使用方不能依赖自身。')
           return {
@@ -365,11 +375,13 @@ export function ConnectionStudy({ Modal }) {
             kind: template.kind,
             key:
               installed?.key ??
-              (template.kind === 'dependency'
-                ? 'dependency/' + values.id
-                : template.repeat
-                  ? 'resource/' + values.id
-                  : template.kind),
+              (template.kind === 'subscription'
+                ? 'subscription/' + values.id
+                : template.kind === 'dependency'
+                  ? 'dependency/' + values.id
+                  : template.repeat
+                    ? 'resource/' + values.id
+                    : template.kind),
             values,
           }
         }}
