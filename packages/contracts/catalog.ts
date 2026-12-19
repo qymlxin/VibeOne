@@ -1,3 +1,5 @@
+import { businessLabel, engineLabels } from './resource-labels.ts'
+export { businessLabel, engineLabels } from './resource-labels.ts'
 import { wecomTemplate } from './wecom-template.ts'
 import { runtimeKinds } from '../plugin-sdk/src/runtime.ts'
 export const pluginGroups = [
@@ -72,19 +74,6 @@ export type Template = {
   fields: Field[]
   repeat?: boolean
   credential?: string
-}
-export const engineLabels = {
-  docker: 'Docker',
-  compose: 'Docker Compose',
-  podman: 'Podman',
-  swarm: 'Docker Swarm',
-  pm2: 'PM2',
-  systemd: 'systemd',
-  nginx: 'NGINX',
-  traefik: 'Traefik',
-  caddy: 'Caddy',
-  haproxy: 'HAProxy',
-  supervisor: 'Supervisor',
 }
 const generated = '启用时由部署主机生成独立凭据，方案内只保留用途。'
 const offline = '外部服务密钥在部署主机上单独提供，请勿粘贴到方案。'
@@ -262,9 +251,6 @@ const databaseFields = (port: string, hint: string) => [
   number('port', '端口', port),
   text('user', '巡检账户', 'monitor', { hint }),
 ]
-export function businessLabel(kind?: string) {
-  return kind === 'json' ? 'JSON 字段匹配' : kind === 'text' ? '纯文本匹配' : '仅检查 HTTP 连通性'
-}
 export const businessFields: Field[] = [
   {
     ...select('assertion', '响应验证', [

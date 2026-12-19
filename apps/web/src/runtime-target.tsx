@@ -1,5 +1,5 @@
-import { engineLabels } from '../../../packages/contracts/catalog.ts'
-export { engineLabels } from '../../../packages/contracts/catalog.ts'
+import { engineLabels } from '../../../packages/contracts/resource-labels.ts'
+export { engineLabels } from '../../../packages/contracts/resource-labels.ts'
 import { isGateway, isProcess } from '../../../packages/plugin-sdk/src/runtime.ts'
 import {
   gatewayLimits,

@@ -21,6 +21,11 @@ test('the private login loads only the shell while project screens load on deman
   )
   expect(bytes).toBeGreaterThan(0)
   expect(bytes).toBeLessThan(430000)
+  const entry = await page.request.get(new URL(scripts[0]!, page.url()).href)
+  expect(entry.ok()).toBeTruthy()
+  expect(await entry.text()).not.toMatch(
+    /启用时由部署主机生成独立凭据|外部服务密钥在部署主机上|仅通过 TLS 连接/,
+  )
   scripts.length = 0
   await page.goto('/#/VO/runs')
   await expect(page.locator('h1')).toHaveText('AI 执行')

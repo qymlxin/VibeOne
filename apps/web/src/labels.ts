@@ -12,7 +12,7 @@ import type {
   AuditEvent,
 } from '../../../packages/contracts/model.ts'
 
-import { businessLabel } from '../../../packages/contracts/catalog.ts'
+import { businessLabel } from '../../../packages/contracts/resource-labels.ts'
 import { objectLabels } from '../../../packages/contracts/kube-kinds.ts'
 export const navLabels = {
   work: '需求池',

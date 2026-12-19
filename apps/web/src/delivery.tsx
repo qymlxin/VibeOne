@@ -19,7 +19,7 @@ import {
   type Requirement,
 } from '../../../packages/contracts/model.ts'
 import { BusinessApproval } from './business-review.tsx'
-import { businessLabel, engineLabels } from '../../../packages/contracts/catalog.ts'
+import { businessLabel, engineLabels } from '../../../packages/contracts/resource-labels.ts'
 import { ReleasePath } from './promotion-view.tsx'
 import { EvidenceBar } from './evidence.tsx'
 import { BuildPanel } from './build.tsx'

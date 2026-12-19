@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { allowed, type Requirement, type Release } from '../../../packages/contracts/model.ts'
 import type { BusinessReview } from '../../../packages/contracts/views.ts'
-import { businessLabel } from '../../../packages/contracts/catalog.ts'
+import { businessLabel } from '../../../packages/contracts/resource-labels.ts'
 import { useApp } from './api.ts'
 import { Form, value } from './ui.tsx'
 import { revision } from './forms.tsx'

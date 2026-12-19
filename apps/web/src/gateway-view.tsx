@@ -8,7 +8,7 @@ import {
   type ComponentType,
 } from 'react'
 import { ArrowLeft, ArrowRight, Download, FileCheck2, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { engineLabels } from '../../../packages/contracts/catalog.ts'
+import { engineLabels } from '../../../packages/contracts/resource-labels.ts'
 import { downloadJson } from './download.ts'
 import {
   maxPaths,
