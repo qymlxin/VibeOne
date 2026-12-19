@@ -1,0 +1,128 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { request } from 'node:http'
+import { open, readFile, lstat, unlink, rename } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { dirname, join } from 'node:path'
+import type { RuntimeVersion } from '../../../packages/contracts/runtime.ts'
+import { hash } from './bundles.ts'
+
+export type Snapshot = { current: RuntimeVersion; identity: string; healthy: boolean }
+export interface Driver {
+  read(): Promise<Snapshot>
+  candidate(digest: string): Promise<RuntimeVersion>
+  apply(previous: Snapshot, next: RuntimeVersion, signal: AbortSignal): Promise<void>
+}
+// Only throw after establishing that this attempt did not mutate the live target.
+export class Unchanged extends Error {}
+export type Program = 'docker' | 'podman' | 'pm2' | 'systemctl' | 'nginx'
+export type Invoke = (
+  program: Program,
+  args: string[],
+  options?: { seconds?: number; signal?: AbortSignal; input?: string },
+) => Promise<string>
+const exec = promisify(execFile)
+export const invoke: Invoke = async (program, args, options = {}) => {
+  const { signal, seconds = 8, input } = options
+  const env: NodeJS.ProcessEnv = {}
+  for (const key of [
+    'PATH',
+    'HOME',
+    'USER',
+    'LOGNAME',
+    'XDG_RUNTIME_DIR',
+    'DBUS_SESSION_BUS_ADDRESS',
+    'PM2_HOME',
+    'DOCKER_CONFIG',
+    'CONTAINERS_CONF',
+    'REGISTRY_AUTH_FILE',
+  ]) {
+    if (process.env[key]) env[key] = process.env[key]
+  }
+  env.LC_ALL = 'C'
+  env.NO_COLOR = '1'
+  const command = exec(program, args, {
+    env,
+    timeout: seconds * 1000,
+    killSignal: 'SIGKILL',
+    maxBuffer: 4 * 1024 * 1024,
+    signal,
+    shell: false,
+    encoding: 'utf8',
+  })
+  command.child.stdin?.on('error', () => {})
+  command.child.stdin?.end(input)
+  try {
+    return (await command).stdout.trim()
+  } catch {
+    throw Error('Local manager operation unavailable')
+  }
+}
+export function probe(
+  port: number,
+  path: string,
+  host?: string,
+): Promise<{ healthy: boolean; release?: string }> {
+  return new Promise((resolve) => {
+    const req = request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path,
+        method: 'GET',
+        headers: { ...(host ? { host } : {}), 'cache-control': 'no-store' },
+        agent: false,
+        signal: AbortSignal.timeout(2500),
+      },
+      (res) => {
+        const marker = res.headers['x-vibeone-release']
+        resolve({
+          healthy: !!res.statusCode && res.statusCode >= 200 && res.statusCode < 300,
+          release: typeof marker === 'string' ? marker : undefined,
+        })
+        res.destroy()
+      },
+    )
+    req.once('error', () => resolve({ healthy: false }))
+    req.end()
+  })
+}
+export async function checkedText(path: string, checksum?: string) {
+  const info = await lstat(path)
+  if (!info.isFile() || info.nlink !== 1 || info.size > 1024 * 1024)
+    throw Error('Expected a managed file')
+  const bytes = await readFile(path)
+  if (checksum && hash(bytes) !== checksum) throw Error('Unapproved file revision')
+  return bytes.toString('utf8')
+}
+export async function replaceFile(file: string, expected: string, value: string) {
+  const temp = join(dirname(file), '.vibeone-' + randomUUID() + '.tmp')
+  const info = await lstat(file)
+  const handle = await open(temp, 'wx', 0o600)
+  try {
+    try {
+      await handle.writeFile(value)
+      await handle.chmod(info.mode & 0o644)
+      await handle.sync()
+    } finally {
+      await handle.close()
+    }
+    if ((await checkedText(file)) !== expected) throw new Unchanged()
+    await rename(temp, file)
+  } finally {
+    await unlink(temp).catch(() => {})
+  }
+}
+export async function fileIdentity(file: string) {
+  const info = await lstat(file, { bigint: true })
+  return hash([info.dev, info.ino, info.ctimeNs, info.size].join('.'))
+}
+export function assertSnapshot(expected: Snapshot, actual: Snapshot, signal: AbortSignal) {
+  if (
+    signal.aborted ||
+    expected.identity !== actual.identity ||
+    actual.current.digest !== expected.current.digest ||
+    (expected.healthy && !actual.healthy)
+  )
+    throw new Unchanged()
+}
