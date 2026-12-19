@@ -17,3 +17,9 @@ Use fixed locations for code, credentials, trusted Git source and persistent che
 ## Three separate actions
 
 One job checks the repository with a private network namespace. A second job verifies platform policy with a read-only request. Only the third unit starts polling, can take leases and can incur vendor costs. It repeats local and platform checks at startup. No automatic restart. Explicit boot configuration is available only for the live worker. Exercise the units in a disposable Linux guest with synthetic credentials, an empty queue and a loopback platform. Verify a rejected plan change, missing secret, access mismatch, graceful shutdown, service constraints and unchanged source. Do not run paid SDK tasks in this test.
+
+## Admin handoff
+
+Keep the current engine selection and file download. At the host instructions offer **终端** and **Linux 服务** as two pressed-state buttons. Default to the terminal. In service mode show the tool name and prerequisites, then a single selectable generation command for the reviewed file. Keep the project and HTTPS origin in independent host variables. Only validated project codes, official engines and the selected policy can affect the example. Require a current non-demo HTTPS plan download before showing the command. Hide it after a selection change, failure or invalid refresh. No credential entry or command execution in the browser.
+
+Use the existing three-step hierarchy, icons and warning color for offline checks, platform checks and the potentially billable worker. Show service names, review guidance and the exact local guide path. Wrap long commands and keep keyboard text selection and focus visible. Exercise ready, read-only, demo, missing HTTPS, empty, stale, failed and loading states in both themes at 320–1440 pixels before enabling the app entry.
