@@ -51,6 +51,7 @@ import { ClarifyStudy } from './clarify-study.jsx'
 import { SetupStudy } from './setup-study.jsx'
 import { EvidenceStudy } from './evidence-study.jsx'
 import { AssignmentStudy } from './assignment.jsx'
+import { CompareStudy } from './comparison-study.tsx'
 import { ReviewThreadsStudy } from './review-threads-study.jsx'
 import { AcceptanceStudy } from './acceptance-study.jsx'
 import { ScreenStudy } from './screen-study.jsx'
@@ -1191,6 +1192,8 @@ createRoot(document.getElementById('root')).render(
     <EvidenceStudy Modal={Modal} />
   ) : location.hash === '#assignment' ? (
     <AssignmentStudy Modal={Modal} />
+  ) : location.hash === '#design-comparison' ? (
+    <CompareStudy />
   ) : location.hash === '#review-threads' ? (
     <ReviewThreadsStudy Modal={Modal} />
   ) : location.hash === '#acceptance' ? (
