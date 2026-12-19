@@ -3,10 +3,10 @@ import {
   DraftTrace,
   DraftReadout,
   DraftShelf,
-  DraftConsent,
   OriginalList,
   ConversationBar,
 } from '../../apps/web/src/draft-review.tsx'
+import { ExcerptConsent, prepareCopies } from '../../apps/web/src/excerpt-view.tsx'
 import './intake-study.css'
 const trace = '98a0fdf2-85fc-4cdf-9591-4950fbd5c179'
 const samples = [
@@ -99,6 +99,8 @@ export function IntakeStudy({ Modal }) {
     [notice, inform] = useState(''),
     [loading, load] = useState(false),
     [agreed, accept] = useState(false),
+    [active, edit] = useState(),
+    [choices, choose] = useState(new Map()),
     [broken, fail] = useState(false),
     [changed, stale] = useState(false),
     [long, grow] = useState(false),
@@ -110,6 +112,8 @@ export function IntakeStudy({ Modal }) {
   const close = () => {
     inform('')
     open(undefined)
+    edit(undefined)
+    choose(new Map())
     accept(false)
     report('')
   }
@@ -264,13 +268,27 @@ export function IntakeStudy({ Modal }) {
           >
             <div className="form-fields">
               <fieldset disabled={busy}>
-                <DraftConsent
+                <ExcerptConsent
                   service={service}
-                  entries={picked}
-                  tooLong={long}
+                  copies={{
+                    ...prepareCopies(
+                      picked.map((e) => ({ ...e, version: 1 })),
+                      choices,
+                    ),
+                    invalid: long,
+                  }}
                   changed={changed}
                   checked={agreed}
                   accept={accept}
+                  editor={{
+                    active,
+                    change: (i) => {
+                      accept(false)
+                      edit(i)
+                    },
+                    revise: (key, ranges) => choose(new Map(choices).set(key, ranges)),
+                    locked: !!error,
+                  }}
                 />
               </fieldset>
               {error && <p role="alert">{error}</p>}

@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import { ChevronRight, ChevronDown, MessagesSquare, FileText, ExternalLink, X } from 'lucide-react'
+import type { ReviewedDraft } from '../../../packages/contracts/intake-drafts.ts'
+import { excerpt } from '../../../packages/contracts/draft-excerpts.ts'
+import { CopyList } from './excerpt-view.tsx'
 import './draft-review.css'
 
 export type Original = {
   id: string
+  version: number
   author: string
   origin: string
   channel: string
@@ -16,7 +20,14 @@ export type DraftPreview = {
   description: string
   criteria: string[]
   questions: string[]
-  receipt: { name: string; when: string; actor: string; request?: string; references?: number[][] }
+  receipt: {
+    name: string
+    when: string
+    actor: string
+    request?: string
+    references?: number[][]
+    excerpts?: ReviewedDraft['receipt']['excerpts']
+  }
 }
 
 export function ConversationBar({
@@ -117,56 +128,6 @@ export function OriginalList({
   )
 }
 
-export function DraftConsent({
-  service,
-  entries,
-  tooLong,
-  changed,
-  checked,
-  accept,
-  locked = false,
-}: {
-  service: string
-  entries: Original[]
-  tooLong: boolean
-  changed: boolean
-  checked: boolean
-  accept: (on: boolean) => void
-  locked?: boolean
-}) {
-  return (
-    <>
-      <section className="draft-recipient">
-        <span>整理服务</span>
-        <strong>{service}</strong>
-        <p>
-          仅发送以下 {entries.length}{' '}
-          条正文。正文可能含敏感信息，调用可能产生费用。发件人、会话和链接不会另行提交。
-        </p>
-      </section>
-      {tooLong ? (
-        <p className="error" role="alert">
-          原文与分隔符合计超出 32000 字符。请返回已选列表，分批整理。
-        </p>
-      ) : changed ? (
-        <p className="error" role="alert">
-          整理服务已变更，请关闭后重新核对。
-        </p>
-      ) : null}
-      <OriginalList entries={entries} />
-      <label className="draft-consent">
-        <input
-          type="checkbox"
-          checked={checked}
-          disabled={tooLong || changed || locked}
-          onChange={(e) => accept(e.target.checked)}
-        />
-        <span>我已核对接收方和正文，允许发送本次请求。</span>
-      </label>
-    </>
-  )
-}
-
 export function DraftTrace({ request }: { request?: string }) {
   if (!request) return null
   return (
@@ -201,6 +162,14 @@ export function DraftReadout({
 }) {
   const [active, select] = useState<number>()
   const { receipt } = draft
+  const ranges = receipt.excerpts?.ranges
+  const copies = ranges
+    ? entries.map((e, i) => ({
+        ...e,
+        url: undefined,
+        text: excerpt(e.text, ranges[i]!) ?? '无法重建发送副本',
+      }))
+    : undefined
   return (
     <details className="draft-readout" open={expanded || undefined}>
       <summary>
@@ -232,12 +201,14 @@ export function DraftReadout({
                       onClick={() => select(open ? undefined : i)}
                     >
                       {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      <span>原文 {refs.join('、')}</span>
+                      <span>
+                        {copies ? '发送副本' : '原文'} {refs.join('、')}
+                      </span>
                     </button>
                     {open && (
                       <ol className="original-list">
                         {refs.map((n) => (
-                          <Source key={n} entry={entries[n - 1]!} index={n} />
+                          <Source key={n} entry={(copies ?? entries)[n - 1]!} index={n} />
                         ))}
                       </ol>
                     )}
@@ -255,6 +226,13 @@ export function DraftReadout({
                 <li key={i}>{q}</li>
               ))}
             </ul>
+          </>
+        )}
+        {copies && ranges && (
+          <>
+            <h4>核对发送内容</h4>
+            <p>仅向整理服务发送以下副本。本地保留完整原文。</p>
+            <CopyList entries={entries} ranges={ranges} messages={copies.map((c) => c.text)} />
           </>
         )}
         <details className="draft-originals">

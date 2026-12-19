@@ -9,7 +9,8 @@ import type { Intake } from '../../../packages/contracts/model.ts'
 import { sourceText, when } from './labels.ts'
 import { useApp, useEndpoint, request, failure } from './api.ts'
 import { Form, Modal, Pager, Waiting, type Close } from './ui.tsx'
-import { DraftConsent, DraftReadout, DraftShelf, type ShelfItem } from './draft-review.tsx'
+import { ExcerptConsent, prepareCopies, type Choices } from './excerpt-view.tsx'
+import { DraftReadout, DraftShelf, type ShelfItem } from './draft-review.tsx'
 
 const providers = { enterprise: '企业接口', ark: '火山方舟', bailian: '阿里云百炼' }
 type Review = Close & { review: (draft: OpenDraft) => void }
@@ -17,23 +18,42 @@ export function original(entry: Intake) {
   return { ...entry, channel: sourceText[entry.source], when: when(entry.createdAt) }
 }
 
+async function proofFor(copies: ReturnType<typeof prepareCopies>) {
+  if (!copies.shortened) return
+  const text = new TextEncoder().encode(JSON.stringify(copies.messages))
+  const bytes = await crypto.subtle.digest('SHA-256', text)
+  const sha256 = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+  return { ranges: copies.ranges, sha256 }
+}
+
 export function RequestDraft({
   entries,
+  choices,
+  choose,
   target,
   review,
   close,
-}: Review & { entries: Intake[]; target: DraftTarget }) {
+}: Review & {
+  entries: Intake[]
+  target: DraftTarget
+  choices: Choices
+  choose: (next: Choices) => void
+}) {
   const { ws, url, refresh, workspaceStale } = useApp()
   const [accepted, accept] = useState(false)
   const [failed, lock] = useState(false)
-  const tooLong = JSON.stringify(entries.map((s) => s.text)).length > 32000
+  const [active, edit] = useState<number>()
+  const copies = prepareCopies(entries.map(original), choices)
   const changed = ws.draftTarget?.revision !== target.revision || workspaceStale
+  useEffect(() => {
+    if (changed) accept(false)
+  }, [changed])
   return (
     <Form
       title="核对发送内容"
       submit={'发送至' + providers[target.provider]}
       close={close}
-      disabled={!accepted || tooLong || changed || failed}
+      disabled={!accepted || active !== undefined || copies.invalid || changed || failed}
       send={async (_data, _action, key) => {
         try {
           const draft = await request<ReviewedDraft>(url + '/draft', {
@@ -41,6 +61,7 @@ export function RequestDraft({
             versions: entries.map((e) => e.version),
             target: target.revision,
             request: key,
+            excerpts: await proofFor(copies),
           })
           review({ draft, entries })
         } catch (err) {
@@ -51,14 +72,24 @@ export function RequestDraft({
         }
       }}
     >
-      <DraftConsent
+      <ExcerptConsent
         service={target.origin}
-        entries={entries.map(original)}
-        tooLong={tooLong}
+        copies={copies}
         changed={changed}
         checked={accepted}
         accept={accept}
-        locked={failed}
+        editor={{
+          active,
+          change: (next) => {
+            accept(false)
+            edit(next)
+          },
+          revise: (key, ranges) => {
+            accept(false)
+            choose(new Map(choices).set(key, ranges))
+          },
+          locked: failed || changed,
+        }}
       />
     </Form>
   )
@@ -85,6 +116,7 @@ export function DraftEvidence({
           when: when(receipt.at),
           name: providers[receipt.provider],
           references: receipt.references,
+          excerpts: receipt.excerpts,
         },
       }}
     />

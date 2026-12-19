@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CopyList, ExcerptConsent, prepareCopies } from './excerpt-view.tsx'
+import { CopyList, ExcerptConsent, prepareCopies } from '../../apps/web/src/excerpt-view.tsx'
 import { OriginalList } from '../../apps/web/src/draft-review.tsx'
 import '../../apps/web/src/form-frame.css'
 

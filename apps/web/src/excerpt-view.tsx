@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Scissors } from 'lucide-react'
-import type { Original } from '../../apps/web/src/draft-review.tsx'
+import type { Original } from './draft-review.tsx'
 import {
   whole,
   isWhole,
@@ -9,20 +9,19 @@ import {
   originalOffset,
   restrict,
   type Span,
-} from '../../packages/contracts/draft-excerpts.ts'
+} from '../../../packages/contracts/draft-excerpts.ts'
 import './excerpt-view.css'
 
-type Copy = Original & { version: number }
 type Copies = {
-  entries: Copy[]
+  entries: Original[]
   ranges: Span[][]
   messages: string[]
 }
 export type Choices = Map<string, Span[]>
-export function choiceKey(entry: Pick<Copy, 'id' | 'version'>) {
+export function choiceKey(entry: Pick<Original, 'id' | 'version'>) {
   return entry.id + '@' + entry.version
 }
-export function prepareCopies(entries: Copy[], choices: Choices) {
+export function prepareCopies(entries: Original[], choices: Choices) {
   const ranges = entries.map((e) => choices.get(choiceKey(e)) ?? whole(e.text))
   const messages = entries.map((e, i) => excerpt(e.text, ranges[i]!) ?? '')
   const shortened = entries.some((e, i) => !isWhole(e.text, ranges[i]!))
@@ -43,7 +42,7 @@ function Picker({
   ranges,
   change,
 }: {
-  entry: Copy
+  entry: Original
   index: number
   ranges: Span[]
   change: (ranges: Span[]) => void

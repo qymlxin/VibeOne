@@ -16,6 +16,7 @@ import {
   type Source,
 } from '../../../packages/contracts/model.ts'
 import type { OpenDraft, DraftTarget } from '../../../packages/contracts/intake-drafts.ts'
+import { choiceKey, type Choices } from './excerpt-view.tsx'
 import { RequestDraft, PersonalDrafts, original } from './draft-dialogs.tsx'
 import { useApp, usePage, request } from './api.ts'
 import type { TicketHistory, TicketPreview } from '../../../packages/contracts/ticket-imports.ts'
@@ -60,7 +61,8 @@ export function Inbox() {
   )
   const [q, search] = useState(current.id ?? ''),
     [scope, filter] = useState<Scope>(current.id ? 'all' : 'pending')
-  const [picked, select] = useState<Intake[]>([]),
+  const [choices, choose] = useState<Choices>(() => new Map())
+  const [picked, setPicked] = useState<Intake[]>([]),
     [preview, show] = useState<Intake[]>([])
   const [mode, open] = useState<Mode>(),
     [initial, draft] = useState<Draft>()
@@ -83,6 +85,11 @@ export function Inbox() {
   const canSort = allowed(ws.member, 'product')
   const canPick = canSort && (scope === 'pending' || scope === 'dismissed')
   const close = () => open(undefined)
+  function select(next: Intake[]) {
+    const remaining = new Set(next.map(choiceKey))
+    choose((previous) => new Map([...previous].filter(([key]) => remaining.has(key))))
+    setPicked(next)
+  }
   function change(next: Scope) {
     filter(next)
     select([])
@@ -396,6 +403,8 @@ export function Inbox() {
         <RequestDraft
           entries={picked}
           target={target}
+          choices={choices}
+          choose={choose}
           review={inspect}
           close={() => confirm(undefined)}
         />
