@@ -300,3 +300,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added bounded project relations and an iterative impact query, with manual evidence freshness shared by workspace and metrics. Nine checks pass, including a 500-node cycle, cross-environment dependencies, owner scope and stale readings.
 - Dependency edits now round-trip through connection plans and host review with no additional credential. Covered self and duplicate rejection, activation, replacement, deletion and missing target diagnostics in 15 checks.
 - Connected project topology to resource checks, monitor incidents, owner details, active releases and setup. Verified browser history, shared demo storage, explicit healthy probe, unresolved references, viewer restrictions, accessible names and both themes.
+- Keep v1 snapshots readable, require an independently supplied public key for signed copies and use disposable directories for verification and migration drills.
