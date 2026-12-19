@@ -37,6 +37,7 @@ const row = z.strictObject({
 })
 export const notificationPage = z.strictObject({
   ...boundary,
+  revision: z.string().regex(/^[0-9a-f]{64}$/),
   unread: count,
   all: count,
   total: count,

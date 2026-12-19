@@ -43,10 +43,13 @@ function overview(ctx: Context, view: Scope) {
     .get(view)!
   return { all: Number(row.n), unread: Number(row.pending), through: Number(row.latest) }
 }
+function revision(view: Scope, totals: ReturnType<typeof overview>) {
+  return digest(JSON.stringify([view, totals]))
+}
 export function notificationSummary(ctx: Context) {
   const view = scope(ctx, ctx.store.now().slice(0, 10))
   const totals = overview(ctx, view)
-  return { unread: totals.unread, revision: digest(JSON.stringify([view, totals])) }
+  return { unread: totals.unread, revision: revision(view, totals) }
 }
 export function notifications(
   ctx: Context,
@@ -54,7 +57,8 @@ export function notifications(
 ): NotificationPage {
   const today = ctx.store.now().slice(0, 10)
   const view = scope(ctx, today)
-  const { all, unread: pending, through } = overview(ctx, view)
+  const totals = overview(ctx, view)
+  const { all, unread: pending, through } = totals
   const params = kind === 'all' ? view : { ...view, kind }
   const filter =
     audience +
@@ -87,6 +91,7 @@ export function notifications(
     today,
     offset,
     stamp: stamp(view, through),
+    revision: revision(view, totals),
     items: data.map((row) => ({
       id: Number(row.id),
       read: !row.pending,

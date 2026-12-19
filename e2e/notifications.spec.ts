@@ -207,3 +207,23 @@ test('demo supports every source, both themes, mobile widths and the existing re
   await expect(page).toHaveURL(/#\/VO\/work\/VO-127\/design$/)
   await expect(page.locator('.crumb code')).toHaveText('VO-127')
 })
+test('a cached reminder with a stale UTC revision refreshes even at the same unread count', async ({
+  page,
+}) => {
+  let pages = 0
+  const api = '**/api/projects/VO/notifications?**'
+  await page.route(api, async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    if (++pages === 1) {
+      json.revision = '0'.repeat(64)
+      json.items[0].title = '过期提醒'
+    }
+    await route.fulfill({ response, json })
+  })
+  await page.goto('/#/VO/notifications')
+  await expect(page.locator('.nt-row').first()).toBeVisible()
+  await expect.poll(() => pages).toBe(2)
+  await expect(page.locator('.nt-row').first()).not.toContainText('过期提醒')
+  await expect(page.locator('.nt-state').first()).toBeVisible()
+})

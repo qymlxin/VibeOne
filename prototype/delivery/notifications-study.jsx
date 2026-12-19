@@ -56,6 +56,7 @@ export function NotificationsStudy({ Modal }) {
             through: rows[0]?.id ?? 0,
             today: '2026-12-19',
             stamp: 'current',
+            revision: 'current',
           },
       failed: mode === 'stale' || mode === 'error',
       reload() {

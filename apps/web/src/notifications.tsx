@@ -15,12 +15,13 @@ function useFeed({ kind, unread, offset }: Filter) {
   const { data, error, refetch } = useEndpoint<NotificationPage>('/notifications?' + params)
   // Project changes already invalidate data. Another tab's private receipt and UTC rollover
   // have no project event, so check the existing workspace poll without a second timer.
-  const revision = useRef(ws.notificationRevision)
+  const observed = ws.notificationRevision + '?' + params
+  const checked = useRef('')
   useEffect(() => {
-    if (revision.current === ws.notificationRevision) return
-    revision.current = ws.notificationRevision
-    if (data && data.unread !== ws.counts.notifications) void refetch({ cancelRefetch: false })
-  }, [data, ws.counts.notifications, ws.notificationRevision, refetch])
+    if (!data || checked.current === observed) return
+    checked.current = observed
+    if (data.revision !== ws.notificationRevision) void refetch({ cancelRefetch: false })
+  }, [data, observed, ws.notificationRevision, refetch])
   return {
     data,
     failed: workspaceStale || !!error,
