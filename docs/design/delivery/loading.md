@@ -9,3 +9,7 @@ Production checks must exercise an unauthenticated login, deep links for both co
 ## Shared limits under rapid navigation
 
 The 65-case browser run hit a 429 on the administrator inventory while entering the systemd guide. Static content shared the general API bucket. Split the Fastify static handler into a separate rate key for each existing client identity, classified by the matched route. Keep both ceilings at 600/minute and retain all narrower authentication and project limits. Test the actual counters and repeat the full run with the same workload.
+
+## Combined installer and Kubernetes regression
+
+A validation module imported from a shared resource label expanded the unauthenticated script to 441,243 bytes. Keep the existing 430,000-byte gate. Import only inert labels from the shell and defer validation to the loaded feature. No visual change. In the installer row retain the same visible hierarchy and let the [accessible name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) contain its title and description. Verify it in light and dark mode. The [dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) returns focus to its launcher on Escape. Check that return, Tab to the next control and press Enter. Avoid forcing focus while the previous popup is still closing.

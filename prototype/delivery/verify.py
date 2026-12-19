@@ -1702,7 +1702,9 @@ with sync_playwright() as playwright:
         assert b'127.0.0.1' not in data and b'/srv' not in data
         event.value.delete()
         page.keyboard.press("Escape")
-        button("调整分流").focus()
+        expect(button("接入向导")).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(button("调整分流")).to_be_focused()
         page.keyboard.press("Enter")
         upload=dialog.locator('input[type=file]')
         upload.set_input_files({"name":"other.json","mimeType":"application/json","buffer":b'{}'})
@@ -2410,7 +2412,7 @@ with sync_playwright() as playwright:
     button('集成与插件').click()
     for width in [1440,960,650,390,320]:
         page.set_viewport_size({"width":width,"height":763})
-        control=button("安装 VibeOne")
+        control=button("安装 VibeOne 在本机准备 Docker Compose 或 Helm 部署文件。")
         expect(control).to_be_visible()
         assert control.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         control.focus()

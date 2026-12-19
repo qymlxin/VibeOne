@@ -767,7 +767,6 @@ function Study() {
               <button
                 type="button"
                 className="wide-row"
-                aria-label="安装 VibeOne"
                 onClick={() => goTo('安装 VibeOne')}
               >
                 <Server size={18} />
