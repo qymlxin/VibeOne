@@ -12,7 +12,7 @@ import { hash, packBundle, stageBundle } from '../apps/deployer/runtime/bundles.
 import { invoke } from '../apps/deployer/runtime/platform.ts'
 import { resolveHost, type Profile } from '../apps/deployer/runtime/profile.ts'
 import { render } from '../apps/deployer/runtime/drivers.ts'
-import type { RuntimeTarget } from '../packages/contracts/runtime.ts'
+import { isGateway, isProcess, type RuntimeTarget } from '../packages/plugin-sdk/src/runtime.ts'
 
 export async function until<T>(operation: () => Promise<T | undefined>, seconds = 25): Promise<T> {
   const end = Date.now() + seconds * 1000
@@ -105,7 +105,7 @@ export async function laboratory(
   let { before, after } = images
   let failed = false
   try {
-    if (['pm2', 'systemd', 'nginx', 'traefik'].includes(kind)) {
+    if (isGateway(kind) || isProcess(kind)) {
       profile.home = root
       const source = join(root, 'src')
       await mkdir(join(source, 'routes'), { recursive: true })
@@ -131,7 +131,7 @@ export async function laboratory(
       }
       before = await bundle('old', 0)
       after = await bundle('new', 75)
-      if (kind === 'pm2' || kind === 'systemd') {
+      if (isProcess(kind)) {
         const launcher = join(root, 'launch.cjs')
         await writeFile(launcher, "require('./current/app.cjs')")
         await symlink('releases/' + before.slice(7), join(root, 'current'))
@@ -144,6 +144,40 @@ export async function laboratory(
           await invoke('pm2', ['start', launcher, '--name', name, '--no-autorestart'], {
             seconds: 20,
           })
+        } else if (kind === 'supervisor') {
+          const socket = join(root, 'supervisor.sock')
+          const text = '[supervisorctl]\nserverurl=unix://' + socket + '\n'
+          const config = join(root, 'supervisorctl.conf')
+          await writeFile(config, text)
+          Object.assign(profile, { config, checksum: hash(text) })
+          const manager = join(root, 'supervisord.conf')
+          await writeFile(
+            manager,
+            [
+              '[unix_http_server]',
+              'file=' + socket,
+              'chmod=0700',
+              '[supervisord]',
+              'logfile=' + join(root, 'supervisord.log'),
+              'pidfile=' + join(root, 'supervisord.pid'),
+              'childlogdir=' + root,
+              '[rpcinterface:supervisor]',
+              'supervisor.rpcinterface_factory=supervisor.rpcinterface:make_main_rpcinterface',
+              '[program:' + name + ']',
+              'directory=' + root,
+              'command=' + process.execPath + ' ' + launcher,
+              'autostart=true',
+              'autorestart=unexpected',
+              'stopasgroup=true',
+              'killasgroup=true',
+              'stopwaitsecs=4',
+              '',
+            ].join('\n'),
+          )
+          const supervisor = spawn('supervisord', ['-n', '-c', manager], {
+            stdio: ['ignore', 'ignore', 'inherit'],
+          })
+          cleanup.push(() => stop(supervisor))
         } else {
           const child = spawn(
             'systemd-run',
@@ -171,7 +205,16 @@ export async function laboratory(
           host,
           pools: peers,
           prefix: '/orders/',
-          file: join(folder, kind === 'nginx' ? 'orders.conf' : 'orders.yaml'),
+          file: join(
+            folder,
+            kind === 'nginx'
+              ? 'orders.conf'
+              : kind === 'caddy'
+                ? 'orders.caddyfile'
+                : kind === 'haproxy'
+                  ? 'orders.cfg'
+                  : 'orders.yaml',
+          ),
         })
         if (kind === 'nginx') {
           const config = join(root, 'nginx.conf')
@@ -190,7 +233,7 @@ export async function laboratory(
           ].join('\n')
           await writeFile(config, text)
           Object.assign(profile, { config, checksum: hash(text) })
-        } else profile.entryPoint = 'web'
+        } else if (kind === 'traefik') profile.entryPoint = 'web'
       }
     } else {
       profile.repository = images.repository
@@ -256,25 +299,57 @@ export async function laboratory(
     }
     const { profile: p, spec } = resolveHost(raw)
     await writeFile(join(root, 'config.json'), JSON.stringify(raw))
-    if (p.kind === 'nginx' || p.kind === 'traefik') {
+    if ('pools' in p) {
       await writeFile(p.file, await render(p, spec, before))
-      const gateway =
-        p.kind === 'nginx'
-          ? spawn('nginx', ['-c', p.config], { stdio: 'inherit' })
-          : spawn(
-              'traefik',
-              [
-                '--global.checknewversion=false',
-                '--global.sendanonymoususage=false',
-                '--log.level=ERROR',
-                '--entrypoints.web.address=127.0.0.1:' + p.port,
-                '--providers.file.directory=' + join(root, 'routes'),
-                '--providers.file.watch=true',
-                '--providers.providersthrottleduration=200ms',
-              ],
-              { stdio: 'inherit' },
-            )
-      cleanup.push(() => stop(gateway))
+      if (p.kind === 'haproxy') {
+        const dir = join(process.env.XDG_RUNTIME_DIR!, 'systemd/user')
+        await mkdir(dir, { recursive: true })
+        const service = name + '.service',
+          unit = join(dir, service)
+        await writeFile(
+          unit,
+          [
+            '[Unit]',
+            'Description=Temporary VibeOne HAProxy laboratory',
+            '[Service]',
+            'Type=simple',
+            'ExecStart=/usr/sbin/haproxy -W -db -f ' + p.file,
+            'ExecReload=/usr/bin/kill -USR2 $MAINPID',
+            'TimeoutStopSec=10',
+            '',
+          ].join('\n'),
+          { flag: 'wx', mode: 0o600 },
+        )
+        cleanup.push(async () => {
+          await rm(unit)
+          await invoke('systemctl', ['--user', 'daemon-reload'])
+        })
+        await invoke('systemctl', ['--user', 'daemon-reload'])
+        await invoke('systemctl', ['--user', 'start', service])
+        cleanup.push(() => invoke('systemctl', ['--user', 'stop', service], { seconds: 15 }))
+      } else {
+        const gateway =
+          p.kind === 'caddy'
+            ? spawn('caddy', ['run', '--config', p.file, '--adapter', 'caddyfile'], {
+                stdio: ['ignore', 'ignore', 'inherit'],
+              })
+            : p.kind === 'nginx'
+              ? spawn('nginx', ['-c', p.config], { stdio: 'inherit' })
+              : spawn(
+                  'traefik',
+                  [
+                    '--global.checknewversion=false',
+                    '--global.sendanonymoususage=false',
+                    '--log.level=ERROR',
+                    '--entrypoints.web.address=127.0.0.1:' + p.port,
+                    '--providers.file.directory=' + join(root, 'routes'),
+                    '--providers.file.watch=true',
+                    '--providers.providersthrottleduration=200ms',
+                  ],
+                  { stdio: 'inherit' },
+                )
+        cleanup.push(() => stop(gateway))
+      }
     } else if (p.kind === 'compose') {
       await writeFile(p.override, await render(p, spec, before))
       const base = [

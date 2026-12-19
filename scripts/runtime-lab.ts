@@ -79,9 +79,10 @@ async function exercise(kind: Kind, images: { repository: string; before: string
             const state = await status()
             assert.ok(state?.healthy)
             assert.equal(state.current.digest, digest)
-            if (profile.kind === 'nginx' || profile.kind === 'traefik') {
+            if ('pools' in profile) {
               const wrong = await sample(profile.port, 'invalid.example', '/orders/')
               assert.equal(wrong.status, 404)
+              assert.equal((await sample(profile.port, profile.host, '/not-orders/')).status, 404)
               let green = 0
               for (let sampleNo = 0; sampleNo < 20; sampleNo++) {
                 const result = await sample(profile.port, profile.host, '/orders/')
@@ -91,6 +92,14 @@ async function exercise(kind: Kind, images: { repository: string; before: string
                 if (result.body === 'green') green++
               }
               assert.equal(green, digest === after ? 15 : 0)
+              console.log(
+                kind +
+                  ' route verified · blue ' +
+                  (20 - green) +
+                  ' / green ' +
+                  green +
+                  ' · rejected other hosts and paths',
+              )
             } else {
               const response = await sample(profile.port, 'localhost', '/')
               assert.equal(response.status, 200)
