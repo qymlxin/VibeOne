@@ -1,3 +1,4 @@
+import { promFields, promInput } from './prometheus-window-study.jsx'
 import { nodeFields, nodeInput } from './node-capacity-study.jsx'
 import { assertions, businessInput } from './business-study.jsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
@@ -5,6 +6,7 @@ import { useState } from 'react'
 import {
   Moon,
   HardDrive,
+  ChartSpline,
   FileBadge,
   Globe,
   Sun,
@@ -285,6 +287,15 @@ const catalog = [
   ...domainCards,
   card(
     '基础设施',
+    'prometheus',
+    'Prometheus',
+    '检查瞬时 PromQL 或连续窗口内的全部指标样本。',
+    ChartSpline,
+    [...dataFields, ...promFields],
+    true,
+  ),
+  card(
+    '基础设施',
     'node',
     'Node Exporter',
     '检查 Linux 主机可用内存，可同时检查磁盘空间、inode 余量和挂载点是否可写。',
@@ -461,6 +472,7 @@ export function ConnectionStudy({ Modal }) {
   const key = project ? 'new/' + project : 'existing'
   const [broken, fail] = useState(false)
   const replaceMount = location.hash === '#node-replace' && !project
+  const replaceProm = location.hash === '#prometheus-replace' && !project
   return (
     <main
       className="connection-study"
@@ -487,13 +499,15 @@ export function ConnectionStudy({ Modal }) {
         Modal={Modal}
         project={project ?? 'SHOP'}
         templates={
-          replaceMount
+          replaceMount || replaceProm
             ? catalog.map((t) =>
-                t.kind === 'node'
+                t.kind === (replaceMount ? 'node' : 'prometheus')
                   ? {
                       ...t,
                       fields: t.fields.map((f) =>
-                        f.id === 'checkMount' ? { ...f, initial: 'yes' } : f,
+                        f.id === (replaceMount ? 'checkMount' : 'checkWindow')
+                          ? { ...f, initial: 'yes' }
+                          : f,
                       ),
                     }
                   : t,
@@ -506,6 +520,15 @@ export function ConnectionStudy({ Modal }) {
             : [
                 { key: 'github', kind: 'github', label: 'orders' },
                 { key: 'resource/ready', kind: 'http', label: '订单服务' },
+                ...(replaceProm
+                  ? [
+                      {
+                        key: 'resource/orders-up',
+                        kind: 'prometheus',
+                        label: '订单可用性 · orders-up · 连续 300 秒',
+                      },
+                    ]
+                  : []),
                 ...(replaceMount
                   ? [
                       {
@@ -522,6 +545,7 @@ export function ConnectionStudy({ Modal }) {
             const { assertion, pointer, jsonValue, textValue, valueType, ...base } = values
             values = { ...base, ...businessInput(values) }
           }
+          if (template.kind === 'prometheus') values = promInput(values)
           if (template.kind === 'node') values = nodeInput(values)
           if (template.kind === 'bot') return draft(template, values, installed)
           if (template.kind === 'kubeobject') {

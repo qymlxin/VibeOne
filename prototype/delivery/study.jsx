@@ -23,6 +23,7 @@ import { WecomStudy } from './wecom-study.jsx'
 import { RepliesStudy } from './replies-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
+import { WindowStudy } from './prometheus-window-study.jsx'
 import { CapacityStudy } from './node-capacity-study.jsx'
 import { GatewayBudgetStudy } from './gateway-budget-study.jsx'
 import { ContainerStudy } from './container-study.jsx'
@@ -1126,6 +1127,8 @@ createRoot(document.getElementById('root')).render(
     <ProjectStudy Modal={Modal} />
   ) : location.hash === '#business-upgrade' ? (
     <UpgradeStudy Modal={Modal} />
+  ) : location.hash === '#prometheus-window' ? (
+    <WindowStudy />
   ) : location.hash === '#node-capacity' ? (
     <CapacityStudy Modal={Modal} />
   ) : location.hash === '#gateway-budget' ? (
@@ -1136,7 +1139,7 @@ createRoot(document.getElementById('root')).render(
     <BusinessStudy Modal={Modal} />
   ) : location.hash === '#receiver' ? (
     <ReceiverStudy Modal={Modal} />
-  ) : location.hash === '#connections' || location.hash === '#node-replace' ? (
+  ) : ['#connections', '#node-replace', '#prometheus-replace'].includes(location.hash) ? (
     <ConnectionStudy Modal={Modal} />
   ) : location.hash === '#runtimes' ? (
     <RuntimeStudy Modal={Modal} />
