@@ -24,6 +24,12 @@ test('the example instance has isolated authority credentials and all sample inp
   const summary = inventory(config)
   assert.equal(summary.oidc, true)
   assert.equal(summary.projects[0]?.gitLab, true)
+  assert.equal(summary.projects[0]?.jira, true)
+  const issue = example('jira').issue
+  assert.equal(issue.fields.project.key, config.projects[0]?.jira?.projectKey)
+  assert.equal(issue.fields.project.id, config.projects[0]?.jira?.projectId)
+  assert.ok(issue.fields.labels.includes(config.projects[0]?.jira?.label))
+  assert.ok(issue.self.startsWith(config.projects[0]?.jira?.site + '/rest/'))
   assert.ok(refs.size >= 18)
   assert.equal(JSON.stringify(config).includes('test-only'), false)
   const p = config.projects[0]!

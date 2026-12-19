@@ -64,6 +64,13 @@ async function start() {
           intakeKey: 'TICKETS',
           alertKey: 'ALERTS',
           github: { secret: 'ISSUES', repository: 'sample/orders' },
+          jira: {
+            site: 'https://example.atlassian.net',
+            projectId: '10007',
+            projectKey: 'SHOP',
+            label: 'delivery',
+            secret: 'JIRA_INTAKE_KEY',
+          },
           gitlab: {
             secret: 'GITLAB',
             projectId: 42,
@@ -185,11 +192,35 @@ async function exercise(call: ReturnType<typeof client>) {
   const third = await sendIssue()
   assert.equal(third.duplicate, false)
   assert.deepEqual(await sendIssue(), { ...third, duplicate: true })
-  console.info('1/6  GitLab, GitHub and CloudEvents tickets accepted. Duplicates ignored.')
+  const jira = JSON.parse(
+    readFileSync(new URL('../deploy/examples/jira.json', import.meta.url), 'utf8'),
+  )
+  const sendJira = () =>
+    call<{ id: string; duplicate: boolean }>(hook + '/jira', '', jira, {
+      headers: {
+        'x-hub-signature':
+          'sha256=' +
+          createHmac('sha256', secret('JIRA_INTAKE_KEY'))
+            .update(JSON.stringify(jira))
+            .digest('hex'),
+      },
+    })
+  const fourth = await sendJira()
+  assert.equal(fourth.duplicate, false)
+  assert.deepEqual(await sendJira(), { ...fourth, duplicate: true })
+  const filtered = await call<Page<{ id: string }>>(
+    api + '/queue?kind=intake&scope=pending&source=jira',
+    member('product'),
+  )
+  assert.equal(filtered.total, 1)
+  assert.equal(filtered.items[0]?.id, fourth.id)
+  console.info(
+    '1/6  Jira Cloud, GitLab, GitHub and CloudEvents tickets accepted. Duplicates ignored.',
+  )
   const created = await command('product', {
     type: 'requirement.create',
     questions: ['Include archived orders?'],
-    items: [first.id, second.id, third.id],
+    items: [first.id, second.id, third.id, fourth.id],
     value: {
       title: 'Filtered orders',
       description: 'Export current selection.',
@@ -209,6 +240,7 @@ async function exercise(call: ReturnType<typeof client>) {
     'cloudevents',
     'github',
     'gitlab',
+    'jira',
   ])
   await change('viewer', { type: 'requirement.confirm' }, 403)
   await change('product', { type: 'requirement.confirm' }, 409)
@@ -259,7 +291,7 @@ async function exercise(call: ReturnType<typeof client>) {
     status: 'done',
     evidence: 'Lab test 52',
   })
-  console.info('2/6  Merged three sources. Checked roles, review and task dependencies.')
+  console.info('2/6  Merged four sources. Checked roles, review and task dependencies.')
   const artifact = 'pkg:oci/orders@sha256%3A' + 'f'.repeat(64)
   const build = buildFinished(context, artifact, {
     requirement: id,
@@ -406,6 +438,7 @@ async function exercise(call: ReturnType<typeof client>) {
     'cloudevents',
     'github',
     'gitlab',
+    'jira',
   ])
   assert.equal(snapshot.builds[0]?.artifact, artifact)
   assert.equal(snapshot.releases[0]?.buildId, report.id)
