@@ -59,7 +59,8 @@ test('each documented API operation exists with matching parameters, credentials
     'requirementDependencies',
   ])
     assert.ok(seen.has(name))
-  assert.equal(seen.size, 46)
+  assert.ok(seen.has('feishuQuestions'))
+  assert.equal(seen.size, 47)
   assert.ok(seen.has('workerSetup'))
   assert.ok(seen.has('exportAudit') && seen.has('collectAudit'))
   assert.ok(seen.has('notifications'))

@@ -20,7 +20,7 @@ import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
 import { replyPage, replyQuery } from '../packages/contracts/reply-page.ts'
 import { feishuQuestionMenu, feishuQuestionQuery } from '../packages/contracts/feishu-questions.ts'
-import { feedbackAction } from '../packages/contracts/feedback.ts'
+import { feedbackAction, feedbackReceipt, feedbackReport } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
@@ -69,6 +69,8 @@ const shapes = {
   DependencyPage: dependencyResponse,
   ConnectionPlan: connectionPlan,
   FeedbackAction: feedbackAction,
+  FeedbackReport: feedbackReport,
+  FeedbackReceipt: feedbackReceipt,
   FeishuQuestionMenu: feishuQuestionMenu,
   SourceReplyPage: replyPage,
   RuntimePreviewRequest: revision,
@@ -473,7 +475,7 @@ function api(version: string) {
     operationId: 'sourceReplies',
     summary: 'Review verified business replies as a product member or administrator',
     description:
-      'Ten records per page in reverse local update order. Filter by the current requirement of the source message. Pending replies require a versioned human decision through commands.',
+      'Ten records per page in reverse local update order. Filter by the current requirement of the source message. The optional Feishu direct object shows the public parent question. Pending replies require a versioned human decision through commands.',
     auth: 'member',
     parameters: Object.entries(replyQuery.shape).map(([name, field]) => ({
       in: 'query',
@@ -487,7 +489,7 @@ function api(version: string) {
     operationId: 'feedbackDesk',
     summary: 'Review eligible business recipients and progress messages as product staff',
     auth: 'member',
-    result: 'ProjectView',
+    result: 'FeedbackReport',
   })
   add('get', p + 'requirements/{id}/feedback/questions', {
     operationId: 'feishuQuestions',
@@ -512,7 +514,7 @@ function api(version: string) {
       'For action ask, use one current Feishu question option and confirmed=true after checking its public wording and audience. The server composes the fixed text. A provider acknowledgement without direct reply evidence cannot establish correspondence.',
     auth: 'member',
     body: { [json]: 'FeedbackAction' },
-    result: 'ProjectView',
+    result: 'FeedbackReceipt',
   })
   add('get', p + 'connections', {
     operationId: 'installedConnections',

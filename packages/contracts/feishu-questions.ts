@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { feedbackState } from './feedback-status.ts'
 import { clarifyingMax } from './clarifications.ts'
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/)
@@ -11,7 +12,7 @@ const choice = z.strictObject({
   title: z.string().min(1).max(32),
   message: z.string().min(1).max(480),
   review: digest,
-  state: z.enum(['sending', 'accepted', 'rejected', 'unknown', 'confirmed', 'missing']).optional(),
+  state: feedbackState.optional(),
   canSend: z.boolean(),
 })
 export const feishuQuestionMenu = feishuQuestionQuery.extend({

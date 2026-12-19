@@ -1,13 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { feedbackReport, feedbackReceipt } from '../packages/contracts/feedback.ts'
 import { contracts } from '../scripts/contracts.ts'
-import { original, privateQuestions, setupQuestions } from './feishu-questions-fixture.ts'
+import {
+  original,
+  privateQuestions,
+  setupQuestions,
+  transport,
+} from './feishu-questions-fixture.ts'
 
 test('a preview is local, restricted to product staff and scoped to exactly one linked Feishu source', async (t) => {
   const { read, menu, query, call, store, path, source, outbound } = await setupQuestions(t)
   const before = store.history('ONE')
   const desk = await call(path)
-  assert.equal(desk.json().targets[0].canAsk, true)
+  assert.equal(feedbackReport.parse(desk.json()).targets[0]!.canAsk, true)
   assert.doesNotMatch(desk.body, /内部账号|内部结算|PRIVATE-ORDER/)
   for (const role of ['VIEWER', 'REVIEWER', 'OPERATOR', 'DEVELOPER'])
     assert.equal((await read(source, role)).statusCode, 403)
@@ -103,6 +109,23 @@ test('question previews follow the definition lifecycle including active work an
   assert.equal(outbound(), 0)
 })
 
+test('the same schemas cover ordinary feedback without exposing a direct reply flag', async (t) => {
+  const { http } = transport()
+  const { path, call } = await setupQuestions(t, http)
+  const before = feedbackReport.parse((await call(path)).json())
+  const { source, options } = before.targets[0]!
+  const { topic, review } = options[0]!
+  const response = await call(path, { action: 'send', source, topic, review })
+  assert.equal(response.statusCode, 200)
+  const ordinary = feedbackReceipt.parse(response.json())
+  assert.equal(ordinary.state, 'accepted')
+  assert.equal('direct' in ordinary, false)
+  const report = feedbackReport.parse((await call(path)).json())
+  assert.deepEqual(report.history, [ordinary])
+  assert.equal(report.targets[0]!.options[0]!.canSend, false)
+  assert.equal(feedbackReport.safeParse({ ...report, secret: 'private' }).success, false)
+})
+
 test('OpenAPI publishes a typed, read-only Feishu question preview', () => {
   const api = contracts('test')['openapi.json']
   const path = Object.keys(api.paths).find((k) => k.endsWith('/feedback/questions'))!
@@ -110,4 +133,10 @@ test('OpenAPI publishes a typed, read-only Feishu question preview', () => {
   assert.deepEqual(Object.keys(api.paths[path]!), ['get'])
   assert.match(JSON.stringify(api.paths[path]), /FeishuQuestionMenu/)
   assert.match(JSON.stringify(api.components.schemas.FeishuQuestionMenu), /questionId/)
+  const actions = JSON.stringify(api.paths[path.replace('/questions', '')])
+  assert.match(actions, /FeedbackReport/)
+  assert.match(actions, /FeedbackReceipt/)
+  assert.match(JSON.stringify(api.components.schemas.FeedbackReport), /canAsk/)
+  assert.match(JSON.stringify(api.components.schemas.FeedbackReceipt), /direct/)
+  assert.match(JSON.stringify(api.components.schemas.SourceReplyPage), /direct/)
 })

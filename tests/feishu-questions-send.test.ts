@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { feedbackReport, feedbackReceipt } from '../packages/contracts/feedback.ts'
 import { chatReplyId } from '../apps/server/reply-thread.ts'
 import { testKey } from './fixtures.ts'
 import {
@@ -34,7 +35,9 @@ test('only the approved public wording goes to the original chat and only on exp
   assert.equal(requests.length, 0)
   const sent = await call(path, body)
   assert.equal(sent.statusCode, 200)
-  const receipt = sent.json()
+  const receipt = feedbackReceipt.parse(sent.json())
+  assert.deepEqual(feedbackReport.parse((await call(path)).json()).history[0], receipt)
+  assert.equal(feedbackReceipt.safeParse({ ...receipt, resource: 'private' }).success, false)
   assert.equal(receipt.state, 'accepted')
   assert.equal(receipt.direct, true)
   assert.equal(receipt.title, 'Q-2 · 时间口径')
