@@ -15,6 +15,7 @@ WORKDIR /opt/vibeone
 COPY --from=workspace /opt/vibeone/ ./
 RUN npm ci --workspace=@vibeone/web --include-workspace-root --no-audit --no-fund
 COPY apps/web/ apps/web/
+COPY scripts/browser-notices.ts scripts/
 COPY assets/brand/ assets/brand/
 COPY packages/contracts/ packages/contracts/
 COPY packages/plugin-sdk/src/ packages/plugin-sdk/src/

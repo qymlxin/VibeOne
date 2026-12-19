@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { checkBrowserNotices } from './browser-notices.ts'
 import { chromium } from '@playwright/test'
 
 // Open only a local, already verified release artifact. Never enable outbound traffic.
@@ -61,6 +62,11 @@ try {
     return saved
   }
   await page.goto(pathToFileURL(file).href)
+  const notices = JSON.parse(
+    (await page.locator('script#third-party-notices[type="application/json"]').textContent())!,
+  ) as Parameters<typeof checkBrowserNotices>[0]
+  checkBrowserNotices(notices)
+  assert.ok(notices.every((item) => item.files.some((file) => file.text.trim().length > 0)))
   await field('站点域名').waitFor()
   assert.ok(
     await page

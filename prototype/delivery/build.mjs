@@ -1,10 +1,17 @@
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import {
+  browserNotices,
+  checkBrowserNotices,
+  inlineNotices,
+  contributingInputs,
+} from '../../scripts/browser-notices.ts'
 import { writeFile } from 'node:fs/promises'
 
 async function bundle(entryPoint, title, restricted) {
-  const { outputFiles } = await build({
+  const { outputFiles, metafile } = await build({
+    metafile: true,
     entryPoints: [entryPoint],
     bundle: true,
     write: false,
@@ -18,6 +25,9 @@ async function bundle(entryPoint, title, restricted) {
     define: { 'process.env.NODE_ENV': '"production"' },
   })
   const part = (ext) => outputFiles.find((f) => f.path.endsWith(ext)).text.replace(/\r\n?/g, '\n')
+  const notices = browserNotices(contributingInputs(metafile))
+  checkBrowserNotices(notices)
+  console.info(entryPoint, 'third-party packages:', notices.length)
   const css = part('.css')
   const js = part('.js')
   if (/<\/style/i.test(css) || /<\/script/i.test(js)) throw Error('Unexpected embedded end tag')
@@ -39,7 +49,9 @@ async function bundle(entryPoint, title, restricted) {
     title +
     '</title><style>' +
     css +
-    '</style></head><body><div id="root"></div><script>' +
+    '</style>' +
+    inlineNotices(notices) +
+    '</head><body><div id="root"></div><script>' +
     js +
     '</script></body></html>'
   )
