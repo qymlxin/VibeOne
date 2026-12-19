@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { RunCapacity, policyBlock } from './runner-policy.tsx'
+import { RunCapacity } from '../../apps/web/src/runner-policy.tsx'
+import { policyBlock } from '../../packages/contracts/capacity.ts'
 export function RunnerStudy({ Modal }) {
   const [dark, theme] = useState(false)
   const [show, toggle] = useState(false)

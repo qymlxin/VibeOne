@@ -25,6 +25,8 @@ import {
 } from '../../../packages/contracts/model.ts'
 import type { RunSummary, Detail } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint } from './api.ts'
+import { RunCapacity } from './runner-policy.tsx'
+import { policyBlock } from '../../../packages/contracts/capacity.ts'
 import { engineText, roleText, runText, stagesText, when } from './labels.ts'
 import { DefinitionForm, DesignForm, revision } from './forms.tsx'
 import { TestCases } from './checklist.tsx'
@@ -44,6 +46,7 @@ function permits(me: Member, role: Role) {
 }
 const problems: Record<string, string> = {
   sdk_error: '请核对官方 SDK 的授权、额度、网络和服务状态。',
+  policy_changed: '项目执行策略已变化，请核对引擎、只读限制和剩余次数。',
   assignment_changed: '权限、依赖或需求版本已变化，请核对后重新发起。',
   invalid_output: '结果未通过结构验证，未采纳任何建议。',
   checkout_changed: '检出已变化，协作已停止。请在执行器核对文件，再决定是否重新发起。',
@@ -87,6 +90,8 @@ export function QueueRun({
     ? options
     : item.tasks.filter((t) => t.role === role && t.status !== 'done' && readyTask(item, t))
   const write = role && canEditCode(role)
+  const count = sequence?.length ?? 1
+  const restricted = policyBlock(ws.capacity, count, !!write)
   const why = !role
     ? '当前身份在此阶段没有可用角色。'
     : write && !tasks.length
@@ -99,8 +104,9 @@ export function QueueRun({
       title="发起 AI 协作"
       submit={sequence ? '开始 ' + sequence.length + ' 步协作' : '提交执行'}
       close={close}
-      disabled={!!why || !online || (role === 'sre' && reloading)}
+      disabled={!!why || !!restricted || !online || (role === 'sre' && reloading)}
       send={async (form, _, key) => {
+        if (restricted) throw Error(restricted)
         if (!role || !engine || !online) throw Error('所选执行器不可用')
         const command = {
           ...revision(item),
@@ -206,11 +212,17 @@ export function QueueRun({
               )}
               {engines.map((e) => (
                 <option key={e} value={e} disabled={!ws.available.includes(e)}>
-                  {engineText[e]} · {ws.available.includes(e) ? '可用' : '未连接'}
+                  {engineText[e]} ·{' '}
+                  {ws.capacity && !ws.capacity.engines.includes(e)
+                    ? '项目未开放'
+                    : ws.available.includes(e)
+                      ? '可用'
+                      : '未连接'}
                 </option>
               ))}
             </select>
           </label>
+          <RunCapacity data={ws.capacity} count={count} writes={!!write} />
           {!online && !ws.available.length && (
             <div className="note">
               <p>需要为该项目启动带有官方 SDK 凭据的执行器。</p>
@@ -237,7 +249,13 @@ export function QueueRun({
             />
           </label>
           <div className="note info">
-            <strong>{write ? '可修改需求专属检出' : '只读分析'}</strong>
+            <strong>
+              {write
+                ? ws.capacity?.readOnly
+                  ? '此项目禁止编辑检出'
+                  : '可修改需求专属检出'
+                : '只读分析'}
+            </strong>
             <p>
               所选 SDK 将接收需求、方案、任务、近期评审及执行摘要
               {role === 'sre' ? '和发布计划' : ''}，并能读取项目检出。请勿填写密钥或敏感信息。
@@ -556,7 +574,12 @@ export function Agents({ data, queue }: DetailProps & { queue: () => void }) {
           <Network size={16} />
           {engines.map((e) => (
             <span key={e} className={ws.available.includes(e) ? 'good' : 'muted'}>
-              {engineText[e]} · {ws.available.includes(e) ? '在线' : '未连接'}
+              {engineText[e]} ·{' '}
+              {ws.capacity && !ws.capacity.engines.includes(e)
+                ? '项目未开放'
+                : ws.available.includes(e)
+                  ? '在线'
+                  : '未连接'}
             </span>
           ))}
           <span className="grow" />

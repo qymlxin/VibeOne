@@ -969,3 +969,78 @@ test('a verified path locks targets and requires independent checks and approval
   await configured.getByText('之前的发布记录', { exact: false }).click()
   await expect(configured.locator('details .observation-proof')).toContainText('HTTP 200')
 })
+
+test('project limits distinguish disconnected and restricted engines, read-only tasks and pending holds', async ({
+  page,
+  request,
+}, info) => {
+  const { button, dialog, click, choose, submit } = desk(page)
+  const post = async (data: object) => {
+    const res = await request.post(privateUrl + '/api/projects/RD/commands', {
+      data,
+      headers: {
+        authorization: 'Bearer ' + testKey('USER_ADMIN'),
+        'idempotency-key': crypto.randomUUID(),
+      },
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+    return res.json()
+  }
+  const auth = await request.post(privateUrl + '/api/runners/RD/poll', {
+    data: { instance: 'limited', engines: ['codex', 'claude'] },
+    headers: { authorization: 'Bearer ' + testKey('RD_RUNNER') },
+  })
+  expect(auth.ok()).toBe(true)
+  const { id, version } = await post({
+    type: 'requirement.create',
+    items: [],
+    value: { ...sampleBrief, owner: 'admin' },
+  })
+  await post({ type: 'requirement.confirm', id, version })
+  const work = privateUrl + '/#/RD/work/'
+  await page.goto(work + id + '/agents')
+  await login(page, 'admin')
+  await expect(page.locator('.subpage')).toContainText('项目未开放')
+  await button('发起 AI 协作').focus()
+  await page.keyboard.press('Enter')
+  const quota = dialog.locator('.run-capacity')
+  await expect(quota).toContainText('剩余 2')
+  await expect(quota).toContainText('仅开放 Codex')
+  await expect(dialog.locator('option[value=claude]')).toBeDisabled()
+  await choose('mode', 'sequence')
+  await expect(quota).toContainText('本次需要 3 次')
+  await expect(button('开始 3 步协作')).toBeDisabled()
+  await page.setViewportSize({ width: 320, height: 770 })
+  await quota.scrollIntoViewIfNeeded()
+  await expect(quota).toBeInViewport({ ratio: 0.9 })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.screenshot({ path: info.outputPath('quota-mobile.png') })
+  await page.keyboard.press('Escape')
+  await expect(button('发起 AI 协作')).toBeFocused()
+  await click('发起 AI 协作')
+  await submit('提交执行')
+  await expect(button('取消执行')).toBeVisible()
+  await page.goto(privateUrl + '/#/RD/runs')
+  await expect(page.locator('.capacity-facts')).toContainText('预留 1')
+  await expect(page.locator('.capacity-facts')).toContainText('剩余 1')
+  for (const scheme of ['light', 'dark']) {
+    await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), scheme)
+    expect((await new AxeBuilder({ page }).include('.run-capacity').analyze()).violations).toEqual(
+      [],
+    )
+  }
+  await page.goto(work + id + '/agents')
+  await click('取消执行')
+  await submit('确认取消')
+  await page.goto(privateUrl + '/#/RD/runs')
+  await expect(page.locator('.capacity-facts')).toContainText('剩余 2')
+  const ready = await completedTasks(request, 'RD')
+  await page.goto(work + ready.id + '/agents')
+  await click('发起 AI 协作')
+  await choose('role', 'backend')
+  await expect(quota.getByRole('status')).toContainText('只读')
+  await expect(button('提交执行')).toBeDisabled()
+  await expect(dialog).not.toContainText('可修改需求专属检出')
+  await choose('role', 'reviewer')
+  await expect(button('提交执行')).toBeEnabled()
+})

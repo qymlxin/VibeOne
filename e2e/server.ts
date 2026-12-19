@@ -43,6 +43,16 @@ Object.assign(cfg, {
   projects: [
     ...cfg.projects,
     {
+      id: 'RD',
+      name: '团队试点',
+      runnerKey: 'RD_RUNNER',
+      runnerPolicy: { engines: ['codex'], readOnly: true, dailyStarts: 2 },
+      members: [
+        { id: 'admin', name: 'RD Owner', roles: ['admin'] },
+        { id: 'reviewer', name: 'RD Review', roles: ['reviewer'] },
+      ],
+    },
+    {
       ...cfg.projects[0],
       id: 'CI',
       name: '订单构建',

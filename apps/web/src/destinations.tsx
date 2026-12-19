@@ -21,6 +21,7 @@ import {
 import { allowed, isActive, type Delivery, type Run } from '../../../packages/contracts/model.ts'
 import type { Detail, Integration, RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint, usePage, request } from './api.ts'
+import { RunCapacity } from './runner-policy.tsx'
 import { actionText, age, releaseText, roleText, when } from './labels.ts'
 import {
   Form,
@@ -135,6 +136,7 @@ function Runs() {
   const list = usePage('run', scope, q)
   return (
     <PageShell subtitle="从需求的 AI 协作页发起执行。在此查看结果、步骤和取消状态。">
+      <RunCapacity data={ws.capacity} />
       {!ws.available.length && (
         <div className="note">
           项目暂无在线执行器。
