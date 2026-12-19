@@ -1,5 +1,5 @@
-import light from '../../assets/brand/vibeone-stacked-mark.svg'
-import dark from '../../assets/brand/vibeone-stacked-mark-dark.svg'
+import light from '../../../assets/brand/vibeone-stacked-mark.svg'
+import dark from '../../../assets/brand/vibeone-stacked-mark-dark.svg'
 
 export function Brand() {
   return (

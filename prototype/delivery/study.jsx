@@ -71,7 +71,7 @@ import {
   Command,
   Menu,
 } from 'lucide-react'
-import { Brand } from './brand.jsx'
+import { Brand } from '../../apps/web/src/brand.tsx'
 import './workspace.css'
 import './source-filter.css'
 

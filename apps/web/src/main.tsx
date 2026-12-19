@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import type { Session, Workspace } from '../../../packages/contracts/views.ts'
 import type { Applied, Command } from '../../../packages/contracts/commands.ts'
-import logo from '../../../assets/brand/vibeone-logo-mark.svg'
+import { Brand } from './brand.tsx'
 import { AppContext, client, request, failure } from './api.ts'
 import { navLabels, permissionText, route, type View, type Tab } from './labels.ts'
 import { Icon, Modal, Waiting, MemberName } from './ui.tsx'
@@ -64,15 +64,6 @@ function notifySessions() {
   channel.postMessage('refresh')
   channel.close()
 }
-function Brand() {
-  return (
-    <>
-      <img src={logo} alt="" />
-      <b>VibeOne</b>
-    </>
-  )
-}
-
 function Login({ methods }: { methods: Session['login'] }) {
   const [key, chooseKey] = useState(!methods.enterprise)
   const [error, setError] = useState(
