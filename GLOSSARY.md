@@ -9,6 +9,7 @@
 - **Requirement** is the unit of delivery. Its **revision** prevents stale writes. A **design** describes the solution and validation at a specific version. A **review** records a human decision against the proposed work.
 
 - An **iteration** groups project requirements under a goal and dates. A **milestone** is a one-day iteration. **Closure** preserves the outcome and records where unfinished requirements went.
+- [**Team workload**](docs/guides/iteration-workload.md) counts unfinished tasks by assignee in one iteration. A **reference count** highlights how many exceed the plan. It grants no permissions and leaves the AI budget unchanged.
 
 - A **prerequisite** is another requirement in the same project that must reach delivery before the **downstream requirement** can propose a release plan. The teams can work in parallel.
 

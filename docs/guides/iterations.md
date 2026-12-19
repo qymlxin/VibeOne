@@ -1,6 +1,6 @@
 # Plan an iteration and hand off unfinished requirements
 
-[简体中文](iterations.zh-CN.md) · [Delivery workflow](workflow.md) · [Planning rules](../design/delivery/iterations.md)
+[简体中文](iterations.zh-CN.md) · [Delivery workflow](workflow.md) · [Team workload](iteration-workload.md) · [Planning rules](../design/delivery/iterations.md)
 
 A product lead needs to ship filtered order exports and a refund report together. Create one **iteration** to give both requirements a goal and dates. Development, acceptance, release and observation still happen on each requirement. Scheduling and closing an iteration leave the stages, owners, deadlines, reviews and delivery evidence intact.
 
@@ -14,6 +14,8 @@ Open **迭代计划** in the project. Every member can read the plans. A product
 4. For a change in schedule, use **调整迭代**. To move a single unfinished item, choose **调整排期** beside it, select another unexpired plan with room or **退回待排期**, then record a reason. A delivered item stays in its plan. Returning an item keeps the original requirement.
 
 [Withdrawing a requirement](requirement-withdrawal.md) removes it from the open plan and the pool of scheduling candidates. Restoring it returns it to the backlog. Closed snapshots remain unchanged.
+
+Use [**查看分工**](iteration-workload.md) to check unfinished tasks by assignee across the iteration, including work waiting on another task or needing handover. A personal reference count only raises a reminder. Each iteration has its own references.
 
 ## Read the progress indicators
 
@@ -30,7 +32,7 @@ A requirement can be both blocked and overdue. Filter by owner, title or key to 
 
 Choose **结项** and review the full scope, including rows hidden by filters. If five of eight have shipped, the closed report will show **5 / 8**. Expand **核对未完成需求** to review the other three. Choose one destination for them, either **退回待排期** or an unexpired plan with a later end date and room for all three. For multiple destinations, move individual items before closing. If nothing remains, skip the destination.
 
-Enter a closing note and choose **确认结项**. This action is permanent. The source, destination and audit events commit together. A changed plan, a different prerequisite ID, new delivery progress or UTC date rollover may invalidate the review. Reload, inspect the new totals and make a fresh decision.
+Enter a closing note and choose **确认结项**. This action is permanent. The source, destination and audit events commit together. Changes to the plan, workload, prerequisites or delivery progress may invalidate the review. So can the start of a new UTC day. Reload, inspect the new totals and make a fresh decision.
 
 Open **结项记录** to see who closed the plan, when, why, where unfinished work went and what the team had delivered. Later progress in the destination leaves the original **5 / 8** unchanged. A requirement link always opens the current version. Treat the internal report and audit text as project data.
 
@@ -43,6 +45,7 @@ With a project member credential, use the following routes relative to `/api/pro
 | `GET /iterations?status=open&offset=0` | Up to 20 plans. Use `closed` for history. |
 | `GET /iterations/backlog?q=SHOP-12&offset=0` | Up to 20 unscheduled items and current revisions. |
 | `GET /iterations/{id}` | Plan, requirement rows and, on open plans, destinations and the review token `snapshot`. |
+| `GET /iterations/{id}/workload?view=members` | [Assignees and task counts](iteration-workload.md) from current work or archived records. |
 | `POST /commands` | Send a [typed command](../../packages/contracts/commands.ts) as JSON with a fresh UUID in `Idempotency-Key`. Reuse a key only for an exact retry. |
 
 For example, a product member can send this command after choosing suitable dates.

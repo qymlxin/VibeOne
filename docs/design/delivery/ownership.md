@@ -4,7 +4,7 @@
 
 ## My assignments
 
-Add one filter in the existing list. The service derives the caller from the current project, then filters before counting and paging. Include each unfinished requirement once when owned by the caller or when at least one unfinished task belongs to the caller. Search still matches title or ID. Personal results sort by high priority, then earliest due date (missing dates last), then recent activity. Only this view adds a muted line with ownership and the counts of planned or dependency-ready tasks. Readiness is a dependency indicator. The existing active-run and role gates still apply. Click through to tasks if assigned any, otherwise open the overview. State the absence of active assignments. Keep pending, retry, keyboard and narrow states.
+Add one filter in the existing list. The service derives the caller from the current project, then filters before counting and paging. Include each unfinished requirement once when owned by the caller or when at least one unfinished task belongs to the caller. Search still matches title or ID. Personal results sort by high priority, then earliest due date (missing dates last), then recent activity. Only this view adds a muted line with ownership and counts of unfinished, ready and in-progress tasks. Use the [iteration workload](iteration-workload.md) rule. A ready task must be pending in development with finished dependencies, an eligible owner and no active run on its requirement. Click through to tasks if assigned any, otherwise open the overview. State the absence of active assignments. Keep pending, retry, keyboard and narrow states.
 
 ## Planning and handover
 

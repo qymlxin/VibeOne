@@ -17,7 +17,7 @@ Follow the order export example in the [demo](http://127.0.0.1:4317/#/VO/work/VO
 
 Membership grants access to project content, including source messages, audit items and returned agent results. Put sensitive work in a separate project. Naming an owner does not grant permissions. Agents have roles for one execution, never human sign-off rights.
 
-The [personal filter](../design/delivery/ownership.md) 我负责 combines open requirements you own with unfinished tasks assigned to you. Items are ordered by priority, then by earliest due date. Readiness counts tasks in development whose prerequisites have been met. Choosing a row with open assignments goes to its task list.
+The [personal filter](../design/delivery/ownership.md) 我负责 combines open requirements you own with unfinished tasks assigned to you. Items are ordered by priority, then by earliest due date. Ready tasks have yet to start, are in development, have all prerequisites complete and can be started by the assigned person with no active AI run on the requirement. Work already in progress has its own count. Choosing a row with open assignments goes to its task list. To plan across members, [review team workload](iteration-workload.md).
 
 For two requirements that can be developed in parallel but must ship in order, [record a delivery prerequisite](requirement-dependencies.md). Check both directions in **需求池 → 依赖**. A downstream release plan waits for final delivery of every prerequisite.
 

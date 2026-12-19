@@ -5,7 +5,7 @@
 ## 使用指南
 
 1. [启动企业实例与配置身份](guides/install.zh-CN.md) · [准备 Compose 与 Helm 部署](guides/installer.zh-CN.md)
-2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [编码引擎验收](guides/sdk-acceptance.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md) · [个人通知](guides/notifications.zh-CN.md) · [成员离岗交接](guides/ownership-handover.zh-CN.md) · [撤回与恢复需求](guides/requirement-withdrawal.zh-CN.md) · [协调交付前置](guides/requirement-dependencies.zh-CN.md)
+2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [编码引擎验收](guides/sdk-acceptance.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md) · [核对团队分工](guides/iteration-workload.zh-CN.md) · [个人通知](guides/notifications.zh-CN.md) · [成员离岗交接](guides/ownership-handover.zh-CN.md) · [撤回与恢复需求](guides/requirement-withdrawal.zh-CN.md) · [协调交付前置](guides/requirement-dependencies.zh-CN.md)
 3. [导入历史工单](guides/ticket-imports.zh-CN.md) · [对接聊天、工单、构建、发布回执和订阅](guides/integration.zh-CN.md)
 4. [部署、监控、备份与恢复](guides/operations.zh-CN.md) · [离线诊断](guides/support.zh-CN.md) · [Kubernetes 备份与切换](guides/claim-recovery.zh-CN.md)
 5. [发布已批准的 Kubernetes 应用镜像](guides/kubernetes.zh-CN.md)
@@ -35,7 +35,7 @@
 - [需求原型走查](design/delivery/wireframes.zh-CN.md)
 - [服务与存储](design/delivery/service.zh-CN.md)
 - [关联需求](design/delivery/follow-up.zh-CN.md)
-- [迭代计划](design/delivery/iterations.zh-CN.md)
+- [迭代计划](design/delivery/iterations.zh-CN.md) · [团队分工](design/delivery/iteration-workload.zh-CN.md)
 - [个人通知中心](design/delivery/notifications.zh-CN.md)
 - [业务澄清](design/delivery/clarification.zh-CN.md)
 - [企业试点交接包](design/delivery/pilot.zh-CN.md)
