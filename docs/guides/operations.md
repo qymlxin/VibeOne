@@ -63,6 +63,7 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | `dns` | [Approved records](domain-health.md). Require an exact A, AAAA or CNAME answer set through the configured resolver. |
 | `node` | Linux node exporter metrics. Available memory must be at least 5% of total. |
 | `runtime` | [Authenticated release status](runtimes.md). Check the active policy fingerprint, digest, traffic allocation and service health. |
+| `kubeobject` | Read a [named StatefulSet, DaemonSet, Job or PVC](kubernetes-objects.md) using one HTTPS origin, UID and get-only token. |
 | `kubernetes` | GET one named Deployment. Generation, desired, total, updated, ready and available replica counts must agree, with a positive desired count. |
 | `postgres` | Verified TLS connection, read-only session and fixed `SELECT 1 AS health`. Provide a restricted database login. |
 | `mysql` | Verified TLS, port 3306 by default. Login with no table privileges and run a fixed `SELECT 1 AS health`. |

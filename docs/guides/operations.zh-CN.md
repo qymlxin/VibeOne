@@ -63,6 +63,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | `dns` | [核对解析](domain-health.zh-CN.md)。通过主机已配置的解析器验证 A、AAAA 或 CNAME 全量匹配。 |
 | `node` | Linux node exporter 指标，可用内存至少为总内存的 5%。 |
 | `runtime` | [鉴权发布状态](runtimes.zh-CN.md)。核对策略指纹、当前版本摘要、流量分配和服务健康。 |
+| `kubeobject` | 使用固定 HTTPS 源站、UID 和具名 get 令牌读取[指定 StatefulSet、DaemonSet、Job 或 PVC](kubernetes-objects.zh-CN.md)。 |
 | `kubernetes` | GET 单个指定 Deployment。代次一致，期望副本数大于零，总数、更新、就绪、可用副本数都等于期望值。 |
 | `postgres` | 校验证书的 TLS 连接，只读会话下固定执行 `SELECT 1 AS health`。使用受限数据库账号。 |
 | `mysql` | 验证 TLS，默认 3306 端口。使用无业务表权限的账户执行固定的 `SELECT 1 AS health`。 |

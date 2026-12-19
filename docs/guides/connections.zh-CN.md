@@ -1,6 +1,6 @@
 # 配置项目接入
 
-[English](connections.md) · [安装](install.zh-CN.md) · [接入协议](integration.zh-CN.md) · [主机接收器](runtimes.zh-CN.md) · [Kubernetes](kubernetes.zh-CN.md)
+[English](connections.md) · [安装](install.zh-CN.md) · [接入协议](integration.zh-CN.md) · [主机接收器](runtimes.zh-CN.md) · [Kubernetes](kubernetes.zh-CN.md) · [只读对象](kubernetes-objects.zh-CN.md)
 
 ## 1. 选择项目
 

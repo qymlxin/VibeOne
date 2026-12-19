@@ -1,6 +1,6 @@
 # Configure project connections
 
-[简体中文](connections.zh-CN.md) · [Install](install.md) · [Integration protocols](integration.md) · [Runtime receivers](runtimes.md) · [Kubernetes](kubernetes.md)
+[简体中文](connections.zh-CN.md) · [Install](install.md) · [Integration protocols](integration.md) · [Runtime receivers](runtimes.md) · [Kubernetes](kubernetes.md) · [Read-only objects](kubernetes-objects.md)
 
 ## 1. Choose the destination
 

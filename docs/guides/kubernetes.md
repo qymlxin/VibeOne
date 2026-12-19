@@ -1,6 +1,6 @@
 # Deliver a pinned application image
 
-[简体中文](kubernetes.zh-CN.md) · [Pipeline protocol](integration.md) · [Design](../design/delivery/kubernetes.md) · [Deploy VibeOne itself](operations.md) · [Isolated K3s exercise](k3s-deployment-lab.md)
+[简体中文](kubernetes.zh-CN.md) · [Pipeline protocol](integration.md) · [Design](../design/delivery/kubernetes.md) · [Deploy VibeOne itself](operations.md) · [Isolated K3s exercise](k3s-deployment-lab.md) · [Read-only objects](kubernetes-objects.md)
 
 The optional receiver changes one existing Deployment through the Kubernetes API. Use it for an application that has no other deployment controller managing its image. If GitOps already owns the target, keep its existing pipeline. Remove `image` from the sample resource for a generic webhook, or implement the [binding check](../../packages/plugin-sdk/README.md) in your pipeline.
 
