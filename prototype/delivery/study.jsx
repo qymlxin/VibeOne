@@ -1,3 +1,4 @@
+import { Installer } from './install-study.tsx'
 import { WorkerSetupStudy } from './worker-setup-study.jsx'
 import { AuditStudy } from './audit-study.jsx'
 import { NotificationsStudy } from './notifications-study.jsx'
@@ -1030,7 +1031,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#worker' ? (
+  location.hash === '#installer' ? (
+    <Installer />
+  ) : location.hash === '#worker' ? (
     <WorkerSetupStudy />
   ) : location.hash === '#audit-export' ? (
     <AuditStudy />

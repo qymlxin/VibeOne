@@ -1,0 +1,32 @@
+.install-shell {
+  margin: auto;
+  max-width: 1120px;
+  padding: 0 clamp(16px, 4vw, 44px) 48px;
+}
+.install-shell > header {
+  height: 72px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.install-shell main > h1 {
+  margin-bottom: 5px;
+  font-size: 23px;
+  letter-spacing: -0.4px;
+  font-weight: 650;
+}
+.install-desc {
+  font-size: 13px;
+  color: var(--dim);
+}
+.install-shell .icon {
+  border: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .install-shell > header {
+    height: 57px;
+    margin-bottom: 20px;
+  }
+}

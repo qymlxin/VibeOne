@@ -2139,6 +2139,83 @@ with sync_playwright() as playwright:
         mode.select_option("denied")
         expect(view).to_have_count(0)
         expect(page.get_by_text("仅项目管理员和产品人员可以查看交付度量。")).to_be_visible()
+    # installer
+    for width in [1440,1024,760,390,320]:
+        page.set_viewport_size({"width":width,"height":742})
+        visit('#installer')
+        if width in [320,760]:button('切换主题').click()
+        def install_fit():
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert page.locator('.install-plan').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        def i_field(name):
+            return page.get_by_label(name,exact=True)
+        def i_review():
+            button('核对文件').click()
+        def i_export():
+            save=button('下载文件')
+            expect(save).to_be_disabled()
+            page.get_by_role('checkbox').check()
+            with page.expect_download() as output:save.click()
+            file=output.value
+            assert i_field('文件内容').text_content()==file.path().read_text()
+            return file
+        expect(page.get_by_role("img",name="VibeOne",exact=True)).to_be_visible()
+        install_fit()
+        i_review()
+        expect(i_field('站点域名')).to_be_focused()
+        button('填入示例参数').click()
+        i_review()
+        expect(page.get_by_role('alert')).to_contain_text('实际站点')
+        i_field('站点域名').fill('app.corp.test')
+        i_review()
+        expect(i_field('服务镜像')).to_be_focused()
+        i_field('服务镜像').fill('vibeone:0.3.0-abc321789012-arm64')
+        i_field('主机端口').fill('80')
+        i_review()
+        expect(i_field('主机端口')).to_be_focused()
+        i_field('主机端口').fill('4812')
+        i_field('实例名称').fill('test-desk')
+        i_review()
+        install_fit()
+        expect(i_field('本地核对命令')).to_contain_text('docker compose')
+        file=i_export()
+        assert file.suggested_filename=='test-desk.compose.env'
+        assert file.path().read_text()=='VIBEONE_IMAGE=vibeone:0.3.0-abc321789012-arm64\nVIBEONE_ORIGIN=https://app.corp.test\nVIBEONE_HOST_PORT=4812\n'
+        file.delete()
+        button('返回编辑').click()
+        button('Kubernetes / Helm').focus()
+        page.keyboard.press('Space')
+        i_review()
+        expect(i_field('服务镜像')).to_be_focused()
+        i_field('服务镜像').fill('registry.corp.test:5000/team/vibeone@sha256:'+'a'*64)
+        for mode,kind in [('仅 ClusterIP','internal'),('Ingress','ingress'),('Gateway API','gateway')]:
+            button(mode).click()
+            if kind=='ingress':
+                i_field('Ingress 类').fill('traefik')
+                i_field('TLS Secret').fill('vibeone-credentials')
+                i_review()
+                expect(i_field('TLS Secret')).to_be_focused()
+                i_field('TLS Secret').fill('vibeone-tls')
+            if kind=='gateway':
+                i_field('网关名称').fill('company-edge')
+                i_field('HTTPS 监听器名称').fill('https')
+            install_fit()
+            i_review()
+            expect(i_field('本地核对命令')).to_contain_text('helm template test-desk')
+            install_fit()
+            file=i_export()
+            assert file.suggested_filename=='test-desk.values.json'
+            data=json.loads(file.path().read_bytes())
+            file.delete()
+            assert data['hostname']=='app.corp.test'
+            assert data['pullSecret']==''
+            assert data['route']=={'internal':{'kind':'internal'},'ingress':{'kind':'ingress','className':'traefik','tlsSecret':'vibeone-tls'},'gateway':{'kind':'gateway','gateway':'company-edge','listener':'https'}}[kind]
+            button('返回编辑').click()
+        button('重置参数').click()
+        expect(i_field('站点域名')).to_have_value('')
+        expect(i_field('服务镜像')).to_have_value('')
+        page.reload()
+        expect(i_field('站点域名')).to_have_value('')
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
