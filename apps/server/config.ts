@@ -1,4 +1,10 @@
 import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
+import {
+  domainName,
+  certificateDays,
+  dnsRecord,
+  expectedAnswers,
+} from '../../packages/contracts/domain-health.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { pluginGroups } from '../../packages/contracts/catalog.ts'
 export { pluginGroups } from '../../packages/contracts/catalog.ts'
@@ -80,6 +86,26 @@ const resource = z.discriminatedUnion('type', [
     maxTraces: z.int().min(0).max(99).default(0),
   }),
   service.extend({ type: z.literal('http') }),
+  base.extend({ type: z.literal('tls'), host: domainName, minDays: certificateDays.default(30) }),
+  base
+    .extend({
+      type: z.literal('dns'),
+      host: domainName,
+      record: dnsRecord,
+      expected: z.array(z.string().max(254)).min(1).max(16),
+    })
+    .transform((r, ctx) => {
+      const expected = expectedAnswers(r.host, r.record, r.expected)
+      if (!expected) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['expected'],
+          message: 'Invalid expected DNS answers',
+        })
+        return z.NEVER
+      }
+      return { ...r, expected }
+    }),
   service.extend({
     type: z.literal('runtime'),
     target: runtimeBinding,
@@ -246,6 +272,19 @@ const projectSchema = z.strictObject({
 export type Project = z.infer<typeof projectSchema>
 export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
+// Domain checks supplement an independent business signal for a managed deployment.
+export function independentCheck(
+  resource: ResourceConfig,
+  runtime: Extract<ResourceConfig, { type: 'runtime' }>,
+) {
+  return (
+    resource.environment === runtime.environment &&
+    resource.type !== 'runtime' &&
+    resource.type !== 'tls' &&
+    resource.type !== 'dns' &&
+    (!('url' in resource) || resource.url !== runtime.url)
+  )
+}
 export function boundRuntime(project: Project, environment: string) {
   const resource = project.resources.find(
     (r) => r.environment === environment && r.type === 'runtime',
@@ -464,11 +503,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
           project.quality?.package !== r.target.package ||
           !target.checks.includes(r.id) ||
           !project.resources.some(
-            (other) =>
-              other.environment === r.environment &&
-              other.type !== 'runtime' &&
-              target.checks.includes(other.id) &&
-              (!('url' in other) || other.url !== r.url),
+            (other) => target.checks.includes(other.id) && independentCheck(other, r),
           )
         )
           throw Error(
@@ -478,6 +513,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         mapped.add(r.environment)
         continue
       }
+      if (r.type === 'dns' || r.type === 'tls') continue
       register('password' in r ? r.password : r.bearer, false)
       if (r.type !== 'kubernetes' || !r.image) continue
       const target = project.environments.find((env) => env.id === r.environment)

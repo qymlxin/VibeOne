@@ -53,6 +53,8 @@ export const fields: Record<string, Inputs> = {
   monitor: { id: 'api' },
   dependency: { id: 'api', dependsOn: 'store,redis' },
   http: { ...basic('api') },
+  tls: { ...basic('orders-tls'), host: 'orders.example' },
+  dns: { ...basic('orders-dns'), host: 'orders.example', expected: '192.0.2.10,192.0.2.11' },
   node: { ...basic('node') },
   search: { ...basic('search') },
   tempo: { ...basic('tempo'), tenant: 'team.one', query: '{ status = error }' },

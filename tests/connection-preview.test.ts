@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compileConnections, connectionInventory } from '../apps/server/connections.ts'
 import { createServer } from '../apps/server/server.ts'
+import { resourceTypes } from '../packages/contracts/model.ts'
 import { makePlan } from '../packages/contracts/connections.ts'
 import { fixture, testKey } from './fixtures.ts'
 import { operation, fields } from './connections-fixture.ts'
@@ -19,7 +20,7 @@ test('the catalog maps every template into a fully validated project without cha
   const input = makePlan(inventory, ops)
   const { updated, review } = compileConnections(project, input)
   assert.deepEqual(review.issues, [])
-  assert.equal(updated.resources.length, 12)
+  assert.equal(updated.resources.length, resourceTypes.length + 1)
   assert.deepEqual(updated.runnerPolicy?.engines, ['codex', 'claude'])
   assert.ok(updated.auditKey)
   assert.notEqual(updated.auditKey, updated.metricsKey)

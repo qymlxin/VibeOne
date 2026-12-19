@@ -107,6 +107,8 @@ export const releaseText: Record<Release['state'], string> = {
 }
 export const resourceText: Record<ResourceType, string> = {
   http: 'HTTP',
+  tls: 'TLS 证书',
+  dns: 'DNS 记录',
   node: 'Node Exporter',
   postgres: 'PostgreSQL',
   mysql: 'MySQL',

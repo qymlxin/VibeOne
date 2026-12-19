@@ -47,6 +47,7 @@ export type Field = {
     | 'slug'
     | 'integer'
     | 'host'
+    | 'domain'
     | 'digest'
     | 'package'
     | 'decimal'
@@ -198,6 +199,11 @@ const resource = (
   fields: Field[],
   credential = offline,
 ) => entry(ops, kind, title, about, [...base, ...fields], credential, true)
+const domain = text('host', '已授权域名', 'orders.example', {
+  format: 'domain',
+  limit: 254,
+  hint: '仅填一个完整域名，不含协议、端口、路径或通配符。',
+})
 const databaseFields = (port: string, hint: string) => [
   text('host', '主机域名', 'db.example', {
     format: 'host',
@@ -462,6 +468,34 @@ export const catalog: Template[] = [
     url('检查地址', 'https://shop.example/ready'),
     flag('auth', '使用独立的 Bearer 令牌'),
   ]),
+  resource(
+    'tls',
+    'TLS 证书',
+    '验证网关身份，提前发现证书续期风险。',
+    [
+      domain,
+      { ...number('minDays', '最低剩余天数', '30'), hint: '1 至 365 天。按完整的 24 小时计算。' },
+    ],
+    '仅在 443 端口验证域名及证书链，不发送业务请求。',
+  ),
+  resource(
+    'dns',
+    'DNS 记录',
+    '核对域名解析结果，识别新增或缺失的记录。',
+    [
+      domain,
+      select('record', '记录类型', [
+        ['A', 'A · IPv4'],
+        ['AAAA', 'AAAA · IPv6'],
+        ['CNAME', 'CNAME · 别名'],
+      ]),
+      text('expected', '预期记录值', '每行一个值，也可用英文逗号分隔', {
+        type: 'memo',
+        hint: 'A 或 AAAA 填 1 至 16 个地址，CNAME 只填一个目标域名。',
+      }),
+    ],
+    '使用主机配置的 DNS 服务器，解析结果须与预期完全一致。',
+  ),
   resource('node', 'Node Exporter', '读取 Linux 主机可用内存比例。', [
     url('指标地址', 'https://node.example/metrics'),
     auth,

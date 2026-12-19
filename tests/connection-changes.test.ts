@@ -286,3 +286,41 @@ test('company draft destinations require exact approval, operator files and a fr
   activateChanges(dir, rollback, undo.approval)
   assert.equal(active().projects[0]!.bot, undefined)
 })
+
+test('offline activation reviews domain targets and policy changes, then rolls back without a new credential', (t) => {
+  const { dir, active, write } = setup(t)
+  const request = write(
+    operation('tls'),
+    operation('dns'),
+    operation('monitor', { id: 'orders-tls' }),
+    operation('monitor', { id: 'orders-dns' }),
+  )
+  const preview = planChanges(dir, request)
+  assert.deepEqual(preview.credentials, [])
+  assert.deepEqual(preview.issues, [])
+  assert.deepEqual(
+    preview.destinations.map((r) => r.destination),
+    ['TLS orders.example:443', 'DNS A orders.example'],
+  )
+  assert.match(JSON.stringify(preview.policies), /"minDays":30/)
+  assert.match(JSON.stringify(preview.policies), /"expectedCount":2/)
+  assert.doesNotMatch(JSON.stringify(preview), /192\.0\.2/)
+  activateChanges(dir, request, preview.approval)
+  const current = () => active().projects[0]!
+  assert.equal(current().monitors?.length, 2)
+  const original = connectionInventory(current()).revision
+  const change = write({
+    ...operation('dns', { host: 'next.example', record: 'CNAME', expected: 'edge.example' }),
+    action: 'replace',
+  })
+  const review = planChanges(dir, change)
+  assert.equal(review.previousDestinations[0]?.destination, 'DNS A orders.example')
+  assert.equal(review.destinations[0]?.destination, 'DNS CNAME next.example')
+  assert.notDeepEqual(review.policies[0]?.before, review.policies[0]?.after)
+  assert.throws(() => activateChanges(dir, change, preview.approval), /mismatch/)
+  const result = activateChanges(dir, change, review.approval)
+  assert.notEqual(connectionInventory(current()).revision, original)
+  const rollback = { revision: result.history }
+  activateChanges(dir, rollback, planChanges(dir, rollback).approval)
+  assert.equal(connectionInventory(current()).revision, original)
+})

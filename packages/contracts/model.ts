@@ -355,6 +355,8 @@ export interface Incident extends RecordBase {
 }
 export const resourceTypes = [
   'http',
+  'tls',
+  'dns',
   'kubernetes',
   'runtime',
   'search',

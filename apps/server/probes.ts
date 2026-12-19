@@ -13,6 +13,7 @@ import { type Config, type ResourceConfig, authorize, digest } from './config.ts
 import { actor, type Context } from './context.ts'
 import { requireThat } from './errors.ts'
 import { observing, exclusive } from './environments.ts'
+import { inspectCertificate, inspectRecords } from './domain-checks.ts'
 import { limitedText } from './http.ts'
 
 type Sample = Pick<Probe, 'status' | 'summary' | 'image' | 'runtime'>
@@ -181,6 +182,8 @@ async function sampleResource(
   candidate?: string,
 ): Promise<Sample> {
   if (r.type === 'runtime') return sampleRuntime(config, r, expected, candidate)
+  if (r.type === 'tls') return inspectCertificate(r)
+  if (r.type === 'dns') return inspectRecords(r)
   if (r.type === 'postgres') return checkPostgres(r, config)
   if (r.type === 'mysql' || r.type === 'redis') {
     const { checkDatabase } = await import('./database-checks.ts')

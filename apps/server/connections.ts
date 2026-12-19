@@ -8,10 +8,11 @@ import {
   type PlanReview,
 } from '../../packages/contracts/connections.ts'
 import { templateFor, type Inputs } from '../../packages/contracts/catalog.ts'
+import { dnsRecord } from '../../packages/contracts/domain-health.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
 import type { Project, ResourceConfig } from './config.ts'
-import { authorize, digest, loadConfig, pluginGroups } from './config.ts'
+import { authorize, digest, loadConfig, pluginGroups, independentCheck } from './config.ts'
 import type { Context } from './context.ts'
 import { Problem, requireThat } from './errors.ts'
 
@@ -98,6 +99,15 @@ function drop(project: Project, row: Draft) {
 type Reference = (purpose: string, source?: Credential['source'], previous?: string) => string
 function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
   const base = { id: v.id!, name: v.name!, environment: v.environment!, owner: v.owner! }
+  if (kind === 'tls') return { ...base, type: kind, host: v.host!, minDays: Number(v.minDays) }
+  if (kind === 'dns')
+    return {
+      ...base,
+      type: kind,
+      host: v.host!,
+      record: dnsRecord.parse(v.record),
+      expected: items(v.expected),
+    }
   if (kind === 'mysql' || kind === 'redis')
     return {
       ...base,
@@ -391,9 +401,7 @@ function problems(p: Project) {
       resource.type === 'runtime' &&
       env &&
       (!env.checks.some((id) =>
-        p.resources.some(
-          (r) => r.id === id && r.type !== 'runtime' && (!('url' in r) || r.url !== resource.url),
-        ),
+        p.resources.some((r) => r.id === id && independentCheck(r, resource)),
       ) ||
         (env.delivery === 'webhook' && env.url === resource.url))
     )

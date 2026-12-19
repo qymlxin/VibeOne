@@ -170,7 +170,9 @@ function routeList(project: Project, changes: Change[]) {
     }
     if (type === 'resource') {
       const r = project.resources.find((r) => r.id === id)
-      if (r)
+      if (r?.type === 'tls') add('TLS ' + r.host + ':443')
+      else if (r?.type === 'dns') add('DNS ' + r.record + ' ' + r.host)
+      else if (r)
         add(
           'url' in r
             ? url(r.url)
@@ -221,6 +223,14 @@ function policy(project: Project, key: string) {
           namespace: item.namespace,
           deployment: item.deployment,
           image: item.image,
+        }
+      if (item.type === 'tls') return { ...base, minDays: item.minDays }
+      if (item.type === 'dns')
+        return {
+          ...base,
+          record: item.record,
+          expectedCount: item.expected.length,
+          expectedDigest: hashObject(item.expected),
         }
       if (item.type === 'search') return { ...base, minimum: item.minimum, scheme: item.scheme }
       if (item.type === 'tempo')

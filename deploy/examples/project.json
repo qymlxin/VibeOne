@@ -134,6 +134,25 @@
           "owner": "Operations"
         },
         {
+          "id": "orders-tls",
+          "type": "tls",
+          "name": "Gateway certificate",
+          "host": "orders.example",
+          "minDays": 30,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "orders-dns",
+          "type": "dns",
+          "name": "Gateway addresses",
+          "host": "orders.example",
+          "record": "A",
+          "expected": ["192.0.2.10", "192.0.2.11"],
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
           "id": "host",
           "type": "node",
           "name": "Orders node",
@@ -291,7 +310,16 @@
           "url": "https://pipeline.example/hooks/shop-live",
           "signingKey": "SHOP_DEPLOY_SIGN",
           "receiptKey": "SHOP_DEPLOY_RECEIPTS",
-          "checks": ["api", "app", "sql", "availability", "errors", "host"]
+          "checks": [
+            "api",
+            "app",
+            "sql",
+            "availability",
+            "errors",
+            "host",
+            "orders-tls",
+            "orders-dns"
+          ]
         }
       ],
       "subscriptions": [

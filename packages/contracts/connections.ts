@@ -1,3 +1,4 @@
+import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
 import { z } from 'zod'
 import { validDraftEndpoint } from './draft-url.ts'
@@ -99,6 +100,8 @@ function valid(f: Field, s: string) {
       return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(s) && Number.isFinite(Number(s))
     case 'slug':
       return slug.test(s)
+    case 'domain':
+      return domainName.safeParse(s).success
     case 'host':
       return dnsName(s)
     case 'digest':
@@ -151,6 +154,21 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     [values.failures, values.recoveries].some((v) => Number(v) < 1 || Number(v) > 10)
   )
     throw Error('巡检触发和恢复次数须为 1 至 10。')
+  if (template.kind === 'tls' || template.kind === 'dns') {
+    values.host = domainName.parse(values.host)
+    if (template.kind === 'tls') {
+      if (!certificateDays.safeParse(Number(values.minDays)).success)
+        throw Error('最低剩余天数须为 1 至 365 的整数。')
+    } else {
+      const answers = expectedAnswers(
+        values.host,
+        dnsRecord.parse(values.record),
+        items(values.expected),
+      )
+      if (!answers) throw Error('请核对记录类型和预期记录值，勿填写重复项。')
+      values.expected = answers.join('\n')
+    }
+  }
   if (values.robot && !/^[A-Za-z0-9_-]{1,128}$/.test(values.robot))
     throw Error('请核对机器人编码。')
   if (template.kind === 'kubernetes' && values.pinned === 'yes' && values.auth !== 'yes')
