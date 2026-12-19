@@ -1,15 +1,15 @@
 import { useState, useRef, type FormEvent } from 'react'
 import { ArrowRight, Download, KeyRound, Info } from 'lucide-react'
-import type { DirectoryMember } from '../../packages/contracts/members.ts'
-import { permissionText } from '../../apps/web/src/labels.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
+import type { DirectoryMember } from '../../../packages/contracts/members.ts'
+import { permissionText } from './labels.ts'
+import { downloadJson } from './download.ts'
 import {
   identityPlan,
   actions,
   actionName,
   type IdentityPlan,
   type IdentityAction,
-} from '../../packages/contracts/identity-plan.ts'
+} from '../../../packages/contracts/identity-plan.ts'
 import './identity.css'
 const intro: Record<IdentityAction, string> = {
   connect: '为已有的实例账号启用企业单点登录。先试一个账号，保留其他管理员的登录方式。',

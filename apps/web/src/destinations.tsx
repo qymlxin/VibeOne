@@ -11,6 +11,7 @@ import {
   GitPullRequest,
   FolderPlus,
   ListChecks,
+  ShieldCheck,
   Inbox as Mail,
   MessageSquare,
   Plug,
@@ -337,8 +338,50 @@ function Members() {
   const { ws, url, demo, refresh, notify } = useApp()
   const allowedHere = allowed(ws.member, 'admin')
   const list = useEndpoint<DirectoryList>(allowedHere ? '/members' : '', 15000)
+  const [identity, open] = useState(false)
+  const show = allowedHere && identity && !!list.data
+  const code = useQuery({
+    queryKey: ['identity-view'],
+    queryFn: () => import('./identity-view.tsx'),
+    enabled: show,
+    staleTime: Infinity,
+  })
   return (
-    <PageShell subtitle="管理本项目的邀请和权限。企业账号由身份管理员维护。">
+    <PageShell
+      subtitle="管理本项目的邀请和权限。企业账号由身份管理员维护。"
+      action={
+        allowedHere && (
+          <button
+            className="outline"
+            disabled={!list.data || !!list.error}
+            onClick={() => open(true)}
+          >
+            <ShieldCheck size={15} />
+            企业登录
+          </button>
+        )
+      }
+    >
+      {show && list.data && (
+        <Modal title="企业登录" wide close={() => open(false)}>
+          {code.data ? (
+            <code.data.IdentityView
+              key={ws.project.id}
+              project={ws.project.id}
+              items={list.data.items}
+              stale={!!list.error}
+              origin={location.origin}
+              serving={list.data.items.some((i) => i.source === 'enterprise')}
+              close={() => open(false)}
+            />
+          ) : (
+            <Waiting
+              error={code.error ? new Error('登录方案加载失败，请重新加载页面。') : undefined}
+              retry={() => location.reload()}
+            />
+          )}
+        </Modal>
+      )}
       {!allowedHere ? (
         <Empty>仅管理员可以管理项目成员。</Empty>
       ) : !list.data ? (

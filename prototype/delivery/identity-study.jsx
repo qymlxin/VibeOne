@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { IdentityView } from './identity-view.tsx'
+import { IdentityView } from '../../apps/web/src/identity-view.tsx'
 const items = [
   { id: 'lin', name: '林知夏', source: 'config', roles: ['admin'], state: 'active' },
   { id: 'chen', name: '陈舟', source: 'config', roles: ['reviewer'], state: 'active' },
