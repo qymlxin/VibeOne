@@ -10,6 +10,7 @@ export type Clarification = {
     actor: Actor
     outcome: 'answered' | 'excluded' | 'reopened'
     revision: number
+    reply?: import('./source-replies.ts').ReplyProof
     note: string
     at: string
   }[]

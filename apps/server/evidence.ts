@@ -96,6 +96,7 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
       id: item.follows.id,
       version: item.follows.version,
       reasonSha256: digest(item.follows.reason),
+      replySha256: item.follows.reply?.sha256,
     },
     project: p,
     requirement: {
@@ -123,6 +124,7 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         revision: d.revision,
         outcome: d.outcome,
         noteSha256: digest(d.note),
+        replySha256: d.reply?.sha256,
       })),
     })),
     runs,

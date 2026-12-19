@@ -1,3 +1,4 @@
+import { adoptReply } from './reply-decisions.ts'
 import type { WorkCommand } from '../../packages/contracts/commands.ts'
 import {
   acceptanceProgress,
@@ -161,7 +162,17 @@ export function work(ctx: Context, c: WorkCommand) {
       const q = item.clarifications?.find((q) => q.id === c.questionId)
       requireThat(q, '问题不属于此需求')
       requireThat(unresolved(q) === (c.outcome !== 'reopened'), '请先核对问题的当前状态', 409)
+      let reply
+      if (c.reply) {
+        requireThat(c.outcome !== 'reopened', '重新打开问题时不能采纳业务回复。')
+        reply = adoptReply(ctx, item, c.reply, {
+          outcome: c.outcome,
+          note: c.note,
+          questionId: q.id,
+        })
+      }
       q.decisions.push({
+        ...(reply ? { reply } : {}),
         actor: by,
         at: store.now(),
         revision: item.version + 1,

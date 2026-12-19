@@ -1,9 +1,11 @@
-import type { Actor, Intake, channelSources } from '../../packages/contracts/model.ts'
+import type { Actor, Intake, Requirement, channelSources } from '../../packages/contracts/model.ts'
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
 import { adoptDraft, discardDraft } from './draft-receipts.ts'
 import { retainedQuestions } from './clarifications.ts'
 import { actor, type Context, requireCoordinator, loadRequirement, update } from './context.ts'
-import { authorize, digest } from './config.ts'
+import { authorize } from './config.ts'
+import { intakeId } from './intake-id.ts'
+import { adoptReply, dismissReply } from './reply-decisions.ts'
 import { conflict, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 import { randomUUID } from 'node:crypto'
@@ -17,10 +19,6 @@ export interface Incoming {
   origin: string
   text: string
   url?: string
-}
-
-export function intakeId(project: string, source: Incoming['source'], externalId: string) {
-  return digest(JSON.stringify([project, source, externalId]))
 }
 
 export function receive(
@@ -92,6 +90,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
     }
   }
   authorize(member, 'product')
+  if (command.type === 'intake.dismissReply') return dismissReply(ctx, command, command.reason)
   if (command.type === 'intake.discardDraft') return discardDraft(ctx, command)
   const selection = pending(
     store,
@@ -111,14 +110,28 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
     command.type === 'intake.link' ? loadRequirement(ctx, command, 'product') : undefined
   if (requirement)
     requireThat(requirement.stage !== 'done', '已交付需求不能追加来源，请新建跟进需求')
+  const id = requirement?.id ?? store.nextId(p)
+  let follows: Requirement['follows']
   if (command.type === 'requirement.create') {
     requireCoordinator(project, command.value.owner)
     if (command.follows) {
       const origin = store.get(p, 'requirement', command.follows.id, command.follows.version)
       requireThat(origin.stage !== 'definition', '原需求还未确认，可先补充原范围', 409)
+      const { reply, ...relation } = command.follows
+      follows = relation
+      if (reply) {
+        requireThat(
+          !selection.length && !command.draft,
+          '回复跟进须单独确认，不可附带草稿或其他收件。',
+        )
+        follows.reply = adoptReply(ctx, origin, reply, {
+          outcome: 'followed',
+          requirement: id,
+          note: relation.reason,
+        })
+      }
     }
   }
-  const id = requirement?.id ?? store.nextId(p)
   if (command.type === 'requirement.create' && command.draft)
     adoptDraft(ctx, command.draft, selection, id)
   for (const entry of selection) {
@@ -138,7 +151,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
       'requirement',
       {
         ...command.value,
-        follows: command.follows,
+        follows,
         clarifications: retainedQuestions(ctx, 1, undefined, command.questions),
         createdBy: actor(member),
         stage: 'definition',

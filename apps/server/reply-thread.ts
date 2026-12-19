@@ -1,7 +1,8 @@
 import type { Intake } from '../../packages/contracts/model.ts'
 import type { SourceReply } from '../../packages/contracts/source-replies.ts'
 import { digest, type Project } from './config.ts'
-import { intakeId, type Incoming } from './intake.ts'
+import type { Incoming } from './intake.ts'
+import { intakeId } from './intake-id.ts'
 import { requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 

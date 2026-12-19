@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { handover } from './ownership.ts'
 import { notificationCommands } from './notifications.ts'
+import { replyRef } from './source-replies.ts'
 import { ticketCommit } from './ticket-imports.ts'
 import { iterationDefinition, iterationNote } from './iterations.ts'
 import { maxIterationScope } from './iteration-limits.ts'
@@ -72,7 +73,7 @@ export const revision = z.strictObject({ id, version: z.number().int().positive(
 const create = z.strictObject({
   type: z.literal('requirement.create'),
   draft: z.uuidv4().optional(),
-  follows: revision.extend({ reason: line }).optional(),
+  follows: revision.extend({ reason: line, reply: replyRef.optional() }).optional(),
   questions: questions.optional(),
   value: definition,
   items: z.array(id).max(30).refine(unique),
@@ -86,6 +87,10 @@ const intake = [
   }),
   z.strictObject({ type: z.literal('intake.dismiss'), items: selection, reason: note }),
   z.strictObject({ type: z.literal('intake.restore'), items: selection }),
+  replyRef.extend({
+    type: z.literal('intake.dismissReply'),
+    reason: z.string().trim().min(1).max(1200),
+  }),
   revision.extend({ type: z.literal('intake.discardDraft') }),
   revision.extend({ type: z.literal('intake.link'), items: selection }),
 ] as const
@@ -132,6 +137,7 @@ const work = [
   revision.extend({ type: z.literal('requirement.ask'), question }),
   revision.extend({
     type: z.literal('requirement.answer'),
+    reply: replyRef.optional(),
     questionId: id,
     outcome: z.enum(['answered', 'excluded', 'reopened']),
     note: z.string().trim().min(1).max(1200),

@@ -311,7 +311,12 @@ export interface Release extends ReleasePlan {
   targetRevision: string
 }
 export interface Requirement extends RecordBase, Definition {
-  follows?: { id: string; version: number; reason: string }
+  follows?: {
+    id: string
+    version: number
+    reason: string
+    reply?: import('./source-replies.ts').ReplyProof
+  }
   clarifications?: Clarification[]
   findings?: import('./review-threads.ts').Finding[]
   createdBy: Actor

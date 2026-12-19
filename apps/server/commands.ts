@@ -32,6 +32,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'intake.add':
     case 'intake.link':
     case 'intake.dismiss':
+    case 'intake.dismissReply':
     case 'intake.restore':
     case 'intake.discardDraft':
     case 'requirement.create':
@@ -95,7 +96,13 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
       .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
       .get(...args)
     if (prior) {
-      if (input.type === 'import.tickets' || input.type === 'requirement.handover')
+      if (
+        input.type === 'import.tickets' ||
+        input.type === 'requirement.handover' ||
+        input.type === 'intake.dismissReply' ||
+        (input.type === 'requirement.answer' && input.reply) ||
+        (input.type === 'requirement.create' && input.follows?.reply)
+      )
         authorize(member, 'product')
       if (prior.digest !== hash) conflict('请求编号已用于不同的操作')
       return JSON.parse(String(prior.result)) as Applied

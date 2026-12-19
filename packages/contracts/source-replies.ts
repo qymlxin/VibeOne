@@ -21,6 +21,12 @@ export const feishuReplyPolicy = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length),
 })
 
+export const replyRef = z.strictObject({
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+  version: z.int().positive(),
+})
+export type ReplyRef = z.infer<typeof replyRef>
+export type ReplyProof = { id: string; sha256: string }
 export interface ReplyThread extends RecordBase {
   provider: 'github' | 'feishu'
   authority: string
