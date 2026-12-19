@@ -1,4 +1,4 @@
-# 准备企业试点交接包
+# 制作企业私有交付包
 
 [English](pilot.md) · [交接设计](../design/delivery/pilot.zh-CN.md) · [企业安装](install.zh-CN.md) · [部署运维](operations.zh-CN.md)
 
@@ -10,8 +10,8 @@
 npm ci
 npm run check
 npm run verify:integrations
-npm run pilot:pack -- --dir ../VibeOne-pilot
-npm run pilot:verify -- --dir ../VibeOne-pilot
+npm run release:pack -- --dir ../VibeOne-release
+npm run release:verify -- --dir ../VibeOne-release
 ```
 
 归档固定到一个提交。已跟踪改动、意外链接、常见凭据文件名和已有目标目录会中止操作。未跟踪改动忽略。源码包包含产品源码、示例、测试、现行文档、项目记忆和原型源文件。交付前仍要人工审查完整内容。个人工具、旧工单目录和历史桌面文档保留在 Git 仓库中。
@@ -21,8 +21,8 @@ npm run pilot:verify -- --dir ../VibeOne-pilot
 若接收方有匹配架构的 Docker 环境，可以在独立构建机上改用下列命令。命令使用当前 Docker 上下文，可能下载构建依赖，保留本地标签 `vibeone:<版本>-<提交号前12位>`。已有同名标签会阻止构建。重复构建同一版本请使用新的独立构建环境。命令不会推送。
 
 ```sh
-npm run pilot:pack -- --dir ../VibeOne-with-image --with-image
-npm run pilot:verify -- --dir ../VibeOne-with-image
+npm run release:pack -- --dir ../VibeOne-with-image --with-image
+npm run release:verify -- --dir ../VibeOne-with-image
 ```
 
 `service.tar` 包含网页和 API。镜像排除了编码执行器与具备部署权限的接收端。核对 `manifest.json` 中的镜像标识、系统、架构和提交号与本地镜像一致。随包的 Compose 步骤在独立目录初始化一个管理员。完整团队模板和独立评审配置见安装指南。
@@ -34,3 +34,21 @@ npm run pilot:verify -- --dir ../VibeOne-with-image
 - `sbom/` 的六份 CycloneDX 软件物料清单由 [npm sbom](https://docs.npmjs.com/cli/v10/commands/npm-sbom/) 在构建前按工作区生成。排除了开发依赖和系统软件，可能包含其他平台的可选二进制包。时间戳和清单序列号每次变化。源码提交相同也不能保证镜像逐字节一致。
 
 - 独立核验 `SHA256SUMS`，通过可信渠道核对来源。外发前审阅许可和实际运行镜像。打包不代签名、不发布、不携带客户凭据，也不授予再分发许可。请按企业自己的流程移交已核验文件。企业专属模板及凭据单独保管。接收方按包内双语 `README` 操作。发现差异时重新获取交接包，请勿覆盖清单绕过核验。
+
+## 按客户主机架构分别打包
+
+如需明确指定 Linux 架构，在能构建该架构的机器使用 [Buildx](https://docs.docker.com/reference/cli/docker/buildx/build/)。指定目标时，镜像标签会追加 `-amd64` 或 `-arm64`。每次都在同一批准提交的干净检出中执行。留意命令错误和目录不完整情况。将打印出的每个平台的指纹分别存放在独立可信记录中。
+
+```sh
+npm run release:pack -- --with-image --platform linux/amd64 --dir ../VibeOne-amd64
+npm run release:pack -- --with-image --platform linux/arm64 --dir ../VibeOne-arm64
+```
+
+接收时使用可信的核验程序和独立取得的**完整**批准提交号、`SHA256SUMS` 文件本身的 SHA-256。下面两个变量使用独立渠道取得的小写十六进制值。选择预期架构，纯源码交接省略 `--platform`。导入前再核验一遍，对照清单检查导入后的镜像 ID 和 Linux 架构。
+
+```sh
+npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
+  --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
+```
+
+新格式 `io.vibeone.release.v1` 附带空白[验收单](../../deploy/pilot/ACCEPTANCE.zh-CN.md)，填写前请另存。镜像包还带有通过 Docker 本地管理的 `manage.sh`，按包内 README 在已核验目录中操作。保留 `pilot:pack` 和 `pilot:verify` 命令别名，校验仍支持 `io.vibeone.pilot.v1`。旧包不含新增工具。另见[交付设计](../design/delivery/distribution.zh-CN.md)。

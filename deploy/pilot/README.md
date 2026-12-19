@@ -1,8 +1,10 @@
-# VibeOne · private pilot
+# VibeOne · private delivery
 
 [简体中文](README.zh-CN.md)
 
 Confirm the sender, expected Git revision and the digest of `SHA256SUMS` through a trusted channel before opening files. From the handoff directory check the copy with `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Stop on any discrepancy. These hashes have no digital signature.
+
+Keep [the acceptance record](ACCEPTANCE.md) outside the verified directory when filling it in. Review the required channels, providers and deployment targets with the customer.
 
 ## Explore offline
 
@@ -54,4 +56,37 @@ Open [the private workspace](http://127.0.0.1:4318/) as `owner` using the local 
 
 ```sh
 docker compose --env-file /dev/null -p vibeone-shop -f compose.yaml down
+```
+
+### Manage the installed instance
+
+Run `bash manage.sh` in this directory with the verified local `VIBEONE_IMAGE` and the existing `VIBEONE_INSTANCE`. Use a new restricted transfer directory separate from the instance. Inside the helper the instance is `/company` and transfer files are under `/transfer`. Put the reviewed `SHOP.connections.json` downloaded from 接入配置 there. Keep production secrets separate. The helper runs under your non-root UID with no network by default. The web container cannot invoke this script.
+
+```sh
+umask 077
+mkdir ../vibeone-transfer
+export VIBEONE_TRANSFER="$(cd ../vibeone-transfer && pwd -P)"
+bash manage.sh instance check
+bash manage.sh connections inventory --project SHOP
+bash manage.sh connections plan --from /transfer/SHOP.connections.json
+```
+
+Follow the extracted `docs/guides/connections.md` for the exact required credentials. Resolve any issues, back up the instance and pause incoming work. Stop the service before applying a change. Review again and use its full approval value. Recreate the container so it sees replaced files. Verify logins, integrations and readiness before reopening traffic.
+
+```sh
+docker compose --env-file /dev/null -p vibeone-shop -f compose.yaml down
+bash manage.sh connections plan --from /transfer/SHOP.connections.json
+bash manage.sh connections apply --from /transfer/SHOP.connections.json --confirm REVIEWED_DIGEST
+bash manage.sh instance check
+docker compose --env-file /dev/null -p vibeone-shop -f compose.yaml up --force-recreate --detach --wait --no-build --pull never
+```
+
+For the installed project and identity commands, replace `npm run projects --` or `npm run identity --` with `bash manage.sh projects` or `bash manage.sh identity`. Omit `--dir`. The connection, project and identity plans read transfer files through a read-only mount. For online discovery use only `bash manage.sh --online identity check` with a reviewed issuer. For audit collection use `bash manage.sh --online audit collect` with a dedicated transfer directory. Keep unrelated secrets out of the transfer directory. See the extracted installation, operations and audit guides.
+
+For database operations use a separate private, writable transfer directory with free space for the backup, rehearsal and migration. Independently verify backup identity and keys. `snapshot backup` selects the installed database, while `verify`, `drill` and `restore` use only the transfer directory. Set `VIBEONE_TRANSFER` separately for signing and verification so the signing key never accompanies the delivered backup. Keep the captured hash outside the backup directory. Replace filenames and `SAVED_HASH` before use.
+
+```sh
+bash manage.sh snapshot backup --to /transfer/first --sign-key /transfer/sign.pem
+bash manage.sh snapshot verify --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
+bash manage.sh snapshot drill --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
 ```

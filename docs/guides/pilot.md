@@ -1,4 +1,4 @@
-# Prepare a private company pilot
+# Prepare a private release
 
 [简体中文](pilot.zh-CN.md) · [Design](../design/delivery/pilot.md) · [Company setup](install.md) · [Operations](operations.md)
 
@@ -10,8 +10,8 @@ Use a reviewed Git checkout on macOS or Linux with Git, tar, Node.js 22.18 or la
 npm ci
 npm run check
 npm run verify:integrations
-npm run pilot:pack -- --dir ../VibeOne-pilot
-npm run pilot:verify -- --dir ../VibeOne-pilot
+npm run release:pack -- --dir ../VibeOne-release
+npm run release:verify -- --dir ../VibeOne-release
 ```
 
 The source comes from one commit. Tracked changes, unexpected links, common credential filenames and existing destination directories stop the operation. Untracked changes are ignored. The archive includes first-party source, examples, tests, current documentation, project memory and prototype sources. Review the entire contents before sharing. The excluded personal tooling, old issue folders and historical desktop archive remain in the Git repository.
@@ -21,8 +21,8 @@ The source comes from one commit. Tracked changes, unexpected links, common cred
 For a recipient with a matching Docker platform, use the following variant on a dedicated builder. This uses the current Docker context, may download build dependencies and leaves a local `vibeone:<version>-<12-character-commit-prefix>` tag. An existing tag blocks the build. Choose a fresh builder for repeated builds. Nothing is pushed.
 
 ```sh
-npm run pilot:pack -- --dir ../VibeOne-with-image --with-image
-npm run pilot:verify -- --dir ../VibeOne-with-image
+npm run release:pack -- --dir ../VibeOne-with-image --with-image
+npm run release:verify -- --dir ../VibeOne-with-image
 ```
 
 `service.tar` includes the web application and API. The image excludes coding agents and the privileged deployment receiver. Match `manifest.json` to the local image ID, OS, architecture and revision label. The supplied Compose recipe initializes a single owner in a separate directory. Use the installation guide for a company template and separate reviewers.
@@ -34,3 +34,21 @@ npm run pilot:verify -- --dir ../VibeOne-with-image
 - The six files in `sbom/` are pre-build CycloneDX software bills of materials generated with [npm sbom](https://docs.npmjs.com/cli/v10/commands/npm-sbom/). They describe each workspace separately. They omit development dependencies and system packages. They can include optional binaries for other platforms. Timestamps and inventory serial numbers change with each run. A source revision alone cannot guarantee identical images across builds.
 
 - Check `SHA256SUMS` independently, confirm provenance over a trusted channel and review licenses and the actual runtime image before external delivery. No signing, publication, customer credentials or permission to redistribute are included. Send the verified bundle using your own distribution process. Keep private tenant templates and credentials separate. Follow the bilingual `README` inside the package. If verification fails, obtain a new copy. Never fix a failed verification by replacing the checksum list.
+
+## Build one package per customer platform
+
+For a repeatable choice of Linux target, use [Buildx](https://docs.docker.com/reference/cli/docker/buildx/build/) on a builder that supports the target. The explicit platform adds `-amd64` or `-arm64` to the tag. Run each build on a clean checkout of the same approved commit. Watch for an error exit or incomplete directory. Keep the printed digest for each platform in a separate trusted record.
+
+```sh
+npm run release:pack -- --with-image --platform linux/amd64 --dir ../VibeOne-amd64
+npm run release:pack -- --with-image --platform linux/arm64 --dir ../VibeOne-arm64
+```
+
+On receipt use trusted verification code and the **full** approved Git commit and SHA-256 of the exact `SHA256SUMS` file supplied separately. Replace the two shell variables with independent lowercase hexadecimal values. Select the expected architecture or omit `--platform` for source-only handoffs. Repeat the check before importing a verified image. Compare the imported ID and Linux architecture to the manifest.
+
+```sh
+npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
+  --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST"
+```
+
+The new format `io.vibeone.release.v1` includes a blank [acceptance record](../../deploy/pilot/ACCEPTANCE.md). Copy it out before filling it in. Image packages also carry `manage.sh` for local administration with Docker. Use it from the verified directory as documented in its README. The `pilot:pack` and `pilot:verify` aliases still work and verification accepts `io.vibeone.pilot.v1`. Old handoffs do not contain the new tools. Review the [distribution design](../design/delivery/distribution.md).

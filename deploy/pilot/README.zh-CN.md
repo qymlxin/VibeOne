@@ -1,8 +1,10 @@
-# VibeOne · 企业试点交接包
+# VibeOne · 企业私有交付包
 
 [English](README.md)
 
 打开文件前，请通过可信渠道确认发送方、预期的 Git 提交号和 `SHA256SUMS` 自身的摘要。进入交接目录，在 Linux 使用 `sha256sum -c SHA256SUMS`，在 macOS 使用 `shasum -a 256 -c SHA256SUMS`。遇到不一致先停止。摘要不含数字签名。
+
+填写前先将[验收单](ACCEPTANCE.zh-CN.md)复制到已核验目录以外。与客户核实本次需验收的渠道、服务商和部署目标。
 
 ## 离线体验
 
@@ -54,4 +56,37 @@ curl --noproxy '*' -fsS http://127.0.0.1:4318/readyz
 
 ```sh
 docker compose --env-file /dev/null -p vibeone-shop -f compose.yaml down
+```
+
+### 管理已安装的实例
+
+在本目录执行 `bash manage.sh`，沿用已核验的本地 `VIBEONE_IMAGE` 与已初始化的 `VIBEONE_INSTANCE`。新建与实例分离的私有交接目录。脚本内实例为 `/company`，交接文件位于 `/transfer`。把从「接入配置」下载并已审查的 `SHOP.connections.json` 放入交接目录。单独保管生产凭据。脚本使用当前非 root 身份，默认断网运行。网页容器无法调用本脚本。
+
+```sh
+umask 077
+mkdir ../vibeone-transfer
+export VIBEONE_TRANSFER="$(cd ../vibeone-transfer && pwd -P)"
+bash manage.sh instance check
+bash manage.sh connections inventory --project SHOP
+bash manage.sh connections plan --from /transfer/SHOP.connections.json
+```
+
+按解包后的 `docs/guides/connections.zh-CN.md` 准备操作人员需提供的凭据，解决问题，备份实例并暂停入口任务。变更前停止服务，重新试算，复核后代入完整确认值。重建容器以读取替换后的配置文件。开放流量前核对登录、集成和就绪状态。
+
+```sh
+docker compose --env-file /dev/null -p vibeone-shop -f compose.yaml down
+bash manage.sh connections plan --from /transfer/SHOP.connections.json
+bash manage.sh connections apply --from /transfer/SHOP.connections.json --confirm REVIEWED_DIGEST
+bash manage.sh instance check
+docker compose --env-file /dev/null -p vibeone-shop -f compose.yaml up --force-recreate --detach --wait --no-build --pull never
+```
+
+已有实例的项目及身份命令，将 `npm run projects --` 或 `npm run identity --` 分别替换为 `bash manage.sh projects` 或 `bash manage.sh identity`，省略 `--dir`。接入、项目与身份方案通过只读挂载读取交接文件。检查已核准的签发方时可主动联网运行 `bash manage.sh --online identity check`。采集审计时使用独立交接目录和 `bash manage.sh --online audit collect`。不要将无关凭据放入交接目录。参见解包后的安装、运维和审计指南。
+
+数据库操作单独指定可写私有交接目录，预留快照、演练和迁移空间。独立核实备份来源及密钥。`snapshot backup` 自动选择已安装数据库，`verify`、`drill` 和 `restore` 仅挂载交接目录。签名和校验时分别设置 `VIBEONE_TRANSFER`，签名私钥不得随备份交接。将摘要独立保存在快照目录外。操作前替换文件名和 `SAVED_HASH`。
+
+```sh
+bash manage.sh snapshot backup --to /transfer/first --sign-key /transfer/sign.pem
+bash manage.sh snapshot verify --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
+bash manage.sh snapshot drill --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
 ```

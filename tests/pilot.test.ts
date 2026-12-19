@@ -1,9 +1,25 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  copyFileSync,
+  linkSync,
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { checksumList, trackedFiles, verifyPackage } from '../scripts/pilot-files.ts'
+import {
+  acceptanceFiles,
+  checksumList,
+  releaseFormat,
+  trackedFiles,
+  verifyPackage,
+} from '../scripts/pilot-files.ts'
 import { scopes } from '../scripts/inventory.ts'
 
 const revision = 'a'.repeat(40)
@@ -95,4 +111,67 @@ test('image payloads are mandatory only when declared and checksums cannot list 
   await assert.rejects(verifyPackage(root), /checksum mismatch/)
   rmSync(join(root, 'service.tar'))
   await assert.rejects(verifyPackage(root), /Incomplete/)
+})
+
+async function releaseSample(t: TestContext, arch?: string) {
+  const root = await sample(t, !!arch)
+  const file = join(root, 'manifest.json')
+  const manifest = JSON.parse(readFileSync(file, 'utf8'))
+  manifest.format = releaseFormat
+  manifest.sourceFiles = 750
+  if (arch) {
+    manifest.image.architecture = arch
+    manifest.image.tag += '-' + arch
+    writeFileSync(join(root, 'manage.sh'), '#!/bin/sh')
+  }
+  for (const f of acceptanceFiles) writeFileSync(join(root, f), 'Pending')
+  writeFileSync(file, JSON.stringify(manifest))
+  const checksums = await checksumList(root)
+  writeFileSync(join(root, 'SHA256SUMS'), checksums)
+  return { root, file, manifest, sha256: createHash('sha256').update(checksums).digest('hex') }
+}
+
+test('a full revision, an independent checksum digest and target architecture pin each delivery', async (t) => {
+  for (const arch of ['arm64', 'amd64']) {
+    const { root, sha256, file, manifest } = await releaseSample(t, arch)
+    const platform = 'linux/' + arch
+    assert.equal(await verifyPackage(root, { revision, sha256, platform }), sha256)
+    await assert.rejects(
+      verifyPackage(root, { revision: revision.slice(0, 12) }),
+      /revision mismatch/,
+    )
+    await assert.rejects(
+      verifyPackage(root, { platform: arch === 'arm64' ? 'linux/amd64' : 'linux/arm64' }),
+      /platform mismatch/,
+    )
+    await assert.rejects(verifyPackage(root, { platform: 'windows/amd64' }), /Expected --platform/)
+    writeFileSync(join(root, 'README.md'), 'changed instructions')
+    writeFileSync(join(root, 'SHA256SUMS'), await checksumList(root))
+    await assert.rejects(verifyPackage(root, { sha256 }), /Independent/)
+    manifest.image.tag += '-wrong'
+    writeFileSync(file, JSON.stringify(manifest))
+    await assert.rejects(verifyPackage(root), /image identity/)
+    writeFileSync(file, 'x'.repeat(8193))
+    await assert.rejects(verifyPackage(root), /oversized/)
+  }
+})
+test('image-less releases carry both acceptance forms and reject image pins and helpers', async (t) => {
+  const { root, sha256 } = await releaseSample(t)
+  assert.equal(await verifyPackage(root, { revision, sha256 }), sha256)
+  await assert.rejects(verifyPackage(root, { platform: 'linux/amd64' }), /platform mismatch/)
+  writeFileSync(join(root, 'manage.sh'), 'unexpected')
+  await assert.rejects(verifyPackage(root), /unexpected/)
+  rmSync(join(root, 'manage.sh'))
+  rmSync(join(root, 'ACCEPTANCE.md'))
+  await assert.rejects(verifyPackage(root), /Incomplete/)
+})
+test('a release cannot omit offline tooling, alias files with hard links or grow the checksum file', async (t) => {
+  const { root } = await releaseSample(t, 'amd64')
+  const script = join(root, 'manage.sh')
+  rmSync(script)
+  await assert.rejects(verifyPackage(root), /Incomplete/)
+  linkSync(join(root, 'README.md'), script)
+  await assert.rejects(verifyPackage(root), /regular file/)
+  writeFileSync(join(root, 'SHA256SUMS'), ' '.repeat(8193))
+  await assert.rejects(verifyPackage(root), /oversized/)
 })

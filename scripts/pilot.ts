@@ -14,7 +14,15 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { scopes, workspaceInventory } from './inventory.ts'
-import { checksumList, productPaths, trackedFiles, verifyPackage } from './pilot-files.ts'
+import {
+  acceptanceFiles,
+  checksumList,
+  platformArch,
+  productPaths,
+  releaseFormat,
+  trackedFiles,
+  verifyPackage,
+} from './pilot-files.ts'
 
 function text(command: string, args: string[], cwd = process.cwd()) {
   return execFileSync(command, args, {
@@ -29,14 +37,21 @@ function run(cwd: string, command: string, ...args: string[]) {
 function json(path: string, value: unknown) {
   writeFileSync(path, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
 }
-function imageFor(source: string, output: string, version: string, revision: string) {
-  const tag = 'vibeone:' + version + '-' + revision.slice(0, 12)
+function imageFor(
+  source: string,
+  output: string,
+  version: string,
+  revision: string,
+  platform?: string,
+) {
+  const arch = platformArch(platform)
+  const tag = 'vibeone:' + version + '-' + revision.slice(0, 12) + (arch ? '-' + arch : '')
   if (text('docker', ['image', 'ls', '--quiet', tag]))
     throw Error('Image tag already exists: ' + tag)
   run(
     source,
     'docker',
-    'build',
+    ...(platform ? ['buildx', 'build', '--load', '--platform', platform] : ['build']),
     '--target',
     'service',
     '--tag',
@@ -47,16 +62,26 @@ function imageFor(source: string, output: string, version: string, revision: str
     'org.opencontainers.image.version=' + version,
     '.',
   )
-  const [image] = JSON.parse(text('docker', ['image', 'inspect', tag]))
-  if (image.Config.Labels['org.opencontainers.image.revision'] !== revision || image.Os !== 'linux')
-    throw Error('Unexpected service image')
+  function inspect() {
+    const [image] = JSON.parse(text('docker', ['image', 'inspect', tag]))
+    if (
+      image?.Config?.Labels?.['org.opencontainers.image.revision'] !== revision ||
+      image.Config.Labels['org.opencontainers.image.version'] !== version ||
+      image.Os !== 'linux' ||
+      !['amd64', 'arm64'].includes(image.Architecture) ||
+      (arch && image.Architecture !== arch) ||
+      !/^sha256:[a-f0-9]{64}$/.test(image.Id)
+    )
+      throw Error('Unexpected service image')
+    return image
+  }
+  const image = inspect()
   run(source, 'docker', 'image', 'save', '--output', join(output, 'service.tar'), tag)
-  if (text('docker', ['image', 'inspect', '--format', '{{.Id}}', tag]) !== image.Id)
-    throw Error('Local image changed while saving')
+  if (inspect().Id !== image.Id) throw Error('Local image changed while saving')
   return { tag, id: image.Id, os: image.Os, architecture: image.Architecture }
 }
 
-async function prepare(work: string, withImage: boolean) {
+async function prepare(work: string, withImage: boolean, platform?: string) {
   if (text('git', ['rev-parse', '--show-toplevel']) !== process.cwd())
     throw Error('Run from the Git root')
   const revision = text('git', ['rev-parse', '--verify', 'HEAD^{commit}'])
@@ -104,7 +129,9 @@ async function prepare(work: string, withImage: boolean) {
   run(study, process.execPath, 'build.mjs')
   copyFileSync(join(study, 'preview.html'), join(output, 'preview.html'))
   copyFileSync(join(source, 'compose.yaml'), join(output, 'compose.yaml'))
-  const image = withImage ? imageFor(source, output, version, revision) : undefined
+  const image = withImage ? imageFor(source, output, version, revision, platform) : undefined
+  for (const name of [...acceptanceFiles, ...(image ? ['manage.sh'] : [])])
+    copyFileSync(join(source, 'deploy/pilot', name), join(output, name), constants.COPYFILE_EXCL)
   for (const file of ['README.md', 'README.zh-CN.md']) {
     const guide = readFileSync(join(source, 'deploy/pilot', file), 'utf8')
     const body = image
@@ -113,7 +140,7 @@ async function prepare(work: string, withImage: boolean) {
     writeFileSync(join(output, file), body.trimEnd() + '\n', { flag: 'wx' })
   }
   json(join(output, 'manifest.json'), {
-    format: 'io.vibeone.pilot.v1',
+    format: releaseFormat,
     version,
     revision,
     sourceFiles: count,
@@ -123,12 +150,12 @@ async function prepare(work: string, withImage: boolean) {
   return output
 }
 
-async function pack(target: string, withImage: boolean) {
+async function pack(target: string, withImage: boolean, platform?: string) {
   if (lstatSync(target, { throwIfNoEntry: false }))
     throw Error('Destination exists. Choose a new --dir.')
   const work = mkdtempSync(join(tmpdir(), 'vibeone-release-'))
   try {
-    const output = await prepare(work, withImage)
+    const output = await prepare(work, withImage, platform)
     // Reserve the new directory only after a successful build. Publish the checksum list last.
     mkdirSync(target, { mode: 0o700 })
     for (const name of ['contracts', 'sbom']) mkdirSync(join(target, name), { mode: 0o700 })
@@ -139,7 +166,7 @@ async function pack(target: string, withImage: boolean) {
       if (lstatSync(join(output, path)).isFile())
         copyFileSync(join(output, path), join(target, path), constants.COPYFILE_EXCL)
     }
-    await verifyPackage(target)
+    return await verifyPackage(target, { platform })
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -149,23 +176,40 @@ try {
   const { positionals, values, tokens } = parseArgs({
     allowPositionals: true,
     tokens: true,
-    options: { dir: { type: 'string' }, 'with-image': { type: 'boolean' } },
+    options: {
+      dir: { type: 'string' },
+      'with-image': { type: 'boolean' },
+      platform: { type: 'string' },
+      revision: { type: 'string' },
+      sha256: { type: 'string' },
+    },
   })
   if (
     !values.dir ||
     positionals.length !== 1 ||
     !['pack', 'verify'].includes(positionals[0]!) ||
     (positionals[0] === 'verify' && values['with-image']) ||
+    (positionals[0] === 'pack' &&
+      (values.revision !== undefined ||
+        values.sha256 !== undefined ||
+        (values.platform !== undefined && !values['with-image']))) ||
     tokens.filter((t) => t.kind === 'option').length !== Object.keys(values).length
   )
-    throw Error('Expected pack --dir NEW_DIRECTORY [--with-image] or verify --dir DIRECTORY')
+    throw Error(
+      'Expected pack --dir NEW_DIRECTORY [--with-image [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM]',
+    )
+  const { revision, sha256, platform } = values
+  platformArch(platform)
   const target = resolve(values.dir)
-  if (positionals[0] === 'pack') await pack(target, values['with-image'] ?? false)
-  else await verifyPackage(target)
-  console.info('Verified pilot package', target)
+  const digest =
+    positionals[0] === 'pack'
+      ? await pack(target, values['with-image'] ?? false, platform)
+      : await verifyPackage(target, { revision, sha256, platform })
+  console.info('Verified release directory', target)
+  console.info('SHA256SUMS SHA256', digest)
 } catch (error) {
   console.error(
-    error instanceof Error ? error.message : 'Could not prepare or verify the pilot package',
+    error instanceof Error ? error.message : 'Could not prepare or verify the release directory',
   )
   process.exitCode = 1
 }

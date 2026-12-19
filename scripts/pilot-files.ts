@@ -96,7 +96,22 @@ const standard = [
   'contracts/setup.schema.json',
   ...scopes.map((scope) => 'sbom/' + scope + '.cdx.json'),
 ]
-function payload(root: string) {
+export type Pins = { revision?: string; sha256?: string; platform?: string }
+export function platformArch(platform?: string) {
+  if (platform === undefined) return undefined
+  if (platform !== 'linux/arm64' && platform !== 'linux/amd64')
+    throw Error('Expected --platform linux/arm64 or linux/amd64')
+  return platform.slice(6)
+}
+export const releaseFormat = 'io.vibeone.release.v1'
+export const acceptanceFiles = ['ACCEPTANCE.md', 'ACCEPTANCE.zh-CN.md']
+function regular(path: string, limit = Number.MAX_SAFE_INTEGER) {
+  const file = lstatSync(path)
+  if (!file.isFile() || file.nlink !== 1) throw Error('Expected an unlinked regular file')
+  if (!file.size || file.size > limit) throw Error('Empty or oversized file')
+}
+function payload(root: string, pins: Pins) {
+  const arch = platformArch(pins.platform)
   if (!lstatSync(root).isDirectory()) throw Error('Expected a directory')
   const paths: string[] = []
   for (const item of readdirSync(root, { withFileTypes: true })) {
@@ -111,27 +126,45 @@ function payload(root: string) {
       if (item.name !== 'SHA256SUMS') paths.push(item.name)
     }
   }
-  if (lstatSync(join(root, 'manifest.json')).size > 8192) throw Error('Oversized manifest')
+  regular(join(root, 'manifest.json'), 8192)
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
   if (
-    manifest?.format !== 'io.vibeone.pilot.v1' ||
+    (manifest?.format !== 'io.vibeone.pilot.v1' && manifest?.format !== releaseFormat) ||
+    (manifest.format === releaseFormat &&
+      (!Number.isSafeInteger(manifest.sourceFiles) ||
+        manifest.sourceFiles < 2 ||
+        Object.keys(manifest).some(
+          (k) => !['format', 'revision', 'version', 'sourceFiles', 'image'].includes(k),
+        ))) ||
     typeof manifest.revision !== 'string' ||
     typeof manifest.version !== 'string' ||
     !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(manifest.revision) ||
     !/^\d+\.\d+\.\d+$/.test(manifest.version)
   )
-    throw Error('Invalid pilot manifest')
-  const expected = [...standard]
+    throw Error('Invalid release manifest')
+  if (pins.revision !== undefined && manifest.revision !== pins.revision)
+    throw Error('Release revision mismatch')
+  if (arch && manifest.image?.architecture !== arch) throw Error('Release platform mismatch')
+  const release = manifest.format === releaseFormat
+  const expected = [...standard, ...(release ? acceptanceFiles : [])]
   if (manifest.image !== undefined) {
+    const tag = 'vibeone:' + manifest.version + '-' + manifest.revision.slice(0, 12)
     if (
       typeof manifest.image?.id !== 'string' ||
       typeof manifest.image.architecture !== 'string' ||
       !/^sha256:[a-f0-9]{64}$/.test(manifest.image.id) ||
       manifest.image.os !== 'linux' ||
       !/^[a-z0-9_]+$/.test(manifest.image.architecture) ||
-      manifest.image.tag !== 'vibeone:' + manifest.version + '-' + manifest.revision.slice(0, 12)
+      (release &&
+        (!['arm64', 'amd64'].includes(manifest.image.architecture) ||
+          Object.keys(manifest.image).some(
+            (k) => !['id', 'architecture', 'os', 'tag'].includes(k),
+          ))) ||
+      (manifest.image.tag !== tag &&
+        !(release && manifest.image.tag === tag + '-' + manifest.image.architecture))
     )
-      throw Error('Invalid pilot image identity')
+      throw Error('Invalid release image identity')
+    if (release) expected.push('manage.sh')
     expected.push('service.tar')
   }
   if (paths.length !== expected.length || paths.some((p) => !expected.includes(p)))
@@ -139,11 +172,11 @@ function payload(root: string) {
   return paths.sort()
 }
 
-export async function checksumList(root: string) {
+export async function checksumList(root: string, pins: Pins = {}) {
   const lines: string[] = []
-  for (const file of payload(root)) {
+  for (const file of payload(root, pins)) {
     const path = join(root, file)
-    if (!lstatSync(path).size) throw Error('Empty handoff file ' + file)
+    regular(path)
     const hash = createHash('sha256')
     for await (const chunk of createReadStream(path)) hash.update(chunk)
     lines.push(hash.digest('hex') + '  ' + file)
@@ -151,14 +184,15 @@ export async function checksumList(root: string) {
   return lines.join('\n') + '\n'
 }
 
-export async function verifyPackage(root: string) {
-  const expected = await checksumList(root)
+export async function verifyPackage(root: string, pins: Pins = {}) {
+  if (!lstatSync(root).isDirectory()) throw Error('Expected a directory')
   const path = join(root, 'SHA256SUMS')
-  const file = lstatSync(path)
-  if (
-    !file.isFile() ||
-    file.size !== Buffer.byteLength(expected) ||
-    readFileSync(path, 'utf8') !== expected
-  )
-    throw Error('Pilot checksum mismatch')
+  regular(path, 8192)
+  const list = readFileSync(path)
+  const sha256 = createHash('sha256').update(list).digest('hex')
+  if (pins.sha256 !== undefined && sha256 !== pins.sha256)
+    throw Error('Independent SHA256SUMS digest mismatch')
+  const expected = await checksumList(root, pins)
+  if (!list.equals(Buffer.from(expected))) throw Error('Release checksum mismatch')
+  return sha256
 }
