@@ -92,3 +92,17 @@ npm run restore -- --from .vibeone/snapshots/first --to .vibeone/recovered/data
 2. Review the high-water mark and held counts. Reconcile upstream messages, pipeline attempt IDs, active incidents, subscriptions and worker checkout trees against changes since the backup. Review old attempts before sending receipts or retrying failed deliveries. Never run two active instances against the same customer integrations.
 
 3. After stopping the old service, point `VIBEONE_DATA_DIR` or the volume mount at the verified recovery directory, use the matching configuration and credentials, and start exactly one process. Confirm readiness, project membership, the latest timeline and a test check before restoring traffic. `--instance` always reads the named directory’s `data/`.
+
+## Continuous resource monitoring
+
+In **接入配置 → 基础设施 → 定时巡检**, reference an existing resource or add one in the same plan. Set the interval, severity and consecutive trigger and recovery thresholds. No extra credential is needed. Review and activate the plan on the host. To configure directly, put this rule in the project's `monitors` array. The `id` must be unique within the array and equal the resource ID.
+
+```json
+{"id":"orders-ready","interval":60,"failures":3,"recoveries":2,"severity":"warning"}
+```
+
+The service checks up to twelve targets concurrently, without overlapping a manual check for the same resource. Select 30, 60, 300, 900 or 3600 seconds and 1–10 samples for either threshold. Both `unknown` and `unhealthy` count toward opening one incident. Only healthy samples advance recovery. Time gaps longer than two intervals reset the count. Preview and release observation still need explicit checks. Active incidents block delivery confirmation.
+
+Use the resource directory to inspect the previous 24 results, time and latency. The `vibeone_resource_monitors{state=...}` gauge counts `healthy`, `unhealthy`, `unknown`, `waiting`, `paused` and `late` rules. Late means the next due time passed by one interval. Check service availability and capacity when this persists. Subscribe to `incident` events for state changes. Avoid duplicating the same alert in Alertmanager and this monitor.
+
+Operators can pause for 15, 30, 60, 120 or 480 minutes with a reason. Pauses retain active incidents. After restoring a backup, review each previously registered monitor and explicitly resume it. Changing or retiring a rule may leave an earlier incident detached. Verify actual recovery before manually resolving it. [Details](../design/delivery/monitor.md).
