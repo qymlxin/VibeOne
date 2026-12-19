@@ -1,3 +1,4 @@
+import { chatChannels } from '../../packages/contracts/model.ts'
 import type { WecomCheck } from '../../packages/contracts/wecom.ts'
 import { Scope, Registry } from '../../packages/plugin-sdk/src/index.ts'
 import { type Config, type Project } from './config.ts'
@@ -22,8 +23,7 @@ export function receiveChat(store: Store, project: Project, entry: Delivery) {
 }
 
 export type Connection = 'disabled' | 'starting' | 'connected' | 'disconnected' | 'failed'
-const channels = ['feishu', 'dingtalk', 'wecom'] as const
-type Channel = (typeof channels)[number]
+type Channel = (typeof chatChannels)[number]
 type Client = { status: () => Connection; check?: () => WecomCheck | undefined }
 
 export class ChatConnections {
@@ -43,7 +43,7 @@ export class ChatConnections {
   }
   async start(config: Config, store: Store) {
     for (const project of config.projects)
-      for (const channel of channels) {
+      for (const channel of chatChannels) {
         if (this.closed) return
         if (!project[channel]) continue
         const key = project.id + '/' + channel

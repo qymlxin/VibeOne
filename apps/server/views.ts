@@ -260,6 +260,8 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     .prepare('SELECT requirement FROM favorites WHERE project=? AND member=?')
     .all(p, member.id)
     .map((row) => String(row.requirement))
+  const wecom = project.wecom ? chat.status(p, 'wecom') : 'disabled'
+  const wecomCheck = project.wecom && allowed(member, 'admin') ? chat.wecomCheck(p) : undefined
   const integrations: Integration[] = [
     ...(['codex', 'claude'] as const).map((id) => ({
       id,
@@ -287,6 +289,14 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
       kind: 'chat',
       status: chat.status(p, 'dingtalk'),
       description: 'DingTalk Stream',
+    },
+    {
+      id: 'wecom',
+      name: '企业微信',
+      kind: 'chat',
+      status: project.wecom && wecom === 'disabled' ? 'configured' : wecom,
+      description: '官方智能机器人 · 只读文本',
+      ...(wecomCheck ? { wecomCheck } : {}),
     },
     {
       id: 'github',

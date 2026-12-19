@@ -82,14 +82,13 @@ export const stageRoles: Record<Stage, readonly Role[]> = {
 }
 export const canEditCode = (role: Role) =>
   role === 'frontend' || role === 'backend' || role === 'developer'
+export const chatChannels = ['feishu', 'dingtalk', 'wecom'] as const
 export const channelSources = [
   'manual',
   'github',
   'gitlab',
   'jira',
-  'feishu',
-  'dingtalk',
-  'wecom',
+  ...chatChannels,
   'cloudevents',
   'incident',
 ] as const

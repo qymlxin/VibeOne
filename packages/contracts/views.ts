@@ -38,6 +38,7 @@ export interface Integration {
   status:
     'restricted' | 'disabled' | 'configured' | 'starting' | 'connected' | 'disconnected' | 'failed'
   description: string
+  wecomCheck?: import('./wecom.ts').WecomCheck
 }
 export interface Workspace {
   project: ProjectRef

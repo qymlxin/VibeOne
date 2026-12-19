@@ -1,4 +1,5 @@
-import { allowed, buildPasses, engines } from '../../packages/contracts/model.ts'
+import { wecomPolicy } from './wecom-message.ts'
+import { allowed, buildPasses, engines, chatChannels } from '../../packages/contracts/model.ts'
 import {
   readinessReport,
   type CheckId,
@@ -78,18 +79,19 @@ export function readiness(
   ).length
   add('examples', reserved ? 'blocked' : 'verified', reserved, addresses.length)
 
-  const configured = (
-    ['github', 'gitlab', 'jira', 'cloudevents', 'feishu', 'dingtalk'] as const
-  ).filter((id) => (id === 'cloudevents' ? p.intakeKey : p[id]))
-  const links = (['feishu', 'dingtalk'] as const)
-    .filter((name) => p[name])
-    .map((name) => chat.status(project, name))
+  const configured = (['github', 'gitlab', 'jira', 'cloudevents', ...chatChannels] as const).filter(
+    (id) => (id === 'cloudevents' ? p.intakeKey : p[id]),
+  )
+  const links = chatChannels.filter((name) => p[name]).map((name) => chat.status(project, name))
   const found = new Set(
     store.db
       .prepare(
-        "SELECT DISTINCT json_extract(body,'$.source') AS source FROM records WHERE project=? AND kind='intake' AND updated>=? AND json_extract(body,'$.createdAt') BETWEEN ? AND ?",
+        `SELECT DISTINCT json_extract(body,'$.source') AS source FROM records
+          WHERE project=? AND kind='intake' AND updated>=?
+            AND json_extract(body,'$.createdAt') BETWEEN ? AND ?
+            AND (json_extract(body,'$.source')<>'wecom' OR json_extract(body,'$.wecom.policy')=?)`,
       )
-      .all(project, since, since, captured)
+      .all(project, since, since, captured, wecomPolicy(p) ?? null)
       .map((row) => row.source),
   )
   const recent = configured.filter((s) => found.has(s)).length
