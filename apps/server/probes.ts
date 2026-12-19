@@ -109,7 +109,11 @@ async function sampleRuntime(
   if (!matchesRuntime(data.target, r.target) || data.candidate?.digest !== candidate)
     return unknown('部署目标、策略指纹或候选制品已变化')
   const mismatch = !!expected && data.current.digest !== expected
-  const runtime = { profile: data.target.profile, current: data.current, candidate: data.candidate }
+  const runtime = {
+    profile: data.target.profile,
+    current: data.current,
+    ...(data.candidate ? { candidate: data.candidate } : {}),
+  }
   const summary =
     r.target.name +
     ' · ' +
@@ -275,7 +279,7 @@ export class Probes {
           exclusive(store, project.id, resource.environment, preview.id)
         }
         const probe = store.insert(project.id, 'probe', {
-          preview,
+          ...(preview ? { preview } : {}),
           resource: id,
           ...link,
           ...result,
