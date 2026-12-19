@@ -1,6 +1,6 @@
 # VibeOne 0.3.1 · Release scope and open acceptance work
 
-[简体中文](release-0.3.zh-CN.md) · [Package verification](pilot.md) · [Installation](install.md) · [Site acceptance](offline-acceptance.md) · [Support diagnostics](support.md)
+[简体中文](release-0.3.zh-CN.md) · [Release verification results](release-0.3-verification.md) · [Package verification](pilot.md) · [Installation](install.md) · [Site acceptance](offline-acceptance.md) · [Support diagnostics](support.md)
 
 Use this version for an independently hosted company workspace. Each company has a separate service, database, credentials and storage. Members can switch between authorized projects within their company. One process writes to the local SQLite database. The interface is in Simplified Chinese. The offline installer and interactive study are separate from the live, authenticated application.
 

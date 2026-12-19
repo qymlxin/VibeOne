@@ -7,6 +7,7 @@ Start with the scenario below. Each section pairs operating instructions with de
 ## Receive and install a release
 
 - [VibeOne 0.3.1 · Release scope and open acceptance work](guides/release-0.3.md)
+- [0.3.1 verification results and digests](guides/release-0.3-verification.md) · [Offline verification supplement](../deploy/verification/README.md)
 - [Prepare a private release](guides/pilot.md)
 - [Verify the loaded service image](guides/image-verification.md)
 - [Record a private installation review](guides/offline-acceptance.md)
