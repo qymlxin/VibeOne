@@ -7,6 +7,7 @@ import { hostDelivery, inspectHost } from './engine.ts'
 import { runtimeDriver, render } from './drivers.ts'
 import { hostSettings, resolveHost } from './profile.ts'
 import { packBundle, stageBundle } from './bundles.ts'
+import { exportTraffic, packTraffic } from './traffic.ts'
 
 function json(value: unknown) {
   console.info(JSON.stringify(value, null, 2))
@@ -19,14 +20,24 @@ async function main() {
     console.info(await packBundle(root, arg))
     return
   }
+  if (command === 'pack-route' && arg && flag) {
+    console.info(await packTraffic(root, arg, flag))
+    return
+  }
   if (command === 'stage' && arg && flag) {
     await stageBundle(root, join(arg, 'releases'), sha256.parse(flag))
     console.info(flag)
     return
   }
-  if ((command === 'target' && !arg) || (command === 'render' && arg && !flag)) {
+  if (
+    (command === 'target' && !arg) ||
+    ((command === 'render' || command === 'traffic') && arg && !flag)
+  ) {
     const { profile, spec } = resolveHost(JSON.parse(read(join(root, 'config.json'), 65536)))
     if (command === 'target') json(spec.runtime)
+    else if (command === 'traffic' && 'pools' in profile)
+      json(await exportTraffic(spec, profile, sha256.parse(arg)))
+    else if (command === 'traffic') throw Error('Only gateways can export traffic policies')
     else process.stdout.write(await render(profile, spec, sha256.parse(arg)))
     return
   }
@@ -78,7 +89,7 @@ main().catch(() => {
     'Runtime unavailable. Check the arguments, private configuration, local service, staged versions and exclusive receiver lease.',
   )
   console.error(
-    'Usage: runtime pack SOURCE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|check|inspect|serve|status|recover) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged]',
+    'Usage: runtime pack SOURCE LAYOUT | pack-route TEMPLATE CANDIDATE LAYOUT | stage LAYOUT HOME DIGEST | (target|render|traffic|check|inspect|serve|status|recover) DIRECTORY [DIGEST or ATTEMPT] [--verified-unchanged]',
   )
   process.exitCode = 1
 })
