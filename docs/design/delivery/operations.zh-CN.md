@@ -29,3 +29,5 @@
 为可复现的 Linux 演练，在私有临时目录运行仅采集内存的 [node_exporter](https://github.com/prometheus/node_exporter) 和使用[文件存储的 Loki](https://grafana.com/docs/loki/latest/configure/examples/configuration-examples/)。仅监听回环随机端口。核对真实内存读数。通过 [Loki API](https://grafana.com/docs/loki/latest/reference/loki-http-api/) 写入模拟日志，验证错误阈值可以改变结论、不返回原文、断连不能通过。演练独立于服务进程，结束时停止临时服务。
 
 集群验证采用一次性 [K3s](https://docs.k3s.io/cli/server)，不挂载主机目录、不读取已有集群上下文、不开放外部端口。[导入本地镜像](https://docs.k3s.io/add-ons/import-images)，先对基础清单做服务端预演。若缺少 [ReadWriteOncePod](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) 所需的存储，则仅在演练中替换卷。通过[最小权限示例](../../../deploy/examples/monitoring/role.yaml)为短期凭据开放指定 Deployment 的读取权限。分别验证就绪、副本数降为零和读取其他对象被拒绝。生产基础清单保持独立。
+
+K3s 演练中已复现先建 Service 时的启动冲突。[Kubernetes 服务发现](https://kubernetes.io/docs/tutorials/services/connect-applications-service/)可能注入 `VIBEONE_PORT=tcp://…`，覆盖镜像中的数字端口。Pod 禁用服务环境变量注入，并将应用端口显式设置为声明的端口。保留服务端数字校验。先保留 Service 验证启动，再通过 Service 写入，替换 Pod 后读取。
