@@ -550,6 +550,29 @@ with sync_playwright() as playwright:
     button("模拟最终交付").click()
     expect(page.locator(".release-path li.verified")).to_have_count(6)
     expect(button("创建发布计划")).to_have_count(0)
+    visit("#resize")
+    page.set_viewport_size({"width":1440,"height":830})
+    page.locator(".item").first.click()
+    def visible_tab(selector):
+        page.wait_for_function("""selector=>{
+          const row=document.querySelector('.tabs').getBoundingClientRect()
+          const tab=document.querySelector(selector)?.getBoundingClientRect()
+          return tab && tab.width>0 && tab.left>=row.left-1 && tab.right<=row.right+1
+        }""",arg=selector)
+    for where in ("动态","发布与运维","概览"):
+        page.locator(".tabs").get_by_role("button",name=where).click()
+        for w in (1440,320,390,768,1024,1440):
+            page.set_viewport_size({"width":w,"height":830})
+            visible_tab(".tabs .selected")
+        button("切换主题").click()
+    page.set_viewport_size({"width":320,"height":830})
+    page.locator(".tabs button").first.focus()
+    for i in range(5):
+        page.keyboard.press("Tab")
+        visible_tab(".tabs button:focus")
+    page.keyboard.press("Enter")
+    expect(page.locator(".tabs .selected")).to_have_text("动态")
+    visible_tab(".tabs .selected")
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

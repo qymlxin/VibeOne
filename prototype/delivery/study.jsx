@@ -1,3 +1,4 @@
+import { useVisibleTab } from './visible-tab.ts'
 import { PromotionStudy } from './promotion-study.jsx'
 import { FollowStudy } from './follow-study.jsx'
 import { ClarifyStudy } from './clarify-study.jsx'
@@ -291,6 +292,7 @@ function Study() {
     [selected, select] = useState([]),
     [fav, star] = useState([]),
     [message, notify] = useState('')
+  const tabRow = useVisibleTab(tab)
   const field = useRef(null),
     [reviews, record] = useState({}),
     [preview, setPreview] = useState(location.hash.slice(1))
@@ -567,7 +569,7 @@ function Study() {
                   </span>
                 </div>
                 <Rail phase={phase} go={go} />
-                <div className="tabs">
+                <div className="tabs" ref={tabRow}>
                   {tabs.map((label, i) => (
                     <button
                       key={label}

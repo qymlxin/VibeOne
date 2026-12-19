@@ -27,3 +27,7 @@ Validate the prototype before promoting the shell. Check desktop at 1440 and 128
 ## Private instance entry
 
 Before any project data is available, show a centered compact access form on an opaque surface. One password field takes the personal VibeOne access key. Keep provider secrets out of the UI. Show invalid-key feedback inline and restore focus. The demo can open its local session automatically. Identity opens a membership summary and sign-out. A browser refresh or project switch cannot transfer authorization.
+
+## Retain the visible tab when the panel changes size
+
+At 320 px the activity tab can end at 402 px in a 284 px viewport after rotation. Keep the same row, typography and focus styles. Observe panel and button dimensions using [ResizeObserver](https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver). Only adjust the horizontal scroll when a route change or resize obscures the selection. Keep a [focused button visible](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) while navigating with the keyboard. Do not move the document vertically or repeatedly reset manual scrolling. Check the prototype first, including both themes and a return to desktop width.
