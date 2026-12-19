@@ -1854,6 +1854,62 @@ with sync_playwright() as playwright:
         op=json.loads(download.path().read_bytes())["changes"][0]
         assert op["values"]=={"provider":"enterprise","url":"https://draft.example/v1/draft"}
         download.delete()
+    # worker
+    for width in [1440,760,390,320]:
+        page.set_viewport_size({"width":width,"height":820})
+        visit('#worker')
+        if width in [760,320]:button("切换主题").click()
+        mode=page.get_by_label('模拟状态')
+        codex=page.get_by_label('Codex',exact=True)
+        claude=page.get_by_label('Claude Code',exact=True)
+        save=button('下载接入文件')
+        def worker_fit():
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.locator('.worker-setup').evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        worker_fit()
+        expect(save).to_be_disabled()
+        codex.focus()
+        page.keyboard.press('Space')
+        expect(save).to_be_enabled()
+        page.get_by_role('button',name='SHOP-178',exact=False).click()
+        expect(page.locator('output')).to_have_text('SHOP-178')
+        mode.select_option('stale')
+        expect(save).to_be_disabled()
+        expect(page.get_by_role('alert')).to_contain_text('刷新失败')
+        button('重试').click()
+        expect(codex).to_be_checked()
+        claude.check()
+        with page.expect_download() as download:save.click()
+        file=download.value
+        assert file.suggested_filename=='SHOP.worker.json'
+        assert json.loads(file.path().read_bytes())=={'format':'io.vibeone.worker.v1','project':'SHOP','origin':'https://delivery.example','engines':['codex','claude'],'demo':False}
+        file.delete()
+        worker_fit()
+        mode.select_option('locked')
+        expect(claude).to_be_disabled()
+        expect(codex).not_to_be_checked()
+        expect(page.locator('.worker-setup')).to_contain_text('仅允许只读协作')
+        worker_fit()
+        mode.select_option('empty')
+        expect(codex).to_be_disabled()
+        button('配置接入').click()
+        expect(page.locator('output')).to_have_text('前往接入配置')
+        mode.select_option('demo')
+        claude.check()
+        with page.expect_download() as download:button('下载演示样例').click()
+        file=download.value
+        draft=json.loads(file.path().read_bytes())
+        assert draft['engines']==['claude'] and draft['demo']==True
+        file.delete()
+        mode.select_option('loading')
+        expect(page.get_by_role('status').first).to_be_attached()
+        expect(page.locator('.worker-setup')).to_contain_text('正在读取')
+        mode.select_option('error')
+        button('重试').click()
+        expect(save).to_be_disabled()
+        mode.select_option('forbidden')
+        expect(page.locator('main')).to_contain_text('仅管理员')
+        expect(save).to_have_count(0)
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

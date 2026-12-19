@@ -1,3 +1,4 @@
+import { WorkerSetupStudy } from './worker-setup-study.jsx'
 import { AuditStudy } from './audit-study.jsx'
 import { IterationStudy } from './iteration-study.jsx'
 import { TopologyStudy } from './topology-study.jsx'
@@ -1027,7 +1028,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#audit-export' ? (
+  location.hash === '#worker' ? (
+    <WorkerSetupStudy />
+  ) : location.hash === '#audit-export' ? (
     <AuditStudy />
   ) : location.hash === '#iterations' ? (
     <IterationStudy Modal={Modal} />
