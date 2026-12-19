@@ -148,12 +148,4 @@ export function proposedRoutes(editor: TrafficTemplate, paths: RouteDraft[]) {
   return { file, rows: checkTraffic(editor.paths, file) }
 }
 
-export function sameTraffic(a: TrafficPath, b: TrafficPath) {
-  return (
-    a.prefix === b.prefix &&
-    a.traffic.length === b.traffic.length &&
-    a.traffic.every(({ pool, weight }) =>
-      b.traffic.some((v) => v.pool === pool && v.weight === weight),
-    )
-  )
-}
+export { sameTraffic } from './gateway-diff.ts'

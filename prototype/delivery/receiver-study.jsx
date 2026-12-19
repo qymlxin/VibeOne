@@ -1,6 +1,6 @@
-import { collectPaths } from './gateway-rules.ts'
+import { collectPaths } from '../../packages/contracts/gateway-rules.ts'
 import { useState } from 'react'
-import { ReceiverLauncher } from './receiver-view.tsx'
+import { ReceiverLauncher } from '../../apps/web/src/receiver-view.tsx'
 export function ReceiverStudy({ Modal }) {
   const [count, set] = useState(0)
   return (

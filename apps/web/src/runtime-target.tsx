@@ -9,6 +9,7 @@ import type {
 import { Box, Cable, RefreshCw, Server } from 'lucide-react'
 import { useId } from 'react'
 import './runtime-target.css'
+import { RouteChanges } from './gateway-compare.tsx'
 
 const actions = {
   docker: '替换独立容器',
@@ -87,6 +88,13 @@ export function RuntimeDestination({
           version={rollback ? change?.current : proposed}
         />
       </div>
+      {change?.current.routes && change.candidate.routes && (
+        <RouteChanges
+          previous={rollback ? change.candidate.routes : change.current.routes}
+          proposed={rollback ? change.current.routes : change.candidate.routes}
+          rollback={rollback}
+        />
+      )}
       {check && (
         <div className="runtime-preview">
           <button

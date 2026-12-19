@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode, type ComponentType } from 'react'
 import { ArrowLeft, ArrowRight, Download, FileCheck2, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { engineLabels } from '../../packages/contracts/catalog.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
+import { engineLabels } from '../../../packages/contracts/catalog.ts'
+import { downloadJson } from './download.ts'
 import {
   maxPaths,
   proposedRoutes,
@@ -9,78 +9,11 @@ import {
   unwrapTemplate,
   type RouteDraft,
   type TrafficTemplate,
-  type TrafficPath,
-} from './gateway-rules.ts'
+} from '../../../packages/contracts/gateway-rules.ts'
+import { comparison } from '../../../packages/contracts/gateway-diff.ts'
+import { RouteChanges } from './gateway-compare.tsx'
 import './gateway-view.css'
 
-function same(a: TrafficPath, b: TrafficPath) {
-  return (
-    a.traffic.length === b.traffic.length &&
-    a.traffic.every(({ pool, weight }) =>
-      b.traffic.some((v) => v.pool === pool && v.weight === weight),
-    )
-  )
-}
-function comparison(previous: TrafficPath[], proposed: TrafficPath[]) {
-  return proposed
-    .map((row) => {
-      const before = previous.find((p) => p.prefix === row.prefix)
-      return { row, before, changed: !before || !same(before, row) }
-    })
-    .sort((a, b) => Number(b.changed) - Number(a.changed))
-}
-export function PoolLabels({ route }: { route: TrafficPath }) {
-  return (
-    <span className="gt-pools">
-      {route.traffic.map(({ pool, weight }) => (
-        <span key={pool}>
-          {pool} <b>{weight}%</b>
-        </span>
-      ))}
-    </span>
-  )
-}
-export function RouteChanges({
-  previous,
-  proposed,
-  rollback = false,
-  local = false,
-}: {
-  previous: TrafficPath[]
-  proposed: TrafficPath[]
-  rollback?: boolean
-  local?: boolean
-}) {
-  const changes = comparison(previous, proposed)
-  return (
-    <section className="gt-changes" aria-label={rollback ? '路由回滚对比' : '路由变更对比'}>
-      <div className="gt-count">
-        <strong>{rollback ? '回滚分流' : '分流对比'}</strong>
-        <span>
-          {changes.filter((c) => c.changed).length} / {changes.length} 条路径有变化
-        </span>
-      </div>
-      {changes.map(({ row, before, changed }) => (
-        <div key={row.prefix} className="gt-change">
-          <div>
-            <code>{row.prefix}</code>
-            <span className={changed ? 'gt-accent' : ''}>{changed ? '调整' : '保持'}</span>
-          </div>
-          {before && changed && (
-            <div>
-              <span>{local ? '参照' : rollback ? '原发布' : '当前'}</span>
-              <PoolLabels route={before} />
-            </div>
-          )}
-          <div>
-            <span>{!changed ? '分流' : rollback ? '回滚到' : '候选'}</span>
-            <PoolLabels route={row} />
-          </div>
-        </div>
-      ))}
-    </section>
-  )
-}
 function weight(value: string | null) {
   return value !== null && /^(0|[1-9][0-9]?|100)$/.test(value) ? Number(value) : 0
 }
@@ -287,7 +220,6 @@ function TrafficModal({
   const heading = useRef<HTMLHeadingElement>(null)
   const warning = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
-  const upload = useRef<HTMLInputElement>(null)
   function focus() {
     requestAnimationFrame(() => {
       if (scroll.current) scroll.current.scrollTop = 0
@@ -369,7 +301,6 @@ function TrafficModal({
                   <input
                     type="file"
                     accept=".json,application/json"
-                    ref={upload}
                     onChange={(e) => {
                       const file = e.currentTarget.files?.[0]
                       e.currentTarget.value = ''

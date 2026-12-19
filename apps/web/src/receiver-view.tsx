@@ -19,6 +19,9 @@ import { engineLabels, type Inputs } from '../../../packages/contracts/catalog.t
 import type { Draft } from '../../../packages/contracts/connections.ts'
 import { downloadJson } from './download.ts'
 import './receiver-view.css'
+import { PoolLabels } from './gateway-compare.tsx'
+import { TrafficLauncher, PathMatrix } from './gateway-view.tsx'
+import type { RouteDraft } from '../../../packages/contracts/gateway-rules.ts'
 
 import type {
   Driver,
@@ -76,6 +79,7 @@ export function ReceiverLauncher(props: Props) {
         接入向导
         <ArrowRight size={14} />
       </button>
+      <TrafficLauncher Modal={props.Modal} project={props.project} />
       {open && <ReceiverForm {...props} close={() => set(false)} />}
     </div>
   )
@@ -99,6 +103,7 @@ function ReceiverForm({
   })
   const [details, setDetails] = useState<Partial<Record<Driver, Inputs>>>({})
   const [groupsByDriver, setPools] = useState<Partial<Record<Driver, PoolInput[]>>>({})
+  const [pathsByDriver, savePaths] = useState<Partial<Record<Driver, RouteDraft[]>>>({})
   const [result, show] = useState<Prepared>()
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
@@ -108,7 +113,12 @@ function ReceiverForm({
   const warning = useRef<HTMLDivElement>(null)
   const values = { ...defaults, ...base, ...details[driver] }
   const pools = groupsByDriver[driver] ?? firstPools
-  const request = { driver, project, values, pools }
+  const paths = pathsByDriver[driver]
+  function setPaths(next?: RouteDraft[]) {
+    fail('')
+    savePaths((old) => ({ ...old, [driver]: next }))
+  }
+  const request = { driver, project, values, pools, paths }
   const total = pools.reduce((a, v) => a + (Number(v.weight) || 0), 0)
   const gateway = isGateway(driver)
   const cluster = driver === 'kubernetes'
@@ -161,7 +171,7 @@ function ReceiverForm({
     try {
       if (step === 1) inspect(request)
       if (step === 2) {
-        if (gateway && total !== 100) throw Error('流量权重合计必须为 100%。')
+        if (gateway && !paths && total !== 100) throw Error('流量权重合计必须为 100%。')
         wait(true)
         const next = await prepare(request)
         show(next)
@@ -230,17 +240,21 @@ function ReceiverForm({
       </label>
     )
     return (
-      <div key={i} className="receiver-pool">
+      <div key={i} className={'receiver-pool' + (paths ? ' gt-private' : '')}>
         {item('pool', '名称', 'blue')}
         {item('host', '主机', '127.0.0.1')}
         {item('port', '端口', '9101')}
-        {item('weight', '权重 %', '100')}
+        {!paths && item('weight', '权重 %', '100')}
         <button
           type="button"
           className="icon"
           disabled={pools.length === 1}
           aria-label={'移除上游 ' + (i + 1)}
-          onClick={() => update(pools.filter((_, n) => i !== n))}
+          onClick={() => {
+            update(pools.filter((_, n) => i !== n))
+            if (paths)
+              setPaths(paths.map((r) => ({ ...r, weights: r.weights.filter((_, n) => n !== i) })))
+          }}
         >
           <Trash2 size={15} />
         </button>
@@ -402,9 +416,15 @@ function ReceiverForm({
                   )}
                 {gateway && (
                   <>
-                    <div className="receiver-pair">
+                    <div className={paths ? '' : 'receiver-pair'}>
                       {field('host', '路由域名', 'shop.example')}
-                      {field('prefix', '路径前缀', '/orders/')}
+                      {!paths &&
+                        field(
+                          'prefix',
+                          '路径前缀',
+                          '/orders/',
+                          values.prefix === '/' ? '根路径会接收此域名的所有请求。' : undefined,
+                        )}
                     </div>
                     {field(
                       'file',
@@ -462,22 +482,30 @@ function ReceiverForm({
                 )}
                 {gateway && (
                   <div className="receiver-traffic">
-                    <div className="receiver-label">
-                      <strong>上游分流</strong>
-                      <span className="grow" />
-                      <strong role="status" className={total === 100 ? '' : 'bad'}>
-                        合计 {total}%
-                      </strong>
-                    </div>
-                    <div className="receiver-meter">
-                      {pools.map((p, i) => (
-                        <span
-                          key={i}
-                          style={{ width: Math.max(0, Math.min(100, Number(p.weight) || 0)) + '%' }}
-                        />
-                      ))}
-                    </div>
-                    <small>权重合计为 100%，0 表示备用。最多同时启用 8 个上游。</small>
+                    {paths ? (
+                      <div className="receiver-label">私有上游地址</div>
+                    ) : (
+                      <>
+                        <div className="receiver-label">
+                          <strong>上游分流</strong>
+                          <span className="grow" />
+                          <strong role="status" className={total === 100 ? '' : 'bad'}>
+                            合计 {total}%
+                          </strong>
+                        </div>
+                        <div className="receiver-meter">
+                          {pools.map((p, i) => (
+                            <span
+                              key={i}
+                              style={{
+                                width: Math.max(0, Math.min(100, Number(p.weight) || 0)) + '%',
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <small>权重合计为 100%，0 表示备用。最多同时启用 8 个上游。</small>
+                      </>
+                    )}
                     {pools.map(fraction)}
                     <button
                       type="button"
@@ -485,6 +513,8 @@ function ReceiverForm({
                       disabled={pools.length >= 32}
                       onClick={() => {
                         update([...pools, { pool: '', host: '', port: '', weight: '0' }])
+                        if (paths)
+                          setPaths(paths.map((r) => ({ ...r, weights: [...r.weights, null] })))
                         requestAnimationFrame(() =>
                           fields.current
                             ?.querySelector<HTMLInputElement>(
@@ -497,6 +527,47 @@ function ReceiverForm({
                       <Plus size={14} />
                       添加上游
                     </button>
+                    {paths ? (
+                      <PathMatrix
+                        aliases={pools.map((p) => p.pool)}
+                        initial={1}
+                        paths={paths}
+                        probe={values.probe}
+                        adjust={setPaths}
+                        collapse={(r) => {
+                          setPaths()
+                          edit('prefix', r.prefix)
+                          update(pools.map((p, i) => ({ ...p, weight: r.weights[i] ?? '0' })))
+                          requestAnimationFrame(() =>
+                            fields.current
+                              ?.querySelector<HTMLInputElement>('[name="prefix"]')
+                              ?.focus(),
+                          )
+                        }}
+                      />
+                    ) : (
+                      <div className="gt-count gt-more">
+                        <small>同一域名下可按路径独立授权和分流。</small>
+                        <button
+                          type="button"
+                          className="link"
+                          onClick={() => {
+                            setPaths([
+                              { prefix: values.prefix ?? '/', weights: pools.map((p) => p.weight) },
+                              { prefix: '', weights: pools.map(() => null) },
+                            ])
+                            requestAnimationFrame(() =>
+                              fields.current
+                                ?.querySelector<HTMLInputElement>('.gt-matrix input')
+                                ?.focus(),
+                            )
+                          }}
+                        >
+                          <Plus size={14} />
+                          添加路径
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </>
@@ -537,10 +608,17 @@ function ReceiverForm({
                     <div>
                       <dt>分流</dt>
                       <dd>
-                        {pools
-                          .filter((p) => +p.weight > 0)
-                          .map((p) => p.pool + ' ' + p.weight + '%')
-                          .join(' · ')}
+                        {result.route?.routes
+                          ? result.route.routes.map((r) => (
+                              <div key={r.prefix} className="gt-path-line">
+                                <code>{r.prefix}</code>
+                                <PoolLabels route={r} />
+                              </div>
+                            ))
+                          : pools
+                              .filter((p) => +p.weight > 0)
+                              .map((p) => p.pool + ' ' + p.weight + '%')
+                              .join(' · ')}
                       </dd>
                     </div>
                   )}
@@ -564,7 +642,22 @@ function ReceiverForm({
                       下载分流文件
                     </button>
                   )}
+                  {result.template && (
+                    <button
+                      type="button"
+                      className="outline"
+                      onClick={() => saveJson(result.template, values.name + '.traffic.json')}
+                    >
+                      <Download size={15} />
+                      下载分流模板
+                    </button>
+                  )}
                 </div>
+                {result.template && (
+                  <p className="muted">
+                    模板用于下次调整权重，仅包含公开目标、路径与上游别名。变更授权范围需重新登记策略。
+                  </p>
+                )}
                 <p className="muted">
                   请将 config.json 保存在接收器私有目录。独立挂载 DEPLOY_SIGN、DEPLOY_RECEIPT 和{' '}
                   {cluster ? 'KUBE_TOKEN。集群写令牌与工作台只读令牌分开。' : 'RUNTIME_READ。'}
