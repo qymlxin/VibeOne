@@ -25,3 +25,11 @@
 分发人员选择 `--with-image --image-sbom` 时，在镜像保存完成后由 [Syft](https://github.com/anchore/syft) 仅读取[本机 Docker 归档](https://oss.anchore.com/docs/guides/sbom/scan-targets/)。关闭更新查询与远程补充数据。扫描过程不拉取或启动镜像。在 `io.vibeone.release.v3` 内加入 `sbom/service.cdx.json`，格式为 [CycloneDX JSON](https://oss.anchore.com/docs/guides/sbom/formats/)。绑定归档 SHA-256、预期镜像 ID、架构和源码提交。检查系统包和应用包，服务端排除编码引擎，保留扫描器版本。
 
 核验无需扫描器。采购方可用 `--image-sbom` 强制要求交付清单，缺失或错配应拒绝，并用独立渠道提供的摘要核验。保持旧格式的严格文件集合，支持不含镜像的交付。验证断网扫描、调换清单及两种 Linux 架构。扫描结果不能证明覆盖完整、无漏洞或已获转售许可。审批仍由各部署责任人完成，不修改项目授权。
+
+## 可选的分发方离线签名核验
+
+使用 [OpenSSH 独立签名协议](https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.sshsig)及 [Git](https://git-scm.com/docs/git-config#Documentation/git-config.txt-gpgsshallowedSignersFile) 也支持的[可信签发人文件](https://man.openbsd.org/ssh-keygen)。由正式授权的分发人员在 `vibeone-release` 命名空间用 `ssh-keygen -Y sign` 对 `SHA256SUMS` 原始字节签名。密钥、签名、信任策略与吊销记录均放在包外。VibeOne 进程、服务器、模型和代发服务均不接收私钥。
+
+`release:verify` 同时接收外部 `--signature`、确切的 `--signer` 和独立提供的 `--allowed-signers`。可加 `--revoked-keys`。对同一份限长的校验文件内容调用 `-Y verify`，固定命名空间并指定身份，再对应包内所有文件。参数不全、文件异常、身份不受信任、已吊销或签名错误时拒绝，不输出传入内容。独立提交号、架构、摘要及清单仍按要求同时核对。
+
+原有未签名包保留原核验流程。命令明确显示是否核验过签名。签名无法证明版本新旧、构建环境来源、发行审批或可信时间。只用临时本地密钥测试，覆盖错误命名空间、清单改动、身份错配与显式吊销。产品页面不变。
