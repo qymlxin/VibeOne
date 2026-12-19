@@ -25,7 +25,7 @@ The [personal filter](../design/delivery/ownership.md) 我负责 combines open r
 
    See [VO-123](http://127.0.0.1:4317/#/VO/work/VO-123/overview) for the clarification step. Members other than viewers can raise issues before scope confirmation. Keep up to 15 per requirement, each up to 480 characters. Product members and administrators consult the requester and record answers or explicit exclusions. Reopening requires a reason and retains the prior decision. Settle every question before confirmation. Keep sensitive data out of questions and answers. Subsequent SDK collaborators receive current questions and effective answers.
 
-2. Confirm priority, owner, due date and measurable outcomes. For example, export only filtered orders, mask phone numbers and reject unauthorized downloads. Confirmation freezes this scope. For a changed scope, create a new requirement and record the relationship in the discussion.
+2. Confirm priority, owner, due date and measurable outcomes. For example, export only filtered orders, mask phone numbers and reject unauthorized downloads. Confirmation freezes this scope. When scope changes, product members can choose 新建跟进 in the overview and explain the change. The new requirement starts with its own scope, tasks and reviews. Both pages link to the other requirement.
 
 3. Save a design with a prototype or a testable interaction description, actual validation evidence and risks. Split implementation and validation into tasks with owners and dependencies. Example order: export authorization, server job, download UI, permission tests, monitoring. Submission freezes this plan. The reviewer can approve it or send it back for a new version.
 
@@ -39,7 +39,7 @@ The [personal filter](../design/delivery/ownership.md) 我负责 combines open r
 
 6. Select a configured environment, artifact and distinct fallback. Write down the deployment and rollback strategy. Confirm approval before dispatch. Production always requires a different approver and an authenticated pipeline receipt. An approved plan reserves the project environment. Before dispatch, a reviewer can return the work to development. After dispatch, reconcile the attempt before taking any other action.
 
-7. In 发布与运维 wait for success, resolve related incidents, then run all configured checks within ten minutes of confirmation. Each check must have started after the successful receipt and the latest related recovery. Save the closing observation. A rollback requires its own request, approval, dispatch and receipt. Success returns the work to development. Incidents can create follow-up inbox items, preserving the original delivery.
+7. In 发布与运维 wait for success, resolve related incidents, then run all configured checks within ten minutes of confirmation. Each check must have started after the successful receipt and the latest related recovery. Save the closing observation. A rollback requires its own request, approval, dispatch and receipt. Success returns the work to development. Choose 生成跟进收件 on an incident. When that ticket is attached to a different requirement, both overviews link to each other with the incident title. Use 查看全部关联 for longer lists. The original delivery archive stays unchanged.
 
 ## Connect a coding worker
 

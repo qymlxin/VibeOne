@@ -119,6 +119,8 @@ export const probeText = { healthy: '健康', unhealthy: '异常', unknown: '未
 export const priorityText = ['紧急', '高', '普通', '低']
 const actions: Record<string, string> = {
   'requirement.create': '创建需求',
+  'requirement.followed': '新建了跟进需求',
+  'requirement.origin': '关联了原需求',
   'requirement.update': '更新需求',
   'requirement.sources': '追加来源',
   'requirement.confirm': '确认需求',

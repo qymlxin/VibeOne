@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { RelatedPanel, LinkRows, OriginField } from './follow-view.tsx'
+import { RelatedPanel, LinkRows, OriginField } from '../../apps/web/src/follow-view.tsx'
 const item = { id: 'VO-121', version: 17, title: '商品详情页图片加载优化' }
 const initial = [
   {

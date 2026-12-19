@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   ArrowRight,
   Check,
@@ -28,14 +28,16 @@ import {
   type DesignInput,
   type Intake,
 } from '../../../packages/contracts/model.ts'
-import type { Detail } from '../../../packages/contracts/views.ts'
+import type { Detail, Page } from '../../../packages/contracts/views.ts'
+import type { Relation } from '../../../packages/contracts/links.ts'
+import { RelatedPanel, LinkRows } from './follow-view.tsx'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { Checklist, CheckFields } from './checklist.tsx'
 import { Answer, ScopeQuestions } from './clarifications.tsx'
 import { openQuestions } from '../../../packages/contracts/clarifications.ts'
 import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
-import { useApp } from './api.ts'
+import { useApp, useEndpoint } from './api.ts'
 import {
   actionText,
   age,
@@ -54,7 +56,7 @@ import {
   MoveTaskForm,
   SubmitForm,
 } from './forms.tsx'
-import { MemberName, Icon, Empty, Modal, Form, value } from './ui.tsx'
+import { MemberName, Icon, Empty, Modal, Form, value, Pager, Waiting, type Close } from './ui.tsx'
 
 export interface DetailProps {
   data: Detail
@@ -224,6 +226,52 @@ function Acceptance({ data }: DetailProps) {
     </>
   )
 }
+function RelatedList({ id, close }: Close & { id: string }) {
+  const { go } = useApp()
+  const [offset, jump] = useState(0)
+  const region = useRef<HTMLDivElement>(null)
+  const moveFocus = useRef(false)
+  const { data, error, refetch } = useEndpoint<Page<Relation>>(
+    '/requirements/' + id + '/links?offset=' + offset,
+  )
+  useEffect(() => {
+    if (!moveFocus.current || (!data && !error)) return
+    region.current?.querySelector('button')?.focus()
+    moveFocus.current = false
+  }, [data, error, offset])
+  return (
+    <Modal title="关联需求" close={close}>
+      <div ref={region}>
+        {error || !data ? (
+          <Waiting
+            error={error}
+            retry={() => {
+              moveFocus.current = true
+              void refetch()
+            }}
+          />
+        ) : data.items.length ? (
+          <LinkRows
+            items={data.items}
+            visit={(target) => {
+              close()
+              go('work', target, 'overview')
+            }}
+          />
+        ) : (
+          <Empty>暂无关联需求</Empty>
+        )}
+        <Pager
+          page={data}
+          jump={(page) => {
+            moveFocus.current = true
+            jump(page)
+          }}
+        />
+      </div>
+    </Modal>
+  )
+}
 export function Overview({ data }: DetailProps) {
   const { item, events, sources } = data
   const { go, ws } = useApp()
@@ -329,6 +377,17 @@ export function Overview({ data }: DetailProps) {
             {item.createdBy.name} 直接创建 · {when(item.createdAt)}
           </p>
         )}
+        <RelatedPanel
+          items={data.links.items}
+          total={data.links.total}
+          visit={(target) => go('work', target, 'overview')}
+          create={
+            item.stage !== 'definition' && allowed(ws.member, 'product')
+              ? () => set(<DefinitionForm origin={item} close={close} />)
+              : undefined
+          }
+          all={() => set(<RelatedList id={item.id} close={close} />)}
+        />
         <div className="separator" />
         <h4>最新动态</h4>
         <div className="history">

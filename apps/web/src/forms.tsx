@@ -13,6 +13,7 @@ import {
   type TaskRole,
 } from '../../../packages/contracts/model.ts'
 import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
+import { OriginField } from './follow-view.tsx'
 import { QuestionField } from './clarify-view.tsx'
 import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
@@ -27,11 +28,13 @@ type Edit = Close & { item: Requirement }
 
 export function DefinitionForm({
   item,
+  origin,
   initial,
   items = [],
   close,
 }: Close & {
   item?: Requirement
+  origin?: Requirement
   initial?: Draft
   items?: string[]
 }) {
@@ -41,8 +44,10 @@ export function DefinitionForm({
     <Form
       wide
       close={close}
-      title={item ? '编辑需求' : items.length ? '从收件创建需求' : '新建需求'}
-      submit={item ? '保存修改' : '创建需求'}
+      title={
+        item ? '编辑需求' : origin ? '新建跟进需求' : items.length ? '从收件创建需求' : '新建需求'
+      }
+      submit={item ? '保存修改' : origin ? '创建跟进需求' : '创建需求'}
       success={item ? '已保存需求' : '需求已创建'}
       send={async (form, _, key) => {
         const data: Definition = {
@@ -71,8 +76,12 @@ export function DefinitionForm({
             { type: 'requirement.update', ...revision(item), value: data, ...additions },
             key,
           )
+        const follows = origin
+          ? { ...revision(origin), reason: value(form, 'followReason') }
+          : undefined
+        if (follows && !follows.reason) throw Error('请填写跟进原因')
         const result = await apply(
-          { type: 'requirement.create', value: data, items, ...additions },
+          { type: 'requirement.create', value: data, items, follows, ...additions },
           key,
         )
         go('work', result.id)
@@ -81,6 +90,7 @@ export function DefinitionForm({
       {!!items.length && (
         <div className="note info">创建后保留 {items.length} 条原始消息，便于回查。</div>
       )}
+      {origin && <OriginField item={origin} />}
       <label>
         需求标题
         <input

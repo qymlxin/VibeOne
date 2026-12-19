@@ -1,6 +1,6 @@
 import { CornerDownRight, CornerLeftUp, ChevronRight, Plus } from 'lucide-react'
-import type { Relation } from '../../packages/contracts/links.ts'
-import { stagesText } from '../../apps/web/src/labels.ts'
+import type { Relation } from '../../../packages/contracts/links.ts'
+import { stagesText } from './labels.ts'
 import './follow.css'
 export function LinkRows({ items, visit }: { items: Relation[]; visit: (id: string) => void }) {
   return (
