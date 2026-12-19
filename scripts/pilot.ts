@@ -202,6 +202,10 @@ try {
       'require-complete': { type: 'boolean' },
       'record-sha256': { type: 'string' },
       'expected-exclusions': { type: 'string' },
+      'record-signature': { type: 'string' },
+      'record-signer': { type: 'string' },
+      'record-allowed-signers': { type: 'string' },
+      'record-revoked-keys': { type: 'string' },
       signature: { type: 'string' },
       'allowed-signers': { type: 'string' },
       'revoked-keys': { type: 'string' },
@@ -216,7 +220,24 @@ try {
   const signed = hasSignatureOptions(policy)
   const recordDigest = values['record-sha256']
   const exclusions = values['expected-exclusions']
-  const exactReview = recordDigest !== undefined || exclusions !== undefined
+  const recordPolicy = {
+    signature: values['record-signature'],
+    signer: values['record-signer'],
+    allowedSigners: values['record-allowed-signers'],
+    revokedKeys: values['record-revoked-keys'],
+  }
+  const signedRecord = hasSignatureOptions(recordPolicy)
+  if (
+    signedRecord &&
+    (!recordPolicy.signature ||
+      !recordPolicy.signer ||
+      !recordPolicy.allowedSigners ||
+      recordPolicy.revokedKeys === '')
+  )
+    throw Error(
+      'Use --record-signature, --record-signer and --record-allowed-signers together, with optional --record-revoked-keys',
+    )
+  const exactReview = recordDigest !== undefined || exclusions !== undefined || signedRecord
   if (exactReview && (!values['require-complete'] || !recordDigest || !exclusions))
     throw Error(
       'Use --require-complete, --record-sha256 DIGEST and --expected-exclusions none|CHECKS together for a final review',
@@ -266,7 +287,13 @@ try {
   )
   console.info('SHA256SUMS SHA256', digest)
   if (checksRecord) {
-    const review = exactReview ? { sha256: recordDigest!, exclusions: exclusions! } : undefined
+    const review = exactReview
+      ? {
+          sha256: recordDigest!,
+          exclusions: exclusions!,
+          signature: signedRecord ? recordPolicy : undefined,
+        }
+      : undefined
     const counts = checkRecord(
       target,
       values.acceptance!,
@@ -276,9 +303,11 @@ try {
       review,
     )
     console.info(
-      review
-        ? 'Verified acceptance digest and exact exclusions (no record signature checked)'
-        : 'Unsigned acceptance record (review exclusions separately)',
+      signedRecord
+        ? 'Verified OpenSSH acceptance signature, record digest and exact exclusions'
+        : review
+          ? 'Verified acceptance digest and exact exclusions (no record signature checked)'
+          : 'Unsigned acceptance record (review exclusions separately)',
       JSON.stringify(counts),
     )
     if (values['require-complete'] && counts.pending + counts.blocked > 0)

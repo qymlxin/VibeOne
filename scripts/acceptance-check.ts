@@ -12,6 +12,7 @@ import { isAbsolute, join, relative, sep } from 'node:path'
 import { bookLimit, checks, identifier, summary } from '../packages/contracts/handover.ts'
 import { decodeRecord, parseBuild } from '../packages/contracts/acceptance-record.ts'
 import { assertBinding } from './acceptance-binding.ts'
+import { verifyAcceptanceSigner, type SignerOptions } from './release-signature.ts'
 
 function bounded(file: string, limit: number) {
   const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
@@ -38,7 +39,7 @@ const hash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 const utf8 = (bytes: Buffer) =>
   new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
 
-export type FinalReview = { sha256: string; exclusions: string }
+export type FinalReview = { sha256: string; exclusions: string; signature?: SignerOptions }
 
 function checkFinalReview(bytes: Buffer, results: ReturnType<typeof summary>, review: FinalReview) {
   const { counts, status } = results
@@ -76,12 +77,15 @@ export function checkRecord(
     const bytes = bounded(file, bookLimit)
     const book = decodeRecord(utf8(bytes), { release, environment, fingerprint })
     const results = summary(book.entries)
-    if (review !== undefined) checkFinalReview(bytes, results, review)
+    if (review !== undefined) {
+      checkFinalReview(bytes, results, review)
+      if (review.signature !== undefined) verifyAcceptanceSigner(root, bytes, review.signature)
+    }
     return results.counts
   } catch {
     throw Error(
       review
-        ? 'Cannot verify acceptance record. Check the pinned record, complete status and exact exclusions against the approved release and environment.'
+        ? 'Cannot verify acceptance record. Check the approved release, environment, record digest, complete status, exact exclusions and any signature policy.'
         : 'Cannot verify acceptance record. Check the external file, environment, installer and pinned release.',
     )
   }

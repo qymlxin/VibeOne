@@ -512,3 +512,109 @@ test('final acceptance binds exact bytes and the latest agreed exclusion set', a
   })
   assert.throws(() => review(save(), 'drafts'), /Cannot verify acceptance/)
 })
+
+test(
+  'approval uses a separate OpenSSH namespace, independent reviewer trust and the exact reviewed JSON',
+  { skip: !existsSync('/usr/bin/ssh-keygen') && 'Optional OpenSSH tools unavailable' },
+  async (t) => {
+    const { root, temp, file, book, digest, save, run, final } = await reviewFixture(t)
+    const ssh = (args: string[], input?: Buffer) =>
+      execFileSync('/usr/bin/ssh-keygen', args, {
+        env: { LANG: 'C' },
+        stdio: ['pipe', 'pipe', 'pipe'],
+        input,
+        timeout: 10000,
+      })
+    function testAuthority(id: string, message: string, scope: string) {
+      const key = join(temp, 'key-' + scope)
+      const signature = join(temp, scope + '.sig')
+      const trust = join(temp, scope + '.allowed')
+      const revoked = join(temp, scope + '.revoked')
+      ssh(['-q', '-t', 'ed25519', '-C', 'test-only', '-N', '', '-f', key])
+      const pub = readFileSync(key + '.pub', 'utf8')
+      writeFileSync(trust, id + ' namespaces="' + scope + '" ' + pub)
+      writeFileSync(revoked, pub)
+      const sign = (namespace: string) =>
+        writeFileSync(
+          signature,
+          ssh(['-Y', 'sign', '-n', namespace, '-f', key], readFileSync(message)),
+        )
+      sign(scope)
+      return { id, signature, trust, revoked, sign, pub }
+    }
+    const approver = testAuthority('signatory@example.invalid', file, 'vibeone-acceptance')
+    const issuer = testAuthority(
+      'issuer@example.invalid',
+      join(root, 'SHA256SUMS'),
+      'vibeone-release',
+    )
+    const releaseArgs = [
+      '--signature',
+      issuer.signature,
+      '--signer',
+      issuer.id,
+      '--allowed-signers',
+      issuer.trust,
+    ]
+    const approval = [
+      '--record-signature',
+      approver.signature,
+      '--record-signer',
+      approver.id,
+      '--record-allowed-signers',
+      approver.trust,
+    ]
+    const pinned = final(digest, 'none')
+    const signature = [...pinned, ...approval]
+    const both = [...releaseArgs, ...signature]
+    const one = run(signature, 0)
+    assert.match(one.stdout, /No distributor signature checked/)
+    assert.match(one.stdout, /Verified OpenSSH acceptance signature/)
+    const ok = run(both, 0)
+    assert.match(ok.stdout, /Verified OpenSSH signature for issuer/)
+    assert.match(ok.stdout, /Verified OpenSSH acceptance signature/)
+    assert.match(ok.stdout, /"passed":16/)
+    assert.match(run([...releaseArgs, ...pinned], 0).stdout, /no record signature checked/)
+    run([...both, '--record-revoked-keys', issuer.revoked], 0)
+    run([...both, '--record-revoked-keys', approver.revoked], 1)
+    run([...both, '--revoked-keys', issuer.revoked], 1)
+    run([...both, '--record-signer', approver.id], 1)
+    for (const partial of [
+      approval.slice(0, 2),
+      approval.slice(2),
+      approval.slice(0, 4),
+      ['--record-revoked-keys', approver.revoked],
+      [...approval, '--record-revoked-keys', ''],
+    ])
+      assert.match(run([...pinned, ...partial], 1).stderr, /together/)
+    assert.match(run(approval, 1).stderr, /together/)
+    symlinkSync(approver.trust, join(temp, 'link'))
+    for (const [index, bad] of [
+      [1, issuer.signature],
+      [1, join(root, 'README.md')],
+      [3, '*'],
+      [3, issuer.id],
+      [3, 'wrong@example.invalid'],
+      [5, issuer.trust],
+      [5, join(temp, 'link')],
+      [5, join(root, 'SHA256SUMS')],
+    ] as const) {
+      const flags = [...approval]
+      flags[index] = bad
+      assert.match(run([...pinned, ...flags], 1).stderr, /Cannot verify acceptance/)
+    }
+    // Even a broadly trusted reviewer key cannot validate a different purpose.
+    writeFileSync(approver.trust, approver.id + ' ' + approver.pub)
+    approver.sign('vibeone-release')
+    run(both, 1)
+    approver.sign('vibeone-acceptance')
+    run(both, 0)
+    book.entries[1]!.evidence = 'private-proof-revised'
+    const revised = save()
+    const current = [...final(revised, 'none'), ...approval]
+    run(current, 1)
+    approver.sign('vibeone-acceptance')
+    run(current, 0)
+    run(signature, 1)
+  },
+)

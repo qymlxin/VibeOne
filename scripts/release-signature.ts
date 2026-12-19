@@ -28,6 +28,19 @@ export function hasSignatureOptions(policy: SignerOptions) {
 
 export function verifySigner(root: string, checksums: Buffer, policy: SignerOptions) {
   if (!hasSignatureOptions(policy)) return
+  verifyDetached(root, checksums, policy, 'vibeone-release')
+}
+
+export function verifyAcceptanceSigner(root: string, record: Buffer, policy: SignerOptions) {
+  verifyDetached(root, record, policy, 'vibeone-acceptance')
+}
+
+function verifyDetached(
+  root: string,
+  bytes: Buffer,
+  policy: SignerOptions,
+  namespace: 'vibeone-release' | 'vibeone-acceptance',
+) {
   const { signature, signer, allowedSigners, revokedKeys } = policy
   if (
     !signature ||
@@ -46,7 +59,7 @@ export function verifySigner(root: string, checksums: Buffer, policy: SignerOpti
       '-Y',
       'verify',
       '-n',
-      'vibeone-release',
+      namespace,
       '-I',
       signer,
       '-s',
@@ -56,7 +69,7 @@ export function verifySigner(root: string, checksums: Buffer, policy: SignerOpti
       ...(revokedKeys ? ['-r', externalFile(base, revokedKeys, 16 * 1024 * 1024)] : []),
     ],
     {
-      input: checksums,
+      input: bytes,
       env: { LANG: 'C' },
       timeout: 15_000,
       stdio: ['pipe', 'ignore', 'ignore'],
@@ -64,5 +77,10 @@ export function verifySigner(root: string, checksums: Buffer, policy: SignerOpti
   )
   if (result.error)
     throw Error('Could not run /usr/bin/ssh-keygen for offline signature verification')
-  if (result.status !== 0) throw Error('Release signature or signer policy rejected')
+  if (result.status !== 0)
+    throw Error(
+      namespace === 'vibeone-release'
+        ? 'Release signature or signer policy rejected'
+        : 'Acceptance signature or signer policy rejected',
+    )
 }

@@ -44,3 +44,30 @@ node --experimental-strip-types scripts/pilot.ts verify \
 `none` 要求 16 项全部通过。如果合同仅排除独立草稿服务和编码执行，将 `none` 改为 `drafts,coding`。仅填写已约定的代号，英文逗号分隔，无空格，顺序不限。空值、重复、多写、漏写、后续编辑、待验及阻塞都会阻止核验通过。变更约定或重开后需重新取得证据和批准。
 
 `origin` · `signature` · `components` · `instance` · `identity` · `intake` · `drafts` · `delivery` · `rehearsal` · `coding` · `engineering` · `operations` · `incidents` · `continuity` · `upgrade` · `accountability`
+
+## 核验客户的分离签名
+
+若现场要求客户签名，请使用单独的验收授权体系及获批的签署主机。私钥不得放在应用主机或核验机。先审查完整记录及引用资料，确认摘要，再使用新文件保存签名。仅获授权的验收人可以签署。以下示例使用 [OpenSSH 签名接口](https://man.openbsd.org/ssh-keygen)。
+
+```sh
+(
+  set -euC
+  umask 077
+  /usr/bin/ssh-keygen -Y sign -n vibeone-acceptance -f "$REVIEW_KEY" \
+    < "$RECORD" > "$RECORD_SIGNATURE"
+)
+```
+
+在核验机上，从客户信任管理员独立取得批准身份、允许签署人文件及撤销信息。允许签署人的一行示例为 `reviewer@example.org namespaces="vibeone-acceptance" ssh-ed25519 PUBLIC_KEY_BASE64`。请替换为已批准身份和公钥。使用包外普通文件，禁止符号链接和多重硬链接。信任策略须独立于签署人和验收文件管理。
+
+```sh
+node --experimental-strip-types scripts/pilot.ts verify \
+  --dir "$KIT" --revision "$FULL_COMMIT" --sha256 "$LIST_DIGEST" \
+  --platform "$PLATFORM" --image-sbom \
+  --acceptance "$RECORD" --environment "$SITE" --require-complete \
+  --record-sha256 "$RECORD_DIGEST" --expected-exclusions "$AGREED_EXCLUSIONS" \
+  --record-signature "$RECORD_SIGNATURE" --record-signer "$REVIEWER" \
+  --record-allowed-signers "$REVIEW_TRUST" --record-revoked-keys "$REVIEW_REVOCATIONS"
+```
+
+全部必验时 `AGREED_EXCLUSIONS` 填 `none`。现场没有撤销文件时，整组省略 `--record-revoked-keys` 及其值。否则须提供当前 OpenSSH 撤销列表或已撤销公钥文件。要求退出码为零并出现 `Verified OpenSSH acceptance signature`。如果还要核验发行签名，在同一条命令中另行提供 `vibeone-release` 对应的 `--signature`、`--signer`、`--allowed-signers` 和适用的 `--revoked-keys` 参数。分别确认两项结果。验收人是否查阅原始证据、是否为最新批准记录、是否获准上线，仍需独立核实。

@@ -44,3 +44,30 @@ node --experimental-strip-types scripts/pilot.ts verify \
 `none` requires all 16 checks to pass. If the contract excludes exactly the separate intake draft service and coding, replace `none` with `drafts,coding`. Use only the agreed IDs, comma-separated without spaces. The order is immaterial. Empty values, duplicates, extra or missing IDs, later edits, pending and blocked items all stop verification. An amended agreement or reopened check requires fresh evidence and approval.
 
 `origin` · `signature` · `components` · `instance` · `identity` · `intake` · `drafts` · `delivery` · `rehearsal` · `coding` · `engineering` · `operations` · `incidents` · `continuity` · `upgrade` · `accountability`
+
+## Verify a detached customer signature
+
+If the site requires a customer signature, use a separate reviewer authority and approved signing host. Keep the private key off the application and verification hosts. Review the complete record and its references, confirm the digest and use a new output file. Only an authorized reviewer signs. This example uses the [OpenSSH signing interface](https://man.openbsd.org/ssh-keygen).
+
+```sh
+(
+  set -euC
+  umask 077
+  /usr/bin/ssh-keygen -Y sign -n vibeone-acceptance -f "$REVIEW_KEY" \
+    < "$RECORD" > "$RECORD_SIGNATURE"
+)
+```
+
+On the verifying host, obtain the approved identity, allowed signers and any revocations from the customer trust administrator. An example allowed signers line is `reviewer@example.org namespaces="vibeone-acceptance" ssh-ed25519 PUBLIC_KEY_BASE64`. Use the approved identity and public key. Use ordinary, unlinked external files. Keep the trust policy under separate control from the signer and the signed record.
+
+```sh
+node --experimental-strip-types scripts/pilot.ts verify \
+  --dir "$KIT" --revision "$FULL_COMMIT" --sha256 "$LIST_DIGEST" \
+  --platform "$PLATFORM" --image-sbom \
+  --acceptance "$RECORD" --environment "$SITE" --require-complete \
+  --record-sha256 "$RECORD_DIGEST" --expected-exclusions "$AGREED_EXCLUSIONS" \
+  --record-signature "$RECORD_SIGNATURE" --record-signer "$REVIEWER" \
+  --record-allowed-signers "$REVIEW_TRUST" --record-revoked-keys "$REVIEW_REVOCATIONS"
+```
+
+Use `none` for `AGREED_EXCLUSIONS` when all checks are required. If the site has no revocation file, omit the entire `--record-revoked-keys` pair. Otherwise provide the current OpenSSH revocation list or a file of revoked public keys. Require exit status zero and `Verified OpenSSH acceptance signature`. A package signature needs its own `--signature`, `--signer`, `--allowed-signers` and applicable `--revoked-keys` flags for `vibeone-release` in the same command. Check the two results separately. A verified record does not prove that a reviewer viewed the referenced evidence, that the approval is the latest, or that production access is authorized.
