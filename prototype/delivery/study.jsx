@@ -129,6 +129,7 @@ const inbox = [
   ['飞书', '运营 · 唐昕', '希望可以导出最近一个月的订单，保留当前筛选条件。'],
   ['钉钉', '财务 · 沈玥', '每天核对一万笔左右，能不能在后台异步导出 Excel？'],
   ['GitHub', 'Issue #237', 'Export job should keep its audit trail.'],
+  ['GitLab', 'orders #42', '导出结果需隐藏客户联系方式。'],
 ]
 const resources = [
   ['订单生产集群', 'Kubernetes', Container],
@@ -138,6 +139,7 @@ const resources = [
   ['订单应用日志', 'Loki', ScrollText],
 ]
 const integrations = [
+  ['GitLab Issues', 'Standard Webhooks'],
   ['飞书', '消息订阅'],
   ['钉钉', 'Stream'],
   ['GitHub', 'Issues'],
@@ -146,7 +148,7 @@ const integrations = [
   ['Claude Code', '官方 SDK'],
   ['CloudEvents', '扩展订阅'],
 ]
-const counts = { 待我评审: 2, 收件箱: 3 }
+const counts = { 待我评审: 2, 收件箱: inbox.length }
 function Icon({ icon: Icon, label, onClick, active }) {
   return (
     <button

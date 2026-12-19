@@ -26,6 +26,7 @@
 - [CI checks](design/delivery/builds.md)
 - [Release ownership](design/delivery/environments.md)
 - [Account sessions](design/delivery/continuity.md)
+- [GitLab intake](design/delivery/gitlab.md)
 - [Integration exercise](design/delivery/integration-lab.md)
 - [Runtime evidence](design/delivery/telemetry.md)
 - [Operations](design/delivery/operations.md)
