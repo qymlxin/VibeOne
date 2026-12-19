@@ -65,6 +65,7 @@ export type Head = Pick<
 }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
 export interface Detail {
+  iteration?: { id: string; name: string; end: string }
   promotion?: { path: string[]; index: number; changed: boolean }
   links: Page<Relation>
   hasEvidence: boolean

@@ -17,6 +17,7 @@ import {
   type Run,
 } from '../../packages/contracts/model.ts'
 import { allowedEngine, capacity } from './capacity.ts'
+import { activeIteration } from './iteration-views.ts'
 import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
@@ -436,6 +437,7 @@ export function detail(ctx: Context, id: string): Detail {
   return {
     item,
     links: links(ctx, id, 0, 2),
+    iteration: activeIteration(ctx, id),
     promotion: promotionView(project, item),
     hasEvidence:
       item.stage === 'done' &&

@@ -15,6 +15,8 @@ import { executeCommand } from './commands.ts'
 import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
 import { Pipelines, receipt, confirm } from './releases.ts'
+import { iterationQuery, backlogQuery } from '../../packages/contracts/iterations.ts'
+import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
 import { feedbackDesk, performFeedback } from './feedback.ts'
 import { poster } from './feedback-post.ts'
 import { Plugins } from './plugins.ts'
@@ -157,6 +159,13 @@ export async function createServer(options: ServerOptions) {
     { bodyLimit: 262144, config: { rateLimit: { max: 30, timeWindow: 60000 } } },
     async (req) => previewConnections(sessions(req), req.body),
   )
+  app.get(base + '/iterations', async (req) =>
+    iterationPage(sessions(req), iterationQuery.parse(req.query)),
+  )
+  app.get(base + '/iterations/backlog', async (req) =>
+    availableWork(sessions(req), backlogQuery.parse(req.query)),
+  )
+  app.get(base + '/iterations/:id', async (req) => iterationDetails(sessions(req), parameter(req)))
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))

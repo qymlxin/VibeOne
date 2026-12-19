@@ -493,6 +493,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
+  iteration: import('./iterations.ts').Iteration
   monitor: import('./monitor.ts').MonitorState
   replyAddress: import('./feedback.ts').ReplyAddress
   feedback: import('./feedback.ts').ReplyRecord

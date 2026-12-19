@@ -36,7 +36,7 @@ import {
   maxIterationScope,
   maxOpenIterations,
   iterationPageSize,
-} from './iteration-limits.ts'
+} from '../../packages/contracts/iteration-limits.ts'
 import './iteration-view.css'
 
 type Visit = (page: 'iterations' | 'work', id?: string, tab?: Tab) => void

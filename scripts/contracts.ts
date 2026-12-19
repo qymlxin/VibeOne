@@ -1,5 +1,12 @@
 import { z } from 'zod'
 import { auditBatch, auditQuery } from '../packages/contracts/audit.ts'
+import {
+  iterationReport,
+  iterationList,
+  iterationBacklog,
+  iterationQuery,
+  backlogQuery,
+} from '../packages/contracts/iterations.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
@@ -37,6 +44,9 @@ const shapes = {
   ReadinessReport: readinessReport,
   UsageReport: usageReport,
   AuditBatch: auditBatch,
+  IterationList: iterationList,
+  IterationReport: iterationReport,
+  IterationBacklog: iterationBacklog,
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
@@ -199,6 +209,26 @@ function api(version: string) {
       result: 'AuditBatch',
     })
   }
+  add('get', p + 'iterations', {
+    operationId: 'iterations',
+    summary: 'Read open and historical iteration schedules in this project',
+    auth: 'member',
+    parameters: query(iterationQuery),
+    result: 'IterationList',
+  })
+  add('get', p + 'iterations/backlog', {
+    operationId: 'iterationBacklog',
+    summary: 'Search unfinished requirements outside all open iterations',
+    auth: 'member',
+    parameters: query(backlogQuery),
+    result: 'IterationBacklog',
+  })
+  add('get', p + 'iterations/{id}', {
+    operationId: 'iteration',
+    summary: 'Review current iteration scope or its immutable closure report',
+    auth: 'member',
+    result: 'IterationReport',
+  })
   add('get', p + 'queue', {
     operationId: 'queue',
     summary: 'Read a page from a project queue',
