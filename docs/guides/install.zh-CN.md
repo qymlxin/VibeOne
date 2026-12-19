@@ -27,6 +27,19 @@ npm run instance:start -- .vibeone/company
 
 打开 [127.0.0.1:4318](http://127.0.0.1:4318/)，用 `.vibeone/company/secrets/VIBEONE_OWNER_KEY` 的内容以 `owner` 身份登录。请妥善保管。`instance:init` 拒绝覆盖已有目录，重启使用 `instance:start`。`data/` 保存状态，`project.json` 保存策略和密钥引用，`secrets/` 每个密钥对应一个文件。源码包不得包含实例数据，请勿通过工单传递密钥。
 
+## 从模板建立团队试点
+
+使用[示例模板](../../deploy/examples/company.setup.json)或私有副本，实际模板不要提交到 Git。示例包含六个账号、独立评审、强制原型和可选接入。逐一核对人员与地址，接入前替换或移除示例 GitHub 仓库和预发 HTTPS 地址。先执行预演，确认角色、开关和凭据文件名后，才使用新目录初始化。
+
+```sh
+npm run instance:plan -- --from deploy/examples/company.setup.json
+npm run instance:init -- --from deploy/examples/company.setup.json --dir .vibeone/SHOP
+npm run instance:check -- --dir .vibeone/SHOP
+npm run instance:start -- .vibeone/SHOP
+```
+
+预演全程离线，输出包含名字、地址和配置，请保护终端记录。初始化在 `secrets/` 下生成独立随机值，`project.json` 中每个账号都有对应文件名。通过企业安全渠道仅向本人分发其凭据。复制模板会生成新凭据。模板使用 UTF-8 JSON，最大 64 KiB，可配置最多 32 个单角色账号。账号以小写字母开头，使用小写字母、数字和下划线，最长 32 位。只启用需要的接入。模板仅支持带一项 HTTPS 健康检查的非生产人工回执环境。高级配置见下文。
+
 ## 配置团队
 
 离线编辑生成的 `project.json`。[完整样例](../../deploy/examples/project.json)使用示例域名和占位编号，按需复制配置段。即使供应商离线，配置中引用的所有密钥也必须存在。项目编号使用 2 至 12 位大写字母和数字，以字母开头。编号是持久标识，更换项目编号会切换数据分区，不得将离职人员的用户编号重新分配。

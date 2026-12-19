@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun, FolderPlus } from 'lucide-react'
 import { SetupWizard } from './setup-view.tsx'
-import { fileName } from './setup-model.ts'
+import { fileName } from '../../packages/contracts/setup.ts'
 import { downloadJson } from '../../apps/web/src/evidence-view.tsx'
 export function SetupStudy({ Modal }) {
   const [visible, open] = useState(false),

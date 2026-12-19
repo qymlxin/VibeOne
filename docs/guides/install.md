@@ -27,6 +27,19 @@ npm run instance:start -- .vibeone/company
 
 Visit [127.0.0.1:4318](http://127.0.0.1:4318/) as `owner` with `.vibeone/company/secrets/VIBEONE_OWNER_KEY`. Keep this credential private. `instance:init` refuses an existing directory. Reuse `instance:start` to restart. `data/` is the state, `project.json` holds policy and secret names, `secrets/` holds one file per secret. Never put the instance in a source bundle or send keys in tickets.
 
+## Create a team pilot from a template
+
+Start with the [sample template](../../deploy/examples/company.setup.json) or a private copy. Keep the file outside Git. The example has six accounts, independent reviews, required prototypes and optional connectors. Review every member and destination. Replace or remove the sample GitHub project and HTTPS health address before connecting anything. Run the preview first. Use a new directory only after confirming the planned roles, service switches and credential filenames.
+
+```sh
+npm run instance:plan -- --from deploy/examples/company.setup.json
+npm run instance:init -- --from deploy/examples/company.setup.json --dir .vibeone/SHOP
+npm run instance:check -- --dir .vibeone/SHOP
+npm run instance:start -- .vibeone/SHOP
+```
+
+Preview is offline. It prints the proposed settings, including names and endpoints. Protect the terminal output. Initialization writes new independent values under `secrets/` and maps each account to a filename in `project.json`. Supply each person only their own value through your secure credential channel. A copied template never reuses those values. The setup file accepts plain UTF-8 JSON up to 64 KiB and 32 accounts with one role each. The account ID starts with a lowercase letter and uses up to 32 lowercase letters, digits or underscores. Keep optional services disabled until needed. Only manual non-production delivery with one HTTPS probe is available through this template. For advanced settings use the configuration below.
+
 ## Configure the team
 
 Edit the generated `project.json` offline. The [complete example](../../deploy/examples/project.json) uses reserved example domains and placeholder IDs. Copy only the blocks you need. All configured secrets must exist even when a provider is offline. Each project ID must have 2–12 uppercase letters or digits starting with a letter. IDs are durable keys. Renaming a project selects a different data partition. Never reassign a former user ID to another person.

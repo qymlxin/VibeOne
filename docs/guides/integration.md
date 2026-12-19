@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-Export creates `openapi.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 18 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
+Export creates `openapi.json`, `setup.schema.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 18 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
 
 The integration exercise starts local HTTP services with new temporary credentials. It tests intake, role permissions, CI, approval, deployment dispatch, receipt, health, incident recovery and subscriptions. The business workload and external pipeline are simulated. No model request or real deployment occurs.
 

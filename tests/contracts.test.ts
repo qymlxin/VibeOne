@@ -76,6 +76,7 @@ test('contract export runs independently of customer configuration and refuses r
     'command.schema.json',
     'openapi.json',
     'project.schema.json',
+    'setup.schema.json',
   ])
   const api = JSON.parse(readFileSync(join(dir, 'openapi.json'), 'utf8'))
   assert.equal(api.openapi, '3.1.1')

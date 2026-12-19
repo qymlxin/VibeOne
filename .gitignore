@@ -12,6 +12,8 @@ __pycache__/
 *.py[cod]
 .data/
 .vibeone/
+*.setup.json
+!deploy/examples/*.setup.json
 vibeone.local.json
 *.sqlite*
 test-results/

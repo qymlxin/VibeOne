@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { permissions } from '../../packages/contracts/model.ts'
+import { permissions } from './model.ts'
 
 const identity = z
   .string()

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
@@ -275,6 +276,7 @@ function api(version: string) {
 }
 export function contracts(version: string) {
   return {
+    'setup.schema.json': z.toJSONSchema(setupTemplate, { io: 'input' }),
     'project.schema.json': z.toJSONSchema(configuration, { io: 'input' }),
     'command.schema.json': z.toJSONSchema(command, { io: 'input' }),
     'openapi.json': api(version),

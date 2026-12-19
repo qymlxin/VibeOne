@@ -15,7 +15,7 @@ import {
   setupCommands,
   fileName,
   type SetupTemplate,
-} from './setup-model.ts'
+} from '../../packages/contracts/setup.ts'
 import './setup.css'
 
 type Member = SetupTemplate['members'][number]
