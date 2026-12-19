@@ -1,5 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { initialize, fromFile } from '../apps/server/instance.ts'
+import { planChanges, activateChanges } from '../scripts/connection-changes.ts'
+import { normalizePlan } from '../packages/contracts/connections.ts'
 import { randomUUID } from 'node:crypto'
 import { testKey } from '../tests/fixtures.ts'
 import { desk } from './support.ts'
@@ -237,4 +243,71 @@ test('the fresh demo leaves work to schedule and links an active iteration to th
   await fit(page)
   await page.keyboard.press('Escape')
   await expect(button('排入需求')).toBeFocused()
+})
+
+test('a project administrator opts into iteration events and installs a credential-free draft on the host', async ({
+  page,
+}) => {
+  const { click, dialog, fill, submit, button } = desk(page)
+  await enter(page, 'ADMIN')
+  await click('集成与插件')
+  await click('配置接入')
+  await page.getByLabel('搜索接入项').fill('事件订阅')
+  await click('添加事件订阅')
+  await fill('id', 'calendar')
+  await fill('name', '团队日历')
+  await fill('url', 'https://hooks.example/calendar')
+  const checkbox = (name: string) => dialog.getByRole('checkbox', { name, exact: true })
+  await expect(checkbox('迭代计划')).not.toBeChecked()
+  for (const name of ['发布', '事件']) {
+    await expect(checkbox(name)).toBeChecked()
+    await checkbox(name).uncheck()
+  }
+  await dialog.locator('button[type=submit]').click()
+  await expect(dialog.getByRole('alert')).toContainText('订阅事件')
+  await checkbox('迭代计划').focus()
+  await page.keyboard.press('Space')
+  await expect(checkbox('迭代计划')).toBeChecked()
+  await page.setViewportSize({ width: 320, height: 720 })
+  await fit(page)
+  await scan(page, '.dialog')
+  await submit('加入方案')
+  await click('核对方案 1')
+  await page.locator('.connection-review details summary').first().click()
+  await expect(page.locator('.connection-review dd').last()).toHaveText('iteration')
+  await expect(button('下载接入方案')).toBeDisabled()
+  await page.getByLabel('我已核对变更范围与目标').check()
+  const file = page.waitForEvent('download')
+  await click('下载接入方案')
+  const download = await file
+  const text = readFileSync(await download.path(), 'utf8')
+  await download.delete()
+  const plan = normalizePlan(JSON.parse(text))
+  expect(plan.project).toBe('PLAN')
+  expect(plan.changes[0]?.values.events).toEqual('iteration')
+  expect(text).not.toMatch(/test-only|PLAN_ADMIN|signingKey|secret/)
+  const root = mkdtempSync(join(tmpdir(), 'vo-planning-host-'))
+  try {
+    const from = join(root, download.suggestedFilename())
+    writeFileSync(from, text)
+    const directory = join(root, 'instance')
+    const paths = initialize({ project: 'PLAN', name: '迭代试验', owner: '周助理', directory })
+    const review = planChanges(directory, { from })
+    expect(review.issues).toEqual([])
+    expect(review.credentials).toHaveLength(1)
+    expect(review.policies).toEqual([{ key: 'subscription/calendar', after: ['iteration'] }])
+    await expect(page.locator('.connection-review')).toContainText(review.credentials[0]!.name)
+    activateChanges(directory, { from }, review.approval)
+    const installed = fromFile(paths.config, paths.secrets)
+    const subscriptions = installed.projects[0]!.subscriptions
+    expect(subscriptions).toHaveLength(1)
+    expect(subscriptions[0]?.events).toEqual(['iteration'])
+    expect(subscriptions[0]?.id).toBe('calendar')
+    const signingKey = installed.secret(subscriptions[0]!.signingKey)
+    expect(signingKey.length).toBeGreaterThanOrEqual(32)
+    expect(text).not.toContain(signingKey)
+    expect(() => planChanges(directory, { from })).toThrow(/配置版次已变化/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

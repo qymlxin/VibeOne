@@ -313,15 +313,7 @@ const catalog = [
     '事件订阅',
     '向外部服务发送经签名的项目事件。',
     Webhook,
-    templateFor('subscription').fields.map((f) =>
-      f.id === 'events'
-        ? {
-            ...f,
-            options: [...f.options, ['iteration', '迭代计划']],
-            hint: '仅发事件元数据和编号，省略业务正文。',
-          }
-        : f,
-    ),
+    templateFor('subscription').fields,
     true,
   ),
 ]

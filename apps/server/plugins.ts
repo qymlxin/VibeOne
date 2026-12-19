@@ -26,7 +26,16 @@ export class Plugins {
     for (const sub of project.subscriptions) {
       if (!sub.events.some((group) => e.type.startsWith(group + '.'))) continue
       // Keep customer text, URLs, names and SDK artifacts out of external deliveries.
-      const minimal = { ...e, note: '', actor: { id: e.actor.id, name: '' } }
+      const minimal: AuditEvent = {
+        seq: e.seq,
+        project: e.project,
+        type: e.type,
+        subject: e.subject,
+        requirement: e.requirement,
+        at: e.at,
+        note: '',
+        actor: { id: e.actor.id, name: '' },
+      }
       store.insert(project.id, 'delivery', {
         event: minimal,
         subscription: sub.id,

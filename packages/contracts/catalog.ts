@@ -12,7 +12,23 @@ export const pluginGroups = [
   'incident',
   'probe',
   'comment',
+  'iteration',
 ] as const
+const pluginLabels: Record<(typeof pluginGroups)[number], string> = {
+  requirement: '需求',
+  proposal: '提案',
+  build: '构建',
+  design: '设计',
+  review: '评审',
+  task: '任务',
+  intake: '收件',
+  run: 'AI 执行',
+  release: '发布',
+  incident: '事件',
+  probe: '检查',
+  comment: '评论',
+  iteration: '迭代计划',
+}
 export type Inputs = Record<string, string>
 export type Field = {
   id: string
@@ -513,23 +529,8 @@ export const catalog: Template[] = [
         id: 'events',
         title: '订阅事件',
         type: 'multi',
-        options: pluginGroups.map((id, i) => [
-          id,
-          [
-            '需求',
-            '提案',
-            '构建',
-            '设计',
-            '评审',
-            '任务',
-            '收件',
-            'AI 执行',
-            '发布',
-            '事件',
-            '检查',
-            '评论',
-          ][i]!,
-        ]),
+        options: pluginGroups.map((id) => [id, pluginLabels[id]]),
+        hint: '仅发事件元数据和编号，省略业务正文。',
         initial: 'release,incident',
       },
     ],
