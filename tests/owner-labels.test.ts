@@ -33,3 +33,17 @@ test('matching normalized display names preserve their original spelling and sub
   assert.equal(labels.get('tm-3'), 'José\tLee（tm-3）')
   assert.equal(labels.get('tm-4'), 'Jose Lee')
 })
+
+test('literal account-style names cannot duplicate a generated label', () => {
+  const roster = [
+    { id: 'a', name: '张伟' },
+    { id: 'b', name: '张伟' },
+    { id: 'c', name: '张伟（a）' },
+    { id: 'd', name: '张伟（a）（c）' },
+  ]
+  const labels = ownerLabels(roster)
+  assert.equal(labels.get('a'), '张伟（a）')
+  assert.equal(labels.get('b'), '张伟（b）')
+  assert.equal(labels.get('c'), '张伟（a）（c）')
+  assert.equal(labels.get('d'), '张伟（a）（c）（d）')
+})

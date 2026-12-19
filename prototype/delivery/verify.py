@@ -360,6 +360,7 @@ with sync_playwright() as playwright:
         task = modal.get_by_role("combobox", name="任务 1 负责人")
         expect(first).to_have_value("pm")
         expect(first.locator("option").first).to_have_text("许言")
+        expect(first.locator("option[value=alias]")).to_have_text("张伟（dev-a）（alias）")
         expect(modal.locator(".owner-choice small")).to_have_count(1)
         expect(task).to_have_accessible_description("成员编号 · dev-b")
         first.focus()

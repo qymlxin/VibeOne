@@ -14,6 +14,7 @@ const members = [
   { id: 'dev-a', name: '张伟' },
   { id: 'dev-b', name: '张伟' },
   { id: longId, name: '张伟' },
+  { id: 'alias', name: '张伟（dev-a）' },
 ]
 function OwnerLab({ Modal, close, done }) {
   const [owner, change] = useState('pm')
