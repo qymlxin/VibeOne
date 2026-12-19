@@ -37,3 +37,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The session shell, project switching, reviews, execution, releases, integration status and audit search are wired. Built production assets and scanned 105 browser layout combinations after a 320 px fix. Accessibility audit identified contrast, heading and naming improvements.
 - Adjusted text contrast, names, heading hierarchy and keyboard scrolling. Browser axe scans reported no violations in 14 desktop states per theme.
 - Chrome exercised merging, design revision, task dependencies, code return, acceptance, non-production dispatch, a real local probe, incident blocking, follow-up and rollback on isolated services. Both paths passed.
+- Verified login, sign-out, viewer restrictions, version conflicts, SDK queue cancellation and explicit draft adoption in Chrome. Test workers supply local responses only.
