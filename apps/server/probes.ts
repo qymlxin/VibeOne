@@ -13,11 +13,15 @@ import { type Config, type ResourceConfig, authorize, digest } from './config.ts
 import { actor, type Context } from './context.ts'
 import { requireThat } from './errors.ts'
 import { observing, exclusive } from './environments.ts'
+import { inspectBusiness } from './business-checks.ts'
 import { readObject } from './kube-client.ts'
 import { inspectCertificate, inspectRecords } from './domain-checks.ts'
 import { limitedText } from './http.ts'
 
-type Sample = Pick<Probe, 'status' | 'summary' | 'image' | 'runtime' | 'domain' | 'kubeObject'>
+type Sample = Pick<
+  Probe,
+  'status' | 'summary' | 'image' | 'runtime' | 'domain' | 'kubeObject' | 'business'
+>
 const measured = (ok: boolean, summary: string): Sample => ({
   status: ok ? 'healthy' : 'unhealthy',
   summary,
@@ -183,6 +187,8 @@ async function sampleResource(
   candidate?: string,
 ): Promise<Sample> {
   if (r.type === 'runtime') return sampleRuntime(config, r, expected, candidate)
+  if (r.type === 'http' && r.acceptance)
+    return inspectBusiness(r.url, r.acceptance, r.bearer ? config.secret(r.bearer) : undefined)
   if (r.type === 'kubeobject') return readObject(r.url, r.target, config.secret(r.bearer))
   if (r.type === 'tls') return inspectCertificate(r)
   if (r.type === 'dns') return inspectRecords(r)

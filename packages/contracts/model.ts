@@ -1,3 +1,4 @@
+import type { BusinessProof } from './business.ts'
 import type { ObjectKind, ObjectProof } from './kube-objects.ts'
 import type { DomainProof } from './domain-health.ts'
 import type { MergeTarget, MergeEvidence } from './merge.ts'
@@ -390,6 +391,7 @@ export type ResourceType = (typeof resourceTypes)[number]
 export interface Resource {
   id: string
   type: ResourceType
+  business?: BusinessProof['kind']
   objectKind?: ObjectKind
   name: string
   owner: string
@@ -397,6 +399,7 @@ export interface Resource {
 }
 export interface Probe extends RecordBase {
   domain?: DomainProof
+  business?: BusinessProof
   kubeObject?: ObjectProof
   preview?: { id: string; version: number }
   runtime?: { profile: string; current: RuntimeVersion; candidate?: RuntimeVersion }

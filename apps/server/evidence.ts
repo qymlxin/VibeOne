@@ -213,6 +213,9 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         actor: o.checkedBy.id,
         startedAt: o.startedAt,
         latencyMs: o.latencyMs,
+        business: o.business
+          ? { resourceRevision: o.resourceRevision, proof: o.business }
+          : undefined,
         kubeObject: o.kubeObject
           ? { resourceRevision: o.resourceRevision, proof: o.kubeObject }
           : undefined,

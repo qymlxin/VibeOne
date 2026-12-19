@@ -233,7 +233,12 @@ export async function createServer(options: ServerOptions) {
       const ctx = sessions(req)
       const id = parameter(req)
       const resource = ctx.project.resources.find((item) => item.id === id)
-      if (resource?.type === 'tls' || resource?.type === 'dns' || resource?.type === 'kubeobject') {
+      if (
+        resource?.type === 'tls' ||
+        resource?.type === 'dns' ||
+        resource?.type === 'kubeobject' ||
+        (resource?.type === 'http' && resource.acceptance)
+      ) {
         const empty = z.strictObject({})
         empty.parse(req.query)
         empty.optional().parse(req.body)

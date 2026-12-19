@@ -1,3 +1,8 @@
+import {
+  businessRule,
+  businessUrl,
+  separateBusinessUrl,
+} from '../../packages/contracts/business.ts'
 import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
 import {
   domainName,
@@ -86,7 +91,9 @@ const resource = z.discriminatedUnion('type', [
     windowMinutes: z.int().min(1).max(1440).default(15),
     maxTraces: z.int().min(0).max(99).default(0),
   }),
-  service.extend({ type: z.literal('http') }),
+  service
+    .extend({ type: z.literal('http'), acceptance: businessRule.optional() })
+    .refine((r) => !r.acceptance || businessUrl(r.url), 'Invalid business check URL'),
   base.extend({ type: z.literal('tls'), host: domainName, minDays: certificateDays.default(30) }),
   base
     .extend({
@@ -279,6 +286,18 @@ const projectSchema = z.strictObject({
 export type Project = z.infer<typeof projectSchema>
 export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
+export function independentHttp(
+  project: Project,
+  resource: Extract<ResourceConfig, { type: 'http' }>,
+) {
+  const controls = project.environments.flatMap((e) => (e.delivery === 'webhook' ? [e.url] : []))
+  const runtime = project.resources.flatMap((r) => (r.type === 'runtime' ? [r.url] : []))
+  if (!separateBusinessUrl(resource.url, [...controls, ...runtime])) return false
+  const origin = new URL(resource.url).origin
+  return !project.resources.some(
+    (r) => (r.type === 'kubernetes' || r.type === 'kubeobject') && new URL(r.url).origin === origin,
+  )
+}
 // Domain and cluster object checks supplement a managed deployment's business signal.
 export function independentCheck(
   resource: ResourceConfig,
@@ -521,6 +540,10 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         mapped.add(r.environment)
         continue
       }
+      if (r.type === 'http' && r.acceptance && !independentHttp(project, r))
+        throw Error(
+          'Use a business endpoint independent of deployment, status and Kubernetes control paths',
+        )
       if (r.type === 'dns' || r.type === 'tls') continue
       register('password' in r ? r.password : r.bearer, false)
       if (r.type !== 'kubernetes' || !r.image) continue

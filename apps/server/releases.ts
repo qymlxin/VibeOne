@@ -9,6 +9,7 @@ import {
   type Release,
   type Requirement,
 } from '../../packages/contracts/model.ts'
+import { businessProof } from '../../packages/contracts/business.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
 import { type Project, type Config, authorize, boundImage, boundRuntime } from './config.ts'
 import { targetRevision, requirePath, pathMatches, planPromotion } from './promotions.ts'
@@ -201,6 +202,10 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
       probe.startedAt <= since ||
       (recovered && probe.startedAt <= recovered) ||
       manualState(probe, now) !== 'healthy' ||
+      (r.type === 'http' &&
+        r.acceptance &&
+        (!businessProof.safeParse(probe.business).success ||
+          probe.business?.kind !== r.acceptance.kind)) ||
       (r.type === 'tls' && (probe.domain?.type !== 'tls' || probe.domain.minDays !== r.minDays)) ||
       (r.type === 'dns' &&
         (probe.domain?.type !== 'dns' ||
