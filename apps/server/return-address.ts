@@ -47,9 +47,18 @@ function verified(project: Project, entry: Incoming): Details | undefined {
     }
   }
 }
+// An inbound grouping never grants a reply. A renamed conversation keeps its exact grouping.
+function threadKey(project: Project, entry: Incoming) {
+  const channel = entry.source
+  if (channel !== 'feishu' && channel !== 'dingtalk') return
+  const link = project[channel]
+  const address = entry.chat?.address
+  if (!link || !address || !link.conversations.includes(address)) return
+  return digest(JSON.stringify([project.id, channel, link.appId, address]))
+}
 // Only call after a verified webhook or the authenticated application event dispatcher.
 export function receiveVerified(store: Store, project: Project, entry: Incoming) {
-  const result = receive(store, project.id, entry)
+  const result = receive(store, project.id, entry, undefined, threadKey(project, entry))
   if (!result.duplicate) {
     const binding = verified(project, entry)
     if (binding) store.insert(project.id, 'replyAddress', binding, result.id)

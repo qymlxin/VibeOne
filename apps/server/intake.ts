@@ -23,6 +23,7 @@ export function receive(
   project: string,
   source: Incoming,
   by: Actor = { id: 'channel-' + source.source, name: source.source },
+  conversation?: string,
 ) {
   const id = digest(JSON.stringify([project, source.source, source.externalId]))
   const previous = store.find(project, 'intake', id)
@@ -36,6 +37,7 @@ export function receive(
     'intake',
     {
       source: source.source,
+      ...(conversation ? { conversation } : {}),
       externalId: source.externalId,
       text: source.text,
       ...(source.url ? { url: source.url } : {}),

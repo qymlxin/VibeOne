@@ -53,11 +53,18 @@ export const pageQuery = z
       .default('all'),
     q: z.string().trim().max(180).default(''),
     resource: z.string().max(64).optional(),
+    conversation: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .describe(
+        'Exact conversation key from a verified chat intake item. Only applies to kind=intake.',
+      )
+      .optional(),
     source: z.enum(sources).describe('Intake channel. Only applies to kind=intake.').optional(),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(40),
   })
-  .refine((q) => q.source === undefined || q.kind === 'intake')
+  .refine((q) => (q.source === undefined && q.conversation === undefined) || q.kind === 'intake')
 type Query = z.infer<typeof pageQuery>
 function header(row: Requirement, member?: string): Head {
   const { id, stage, title, owner, updatedAt, priority, due, version } = row
@@ -148,6 +155,10 @@ function buildFilter({ project, member }: Context, query: Query) {
   else if (scope !== 'all') {
     where += ' AND status=?'
     values.push(scope)
+  }
+  if (kind === 'intake' && query.conversation) {
+    where += " AND json_extract(body,'$.conversation')=?"
+    values.push(query.conversation)
   }
   if (kind === 'intake' && query.source) {
     where += " AND json_extract(body,'$.source')=?"

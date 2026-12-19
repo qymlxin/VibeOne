@@ -84,6 +84,7 @@ export interface RecordBase {
 }
 export interface Intake extends RecordBase {
   source: Source
+  conversation?: string
   externalId: string
   author: string
   origin: string
