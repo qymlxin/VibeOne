@@ -33,3 +33,7 @@ Traefik 3.8.3 使用专用 `websecure` 入口和受监视的[文件提供器目�
 ### 跨浏览器校验证据
 
 Chrome 159 的普通 ASCII URL 构造器接受 `xn--x.corp.test`、`corp.xn--u` 和 `xn--a.test`，Node 22.22 拒绝这三种输入。[Chromium 的主机规范化实现](https://github.com/chromium/chromium/blob/main/url/url_canon_host.cc)区分纯 ASCII 与国际化域名（IDNA）处理流程。仅校验 `xn--` 标签时，使用一个等价的 U+3002 域名分隔符。[Unicode UTS #46](https://www.unicode.org/reports/tr46/) 在 IDNA 处理中将其映射为 ASCII 点。解析结果与已通过语法筛选的原域名完全一致时才接受。等价分隔符仅用于本地解析调用，不改写输入域名，不向安装文件输出 Unicode 域名。使用 Chrome 和 Node 离线验证无效与有效国际化域名。
+
+### 回归验证
+
+修改前，在 Host 中显式填写 HTTPS 默认端口，同一项目指标请求在本机 NGINX 返回 421，在应用返回 403。修改后，Debian 13 上的 NGINX 1.26.3 与 Traefik 3.8.3 通过全部 6 项验收。两者均支持纯域名及大小写不同且带 `:443` 的授权采集请求，拒绝其他端口和域名。离线安装向导在 Chrome 159 上验证字段错误提示、焦点恢复及国际化域名准确输出。另有浏览器对照检查，覆盖 7 个域名和 6 种配置。未修改任何生产代理与 DNS。

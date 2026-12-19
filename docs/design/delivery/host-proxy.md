@@ -33,3 +33,7 @@ Internationalized domain names use ASCII labels beginning with `xn--`. DNS chara
 ### Cross-browser validation evidence
 
 Chrome 159 accepted `xn--x.corp.test`, `corp.xn--u` and `xn--a.test` in the ordinary ASCII URL constructor. Node 22.22 rejected all three. [Chromium's host canonicalizer](https://github.com/chromium/chromium/blob/main/url/url_canon_host.cc) has distinct ASCII and internationalized domain name (IDNA) paths. For `xn--` labels only, validate using one equivalent U+3002 label separator. [Unicode UTS #46](https://www.unicode.org/reports/tr46/) maps it to an ASCII dot during IDNA processing. Accept only if that result equals the already restricted original name. The separator exists exclusively within the local parser call. Never rewrite the supplied domain or emit Unicode in an installation file. Confirm both malformed and valid internationalized names offline in Chrome and Node.
+
+### Regression results
+
+Before the change, the same project metrics request with an explicit default HTTPS port returned 421 on local NGINX and 403 at the app. After the change, the Debian 13 run passed all six checks on NGINX 1.26.3 and Traefik 3.8.3. Both served authorized scrapes for the bare host and lower or mixed-case names with `:443`, and denied unrelated ports and names. The offline installer exercised the invalid field, focus recovery and exact internationalized output on Chrome 159. Separate browser comparisons covered seven names on six profiles. No production proxy or DNS was changed.
