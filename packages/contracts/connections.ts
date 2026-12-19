@@ -1,0 +1,194 @@
+import { z } from 'zod'
+import { catalog, keyFor, templateFor, type Field, type Inputs, type Template } from './catalog.ts'
+import { dnsName, packagePattern, validDigest, validRepository } from './images.ts'
+
+const projectKey = z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/)
+const revision = z.string().regex(/^[a-f0-9]{64}$/)
+const connectionKey = z.string().regex(/^[a-z][a-z0-9]*(?:\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,63})?$/)
+const change = z.strictObject({
+  key: connectionKey,
+  kind: z.enum(catalog.map((f) => f.kind) as [string, ...string[]]),
+  action: z.enum(['add', 'replace', 'remove']),
+  values: z.record(z.string().regex(/^[a-z][a-zA-Z0-9]*$/), z.string().max(4400)),
+})
+export const connectionPlan = z.strictObject({
+  format: z.literal('io.vibeone.connections.v1'),
+  project: projectKey,
+  revision: z.union([revision, z.literal('new')]),
+  changes: z.array(change).min(1).max(120),
+})
+export type ConnectionPlan = z.infer<typeof connectionPlan>
+export type Draft = z.infer<typeof change>
+export type Installed = { key: string; kind: string; label: string }
+export interface ConnectionInventory {
+  project: string
+  revision: string
+  installed: Installed[]
+}
+export type Credential = {
+  name: string
+  purpose: string
+  source: 'generated' | 'operator' | 'preserved'
+}
+export type PlanReview = { issues: string[]; credentials: Credential[] }
+const slug = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/
+export function items(input?: string) {
+  return (input ?? '')
+    .split(/[,\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+function serviceUrl(s: string) {
+  try {
+    const url = new URL(s)
+    return (
+      (url.protocol === 'https:' ||
+        (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) &&
+      !url.username &&
+      !url.password &&
+      !/[?#\\\s]/.test(s) &&
+      (url.href === s || url.href === s + '/')
+    )
+  } catch {
+    return false
+  }
+}
+function valid(f: Field, s: string) {
+  if (
+    s.length > (f.limit ?? (f.type === 'memo' ? 1200 : 512)) ||
+    /[\0-\t\v\f\r\x0e-\x1f\x7f]/.test(s) ||
+    (f.type !== 'memo' && s.includes('\n'))
+  )
+    return false
+  if (f.type === 'check') return s === 'yes' || s === 'no'
+  if (f.type === 'select') return f.options!.some(([value]) => value === s)
+  if (f.type === 'multi' || f.format === 'ids' || f.format === 'labels') {
+    const list = items(s)
+    return (
+      list.length > 0 &&
+      list.length <= 100 &&
+      list.length === new Set(list).size &&
+      list.every((item) =>
+        f.options
+          ? f.options.some(([value]) => value === item)
+          : f.format === 'labels'
+            ? item.length <= 100
+            : slug.test(item),
+      )
+    )
+  }
+  switch (f.format) {
+    case 'url':
+      return serviceUrl(s)
+    case 'integer':
+      return /^(?:0|[1-9]\d{0,19})$/.test(s)
+    case 'decimal':
+      return /^-?(0|[1-9]\d*)(\.\d+)?$/.test(s) && Number.isFinite(Number(s))
+    case 'slug':
+      return slug.test(s)
+    case 'host':
+      return dnsName(s)
+    case 'digest':
+      return validDigest(s)
+    case 'package':
+      return packagePattern.test(s)
+    case 'uuid':
+      return z.uuid().safeParse(s).success
+    case 'repository':
+      return validRepository(s)
+    case 'source':
+      return /^https:/.test(s) ? serviceUrl(s) : /^(?:\/(?!\/)|urn:)[^\s?#]+$/.test(s)
+    case 'repo':
+      return /^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(s)
+    case 'scope':
+      return /^[a-z0-9][a-z0-9._:/-]*(?: \/[a-zA-Z0-9._/-]*)?$/.test(s)
+    default:
+      return s.length <= (f.type === 'memo' ? 1200 : 100)
+  }
+}
+export function draft(template: Template, raw: Inputs, installed?: Installed): Draft {
+  const values: Inputs = {}
+  for (const f of template.fields) {
+    if (f.when && raw[f.when[0]] !== f.when[1]) continue
+    const value = (raw[f.id] ?? f.initial ?? '').trim().replace(/\r\n/g, '\n')
+    if (!value && f.optional) continue
+    if (!value || !valid(f, value))
+      throw Error('请核对「' + f.title + '」' + (f.hint ? '。' + f.hint : '。'))
+    values[f.id] = value
+  }
+  if (template.kind === 'kubernetes' && values.pinned === 'yes' && values.auth !== 'yes')
+    throw Error('受管镜像必须设置只读令牌。')
+  if (template.kind === 'promotion' && items(values.path).length < 2)
+    throw Error('环境晋级至少需要两个环境。')
+  if (
+    template.kind === 'runner' &&
+    values.dailyStarts &&
+    (+values.dailyStarts < 1 || +values.dailyStarts > 100000)
+  )
+    throw Error('每日启动上限应在 1 至 100000 之间。')
+  const key = keyFor(template, values)
+  if (installed && (installed.key !== key || installed.kind !== template.kind))
+    throw Error('替换时不能修改编号或类型。')
+  return { kind: template.kind, key, action: installed ? 'replace' : 'add', values }
+}
+export function normalizePlan(data: unknown): ConnectionPlan {
+  const parsed = connectionPlan.safeParse(data)
+  if (!parsed.success) throw Error('方案格式不匹配，请选择有效的接入方案。')
+  const plan = parsed.data
+  if (new TextEncoder().encode(JSON.stringify(plan)).length > 262144)
+    throw Error('方案超过 256 KiB，请拆分变更。')
+  const keys = new Set<string>()
+  plan.changes = plan.changes.map((row) => {
+    const template = templateFor(row.kind)!
+    if (keys.has(row.key)) throw Error('同一接入项只能变更一次。')
+    keys.add(row.key)
+    if (plan.revision === 'new' && row.action !== 'add') throw Error('新装方案只能新增接入项。')
+    if (row.action === 'remove') {
+      if (
+        row.kind === 'security' ||
+        row.key !== keyFor(template, { id: row.key.split('/')[1] ?? '' }) ||
+        Object.keys(row.values).length
+      )
+        throw Error('无效的移除操作。')
+      return row
+    }
+    const fresh = draft(
+      template,
+      row.values,
+      row.action === 'replace' ? { key: row.key, kind: row.kind, label: '' } : undefined,
+    )
+    if (
+      row.key !== fresh.key ||
+      Object.keys(row.values).some((k) => !Object.hasOwn(fresh.values, k))
+    )
+      throw Error('存在未知字段、隐藏字段或编号冲突。')
+    return fresh
+  })
+  return plan
+}
+export function makePlan(source: ConnectionInventory, changes: Draft[]): ConnectionPlan {
+  return normalizePlan({
+    format: 'io.vibeone.connections.v1',
+    project: source.project,
+    revision: source.revision,
+    changes,
+  })
+}
+export function restorePlan(source: ConnectionInventory, text: string) {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    throw Error('无法解析方案文件。')
+  }
+  const plan = normalizePlan(data)
+  if (plan.project !== source.project) throw Error('方案属于其他项目。')
+  if (plan.revision !== 'new' && plan.revision !== source.revision)
+    throw Error('接入配置已变更，请根据当前配置重新核对。')
+  for (const row of plan.changes) {
+    const installed = source.installed.find((item) => item.key === row.key)
+    if (row.action === 'add' ? !!installed : installed?.kind !== row.kind)
+      throw Error('方案与已接入项冲突。')
+  }
+  return plan.changes
+}

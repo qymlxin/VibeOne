@@ -1,3 +1,5 @@
+import { pluginGroups } from '../../packages/contracts/catalog.ts'
+export { pluginGroups } from '../../packages/contracts/catalog.ts'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { z } from 'zod'
@@ -97,20 +99,6 @@ const bot = z.discriminatedUnion('provider', [
       .default('cn-beijing'),
   }),
 ])
-export const pluginGroups = [
-  'requirement',
-  'proposal',
-  'build',
-  'design',
-  'review',
-  'task',
-  'intake',
-  'run',
-  'release',
-  'incident',
-  'probe',
-  'comment',
-] as const
 const subscription = name.extend({
   url: endpoint,
   signingKey: secretRef,

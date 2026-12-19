@@ -1,3 +1,5 @@
+import { engineLabels } from '../../../packages/contracts/catalog.ts'
+export { engineLabels } from '../../../packages/contracts/catalog.ts'
 import type {
   RuntimeTarget,
   RuntimeChange,
@@ -7,16 +9,6 @@ import { Box, Cable, RefreshCw, Server } from 'lucide-react'
 import { useId } from 'react'
 import './runtime-target.css'
 
-export const engineLabels = {
-  docker: 'Docker',
-  compose: 'Docker Compose',
-  podman: 'Podman',
-  swarm: 'Docker Swarm',
-  pm2: 'PM2',
-  systemd: 'systemd',
-  nginx: 'NGINX',
-  traefik: 'Traefik',
-}
 const actions = {
   docker: '替换独立容器',
   compose: '仅更新此服务',

@@ -1,0 +1,406 @@
+import { runtimeKinds } from '../plugin-sdk/src/runtime.ts'
+export const pluginGroups = [
+  'requirement',
+  'proposal',
+  'build',
+  'design',
+  'review',
+  'task',
+  'intake',
+  'run',
+  'release',
+  'incident',
+  'probe',
+  'comment',
+] as const
+export type Inputs = Record<string, string>
+export type Field = {
+  id: string
+  title: string
+  hint?: string
+  placeholder?: string
+  optional?: boolean
+  type?: 'check' | 'select' | 'memo' | 'multi' | 'number'
+  options?: [string, string][]
+  initial?: string
+  when?: [string, string]
+  limit?: number
+  format?:
+    | 'url'
+    | 'slug'
+    | 'integer'
+    | 'host'
+    | 'digest'
+    | 'package'
+    | 'decimal'
+    | 'labels'
+    | 'repository'
+    | 'uuid'
+    | 'source'
+    | 'ids'
+    | 'repo'
+    | 'scope'
+}
+export type Template = {
+  kind: string
+  title: string
+  about: string
+  section: string
+  fields: Field[]
+  repeat?: boolean
+  credential?: string
+}
+export const engineLabels = {
+  docker: 'Docker',
+  compose: 'Docker Compose',
+  podman: 'Podman',
+  swarm: 'Docker Swarm',
+  pm2: 'PM2',
+  systemd: 'systemd',
+  nginx: 'NGINX',
+  traefik: 'Traefik',
+}
+const generated = '启用时由部署主机生成独立凭据，方案内只保留用途。'
+const offline = '外部服务密钥在部署主机上单独提供，请勿粘贴到方案。'
+const intake = '业务收集',
+  development = '开发与评审',
+  deploy = '发布与网关',
+  ops = '基础设施',
+  hooks = '通知与插件'
+const text = (
+  id: string,
+  title: string,
+  placeholder?: string,
+  extra: Partial<Field> = {},
+): Field => ({ id, title, placeholder, ...extra })
+const slug = (id: string, title: string, placeholder?: string): Field =>
+  text(id, title, placeholder, { format: 'slug', limit: 64 })
+const url = (title: string, placeholder?: string, id = 'url'): Field =>
+  text(id, title, placeholder ?? 'https://…', {
+    format: 'url',
+    limit: 1000,
+    hint: '使用 HTTPS 或本机回环地址，不含凭据、查询参数和片段。',
+  })
+const flag = (id: string, title: string, initial = false, hint?: string): Field => ({
+  id,
+  title,
+  initial: initial ? 'yes' : 'no',
+  type: 'check',
+  hint,
+})
+const list = (
+  id: string,
+  title: string,
+  placeholder: string,
+  format: 'labels' | 'ids' = 'ids',
+): Field =>
+  text(id, title, placeholder, {
+    type: 'memo',
+    format,
+    limit: 4400,
+    hint: '每行填写一项，也可用英文逗号分隔。',
+  })
+const select = (
+  id: string,
+  title: string,
+  options: [string, string][],
+  initial?: string,
+): Field => ({ id, title, type: 'select', initial: initial ?? options[0]![0], options })
+const number = (id: string, title: string, initial?: string): Field => ({
+  id,
+  title,
+  type: 'number',
+  format: 'integer',
+  initial,
+})
+const chat = [
+  text('appId', '应用 ID', '企业应用的 App ID'),
+  list('conversations', '会话白名单', '仅接收这些群聊或会话', 'labels'),
+]
+const base = [
+  slug('id', '资源编号', 'orders-api'),
+  text('name', '资源名称', '订单服务'),
+  slug('environment', '所属环境编号', 'canary'),
+  text('owner', '负责人', '运维组'),
+]
+const env = [slug('id', '环境编号', 'canary'), text('name', '环境名称', '灰度环境')]
+const auth = flag('auth', '使用独立的 Bearer 令牌', true)
+const pkg = text('package', 'CI 包名', 'orders', { format: 'package' })
+const checks = list('checks', '检查项编号', 'orders-api, orders-ready')
+const query = text('query', '查询表达式', undefined, { type: 'memo', limit: 1200 })
+const box = [
+  flag('pinned', '发布时绑定镜像', false, '绑定后还需 CI、签名发布环境及读权限。'),
+  ...[
+    text('uid', 'Deployment UID', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', { format: 'uuid' }),
+    slug('container', '容器名称', 'api'),
+    text('repository', '镜像仓库', 'registry.example/shop/orders', { format: 'repository' }),
+  ].map((field) => ({ ...field, when: ['pinned', 'yes'] as [string, string] })),
+]
+const entry = (
+  section: string,
+  kind: string,
+  title: string,
+  about: string,
+  fields: Field[],
+  credential?: string,
+  repeat = false,
+): Template => ({ section, kind, title, about, fields, credential, repeat })
+const resource = (
+  kind: string,
+  title: string,
+  about: string,
+  fields: Field[],
+  credential = offline,
+) => entry(ops, kind, title, about, [...base, ...fields], credential, true)
+export const catalog: Template[] = [
+  entry(intake, 'feishu', '飞书', '通过长连接接收会话白名单内的消息。', chat, offline),
+  entry(intake, 'dingtalk', '钉钉', '通过 Stream 接收企业应用的业务消息。', chat, offline),
+  entry(
+    intake,
+    'github',
+    'GitHub Issues',
+    '将指定仓库的问题整理为需求来源。',
+    [text('repository', '代码仓库', 'org/repo', { format: 'repo' })],
+    generated,
+  ),
+  entry(
+    intake,
+    'gitlab',
+    'GitLab Issues',
+    '通过签名 Webhook 接收项目工单。',
+    [
+      number('projectId', '项目数字 ID'),
+      url('项目地址', 'https://gitlab.example/org/orders', 'projectUrl'),
+    ],
+    generated,
+  ),
+  entry(
+    intake,
+    'jira',
+    'Jira Cloud',
+    '按站点、项目和标签筛选工单。',
+    [
+      url('站点地址', 'https://company.atlassian.net', 'site'),
+      number('projectId', '项目数字 ID'),
+      text('projectKey', '项目键', 'SHOP'),
+      text('label', '入站标签', 'vibeone'),
+    ],
+    generated,
+  ),
+  entry(intake, 'intake', 'CloudEvents', '从自有工单系统接收标准事件。', [], generated),
+  entry(
+    intake,
+    'bot',
+    '需求整理机器人',
+    '用火山方舟或阿里云百炼 API 整理收件，结果保存为草稿。',
+    [
+      select('provider', '服务商', [
+        ['ark', '火山方舟'],
+        ['bailian', '阿里云百炼'],
+      ]),
+      text('model', '模型或推理接入点', '服务商提供的模型标识'),
+      { ...slug('workspace', '百炼工作空间 ID'), when: ['provider', 'bailian'] },
+      {
+        ...select('region', '服务区域', [
+          ['cn-beijing', '北京'],
+          ['us-east-1', '弗吉尼亚'],
+          ['ap-southeast-1', '新加坡'],
+          ['ap-northeast-1', '东京'],
+        ]),
+        when: ['provider', 'bailian'],
+      },
+    ],
+    offline,
+  ),
+  entry(
+    development,
+    'runner',
+    '编码执行器',
+    '仅允许 Codex 和 Claude Code 官方 SDK。',
+    [
+      {
+        id: 'engines',
+        title: '允许的引擎',
+        type: 'multi',
+        initial: 'codex',
+        options: [
+          ['codex', 'Codex'],
+          ['claude', 'Claude Code'],
+        ],
+      },
+      flag('readOnly', '只读运行', true, '启用后只能进行设计、评审和分析。'),
+      {
+        ...number('dailyStarts', '每日启动上限'),
+        optional: true,
+        hint: '按 UTC 自然日计数，最多 100000。',
+      },
+    ],
+    generated,
+  ),
+  entry(development, 'security', '评审规则', '约束申请人与评审人，要求方案提供原型验证记录。', [
+    flag('separateReviews', '独立评审', true),
+    flag('requirePrototype', '强制原型验证', true),
+  ]),
+  entry(
+    development,
+    'quality',
+    '持续集成',
+    '用构建证据核对提交、制品和必需的 CI 检查。',
+    [
+      text('source', '构建来源', 'https://ci.example/shop/orders', {
+        format: 'source',
+        limit: 168,
+      }),
+      pkg,
+      list('required', '必需检查', 'unit, integration'),
+      flag(
+        'requireRunnerTree',
+        '核对执行器提交的源码树',
+        false,
+        '要求项目启用允许写入的编码执行器。',
+      ),
+    ],
+    generated,
+  ),
+  entry(
+    deploy,
+    'webhook',
+    '签名发布环境',
+    '按环境审批、签名下发、核对回执与健康结果。',
+    [...env, url('下发地址', 'https://ops.example/deploy'), flag('production', '生产环境'), checks],
+    generated,
+    true,
+  ),
+  entry(
+    deploy,
+    'manual',
+    '手动演练环境',
+    '仅限非生产环境，由运维人员登记发布结果。',
+    [...env, checks],
+    undefined,
+    true,
+  ),
+  entry(
+    deploy,
+    'runtime',
+    '主机与网关',
+    'Docker、Compose、Podman、Swarm、PM2、systemd、NGINX 和 Traefik。',
+    [
+      ...base,
+      url('只读状态地址', 'https://ops.example/status'),
+      select(
+        'engine',
+        '部署方式',
+        runtimeKinds.map((k) => [k, engineLabels[k]]),
+      ),
+      slug('service', '工作负载名称', 'orders'),
+      text('scope', '作用范围', 'shop.example /orders/', { format: 'scope', limit: 350 }),
+      pkg,
+      text('profile', '策略指纹', 'sha256:…', {
+        format: 'digest',
+        hint: '填写 runtime target 导出的绑定，或使用接收器向导。',
+      }),
+    ],
+    generated,
+    true,
+  ),
+  entry(
+    deploy,
+    'kubernetes',
+    'Kubernetes',
+    '核对副本和镜像摘要，可绑定受管 Deployment。',
+    [
+      ...base,
+      url('集群 API 地址', 'https://cluster.example:6443'),
+      slug('namespace', '命名空间', 'shop'),
+      text('deployment', 'Deployment 名称', 'orders'),
+      auth,
+      ...box,
+    ],
+    offline,
+    true,
+  ),
+  entry(deploy, 'promotion', '环境晋级', '让同一制品逐环境通过验证，生产环境排在最后。', [
+    list('path', '按顺序填写环境编号', 'preview, canary, live'),
+  ]),
+  resource('http', 'HTTP', '检查应用健康端点和业务可用性。', [
+    url('检查地址', 'https://shop.example/ready'),
+    flag('auth', '使用独立的 Bearer 令牌'),
+  ]),
+  resource('node', 'Node Exporter', '读取 Linux 主机可用内存比例。', [
+    url('指标地址', 'https://node.example/metrics'),
+    auth,
+  ]),
+  resource('postgres', 'PostgreSQL', '通过只读连接执行 SELECT 1。', [
+    text('host', '数据库主机', 'postgres.example', { format: 'host' }),
+    number('port', '端口', '5432'),
+    text('database', '数据库名', 'orders'),
+    text('user', '只读账户', 'monitor'),
+  ]),
+  resource('prometheus', 'Prometheus', '根据 PromQL 结果及阈值判断健康状态。', [
+    url('服务地址', 'https://metrics.example'),
+    auth,
+    { ...query, placeholder: 'min(up{job="orders"})' },
+    select('operator', '通过条件', [
+      ['gte', '大于或等于'],
+      ['lte', '小于或等于'],
+    ]),
+    { ...number('threshold', '阈值', '1'), format: 'decimal' },
+  ]),
+  resource('loki', 'Loki', '在指定时间内检查日志命中行数。', [
+    url('服务地址', 'https://logs.example'),
+    auth,
+    { ...query, placeholder: '{service_name="orders"} |= "ERROR"' },
+    number('windowMinutes', '检查窗口（分钟）', '15'),
+    number('maxLines', '允许命中行数', '0'),
+  ]),
+  entry(hooks, 'alerts', 'Alertmanager', '告警进入事件中心，关联环境与需求。', [], generated),
+  entry(hooks, 'metrics', '指标采集', '为 Prometheus 提供本项目的受保护指标端点。', [], generated),
+  entry(
+    hooks,
+    'subscription',
+    '事件订阅',
+    '通过签名 CloudEvents 将项目事件交给外部插件。',
+    [
+      slug('id', '订阅编号', 'delivery'),
+      text('name', '订阅名称', '交付通知'),
+      url('接收地址', 'https://hooks.example/delivery'),
+      {
+        id: 'events',
+        title: '订阅事件',
+        type: 'multi',
+        options: pluginGroups.map((id, i) => [
+          id,
+          [
+            '需求',
+            '提案',
+            '构建',
+            '设计',
+            '评审',
+            '任务',
+            '收件',
+            'AI 执行',
+            '发布',
+            '事件',
+            '检查',
+            '评论',
+          ][i]!,
+        ]),
+        initial: 'release,incident',
+      },
+    ],
+    generated,
+    true,
+  ),
+]
+export const templateFor = (kind: string) => catalog.find((t) => t.kind === kind)
+export function keyFor(template: Template, values: Inputs) {
+  if (!template.repeat) return template.kind
+  const group =
+    template.kind === 'subscription'
+      ? 'subscription'
+      : ['manual', 'webhook'].includes(template.kind)
+        ? 'environment'
+        : 'resource'
+  return group + '/' + values.id
+}

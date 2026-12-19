@@ -211,3 +211,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Full regression revealed an undefined preview property differed from stored evidence. Optional fields are now absent consistently in returned and persisted probes.
 - Designed the integration catalog, typed changes, credential isolation, host-side validation, atomic application and reviewed rollback. See docs/design/delivery/connections.
 - Verified #connections search, errors, approval preview, export and import on four viewports. Corrected mobile category overlap before integration.
+- Defined a versioned catalog and plan shared by the workbench and host, with strict field sets, endpoint validation, project binding and change identity. Every template has round-trip tests.
