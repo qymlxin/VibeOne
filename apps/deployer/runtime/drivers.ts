@@ -5,12 +5,14 @@ import { containerDriver, composeOverride, createArguments } from './containers.
 import type { Driver } from './platform.ts'
 
 export function runtimeDriver(profile: Profile, spec: HostDestination): Driver {
-  if (profile.kind === 'pm2' || profile.kind === 'systemd') return processDriver(profile)
-  if (profile.kind === 'nginx' || profile.kind === 'traefik') return gatewayDriver(profile)
+  if ('pools' in profile) return gatewayDriver(profile)
+  if ('home' in profile) return processDriver(profile)
   return containerDriver(profile, spec.runtime.profile, spec.rolloutSeconds)
 }
 export async function render(profile: Profile, spec: HostDestination, digest: string) {
   switch (profile.kind) {
+    case 'caddy':
+    case 'haproxy':
     case 'nginx':
     case 'traefik':
       return renderRoute(profile, digest)

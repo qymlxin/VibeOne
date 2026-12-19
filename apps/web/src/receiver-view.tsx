@@ -1,3 +1,4 @@
+import { gatewayKinds, processKinds, isGateway } from '../../../packages/plugin-sdk/src/runtime.ts'
 import { useRef, useState, type ComponentType, type ReactNode, type FormEvent } from 'react'
 import {
   ArrowLeft,
@@ -36,8 +37,8 @@ type Props = {
 }
 const groups: { name: string; items: Driver[]; icon: LucideIcon }[] = [
   { name: '容器', items: ['docker', 'compose', 'podman', 'swarm'], icon: Container },
-  { name: '进程', items: ['pm2', 'systemd'], icon: Cpu },
-  { name: '网关', items: ['nginx', 'traefik'], icon: Network },
+  { name: '进程', items: [...processKinds], icon: Cpu },
+  { name: '网关', items: [...gatewayKinds], icon: Network },
   { name: '集群', items: ['kubernetes'], icon: Boxes },
 ]
 const labels = { ...engineLabels, kubernetes: 'Kubernetes' }
@@ -109,7 +110,7 @@ function ReceiverForm({
   const pools = groupsByDriver[driver] ?? firstPools
   const request = { driver, project, values, pools }
   const total = pools.reduce((a, v) => a + (Number(v.weight) || 0), 0)
-  const gateway = driver === 'nginx' || driver === 'traefik'
+  const gateway = isGateway(driver)
   const cluster = driver === 'kubernetes'
   const image = cluster || ['docker', 'podman', 'compose', 'swarm'].includes(driver)
   function move(i: number) {
@@ -392,6 +393,13 @@ function ReceiverForm({
                   </>
                 )}
                 {!image && field('home', '版本目录', '/srv/shop', '使用接收器所在主机的绝对路径。')}
+                {driver === 'supervisor' &&
+                  field(
+                    'config',
+                    '控制端配置路径',
+                    '/srv/shop/supervisorctl.conf',
+                    '使用版本目录内的 supervisor.sock，仅重启指定程序。',
+                  )}
                 {gateway && (
                   <>
                     <div className="receiver-pair">
@@ -403,20 +411,35 @@ function ReceiverForm({
                       '路由文件路径',
                       driver === 'nginx'
                         ? '/srv/edge/routes/orders.conf'
-                        : '/srv/edge/routes/orders.yaml',
+                        : driver === 'caddy'
+                          ? '/srv/edge/orders.caddyfile'
+                          : driver === 'haproxy'
+                            ? '/srv/edge/orders.cfg'
+                            : '/srv/edge/routes/orders.yaml',
+                      driver === 'caddy'
+                        ? '独立 Caddyfile，使用版本目录中的 caddy-admin.sock。需要加权轮询模块。'
+                        : driver === 'haproxy'
+                          ? '独立 .cfg 文件，使用同名的 systemd 用户服务重载。'
+                          : undefined,
                     )}
                     {driver === 'nginx'
                       ? field('config', '主配置路径', '/srv/edge/nginx.conf')
-                      : field('entryPoint', '入口名称', 'web')}
+                      : driver === 'traefik'
+                        ? field('entryPoint', '入口名称', 'web')
+                        : null}
                   </>
                 )}
-                {(driver === 'nginx' || driver === 'compose') && (
+                {(driver === 'nginx' || driver === 'compose' || driver === 'supervisor') && (
                   <>
                     {field(
                       'checksum',
                       '基准文件摘要',
                       'sha256:…',
-                      driver === 'nginx' ? '校验 NGINX 主配置。' : '校验 Compose 基础文件。',
+                      driver === 'nginx'
+                        ? '校验 NGINX 主配置。'
+                        : driver === 'supervisor'
+                          ? '校验 Supervisor 控制端配置。'
+                          : '校验 Compose 基础文件。',
                     )}
                     <label className="receiver-file">
                       <FileCheck2 size={15} />

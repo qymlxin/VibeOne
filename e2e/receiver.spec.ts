@@ -41,11 +41,18 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
       if (driver === 'nginx') await click('切换主题')
       await page.getByRole('button', { name: /^发布与网关/ }).click()
       await click('接入向导')
-      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      if (
+        driver === 'nginx' ||
+        driver === 'docker' ||
+        driver === 'caddy' ||
+        driver === 'supervisor'
+      )
+        await accessible(page)
       await dialog.getByText(tag, { exact: true }).click()
       if (driver === 'nginx' || driver === 'kubernetes')
         await page.setViewportSize({ width: 320, height: 700 })
-      if (driver === 'traefik') await page.setViewportSize({ width: 390, height: 760 })
+      if (driver === 'traefik' || driver === 'supervisor' || driver === 'haproxy')
+        await page.setViewportSize({ width: 390, height: 760 })
       await click('下一步')
       for (const [field, value] of Object.entries({
         environment: expected.environment,
@@ -58,7 +65,13 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
         source: 'https://ci.example/shop/orders',
       }))
         await fill(field, value)
-      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      if (
+        driver === 'nginx' ||
+        driver === 'docker' ||
+        driver === 'caddy' ||
+        driver === 'supervisor'
+      )
+        await accessible(page)
       await click('下一步')
       await fill('receiverPort', String(expected.port))
       await fill('rollout', String(expected.rolloutSeconds))
@@ -72,7 +85,12 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
         await dialog
           .getByLabel('选择本地文件计算摘要')
           .setInputFiles(
-            'deploy/examples/runtime/' + (driver === 'nginx' ? 'nginx.conf' : 'compose.yaml'),
+            'deploy/examples/runtime/' +
+              (driver === 'nginx'
+                ? 'nginx.conf'
+                : driver === 'supervisor'
+                  ? 'supervisorctl.conf'
+                  : 'compose.yaml'),
           )
         await expect(dialog.getByLabel('基准文件摘要')).toHaveValue(profile.checksum)
       }
@@ -90,12 +108,30 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
           .locator('.receiver-form .form-fields')
           .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       ).toBe(true)
-      if (driver === 'nginx' || driver === 'docker') await accessible(page)
-      if (driver === 'traefik' || driver === 'docker')
+      if (
+        driver === 'nginx' ||
+        driver === 'docker' ||
+        driver === 'caddy' ||
+        driver === 'supervisor'
+      )
+        await accessible(page)
+      if (
+        driver === 'traefik' ||
+        driver === 'docker' ||
+        driver === 'supervisor' ||
+        driver === 'haproxy' ||
+        driver === 'caddy'
+      )
         await page.screenshot({ path: info.outputPath(driver + '-settings.png') })
       await click('核对配置')
       await expect(button('加入接入方案')).toBeVisible()
-      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      if (
+        driver === 'nginx' ||
+        driver === 'docker' ||
+        driver === 'caddy' ||
+        driver === 'supervisor'
+      )
+        await accessible(page)
       if (driver === 'nginx') await page.screenshot({ path: info.outputPath('nginx-review.png') })
       const config = await file(page, '下载 config.json', 'config.json')
       expect(config).toEqual(driver === 'kubernetes' ? expected : hostConfig.parse(expected))

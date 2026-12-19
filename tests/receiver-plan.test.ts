@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { receiverConfig } from '../packages/contracts/receiver.ts'
-import { runtimeKinds } from '../packages/contracts/runtime.ts'
+import { isGateway, runtimeKinds } from '../packages/contracts/runtime.ts'
 import { hostConfig } from '../packages/contracts/host.ts'
 import { makePlan } from '../packages/contracts/connections.ts'
 import {
@@ -89,8 +89,7 @@ test('generated receiver files match every documented destination and produce a 
       const expected = resolveHost(reference)
       assert.equal(result.identity, expected.spec.runtime.profile)
       assert.deepEqual(boundRuntime(updated, env)?.target, expected.spec.runtime)
-      if (driver === 'nginx' || driver === 'traefik')
-        assert.deepEqual(result.route, example('runtime/routes/orders'))
+      if (isGateway(driver)) assert.deepEqual(result.route, example('runtime/routes/orders'))
       else assert.equal(result.route, undefined)
     }
   }

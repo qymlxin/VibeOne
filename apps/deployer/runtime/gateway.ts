@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { z } from 'zod'
 import { traffic, type RuntimeVersion } from '../../../packages/contracts/runtime.ts'
+import { edgeReady, edgeFile, reloadEdge, validateEdge } from './edge.ts'
 import { verifyBundle } from './bundles.ts'
 import {
   assertSnapshot,
@@ -32,6 +33,8 @@ async function candidate(profile: GateProfile, digest: string) {
 function render(profile: GateProfile, version: RuntimeVersion) {
   const { host, name, port, prefix } = profile
   const peers = upstreams(profile, version)
+  if (profile.kind === 'caddy' || profile.kind === 'haproxy')
+    return edgeFile(profile, peers, version.digest)
   const banner = '# VibeOne ' + version.digest + '\n'
   const key = 'vo_' + name
   if (profile.kind === 'nginx') {
@@ -112,10 +115,20 @@ export function gatewayDriver(profile: GateProfile, run: Invoke = invoke): Drive
     if (!digest) throw Error('Unmanaged route file')
     const current = await candidate(profile, digest)
     if (body !== render(profile, current)) throw Error('Route drift')
-    const [status, ready] = await Promise.all([probe(port, path, host), peersReady(current)])
+    const [status, ready, active] = await Promise.all([
+      probe(port, path, host),
+      peersReady(current),
+      profile.kind === 'caddy' || profile.kind === 'haproxy'
+        ? edgeReady(profile, run).catch(() => false)
+        : true,
+    ])
     const identity = await fileIdentity(file)
     if (before !== identity) throw Error('Route changed during inspection')
-    return { current, identity, healthy: ready && status.healthy && status.release === digest }
+    return {
+      current,
+      identity,
+      healthy: active && ready && status.healthy && status.release === digest,
+    }
   }
   async function inspect(digest: string) {
     const version = await candidate(profile, digest)
@@ -130,17 +143,21 @@ export function gatewayDriver(profile: GateProfile, run: Invoke = invoke): Drive
       const baseline = render(profile, previous.current)
       assertSnapshot(previous, await read(), signal)
       await replaceFile(file, baseline, desired)
-      if (profile.kind === 'nginx') {
+      if (profile.kind === 'nginx' || profile.kind === 'haproxy' || profile.kind === 'caddy') {
         try {
-          await checkedText(profile.config, profile.checksum)
-          await run('nginx', ['-t', '-c', profile.config], { signal })
+          if (profile.kind === 'nginx') {
+            await checkedText(profile.config, profile.checksum)
+            await run('nginx', ['-t', '-c', profile.config], { signal })
+          } else await validateEdge(profile, run, signal)
         } catch {
           await replaceFile(file, desired, baseline)
           throw new Unchanged()
         }
         if ((await checkedText(file)) !== desired) throw Error('Changed before reload')
-        await checkedText(profile.config, profile.checksum)
-        await run('nginx', ['-s', 'reload', '-c', profile.config], { signal })
+        if (profile.kind === 'nginx') {
+          await checkedText(profile.config, profile.checksum)
+          await run('nginx', ['-s', 'reload', '-c', profile.config], { signal })
+        } else await reloadEdge(profile, run, signal)
       }
     },
   }

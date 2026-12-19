@@ -1,5 +1,6 @@
 import { engineLabels } from '../../../packages/contracts/catalog.ts'
 export { engineLabels } from '../../../packages/contracts/catalog.ts'
+import { isGateway, isProcess } from '../../../packages/plugin-sdk/src/runtime.ts'
 import type {
   RuntimeTarget,
   RuntimeChange,
@@ -18,6 +19,9 @@ const actions = {
   systemd: '切换版本并重启用户服务',
   nginx: '验证配置并平滑重载',
   traefik: '更新动态路由',
+  caddy: '校验并重载独立站点',
+  haproxy: '校验配置并重载代理',
+  supervisor: '切换版本并重启指定程序',
 }
 function VersionRow({ label, version }: { label: string; version?: Version }) {
   return (
@@ -61,12 +65,7 @@ export function RuntimeDestination({
   rollback?: boolean
 }) {
   const key = useId()
-  const Icon =
-    target.kind === 'nginx' || target.kind === 'traefik'
-      ? Cable
-      : target.kind === 'pm2' || target.kind === 'systemd'
-        ? Server
-        : Box
+  const Icon = isGateway(target.kind) ? Cable : isProcess(target.kind) ? Server : Box
   const proposed = change?.candidate ?? (selected ? { digest: selected } : undefined)
   return (
     <section className="runtime-target" aria-label="部署目标">

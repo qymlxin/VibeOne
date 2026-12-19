@@ -4,7 +4,7 @@ import { draft, type Draft } from './connections.ts'
 import { hostConfig, hostIdentity, type HostConfig } from './host.ts'
 import { packagePattern } from './images.ts'
 import { origin, receiverConfig, type Destination } from './receiver.ts'
-import { traffic } from './runtime.ts'
+import { traffic, isGateway } from './runtime.ts'
 
 export type Driver = keyof typeof engineLabels | 'kubernetes'
 export type PoolInput = { pool: string; host: string; port: string; weight: string }
@@ -107,6 +107,8 @@ function hostDetails({ driver: kind, values: v, pools }: ReceiverInput) {
   const base = { kind, name: v.name, port: number(v.port), probe: v.probe }
   const image = { ...base, repository: v.repository }
   switch (kind) {
+    case 'supervisor':
+      return { ...base, home: v.home, config: v.config, checksum: v.checksum }
     case 'pm2':
     case 'systemd':
       return { ...base, home: v.home }
@@ -129,6 +131,8 @@ function hostDetails({ driver: kind, values: v, pools }: ReceiverInput) {
         override: v.override,
         checksum: v.checksum,
       }
+    case 'caddy':
+    case 'haproxy':
     case 'traefik':
     case 'nginx':
       return {
@@ -140,7 +144,9 @@ function hostDetails({ driver: kind, values: v, pools }: ReceiverInput) {
         pools: pools.map((p) => ({ pool: p.pool, host: p.host, port: number(p.port) })),
         ...(kind === 'nginx'
           ? { config: v.config, checksum: v.checksum }
-          : { entryPoint: v.entryPoint }),
+          : kind === 'traefik'
+            ? { entryPoint: v.entryPoint }
+            : {}),
       }
     default:
       throw Error('请选择主机部署方式。')
@@ -213,7 +219,7 @@ export async function prepareReceiver(
       package: runtime.package,
     }),
   )
-  if (driver === 'nginx' || driver === 'traefik') {
+  if (isGateway(driver)) {
     const distribution = traffic.safeParse(
       pools.map((r) => ({ pool: r.pool, weight: number(r.weight) })).filter((r) => r.weight !== 0),
     )

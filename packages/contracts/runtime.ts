@@ -1,7 +1,7 @@
 import { z } from 'zod'
-import { runtimeKinds, type RuntimeTarget } from '../plugin-sdk/src/runtime.ts'
+import { runtimeKinds, isGateway, type RuntimeTarget } from '../plugin-sdk/src/runtime.ts'
 import { validDigest, packagePattern } from './images.ts'
-export { runtimeKinds, type RuntimeTarget }
+export { runtimeKinds, isGateway, type RuntimeTarget }
 export const runtimeName = z.string().regex(/^[a-z][a-z0-9_-]{0,62}$/)
 export const sha256 = z.string().refine(validDigest)
 export const runtimeBinding = z.strictObject({
@@ -34,7 +34,7 @@ export const runtimeReading = z
     candidate: runtimeVersion.optional(),
   })
   .refine(({ target, current, candidate }) => {
-    const gateway = target.kind === 'nginx' || target.kind === 'traefik'
+    const gateway = isGateway(target.kind)
     return (
       gateway === !!current.traffic &&
       (!candidate || (gateway === !!candidate.traffic && current.digest !== candidate.digest))

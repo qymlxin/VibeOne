@@ -78,6 +78,18 @@ export const profileConfig = z
     image.extend({ kind: z.literal('swarm'), serviceId: z.string().regex(/^[a-z0-9]{25}$/) }),
     processTarget.extend({ kind: z.literal('systemd') }),
     processTarget.extend({ kind: z.literal('pm2') }),
+    processTarget.extend({
+      kind: z.literal('supervisor'),
+      home: path.max(80),
+      config: path,
+      checksum: sha256,
+    }),
+    gateway.extend({
+      kind: z.literal('caddy'),
+      home: path.max(80),
+      file: path.refine((p) => p.endsWith('.caddyfile') || p.endsWith('/Caddyfile')),
+    }),
+    gateway.extend({ kind: z.literal('haproxy'), file: path.refine((p) => p.endsWith('.cfg')) }),
     gateway.extend({
       kind: z.literal('nginx'),
       file: path.refine((p) => p.endsWith('.conf')),
@@ -93,8 +105,8 @@ export const profileConfig = z
   .refine((p) => p.kind !== 'nginx' || p.config !== p.file)
   .refine((p) => p.kind !== 'compose' || p.file !== p.override)
 export type Profile = z.infer<typeof profileConfig>
-export type GateProfile = Extract<Profile, { kind: 'nginx' | 'traefik' }>
-export type ProcessProfile = Extract<Profile, { kind: 'pm2' | 'systemd' }>
+export type GateProfile = Extract<Profile, { pools: unknown }>
+export type ProcessProfile = Exclude<Extract<Profile, { home: string }>, GateProfile>
 export type ImageProfile = Extract<Profile, { repository: string }>
 export type SingleProfile = Extract<Profile, { kind: 'docker' | 'podman' }>
 export const hostConfig = receiverConfig

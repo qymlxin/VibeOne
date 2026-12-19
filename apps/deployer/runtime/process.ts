@@ -2,6 +2,7 @@ import { readlink, rename, symlink, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { validDigest } from '../../../packages/contracts/images.ts'
+import { supervisor } from './supervisor.ts'
 import { verifyBundle } from './bundles.ts'
 import {
   assertSnapshot,
@@ -18,7 +19,9 @@ export function processDriver(profile: ProcessProfile, run: Invoke = invoke): Dr
   const releases = join(home, 'releases'),
     link = join(home, 'current'),
     service = name + '.service'
+  const controller = profile.kind === 'supervisor' ? supervisor(profile, run) : undefined
   async function online() {
+    if (controller) return controller.online()
     if (kind === 'systemd')
       return (await run('systemctl', ['--user', 'is-active', service])) === 'active'
     const list: unknown = JSON.parse(await run('pm2', ['jlist']))
@@ -64,7 +67,8 @@ export function processDriver(profile: ProcessProfile, run: Invoke = invoke): Dr
       } finally {
         await unlink(temp).catch(() => {})
       }
-      if (kind === 'systemd')
+      if (controller) await controller.restart(signal)
+      else if (kind === 'systemd')
         await run('systemctl', ['--user', 'restart', service], { signal, seconds: 60 })
       else await run('pm2', ['reload', name], { signal, seconds: 60 })
     },

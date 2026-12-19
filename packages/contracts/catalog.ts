@@ -59,6 +59,9 @@ export const engineLabels = {
   systemd: 'systemd',
   nginx: 'NGINX',
   traefik: 'Traefik',
+  caddy: 'Caddy',
+  haproxy: 'HAProxy',
+  supervisor: 'Supervisor',
 }
 const generated = '启用时由部署主机生成独立凭据，方案内只保留用途。'
 const offline = '外部服务密钥在部署主机上单独提供，请勿粘贴到方案。'

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { RuntimeDestination, engineLabels } from './runtime-target.tsx'
+import { RuntimeDestination, engineLabels } from '../../apps/web/src/runtime-target.tsx'
 const digest = (c) => 'sha256:' + c.repeat(64)
 export function RuntimeStudy({ Modal }) {
   const [kind, choose] = useState('traefik'),
