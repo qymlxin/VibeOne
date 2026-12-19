@@ -31,7 +31,7 @@ With `quality.merge` enabled, include `change` as a numeric GitHub pull request 
 
 ## Receive signed events
 
-Configure `subscriptions[].events` from `requirement`, `intake`, `design`, `proposal`, `task`, `review`, `build`, `run`, `release`, `incident`, `probe`, `comment` and `iteration`. Subscriptions receive minimal [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md) with event type, subject, time, actor ID, sequence and optional requirement ID. Authenticate before decoding and check the permitted source and type before acting.
+Configure `subscriptions[].events` from `requirement`, `intake`, `design`, `proposal`, `task`, `review`, `build`, `run`, `release`, `incident`, `probe`, `comment` and `iteration`. Subscriptions receive minimal [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md) with event type, subject, time, optional actor ID, sequence and optional requirement ID. Authenticate before decoding and check the permitted source and type before acting.
 
 ```js
 import { verifyRequest, readDeployment, deploymentReceipt } from '@vibeone/plugin-sdk'
@@ -65,5 +65,7 @@ For [image-bound Kubernetes delivery](../../docs/design/delivery/kubernetes.md),
 For [host and gateway deployments](../../docs/guides/runtimes.md), use the trusted `runtime` binding emitted by the receiver. `readDeployment` checks `kind`, `name`, `scope`, `package` and `profile`. A request cannot carry both `image` and `runtime`. Never derive the binding from the incoming CloudEvent.
 
 ### Iteration subscriptions
+
+The `incident` group includes `io.vibeone.incident.log`, `.handover`, `.review`, `.action` and `.followUp`. These events and `io.vibeone.intake.received` from incident follow-ups omit `data.actor`. Personal reminders, response notes, findings, assignments and deadlines stay inside the project.
 
 Only an explicit `iteration` group sends `io.vibeone.iteration.create`, `.update`, `.add`, `.move`, `.receive`, `.capacity` and `.close`. The subject is the iteration UUID. A `.capacity` event signals a change in an advisory task count. It omits the assignee, old and new limits, workload and reason. An add or move identifies one requirement in `data.requirement`. A bulk handoff produces a receive event for the target and a move per unfinished requirement for the source, followed by the source close. The queue can deliver out of order. Use the audit sequence for ordering within the project and deduplicate each event by source and ID. No names, goals, schedule details or reasons are sent. The subscription key cannot read project reports.

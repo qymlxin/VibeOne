@@ -31,7 +31,7 @@ const report = buildFinished({
 
 ## 接收签名事件
 
-`subscriptions[].events` 可配置 `requirement`、`intake`、`design`、`proposal`、`task`、`review`、`build`、`run`、`release`、`incident`、`probe`、`comment`、`iteration`。订阅接收精简 [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md)，含事件类型、主题、时间、人员编号、序号和可选需求编号。先验证原始字节，再解码并检查允许的来源和类型。
+`subscriptions[].events` 可配置 `requirement`、`intake`、`design`、`proposal`、`task`、`review`、`build`、`run`、`release`、`incident`、`probe`、`comment`、`iteration`。订阅接收精简 [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md)，含事件类型、主题、时间、可选人员编号、序号和可选需求编号。先验证原始字节，再解码并检查允许的来源和类型。
 
 ```js
 import { verifyRequest, readDeployment, deploymentReceipt } from '@vibeone/plugin-sdk'
@@ -65,5 +65,7 @@ export function receiptFor(job, verifiedResult) {
 [主机与网关发布](../../docs/guides/runtimes.zh-CN.md)使用接收器生成的可信 `runtime` 绑定。`readDeployment` 核对 `kind`、`name`、`scope`、`package` 和 `profile`。同一请求不能同时指定 `image` 和 `runtime`。禁止从收到的 CloudEvent 推导绑定。
 
 ### 迭代订阅
+
+`incident` 组包含 `io.vibeone.incident.log`、`.handover`、`.review`、`.action` 和 `.followUp`。这些事件与运维跟进产生的 `io.vibeone.intake.received` 均省略 `data.actor`。个人提醒、处置说明、复盘结论、分工与期限留在项目内。
 
 仅在明确选择 `iteration` 后发送 `io.vibeone.iteration.create`、`.update`、`.add`、`.move`、`.receive`、`.capacity` 和 `.close`。主题是迭代 UUID。`.capacity` 表示任务数参考上限有变，省略涉及的任务负责人、原上限、新上限、分工情况与原因。排入和移出时，`data.requirement` 指向一条需求。批量结转时，目标产生一次接收事件，来源每条未完成需求产生一次移出事件，随后记录来源结项。队列可能乱序投递。按项目内审计序号排序，按事件来源与编号去重。姓名、目标、排期详情与原因不会外发。订阅密钥没有项目报告读取权限。

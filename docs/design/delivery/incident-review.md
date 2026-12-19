@@ -49,3 +49,7 @@ Unclaimed events, missing reviews after recovery and new owner evidence awaiting
 Show assignments immediately, then mark them unread on the due day and once more when overdue. Read receipts use the observed UTC phase and never advance past the last delivered topic. Use a distinct subject key for each incident, backfill at startup, update on every incident write, and read titles only for the requested page. Filter recipients and roles before counting, paging and acknowledging. No copies of logs, people or evidence in the notice body.
 
 Add one incident reason to the existing selector. A compact row shows the incident title, optional requirement key, next action, count and due date. Retain the existing separate read button, error, empty, pending and focus states. Opening the row leads to the exact project event. Verify handoff, resolution, narrowing, overdue phases, anonymous source data, private receipts, keyboard, both themes and narrow screens before rollout.
+
+## A hands-on example
+
+Reuse the verified response detail, history and correction rows. On a fresh database keep VO-121 open and add one recovered export incident to VO-128. Show a previous shift, handoff, reviewed cause and two outstanding items. One belongs to the current user. The other has evidence ready for verification. Link from delivery, notifications and the corrective queue. Use normal commands, no model results. Preserve all existing workspaces.

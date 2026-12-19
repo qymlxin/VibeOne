@@ -7,7 +7,7 @@ Open **我的通知** next to the requirement pool. The bell counts unread notif
 ## Start with the unread list
 
 1. Choose **未读** and select a source, such as **待评审**. The counts on **全部** and **未读** cover every source in the project. The list shows up to 20 matching results at a time, newest first. Dates and times use UTC.
-2. Press Enter on an item to open its requirement and mark the item read. Choose **标为已读** to stay on the list. Reading a review leaves it in **待我评审** until an eligible person makes the decision.
+2. Press Enter on an item to open its incident or requirement and mark the item read. Choose **标为已读** to stay on the list. Reading a review leaves it in **待我评审** until an eligible person makes the decision.
 3. Choose **全部已读** to review the total across every source and page in this project. **确认已读** acknowledges the captured set. A new assignment or a new change to a followed requirement that arrives during confirmation remains unread.
 4. To revisit an item, choose **全部**. Closed questions, completed reviews and work you no longer own leave the list. The originating requirement keeps the history.
 
@@ -21,6 +21,7 @@ In a [fresh demo](http://127.0.0.1:4317/#/VO/notifications), try **待澄清** f
 | 待澄清 | Product members and administrators see unanswered questions. Opening a new question or reopening a previous one renews the reminder. Use the overview to record a decision. |
 | 待评审 | Eligible reviewers and administrators see design, code, acceptance, release and rollback decisions. The same independence rules as **待我评审** apply. |
 | 评审问题 | Owners and submitters with an active working role see the count of [open findings](review-threads.md) during review and rework. The same person receives one row. Opening or reopening a finding marks it unread. Partial resolution keeps your receipt. Your reply refreshes the request for eligible reviewers. |
+| 事件响应 | Operators receive open incidents, requests for review after recovery and new evidence to verify. The receiving operator sees the handoff. Each assignee sees their open corrective actions for an incident together, including the earliest due date. [Review the response and evidence](incident-review.md). |
 | 截止提醒 | Your requirement or a requirement with unfinished tasks assigned to you reaches its own deadline. It reappears once when overdue. An overdue reminder remains read on subsequent days until the due date or responsibility changes. |
 | 关注动态 | The latest action by someone else on a requirement you follow. Choose **关注** on the requirement to start receiving future changes. **取消关注** removes this reminder. The original activity includes the details. |
 
@@ -30,7 +31,7 @@ A requirement can have different reasons to notify you. For example, a task assi
 
 ## Connect an internal client
 
-Use a project member credential. Replace `SHOP` in `GET /api/projects/SHOP/notifications?state=unread&kind=review&offset=0` with the current project. The server infers the person from the authenticated request. Use `state=all` for both states. Valid kinds are `all`, `assignment`, `review`, `finding`, `clarification`, `deadline` and `following`.
+Use a project member credential. Replace `SHOP` in `GET /api/projects/SHOP/notifications?state=unread&kind=review&offset=0` with the current project. The server infers the person from the authenticated request. Use `state=all` for both states. Valid kinds are `all`, `assignment`, `review`, `finding`, `incident`, `clarification`, `deadline` and `following`. For incidents use `source.incident` to navigate. An unlinked incident omits `requirement`. The notification includes the incident title and excludes the notes.
 
 `total` is the filtered count. `all` and `unread` cover all sources. `revision` corresponds to `notificationRevision` in the workspace. Reuse its polling cycle and project event cursor to refresh a visible page. Read receipts are private and do not generate project events. Keep page caches separate by project and session.
 
