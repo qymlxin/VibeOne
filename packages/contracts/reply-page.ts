@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { id, revision, type Command } from './commands.ts'
-import { clarifyingMax } from './clarifications.ts'
+import { clarifyingMax, replyPageSize } from './clarifications.ts'
 import { stages } from './model.ts'
 import { replyDecision, replyRef, type ReplyRef } from './source-replies.ts'
 
-export const replyPageSize = 10
+export { replyPageSize }
 export const replyOffsetLimit = 1_000_000
 export const replyQuery = z.strictObject({
   requirement: id.optional(),

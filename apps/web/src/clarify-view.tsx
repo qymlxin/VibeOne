@@ -12,6 +12,7 @@ import {
   unresolved,
   clarifyingMax,
 } from '../../../packages/contracts/clarifications.ts'
+import { ReplyReference } from './replies-view.tsx'
 import './clarify.css'
 
 const status = { answered: '已答复', excluded: '本期不做', reopened: '重新打开' }
@@ -136,6 +137,12 @@ export function QuestionHistory({ q }: { q: Clarification }) {
         <div className="clarification-log" key={i}>
           <small>
             {status[d.outcome]} · {d.actor.name} · {time(d.at)}
+            {d.reply && (
+              <>
+                {' '}
+                · <ReplyReference id={d.reply.id} />
+              </>
+            )}
           </small>
           <p>{d.note}</p>
         </div>

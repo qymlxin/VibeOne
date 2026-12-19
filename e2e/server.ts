@@ -66,6 +66,9 @@ Object.assign(cfg, {
     { id: 'import_admin', key: 'USER_IMPORT_ADMIN' },
     { id: 'import_product', key: 'USER_IMPORT_PRODUCT' },
     { id: 'import_viewer', key: 'USER_IMPORT_VIEWER' },
+    { id: 'reply_admin', key: 'USER_REPLY_ADMIN' },
+    { id: 'reply_product', key: 'USER_REPLY_PRODUCT' },
+    { id: 'reply_viewer', key: 'USER_REPLY_VIEWER' },
     { id: 'intake_admin', key: 'USER_INTAKE_ADMIN' },
     { id: 'intake_viewer', key: 'USER_INTAKE_VIEWER' },
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
@@ -167,6 +170,20 @@ Object.assign(cfg, {
         provider: 'enterprise',
         key: 'IMPORT_DRAFT',
         url: 'https://migration.team.example/v1/intake',
+      },
+    },
+    {
+      id: 'REPLY',
+      name: '回复接入验证',
+      members: [
+        { id: 'reply_admin', name: '接入管理员', roles: ['admin'] },
+        { id: 'reply_product', name: '产品同事', roles: ['product'] },
+        { id: 'reply_viewer', name: '业务观察员', roles: ['viewer'] },
+      ],
+      github: {
+        repository: 'shop/orders',
+        secret: 'REPLY_HOOK',
+        replies: { repositoryId: 408, authors: [81], serviceId: 82 },
       },
     },
     {

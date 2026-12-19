@@ -118,12 +118,19 @@ with sync_playwright() as playwright:
 
     page.reload(wait_until="networkidle")
     mode = page.get_by_label("模拟状态")
-    for case in ("broken","empty","pages","long","retry","viewer"):
+    for case in ("toast","broken","empty","pages","long","retry","viewer"):
         mode.select_option(case)
         if case == "viewer":
             expect(entry).to_have_count(0)
             break
+        if case == "toast":
+            expect(page.locator(".toast")).to_have_text("需求已创建")
         entry.click()
+        if case == "toast":
+            expect(page.locator(".toast")).to_have_count(0)
+            rows.nth(1).click()
+            button("新建跟进需求").click()
+            expect(page.get_by_label("需求标题")).to_be_visible()
         if case == "broken":
             button("重试").click()
             expect(rows).to_have_count(4)

@@ -14,6 +14,7 @@ import type { OpenDraft, DraftTarget } from '../../../packages/contracts/intake-
 import { RequestDraft, PersonalDrafts, original } from './draft-dialogs.tsx'
 import { useApp, usePage, request } from './api.ts'
 import type { TicketHistory, TicketPreview } from '../../../packages/contracts/ticket-imports.ts'
+import { ReplyEntry } from './replies.tsx'
 import { ImportButton, TicketDialog } from './ticket-view.tsx'
 import { BatchFilter, Provenance } from './ticket-origin.tsx'
 import './source-filter.css'
@@ -110,6 +111,7 @@ export function Inbox() {
       action={
         allowed(ws.member, 'product', 'developer', 'reviewer', 'operator') && (
           <div className="ti-tools">
+            <ReplyEntry />
             {canSort && <ImportButton open={() => open('import')} />}
             <button className="primary" onClick={() => open('add')}>
               <Plus size={15} />

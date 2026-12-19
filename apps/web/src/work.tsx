@@ -1,3 +1,4 @@
+import { ReplyEntry } from './replies.tsx'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -426,6 +427,7 @@ export function Overview({ data, handover }: DetailProps & { handover?: () => vo
             {item.createdBy.name} 直接创建 · {when(item.createdAt)}
           </p>
         )}
+        {data.replySource && <ReplyEntry key={item.id} scope={item.id} />}
         {data.intakeDraft && (
           <button
             className="link"

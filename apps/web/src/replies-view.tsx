@@ -14,44 +14,14 @@ import {
   RefreshCw,
   ExternalLink,
 } from 'lucide-react'
+import type {
+  ReplyRow,
+  ReplyItem,
+  ReplyPage,
+  ReplyAction,
+} from '../../../packages/contracts/reply-page.ts'
+import { replyPageSize } from '../../../packages/contracts/clarifications.ts'
 import './replies-view.css'
-export type ReplyRef = { id: string; version: number }
-export type ReplyItem = ReplyRef & { title: string; stage: string }
-export type ReplyMode =
-  'answer' | 'follow' | 'unlinked' | 'inactive' | 'withdrawn' | 'blocked' | 'noQuestions'
-export type ReplyRow = ReplyRef & {
-  provider: 'github' | 'feishu'
-  postedAt: string
-  source: string
-  original: string
-  author: string
-  text: string
-  url?: string
-  item?: ReplyItem
-  mode: ReplyMode
-  questions: { id: string; question: string }[]
-  decision?: {
-    outcome: 'answered' | 'excluded' | 'dismissed' | 'followed'
-    questionId?: string
-    at: string
-    by: string
-    note: string
-    requirement?: string
-  }
-}
-export type ReplyPage = { items: ReplyRow[]; more: boolean }
-export type ReplyAction =
-  | { type: 'intake.dismissReply'; id: string; version: number; reason: string }
-  | {
-      type: 'requirement.answer'
-      id: string
-      version: number
-      questionId: string
-      outcome: 'answered' | 'excluded'
-      note: string
-      reply: ReplyRef
-    }
-export const replyPageSize = 10
 
 type Props = {
   Modal: ComponentType<{ title: string; close: () => void; busy?: boolean; children: ReactNode }>

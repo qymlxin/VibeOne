@@ -15,6 +15,8 @@ import {
   type TaskRole,
 } from '../../../packages/contracts/model.ts'
 import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
+import { ReplyEvidence } from './replies-view.tsx'
+import type { ReplyRow } from '../../../packages/contracts/reply-page.ts'
 import { OriginField } from './follow-view.tsx'
 import { QuestionField } from './clarify-view.tsx'
 import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
@@ -31,13 +33,15 @@ type Edit = Close & { item: Requirement }
 export function DefinitionForm({
   item,
   origin,
+  sourceReply,
   initial,
   fromDraft,
   items = fromDraft?.entries.map((e) => e.id) ?? [],
   close,
 }: Close & {
   item?: Requirement
-  origin?: Requirement
+  origin?: Pick<Requirement, 'id' | 'version' | 'title'>
+  sourceReply?: ReplyRow
   initial?: Draft
   fromDraft?: OpenDraft
   items?: string[]
@@ -81,7 +85,11 @@ export function DefinitionForm({
             key,
           )
         const follows = origin
-          ? { ...revision(origin), reason: value(form, 'followReason') }
+          ? {
+              ...revision(origin),
+              reason: value(form, 'followReason'),
+              reply: sourceReply && revision(sourceReply),
+            }
           : undefined
         if (follows && !follows.reason) throw Error('请填写跟进原因')
         const result = await apply(
@@ -102,6 +110,7 @@ export function DefinitionForm({
         <div className="note info">创建后保留 {items.length} 条原始消息，便于回查。</div>
       )}
       {fromDraft && <DraftEvidence record={fromDraft} />}
+      {sourceReply && <ReplyEvidence row={sourceReply} />}
       {origin && <OriginField item={origin} />}
       <label>
         需求标题

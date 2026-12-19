@@ -1,6 +1,11 @@
 import { useRef, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { ReplyView, RepliesButton, ReplyEvidence, ReplyReference } from './replies-view.tsx'
+import {
+  ReplyView,
+  RepliesButton,
+  ReplyEvidence,
+  ReplyReference,
+} from '../../apps/web/src/replies-view.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { OriginField } from '../../apps/web/src/follow-view.tsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
@@ -61,11 +66,13 @@ const delay = () => new Promise((resolve) => setTimeout(resolve, 150))
 export function RepliesStudy({ Modal }) {
   const [visible, open] = useState('')
   const [mode, change] = useState('normal')
+  const [toast, notify] = useState('')
   const [dark, set] = useState(false)
   const [items, save] = useState(base)
   const [origin, follow] = useState()
   const entry = useRef(null)
   const launch = (which) => {
+    notify('')
     entry.current = document.activeElement
     open(which)
   }
@@ -96,6 +103,11 @@ export function RepliesStudy({ Modal }) {
   const scope = visible === 'work' ? 'SHOP-132' : undefined
   return (
     <main style={{ width: 'min(960px,94vw)', margin: '30px auto' }}>
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
       <section className="ti-tools">
         <button
           className="outline"
@@ -106,9 +118,18 @@ export function RepliesStudy({ Modal }) {
         >
           {dark ? <Sun size={16} /> : <Moon size={16} />}切换主题
         </button>
-        <select aria-label="模拟状态" onChange={(e) => change(e.target.value)} value={mode}>
+        <select
+          aria-label="模拟状态"
+          onChange={(e) => {
+            const next = e.target.value
+            change(next)
+            notify(next === 'toast' ? '需求已创建' : '')
+          }}
+          value={mode}
+        >
           {Object.entries({
             normal: '正常',
+            toast: '上一步已保存',
             empty: '空状态',
             broken: '加载错误',
             retry: '提交失败',

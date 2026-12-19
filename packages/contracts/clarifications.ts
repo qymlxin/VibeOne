@@ -1,5 +1,6 @@
 import type { Actor } from './model.ts'
 export const clarifyingMax = 15
+export const replyPageSize = 10
 export type Clarification = {
   id: string
   question: string
