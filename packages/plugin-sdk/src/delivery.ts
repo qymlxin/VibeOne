@@ -1,4 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http'
+import { matchesRuntime, type RuntimeTarget } from './runtime.ts'
 import { verifyRequest, type CloudEvent } from './events.ts'
 
 export interface EventIdentity {
@@ -92,6 +93,7 @@ function matchesImage(actual: unknown, expected?: ImageTarget) {
   )
 }
 export interface Deployment {
+  runtime?: RuntimeTarget
   image?: ImageTarget
   project: string
   environment: string
@@ -103,6 +105,7 @@ export interface Deployment {
   fallback: string
 }
 export interface Destination {
+  runtime?: RuntimeTarget
   image?: ImageTarget
   project: string
   environment: string
@@ -154,6 +157,8 @@ export function readDeployment(
     !/^[A-Z][A-Z0-9]{1,11}$/.test(project) ||
     !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(environment) ||
     !matchesImage(task.image, destination.image) ||
+    !matchesRuntime(task.runtime, destination.runtime) ||
+    (destination.runtime && destination.image) ||
     task.project !== project ||
     data.source !== '/vibeone/projects/' + project ||
     task.environment !== environment ||
@@ -175,6 +180,7 @@ export function readDeployment(
   return {
     project,
     environment,
+    ...(destination.runtime ? { runtime: { ...destination.runtime } } : {}),
     ...(destination.image ? { image: { ...destination.image } } : {}),
     requirement: task.requirement,
     attempt: task.attempt,

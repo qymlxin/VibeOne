@@ -1,3 +1,4 @@
+export { runtimeKinds, matchesRuntime, type RuntimeTarget } from './runtime.ts'
 export { Scope, Registry } from './scope.ts'
 export type { Owner, Disposer } from './scope.ts'
 export { event, signedRequest, verifyRequest } from './events.ts'

@@ -37,7 +37,7 @@ export function toDigest(value: string, target: ImageTarget) {
     ? input
     : (artifactDigest(input, target.package) ?? pinnedDigest(input, target.repository))
 }
-export function asArtifact(digest: string, target: ImageTarget) {
+export function asArtifact(digest: string, target: Pick<ImageTarget, 'package'>) {
   if (!validDigest(digest)) throw Error('Expected a sha256 image digest')
   return 'pkg:oci/' + target.package + '@sha256%3A' + digest.slice(7)
 }
