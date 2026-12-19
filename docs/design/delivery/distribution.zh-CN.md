@@ -59,3 +59,11 @@
 参考 [Node 镜像建议](https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md)、[官方 Node Bookworm 构建](https://github.com/nodejs/docker-node/blob/main/22/bookworm-slim/Dockerfile)和 [Docker 多阶段构建](https://docs.docker.com/build/building/multi-stage/)。构建依赖仍使用锁定摘要的 Node 平台索引。最终阶段从锁定摘要的 [Debian Bookworm slim](https://hub.docker.com/_/debian) 平台索引开始。逐架构核对与官方 Node 镜像的基础层相同。仅明确复制 Node 二进制文件与兼容入口，重新建立非特权 node 账号和数据目录，保留启动参数、健康检查及管理脚本。避免把已删除 npm 目录的下层文件带入归档。
 
 使用独立的 0.3.1 提交构建两种架构。数据库结构、接口、离线验收格式及网页交互保持兼容。新增核验参数按需使用，安装页不变。逐层检查归档与最终可见文件系统，确认未携带开发包管理工具、编码 SDK 或凭据。核对最终清单，复测依赖、管理、安装、升级和恢复，使用独立的本地制品文件名。旧包的 SHA-256、批准状态和验收记录不能套用到重建制品。
+
+## 在未安装 Node 的主机上接收压缩交付包
+
+正式交付制品与核验程序要通过独立信任渠道取得。Linux 管理员应能在安装 npm 或启动 Docker 前确认传输、清单和镜像。为 0.3.1 使用的 gzip 和 USTAR 归档另行提供仅依赖 Python 标准库的命令。保持既有交付包、服务、界面和验收格式不变。
+
+参考 [Python tar 安全建议](https://docs.python.org/3/library/tarfile.html#hints-for-further-verification)、[私有临时目录](https://docs.python.org/3/library/tempfile.html#tempfile.mkdtemp)和[可复现归档建议](https://reproducible-builds.org/docs/archives/)。要求独立获批的压缩包 SHA-256、`SHA256SUMS` 文件 SHA-256、完整提交及 Linux 平台。限长读取单一普通文件，先比对下载摘要再建立输出。仅读取定长头部和有大小上限的正文。仅接受 v3 交付布局中确切的三个目录及 23 个普通文件。忽略属主、权限和时间元数据。拒绝其他编码、额外条目、链接、重复、意外路径或非零尾部数据。只在获准父目录下的新私有目录写入预先确定的文件名。不调用解压程序，不执行包内代码。
+
+重建准确的 22 行校验表，在落盘副本上核对获批摘要、发行清单和 OCI 引用链。全部成功后才赋予属主执行 `manage.sh` 的权限并返回新目录名。可处理的错误应清理本次新建目录。用模拟中断、异常头部和条目、传输摘要正确但内部内容改变、相邻文件保留及两份真实制品核验。完整性、签发人策略、CycloneDX 清单内容、导入后检查与现场验收各自独立。附件包含便携接收工具、该发行版本的核验源码模块、双语说明和验证报告，不含凭据、工作机状态或第三方运行时。
