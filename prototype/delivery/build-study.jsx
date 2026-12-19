@@ -1,11 +1,17 @@
 import { useState } from 'react'
 import { Box, CircleCheckBig, CircleDashed, CircleX, Moon, Sun } from 'lucide-react'
 import './build.css'
+import './tree-check.css'
+import { TreeCheck } from './tree-check.jsx'
 const artifact = 'pkg:oci/order@sha256%3A' + '4ba3c801'.repeat(8)
 export function BuildStudy() {
   const [state, set] = useState('empty')
   const [dark, theme] = useState(false)
-  const good = ['passed', 'frozen'].includes(state)
+  const [check, select] = useState('matched')
+  const ready = ['passed', 'frozen'].includes(state)
+  const good = ready && check === 'matched'
+  const loaded = state !== 'empty'
+  const tree = '95e3dfa8'.repeat(8)
   return (
     <div className="group-study">
       <div className="section-title">
@@ -35,6 +41,17 @@ export function BuildStudy() {
           ))}
         </div>
       )}
+      {loaded && state !== 'frozen' && (
+        <label>
+          源码状态　
+          <select className="source-select" value={check} onChange={(e) => select(e.target.value)}>
+            <option value="matched">与执行器一致</option>
+            <option value="different">另一个提交树</option>
+            <option value="missing">未上报根树</option>
+            <option value="noCheckpoint">没有编码检查点</option>
+          </select>
+        </label>
+      )}
       <section className="build-panel">
         <div className="build-legend">
           <Box size={16} />
@@ -53,7 +70,7 @@ export function BuildStudy() {
         )}
         <div className="build-flags">
           {['unit', 'security', 'integration'].map((name, i) => {
-            const ok = good || (state === 'failed' && i === 0),
+            const ok = ready || (state === 'failed' && i === 0),
               bad = state === 'failed' && i === 1
             const Tag = ok ? CircleCheckBig : bad ? CircleX : CircleDashed
             return (
@@ -64,6 +81,20 @@ export function BuildStudy() {
             )
           })}
         </div>
+        <TreeCheck
+          status={loaded ? check : 'pending'}
+          run={
+            loaded && check !== 'noCheckpoint' ? '9d4e4e46-7f6c-4c6f-954a-35c4bcbb25db' : undefined
+          }
+          expected={loaded && check !== 'noCheckpoint' ? tree : undefined}
+          tree={
+            loaded && check !== 'missing'
+              ? check === 'different'
+                ? 'af4c928e'.repeat(8)
+                : tree
+              : undefined
+          }
+        />
       </section>
       {state === 'frozen' ? (
         <>

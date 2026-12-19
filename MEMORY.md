@@ -173,3 +173,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The loopback lab merged Jira Cloud, GitLab, GitHub and CloudEvents through authenticated HTTP. It revalidated all four sources in archived evidence and completed 11 signed notifications and 44 audit entries. Added Jira to the instance inventory and checked the supplied example.
 - Added Jira setup, restrictions, first-message checks and the filtered queue URL to the bilingual guides. Documented the thirty-item selection boundary and which actions reset selection.
 - Defined an optional CI root-tree comparison against the most recently started coding role, policy changes, failure evidence and prototype acceptance. Ordinary CI submissions remain compatible.
+- Chrome #build study covered differing and missing trees, missing edits, a match with failing tests and frozen evidence. Long identifiers and keyboard navigation passed at 320–1280px in the two themes.

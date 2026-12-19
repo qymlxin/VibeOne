@@ -146,13 +146,31 @@ with sync_playwright() as playwright:
     button("检查失败").click()
     expect(button("提交代码评审")).to_be_disabled()
     expect(page.locator(".build-panel")).to_contain_text("缺失")
+    expect(page.locator(".tree-check")).to_contain_text("Git 树一致")
     button("检查通过").click()
+    gate=page.get_by_label("源码状态")
+    for status,title in (("noCheckpoint","缺少可用的编码检查点"),("missing","CI 未上报 Git 树"),("different","Git 树不一致"),("matched","Git 树一致")):
+        gate.select_option(status)
+        summary=page.locator(".tree-check summary")
+        expect(summary).to_have_text(title)
+        summary.focus()
+        page.keyboard.press("Enter")
+        expect(page.locator(".tree-check p")).to_be_visible()
+        if status!="matched":
+            expect(button("提交代码评审")).to_be_disabled()
+        else:
+            expect(button("提交代码评审")).to_be_enabled()
+        for w in (320,390,768,1280):
+            page.set_viewport_size({"width":w,"height":790})
+            assert page.locator(".tree-check").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     for width in (1280, 768, 390, 320):
         page.set_viewport_size({"width":width,"height":790})
         assert page.locator(".build-panel").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     button("切换主题").click()
     button("提交代码评审").click()
     expect(page.locator(".build-panel")).to_contain_text("已冻结")
+    expect(page.locator(".tree-check")).to_contain_text("Git 树一致")
     button("退回开发").click()
     expect(button("提交代码评审")).to_be_disabled()
     visit("#checkpoint")
