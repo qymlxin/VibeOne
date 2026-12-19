@@ -227,3 +227,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed dedicated company project plans. The study verified mode selection, per-person grants, reset on mode change and private downloads at 1440, 390 and 320 pixels in light and dark themes.
 - Added host plan and add commands with configuration-bound approval, project history and invitation checks, new service keys and protected project records. Verified unchanged OIDC mappings, operator lease, isolated APIs and fresh credentials.
 - The verified setup wizard exports a separate project template. Tested keyboard selection, clearing consent after changes, a 320 px accessibility check and activation on an existing instance.
+- Documented identity matching, backup and review, new authorization, postchecks and project-history safeguards for operators.

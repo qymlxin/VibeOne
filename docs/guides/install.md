@@ -79,3 +79,20 @@ In a private instance an administrator opens Members under Project administratio
 `localInvitations` is optional per project. Default enabled without OIDC, disabled with OIDC and always disabled in the demo. Setting it to `false` blocks local project access while disabled. Suspensions and resets permanently revoke the old credentials. Only preconfigured administrators manage invitations. Project invites cannot add administrators. Up to 500 project accounts, including suspended accounts, can be recorded. Each has an immutable ID. Manage configuration and enterprise identities at the installation or issuer. Use individual enterprise identities and an independent identity administrator when enforcing separation of duties.
 
 Role changes sign out existing browser sessions. Suspensions and resets also revoke outstanding invitations and bearer keys. Retain attribution, reassign pending work and review any started agent operations. After restoring a data snapshot all invited identities require reissue. Sign in with a configured administrator to do so. [Design and verification](../design/delivery/directory.md).
+
+## Add a project to the same company
+
+Start **集成与插件 → 新实例向导 → 已有实例增设项目**. Set a new project code, team, review policy and optional services. On the final page mark only verified company IDs for reuse, including mapped SSO accounts. Roles are project-specific. Unchecked IDs create new local login keys. An ID from a project-only invitation cannot be shared. The wizard never reads another project's identities. Compare every ID and grant to your identity directory. Changes to setup fields clear the selection.
+
+Download the project template and move it to the deployment host privately. Run a preview on the actual instance. The first project and any other existing projects keep their policies. Resolve every conflict. Back up the instance, stop the service and repeat the preview before adding. Inspect the grants and replace the sample approval with the exact reviewed digest.
+
+```sh
+D=.vibeone/company
+F=./vibeone-SHOP.project.json
+npm run -s projects -- plan --dir "$D" --from "$F"
+APPROVAL='REVIEWED_DIGEST'
+npm run -s projects -- add --dir "$D" --from "$F" --confirm "$APPROVAL"
+npm run instance:check -- --dir "$D"
+```
+
+Follow the [restart and verification steps](connections.md). Verify that shared identities see the new project and its roles and that newly created identities have no access to other projects. File references for newly issued logins are listed in the host preview. Protect the private records under `project-history/`. The record identifies an attempted addition. Verify the installed configuration before assuming success. A project code already in storage cannot be reassigned. Only restore a pre-addition configuration backup after confirming the project has not been used.
