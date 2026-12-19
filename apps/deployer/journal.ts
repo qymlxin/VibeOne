@@ -1,0 +1,144 @@
+import { DatabaseSync } from 'node:sqlite'
+import type { Deployment, deploymentReceipt } from '../../packages/plugin-sdk/src/delivery.ts'
+import { artifactDigest } from '../../packages/contracts/images.ts'
+import type { Destination } from './settings.ts'
+
+export type Change = {
+  generation: number
+  resourceVersion: string
+  previous: string
+  next: string
+}
+export interface Entry {
+  job: Deployment
+  at: string
+  updatedAt: string
+  state: 'accepted' | 'applying' | 'uncertain' | 'receipt' | 'settled'
+  change?: Change
+  report?: ReturnType<typeof deploymentReceipt>
+}
+export class Conflict extends Error {}
+type Row = { body: string }
+function parse(row?: Row): Entry | undefined {
+  return row && JSON.parse(row.body)
+}
+// One dedicated journal per destination. Never store credentials, raw objects or request headers.
+export class Journal {
+  readonly db: DatabaseSync
+  constructor(path: string, spec: Destination) {
+    const db = new DatabaseSync(path)
+    this.db = db
+    try {
+      db.exec(`PRAGMA busy_timeout=5000;
+        PRAGMA journal_mode=WAL;
+        PRAGMA synchronous=FULL;
+        CREATE TABLE IF NOT EXISTS binding(id INTEGER PRIMARY KEY CHECK(id=1), target TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS attempts(
+         attempt TEXT PRIMARY KEY, release TEXT NOT NULL, action TEXT NOT NULL, state TEXT NOT NULL, body TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS single_deploy ON attempts(release) WHERE action='deploy';
+        CREATE UNIQUE INDEX IF NOT EXISTS one_active ON attempts((1)) WHERE state<>'settled';`)
+      const { project, environment, image, kubernetes, workspace } = spec
+      const target = JSON.stringify({ project, environment, image, kubernetes, workspace })
+      db.prepare('INSERT OR IGNORE INTO binding VALUES(1,?)').run(target)
+      if (db.prepare('SELECT target FROM binding WHERE id=1').get()?.target !== target)
+        throw Error('Journal belongs to a different destination')
+    } catch (error) {
+      db.close()
+      throw error
+    }
+  }
+  close() {
+    this.db.close()
+  }
+  get(attempt: string) {
+    return parse(
+      this.db.prepare('SELECT body FROM attempts WHERE attempt=?').get(attempt) as Row | undefined,
+    )
+  }
+  deployed(release: string) {
+    return parse(
+      this.db
+        .prepare("SELECT body FROM attempts WHERE release=? AND action='deploy'")
+        .get(release) as Row | undefined,
+    )
+  }
+  active() {
+    return parse(
+      this.db.prepare("SELECT body FROM attempts WHERE state<>'settled'").get() as Row | undefined,
+    )
+  }
+  reserve(job: Deployment) {
+    const db = this.db
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      const prior = this.get(job.attempt)
+      if (prior) {
+        if (JSON.stringify(prior.job) !== JSON.stringify(job)) throw new Conflict('Attempt changed')
+        db.exec('COMMIT')
+        return { entry: prior, fresh: false }
+      }
+      if (this.active()) throw new Conflict('Destination busy')
+      const previous = this.deployed(job.release)
+      if (job.action === 'deploy' && previous) throw new Conflict('Release already attempted')
+      const target = job.image
+      const selected = target && artifactDigest(job.artifact, target.package)
+      const fallback = target && artifactDigest(job.fallback, target.package)
+      if (!selected || !fallback || (job.action === 'deploy' && selected === fallback))
+        throw new Conflict('Invalid pinned image')
+      if (
+        job.action === 'rollback' &&
+        (!previous ||
+          previous.state !== 'settled' ||
+          previous.job.requirement !== job.requirement ||
+          previous.job.fallback !== job.artifact ||
+          job.fallback !== job.artifact)
+      )
+        throw new Conflict('Rollback does not match this deployment')
+      const at = new Date().toISOString()
+      const entry: Entry = { state: 'accepted', job, at, updatedAt: at }
+      db.prepare("INSERT INTO attempts VALUES (?,?,?,'accepted',?)").run(
+        job.attempt,
+        job.release,
+        job.action,
+        JSON.stringify(entry),
+      )
+      db.exec('COMMIT')
+      return { entry, fresh: true }
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+  // Compare the entire previous record. A stale observer cannot dispatch or overwrite a result.
+  move(
+    current: Entry,
+    update:
+      | { state: 'applying'; change: Change }
+      | { state: 'uncertain' }
+      | { state: 'receipt'; report: NonNullable<Entry['report']> }
+      | { state: 'settled' },
+  ) {
+    const allowed: Record<Entry['state'], Entry['state'][]> = {
+      accepted: ['applying', 'receipt'],
+      applying: ['uncertain', 'receipt'],
+      uncertain: ['receipt'],
+      receipt: ['settled'],
+      settled: [],
+    }
+    if (!allowed[current.state].includes(update.state)) throw new Conflict('Invalid transition')
+    if (
+      update.state === 'receipt' &&
+      (update.report.attempt !== current.job.attempt ||
+        update.report.artifact !== current.job.artifact ||
+        update.report.requirement !== current.job.requirement)
+    )
+      throw new Conflict('Receipt mismatch')
+    const next: Entry = { ...current, ...update, updatedAt: new Date().toISOString() }
+    const result = this.db
+      .prepare('UPDATE attempts SET state=?,body=? WHERE attempt=? AND body=?')
+      .run(next.state, JSON.stringify(next), current.job.attempt, JSON.stringify(current))
+    if (result.changes !== 1) throw new Conflict('Attempt changed during reconciliation')
+    return next
+  }
+}

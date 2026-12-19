@@ -2,6 +2,7 @@
 !package.json
 !package-lock.json
 !apps/runner/package.json
+!apps/deployer/package.json
 !apps/server/package.json
 !apps/server/*.ts
 !apps/web/package.json

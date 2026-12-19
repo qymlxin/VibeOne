@@ -6,6 +6,7 @@ COPY package.json package-lock.json ./
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/runner/package.json apps/runner/
+COPY apps/deployer/package.json apps/deployer/
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 
 FROM workspace AS frontend
