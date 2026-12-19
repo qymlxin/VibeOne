@@ -26,3 +26,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Wired HTTP API with same-origin browser sessions, project checks, signed raw GitHub payloads, isolated machine credentials and polling workers. Forty tests passed including concurrent requests and session revocation.
 - Demo uses normal workflow gates for nine sample stages, plus a blank project. Loopback service and private key file bootstrap are separate. Forty-one tests passed and demo initialization is repeatable.
 - Added the access study at #access. Checked the small viewport, password focus and local rejection message before implementing the login surface.
+- Promoted dual themes, accessible dialogs, typed labels, session-aware requests and paged queries. Typecheck passed. Full UI verification follows wiring to the server.

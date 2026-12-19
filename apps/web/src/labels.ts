@@ -1,0 +1,195 @@
+import type {
+  Permission,
+  Stage,
+  Role,
+  Source,
+  Engine,
+  RunState,
+  Release,
+  ResourceType,
+  Incident,
+  AuditEvent,
+} from '../../../packages/contracts/model.ts'
+
+export const navLabels = {
+  work: '需求池',
+  inbox: '收件箱',
+  reviews: '待我评审',
+  runs: 'AI 执行',
+  releases: '发布中心',
+  resources: '资源目录',
+  incidents: '事件响应',
+  integrations: '集成与插件',
+  audit: '审计日志',
+}
+export type View = keyof typeof navLabels
+export const tabLabels = {
+  overview: '概览',
+  design: '方案与评审',
+  tasks: '任务',
+  agents: 'AI 协作',
+  delivery: '发布与运维',
+  activity: '动态',
+}
+export type Tab = keyof typeof tabLabels
+export const stagesText: Record<Stage, string> = {
+  definition: '需求确认',
+  design: '方案设计',
+  review: '方案评审',
+  development: '开发中',
+  codeReview: '代码评审',
+  acceptance: '测试验收',
+  release: '待发布',
+  observation: '上线观察',
+  done: '已交付',
+}
+export const permissionText: Record<Permission, string> = {
+  admin: '管理员',
+  product: '产品负责人',
+  developer: '开发人员',
+  reviewer: '评审人员',
+  operator: '运维人员',
+  viewer: '观察者',
+}
+export const roleText: Record<Role, string> = {
+  analyst: '产品分析',
+  architect: '架构设计',
+  designer: '交互设计',
+  planner: '任务拆解',
+  frontend: '前端开发',
+  backend: '后端开发',
+  developer: '全栈开发',
+  reviewer: '评审工程师',
+  qa: '测试工程师',
+  sre: '运维工程师',
+}
+export const sourceText: Record<Source, string> = {
+  manual: '手动',
+  github: 'GitHub',
+  cloudevents: '工单',
+  incident: '运维反馈',
+  feishu: '飞书',
+  dingtalk: '钉钉',
+}
+export const engineText: Record<Engine, string> = { claude: 'Claude Code', codex: 'Codex' }
+export const runText: Record<RunState, string> = {
+  queued: '排队中',
+  running: '执行中',
+  cancelling: '正在取消',
+  cancelled: '已取消',
+  interrupted: '已中断',
+  failed: '失败',
+  succeeded: '已完成',
+}
+export const releaseText: Record<Release['state'], string> = {
+  requested: '待审批',
+  rejected: '已退回',
+  approved: '待下发',
+  deploying: '部署中',
+  failed: '部署失败',
+  observing: '观察中',
+  rollbackRequested: '回滚待审批',
+  rollbackApproved: '回滚待下发',
+  rollingBack: '回滚中',
+  rollbackFailed: '回滚失败',
+  rolledBack: '已回滚',
+  closed: '已交付',
+}
+export const resourceText: Record<ResourceType, string> = {
+  http: 'HTTP',
+  node: 'Node Exporter',
+  postgres: 'PostgreSQL',
+  kubernetes: 'Kubernetes',
+  prometheus: 'Prometheus',
+  loki: 'Loki',
+}
+export const severityText: Record<Incident['severity'], string> = {
+  info: '提示',
+  warning: '警告',
+  critical: '严重',
+}
+export const incidentText: Record<Incident['status'], string> = {
+  open: '待处理',
+  acknowledged: '处理中',
+  resolved: '已解决',
+}
+export const taskText = { todo: '待开始', doing: '进行中', done: '已完成' }
+export const probeText = { healthy: '健康', unhealthy: '异常', unknown: '未知' }
+export const priorityText = ['紧急', '高', '普通', '低']
+const actions: Record<string, string> = {
+  'requirement.create': '创建需求',
+  'requirement.update': '更新需求',
+  'requirement.sources': '追加来源',
+  'requirement.confirm': '确认需求',
+  'design.save': '保存设计',
+  'task.save': '编辑任务',
+  'task.move': '更新任务',
+  'task.import': '采纳任务计划',
+  'task.remove': '移除任务',
+  'review.submit': '提交评审',
+  'review.decide': '记录评审',
+  'release.plan': '创建发布计划',
+  'release.decide': '审批发布计划',
+  'release.dispatch': '下发变更',
+  'release.rollback': '申请回滚',
+  'release.close': '确认交付',
+  'release.waiting': '等待发布回执',
+  'release.uncertain': '下发待核对',
+  'release.deploy.succeeded': '收到部署成功回执',
+  'release.deploy.failed': '收到部署失败回执',
+  'release.rollback.succeeded': '已确认回滚',
+  'release.rollback.failed': '回滚失败',
+  'incident.report': '上报事件',
+  'incident.acknowledge': '认领事件',
+  'incident.resolve': '解决事件',
+  'incident.link': '关联事件',
+  'incident.followUp': '创建跟进收件',
+  'incident.firing': '告警触发',
+  'incident.resolved': '告警恢复',
+  'probe.healthy': '健康检查通过',
+  'probe.unknown': '健康结果未知',
+  'probe.unhealthy': '健康检查异常',
+  'comment.add': '添加评论',
+  'intake.received': '收到消息',
+  'intake.linked': '关联来源',
+  'intake.dismiss': '忽略收件',
+  'intake.restore': '恢复收件',
+  'intake.draftRequested': '请求整理',
+  'intake.draftReady': '草稿已生成',
+  'intake.draftFailed': '整理失败',
+  'run.queued': '提交 AI 执行',
+  'run.started': '开始执行',
+  'run.succeeded': '完成执行',
+  'run.cancel': '请求取消',
+  'run.failed': '执行失败',
+  'run.interrupted': '执行中断',
+  'run.cancelled': '取消执行',
+  'plugin.retry': '重试投递',
+}
+export const actionText = (entry: AuditEvent) => actions[entry.type] ?? entry.type
+export function when(iso: string) {
+  return new Date(iso).toLocaleString('zh-CN', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
+}
+export function age(iso: string) {
+  const min = Math.floor((Date.now() - Date.parse(iso)) / 60000)
+  if (min < 1) return '刚刚'
+  if (min < 60) return min + ' 分钟前'
+  if (min < 1440) return Math.floor(min / 60) + ' 小时前'
+  if (min < 2880) return '昨天'
+  return new Date(iso).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
+}
+export function route() {
+  const [project, view, key, tab] = location.hash.replace(/^#\/?/, '').split('/')
+  return {
+    project,
+    view: Object.hasOwn(navLabels, view ?? '') ? (view as View) : ('work' as const),
+    id: key && /^[A-Za-z0-9_-]+$/.test(key) ? key : undefined,
+    tab: Object.hasOwn(tabLabels, tab ?? '') ? (tab as Tab) : ('overview' as const),
+  }
+}
