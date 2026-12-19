@@ -312,3 +312,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Admins can review recent or incremental audit batches, retry an unchanged interval and request a read-only collector credential. Verified production UI downloads of 500 plus 13 events, privacy, keyboard and 320px dark layout.
 - Define a bounded operator-run JSONL collector with private credentials, verifiable local segments and explicit resume semantics.
 - A private CLI now writes JSONL and checkpoint metadata, validates the previous segment, freezes unfinished ranges and fails on changed anchors, wrong origins or invalid files. Tested with a local HTTP collector and 1,092 events.
+- Measure a closed-loop workload against a private disk-backed service, testing authenticated reads, replayed writes, intake and persistence with explicit scale and latency inputs.
