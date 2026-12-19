@@ -5,6 +5,7 @@ import { IterationStudy } from './iteration-study.jsx'
 import { TopologyStudy } from './topology-study.jsx'
 import { IdentityStudy } from './identity-study.jsx'
 import { LoadingStudy } from './loading-study.jsx'
+import { FlowStudy } from './flow-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
@@ -1043,6 +1044,8 @@ createRoot(document.getElementById('root')).render(
     <IdentityStudy Modal={Modal} />
   ) : location.hash === '#loading' ? (
     <LoadingStudy />
+  ) : location.hash === '#flow' ? (
+    <FlowStudy />
   ) : location.hash === '#usage' ? (
     <UsageStudy />
   ) : location.hash === '#readiness' ? (
