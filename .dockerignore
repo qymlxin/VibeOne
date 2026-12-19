@@ -17,6 +17,8 @@
 !packages/plugin-sdk/src/**
 !scripts/instance.ts
 !scripts/snapshot.ts
+!scripts/claim-job.ts
+!scripts/claim-storage.ts
 !scripts/instance-files.ts
 !scripts/connections.ts
 !scripts/connection-changes.ts
