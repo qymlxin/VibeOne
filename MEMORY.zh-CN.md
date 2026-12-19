@@ -517,3 +517,4 @@
 - 新增 scripts/container-recovery-lab.ts，仅供一次性本机 Docker 与 Podman 主机。覆盖锁冲突、三处中断、批准恢复、本机 HTTP 正文、保留不确定状态和有依据时仅发送一次认证回执。类型检查与无效实验参数拒绝通过，真实主机验证待完成。
 - 当前签名 Docker 和 Podman 请求等待回执或结果不明时，仅展示使用已校验 UUID 的 status、reconcile 命令。键盘聚焦可选中整条命令。生产构建、类型检查和 1440 浅色、320 深色两组 Chrome 流程通过，局部 axe 无问题。已目检截图，已完成、非支持类型或编号无效时不显示指引。
 - 发布[主机对账手册](docs/guides/container-reconciliation.zh-CN.md)，包含命令决策、人工批准、旧日志及回执核对。主代理在独立 Debian 13 ARM64 使用 Docker 26.1.5 与无特权 Podman 5.4.2 验证 f1d9d32，六组中断和两组正常发布、重复抑制及回滚全部通过。已核对双语命令块、语法及链接。
+- 已核对企业微信团队 Node SDK、官方插件清单与腾讯 WeKnora 引用。选用公开源码对应的 1.0.6 版本。隔离依赖检查验证 29 个注册表签名，未报告已知漏洞。见 docs/design/delivery/wecom-intake.zh-CN.md，含精确会话授权、严格默认值、明确缺项例外及禁止业务外发。
