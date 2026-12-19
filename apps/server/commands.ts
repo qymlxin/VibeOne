@@ -18,6 +18,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'intake.link':
     case 'intake.dismiss':
     case 'intake.restore':
+    case 'intake.discardDraft':
     case 'requirement.create':
       return triage(ctx, c)
     case 'iteration.create':

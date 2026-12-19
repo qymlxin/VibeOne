@@ -1,5 +1,6 @@
 import type { Actor, Intake, Source } from '../../packages/contracts/model.ts'
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
+import { adoptDraft, discardDraft } from './draft-receipts.ts'
 import { retainedQuestions } from './clarifications.ts'
 import { actor, type Context, existingMember, loadRequirement, update } from './context.ts'
 import { authorize, digest } from './config.ts'
@@ -87,6 +88,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
     }
   }
   authorize(member, 'product')
+  if (command.type === 'intake.discardDraft') return discardDraft(ctx, command)
   const selection = pending(
     store,
     p,
@@ -113,6 +115,8 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
     }
   }
   const id = requirement?.id ?? store.nextId(p)
+  if (command.type === 'requirement.create' && command.draft)
+    adoptDraft(ctx, command.draft, selection, id)
   for (const entry of selection) {
     store.save(p, 'intake', { ...entry, state: 'linked', requirement: id })
     store.event(p, member, {

@@ -497,6 +497,7 @@ export interface EntityMap {
   iteration: import('./iterations.ts').Iteration
   monitor: import('./monitor.ts').MonitorState
   replyAddress: import('./feedback.ts').ReplyAddress
+  intakeDraft: import('./intake-drafts.ts').IntakeDraft
   feedback: import('./feedback.ts').ReplyRecord
   evidence: RecordBase & DeliveryEvidence
   build: Build

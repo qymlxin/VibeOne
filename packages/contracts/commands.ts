@@ -68,6 +68,7 @@ export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
 const create = z.strictObject({
   type: z.literal('requirement.create'),
+  draft: z.uuidv4().optional(),
   follows: revision.extend({ reason: line }).optional(),
   questions: questions.optional(),
   value: definition,
@@ -82,6 +83,7 @@ const intake = [
   }),
   z.strictObject({ type: z.literal('intake.dismiss'), items: selection, reason: note }),
   z.strictObject({ type: z.literal('intake.restore'), items: selection }),
+  revision.extend({ type: z.literal('intake.discardDraft') }),
   revision.extend({ type: z.literal('intake.link'), items: selection }),
 ] as const
 export const taskInput = z.strictObject({

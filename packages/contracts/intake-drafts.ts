@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dnsName } from './images.ts'
-import { brief, questions } from './commands.ts'
+import type { Actor, Intake, RecordBase } from './model.ts'
+import { brief, questions, selection } from './commands.ts'
 
 export const intakeFormat = 'io.vibeone.intake-draft.v1'
 export const draftEndpoint = z
@@ -81,3 +82,58 @@ export const intakeDraftResponse = envelope
   )
 export type DraftPayload = z.infer<typeof intakeDraftRequest>
 export type DraftSuggestion = z.infer<typeof intakeDraftResponse>
+
+export const reviewedInput = z
+  .strictObject({
+    items: selection,
+    versions: z.array(z.int().positive()).min(1).max(30),
+    target: z.string().regex(/^[0-9a-f]{64}$/),
+    request: z.uuidv4(),
+  })
+  .refine((row) => row.items.length === row.versions.length)
+export type ReviewedInput = z.infer<typeof reviewedInput>
+const provider = z.enum(['ark', 'bailian', 'enterprise'])
+export type DraftTarget = {
+  provider: z.infer<typeof provider>
+  origin: string
+  revision: string
+}
+export interface IntakeDraft extends RecordBase {
+  actor: Actor
+  provider: DraftTarget['provider']
+  target: string
+  sources: { id: string; version: number }[]
+  status: 'requested' | 'failed' | 'outdated' | 'ready' | 'adopted' | 'discarded'
+  result?: Pick<DraftSuggestion, 'draft' | 'references'>
+  requirement?: string
+}
+
+const draftReceipt = z.strictObject({
+  request: z.uuidv4(),
+  actor: z.string(),
+  at: z.iso.datetime(),
+  provider,
+  references: sourceNumbers.optional(),
+})
+export const reviewedDraft = draftBrief.extend({ receipt: draftReceipt })
+export type ReviewedDraft = z.infer<typeof reviewedDraft>
+export type OpenDraft = { draft: ReviewedDraft; entries: Intake[] }
+export const draftQuery = z.strictObject({
+  offset: z.coerce.number().int().min(0).max(1000000).default(0),
+})
+export const draftSummary = z.strictObject({
+  id: z.uuidv4(),
+  version: z.int().positive(),
+  provider,
+  at: z.iso.datetime(),
+  title: z.string().optional(),
+  state: z.enum(['requested', 'uncertain', 'failed', 'ready', 'outdated']),
+  count: z.int().min(1).max(30),
+})
+export type DraftSummary = z.infer<typeof draftSummary>
+export const draftList = z.strictObject({
+  items: z.array(draftSummary),
+  offset: z.int().nonnegative(),
+  total: z.int().nonnegative(),
+})
+export type DraftList = z.infer<typeof draftList>
