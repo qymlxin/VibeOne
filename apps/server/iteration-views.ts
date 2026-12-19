@@ -51,17 +51,17 @@ export function activeIteration({ store, project }: Context, id: string) {
 export function availableWork(ctx: Context, { q, offset }: z.infer<typeof backlogQuery>): Backlog {
   const { project, store } = ctx
   const where =
-    "FROM records WHERE project=? AND kind='requirement' AND status<>'done' AND id NOT IN (SELECT item.value " +
+    "FROM requirement_queue WHERE project=? AND status<>'done' AND id NOT IN (SELECT item.value " +
     openMembership +
     ')' +
-    (q ? " AND instr(lower(id||' '||json_extract(body,'$.title')),lower(?))>0" : '')
+    (q ? " AND instr(lower(id||' '||title),lower(?))>0" : '')
   const args = q ? [project.id, project.id, q] : [project.id, project.id]
   const total = Number(store.db.prepare('SELECT count(*) n ' + where).get(...args)?.n)
   const keys = store.db
     .prepare(
       'SELECT id ' +
         where +
-        " ORDER BY json_extract(body,'$.priority'),coalesce(json_extract(body,'$.due'),'9999-99-99'), updated DESC,rowid DESC LIMIT ? OFFSET ?",
+        " ORDER BY priority,coalesce(due,'9999-99-99'), updated DESC,ordinal DESC LIMIT ? OFFSET ?",
     )
     .all(...args, iterationPageSize, offset)
   return {

@@ -244,6 +244,13 @@ async function run(settings: Lab) {
         if (scope === 'active')
           assert.equal(result.total, Math.floor(size / 10) * 4 + Math.max(0, (size % 10) - 6))
       }
+      const backlog = await call<{ total: number; items: { id: string }[] }>(
+        'backlog',
+        api + '/iterations/backlog',
+      )
+      assert.equal(backlog.total, Math.floor(size / 10) * 4 + Math.max(0, (size % 10) - 6))
+      assert.equal(backlog.items.length, 20)
+      assert.ok(backlog.items.every((item) => item.id.startsWith(project + '-')))
       const detail = await call<{ item: { id: string } }>('detail', api + '/requirements/' + id)
       assert.equal(detail.item.id, id)
       const comment = { type: 'comment.add', id, text: 'Synthetic ' + serial }

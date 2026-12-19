@@ -123,6 +123,13 @@ test('backlog is paged, searchable and excludes delivered, already scheduled and
   const next = page(iterationPageSize)
   assert.equal(first.items.length, iterationPageSize)
   const all = [...first.items, ...next.items].map((row) => row.id)
+  const expected = store.db
+    .prepare(
+      "SELECT id FROM records WHERE project=? AND kind='requirement' AND status<>'done' AND id<>? ORDER BY json_extract(body,'$.priority'),coalesce(json_extract(body,'$.due'),'9999-99-99'), updated DESC,rowid DESC",
+    )
+    .all('ONE', id)
+    .map((row) => row.id)
+  assert.deepEqual(all, expected)
   assert.equal(new Set(all).size, 27)
   assert.equal(first.total, 27)
   assert.ok(!all.includes('ONE-29') && !all.includes(id) && !all.includes('TWO-1'))
