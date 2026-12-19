@@ -1,0 +1,236 @@
+import type { WorkCommand } from '../../packages/contracts/commands.ts'
+import type { Requirement, Stage, Task } from '../../packages/contracts/model.ts'
+import { authorize } from './config.ts'
+import {
+  type Context,
+  actor,
+  existingMember,
+  loadRequirement,
+  noActiveRun,
+  update,
+} from './context.ts'
+import { requireThat } from './errors.ts'
+
+function at(item: Requirement, ...stages: Stage[]) {
+  requireThat(stages.includes(item.stage), '当前阶段不允许此操作', 409)
+}
+
+export function taskById(item: Requirement, id: string): Task {
+  const task = item.tasks.find((t) => t.id === id)
+  requireThat(task, '任务不属于当前需求')
+  return task
+}
+function validateGraph(item: Requirement) {
+  requireThat(item.tasks.length <= 100, '每项需求最多 100 个任务，请拆分需求')
+  const visited = new Set<string>(),
+    path = new Set<string>()
+  function visit(task: Task) {
+    if (visited.has(task.id)) return
+    requireThat(!path.has(task.id), '存在循环依赖，请重新选择前置任务')
+    path.add(task.id)
+    for (const id of task.dependencies) visit(taskById(item, id))
+    path.delete(task.id)
+    visited.add(task.id)
+  }
+  item.tasks.forEach(visit)
+}
+export function ready(item: Requirement, task: Task) {
+  requireThat(
+    task.dependencies.every((id) => taskById(item, id).status === 'done'),
+    '请先完成全部前置任务',
+    409,
+  )
+}
+// Returning a prerequisite also invalidates any evidence that depended on it.
+export function reopen(item: Requirement, ids: string[]) {
+  ids.forEach((id) => taskById(item, id))
+  const affected = new Set(ids)
+  for (const id of affected) {
+    for (const task of item.tasks) if (task.dependencies.includes(id)) affected.add(task.id)
+    const task = taskById(item, id)
+    task.status = 'todo'
+    delete task.evidence
+    delete task.completedBy
+  }
+  return [...affected]
+}
+
+function planTasks(
+  ctx: Context,
+  item: Requirement,
+  command: Extract<WorkCommand, { type: 'task.save' | 'task.remove' | 'task.import' }>,
+) {
+  at(item, 'design')
+  const nextId = () => 'T-' + ++item.taskSequence
+  let message: string
+  switch (command.type) {
+    case 'task.save': {
+      existingMember(ctx.project, command.value.owner)
+      const target = command.taskId ? taskById(item, command.taskId) : undefined
+      if (target) Object.assign(target, command.value)
+      else item.tasks.push({ ...command.value, id: nextId(), status: 'todo' })
+      message = command.value.title
+      break
+    }
+    case 'task.remove': {
+      const target = taskById(item, command.taskId)
+      requireThat(
+        !item.tasks.some((t) => t.dependencies.includes(target.id)),
+        '请先解除其他任务对此任务的依赖',
+      )
+      item.tasks = item.tasks.filter((t) => t !== target)
+      message = target.title
+      break
+    }
+    case 'task.import': {
+      existingMember(ctx.project, command.owner)
+      const ids = command.items.map(nextId)
+      command.items.forEach((t, i) =>
+        item.tasks.push({
+          id: ids[i]!,
+          title: t.title,
+          role: t.role,
+          owner: command.owner,
+          dependencies: t.after.map((index) => ids[index]!),
+          status: 'todo',
+        }),
+      )
+      message = '采纳任务计划 · ' + ids.length
+    }
+  }
+  validateGraph(item)
+  return message
+}
+
+export function work(ctx: Context, c: WorkCommand) {
+  const { store, member, project } = ctx
+  const item = loadRequirement(ctx, c, 'developer', 'product', 'reviewer', 'operator')
+  const by = actor(member)
+  noActiveRun(ctx, item.id)
+  let note: string
+  switch (c.type) {
+    case 'requirement.update':
+      authorize(member, 'product')
+      at(item, 'definition')
+      existingMember(project, c.value.owner)
+      Object.assign(item, { due: undefined }, c.value)
+      note = item.title
+      break
+    case 'requirement.confirm':
+      authorize(member, 'product')
+      at(item, 'definition')
+      existingMember(project, item.owner)
+      item.stage = 'design'
+      note = '确认范围与验收标准'
+      break
+    case 'design.save': {
+      authorize(member, 'product', 'developer')
+      at(item, 'design')
+      requireThat(item.designs.length < 100, '方案历史已达上限，请拆分新需求')
+      const revision = item.designs.length + 1
+      item.designs.push({ ...c.value, revision, author: by, at: store.now() })
+      note = 'v' + revision
+      break
+    }
+    case 'task.save':
+    case 'task.remove':
+    case 'task.import':
+      authorize(member, 'developer', 'product')
+      note = planTasks(ctx, item, c)
+      break
+    case 'task.move': {
+      at(item, 'development')
+      const task = taskById(item, c.taskId)
+      authorize(
+        member,
+        'developer',
+        ...(task.role === 'qa'
+          ? ['reviewer' as const]
+          : task.role === 'sre'
+            ? ['operator' as const]
+            : []),
+      )
+      requireThat(task.status !== c.status, '任务状态没有变化')
+      if (c.status === 'todo') {
+        const affected = reopen(item, [task.id])
+        note = '重开 ' + affected.join('、')
+      } else {
+        requireThat(task.status !== 'done', '请先重开已完成任务')
+        ready(item, task)
+        if (c.status === 'done') {
+          requireThat(c.evidence, '请记录任务完成证据')
+          task.evidence = c.evidence
+          task.completedBy = by
+        }
+        task.status = c.status
+        note = task.id + ' · ' + task.title + (c.evidence ? ' · ' + c.evidence : '')
+      }
+      break
+    }
+    case 'review.submit': {
+      at(item, 'design', 'development')
+      if (item.stage === 'design') {
+        authorize(member, 'product', 'developer')
+        const latest = item.designs.at(-1)
+        requireThat(latest, '请先保存方案和验证记录')
+        requireThat(!latest.submittedPlan, '方案已被退回，请保存修订版本')
+        requireThat(item.tasks.length > 0, '请先拆解任务')
+        validateGraph(item)
+        for (const task of item.tasks) existingMember(project, task.owner)
+        latest.submittedPlan = structuredClone(item.tasks)
+        item.stage = 'review'
+        note = '提交方案 v' + latest.revision
+      } else {
+        authorize(member, 'developer')
+        requireThat(
+          item.tasks.length && item.tasks.every((t) => t.status === 'done' && t.evidence),
+          '仍有未完成或缺少证据的任务',
+        )
+        requireThat(c.evidence, '请提供变更、提交或合并请求的证据')
+        item.evidence = c.evidence
+        item.stage = 'codeReview'
+        note = c.evidence
+      }
+      item.submittedBy = by
+      item.submittedRevision = item.version + 1
+      break
+    }
+    case 'review.decide': {
+      authorize(member, 'reviewer')
+      const stage = item.stage
+      requireThat(
+        stage === 'review' || stage === 'codeReview' || stage === 'acceptance',
+        '当前没有待评审或验收的工作',
+        409,
+      )
+      if (project.separateReviews && c.outcome === 'approve') {
+        requireThat(item.submittedBy?.id !== by.id, '此项目要求其他成员审批送审内容', 403)
+      }
+      const change = c.outcome === 'return' && stage !== 'review'
+      requireThat(
+        change ? c.reopened?.length : !c.reopened?.length,
+        change ? '请选择至少一项要重开的任务' : '当前结论无需重开任务',
+      )
+      const reopened = change ? reopen(item, c.reopened!) : undefined
+      item.decisions.push({
+        stage,
+        actor: by,
+        at: store.now(),
+        outcome: c.outcome,
+        reason: c.reason,
+        revision: item.submittedRevision ?? item.version,
+        designRevision: item.designs.length,
+        evidence: item.evidence,
+        reopened,
+      })
+      if (c.outcome === 'return') {
+        item.stage = stage === 'review' ? 'design' : 'development'
+        delete item.evidence
+      } else
+        item.stage =
+          stage === 'review' ? 'development' : stage === 'codeReview' ? 'acceptance' : 'release'
+      note = (c.outcome === 'return' ? '退回 · ' : '通过 · ') + c.reason
+    }
+  }
+  return update(ctx, item, c.type, note)
+}

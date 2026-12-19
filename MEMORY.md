@@ -12,3 +12,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - SQLite WAL with scoped counters, migration and optimistic revisions. Four checks passed including rollback on event failure, stale writes and cold restart.
 - Strict project configuration separates human roles, channel and runner keys, callbacks and fixed endpoints. Six tests and typecheck passed. npm audit reported zero production findings.
 - Added strict command schemas, deduplicated intake, dismissal, restore and atomic source linking. Eight tests passed including duplicate and mixed selection rollback.
+- Implemented design, plan and task lifecycle, human reviews, acceptance, optional separate reviewers, cascading reopen and version conflict checks. Eleven tests passed.

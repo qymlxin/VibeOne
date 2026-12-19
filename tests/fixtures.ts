@@ -70,3 +70,63 @@ export const sampleDesign = {
   validation: '原型验证正常与超时状态',
   risks: '下载需要鉴权',
 }
+
+import { triage } from '../apps/server/intake.ts'
+import { work } from '../apps/server/work.ts'
+import type { WorkCommand } from '../packages/contracts/commands.ts'
+import type { Stage } from '../packages/contracts/model.ts'
+
+export type WithoutRef<C> = C extends unknown ? Omit<C, 'id' | 'version'> : never
+export const planTasks = [
+  { title: '导出接口', role: 'backend' as const, after: [] },
+  { title: '下载', role: 'frontend' as const, after: [0] },
+]
+export function scenario(
+  t: TestContext,
+  patch: Record<string, unknown> = {},
+  clock?: () => string,
+) {
+  const fixtureData = fixture(t, patch, clock)
+  const { store, project, member } = fixtureData
+  const ctx = (as: Permission = 'admin') => ({ store, project, member: member(as) })
+  const { id } = store.atomic(() =>
+    triage(ctx('product'), { type: 'requirement.create', value: sampleBrief, items: [] }),
+  )
+  const read = () => store.get('ONE', 'requirement', id)
+  const change = (c: WithoutRef<WorkCommand>, as: Permission = 'admin', version = read().version) =>
+    store.atomic(() => work(ctx(as), { id, version, ...c }))
+  function advance(stage: Stage) {
+    const approve = () =>
+      change({ type: 'review.decide', outcome: 'approve', reason: 'Verified' }, 'reviewer')
+    for (let i = 0; read().stage !== stage && i < 9; i++) {
+      switch (read().stage) {
+        case 'definition':
+          change({ type: 'requirement.confirm' }, 'product')
+          break
+        case 'design':
+          change({ type: 'design.save', value: sampleDesign }, 'developer')
+          change({ type: 'task.import', items: planTasks, owner: 'developer' }, 'developer')
+          change({ type: 'review.submit' }, 'developer')
+          break
+        case 'review':
+        case 'codeReview':
+        case 'acceptance':
+          approve()
+          break
+        case 'development':
+          for (const task of read().tasks)
+            if (task.status !== 'done')
+              change(
+                { type: 'task.move', taskId: task.id, status: 'done', evidence: 'PR #55' },
+                'developer',
+              )
+          change({ type: 'review.submit', evidence: 'PR #55' }, 'developer')
+          break
+        default:
+          throw Error('Unsupported transition')
+      }
+    }
+    if (read().stage !== stage) throw Error('Stage unreachable')
+  }
+  return { ...fixtureData, ctx, id, read, change, advance }
+}

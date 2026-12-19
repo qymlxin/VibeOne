@@ -96,6 +96,7 @@ export interface DesignInput {
   risks: string
 }
 export interface Design extends DesignInput {
+  submittedPlan?: Task[]
   revision: number
   author: Actor
   at: string
@@ -113,6 +114,8 @@ export interface Task extends TaskInput {
   completedBy?: Actor
 }
 export interface Decision {
+  designRevision?: number
+  evidence?: string
   stage: 'review' | 'codeReview' | 'acceptance' | 'release' | 'rollback'
   actor: Actor
   at: string
@@ -172,6 +175,8 @@ export interface Requirement extends RecordBase, Definition {
   decisions: Decision[]
   releases: Release[]
   evidence?: string
+  submittedBy?: Actor
+  submittedRevision?: number
   taskSequence: number
 }
 export interface AuditEvent {
