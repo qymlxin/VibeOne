@@ -1,6 +1,6 @@
 # Respond to an incident and verify follow-up work
 
-[简体中文](incident-review.zh-CN.md) · [Operations](operations.md) · [Notifications](notifications.md) · [Design](../design/delivery/incident-review.md)
+[简体中文](incident-review.zh-CN.md) · [Operations](operations.md) · [Notifications](notifications.md) · [On-call metrics](response-metrics.md) · [Design](../design/delivery/incident-review.md)
 
 ## Try it in a fresh example workspace
 

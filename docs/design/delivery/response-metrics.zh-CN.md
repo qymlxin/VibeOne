@@ -33,3 +33,11 @@
 ## 验证计划
 
 验证空实例、权限隔离、不同项目同编号、大量事件、旧数据库、多次交接、恢复后无需整改、混合期限、UTC 跨日、转交、提交进展、验证、终止和重开时的指标。检查查询计划及无副作用。参考 [promtool 规则测试](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/)与[上游用例](https://github.com/prometheus/prometheus/blob/v2.53.3/cmd/promtool/testdata/unittest.yml)，覆盖阈值边界、持续时间、恢复、缺失序列和额外标签。临时 Linux 仅使用回环 HTTP、临时凭据和隔离目录，实测真实 Prometheus 与 Alertmanager 的触发和恢复。
+
+## 实现验证
+
+部分索引只包含未结工作。SQLite 第二次筛选使用项目、严重度、状态和最早截止日，再按项目、种类及编号读取符合条件的整改清单。`d179f47` 旧版数据层创建数据库，在本次升级后重新打开并写入解决状态。新版再次读取时版本号未变，完整性检查通过。
+
+类型检查与 57 项定向测试通过。本机内存库每种情形各采样 130 次，1,000 个活动事件的查询中位耗时为 0.262 毫秒，另加 30,000 个已结清事件后为 0.263 毫秒。该数据仅为开发实测，实际开销还取决于活动工作量以及需核实逾期的清单数量和大小。
+
+[值班指南](../../guides/response-metrics.zh-CN.md)提供仅启用指标采集的方案、规则测试与隔离演练。Debian 13 arm64 上的 Prometheus 与 promtool 2.53.3+ds1-2、Alertmanager 与 amtool 0.28.1+ds-1 已通过 24 项规则断言和全部 5 组实测。五对外部触发与恢复鉴权及关联通过，未产生额外事件。未改动客户端点或通知策略。

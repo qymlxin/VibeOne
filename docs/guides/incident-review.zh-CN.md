@@ -1,6 +1,6 @@
 # 处置事件并验证整改
 
-[English](incident-review.md) · [运维](operations.zh-CN.md) · [通知](notifications.zh-CN.md) · [设计](../design/delivery/incident-review.zh-CN.md)
+[English](incident-review.md) · [运维](operations.zh-CN.md) · [通知](notifications.zh-CN.md) · [值班指标](response-metrics.zh-CN.md) · [设计](../design/delivery/incident-review.zh-CN.md)
 
 ## 在全新的示例工作台试用
 

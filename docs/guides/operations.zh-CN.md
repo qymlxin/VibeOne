@@ -83,6 +83,8 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 - Prometheus 使用专用 `metricsKey` 作为 Bearer 抓取 `GET /api/metrics/SHOP`。[抓取样例](../../deploy/examples/monitoring/prometheus.yml)与[告警规则](../../deploy/examples/monitoring/orders.rules.yml)中的域名需替换，仅合并所需任务。指标按固定维度统计需求、收件、执行器可用性、执行、事件级别、订阅投递、部署尝试和资源健康，不含客户文本及成员编号。建议针对持续的 `vibeone_pending_dispatches{state="uncertain"}` 告警，处置前先核查真实流水线。
 
+- 同一项目抓取可[监控事件处置与 UTC 整改期限](response-metrics.zh-CN.md)。可选的值班工作量告警只能发往独立外部接收器，禁止进入下方的事件上报入口。
+
 - 把 [Alertmanager 示例](../../deploy/examples/monitoring/alertmanager.yml)中的 `vibeone-shop` 子路由和接收器合并到现有路由树。示例的根接收器会丢弃未匹配告警，务必保留企业现有根路由和升级机制。使用独立 `alertKey` 将 [v4 告警组](../../deploy/examples/alert.json)发送到 `/api/hooks/SHOP/alerts`。开启 `send_resolved`，每组最多 100 条且小于 512 KiB。每个项目使用各自的地址和密钥，VibeOne 根据鉴权后的路径隔离项目。
 
 - 设置 `vibeone_environment`、`vibeone_resource`，已知需求时再加 `vibeone_requirement`。未知编号不会自动关联，需检查并手工关联受影响的需求。未解决的事件若匹配需求、环境或检查项，都会阻止确认交付。按指纹和 `startsAt` 关联触发与恢复。运维可认领和转交跟进，需收到匹配的已鉴权恢复通知才会关闭。如通知丢失，应向源系统核实并重投真实恢复通知，恢复后重新执行全部检查。

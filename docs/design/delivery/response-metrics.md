@@ -33,3 +33,11 @@ Mark alerts for a dedicated external on-call destination. Follow the [Alertmanag
 ## Verification
 
 Exercise permission boundaries and fixed output on an empty installation, project collisions, many incidents, old databases, repeated handovers, recovery with no action, mixed deadlines, UTC rollover, owner changes, reporting, verification, waiver and reopening. Inspect the query plan and confirm no side effects. Test rule boundaries, pending time, recovery, missing series and extra labels using [promtool tests](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/) and [the upstream fixtures](https://github.com/prometheus/prometheus/blob/v2.53.3/cmd/promtool/testdata/unittest.yml). In disposable Linux, use real Prometheus and Alertmanager with only local HTTP endpoints, temporary credentials and isolated storage to verify both firing and recovery.
+
+## Implementation checks
+
+The partial index selects only current work. SQLite uses the project, severity, status and earliest deadline for the second pass and looks up each eligible book by its project, kind and ID. A legacy store at `d179f47` created the database, reopened it after this upgrade and wrote a resolution. The upgraded store read the change with a matching schema version and a successful integrity check.
+
+Type checking and 57 focused tests passed. Across 130 samples per scenario on a local in-memory database, the query median was 0.262 ms for 1,000 active cases and 0.263 ms with another 30,000 completed cases. Treat these as development observations. Actual cost also depends on open work and the number and size of eligible overdue books.
+
+The [on-call guide](../../guides/response-metrics.md) includes the metrics-only activation, rule tests and isolated verification. Debian 13 arm64 with Prometheus and promtool 2.53.3+ds1-2 and Alertmanager and amtool 0.28.1+ds-1 passed 24 rule assertions and all five live checks. Five authenticated external firing and recovery pairs matched without creating any extra incident. No customer endpoint or notification policy was changed.
