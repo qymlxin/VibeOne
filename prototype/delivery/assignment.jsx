@@ -1,7 +1,8 @@
 import { Sun, Moon } from 'lucide-react'
 import { useState } from 'react'
-import { OwnerChoice } from './owner-choice.tsx'
+import { OwnerChoice } from '../../apps/web/src/owner-choice.tsx'
 import '../../apps/web/src/assignment.css'
+import './owner-grid-lab.css'
 const tasks = [
   ['实现异步导出', '后端开发', ['陈舟', '许言']],
   ['验证权限边界', '测试 · 前置 1', ['苏楠', '陈舟', '许言']],
@@ -27,18 +28,26 @@ function OwnerLab({ Modal, close, done }) {
           done('需求 ' + data.get('owner') + ' · 任务 ' + data.get('owners'))
         }}
       >
-        <label>
-          需求负责人
-          <OwnerChoice
-            members={members}
-            choices={members}
-            label="需求负责人"
-            name="owner"
-            selected={owner}
-            choose={change}
-            missing="原负责人已不可用，请重新选择"
-          />
-        </label>
+        <div className="owner-lab field-grid">
+          <label>
+            优先级
+            <select>
+              <option>普通</option>
+            </select>
+          </label>
+          <label>
+            需求负责人
+            <OwnerChoice
+              members={members}
+              choices={members}
+              label="需求负责人"
+              name="owner"
+              selected={owner}
+              choose={change}
+              missing="原负责人已不可用，请重新选择"
+            />
+          </label>
+        </div>
         <div className="owner-grid">
           <div className="owner-row">
             <div>

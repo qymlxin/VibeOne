@@ -1,4 +1,4 @@
-import type { Actor } from '../../packages/contracts/model.ts'
+import type { Actor } from '../../../packages/contracts/model.ts'
 
 // A workspace refresh replaces the member array. Keep labels local to that roster.
 const snapshots = new WeakMap<readonly Actor[], ReadonlyMap<string, string>>()

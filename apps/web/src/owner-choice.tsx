@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import type { Actor } from '../../packages/contracts/model.ts'
+import type { Actor } from '../../../packages/contracts/model.ts'
 import { ownerLabels } from './owner-labels.ts'
 import './owner-choice.css'
 

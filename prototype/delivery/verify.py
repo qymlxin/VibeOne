@@ -371,6 +371,11 @@ with sync_playwright() as playwright:
         expect(task.locator("option").first).to_have_text("张伟（dev-a）")
         expect(task.locator("option").nth(1)).to_have_text("张伟（dev-b）")
         long_id = "support-" + "n" * 56
+        first.select_option(long_id)
+        priority = modal.get_by_role("combobox", name="优先级")
+        assert abs(priority.bounding_box()["height"] - first.bounding_box()["height"]) < 2
+        assert abs(priority.bounding_box()["y"] - first.bounding_box()["y"]) < 2
+        first.select_option("dev-a")
         task.select_option(long_id)
         expect(task).to_have_accessible_description("成员编号 · " + long_id)
         assert modal.evaluate("e => e.scrollWidth <= e.clientWidth + 1")

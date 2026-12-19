@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ownerLabels } from './owner-labels.ts'
 import { TaskProof } from './task-proof.tsx'
 import { CornerDownRight, RotateCcw } from 'lucide-react'
 import {
@@ -21,18 +22,8 @@ import './rework.css'
 type Plan = { tasks: Task[]; members: Actor[] }
 type Reader = (revision: number, task: string) => Promise<CompletionProof>
 function owners(members: Actor[]) {
-  const seen = new Set<string>()
-  const names = new Map<string, string>()
-  const repeated = new Set<string>()
-  for (const m of members) {
-    if (seen.has(m.name)) repeated.add(m.name)
-    seen.add(m.name)
-    names.set(m.id, m.name)
-  }
-  return (id: string) => {
-    const name = names.get(id)
-    return name && repeated.has(name) ? name + '（' + id + '）' : (name ?? id)
-  }
+  const names = ownerLabels(members)
+  return (id: string) => names.get(id) ?? id
 }
 
 function Standards({

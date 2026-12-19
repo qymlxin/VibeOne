@@ -11,6 +11,7 @@ import {
 import { useApp } from './api.ts'
 import { roleText } from './labels.ts'
 import { Form, MemberName, value, type Close } from './ui.tsx'
+import { OwnerChoice } from './owner-choice.tsx'
 import './assignment.css'
 
 export const candidates = (members: Member[], role: TaskRole, exclude?: string) =>
@@ -40,26 +41,16 @@ export function TaskOwner({
     choices.find((m) => m.id === ws.member.id)?.id ??
     choices[0]?.id
   const [id, choose] = useState(initial)
-  const chosen = choices.some((m) => m.id === id) ? id : ''
   return choices.length ? (
-    <select
-      required
+    <OwnerChoice
+      members={ws.members}
+      choices={choices}
+      label={label}
       name={name}
-      aria-label={label}
-      value={chosen}
-      onChange={(e) => choose(e.target.value)}
-    >
-      {!chosen && (
-        <option value="" disabled>
-          请重新选择负责人
-        </option>
-      )}
-      {choices.map((m) => (
-        <option key={m.id} value={m.id}>
-          {m.name}
-        </option>
-      ))}
-    </select>
+      selected={id}
+      choose={choose}
+      missing="请重新选择负责人"
+    />
   ) : (
     <span className="warn owner-error" role="status">
       暂无{exclude ? '其他' : ''}可执行成员，请补充

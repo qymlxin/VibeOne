@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ArrowUpRight, ListChecks } from 'lucide-react'
 import type { Actor } from '../../../packages/contracts/model.ts'
+import { ownerLabels } from './owner-labels.ts'
 import { taskText } from './labels.ts'
 import {
   criteriaMap,
@@ -107,7 +108,12 @@ export function CriterionLinks({ row, members, locate, proof }: Links & { row: C
   const count = row.tasks.length
   if (!count) return <span className="cm-empty">未关联任务</span>
   const completed = row.tasks.filter((t) => t.status === 'done').length
-  const people = open ? new Map(members.map((m) => [m.id, m.name])) : undefined
+  // Historical rows already include the exact owner ID after the recorded status.
+  const people = open
+    ? proof
+      ? new Map(members.map((m) => [m.id, m.name]))
+      : ownerLabels(members)
+    : undefined
   return (
     <div className="cm-links">
       <button

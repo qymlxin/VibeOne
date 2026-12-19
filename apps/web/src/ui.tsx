@@ -7,6 +7,8 @@ import {
   type FormEvent,
 } from 'react'
 import './form-frame.css'
+import { OwnerChoice } from './owner-choice.tsx'
+import { ownerLabels } from './owner-labels.ts'
 import { useFormFocus } from './form-focus.ts'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
@@ -73,7 +75,7 @@ export function MemberName({
 }) {
   const { ws } = useApp(),
     idx = ws.members.findIndex((m) => m.id === id)
-  const name = ws.members[idx]?.name ?? id
+  const name = ownerLabels(ws.members).get(id) ?? id
   const color = ['#435da6', '#9b542b', '#1d786b', '#914971', '#6b5ca3', '#52708d'][
     Math.max(idx, 0) % 6
   ]
@@ -464,22 +466,19 @@ export function MemberSelect({
 }) {
   const { ws } = useApp()
   const candidates = ws.members.filter(coordinator)
-  const unavailable = selected && !candidates.some((m) => m.id === selected)
+  const [id, choose] = useState(selected ?? ws.member.id)
   return (
     <label>
       {label}
-      <select required name={name} defaultValue={unavailable ? '' : (selected ?? ws.member.id)}>
-        {unavailable && (
-          <option value="" disabled>
-            原负责人已不可用，请重新选择
-          </option>
-        )}
-        {candidates.map((m) => (
-          <option key={m.id} value={m.id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
+      <OwnerChoice
+        members={ws.members}
+        choices={candidates}
+        label={label}
+        name={name}
+        selected={id}
+        choose={choose}
+        missing="原负责人已不可用，请重新选择"
+      />
     </label>
   )
 }
