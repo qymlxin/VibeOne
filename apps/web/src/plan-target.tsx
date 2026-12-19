@@ -90,7 +90,7 @@ export function PlanTarget({ current, project, choose, Modal }: Props) {
                 取消
               </button>
               <span className="grow" />
-              <button className="primary">开始配置</button>
+              <button type="submit" className="primary">开始配置</button>
             </footer>
           </form>
         </Modal>

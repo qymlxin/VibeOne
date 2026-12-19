@@ -34,6 +34,8 @@ import {
 import { useApp, useEndpoint, request } from './api.ts'
 import { Modal, Waiting } from './ui.tsx'
 import { downloadJson } from './download.ts'
+import { useState } from 'react'
+import { PlanTarget } from './plan-target.tsx'
 import { ConnectionView } from './connection-view.tsx'
 
 const icons: Record<string, LucideIcon> = {
@@ -65,30 +67,36 @@ const templates = catalog.map((t) => ({ ...t, icon: icons[t.kind] ?? Webhook }))
 export function Connections() {
   const { url, connectionDrafts } = useApp()
   const result = useEndpoint<ConnectionInventory>('/connections')
-  const source = result.data
-  if (!source) return <Waiting error={result.error} retry={result.refetch} />
+  const [project, choose] = useState<string>()
+  const current = result.data
+  if (!current) return <Waiting error={result.error} retry={result.refetch} />
+  const source = project ? { project, revision: 'new', installed: [] } : current
+  const slot = source.project + '/' + source.revision
   const filename = source.project + '.connections.json'
   return (
-    <ConnectionView
-      key={source.revision}
-      project={source.project}
-      templates={templates}
-      installed={source.installed}
-      Modal={Modal}
-      initial={connectionDrafts.get(source.revision)}
-      remember={(rows) => connectionDrafts.set(source.revision, rows)}
-      prepare={draft}
-      review={(ops) => request<PlanReview>(url + '/connections/preview', makePlan(source, ops))}
-      restore={(text) => restorePlan(source, text)}
-      save={(ops) =>
-        downloadJson(
-          new TextEncoder().encode(JSON.stringify(makePlan(source, ops), null, 2) + '\n'),
-          filename,
-        )
-      }
-      commands={
-        'npm run connections -- plan --dir .vibeone/' + source.project + ' --from ./' + filename
-      }
-    />
+    <>
+      <PlanTarget Modal={Modal} current={current.project} project={project} choose={choose} />
+      <ConnectionView
+        key={slot}
+        project={source.project}
+        templates={project ? templates.filter((t) => t.kind !== 'security') : templates}
+        installed={source.installed}
+        Modal={Modal}
+        initial={connectionDrafts.get(slot)}
+        remember={(rows) => connectionDrafts.set(slot, rows)}
+        prepare={draft}
+        review={(ops) => request<PlanReview>(url + '/connections/preview', makePlan(source, ops))}
+        restore={(text) => restorePlan(source, text)}
+        save={(ops) =>
+          downloadJson(
+            new TextEncoder().encode(JSON.stringify(makePlan(source, ops), null, 2) + '\n'),
+            filename,
+          )
+        }
+        commands={
+          'npm run connections -- plan --dir .vibeone/' + source.project + ' --from ./' + filename
+        }
+      />
+    </>
   )
 }

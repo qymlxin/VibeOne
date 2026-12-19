@@ -314,7 +314,7 @@ export function compileConnections(
       continue
     }
     if (row.action === 'replace' && row.kind !== 'runner') drop(updated, row)
-    const fingerprint = digest(JSON.stringify([project.id, inventory.revision, row]))
+    const fingerprint = digest(JSON.stringify([project.id, plan.revision, row]))
       .slice(0, 16)
       .toUpperCase()
     const key: Reference = (purpose, source = 'generated', previous) => {
@@ -357,7 +357,22 @@ export function previewConnections(ctx: Context, data: unknown): PlanReview {
   authorize(ctx.member, 'admin')
   requireThat(data, '请提供接入方案')
   try {
-    return compileConnections(ctx.project, data).review
+    const input = normalizePlan(data)
+    // A fresh-project preview is stateless. No lookup by the submitted project id.
+    if (input.revision === 'new') {
+      const empty: Project = {
+        id: input.project,
+        name: input.project,
+        members: [],
+        separateReviews: false,
+        requirePrototype: false,
+        resources: [],
+        environments: [],
+        subscriptions: [],
+      }
+      return compileConnections(empty, input).review
+    }
+    return compileConnections(ctx.project, input).review
   } catch (err) {
     // Never return validation payloads, operator file contents or provider errors.
     throw new Problem(

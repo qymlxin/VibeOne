@@ -1,6 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { initialize, fromFile } from '../apps/server/instance.ts'
+import { planChanges, activateChanges } from '../scripts/connection-changes.ts'
 import { desk } from './support.ts'
 import { privateUrl } from './urls.ts'
 import { testKey } from '../tests/fixtures.ts'
@@ -104,4 +108,42 @@ test('the direct connection route does not load admin data or controls for a vie
   await expect(page.locator('main h1')).toHaveText('集成与插件')
   await expect(button('配置接入')).toHaveCount(0)
   expect(seen).toEqual([])
+})
+
+test('a new project plan from the demo installs on another host without copying demo dependencies', async ({
+  page,
+}) => {
+  const { click, fill, submit, dialog } = desk(page)
+  await page.goto('/#/VO/connections')
+  await click('为新项目配置')
+  await dialog.getByLabel('新装项目编号').fill('shop')
+  await submit('开始配置')
+  await expect(page.getByText('新装项目 · SHOP')).toBeVisible()
+  await click('添加GitHub Issues')
+  await fill('repository', 'example/orders')
+  await submit()
+  await click('核对方案 1')
+  await page.getByLabel('我已核对变更范围与目标').check()
+  const downloaded = page.waitForEvent('download')
+  await click('下载接入方案')
+  const dl = await downloaded
+  const root = mkdtempSync(join(tmpdir(), 'vibeone-connections-e2e-'))
+  try {
+    const from = join(root, dl.suggestedFilename())
+    writeFileSync(from, readFileSync(await dl.path()))
+    const dir = join(root, 'instance')
+    const paths = initialize({ project: 'SHOP', name: 'Shop', owner: 'Owner', directory: dir })
+    const result = planChanges(dir, { from })
+    expect(result.issues).toEqual([])
+    await expect(page.locator('.connection-review')).toContainText(result.credentials[0]!.name)
+    activateChanges(dir, { from }, result.approval)
+    const project = fromFile(paths.config, paths.secrets).projects[0]!
+    expect(project.github?.repository).toBe('example/orders')
+    expect(project.environments).toEqual([])
+    expect(project.resources).toEqual([])
+    expect(() => planChanges(dir, { from })).toThrow(/状态/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    await dl.delete()
+  }
 })

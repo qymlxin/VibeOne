@@ -96,6 +96,17 @@ test('only administrators can inspect or preview, without leaking current endpoi
   assert.deepEqual(res.json().issues, [])
   assert.equal(res.json().credentials[0].source, 'operator')
   assert.doesNotMatch(res.body, /chat1|app1|test-only/)
+  const empty = { ...plan, revision: 'new', project: 'ELSEWHERE' }
+  const fresh = await preview(empty)
+  assert.equal(fresh.statusCode, 200)
+  assert.match(fresh.json().credentials[0].name, /^VO_ELSEWHERE_/)
+  assert.equal((await preview(empty, 'VIEWER')).statusCode, 403)
+  assert.equal((await preview({ ...plan, project: 'ELSEWHERE' })).statusCode, 422)
+  assert.equal((await preview({ ...empty, changes: [operation('security')] })).statusCode, 422)
+  assert.equal(
+    (await preview({ ...empty, changes: [{ ...plan.changes[0], action: 'replace' }] })).statusCode,
+    422,
+  )
   const bad = await preview({ ...plan, project: 'TWO', raw: 'secret-value' })
   assert.equal(bad.statusCode, 422)
   assert.doesNotMatch(bad.body, /secret-value/)

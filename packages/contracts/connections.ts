@@ -142,6 +142,8 @@ export function normalizePlan(data: unknown): ConnectionPlan {
     const template = templateFor(row.kind)!
     if (keys.has(row.key)) throw Error('同一接入项只能变更一次。')
     keys.add(row.key)
+    if (plan.revision === 'new' && row.kind === 'security')
+      throw Error('请在新实例向导中设置评审规则。')
     if (plan.revision === 'new' && row.action !== 'add') throw Error('新装方案只能新增接入项。')
     if (row.action === 'remove') {
       if (

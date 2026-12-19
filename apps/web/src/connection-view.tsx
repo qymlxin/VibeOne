@@ -337,6 +337,8 @@ export function ConnectionView({
     }
   }
   async function importFile(file: File) {
+    tell('')
+    fail('')
     try {
       if (file.size > 262144) throw Error('方案文件不能超过 256 KiB。')
       const entries = restore(await file.text())
@@ -418,7 +420,7 @@ export function ConnectionView({
           {error}
         </div>
       )}
-      {notice && (
+      {notice && !error && (
         <div className="connection-notice" role="status">
           <Check size={15} />
           {notice}

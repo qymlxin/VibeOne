@@ -14,7 +14,7 @@ import {
   ClipboardList,
   GitPullRequest,
 } from 'lucide-react'
-import { PlanTarget } from './plan-target.tsx'
+import { PlanTarget } from '../../apps/web/src/plan-target.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import '../../apps/web/src/form-frame.css'
 import { downloadJson } from '../../apps/web/src/download.ts'

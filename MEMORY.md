@@ -216,3 +216,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added connections inventory, plan, apply, history and rollback with exact approval, project-only restore, an offline lease, active-work checks, atomic files and private credential rotation. Eleven focused tests passed.
 - Integrated the verified connection catalog with 23 templates and revision-bound previews. In-memory drafts survive workspace navigation. Tested real downloads, invalid imports, both themes, 320 px layout, accessibility and direct viewer denial.
 - Validated a separate fresh-project entry in the connection prototype. Checked input correction, scope switching, focus, independent drafts and both themes at 320 and 1440 pixels.
+- Fresh-project previews validate only submitted additions against an empty project. Verified a browser export from the demo, host approval and activation on a clean isolated instance, and duplicate rejection.
