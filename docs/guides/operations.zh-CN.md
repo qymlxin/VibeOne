@@ -1,0 +1,83 @@
+# 部署、观测与恢复 VibeOne
+
+[English](operations.md) · [安装](install.zh-CN.md) · [接入](integration.zh-CN.md) · [连续性设计](../design/delivery/operations.zh-CN.md)
+
+## 部署前提
+
+每个企业数据卷只运行一个网页服务进程。SQLite 使用 WAL，采用本地文件系统或有可靠文件锁的独占块存储。避免共享网络文件系统和多副本并发写入。升级需要停机窗口。按实例、凭据、存储、备份和执行器主机隔离企业。由基础设施落实访问日志、加密、数据保留和重要事件的独立备份。数据库管理员有能力修改应用审计历史。
+
+站点根路径由反向代理提供 HTTPS，保留外部 Host（含非标准端口）和 Origin。限制后端直连，禁用私有响应缓存，避免记录 Cookie、授权头、OIDC 回调参数和 Webhook 正文。按可信目标设置出站策略，保护内部探测地址。`/healthz` 检查进程存活，`/readyz` 尝试读取数据库。两个端点都不能反映外部集成是否可用。
+
+## Compose 部署
+
+先创建并检查[实例](install.zh-CN.md)。[服务镜像](../../Dockerfile)提供打包后的网页和 API，编码执行器单独运行。[Compose 文件](../../compose.yaml)只读挂载配置和凭据，可写挂载数据库目录。以有文件权限的非 root 用户执行下列命令。默认仅映射到本机。
+
+```sh
+export VIBEONE_INSTANCE="$PWD/.vibeone/company"
+export VIBEONE_UID="$(id -u)" VIBEONE_GID="$(id -g)"
+export VIBEONE_ORIGIN=https://delivery.example
+docker compose config --quiet
+docker compose up --build -d
+curl -fsS http://127.0.0.1:4318/readyz
+```
+
+先替换实际对外地址。本机访问可不设 `VIBEONE_ORIGIN`。`VIBEONE_HOST_PORT` 可调整主机端口。同机部署多个企业时使用独立的 Compose 项目名、端口、域名和目录。不得向此容器挂载模型密钥或 Docker 套接字。
+
+## Kubernetes 部署
+
+准备独立命名空间、有权管理这些资源的身份、支持 `ReadWriteOncePod` 的 CSI 驱动和私有镜像仓库。核对 [Kustomize 基础清单](../../deploy/kubernetes)，包含 20 GiB 数据卷、单副本、`Recreate`、80 端口内部服务、禁用自动挂载服务账号令牌及只读根文件系统。通过已批准的流水线构建并发布不可变镜像。应用前替换占位镜像。以下示例在本地生成清单，从私有实例目录读取配置。妥善保管生成的凭据，禁止提交。
+
+```sh
+umask 077
+export INSTANCE="$PWD/.vibeone/company"
+export IMAGE='registry.example/app@sha256:REPLACE_WITH_APPROVED_DIGEST'
+mkdir "$INSTANCE/manifests"
+cp deploy/kubernetes/{data,service,kustomization}.yaml "$INSTANCE/manifests/"
+kubectl set image --local -f deploy/kubernetes/server.yaml "server=$IMAGE" -o yaml > "$INSTANCE/manifests/server.yaml"
+kubectl kustomize "$INSTANCE/manifests" > "$INSTANCE/server.yaml"
+kubectl create configmap vibeone-settings --dry-run=client -o yaml \
+  --from-literal=origin=https://delivery.example \
+  --from-file=project.json="$INSTANCE/project.json" > "$INSTANCE/settings.yaml"
+kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
+  --from-file="$INSTANCE/secrets/" > "$INSTANCE/credentials.yaml"
+```
+
+审查渲染结果后将配置、凭据和服务部署到指定命名空间。建议通过密钥管理服务提供凭据，避免保留凭据清单。另行配置入口与 TLS。确保 UID/GID 1000 可访问挂载目录。放行批准的出站目标并按需配置信任根，轮换凭据后重启。[可选的探测角色](../../deploy/examples/monitoring/role.yaml)不应默认授予工作台。
+
+## 接入运维资源
+
+参考[项目示例](../../deploy/examples/project.json)的 `resources`，为每项资源配置稳定编号、归属人和环境。`environments[].checks` 必须引用同环境资源。同一个物理发布目标只用一个项目及环境组合，平台外的发布并发由流水线控制。检查按需执行，用户不能输入任意命令、SQL 或目标地址。无法解析出可信结果时，不能通过上线观察。
+
+| 类型 | 检查内容 |
+| --- | --- |
+| `http` | GET 指定端点，仅 2xx 通过，禁止重定向。 |
+| `node` | Linux node exporter 指标，可用内存至少为总内存的 5%。 |
+| `kubernetes` | GET 单个指定 Deployment。代次一致，期望副本数大于零，总数、更新、就绪、可用副本数都等于期望值。 |
+| `postgres` | 校验证书的 TLS 连接，只读会话下固定执行 `SELECT 1 AS health`。使用受限数据库账号。 |
+| `prometheus` | 即时查询，要求非空向量或标量，样本在五分钟内且为有限值。`gte` 检查最小值，`lte` 检查最大值。 |
+| `loki` | 在配置的窗口内统计流查询命中数，最多取 `maxLines + 1` 条，不保存日志原文。 |
+
+## 监控与值班响应
+
+- Prometheus 使用专用 `metricsKey` 作为 Bearer 抓取 `GET /api/metrics/SHOP`。[抓取样例](../../deploy/examples/monitoring/prometheus.yml)与[告警规则](../../deploy/examples/monitoring/orders.rules.yml)中的域名需替换，仅合并所需任务。指标按固定维度统计需求、收件、执行器可用性、执行、事件级别、订阅投递、部署尝试和资源健康，不含客户文本及成员编号。建议针对持续的 `vibeone_pending_dispatches{state="uncertain"}` 告警，处置前先核查真实流水线。
+
+- 把 [Alertmanager 示例](../../deploy/examples/monitoring/alertmanager.yml)中的 `vibeone-shop` 子路由和接收器合并到现有路由树。示例的根接收器会丢弃未匹配告警，务必保留企业现有根路由和升级机制。使用独立 `alertKey` 将 [v4 告警组](../../deploy/examples/alert.json)发送到 `/api/hooks/SHOP/alerts`。开启 `send_resolved`，每组最多 100 条且小于 512 KiB。每个项目使用各自的地址和密钥，VibeOne 根据鉴权后的路径隔离项目。
+
+- 设置 `vibeone_environment`、`vibeone_resource`，已知需求时再加 `vibeone_requirement`。未知编号不会自动关联，需检查并手工关联受影响的需求。未解决的事件若匹配需求、环境或检查项，都会阻止确认交付。按指纹和 `startsAt` 关联触发与恢复。运维可认领和转交跟进，需收到匹配的已鉴权恢复通知才会关闭。如通知丢失，应向源系统核实并重投真实恢复通知，恢复后重新执行全部检查。
+
+- 需要本机联调时，将 `prometheus`、`promtool`、`alertmanager` 和 `amtool` 安装到 PATH。`npm run verify:monitoring` 使用临时凭据和本机服务，在样例配置副本中替换为本机目标，模拟故障并验证恢复。使用无特权账号配合 PostgreSQL 工具与 OpenSSL 运行 `bash scripts/test-postgres.sh`，可验证固定数据库探测。
+
+## 备份与恢复
+
+在持有数据卷的主机上运行以下命令，使用 SQLite 在线备份接口。每次使用新的目标目录。对快照执行加密、访问控制和保留策略。清单与 SHA-256 校验值可检测损坏，可信清单需要独立保存并验证来源。快照包含私密消息和代码证据。密钥、配置、源仓库与执行器检出需分别备份。
+
+```sh
+npm run backup -- --from .vibeone/company/data --to .vibeone/snapshots/first
+npm run restore -- --from .vibeone/snapshots/first --to .vibeone/recovered/data
+```
+
+1. 暂停入口流量和执行器。仅从可信快照恢复到新目录，保留原数据库。工具会检查完整性、记录恢复事件、中断未结束执行、清除租约、暂停待投递订阅，并将待回执发布标记为结果不确定。
+
+2. 检查快照审计序号与暂停数量。逐一核对快照后的上游消息、流水线尝试编号、活动事件、订阅和工作区 Git 树。发送回执或重试投递前复核原尝试。禁止同时启动两套连接同一客户系统的活动实例。
+
+3. 停止旧服务后，将 `VIBEONE_DATA_DIR` 或数据卷挂载指向验证过的恢复目录，使用匹配配置和凭据，启动单个服务。检查就绪状态、成员权限、最新时间线和一次测试探测后再开放流量。`--instance` 始终读取指定实例下的 `data/`。

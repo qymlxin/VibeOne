@@ -1,0 +1,83 @@
+# Deploy, observe and recover VibeOne
+
+[简体中文](operations.zh-CN.md) · [Setup](install.md) · [Connections](integration.md) · [Continuity design](../design/delivery/operations.md)
+
+## Deployment assumptions
+
+Use one web service process per company data volume. SQLite uses WAL. Use a local filesystem or an exclusive block volume with reliable locking. Avoid shared network filesystems and multiple writable replicas. Plan for downtime during upgrades. Separate tenants by instance, credentials, storage, backups and worker hosts. Maintain infrastructure-level access logging, encryption, data retention and an independent copy of important events. Application audit history is editable by a database administrator.
+
+Expose only HTTPS at the site root through a reverse proxy. Preserve the external Host (including a custom port) and Origin, restrict direct backend access, disable caching of private responses and avoid logging cookies, authorization headers, OIDC callback queries and webhook bodies. Configure a separate egress policy for trusted endpoints and protect internal HTTP probes. Check `/healthz` for liveness and `/readyz` for a database read. These checks tell you nothing about external integration status.
+
+## Compose
+
+Create and verify the [instance](install.md) first. The [service image](../../Dockerfile) serves the built UI and API. Coding workers run separately. The [Compose file](../../compose.yaml) mounts read-only configuration and credentials plus a writable database directory. Run these commands as a non-root user with access to the files. The default host binding is loopback only.
+
+```sh
+export VIBEONE_INSTANCE="$PWD/.vibeone/company"
+export VIBEONE_UID="$(id -u)" VIBEONE_GID="$(id -g)"
+export VIBEONE_ORIGIN=https://delivery.example
+docker compose config --quiet
+docker compose up --build -d
+curl -fsS http://127.0.0.1:4318/readyz
+```
+
+Replace the public origin first, or unset it for loopback access. `VIBEONE_HOST_PORT` changes the host port. Use a separate Compose project name and distinct port, origin and directory for each instance on a shared host. Never mount an SDK key or the Docker socket in this container.
+
+## Kubernetes
+
+Prepare an isolated namespace, an identity authorized to manage these resources, a CSI driver supporting `ReadWriteOncePod` and a private registry. Review the [Kustomize base](../../deploy/kubernetes). It requests a 20 GiB volume, one replica, `Recreate`, an internal Service on port 80, no service-account token and a read-only root filesystem. Build and publish an immutable image through your approved pipeline. Replace the placeholder image before applying. The following creates local manifests and reads from the private instance directory. Protect any rendered secrets and never commit them.
+
+```sh
+umask 077
+export INSTANCE="$PWD/.vibeone/company"
+export IMAGE='registry.example/app@sha256:REPLACE_WITH_APPROVED_DIGEST'
+mkdir "$INSTANCE/manifests"
+cp deploy/kubernetes/{data,service,kustomization}.yaml "$INSTANCE/manifests/"
+kubectl set image --local -f deploy/kubernetes/server.yaml "server=$IMAGE" -o yaml > "$INSTANCE/manifests/server.yaml"
+kubectl kustomize "$INSTANCE/manifests" > "$INSTANCE/server.yaml"
+kubectl create configmap vibeone-settings --dry-run=client -o yaml \
+  --from-literal=origin=https://delivery.example \
+  --from-file=project.json="$INSTANCE/project.json" > "$INSTANCE/settings.yaml"
+kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
+  --from-file="$INSTANCE/secrets/" > "$INSTANCE/credentials.yaml"
+```
+
+Check the rendered resources before applying the settings, credentials and server to the intended namespace. Prefer a secret manager over keeping the credentials manifest. Configure the ingress and TLS separately. Ensure UID/GID 1000 can access mounts. Provision egress and private CAs for approved systems. Restart after secret rotation. Do not install [the optional probe Role](../../deploy/examples/monitoring/role.yaml) on the workspace by default.
+
+## Connect operational resources
+
+Use `resources` in the [example project](../../deploy/examples/project.json). Choose stable IDs, owners and environments. Set `environments[].checks` to resources from that environment. Assign one project/environment identity per physical target and let the external pipeline serialize any changes originating outside VibeOne. Checks run on demand. Users cannot enter arbitrary commands, SQL or request URLs. A service probe that cannot parse a trustworthy result cannot pass observation.
+
+| Type | What is checked |
+| --- | --- |
+| `http` | GET the exact endpoint. 2xx is healthy. Redirects are disabled. |
+| `node` | Linux node exporter metrics. Available memory must be at least 5% of total. |
+| `kubernetes` | GET one named Deployment. Generation, desired, total, updated, ready and available replica counts must agree, with a positive desired count. |
+| `postgres` | Verified TLS connection, read-only session and fixed `SELECT 1 AS health`. Provide a restricted database login. |
+| `prometheus` | Instant query returning a nonempty vector or scalar of finite samples within five minutes. Apply `gte` to the minimum or `lte` to the maximum. |
+| `loki` | Count matches from a stream query in a configured window, up to `maxLines + 1`. No raw log lines are saved. |
+
+## Monitoring and on-call response
+
+- For Prometheus scrape `GET /api/metrics/SHOP` with a bearer `metricsKey`. [Sample scrape file](../../deploy/examples/monitoring/prometheus.yml) and [example alert rule](../../deploy/examples/monitoring/orders.rules.yml) use reserved domains. Replace them and merge only the relevant jobs with existing configuration. Gauges count requirements, intake, worker availability, runs, incident severity, subscription delivery states, deployment attempts and resource health. They contain no customer text or user IDs. Alert on persistent `vibeone_pending_dispatches{state="uncertain"}` and investigate the actual pipeline before acting.
+
+- Merge the `vibeone-shop` child route and receiver from the [Alertmanager example](../../deploy/examples/monitoring/alertmanager.yml) into your routing tree. Its sample root drops unmatched alerts. Keep the existing root and escalation rules. Send [v4 groups](../../deploy/examples/alert.json) to `/api/hooks/SHOP/alerts` with the dedicated `alertKey`. Keep `send_resolved` enabled. Use small groups with at most 100 alerts and below 512 KiB. Route every project to its own URL and key. VibeOne uses the authenticated path for project isolation.
+
+- Add labels `vibeone_environment`, `vibeone_resource` and, when known, `vibeone_requirement`. Unknown IDs are left unlinked. Inspect unlinked alerts and link the affected requirement manually. An unresolved occurrence that matches the requirement, environment or check blocks closure. The same fingerprint and `startsAt` correlate firing and recovery. An operator may acknowledge the issue or create a follow-up. Only a matching authenticated recovery clears it. If it was missed, reconcile against the source and replay the genuine resolved notification. Re-run every check after recovery.
+
+- For a local integration test, install `prometheus`, `promtool`, `alertmanager` and `amtool` on PATH. `npm run verify:monitoring` starts temporary loopback services with private test credentials, simulates an outage and verifies recovery. It uses the same example configuration with temporary local targets. To test the fixed PostgreSQL probe use `bash scripts/test-postgres.sh` with PostgreSQL tools and OpenSSL as an unprivileged account.
+
+## Back up and recover
+
+Use the SQLite backup API through the commands below on the volume-owning host. Use a unique destination each time. Protect snapshot directories with encryption, access control and your retention policy. The manifest and SHA-256 checksum help detect damage. Keep and authenticate the trusted manifest separately. The snapshot includes private messages and code evidence. Back up secrets, configuration, source repositories and worker checkouts separately.
+
+```sh
+npm run backup -- --from .vibeone/company/data --to .vibeone/snapshots/first
+npm run restore -- --from .vibeone/snapshots/first --to .vibeone/recovered/data
+```
+
+1. Pause ingress and workers. Restore only a trusted snapshot into a new directory. Preserve the original. The tool checks integrity, records a recovery event, interrupts active jobs, clears leases, holds pending subscriptions and marks pending pipeline attempts uncertain.
+
+2. Review the high-water mark and held counts. Reconcile upstream messages, pipeline attempt IDs, active incidents, subscriptions and worker checkout trees against changes since the backup. Review old attempts before sending receipts or retrying failed deliveries. Never run two active instances against the same customer integrations.
+
+3. After stopping the old service, point `VIBEONE_DATA_DIR` or the volume mount at the verified recovery directory, use the matching configuration and credentials, and start exactly one process. Confirm readiness, project membership, the latest timeline and a test check before restoring traffic. `--instance` always reads the named directory’s `data/`.
