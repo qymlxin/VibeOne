@@ -23,3 +23,7 @@ An operator reviews the changes against the actual instance directory. Derive cr
 Above search, show the active scope as a compact line with a folder icon and a link to prepare a new project. Ask for the target project code in one dialog, normalize to upper case, focus errors, and explain the limit on additions. Keep drafts separate in the current signed-in workspace until a project switch or page refresh. A return link restores the live scope. Test both palettes at 320 and 1440 pixels.
 
 A portable preview validates against an empty configuration. It never looks up another project's existence, secrets or resources. The target host must repeat validation against its actual state. Only the host determines the final credential references. Separate the installation template with people and review policy from its additive connection plan.
+
+## Changes while work is in progress
+
+A release holds every environment in its approved promotion path, including later resources. A rejected release can still carry a frozen build through that path. Before activating or reverting, check current runs, live releases, every path member and queued subscriptions under the service lock. Show the previous and proposed destinations and policy summaries to the operator, including checks, scope and production flags. Omit message allowlists, query values, people and secret values. Fail closed on unknown history and require review after any revision change.

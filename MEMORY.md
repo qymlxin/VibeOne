@@ -221,3 +221,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Separated pure Kubernetes and host rules from local files and credential access. Preserved receiver profile identity and verified 37 tests across runtime, deployer and examples.
 - Verified production config and identity equality with all nine examples and control-plane target bindings. Excluded local paths and pool addresses from shared plans, tested standby weights, duplicate pools, CI mismatches and port conflicts.
 - Added the receiver wizard to the release catalog. Nine browser scenarios exported valid files, previewed a single plan per target, verified local-only host fields and exercised narrow layouts and accessibility.
+- Activation and rollback now account for future environment checks including frozen paths after rejection. The operator sees policy summaries, previous destinations and query or allowlist fingerprints.

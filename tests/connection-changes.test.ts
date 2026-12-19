@@ -152,3 +152,69 @@ test('CLI supports review, activation and rollback without raw settings and reje
   run('rollback', '--revision', changed.history, '--confirm', back.approval)
   assert.deepEqual(run('inventory', '--project', 'ONE'), before)
 })
+
+test('activation and rollback protect future promotion checks and disclose the reviewed policy without query or chat contents', (t) => {
+  const { write, dir, paths } = setup(t)
+  const request = write(
+    operation('quality', { requireRunnerTree: 'no' }),
+    operation('http'),
+    operation('http', { environment: 'stage', id: 'probe' }),
+    operation('manual'),
+    operation('webhook', { checks: 'api' }),
+    operation('promotion'),
+  )
+  const preview = planChanges(dir, request)
+  assert.deepEqual(preview.issues, [])
+  assert.deepEqual(preview.policies.find((p) => p.key === 'environment/live')?.after, {
+    delivery: 'webhook',
+    production: true,
+    checks: ['api'],
+  })
+  activateChanges(dir, request, preview.approval)
+  const patch = operation('http', { url: 'https://next.example/ready' })
+  patch.action = 'replace'
+  const before = write(patch)
+  const changed = planChanges(dir, before)
+  assert.match(changed.previousDestinations[0]!.destination, /api.example/)
+  assert.match(changed.destinations[0]!.destination, /next.example/)
+  const result = activateChanges(dir, before, changed.approval)
+  const store = new Store(join(paths.data, 'delivery.sqlite'))
+  try {
+    const bind = store.db.prepare(
+      "INSERT INTO records(project,kind,id,version,updated,body) VALUES('ONE','requirement',?,1,'2026',?)",
+    )
+    for (const [i, state] of ['observing', 'promoted', 'rejected', 'closed'].entries()) {
+      const build = { id: 'build' }
+      bind.run(
+        'ONE-' + (i + 1),
+        JSON.stringify({
+          stage: state === 'observing' ? 'observation' : 'release',
+          build,
+          releases: [
+            {
+              state,
+              build,
+              environment: 'stage',
+              checks: ['probe'],
+              promotion: { path: ['stage', 'live'] },
+            },
+          ],
+        }),
+      )
+    }
+  } finally {
+    store.close()
+  }
+  const undo = planChanges(dir, { revision: result.history })
+  assert.equal(undo.issues.length, 3)
+  assert.throws(() => activateChanges(dir, { revision: result.history }, undo.approval), /ONE-1/)
+  patch.values.url = 'https://third.example/ready'
+  const redo = write(patch)
+  assert.equal(planChanges(dir, redo).issues.length, 3)
+  const privatePlan = planChanges(
+    dir,
+    write(operation('feishu'), operation('prometheus', { query: 'private_metric_expression' })),
+  )
+  assert.doesNotMatch(JSON.stringify(privatePlan), /chat1|chat2|private_metric_expression/)
+  assert.deepEqual(privatePlan.issues, [])
+})

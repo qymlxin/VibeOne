@@ -81,7 +81,8 @@ export function history(directory: string) {
     })
     .sort((a, b) => b.at.localeCompare(a.at))
 }
-function blockActive(data: string, project: string, changes: Change[]) {
+function blockActive(data: string, current: Project, changes: Change[]) {
+  const project = current.id
   const dbFile = join(data, 'delivery.sqlite')
   if (!existsSync(dbFile)) return []
   const db = new DatabaseSync(dbFile, { readOnly: true })
@@ -106,19 +107,29 @@ function blockActive(data: string, project: string, changes: Change[]) {
     if (relevant.length) {
       const rows = db
         .prepare(
-          `SELECT id,json_extract(body,'$.releases[#-1]') AS release FROM records
-      WHERE project=? AND kind='requirement' AND status IN ('release','observation') AND json_extract(body,'$.releases[#-1].state') NOT IN ('rejected','rolledBack','closed')`,
+          `SELECT id,json_extract(body,'$.releases[#-1]') AS release,json_extract(body,'$.build.id') AS build FROM records
+      WHERE project=? AND kind='requirement' AND status IN ('release','observation') AND json_extract(body,'$.releases[#-1].state') NOT IN ('rolledBack','closed')`,
         )
         .all(project)
       for (const row of rows) {
         const release = JSON.parse(String(row.release))
         if (
+          release.state === 'rejected' &&
+          !(release.promotion && row.build && row.build === release.build?.id)
+        )
+          continue
+        // Promotion approval binds *every* destination and check in the path.
+        const protectedKeys = new Set<string>(['environment/' + release.environment])
+        for (const id of release.checks ?? []) protectedKeys.add('resource/' + id)
+        for (const env of release.promotion?.path ?? []) {
+          protectedKeys.add('environment/' + env)
+          const target = current.environments.find((t) => t.id === env)
+          for (const id of target?.checks ?? []) protectedKeys.add('resource/' + id)
+        }
+        if (
           relevant.some(
             (c) =>
-              ['promotion', 'quality', 'security'].includes(c.kind) ||
-              c.key === 'environment/' + release.environment ||
-              release.promotion?.path?.some((id: string) => c.key === 'environment/' + id) ||
-              release.checks?.some((id: string) => c.key === 'resource/' + id),
+              ['promotion', 'quality', 'security'].includes(c.kind) || protectedKeys.has(c.key),
           )
         )
           issues.push(
@@ -177,6 +188,68 @@ function routeList(project: Project, changes: Change[]) {
   }
   return list
 }
+function policy(project: Project, key: string) {
+  const [kind, id] = key.split('/')
+  switch (kind) {
+    case 'environment': {
+      const item = project.environments.find((i) => i.id === id)
+      if (item) return { delivery: item.delivery, production: item.production, checks: item.checks }
+      break
+    }
+    case 'resource': {
+      const item = project.resources.find((i) => i.id === id)
+      if (!item) return
+      const base = { type: item.type, environment: item.environment }
+      if (item.type === 'runtime') return { ...base, target: item.target }
+      if (item.type === 'kubernetes')
+        return {
+          ...base,
+          namespace: item.namespace,
+          deployment: item.deployment,
+          image: item.image,
+        }
+      if (item.type === 'prometheus' || item.type === 'loki')
+        return {
+          ...base,
+          queryDigest: digest(item.query),
+          ...('threshold' in item
+            ? { operator: item.operator, threshold: item.threshold }
+            : { windowMinutes: item.windowMinutes }),
+        }
+      return base
+    }
+    case 'subscription':
+      return project.subscriptions.find((i) => i.id === id)?.events
+    case 'security':
+      return {
+        separateReviews: project.separateReviews,
+        requirePrototype: project.requirePrototype,
+      }
+    case 'runner':
+      return project.runnerKey
+        ? (project.runnerPolicy ?? { engines: ['codex', 'claude'], readOnly: false })
+        : undefined
+    case 'quality': {
+      const item = project.quality
+      if (item)
+        return {
+          source: item.source.split(/[?#]/)[0],
+          package: item.package,
+          checks: item.required,
+          requireRunnerTree: !!item.requireRunnerTree,
+        }
+      break
+    }
+    case 'promotion':
+      return project.promotionPath
+    case 'feishu':
+    case 'dingtalk': {
+      const chats = project[kind]?.conversations
+      if (chats) return { allowed: chats.length, allowlistDigest: hashObject(chats) }
+      break
+    }
+  }
+}
 function resolveChange(directory: string, request: Request) {
   const { paths, settings, original } = instanceData(directory)
   let updated: Project,
@@ -216,7 +289,7 @@ function resolveChange(directory: string, request: Request) {
   const before = connectionInventory(project).revision,
     after = connectionInventory(select(next, project.id)).revision
   if (before === after) issues.push('No project settings would change')
-  issues.push(...blockActive(paths.data, project.id, changes))
+  issues.push(...blockActive(paths.data, project, changes))
   const missing = credentials
     .filter((c) => c.source === 'operator' && !existsSync(join(paths.secrets, c.name)))
     .map((c) => c.name)
@@ -233,7 +306,14 @@ function resolveChange(directory: string, request: Request) {
     action,
     project: project.id,
     changes,
+    previousDestinations: routeList(
+      project,
+      changes.filter((c) => c.action !== 'add').map((c) => ({ ...c, action: 'replace' })),
+    ),
     destinations: routeList(updated, changes),
+    policies: changes
+      .map(({ key }) => ({ key, before: policy(project, key), after: policy(updated, key) }))
+      .filter((row) => row.before !== undefined || row.after !== undefined),
     credentials,
     missing,
     issues,
