@@ -1,6 +1,8 @@
 import {
   businessFromPlan,
   items,
+  githubReplies,
+  feishuReplies,
   normalizePlan,
   targetFromPlan,
   type ConnectionInventory,
@@ -253,7 +255,12 @@ function write(project: Project, row: Draft, key: Reference) {
       project.separateReviews = v.separateReviews === 'yes'
       break
     case 'github':
-      project.github = { repository: v.repository!, secret: key('SIGN'), ...comment() }
+      project.github = {
+        repository: v.repository!,
+        secret: key('SIGN'),
+        ...comment(),
+        ...githubReplies(v),
+      }
       break
     case 'gitlab':
       project.gitlab = {
@@ -284,7 +291,11 @@ function write(project: Project, row: Draft, key: Reference) {
       }
       const conversations = items(v.replyTo)
       if (kind === 'feishu')
-        project.feishu = { ...base, ...(feedback ? { feedback: { conversations } } : {}) }
+        project.feishu = {
+          ...base,
+          ...(feedback ? { feedback: { conversations } } : {}),
+          ...feishuReplies(v),
+        }
       else
         project.dingtalk = {
           ...base,

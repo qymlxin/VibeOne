@@ -157,6 +157,54 @@ const reply: Field = {
   hint: '只允许收件白名单中的会话，每行一个编号。',
 }
 const comments = { ...feedback, hint: '仅新收件生效。请在主机另配独立的工单评论令牌。' }
+const receiveReplies: Field = {
+  id: 'receiveReplies',
+  title: '接收业务回复',
+  type: 'check',
+  initial: 'no',
+  hint: '仅限启用后新收的原消息。回复由产品人员核对，不会自动回告。',
+}
+const when: NonNullable<Field['when']> = ['receiveReplies', 'yes']
+const githubReplies: Field[] = [
+  receiveReplies,
+  {
+    id: 'repositoryId',
+    title: '仓库数字 ID',
+    type: 'number',
+    format: 'integer',
+    when,
+    hint: '必须与签名事件中的仓库编号一致。',
+  },
+  {
+    id: 'replyAuthors',
+    title: '允许回复的用户 ID',
+    type: 'memo',
+    format: 'ids',
+    limit: 2000,
+    when,
+    hint: '仅限人工账号，填写 GitHub 数字 ID，每行一个，最多 100 人。',
+  },
+  {
+    id: 'replyService',
+    title: '回告服务账号 ID',
+    type: 'number',
+    format: 'integer',
+    optional: true,
+    when,
+    hint: '同时启用回告时必填。该账号不得加入允许回复的用户。',
+  },
+]
+const feishuReplies: Field[] = [
+  receiveReplies,
+  {
+    id: 'replyConversations',
+    title: '接收回复的会话',
+    type: 'memo',
+    format: 'labels',
+    when,
+    hint: '仅填收件白名单中的会话，每行一个。只接收原发送人的文本回复。',
+  },
+]
 const chat = [
   text('appId', '应用 ID', '企业应用的 App ID'),
   list('conversations', '会话白名单', '仅接收这些群聊或会话', 'labels'),
@@ -249,7 +297,14 @@ export const businessFields: Field[] = [
   }),
 ]
 export const catalog: Template[] = [
-  entry(intake, 'feishu', '飞书', '通过长连接接收会话白名单内的消息。', chat, offline),
+  entry(
+    intake,
+    'feishu',
+    '飞书',
+    '通过长连接接收会话白名单内的消息。',
+    [...chat, ...feishuReplies],
+    offline,
+  ),
   entry(
     intake,
     'dingtalk',
@@ -270,7 +325,7 @@ export const catalog: Template[] = [
     'github',
     'GitHub Issues',
     '将指定仓库的问题整理为需求来源。',
-    [text('repository', '代码仓库', 'org/repo', { format: 'repo' }), comments],
+    [text('repository', '代码仓库', 'org/repo', { format: 'repo' }), comments, ...githubReplies],
     generated,
   ),
   entry(

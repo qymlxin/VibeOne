@@ -7,7 +7,11 @@ import type { Store } from './store.ts'
 type Details = Omit<ReplyAddress, keyof RecordBase>
 export function identity(project: Project, provider: FeedbackProvider) {
   const active = project[provider]
-  return active?.feedback ? digest(JSON.stringify([project.id, provider, active])) : undefined
+  if (!active?.feedback) return
+  // Inbound review permissions are independent from the original verified outbound route.
+  const outbound = { ...active }
+  if ('replies' in outbound) delete outbound.replies
+  return digest(JSON.stringify([project.id, provider, outbound]))
 }
 function verified(project: Project, entry: Incoming): Details | undefined {
   const provider = entry.source

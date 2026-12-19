@@ -6,60 +6,7 @@ import { OriginField } from '../../apps/web/src/follow-view.tsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
 import { draft } from '../../packages/contracts/connections.ts'
 
-const receiveReplies = {
-  id: 'receiveReplies',
-  title: '接收业务回复',
-  type: 'check',
-  initial: 'no',
-  hint: '仅限启用后新收的原消息。回复由产品人员核对，不会自动回告。',
-}
-const when = ['receiveReplies', 'yes']
-const githubReplies = [
-  receiveReplies,
-  {
-    id: 'repositoryId',
-    title: '仓库数字 ID',
-    type: 'number',
-    format: 'integer',
-    when,
-    hint: '必须与签名事件中的仓库编号一致。',
-  },
-  {
-    id: 'replyAuthors',
-    title: '允许回复的用户 ID',
-    type: 'memo',
-    format: 'ids',
-    when,
-    hint: '仅限人工账号，填写 GitHub 数字 ID，每行一个，最多 100 人。',
-  },
-  {
-    id: 'replyService',
-    title: '回告服务账号 ID',
-    type: 'number',
-    format: 'integer',
-    optional: true,
-    when,
-    hint: '同时启用回告时必填。该账号不得加入允许回复的用户。',
-  },
-]
-const feishuReplies = [
-  receiveReplies,
-  {
-    id: 'replyConversations',
-    title: '接收回复的会话',
-    type: 'memo',
-    format: 'labels',
-    when,
-    hint: '仅填收件白名单中的会话，每行一个。只接收原发送人的文本回复。',
-  },
-]
-const templates = ['github', 'feishu'].map((kind) => {
-  const template = templateFor(kind)
-  return {
-    ...template,
-    fields: [...template.fields, ...(kind === 'github' ? githubReplies : feishuReplies)],
-  }
-})
+const templates = ['github', 'feishu'].map(templateFor)
 const github = {
   id: 'row1',
   version: 1,

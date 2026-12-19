@@ -3,6 +3,7 @@ import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-ob
 import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
 import { z } from 'zod'
+import { githubReplyPolicy, feishuReplyPolicy } from './source-replies.ts'
 import { validDraftEndpoint } from './draft-url.ts'
 import {
   catalog,
@@ -51,6 +52,28 @@ export function items(input?: string) {
     .split(/[,\n]/)
     .map((s) => s.trim())
     .filter(Boolean)
+}
+export function githubReplies(values: Inputs) {
+  if (values.receiveReplies !== 'yes') return {}
+  const authors = items(values.replyAuthors)
+  const result = githubReplyPolicy.safeParse({
+    repositoryId: Number(values.repositoryId),
+    authors: authors.map(Number),
+    ...(values.replyService ? { serviceId: Number(values.replyService) } : {}),
+  })
+  if (!authors.every((id) => /^[1-9]\d*$/.test(id)) || !result.success)
+    throw Error('请核对仓库编号和回复人数字 ID，服务账号不能作为回复人。')
+  if (values.feedback === 'yes' && !result.data.serviceId)
+    throw Error('同时启用回告时，请填写回告服务账号 ID。')
+  return { replies: result.data }
+}
+export function feishuReplies(values: Inputs) {
+  if (values.receiveReplies !== 'yes') return {}
+  const result = feishuReplyPolicy.safeParse({ conversations: items(values.replyConversations) })
+  const chats = items(values.conversations)
+  if (!result.success || !result.data.conversations.every((c) => chats.includes(c)))
+    throw Error('接收回复的会话必须包含在收件白名单内。')
+  return { replies: result.data }
 }
 function serviceUrl(s: string) {
   try {
@@ -248,6 +271,8 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     if (deps.length > 50) throw Error('每项资源最多配置 50 个直接依赖。')
     if (deps.includes(values.id!)) throw Error('使用方不能依赖自身。')
   }
+  if (template.kind === 'github') githubReplies(values)
+  if (template.kind === 'feishu') feishuReplies(values)
   const key = keyFor(template, values)
   if (installed && (installed.key !== key || installed.kind !== template.kind))
     throw Error('替换时不能修改编号或类型。')

@@ -304,6 +304,13 @@ function policy(project: Project, key: string) {
       if (connection)
         return {
           feedback: !!connection.feedback,
+          ...(kind === 'github' && project.github?.replies
+            ? {
+                replyRepository: project.github.replies.repositoryId,
+                replyAuthors: project.github.replies.authors.length,
+                inboundReplyDigest: hashObject(project.github.replies),
+              }
+            : {}),
           ...(kind === 'jira' && project.jira?.feedback
             ? { cloudId: project.jira.feedback.cloudId }
             : {}),
@@ -319,6 +326,12 @@ function policy(project: Project, key: string) {
           allowed: chats.length,
           allowlistDigest: hashObject(chats),
           feedback: !!feedback,
+          ...(kind === 'feishu' && project.feishu?.replies
+            ? {
+                inboundChats: project.feishu.replies.conversations.length,
+                inboundReplyDigest: hashObject(project.feishu.replies),
+              }
+            : {}),
           ...(feedback
             ? {
                 replyCount: feedback.conversations.length,

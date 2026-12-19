@@ -3,6 +3,7 @@ import {
   businessUrl,
   separateBusinessUrl,
 } from '../../packages/contracts/business.ts'
+import { githubReplyPolicy, feishuReplyPolicy } from '../../packages/contracts/source-replies.ts'
 import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
 import {
   domainName,
@@ -234,8 +235,13 @@ const projectSchema = z.strictObject({
     .strictObject({
       secret: secretRef,
       feedback: comment.optional(),
+      replies: githubReplyPolicy.optional(),
       repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
     })
+    .refine(
+      (link) => !link.feedback || !link.replies || !!link.replies.serviceId,
+      'Feedback requires an excluded service account for inbound replies',
+    )
     .optional(),
   intakeKey: secretRef.optional(),
   runnerKey: secretRef.optional(),
@@ -264,7 +270,14 @@ const projectSchema = z.strictObject({
       merge: mergeTarget.extend({ token: secretRef }).refine(validProject).optional(),
     })
     .optional(),
-  feishu: chat.extend({ feedback: replyChat.optional() }).optional(),
+  feishu: chat
+    .extend({ feedback: replyChat.optional(), replies: feishuReplyPolicy.optional() })
+    .refine(
+      (link) =>
+        !link.replies || link.replies.conversations.every((id) => link.conversations.includes(id)),
+      'Replies require authorized conversations',
+    )
+    .optional(),
   dingtalk: chat
     .extend({
       feedback: replyChat
