@@ -30,6 +30,7 @@
 - [CI checks](design/delivery/builds.md)
 - [Delivery snapshot](design/delivery/evidence.md)
 - [Multi-environment verification](design/delivery/promotion.md)
+- [Kubernetes image delivery](design/delivery/kubernetes.md)
 - [Release ownership](design/delivery/environments.md)
 - [Account sessions](design/delivery/continuity.md)
 - [GitLab intake](design/delivery/gitlab.md)

@@ -30,6 +30,7 @@
 - [构建检查](design/delivery/builds.zh-CN.md)
 - [交付档案](design/delivery/evidence.zh-CN.md)
 - [逐环境验证](design/delivery/promotion.zh-CN.md)
+- [Kubernetes 镜像交付](design/delivery/kubernetes.zh-CN.md)
 - [发布互斥](design/delivery/environments.zh-CN.md)
 - [会话连续性](design/delivery/continuity.zh-CN.md)
 - [GitLab 收件](design/delivery/gitlab.zh-CN.md)
