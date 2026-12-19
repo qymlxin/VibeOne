@@ -19,3 +19,7 @@ The [Prometheus scrape configuration](https://prometheus.io/docs/prometheus/late
 ### Live local monitoring exercise
 
 Use optional host-installed upstream binaries in a separate exercise. Generate a temporary project, bind all listeners to loopback, disable clustering, use random credentials and ports, and substitute only local targets in private copies of the static profiles. Check the effective configuration with upstream tooling. Introduce a service outage, observe a real Alertmanager delivery, restore the service and verify an authenticated recovery for the same occurrence. Verify a fresh Prometheus query through the service probe. Stop child processes and clean up isolated data, including on failure. Never run deployment tools or use customer configuration.
+
+## Runtime image boundary
+
+[npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/#install-strategy) can install a production package inside an individual workspace when another workspace needs a different version. The [service stage](https://docs.docker.com/build/building/multi-stage/) must retain both the root production tree and the server workspace from the dependencies stage. Never copy the builder’s full workspace or the host’s dependency directories. Check the actual server imports under the restricted runtime user, verify that neither coding SDK resolves, and exercise loopback routes directly even when the VM uses an outbound proxy. Recreate the service from the same bind mounts and confirm the original project and data remain available.

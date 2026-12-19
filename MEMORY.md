@@ -109,3 +109,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Reviewed GitLab signing and event documentation. Verified the integration and multi-source inbox prototype with a phone-sized dark view before implementation.
 - Bound GitLab project intake to Standard Webhooks, checked time, signature, project, confidentiality and duplicates, and added examples. The three-source HTTP lab, Chrome intake, schemas and npm audit passed.
 - Specified an allowlisted delivery snapshot based on GitLab release evidence. Verified the #evidence prototype with Chrome at 320–1250 px, both themes, keyboard return, missing records, failure and the SHA-256 of actual downloaded bytes.
+- The first clean ARM64 image exposed a missing workspace-local Standard Webhooks package. Documented the npm layout, service isolation and restart criteria before the correction.
