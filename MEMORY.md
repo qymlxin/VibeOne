@@ -54,3 +54,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Validated online backup against a running instance and restored CORP-1 through a new server. Clean snapshots have no WAL sidecars. Tested integrity, overwrite protection and holding runs, plugin deliveries and releases during restore.
 - Added a minimal service image, Compose and a CI smoke test. Verified both npm install stages and private browser login separately with no coding SDKs installed. Compose validates. Docker Desktop is stopped, so the container itself remains unverified locally.
 - Kustomize rendered a PVC, Recreate Deployment and internal Service. All three passed strict Kubernetes 1.34 schema checks. Verified /readyz returns a generic 503 on a database outage while /healthz remains available.
+- Designed an opt-in CDEvents 0.5 profile and evidence panel. A versioned final CI report links tests, commit and an immutable OCI artifact through human review to deployment.
