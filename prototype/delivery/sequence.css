@@ -95,3 +95,6 @@
 .group-study > button:disabled {
   opacity: 0.65;
 }
+.review-sample .filters .outline {
+  padding-inline: 9px;
+}

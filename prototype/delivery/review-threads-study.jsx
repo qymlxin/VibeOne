@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { Sun, Moon } from 'lucide-react'
 import {
   ReviewFields,
   ReviewBoard,
   ReviewWarning,
   findingLabels,
-  findingOpen,
-} from './review-threads-view.tsx'
+} from '../../apps/web/src/review-threads-view.tsx'
+import { findingOpen } from '../../packages/contracts/review-threads.ts'
 const targets = [
   { value: 'solution', label: '方案说明' },
   { value: 'screen:1', label: '页面 2 · 文件下载' },
@@ -29,6 +29,7 @@ const example = {
   events: [],
 }
 export function ReviewThreadsStudy({ Modal }) {
+  const atBoard = useRef(false)
   const [items, set] = useState([example])
   const [version, revise] = useState(1)
   const [history, select] = useState(false)
@@ -156,10 +157,16 @@ export function ReviewThreadsStudy({ Modal }) {
         jump={history ? undefined : () => select(true)}
       />
       {review && pending.length > 0 && (
-        <ReviewWarning
-          count={pending.length}
-          view={() => document.querySelector('.finding-board').focus()}
-        />
+        <button
+          type="button"
+          className="outline"
+          onClick={() => {
+            atBoard.current = false
+            open({ action: 'decide' })
+          }}
+        >
+          评审方案
+        </button>
       )}
       {review && (
         <button
@@ -186,7 +193,33 @@ export function ReviewThreadsStudy({ Modal }) {
           修订后重新送审
         </button>
       )}
-      {modal && (
+      {modal?.action === 'decide' && (
+        <Modal
+          title="方案评审"
+          close={close}
+          afterClose={() =>
+            atBoard.current ? document.querySelector('.finding-board') : undefined
+          }
+        >
+          <ReviewWarning
+            count={pending.length}
+            view={() => {
+              atBoard.current = true
+              close()
+            }}
+          />
+          <label>
+            评审结论
+            <select defaultValue="return">
+              <option disabled value="approve">
+                通过
+              </option>
+              <option value="return">退回修改</option>
+            </select>
+          </label>
+        </Modal>
+      )}
+      {modal && modal.action !== 'decide' && (
         <Modal
           title={label?.[0] ?? (modal.action === 'ai' ? '发起 AI 协作' : '确认通过')}
           close={close}

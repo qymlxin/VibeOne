@@ -10,30 +10,12 @@ import {
 } from 'lucide-react'
 import './review-threads.css'
 
-export type ReviewAction = 'reply' | 'resolve' | 'reopen'
-export type Finding = {
-  id: string
-  stage: 'review' | 'codeReview'
-  submittedRevision: number
-  designRevision: number
-  revision: number
-  actor: { id: string; name: string }
-  at: string
-  anchor: string
-  label: string
-  note: string
-  events: {
-    action: ReviewAction
-    actor: { id: string; name: string }
-    at: string
-    revision: number
-    submittedRevision: number
-    note: string
-  }[]
-}
-export const findingLimit = 24
-export const findingHistoryLimit = 16
-export const findingOpen = (f: Finding) => f.events.at(-1)?.action !== 'resolve'
+import {
+  type Finding,
+  type ReviewAction,
+  findingHistoryLimit,
+  findingOpen,
+} from '../../../packages/contracts/review-threads.ts'
 
 export const findingLabels = {
   open: ['提出评审问题', '记录问题', '需要核对什么', '写明当前表现、预期结果和复验方法'],
@@ -128,6 +110,7 @@ export function ReviewWarning({ count, view }: { count: number; view: () => void
 
 type BoardProps = {
   items: Finding[]
+  stage?: string
   canAdd?: boolean
   canReview?: boolean
   canReply?: boolean
@@ -143,7 +126,11 @@ function Entry({ finding: f, board }: { finding: Finding; board: BoardProps }) {
   const full = history.length >= findingHistoryLimit - 1
   const last = history.at(-1)
   const newer = last && last.submittedRevision !== f.submittedRevision
-  const { canReview, canReply, assist, jump, current, edit } = board
+  const { jump, current, edit } = board
+  const same = board.stage === undefined || board.stage === f.stage
+  const canReview = same && board.canReview
+  const canReply = same && board.canReply
+  const assist = same ? board.assist : undefined
   const action = (action: ReviewAction) => () => edit({ action, finding: f })
   return (
     <article className="finding" aria-label={'评审问题 ' + f.id}>

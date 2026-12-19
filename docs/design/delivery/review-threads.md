@@ -19,3 +19,7 @@ Prototype `#review-threads` sits in the existing design column under the submiss
 Explain why approval is blocked in the review dialog. Replies and resolution require text. Preserve edits during an error. Show work in progress, no findings, closed history, view-only access and reviewer conflict. A separate action may prefill the existing editable AI request for one open finding. Preview only the selected text and original reference. No replies, implicit runs or automatic choice of provider. Keep all regular SDK policies, billing checks and manual approval.
 
 Check light and dark layouts at 320–1440 px, long text, Escape and keyboard submission, return and resubmission, conflict, reopen and error recovery. Repeat against an authenticated service, including stale writes, idempotency, no cross-project access and no text disclosure.
+
+## Focus after closing a decision
+
+The integrated reviewer scenario exposed a competing focus restoration. Both desktop and narrow tests ended on the opener. Validate the actual modal path in the study. Escape returns to the opener. Explicit navigation or a successful save returns to the latest findings heading, even if an older version was selected. Use the modal close lifecycle and the destination render, independent of animation timing.

@@ -284,7 +284,7 @@ function TaskList({ onOpen }) {
     </>
   )
 }
-function Modal({ title, close, children }) {
+function Modal({ title, close, children, afterClose }) {
   const origin = useRef(document.activeElement)
   useEffect(() => () => origin.current?.focus(), [])
   return (
@@ -296,7 +296,16 @@ function Modal({ title, close, children }) {
     >
       <Dialog.Portal>
         <Dialog.Overlay className="backdrop" />
-        <Dialog.Content aria-describedby={undefined} className="dialog">
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="dialog"
+          onCloseAutoFocus={(e) => {
+            if (afterClose) {
+              e.preventDefault()
+              ;(afterClose() ?? origin.current)?.focus()
+            }
+          }}
+        >
           <div className="row">
             <Dialog.Title>{title}</Dialog.Title>
             <Icon icon={X} label="关闭" onClick={close} />
