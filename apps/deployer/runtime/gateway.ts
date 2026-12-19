@@ -4,8 +4,8 @@ import {
   checkTraffic,
   toRouteFile,
 } from '../../../packages/contracts/gateway-rules.ts'
-import { renderSite, sitePaths } from './sites.ts'
-import type { RuntimeVersion } from '../../../packages/contracts/runtime.ts'
+import { renderSite } from './sites.ts'
+import { gatewayProbes } from './gateway-probes.ts'
 import { ensureEdge, edgeReady, reloadEdge, validateEdge } from './edge.ts'
 import { verifyBundle } from './bundles.ts'
 import {
@@ -13,7 +13,6 @@ import {
   checkedText,
   fileIdentity,
   invoke,
-  probe,
   replaceFile,
   Unchanged,
   type Driver,
@@ -31,34 +30,8 @@ export async function renderRoute(profile: GateProfile, digest: string) {
   return renderSite(profile, await stagedTraffic(profile, digest))
 }
 export function gatewayDriver(profile: GateProfile, run: Invoke = invoke): Driver {
-  const { file, port, host } = profile
-  async function ready(version: RuntimeVersion, live: boolean) {
-    const checks = sitePaths(profile, version).flatMap(({ prefix, marker, peers }) => {
-      const path = prefix + profile.probe.slice(1)
-      const upstreams = peers.map(
-        (p) => async () => (await probe(p.port, path, host, p.host)).healthy,
-      )
-      if (!live) return upstreams
-      return [
-        async () => {
-          const status = await probe(port, path, host)
-          return (
-            status.healthy &&
-            status.release === version.digest &&
-            (!marker || status.route === marker)
-          )
-        },
-        ...upstreams,
-      ]
-    })
-    // A target can have up to 8 paths and 8 active upstreams per path.
-    // Avoid starting every outbound check at once when an upstream is down.
-    for (let i = 0; i < checks.length; i += 16) {
-      if (!(await Promise.all(checks.slice(i, i + 16).map((test) => test()))).every(Boolean))
-        return false
-    }
-    return true
-  }
+  const { file } = profile
+  const verify = gatewayProbes(profile)
   async function read() {
     if (profile.kind === 'nginx') await checkedText(profile.config, profile.checksum)
     const before = await fileIdentity(file),
@@ -68,7 +41,7 @@ export function gatewayDriver(profile: GateProfile, run: Invoke = invoke): Drive
     const current = await stagedTraffic(profile, digest)
     if (body !== renderSite(profile, current)) throw Error('Route drift')
     const [healthy, active] = await Promise.all([
-      ready(current, true),
+      verify({ current }),
       profile.kind === 'caddy' || profile.kind === 'haproxy'
         ? edgeReady(profile, run).catch(() => false)
         : true,
@@ -78,13 +51,13 @@ export function gatewayDriver(profile: GateProfile, run: Invoke = invoke): Drive
     return {
       current,
       identity,
-      healthy: active && healthy,
+      healthy: active && healthy === 'passed',
     }
   }
   async function inspect(digest: string) {
     const version = await stagedTraffic(profile, digest)
     if (profile.kind === 'caddy' || profile.kind === 'haproxy') await ensureEdge(profile, run)
-    if (!(await ready(version, false))) throw Error('Unavailable upstream')
+    if ((await verify({ candidate: version })) !== 'passed') throw Error('Unavailable upstream')
     return version
   }
   return {

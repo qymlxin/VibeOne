@@ -4,7 +4,7 @@ import { request } from 'node:http'
 import { open, readFile, lstat, unlink, rename } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import type { RuntimeVersion } from '../../../packages/contracts/runtime.ts'
+import { runtimeProbeMs, type RuntimeVersion } from '../../../packages/contracts/runtime.ts'
 import { hash } from './bundles.ts'
 
 export type Snapshot = {
@@ -76,7 +76,9 @@ export function probe(
   path: string,
   host?: string,
   hostname = '127.0.0.1',
-): Promise<{ healthy: boolean; release?: string; route?: string }> {
+  signal?: AbortSignal,
+): Promise<{ healthy: boolean; release?: string; route?: string; timedOut?: boolean }> {
+  const deadline = AbortSignal.timeout(runtimeProbeMs)
   return new Promise((resolve) => {
     const req = request(
       {
@@ -86,7 +88,7 @@ export function probe(
         method: 'GET',
         headers: { ...(host ? { host } : {}), 'cache-control': 'no-store' },
         agent: false,
-        signal: AbortSignal.timeout(2500),
+        signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       },
       (res) => {
         const marker = res.headers['x-vibeone-release']
@@ -99,7 +101,9 @@ export function probe(
         res.destroy()
       },
     )
-    req.once('error', () => resolve({ healthy: false }))
+    req.once('error', () =>
+      resolve({ healthy: false, ...(deadline.aborted ? { timedOut: true } : {}) }),
+    )
     req.end()
   })
 }

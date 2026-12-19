@@ -25,6 +25,15 @@ export const traffic = z
     'Expected distinct pool names totalling 100 percent',
   )
 export const maxPaths = 8
+export const runtimeProbeMs = 2_500
+export const runtimeReadMs = 15_000
+// The receiver finishes before the workspace deadline, including on disjoint 8 × 8 paths.
+export const gatewayLimits = {
+  concurrency: 16,
+  liveMs: 14_000,
+  previewMs: 25_000,
+  workspacePreviewMs: 27_000,
+} as const
 export const routePrefix = z
   .string()
   .max(90)
