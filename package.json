@@ -29,6 +29,8 @@
     "pilot:verify": "node --experimental-strip-types scripts/pilot.ts verify",
     "contracts": "node --experimental-strip-types scripts/export-contracts.ts",
     "audit": "node --experimental-strip-types scripts/audit.ts",
+    "support:collect": "node --experimental-strip-types scripts/support.ts collect",
+    "support:verify": "node --experimental-strip-types scripts/support.ts verify",
     "backup": "node --experimental-strip-types scripts/snapshot.ts backup",
     "backup:verify": "node --experimental-strip-types scripts/snapshot.ts verify",
     "backup:drill": "node --experimental-strip-types scripts/snapshot.ts drill",
