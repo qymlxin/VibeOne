@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { labRead } from '../scripts/kubeobject-lab.ts'
+import { targetFor, bodyFor } from './kube-objects-fixture.ts'
 
 test('the object reader grants get on exactly four names in the isolated namespace', () => {
   const load = (file: string) =>
@@ -66,4 +68,24 @@ test('the object reader grants get on exactly four names in the isolated namespa
     )
     assert.equal(JSON.stringify(pod).includes('hostPath'), false)
   }
+})
+test('the lab skips non-listed names, kind swaps and other namespaces without any network request', async (t) => {
+  const target = { ...targetFor('Job'), name: 'vo-verify', namespace: 'vo-object-lab' }
+  const requests: string[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    requests.push(url)
+    return Response.json(bodyFor(target), { headers: { date: new Date().toUTCString() } })
+  })
+  for (const other of [
+    { ...target, name: 'not-allowlisted' },
+    { ...target, namespace: 'other' },
+    { ...target, name: 'vo-orders' },
+    { ...target, name: 'vo-collector' },
+  ])
+    assert.equal(await labRead(other, 'bearer'), undefined)
+  assert.equal(requests.length, 0)
+  assert.equal((await labRead(target, 'bearer'))?.status, 'healthy')
+  assert.deepEqual(requests, [
+    'https://127.0.0.1:6443/apis/batch/v1/namespaces/vo-object-lab/jobs/vo-verify',
+  ])
 })
