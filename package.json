@@ -21,6 +21,7 @@
     "instance:plan": "node --experimental-strip-types scripts/instance.ts plan",
     "instance:init": "node --experimental-strip-types scripts/instance.ts init",
     "instance:check": "node --experimental-strip-types scripts/instance.ts check",
+    "host:install": "node --experimental-strip-types scripts/host-install.ts",
     "instance:start": "node --experimental-strip-types apps/server/main.ts --instance",
     "demo": "npm run build && npm start -- --demo",
     "release:pack": "node --experimental-strip-types scripts/pilot.ts pack",

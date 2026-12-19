@@ -33,8 +33,15 @@ export function exampleInstall(method: string): InstallDraft {
   }
 }
 const name = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
-const site = (v: string) =>
-  v.includes('.') && dnsName(v) && /^[a-z]/.test(v.split('.').at(-1) ?? '') && v.length <= 253
+export const validHostPort = (value: string) =>
+  /^[1-9][0-9]{3,4}$/.test(value) && Number(value) >= 1024 && Number(value) <= 65535
+export const validInstallSite = (v: string) =>
+  v !== 'delivery.example' &&
+  v.length === v.trim().length &&
+  v.includes('.') &&
+  dnsName(v) &&
+  /^[a-z]/.test(v.split('.').at(-1) ?? '') &&
+  v.length <= 253
 const published = /^vibeone:\d+\.\d+\.\d+-[a-f0-9]{12}(-(arm64|amd64))?$/
 export function prepareInstall(d: InstallDraft): Output | { field: Field; error: string } {
   const compose = d.method === 'compose'
@@ -45,11 +52,7 @@ export function prepareInstall(d: InstallDraft): Output | { field: Field; error:
       'release',
       '实例名称请以小写字母开头，最长 53 位，仅用小写字母、数字与中间连字符。',
     )
-  if (
-    !site(d.hostname) ||
-    d.hostname === 'delivery.example' ||
-    d.hostname.length !== d.hostname.trim().length
-  )
+  if (!validInstallSite(d.hostname))
     return error('hostname', '请填写实际站点域名，不含协议、端口、路径或通配符。')
   const [repo, digest, ...extra] = d.image.split('@')
   if (
@@ -72,8 +75,7 @@ export function prepareInstall(d: InstallDraft): Output | { field: Field; error:
         : '请填写完整镜像仓库和 sha256 摘要，不能用标签或示例地址。',
     )
   if (compose) {
-    if (!/^[1-9][0-9]{3,4}$/.test(d.port) || Number(d.port) < 1024 || Number(d.port) > 65535)
-      return error('port', '请输入 1024 至 65535 之间的本机端口。')
+    if (!validHostPort(d.port)) return error('port', '请输入 1024 至 65535 之间的本机端口。')
     const file = d.release + '.compose.env'
     return {
       file,
