@@ -31,3 +31,7 @@ Before any project data is available, show a centered compact access form on an 
 ## Retain the visible tab when the panel changes size
 
 At 320 px the activity tab can end at 402 px in a 284 px viewport after rotation. Keep the same row, typography and focus styles. Observe panel and button dimensions using [ResizeObserver](https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver). Only adjust the horizontal scroll when a route change or resize obscures the selection. Keep a [focused button visible](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) while navigating with the keyboard. Do not move the document vertically or repeatedly reset manual scrolling. Check the prototype first, including both themes and a return to desktop width.
+
+## Focus inside long forms
+
+In the 320 px image-plan screenshot the sticky actions cover the strategy field. Use the [WCAG focus guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) and keep title, fields and actions in separate rows. Only the field area scrolls. Preserve room for focus rings. Allow scrolling to the active control after keyboard focus or resizing, without constantly undoing manual scrolling. Place a failed submission message in that scroll area and focus it. Keep other dialogs unchanged. Verify on the image prototype with the reference expanded and focus moved in both directions at desktop, phone and landscape sizes.

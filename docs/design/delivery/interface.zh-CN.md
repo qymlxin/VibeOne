@@ -31,3 +31,7 @@
 ## 缩放后保留当前页签
 
 旋转到 320 像素时，动态页签右缘可能在 402 像素，超出 284 像素的可视区。沿用行高、字体和焦点样式。用 [ResizeObserver](https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver) 观察容器与各按钮。仅当切换页面或尺寸变化遮住选中项时调整局部水平滚动，在键盘导航时保持[焦点可见](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html)。不改变文档垂直位置，不持续重置手工滚动。先在原型验证双主题和恢复桌面宽度。
+
+## 长表单焦点可见性
+
+320 像素的镜像计划截图中，固定操作栏遮挡了策略输入框。参考 [WCAG 焦点可见性](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html)，把标题、字段和操作栏分行，仅滚动字段区。保留焦点环空间。键盘切换和窗口缩放后滚动到当前控件，允许用户继续手工滚动。提交失败时把焦点移至滚动区内的错误消息。其他对话框保持原样。先在展开镜像引用的原型中验证桌面、手机和横屏的正反向焦点移动。
