@@ -13,6 +13,7 @@ import type {
 
 export const navLabels = {
   work: '需求池',
+  iterations: '迭代计划',
   inbox: '收件箱',
   reviews: '待我评审',
   runs: 'AI 执行',
@@ -130,6 +131,12 @@ export const taskText = { todo: '待开始', doing: '进行中', done: '已完�
 export const probeText = { healthy: '健康', unhealthy: '异常', unknown: '未知' }
 export const priorityText = ['紧急', '高', '普通', '低']
 const actions: Record<string, string> = {
+  'iteration.create': '新建迭代',
+  'iteration.update': '调整迭代',
+  'iteration.add': '排入需求',
+  'iteration.move': '调整需求排期',
+  'iteration.receive': '接收转入需求',
+  'iteration.close': '迭代结项',
   'requirement.create': '创建需求',
   'requirement.followed': '新建了跟进需求',
   'requirement.origin': '关联了原需求',

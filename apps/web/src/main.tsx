@@ -6,6 +6,7 @@ import {
   Inbox,
   Layers,
   CircleCheckBig,
+  CalendarRange,
   Bot,
   Activity,
   ChevronsUpDown,
@@ -39,6 +40,7 @@ const groups: [string, [View, LucideIcon, (keyof Workspace['counts'])?][]][] = [
     '工作空间',
     [
       ['work', Layers],
+      ['iterations', CalendarRange],
       ['inbox', Inbox, 'pending'],
       ['reviews', CircleCheckBig, 'reviews'],
       ['runs', Bot, 'runs'],
@@ -180,7 +182,7 @@ function Login({ methods }: { methods: Session['login'] }) {
 }
 function visit(project: string, view: View = 'work', id?: string, tab?: Tab) {
   const segments = id
-    ? view === 'connections' || view === 'topology'
+    ? view === 'connections' || view === 'topology' || view === 'iterations'
       ? [id]
       : [id, tab ?? 'overview']
     : []
@@ -198,12 +200,17 @@ function Shell({
   const url = '/api/projects/' + project
   const work = current.view === 'work'
   const screen = useQuery({
-    queryKey: ['screen', work ? 'requirements' : 'destinations'],
+    queryKey: [
+      'screen',
+      work ? 'requirements' : current.view === 'iterations' ? 'iterations' : 'destinations',
+    ],
     staleTime: Infinity,
     queryFn: async () =>
       work
         ? (await import('./requirements.tsx')).Requirements
-        : (await import('./destinations.tsx')).Destination,
+        : current.view === 'iterations'
+          ? (await import('./iterations.tsx')).Iterations
+          : (await import('./destinations.tsx')).Destination,
   })
   const Screen = screen.data
   const [dark, theme] = useState(document.documentElement.dataset.theme === 'dark')

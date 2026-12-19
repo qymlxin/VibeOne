@@ -30,6 +30,7 @@ import {
 } from '../../../packages/contracts/model.ts'
 import type { Detail, Page } from '../../../packages/contracts/views.ts'
 import type { Relation } from '../../../packages/contracts/links.ts'
+import { IterationLink } from './iteration-link.tsx'
 import { RelatedPanel, LinkRows } from './follow-view.tsx'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { Checklist, CheckFields } from './checklist.tsx'
@@ -376,6 +377,9 @@ export function Overview({ data }: DetailProps) {
             <MemberName id={id} />
           </div>
         ))}
+        {data.iteration && (
+          <IterationLink plan={data.iteration} visit={(id) => go('iterations', id)} />
+        )}
         <div className="separator" />
         <div className="section-title">
           <h4>需求来源</h4>

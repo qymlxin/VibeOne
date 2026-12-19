@@ -1,8 +1,8 @@
-import { IterationLink } from './iteration-link.tsx'
+import { IterationLink } from '../../apps/web/src/iteration-link.tsx'
 import { useState } from 'react'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
 import '../../apps/web/src/form-frame.css'
-import { IterationIndex, IterationDetail } from './iteration-view.tsx'
+import { IterationIndex, IterationDetail } from '../../apps/web/src/iteration-view.tsx'
 const today = '2026-12-19'
 const rows = [
   ['VO-129', '交易清单批量导出', '林知夏', 'definition', '2026-12-18', ['questions']],
