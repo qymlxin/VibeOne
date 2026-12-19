@@ -2,7 +2,7 @@
 
 ## Reading order
 
-Use a neutral, opaque shell with a VibeOne mark and blue selection. Prefer quiet dividers to floating panels. Brand and Latin text use Manrope, technical ids use JetBrains Mono, Chinese uses PingFang SC or Microsoft YaHei. Retain distinct focus, success, blocked and destructive tones in light and dark. Stage icons must work without color.
+Use a neutral, opaque shell with a VibeOne mark and blue selection. Prefer quiet dividers to floating panels. Latin text uses Manrope, technical ids use JetBrains Mono, Chinese uses PingFang SC or Microsoft YaHei. Retain distinct focus, success, blocked and destructive tones in light and dark. Stage icons must work without color.
 
 - Left navigation about 190 px. Brand, project selector, work, delivery, governance, identity and theme. Inbox and pending reviews reflect real counts. A collapsed rail preserves labeled tooltips.
 
@@ -35,3 +35,7 @@ At 320 px the activity tab can end at 402 px in a 284 px viewport after rotation
 ## Focus inside long forms
 
 In the 320 px image-plan screenshot the sticky actions cover the strategy field. Use the [WCAG focus guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html) and keep title, fields and actions in separate rows. Only the field area scrolls. Preserve room for focus rings. Allow scrolling to the active control after keyboard focus or resizing, without constantly undoing manual scrolling. Place a failed submission message in that scroll area and focus it. Keep other dialogs unchanged. Verify on the image prototype with the reference expanded and focus moved in both directions at desktop, phone and landscape sizes.
+
+## Restoring the desktop identity
+
+Use one [four-bar signature](../../../assets/brand/README.md) in the prototype, sign-in and navigation, including failed sign-in and persisted themes. Use a 26px square symbol with an 8px gap before the two-weight wordmark. Switch the supplied SVG pair with the workspace theme. Preserve the same name for assistive technology. Compact navigation retains the symbol. A manually collapsed sidebar keeps its expand control. No new action or data dependency. Check actual loaded SVG geometry, wordmark colors, login, phone drawer, collapsed controls, keyboard focus and both themes. Refresh README images after validation.

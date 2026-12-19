@@ -163,3 +163,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Published the tested Linux worker-only installation and startup commands, local check scope, mounted key separation and operator verification steps.
 - Studied Jira Cloud signed webhooks, document nodes and Sentry project mappings. Specified label routing, project and issue identity validation, restricted data handling and channel filters before implementation.
 - Verified the Jira integration entry and channel picker in Chrome before implementation. All seven widths passed including keyboard merging a Jira ticket with a Feishu message after clearing a failed search.
+- Correction: the V1 symbol used during migration was a retired study. The supplied light and dark four-bar SVGs and purple wordmark are authoritative. Specified prototype and browser checks before fixing the UI.

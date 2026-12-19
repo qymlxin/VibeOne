@@ -1,6 +1,6 @@
 # 需求交付工作台的调研依据
 
-调研日期为 2026-12-19。基线为 [VibeOne `2820a8a`](https://github.com/qymlxin/VibeOne/tree/2820a8a)。自述、桌面代码和构建指向不同代际，原有工作区仍会安装 Agent 桥接包。[已有运维设计](https://github.com/qymlxin/VibeOne/tree/docs/remote-ops-design/docs/design/remote-ops) 提出了资源绑定、凭据分离和审计。沿用这些决策、V1 标志和紧凑双主题体验。
+调研日期为 2026-12-19。基线为 [VibeOne `2820a8a`](https://github.com/qymlxin/VibeOne/tree/2820a8a)。自述、桌面代码和构建指向不同代际，原有工作区仍会安装 Agent 桥接包。[已有运维设计](https://github.com/qymlxin/VibeOne/tree/docs/remote-ops-design/docs/design/remote-ops) 提出了资源绑定、凭据分离和审计。沿用这些决策、[已确认的四横条标志](../../../assets/brand/README.zh-CN.md)和紧凑双主题体验。
 
 ## 开源实现与产品取舍
 

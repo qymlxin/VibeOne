@@ -1,6 +1,6 @@
 # What informed the delivery workspace
 
-Reviewed on 2026-12-19. The starting point is [VibeOne `2820a8a`](https://github.com/qymlxin/VibeOne/tree/2820a8a). The README, desktop code and build jobs describe different generations. The shipped workspace still installs agent bridges. [Earlier operations design](https://github.com/qymlxin/VibeOne/tree/docs/remote-ops-design/docs/design/remote-ops) already identified resource binding, separation of credentials and audit as core concerns. Preserve these decisions, the V1 mark and the compact two-theme experience.
+Reviewed on 2026-12-19. The starting point is [VibeOne `2820a8a`](https://github.com/qymlxin/VibeOne/tree/2820a8a). The README, desktop code and build jobs describe different generations. The shipped workspace still installs agent bridges. [Earlier operations design](https://github.com/qymlxin/VibeOne/tree/docs/remote-ops-design/docs/design/remote-ops) already identified resource binding, separation of credentials and audit as core concerns. Preserve these decisions, the [approved stacked mark](../../../assets/brand/README.md) and the compact two-theme experience.
 
 ## Decisions from comparable tools
 
