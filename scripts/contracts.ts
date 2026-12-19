@@ -14,6 +14,7 @@ import { feedbackAction } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
+import { intakeDraftRequest, intakeDraftResponse } from '../packages/contracts/intake-drafts.ts'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
 import { jiraIssue } from '../apps/server/jira.ts'
@@ -48,6 +49,8 @@ const shapes = {
   IterationReport: iterationReport,
   IterationBacklog: iterationBacklog,
   DraftRequest: draftInput,
+  IntakeDraftRequest: intakeDraftRequest,
+  IntakeDraftResponse: intakeDraftResponse,
   Ticket: eventInput,
   GitHubIssues: issue,
   GitLabIssues: gitlabIssue,
@@ -85,6 +88,7 @@ const bearer = (description: string) => ({ type: 'http', scheme: 'bearer', descr
 const securitySchemes = {
   member: bearer('Personal project member key. Permissions depend on project membership.'),
   intake: bearer('Project intakeKey'),
+  draftService: bearer('Dedicated company intake service credential. Outbound only.'),
   alerts: bearer('Project alertKey'),
   build: bearer('Project quality.key'),
   receipt: bearer('Environment receiptKey'),
@@ -402,6 +406,25 @@ function api(version: string) {
         'Member keys and dedicated integration credentials. The request schemas describe input structure. Runtime checks also apply. Projection responses are summarized. Browser sessions and worker leases are private.',
     },
     paths,
+    webhooks: {
+      intakeDraft: {
+        post: {
+          operationId: 'suggestIntakeDraft',
+          summary: 'Propose a draft for explicitly selected business messages',
+          description:
+            'Outbound to the approved HTTPS service. Echo the request UUID. Return only plain text suggestions and optional 1-based original message references. No redirect, streaming or automatic retry. Reply within 45 seconds and 256 KiB.',
+          security: [{ draftService: [] }],
+          requestBody: { required: true, content: content({ [json]: 'IntakeDraftRequest' }) },
+          responses: {
+            '200': {
+              description: 'Draft awaiting human review',
+              content: content({ [json]: 'IntakeDraftResponse' }),
+            },
+            default: { description: 'No draft. Body ignored.' },
+          },
+        },
+      },
+    },
     components: {
       securitySchemes,
       schemas: Object.fromEntries(
