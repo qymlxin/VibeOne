@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ArchiveRestore, CircleSlash2, Undo2 } from 'lucide-react'
-import type { Withdrawal, Stage } from '../../../packages/contracts/model.ts'
+import type { Requirement, Withdrawal, Stage } from '../../../packages/contracts/model.ts'
 import type { WithdrawalCommand as Submission } from '../../../packages/contracts/commands.ts'
 import type { WithdrawalLock } from '../../../packages/contracts/views.ts'
 import { stagesText, when } from './labels.ts'
@@ -14,6 +14,27 @@ export const workFilters = {
   following: '已关注',
   mine: '我负责',
   withdrawn: '已撤回',
+}
+// A retry may return an older successful revision even after a teammate reversed it.
+export function withdrawalResult(
+  item: Pick<Requirement, 'status' | 'version' | 'stage'>,
+  acknowledged: number,
+) {
+  const withdrawn = item.status === 'withdrawn'
+  const scope: keyof typeof workFilters = withdrawn
+    ? 'withdrawn'
+    : item.stage === 'done'
+      ? 'all'
+      : 'active'
+  const message =
+    item.version > acknowledged
+      ? '操作已记录，需求已有后续变更'
+      : item.version < acknowledged
+        ? '操作已记录，请刷新以查看最新状态'
+        : withdrawn
+          ? '需求已撤回，历史记录已保留'
+          : '需求已恢复，请核对排期'
+  return { scope, message }
 }
 type Ref = { id: string; version: number }
 export type Intent = Ref & {

@@ -5,6 +5,7 @@ import {
   WithdrawnStatus,
   WithdrawalDialog,
   WithdrawalNotice,
+  withdrawalResult,
   workFilters,
 } from '../../apps/web/src/withdrawal-view.tsx'
 import '../../apps/web/src/form-frame.css'
@@ -74,8 +75,9 @@ export function WithdrawalStudy({ Modal }) {
       if (lost.current !== key) throw Error('请求编号已变化')
       if (mode === 'superseded') {
         apply(undefined)
-        scope('active')
-        tell('操作已记录，需求已有后续变更')
+        const result = withdrawalResult({ ...seed, version: input.version + 2 }, input.version + 1)
+        scope(result.scope)
+        tell(result.message)
         open(false)
         return
       }

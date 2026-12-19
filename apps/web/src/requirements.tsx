@@ -30,6 +30,7 @@ import {
 import {
   WithdrawalDialog,
   WithdrawalNotice,
+  withdrawalResult,
   WithdrawnStatus,
   workFilters,
   type Intent,
@@ -92,7 +93,7 @@ type Actions = {
   handover?: () => void
   change?: (target: Intent) => void
   sync: (withdrawn: boolean) => void
-  focus?: () => void
+  focus?: (item: Detail['item']) => void
 }
 function Document({ data, handover, change, sync, focus }: DetailProps & Actions) {
   const { current, ws, go, apply, notify } = useApp()
@@ -111,10 +112,10 @@ function Document({ data, handover, change, sync, focus }: DetailProps & Actions
     if (!focus) return
     const frame = requestAnimationFrame(() => {
       title.current?.focus()
-      focus()
+      focus(item)
     })
     return () => cancelAnimationFrame(frame)
-  }, [focus])
+  }, [focus, item])
   const edit =
     change && item.stage !== 'done'
       ? () =>
@@ -274,7 +275,7 @@ function Document({ data, handover, change, sync, focus }: DetailProps & Actions
 }
 function Body({ id, ...actions }: { id: string } & Actions) {
   const { current } = useApp()
-  const { data, error, refetch } = useEndpoint<Detail>(
+  const { data, error, refetch, isFetching } = useEndpoint<Detail>(
     '/requirements/' + id,
     current.tab === 'delivery' ? 20_000 : undefined,
   )
@@ -290,7 +291,12 @@ function Body({ id, ...actions }: { id: string } & Actions) {
     )
   return (
     <>
-      <Document key={data.item.status ?? 'active'} data={data} {...actions} />
+      <Document
+        key={data.item.status ?? 'active'}
+        data={data}
+        {...actions}
+        focus={isFetching ? undefined : actions.focus}
+      />
       {error && (
         <div className="error" role="alert">
           {failure(error)} <button onClick={() => void refetch()}>重试</button>
@@ -303,11 +309,20 @@ type Filter = keyof typeof workFilters
 export function Requirements() {
   const { go, current, ws, notify, apply, refresh, workspaceStale } = useApp()
   const [target, choose] = useState<Intent>()
-  const [focusAfter, focus] = useState<string>()
-  const focused = useCallback(() => focus(undefined), [])
+  const [receipt, confirm] = useState<{ id: string; version: number }>()
   const [q, search] = useState(''),
     [scope, set] = useState<Filter>('active'),
     [adding, show] = useState(false)
+  const focused = useCallback(
+    (item: Detail['item']) => {
+      if (!receipt || receipt.id !== item.id) return
+      const result = withdrawalResult(item, receipt.version)
+      set(result.scope)
+      notify(result.message)
+      confirm(undefined)
+    },
+    [notify, receipt],
+  )
   const sync = useCallback((withdrawn: boolean) => {
     set((filter) =>
       filter === 'active' && withdrawn
@@ -438,7 +453,7 @@ export function Requirements() {
             key={id}
             id={id}
             sync={sync}
-            focus={focusAfter === id ? focused : undefined}
+            focus={receipt?.id === id ? focused : undefined}
             change={canCreate ? choose : undefined}
             handover={canCreate ? () => handover.open({ requirement: id }) : undefined}
           />
@@ -474,14 +489,11 @@ export function Requirements() {
             void refresh()
           }}
           save={async (input, key) => {
-            await apply(input, key)
-            const withdrawn = input.type === 'requirement.withdraw'
+            const applied = await apply(input, key)
             choose(undefined)
-            set(withdrawn ? 'withdrawn' : 'active')
             page.jump(0)
             go('work', input.id, 'overview')
-            focus(input.id)
-            notify(withdrawn ? '已记录撤回，保留原需求和历史' : '已记录恢复，需求回到待排期')
+            confirm({ id: input.id, version: applied.version ?? input.version + 1 })
           }}
         />
       )}

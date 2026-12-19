@@ -381,3 +381,43 @@ test('release planning must first return to development and no task mutation rem
   }
   await page.screenshot({ path: info.outputPath('withdraw-frozen-tasks.png') })
 })
+
+test('a retry after another member restored the request shows the current work and both events', async ({
+  page,
+}, info) => {
+  const { button, click, dialog } = desk(page)
+  const item = await create(page, '高峰时段订单限流')
+  await login(page, 'PRODUCT', item.id)
+  await click('撤回需求')
+  await dialog.getByLabel('撤回原因').fill('暂时降低优先级')
+  let key: string | undefined
+  await page.route(api + 'commands', async (route) => {
+    const request = route.request()
+    if (request.postDataJSON()?.type !== 'requirement.withdraw') return route.continue()
+    if (key) {
+      expect(request.headers()['idempotency-key']).toBe(key)
+      return route.continue()
+    }
+    key = request.headers()['idempotency-key']
+    const response = await route.fetch()
+    expect(response.status()).toBe(200)
+    const { id, version } = await response.json()
+    await command(page, { type: 'requirement.restore', id, version, reason: '运营确认保留' })
+    await route.abort('failed')
+  })
+  await click('确认撤回')
+  await expect(dialog.getByRole('alert')).toContainText('原样重试')
+  await click('原样重试')
+  await expect(page.locator('main h1')).toBeFocused()
+  await expect(button('进行中')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.queue .chosen')).toContainText(item.id)
+  await expect(page.locator('.rw-notice')).toHaveCount(0)
+  await expect(page.getByText('操作已记录，需求已有后续变更', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('withdraw-replay.png') })
+  await click('动态')
+  const timeline = page.locator('.timeline')
+  await expect(timeline.getByText('撤回需求', { exact: true })).toHaveCount(1)
+  await expect(timeline.getByText('恢复需求', { exact: true })).toHaveCount(1)
+  await expect(timeline).toContainText('暂时降低优先级')
+  await expect(timeline).toContainText('运营确认保留')
+})
