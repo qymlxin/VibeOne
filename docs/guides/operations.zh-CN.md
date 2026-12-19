@@ -74,7 +74,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 搜索集群的 `scheme` 选择 `ApiKey` 时提供已编码的 Elasticsearch API 密钥，兼容网关可使用 `Bearer`。两者的 `bearer` 均只填密钥引用。Tempo 只读令牌仅可访问指定租户，网关也要执行相同的限制。查询条件及下载的方案中都不要携带敏感数据。`windowMinutes` 为 1 至 1440 分钟，`maxTraces` 可允许 0 至 99 条异常，多取一条判断超限。不完整的查询不能通过。采样和数据延迟可能掩盖故障，需另配独立的业务检查。
 
-使用普通用户和独立临时目录复现演练。将 MySQL 8.0.42、支持 TLS 的 Redis 8.10.3 和 OpenSSL 加入 PATH，运行 `npm run verify:databases`，初始化临时数据库，核对密码与错误证书，结束后停止两个服务。在 Linux 把 Tempo 3.1.2 加入 PATH，运行 `npm run verify:tempo` 验证模拟 OTLP 异常和租户隔离。解压不含插件的 [OpenSearch Core](https://opensearch.org/downloads/) 3.10.1 到临时目录，运行 `npm run verify:search -- /path/to/disposable/opensearch`。演练只监听回环地址，更改临时空索引的副本数量。详见[探测设计](../design/delivery/data-services.zh-CN.md)。
+使用普通用户和独立临时目录复现演练。将 MySQL 8.0.42、支持 TLS 的 Redis 8.10.3 和 OpenSSL 加入 PATH，运行 `npm run verify:databases`，初始化临时数据库，核对密码与错误证书，结束后停止两个服务。在 Linux 把 Tempo 3.1.2 加入 PATH，运行 `npm run verify:tempo` 验证模拟 OTLP 异常和租户隔离。解压不含插件的 [OpenSearch Core](https://opensearch.org/downloads/) 3.10.1 到临时目录，运行 `npm run verify:search -- /path/to/disposable/opensearch`。演练只监听回环地址，更改临时空索引的副本数量。测试 [Elasticsearch 9.6.0](https://www.elastic.co/docs/deploy-manage/deploy/self-managed/install-elasticsearch-from-archive-on-linux-macos) 时，另行解压原版 Linux 发行包，运行 `npm run verify:search -- /path/to/disposable/elasticsearch --elastic`，还会验证无效 API 密钥被拒绝，并签发仅监控权限的短时密钥。详见[探测设计](../design/delivery/data-services.zh-CN.md)。
 
 ## 监控与值班响应
 
