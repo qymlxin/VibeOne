@@ -10,24 +10,33 @@ process.once('SIGINT', () => shutdown.abort())
 function argumentsForWorker() {
   try {
     const { values, tokens } = parseArgs({
-      options: { check: { type: 'boolean' }, probe: { type: 'boolean' }, from: { type: 'string' } },
+      options: {
+        check: { type: 'boolean' },
+        probe: { type: 'boolean' },
+        from: { type: 'string' },
+        'plan-sha256': { type: 'string' },
+      },
       tokens: true,
     })
     if (
       tokens.length !== Object.keys(values).length ||
       (values.check && values.probe) ||
-      values.from === ''
+      values.from === '' ||
+      (values['plan-sha256'] !== undefined &&
+        (!values.from || !/^[a-f0-9]{64}$/.test(values['plan-sha256'])))
     )
       throw Error()
     return values
   } catch {
-    throw new SettingsError('Use worker, worker:check or worker:probe with optional --from FILE.')
+    throw new SettingsError(
+      'Use worker, worker:check or worker:probe with optional --from FILE [--plan-sha256 HEX].',
+    )
   }
 }
 try {
   const args = argumentsForWorker()
   const local = await checkWorker(process.env)
-  const options = args.from ? reviewWorker(local, args.from) : local
+  const options = args.from ? reviewWorker(local, args.from, args['plan-sha256']) : local
   const access =
     args.probe || (args.from && !args.check)
       ? await checkAccess(options, shutdown.signal)

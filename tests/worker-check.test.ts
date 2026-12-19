@@ -1,6 +1,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
+import { createHash } from 'node:crypto'
 import { promisify } from 'node:util'
 import { execFileSync, execFile } from 'node:child_process'
 import { once } from 'node:events'
@@ -216,10 +217,25 @@ test('a plan pins the worker to independently supplied settings before a read-on
   await assert.rejects(run('--probe', '--from', ref), denied)
   await assert.rejects(run('--probe', '--check'), denied)
   await assert.rejects(run('--from', file, '--from', file), denied)
+  const pin = createHash('sha256').update(JSON.stringify(plan)).digest('hex')
+  await assert.rejects(run('--check', '--plan-sha256', pin), denied)
+  await assert.rejects(run('--probe', '--from', file, '--plan-sha256', ''), denied)
+  await assert.rejects(run('--from', file, '--plan-sha256', '0'.repeat(64)), denied)
+  await assert.rejects(
+    run('--probe', '--from', file, '--plan-sha256', pin, '--plan-sha256', pin),
+    denied,
+  )
+  writeFileSync(file, JSON.stringify({ ...plan, readOnly: false }))
+  await assert.rejects(run('--from', file, '--plan-sha256', pin), denied)
+  writeFileSync(file, JSON.stringify(plan) + '\n')
+  await assert.rejects(run('--check', '--from', file, '--plan-sha256', pin), denied)
+  writeFileSync(file, JSON.stringify(plan))
+  const verified = await run('--check', '--from', file, '--plan-sha256', pin)
   const checked = await run('--check', '--from', file)
+  assert.equal(verified.stdout, checked.stdout)
   assert.equal(JSON.parse(checked.stdout).platform, undefined)
   assert.deepEqual(requests, [])
-  const result = await run('--probe', '--from', file)
+  const result = await run('--probe', '--from', file, '--plan-sha256', pin)
   assert.deepEqual(JSON.parse(result.stdout), {
     project: 'SHOP',
     engines: ['codex'],

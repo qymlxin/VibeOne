@@ -1,44 +1,18 @@
-import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs'
+import { readPlan } from './plan.ts'
 import { limitedText } from '../../packages/contracts/http.ts'
-import { workerPlan, workerAccess } from '../../packages/contracts/worker-setup.ts'
+import { workerAccess } from '../../packages/contracts/worker-setup.ts'
 import { configured } from './sdk.ts'
 import { SettingsError } from './settings.ts'
 import { validateOptions, type WorkerOptions } from './worker.ts'
 
-function readPlan(file: string) {
-  const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-  try {
-    const info = fstatSync(fd)
-    if (
-      !info.isFile() ||
-      info.nlink !== 1 ||
-      info.size < 2 ||
-      info.size > 4096 ||
-      !lstatSync(file).isFile()
-    )
-      throw Error()
-    const data = Buffer.alloc(info.size + 1)
-    let bytes = 0
-    while (bytes < data.length) {
-      const n = readSync(fd, data, bytes, data.length - bytes, null)
-      if (!n) break
-      bytes += n
-    }
-    if (bytes !== info.size) throw Error()
-    return workerPlan.parse(JSON.parse(data.toString('utf8', 0, bytes)))
-  } finally {
-    closeSync(fd)
-  }
-}
-
 // The independent host settings select the server and credentials. A downloaded
 // file can only constrain those settings. It can never supply a URL to fetch.
-export function reviewWorker(options: WorkerOptions, file: string): WorkerOptions {
+export function reviewWorker(options: WorkerOptions, file: string, pin?: string): WorkerOptions {
   let plan
   try {
-    plan = readPlan(file)
+    plan = readPlan(file, pin)
   } catch {
-    throw new SettingsError('Expected a reviewed worker JSON file.')
+    throw new SettingsError('Check the reviewed worker file and its expected digest.')
   }
   if (plan.demo) throw new SettingsError('Demo files cannot authorize a worker.')
   const engines = configured(options.keys)

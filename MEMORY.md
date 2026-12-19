@@ -633,3 +633,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The live mobile dialog applied a second input outline over the verified search field. Restored the prototype focus style. The two Chrome cases now check input focus and the outer indicator.
 - The full prototype suite exposed an outdated HTTP fixture. Supply the required environment and owner before exercising duplicate identifiers. All four connection preview widths pass.
 - Designed three explicit host actions for preflight, platform policy and the live worker. See docs/design/delivery/worker-service.md. Preserve the exact official engine selection and isolate credentials without distributing SDK binaries.
+- Added optional --plan-sha256 with --from. Each startup path verifies and parses the same bounded file read. Fifteen worker and SDK cases passed, including mismatched policy, changed bytes and duplicate flags with no outbound request.
