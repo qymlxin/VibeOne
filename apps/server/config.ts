@@ -166,6 +166,7 @@ const projectSchema = z.strictObject({
       source: z.string().regex(/^(?:https:\/\/|\/|urn:)[^\s?#]{1,168}$/),
       package: z.string().regex(packagePattern),
       required: z.array(slug).min(1).max(30),
+      requireRunnerTree: z.boolean().optional(),
     })
     .optional(),
   feishu: chat.optional(),

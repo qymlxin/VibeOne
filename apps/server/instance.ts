@@ -154,6 +154,7 @@ export function inventory(config: Config) {
       runner: !!p.runnerKey,
       runnerPolicy: p.runnerPolicy,
       quality: !!p.quality,
+      requireRunnerTree: !!p.quality?.requireRunnerTree,
       cloudEvents: !!p.intakeKey,
       gitHub: !!p.github,
       gitLab: !!p.gitlab,

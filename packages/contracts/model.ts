@@ -144,6 +144,7 @@ export interface Build extends RecordBase {
   name: string
   commit: string
   tree?: string
+  treeCheck?: { run?: string; expected?: string }
   artifact: string
   checks: { name: string; status: 'passed' | 'failed' | 'skipped' }[]
   required: string[]
@@ -153,15 +154,23 @@ export interface Build extends RecordBase {
   digest: string
 }
 export interface QualityPolicy {
+  requireRunnerTree?: boolean
   source: string
   package: string
   required: string[]
+}
+export function treeVerdict(build?: Pick<Build, 'tree' | 'treeCheck'>) {
+  if (!build) return 'pending'
+  if (!build.treeCheck?.run || !build.treeCheck.expected) return 'noCheckpoint'
+  if (!build.tree) return 'missing'
+  return build.tree === build.treeCheck.expected ? 'matched' : 'different'
 }
 export function buildPasses(policy?: QualityPolicy, build?: Build) {
   if (!policy) return !build
   return (
     !!build &&
     build.status === 'passed' &&
+    (!policy.requireRunnerTree || treeVerdict(build) === 'matched') &&
     policy.source === build.source &&
     build.artifact.startsWith('pkg:oci/' + policy.package + '@') &&
     policy.required.every((name) =>

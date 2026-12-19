@@ -313,6 +313,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     requirePrototype: project.requirePrototype,
     quality: project.quality && {
       required: project.quality.required,
+      requireRunnerTree: project.quality.requireRunnerTree,
       source: project.quality.source,
       package: project.quality.package,
     },

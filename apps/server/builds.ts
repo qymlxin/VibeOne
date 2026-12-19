@@ -1,7 +1,14 @@
 import { z } from 'zod'
-import { objectId } from '../../packages/contracts/runner.ts'
+import { checkpoint, objectId } from '../../packages/contracts/runner.ts'
 import { id, line } from '../../packages/contracts/commands.ts'
-import { buildPasses, type Requirement } from '../../packages/contracts/model.ts'
+import {
+  buildPasses,
+  canEditCode,
+  roles,
+  treeVerdict,
+  type Build,
+  type Requirement,
+} from '../../packages/contracts/model.ts'
 import { digest, slug, type Project } from './config.ts'
 import { noActiveRun } from './context.ts'
 import { conflict, requireThat } from './errors.ts'
@@ -86,6 +93,30 @@ export function parseBuild(body: unknown, headers: Record<string, unknown>) {
   )
   return event.data
 }
+// Jobs are inserted serially per requirement. Select the most recent started writer,
+// including any failed attempt. Never fall back to an earlier success.
+const editingRoles = JSON.stringify(roles.filter(canEditCode))
+function candidate(
+  store: Store,
+  project: Project,
+  item: Requirement,
+): NonNullable<Build['treeCheck']> {
+  const row = store.db
+    .prepare(
+      `SELECT id,status,json_extract(body,'$.result.checkpoint') AS state
+   FROM records WHERE project=? AND kind='run' AND requirement=?
+   AND json_extract(body,'$.startedAt') IS NOT NULL
+   AND json_extract(body,'$.role') IN (SELECT value FROM json_each(?))
+   ORDER BY rowid DESC LIMIT 1`,
+    )
+    .get(project.id, item.id, editingRoles)
+  if (!row) return {}
+  const run = String(row.id)
+  if (row.status !== 'succeeded' || !row.state) return { run }
+  const result = checkpoint.safeParse(JSON.parse(String(row.state)))
+  return result.success && result.data.files > 0 ? { run, expected: result.data.tree } : { run }
+}
+
 export function acceptBuild(
   store: Store,
   project: Project,
@@ -124,16 +155,20 @@ export function acceptBuild(
     const passed = policy.required.every((name) =>
       info.checks.some((c) => c.name === name && c.status === 'passed'),
     )
-    const status = info.checks.some((c) => c.status === 'failed')
-      ? 'failed'
-      : passed
-        ? 'passed'
-        : 'incomplete'
+    const treeCheck = policy.requireRunnerTree ? candidate(store, project, item) : undefined
+    const verdict = treeCheck ? treeVerdict({ ...info, treeCheck }) : undefined
+    const status =
+      info.checks.some((c) => c.status === 'failed') || verdict === 'different'
+        ? 'failed'
+        : passed && (!treeCheck || verdict === 'matched')
+          ? 'passed'
+          : 'incomplete'
     const build = store.insert(
       p,
       'build',
       {
         ...info,
+        treeCheck,
         source: policy.source,
         externalId: context.id,
         name: subject.id,
@@ -152,7 +187,13 @@ export function acceptBuild(
         type: 'build.' + status,
         subject: key,
         requirement: item.id,
-        note: build.name + ' · ' + info.commit + ' · ' + artifact,
+        note:
+          build.name +
+          ' · ' +
+          info.commit +
+          ' · ' +
+          artifact +
+          (verdict ? ' · Git ' + verdict : ''),
       },
     )
     return { id: key, status, duplicate: false }
@@ -175,6 +216,14 @@ export function bindBuild(store: Store, project: Project, item: Requirement, id?
     '请核对当前版本的最新构建并通过所有必需检查',
     409,
   )
+  if (project.quality.requireRunnerTree) {
+    const current = candidate(store, project, item)
+    requireThat(
+      current.expected && current.run === latest.treeCheck?.run && current.expected === latest.tree,
+      '编码检查点已变化，请 CI 重新上报构建',
+      409,
+    )
+  }
   item.build = latest
 }
 export function approvedArtifact(project: Project, item: Requirement, artifact: string) {

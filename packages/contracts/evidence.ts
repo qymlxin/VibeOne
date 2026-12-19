@@ -29,6 +29,7 @@ const build = z.strictObject({
   revision,
   commit: objectId,
   tree: objectId.optional(),
+  treeCheck: z.strictObject({ run: id, expected: objectId }).optional(),
   artifact: z.string().regex(/^pkg:oci\/[a-z0-9][a-z0-9._-]{0,79}@sha256%3[Aa][0-9a-f]{64}$/),
   status: z.enum(['passed', 'failed', 'incomplete']),
   checks: z.array(z.strictObject({ name: id, status: z.enum(['passed', 'failed', 'skipped']) })),

@@ -1,13 +1,14 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { scenario, testKey, type WithoutRef } from './fixtures.ts'
+import { checkpoint, scenario, testKey, type WithoutRef } from './fixtures.ts'
 import { artifact, quality, buildEvent } from './build-fixture.ts'
 import { acceptBuild, parseBuild, latestBuild } from '../apps/server/builds.ts'
 import { releaseCommand, Pipelines } from '../apps/server/releases.ts'
 import { createServer } from '../apps/server/server.ts'
 import { Runs } from '../apps/server/runs.ts'
 import type { ReleaseCommand } from '../packages/contracts/commands.ts'
-import type { Permission } from '../packages/contracts/model.ts'
+import { buildPasses, treeVerdict, type Permission } from '../packages/contracts/model.ts'
+import { finish } from '../packages/contracts/runner.ts'
 const media = { 'content-type': 'application/cloudevents+json' }
 const plan = {
   type: 'release.plan',
@@ -232,4 +233,139 @@ test('policy drift holds a queued deployment without contacting the target', asy
   const attempt = read().releases.at(-1)!.attempts[0]!
   assert.equal(attempt.state, 'uncertain')
   assert.equal(attempt.dispatchedAt, undefined)
+})
+
+function strictSetup(t: TestContext) {
+  const s = setup(t)
+  const { store, ctx, project, read, id, event, send } = s
+  project.quality!.requireRunnerTree = true
+  const runs = new Runs(store)
+  const claim = () => runs.claim(project, 'worker', ['codex'])
+  claim()
+  function execute(
+    result: 'cancelled' | 'failed' | 'success' | 'reviewer' | 'unchanged' = 'success',
+    tree = checkpoint.tree,
+  ) {
+    const base = { id, version: read().version, engine: 'codex', type: 'run.queue' } as const
+    const run = store.atomic(() =>
+      runs.command(
+        ctx(),
+        result === 'reviewer'
+          ? { ...base, role: 'reviewer' }
+          : { ...base, role: 'backend', taskId: 'T-1' },
+      ),
+    )
+    if (result === 'cancelled') {
+      store.atomic(() => runs.command(ctx(), { type: 'run.cancel', id: run.id }))
+      return run.id
+    }
+    const job = claim()!
+    assert.equal(job.id, run.id)
+    const output =
+      result === 'failed'
+        ? { status: 'failed', error: 'sdk_error' }
+        : {
+            status: 'succeeded',
+            result: {
+              summary: 'Reviewed by a human separately',
+              checkpoint: { ...checkpoint, tree, files: result === 'unchanged' ? 0 : 1 },
+            },
+          }
+    runs.finish(
+      project,
+      finish.parse({ id: job.id, lease: job.lease, steps: [], completion: output }),
+    )
+    return run.id
+  }
+  function report(name: string, tree = checkpoint.tree, fail = false) {
+    const data = event(name)
+    Object.assign(data.data.customData, { tree })
+    if (fail) data.data.customData.checks[0]!.status = 'failed'
+    return send(data)
+  }
+  const latest = () => latestBuild(store, project, read())
+  return { ...s, execute, report, latest }
+}
+test('opted-in CI must match the latest editing role regardless of newer reads and unstarted jobs', (t) => {
+  const {
+    execute,
+    complete,
+    send,
+    event,
+    submit,
+    report,
+    latest,
+    read,
+    advance,
+    act,
+    project,
+    store,
+  } = strictSetup(t)
+  execute('success', 'c'.repeat(40))
+  const run = execute()
+  execute('reviewer', 'c'.repeat(40))
+  execute('cancelled')
+  complete()
+  const missing = send(event('without-root'))
+  assert.equal(missing.status, 'incomplete')
+  assert.equal(treeVerdict(latest()), 'missing')
+  assert.throws(() => submit(missing.id), /最新构建/)
+  assert.equal(report('bad-tests', checkpoint.tree, true).status, 'failed')
+  assert.equal(treeVerdict(latest()), 'matched')
+  const ok = report('build-ok')
+  assert.equal(ok.status, 'passed')
+  assert.deepEqual(latest()?.treeCheck, { run, expected: checkpoint.tree })
+  const wrong = report('changed', 'c'.repeat(40))
+  assert.equal(wrong.status, 'failed')
+  assert.equal(treeVerdict(latest()), 'different')
+  assert.ok(report('build-ok').duplicate)
+  assert.throws(() => submit(ok.id), /最新构建/)
+  assert.throws(() => report('changed'), /事件编号/)
+  const verified = report('rebuild-ok')
+  assert.equal(verified.status, 'passed')
+  assert.equal(buildPasses(project.quality, latest()), true)
+  const changed = store.get(project.id, 'run', run)
+  store.atomic(() => store.save(project.id, 'run', { ...changed, status: 'interrupted' }))
+  assert.throws(() => submit(verified.id), /检查点已变化/)
+  store.atomic(() =>
+    store.save(project.id, 'run', { ...store.get(project.id, 'run', run), status: 'succeeded' }),
+  )
+  submit(verified.id)
+  advance('release')
+  act(plan)
+  assert.equal(read().releases.at(-1)?.build?.treeCheck?.run, run)
+  assert.equal(read().build?.tree, checkpoint.tree)
+})
+test('an unavailable or failed latest writer never borrows an old or foreign checkpoint', (t) => {
+  for (const mode of ['absent', 'failed', 'unchanged', 'other'] as const) {
+    const { execute, complete, report, latest, submit, store } = strictSetup(t)
+    if (mode !== 'absent') {
+      const good = execute()
+      if (mode === 'other') {
+        const original = store.get('ONE', 'run', good)
+        store.atomic(() => store.save('ONE', 'run', { ...original, requirement: 'ONE-45' }))
+        store.atomic(() => store.insert('TWO', 'run', original))
+      } else execute(mode)
+    }
+    complete()
+    const reply = report('not-ready')
+    assert.equal(reply.status, 'incomplete')
+    assert.equal(treeVerdict(latest()), 'noCheckpoint')
+    assert.throws(() => submit(reply.id), /最新构建/)
+  }
+})
+test('requiring a runner snapshot later cannot elevate an ordinary CI report', (t) => {
+  const { complete, submit, project, event, send, read, act, advance } = setup(t)
+  complete()
+  const old = event('ordinary')
+  Object.assign(old.data.customData, { tree: checkpoint.tree })
+  const id = send(old).id
+  project.quality!.requireRunnerTree = true
+  assert.throws(() => submit(id), /最新构建/)
+  project.quality!.requireRunnerTree = false
+  submit(id)
+  advance('release')
+  assert(!read().build?.treeCheck)
+  project.quality!.requireRunnerTree = true
+  assert.throws(() => act(plan), /构建策略/)
 })
