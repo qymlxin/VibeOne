@@ -1,0 +1,104 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { compileConnections, connectionInventory } from '../apps/server/connections.ts'
+import { createServer } from '../apps/server/server.ts'
+import { makePlan } from '../packages/contracts/connections.ts'
+import { fixture, testKey } from './fixtures.ts'
+import { operation, fields } from './connections-fixture.ts'
+test('the catalog maps every template into a fully validated project without changing its current settings', (t) => {
+  const { project } = fixture(t)
+  const before = JSON.stringify(project),
+    inventory = connectionInventory(project)
+  const ops = Object.keys(fields)
+    .filter((kind) => kind !== 'manual')
+    .map((kind) => {
+      const next = operation(kind)
+      if (inventory.installed.some((x) => x.key === next.key)) next.action = 'replace'
+      return next
+    })
+  const input = makePlan(inventory, ops)
+  const { updated, review } = compileConnections(project, input)
+  assert.deepEqual(review.issues, [])
+  assert.equal(updated.resources.length, 8)
+  assert.deepEqual(updated.runnerPolicy?.engines, ['codex', 'claude'])
+  assert.equal(updated.runnerKey, project.runnerKey)
+  assert.notEqual(updated.github?.secret, project.github?.secret)
+  assert.equal(updated.environments[1]?.delivery, 'webhook')
+  assert.deepEqual(updated.promotionPath, ['stage', 'live'])
+  assert.ok(review.credentials.some((r) => r.source === 'operator' && r.purpose.includes('飞书')))
+  assert.ok(
+    review.credentials.some((r) => r.source === 'generated' && r.purpose.includes('签名发布环境')),
+  )
+  assert.ok(
+    review.credentials.some((r) => r.source === 'preserved' && r.name === project.runnerKey),
+  )
+  assert.equal(new Set(review.credentials.map((r) => r.name)).size, review.credentials.length)
+  assert.equal(JSON.stringify(project), before)
+  assert.deepEqual(compileConnections(project, input), { plan: input, review, updated })
+  assert.throws(() => compileConnections(updated, input), /版次/)
+  const newTarget = makePlan(inventory, [operation('http')])
+  const changed = makePlan(inventory, [
+    operation('http', { auth: 'yes', url: 'https://other.example' }),
+  ])
+  assert.equal(compileConnections(project, newTarget).review.credentials.length, 0)
+  assert.notEqual(
+    compileConnections(project, changed).review.credentials[0]?.name,
+    compileConnections(project, makePlan(inventory, [operation('http', { auth: 'yes' })])).review
+      .credentials[0]?.name,
+  )
+})
+test('checks environment, source verification, promotion dependencies and removals before exporting', (t) => {
+  const { project } = fixture(t)
+  const inventory = connectionInventory(project)
+  for (const operations of [
+    [operation('runtime')],
+    [operation('webhook')],
+    [operation('promotion')],
+    [
+      operation('quality'),
+      { key: 'runner', kind: 'runner', action: 'remove' as const, values: {} },
+    ],
+    [{ key: 'resource/probe', kind: 'http', action: 'remove' as const, values: {} }],
+  ]) {
+    const { review } = compileConnections(project, makePlan(inventory, operations))
+    assert.ok(review.issues.length > 0)
+  }
+  const row = operation('intake')
+  assert.throws(() => compileConnections(project, makePlan(inventory, [row])), /变更/)
+  const bot = operation('bot', { provider: 'bailian', workspace: 'demo' })
+  assert.equal(
+    compileConnections(project, makePlan(inventory, [bot])).updated.bot?.provider,
+    'bailian',
+  )
+})
+test('only administrators can inspect or preview, without leaking current endpoints or mutating project state', async (t) => {
+  const { store, config, project } = fixture(t)
+  const app = await createServer({ config, store, origin: 'https://work.example' })
+  t.after(() => app.close())
+  const url = '/api/projects/ONE/connections'
+  const as = (role: string) => ({
+    host: 'work.example',
+    authorization: 'Bearer ' + testKey('USER_' + role),
+  })
+  const preview = (payload: object, role = 'ADMIN') =>
+    app.inject({ url: url + '/preview', method: 'POST', payload, headers: as(role) })
+  const current = await app.inject({ url, headers: as('ADMIN') })
+  assert.equal(current.statusCode, 200)
+  assert.equal(current.headers['cache-control'], 'no-store')
+  assert.doesNotMatch(current.body, /api\.example|org\/repo|GITHUB_KEY|test-only/)
+  const plan = makePlan(current.json(), [operation('feishu')])
+  for (const role of ['VIEWER', 'REVIEWER', 'OPERATOR', 'DEVELOPER']) {
+    assert.equal((await app.inject({ url, headers: as(role) })).statusCode, 403)
+    assert.equal((await preview(plan, role)).statusCode, 403)
+  }
+  const res = await preview(plan)
+  assert.equal(res.statusCode, 200)
+  assert.deepEqual(res.json().issues, [])
+  assert.equal(res.json().credentials[0].source, 'operator')
+  assert.doesNotMatch(res.body, /chat1|app1|test-only/)
+  const bad = await preview({ ...plan, project: 'TWO', raw: 'secret-value' })
+  assert.equal(bad.statusCode, 422)
+  assert.doesNotMatch(bad.body, /secret-value/)
+  assert.equal(project.feishu, undefined)
+  assert.deepEqual(store.history('ONE'), [])
+})

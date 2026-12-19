@@ -1,0 +1,367 @@
+import {
+  items,
+  normalizePlan,
+  type ConnectionInventory,
+  type Credential,
+  type Draft,
+  type Installed,
+  type PlanReview,
+} from '../../packages/contracts/connections.ts'
+import { templateFor, type Inputs } from '../../packages/contracts/catalog.ts'
+import { runtimeBinding } from '../../packages/contracts/runtime.ts'
+import type { Project, ResourceConfig } from './config.ts'
+import { authorize, digest, loadConfig, pluginGroups } from './config.ts'
+import type { Context } from './context.ts'
+import { Problem, requireThat } from './errors.ts'
+
+const toggles = { intake: 'intakeKey', alerts: 'alertKey', metrics: 'metricsKey' } as const
+const single = {
+  ...toggles,
+  runner: 'runnerKey',
+  quality: 'quality',
+  promotion: 'promotionPath',
+  github: 'github',
+  gitlab: 'gitlab',
+  jira: 'jira',
+  feishu: 'feishu',
+  dingtalk: 'dingtalk',
+  bot: 'bot',
+} as const
+export function connectionInventory(project: Project): ConnectionInventory {
+  const installed: Installed[] = []
+  const add = (kind: string, key = kind, label = templateFor(kind)!.title) =>
+    installed.push({ key, kind, label })
+  add('security', 'security', '评审与原型规则')
+  for (const [kind, field] of Object.entries(single)) {
+    if (project[field]) add(kind)
+  }
+  for (const e of project.environments)
+    add(e.delivery, 'environment/' + e.id, e.name + ' · ' + e.id)
+  for (const r of project.resources) add(r.type, 'resource/' + r.id, r.name + ' · ' + r.id)
+  for (const sub of project.subscriptions)
+    add('subscription', 'subscription/' + sub.id, sub.name + ' · ' + sub.id)
+  // Dynamic invitations never change the credential trust policy or appear in this inventory.
+  const { members: _members, ...persistent } = project
+  return { project: project.id, revision: digest(JSON.stringify(persistent)), installed }
+}
+function drop(project: Project, row: Draft) {
+  const [group, id] = row.key.split('/')
+  switch (group) {
+    case 'resource':
+      project.resources = project.resources.filter((r) => r.id !== id)
+      return
+    case 'environment':
+      project.environments = project.environments.filter((e) => e.id !== id)
+      return
+    case 'subscription':
+      project.subscriptions = project.subscriptions.filter((s) => s.id !== id)
+      return
+    case 'security':
+      return
+    case 'runner':
+      delete project.runnerPolicy
+      delete project.runnerKey
+      return
+    default: {
+      const field = single[row.kind as keyof typeof single]
+      if (!field) throw Error('接入项类型无效。')
+      delete project[field]
+    }
+  }
+}
+type Reference = (purpose: string, source?: Credential['source'], previous?: string) => string
+function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
+  const base = { id: v.id!, name: v.name!, environment: v.environment!, owner: v.owner! }
+  if (kind === 'postgres')
+    return {
+      ...base,
+      type: kind,
+      host: v.host!,
+      port: Number(v.port),
+      database: v.database!,
+      user: v.user!,
+      password: key('PASSWORD', 'operator'),
+    }
+  if (kind === 'runtime')
+    return {
+      ...base,
+      type: kind,
+      url: v.url!,
+      bearer: key('READ'),
+      target: runtimeBinding.parse({
+        kind: v.engine,
+        name: v.service,
+        scope: v.scope,
+        profile: v.profile,
+        package: v.package,
+      }),
+    }
+  const service = {
+    ...base,
+    url: v.url!,
+    ...(v.auth === 'yes' ? { bearer: key('TOKEN', 'operator') } : {}),
+  }
+  switch (kind) {
+    case 'http':
+    case 'node':
+      return { ...service, type: kind }
+    case 'prometheus':
+      return {
+        ...service,
+        type: kind,
+        query: v.query!,
+        operator: v.operator as 'gte' | 'lte',
+        threshold: Number(v.threshold),
+      }
+    case 'loki':
+      return {
+        ...service,
+        type: kind,
+        query: v.query!,
+        windowMinutes: Number(v.windowMinutes),
+        maxLines: Number(v.maxLines),
+      }
+    case 'kubernetes':
+      return {
+        ...service,
+        type: kind,
+        namespace: v.namespace!,
+        deployment: v.deployment!,
+        ...(v.pinned === 'yes'
+          ? { image: { uid: v.uid!, container: v.container!, repository: v.repository! } }
+          : {}),
+      }
+    default:
+      throw Error('不支持的资源类型。')
+  }
+}
+function write(project: Project, row: Draft, key: Reference) {
+  const { values: v, kind } = row
+  switch (kind) {
+    case 'security':
+      project.requirePrototype = v.requirePrototype === 'yes'
+      project.separateReviews = v.separateReviews === 'yes'
+      break
+    case 'github':
+      project.github = { repository: v.repository!, secret: key('SIGN') }
+      break
+    case 'gitlab':
+      project.gitlab = {
+        projectId: Number(v.projectId),
+        projectUrl: v.projectUrl!,
+        secret: key('GITLAB'),
+      }
+      break
+    case 'jira':
+      project.jira = {
+        projectId: v.projectId!,
+        projectKey: v.projectKey!,
+        site: v.site!,
+        label: v.label!,
+        secret: key('SIGN'),
+      }
+      break
+    case 'feishu':
+    case 'dingtalk':
+      project[kind] = {
+        appId: v.appId!,
+        conversations: items(v.conversations),
+        secret: key('APP', 'operator'),
+      }
+      break
+    case 'bot': {
+      const base = { model: v.model!, key: key('API', 'operator') }
+      project.bot =
+        v.provider === 'ark'
+          ? { ...base, provider: 'ark' }
+          : {
+              ...base,
+              provider: 'bailian',
+              workspace: v.workspace!,
+              region: v.region as Extract<Project['bot'], { provider: 'bailian' }>['region'],
+            }
+      break
+    }
+    case 'intake':
+    case 'metrics':
+    case 'alerts':
+      project[toggles[kind]] = key('ACCESS')
+      break
+    case 'runner':
+      project.runnerKey = project.runnerKey
+        ? key('ACCESS', 'preserved', project.runnerKey)
+        : key('ACCESS')
+      project.runnerPolicy = {
+        engines: items(v.engines) as ('codex' | 'claude')[],
+        readOnly: v.readOnly === 'yes',
+        ...(v.dailyStarts ? { dailyStarts: Number(v.dailyStarts) } : {}),
+      }
+      break
+    case 'quality':
+      project.quality = {
+        source: v.source!,
+        package: v.package!,
+        required: items(v.required),
+        requireRunnerTree: v.requireRunnerTree === 'yes',
+        key: key('BUILD'),
+      }
+      break
+    case 'promotion':
+      project.promotionPath = items(v.path)
+      break
+    case 'manual':
+    case 'webhook': {
+      const base = { id: v.id!, name: v.name!, checks: items(v.checks) }
+      project.environments.push(
+        kind === 'manual'
+          ? { ...base, delivery: 'manual', production: false }
+          : {
+              ...base,
+              delivery: 'webhook',
+              production: v.production === 'yes',
+              url: v.url!,
+              signingKey: key('SIGN'),
+              receiptKey: key('RECEIPT'),
+            },
+      )
+      break
+    }
+    case 'subscription':
+      project.subscriptions.push({
+        id: v.id!,
+        name: v.name!,
+        events: items(v.events) as (typeof pluginGroups)[number][],
+        url: v.url!,
+        signingKey: key('SIGN'),
+      })
+      break
+    default:
+      project.resources.push(resource(kind, v, key))
+  }
+}
+function problems(p: Project) {
+  const issues: string[] = []
+  if (p.quality?.requireRunnerTree && (!p.runnerKey || p.runnerPolicy?.readOnly))
+    issues.push('核对源码树需要开启可写的编码执行器。')
+  if (p.promotionPath) {
+    if (!p.quality) issues.push('环境晋级需要配置持续集成。')
+    for (const [index, id] of p.promotionPath.entries()) {
+      const env = p.environments.find((e) => e.id === id)
+      if (!env) issues.push('晋级路径找不到环境 ' + id + '。')
+      else if (env.production && index !== p.promotionPath.length - 1)
+        issues.push('生产环境 ' + id + ' 只能位于晋级路径末尾。')
+    }
+  }
+  for (const env of p.environments) {
+    for (const id of env.checks)
+      if (!p.resources.some((r) => r.id === id && r.environment === env.id))
+        issues.push('环境 ' + env.id + ' 缺少同环境检查项 ' + id + '。')
+  }
+  const occupied = new Set<string>()
+  for (const resource of p.resources) {
+    if (resource.type !== 'runtime' && (resource.type !== 'kubernetes' || !resource.image)) continue
+    const env = p.environments.find((e) => e.id === resource.environment)
+    if (!env || env.delivery !== 'webhook' || !env.checks.includes(resource.id) || !resource.bearer)
+      issues.push(
+        '请为 ' +
+          resource.id +
+          ' 配置只读令牌，并加入签名环境 ' +
+          resource.environment +
+          ' 的检查项。',
+      )
+    if (
+      !p.quality ||
+      (resource.type === 'runtime' && resource.target.package !== p.quality.package)
+    )
+      issues.push('请为 ' + resource.id + ' 配置包名匹配的持续集成。')
+    if (occupied.has(resource.environment)) issues.push('同一环境只能绑定一个部署目标。')
+    occupied.add(resource.environment)
+    if (
+      resource.type === 'runtime' &&
+      env &&
+      (!env.checks.some((id) =>
+        p.resources.some(
+          (r) =>
+            r.id === id &&
+            r.type !== 'runtime' &&
+            (r.type === 'postgres' || r.url !== resource.url),
+        ),
+      ) ||
+        (env.delivery === 'webhook' && env.url === resource.url))
+    )
+      issues.push('环境 ' + env.id + ' 需要独立业务检查和分开的读写地址。')
+  }
+  return [...new Set(issues)]
+}
+export function compileConnections(project: Project, input: unknown) {
+  const plan = normalizePlan(input),
+    inventory = connectionInventory(project)
+  if (plan.project !== project.id) throw Error('接入方案属于其他项目。')
+  if (plan.revision !== 'new' && plan.revision !== inventory.revision)
+    throw Error('配置版次已变化，请刷新并重新核对。')
+  const updated = structuredClone(project)
+  const credentials: Credential[] = []
+  for (const row of plan.changes) {
+    const prior = inventory.installed.find((i) => i.key === row.key)
+    if (row.action === 'add' ? !!prior : prior?.kind !== row.kind)
+      throw Error('变更与已接入状态不符，请刷新后重试。')
+    if (row.action === 'remove') {
+      drop(updated, row)
+      continue
+    }
+    if (row.action === 'replace' && row.kind !== 'runner') drop(updated, row)
+    const fingerprint = digest(JSON.stringify([project.id, inventory.revision, row]))
+      .slice(0, 16)
+      .toUpperCase()
+    const key: Reference = (purpose, source = 'generated', previous) => {
+      const name =
+        previous ?? ['VO', project.id, row.kind.toUpperCase(), purpose, fingerprint].join('_')
+      credentials.push({
+        name,
+        purpose: [templateFor(row.kind)!.title, row.values.id, purpose].filter(Boolean).join(' · '),
+        source,
+      })
+      return name
+    }
+    write(updated, row, key)
+  }
+  const issues = problems(updated)
+  if (!issues.length) {
+    // Validate the resulting project with non-secret placeholders. Activation checks the entire instance.
+    try {
+      loadConfig(
+        {
+          users: [{ id: 'owner', key: 'DRY_RUN_OWNER' }],
+          projects: [{ ...updated, members: [{ id: 'owner', name: 'Owner', roles: ['admin'] }] }],
+        },
+        (name) =>
+          updated.gitlab?.secret === name
+            ? 'whsec_' + Buffer.from('preview-only/'.repeat(4) + name).toString('base64')
+            : 'non-secret-project-plan-validation/' + name,
+      )
+    } catch {
+      issues.push('配置未通过完整检查，请核对地址、编号、数值范围和资源绑定。')
+    }
+  }
+  return { plan, updated, review: { issues, credentials } satisfies PlanReview }
+}
+export function installedConnections(ctx: Context) {
+  authorize(ctx.member, 'admin')
+  return connectionInventory(ctx.project)
+}
+export function previewConnections(ctx: Context, data: unknown): PlanReview {
+  authorize(ctx.member, 'admin')
+  requireThat(data, '请提供接入方案')
+  try {
+    return compileConnections(ctx.project, data).review
+  } catch (err) {
+    // Never return validation payloads, operator file contents or provider errors.
+    throw new Problem(
+      422,
+      'invalid_plan',
+      err instanceof Error && /^[\u4e00-\u9fff]/.test(err.message)
+        ? err.message
+        : '接入方案无效，请核对字段和项目。',
+    )
+  }
+}

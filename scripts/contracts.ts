@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
+import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
 import { draftInput } from '../apps/server/bot.ts'
@@ -24,6 +25,7 @@ const accepted = z.object({ id, duplicate: z.boolean() })
 const applied = z.object({ id, version: z.int().positive().optional(), requirement: id.optional() })
 const shapes = {
   Command: command,
+  ConnectionPlan: connectionPlan,
   RuntimePreviewRequest: revision,
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
@@ -208,6 +210,19 @@ function api(version: string) {
     auth: 'member',
     body: { [json]: 'DraftRequest' },
     result: 'ProjectView',
+  })
+  add('get', p + 'connections', {
+    operationId: 'installedConnections',
+    summary: 'List registered connector IDs and types as a project administrator',
+    auth: 'member',
+    result: 'ProjectView',
+  })
+  add('post', p + 'connections/preview', {
+    operationId: 'previewConnections',
+    summary: 'Validate proposed changes offline as a project administrator',
+    auth: 'member',
+    result: 'ProjectView',
+    body: { [json]: 'ConnectionPlan' },
   })
   add('post', p + 'probes/{id}/preview', {
     operationId: 'previewRuntime',

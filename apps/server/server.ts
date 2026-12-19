@@ -16,6 +16,7 @@ import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
 import { Pipelines, receipt, confirm } from './releases.ts'
 import { Plugins } from './plugins.ts'
+import { installedConnections, previewConnections } from './connections.ts'
 import { Probes } from './probes.ts'
 import { ChatConnections } from './chat.ts'
 import { draftFromIntake } from './bot.ts'
@@ -115,6 +116,12 @@ export async function createServer(options: ServerOptions) {
     }
   })
   const base = '/api/projects/:project'
+  app.get(base + '/connections', async (req) => installedConnections(sessions(req)))
+  app.post(
+    base + '/connections/preview',
+    { bodyLimit: 262144, config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+    async (req) => previewConnections(sessions(req), req.body),
+  )
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
