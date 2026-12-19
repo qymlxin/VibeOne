@@ -1,6 +1,6 @@
 import { matchesRuntime } from '../plugin-sdk/src/runtime.ts'
 import type { TrafficTemplate } from './gateway-rules.ts'
-import { comparison } from './gateway-diff.ts'
+import { comparison, selectedPrefixes } from './gateway-diff.ts'
 import { manualState, type Asset } from './topology.ts'
 import type { Environment, Probe } from './model.ts'
 
@@ -28,6 +28,8 @@ export function assessTraffic(
     (version.traffic
       ? [{ prefix: source.target.scope.split(' ')[1]!, traffic: version.traffic }]
       : [])
+  if (JSON.stringify(version.stripPrefixes) !== JSON.stringify(selectedPrefixes(source.paths)))
+    return { blocked: true, message: '转发方式与近期检查不符，请从当前版本重新导出模板。' }
   if (
     !source.digest ||
     source.digest !== version.digest ||

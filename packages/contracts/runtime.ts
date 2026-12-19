@@ -53,10 +53,33 @@ export const routeFile = z
     (v) => Boolean(v.traffic) !== Boolean(v.routes),
     'Expected either one traffic list or a complete path table',
   )
+// The receiver owns path handling. Weight artifacts cannot include this metadata.
+const stripped = z
+  .array(routePrefix.refine((s) => s !== '/'))
+  .min(1)
+  .max(maxPaths)
 export const runtimeVersion = z
-  .strictObject({ digest: sha256, ...distribution })
-  .refine((v) => !(v.traffic && v.routes))
-export const runtimeChange = z.strictObject({ current: runtimeVersion, candidate: runtimeVersion })
+  .strictObject({ digest: sha256, ...distribution, stripPrefixes: stripped.optional() })
+  .refine((v) => {
+    if (v.traffic && v.routes) return false
+    const selected = v.stripPrefixes
+    if (!selected) return true
+    if (v.traffic) return selected.length === 1
+    if (!v.routes) return false
+    const ordered = v.routes.filter((r) => selected.includes(r.prefix))
+    return (
+      ordered.length === selected.length &&
+      selected.every((prefix, i) => ordered[i]!.prefix === prefix)
+    )
+  })
+function samePrefixes(current: RuntimeVersion, candidate: RuntimeVersion) {
+  const from = current.stripPrefixes,
+    to = candidate.stripPrefixes
+  return from?.length === to?.length && (!from || from.every((path, i) => path === to?.[i]))
+}
+export const runtimeChange = z
+  .strictObject({ current: runtimeVersion, candidate: runtimeVersion })
+  .refine(({ current, candidate }) => samePrefixes(current, candidate))
 export const runtimeReading = z
   .strictObject({
     target: runtimeBinding,
@@ -67,6 +90,12 @@ export const runtimeReading = z
   .refine(({ target, current, candidate }) => {
     const gateway = isGateway(target.kind)
     if (gateway !== Boolean(current.traffic || current.routes)) return false
+    if (
+      current.traffic &&
+      current.stripPrefixes &&
+      current.stripPrefixes[0] !== target.scope.split(' ')[1]
+    )
+      return false
     if (current.routes) {
       const boundary = target.scope.split(' ')[1]
       if (
@@ -78,6 +107,7 @@ export const runtimeReading = z
     }
     if (!candidate) return true
     if (
+      !samePrefixes(current, candidate) ||
       current.digest === candidate.digest ||
       Boolean(current.traffic) !== Boolean(candidate.traffic) ||
       current.routes?.length !== candidate.routes?.length

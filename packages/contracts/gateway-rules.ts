@@ -16,7 +16,7 @@ import {
 } from './runtime.ts'
 
 export { maxPaths, type TrafficPath }
-export type RouteDraft = { prefix: string; weights: (string | null)[] }
+export type RouteDraft = { prefix: string; stripPrefix?: boolean; weights: (string | null)[] }
 export function scopeFor(rows: Pick<PathPolicy, 'prefix'>[]) {
   let boundary = rows[0]?.prefix ?? '/'
   while (!rows.every((r) => r.prefix.startsWith(boundary)) && boundary !== '/') {
@@ -25,7 +25,15 @@ export function scopeFor(rows: Pick<PathPolicy, 'prefix'>[]) {
   return boundary
 }
 export function allowedPaths(profile: GateProfile): PathPolicy[] {
-  return profile.paths ?? [{ prefix: profile.prefix, pools: profile.pools.map((p) => p.pool) }]
+  return (
+    profile.paths ?? [
+      {
+        prefix: profile.prefix,
+        ...(profile.stripPrefix ? { stripPrefix: true as const } : {}),
+        pools: profile.pools.map((p) => p.pool),
+      },
+    ]
+  )
 }
 
 // Preserve policy order in the public version even if the artifact was written in another order.
@@ -41,11 +49,13 @@ export function checkTraffic(allowed: PathPolicy[], value: unknown): TrafficPath
   })
 }
 export function toRouteFile(rows: TrafficPath[]): RouteFile {
-  return rows.length === 1 ? { traffic: rows[0]!.traffic } : { routes: rows }
+  return rows.length === 1
+    ? { traffic: rows[0]!.traffic }
+    : { routes: rows.map(({ prefix, traffic }) => ({ prefix, traffic })) }
 }
 
 const publicPath = pathPolicy
-  .extend({ traffic })
+  .safeExtend({ traffic })
   .refine((r) => r.traffic.every((p) => r.pools.includes(p.pool)))
 const trafficTemplate = z
   .strictObject({
@@ -107,6 +117,7 @@ export function routeDraft(editor: TrafficTemplate) {
     aliases,
     paths: editor.paths.map((path) => ({
       prefix: path.prefix,
+      ...(path.stripPrefix ? { stripPrefix: true } : {}),
       weights: aliases.map((pool) =>
         path.pools.includes(pool)
           ? String(path.traffic.find((t) => t.pool === pool)?.weight ?? 0)
@@ -119,7 +130,10 @@ export function collectPaths(paths: RouteDraft[], aliases: string[]) {
   if (new Set(paths.map((r) => r.prefix)).size !== paths.length)
     throw Error('每条路径的前缀须唯一。')
   if (!paths.length || paths.length > maxPaths) throw Error('请配置 1 至 8 条路径。')
-  return paths.map(({ prefix, weights }, i) => {
+  return paths.map(({ prefix, stripPrefix, weights }, i) => {
+    if (stripPrefix !== undefined && typeof stripPrefix !== 'boolean')
+      throw Error('请核对转发方式。')
+    if (stripPrefix && prefix === '/') throw Error('根路径不能移除前缀，请取消勾选或填写其他路径。')
     if (!routePrefix.safeParse(prefix).success)
       throw Error(
         '路径 ' +
@@ -139,12 +153,24 @@ export function collectPaths(paths: RouteDraft[], aliases: string[]) {
     )
     if (!result.success)
       throw Error('请将 ' + prefix + ' 的流量权重调整为 100%，最多启用 8 个不同上游。')
-    return { prefix, pools, traffic: result.data }
+    return {
+      prefix,
+      ...(stripPrefix ? { stripPrefix: true as const } : {}),
+      pools,
+      traffic: result.data,
+    }
   })
 }
 export function proposedRoutes(editor: TrafficTemplate, paths: RouteDraft[]) {
   const next = collectPaths(paths, routeDraft(editor).aliases)
-  const file = toRouteFile(next.map(({ prefix, traffic }) => ({ prefix, traffic })))
+  if (
+    next.some(
+      (row, i) =>
+        row.stripPrefix !== editor.paths[i]?.stripPrefix || row.prefix !== editor.paths[i]?.prefix,
+    )
+  )
+    throw Error('调整分流不能修改路径或转发方式。')
+  const file = toRouteFile(next)
   return { file, rows: checkTraffic(editor.paths, file) }
 }
 

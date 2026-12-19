@@ -1,4 +1,8 @@
 import type { TrafficPath } from './runtime.ts'
+export function selectedPrefixes(paths: ReadonlyArray<{ prefix: string; stripPrefix?: boolean }>) {
+  const prefixes = paths.filter((r) => r.stripPrefix).map((r) => r.prefix)
+  return prefixes.length ? prefixes : undefined
+}
 export function sameTraffic(a: TrafficPath, b: TrafficPath) {
   return (
     a.prefix === b.prefix &&

@@ -45,14 +45,17 @@ const upstream = z.strictObject({
   host: z.string().refine(dnsName),
   port: z.int().min(1).max(65535),
 })
-export const pathPolicy = z.strictObject({
-  prefix: routePrefix,
-  pools: z
-    .array(runtimeName)
-    .min(1)
-    .max(32)
-    .refine((names) => new Set(names).size === names.length),
-})
+export const pathPolicy = z
+  .strictObject({
+    prefix: routePrefix,
+    stripPrefix: z.literal(true).optional(),
+    pools: z
+      .array(runtimeName)
+      .min(1)
+      .max(32)
+      .refine((names) => new Set(names).size === names.length),
+  })
+  .refine((r) => !r.stripPrefix || r.prefix !== '/', 'The root path cannot be stripped')
 export type PathPolicy = z.infer<typeof pathPolicy>
 export function matchesRoute(path: string, prefix: string) {
   return path.startsWith(prefix) || path === prefix.slice(0, -1)
@@ -62,6 +65,7 @@ const gateway = service.extend({
   file: path,
   host: z.string().refine((n) => dnsName(n) && n.includes('.')),
   prefix: routePrefix.default('/'),
+  stripPrefix: z.literal(true).optional(),
   paths: z.array(pathPolicy).min(2).max(maxPaths).optional(),
   pools: z
     .array(upstream)
@@ -113,7 +117,9 @@ export const profileConfig = z
   ])
   .refine(
     (p) => {
-      if (!('paths' in p) || !p.paths) return true
+      if (!('pools' in p)) return true
+      if (p.stripPrefix && (p.paths || p.prefix === '/' || p.probe.includes('//'))) return false
+      if (!p.paths) return true
       const { paths, prefix, pools, probe } = p
       if (probe.includes('//') || new Set(paths.map((r) => r.prefix)).size !== paths.length)
         return false

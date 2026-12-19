@@ -172,8 +172,8 @@ test('largest legal preview fits the receiver status byte budget', () => {
   }
   const value = runtimeReading.parse({
     target,
-    current: { digest: active, routes: rows },
-    candidate: { digest: next, routes: rows },
+    current: { digest: active, routes: rows, stripPrefixes: rows.map((r) => r.prefix) },
+    candidate: { digest: next, routes: rows, stripPrefixes: rows.map((r) => r.prefix) },
     healthy: true,
   })
   assert.ok(Buffer.byteLength(JSON.stringify(value)) <= 16384)
@@ -217,6 +217,23 @@ test('template lint distinguishes unknown, expired and matching samples while bl
     assessTraffic({ ...source, digest: undefined }, environments, resources, now).blocked,
     true,
   )
+  const modified = structuredClone(source)
+  modified.paths[0]!.stripPrefix = true
+  assert.match(assessTraffic(modified, environments, resources, now).message, /转发方式/)
+  const refreshed = [
+    {
+      id: 'gateway',
+      latest: {
+        ...latest,
+        runtime: {
+          ...latest.runtime,
+          current: { ...latest.runtime.current, stripPrefixes: [modified.paths[0]!.prefix] },
+        },
+      },
+    },
+  ]
+  assert.equal(assessTraffic(modified, environments, refreshed, now).blocked, false)
+  assert.equal(assessTraffic(source, environments, refreshed, now).blocked, true)
   const changed = structuredClone(source)
   changed.paths[0]!.traffic[0]!.pool = 'green'
   assert.equal(assessTraffic(changed, environments, resources, now).blocked, true)
