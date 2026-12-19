@@ -6,7 +6,13 @@ import {
   caseTitles,
 } from '../../apps/web/src/incident-view.tsx'
 import { IncidentFields } from '../../apps/web/src/incident-fields.tsx'
-import { analysisPrompt, AnalysisEntry, AnalysisPreview } from './incident-analysis.tsx'
+import {
+  AnalysisState,
+  AnalysisEvidence,
+  analysisPrompt,
+  AnalysisEntry,
+  AnalysisPreview,
+} from './incident-analysis.tsx'
 import { incidentSummary } from '../../packages/contracts/incident-review.ts'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
 import '../../apps/web/src/form-frame.css'
@@ -152,6 +158,8 @@ export function IncidentStudy({ Modal }) {
             reader: '只读',
             owner: '整改负责人',
             long: '长标题',
+            obsolete: '执行版本已变化',
+            ineligible: '暂不可分析',
             loading: '读取中',
             error: '读取失败',
             busy: '提交中',
@@ -252,6 +260,7 @@ export function IncidentStudy({ Modal }) {
                   <fieldset disabled={busy}>
                     {intent.kind === 'analysis' ? (
                       <>
+                        <p>VO-128 · 退款明细导出 · 需求版本 12</p>
                         <AnalysisPreview summary={incidentSummary(i)} version={i.version} />
                         <label>
                           执行引擎
@@ -276,7 +285,20 @@ export function IncidentStudy({ Modal }) {
                     staff={staff}
                     me={me}
                     edit={open}
-                    ai={<AnalysisEntry open={() => open({ kind: 'analysis' })} />}
+                    ai={
+                      mode === 'ineligible' ? (
+                        <AnalysisState reason="该需求当前阶段不支持 SRE 分析。" />
+                      ) : mode === 'obsolete' ? (
+                        <AnalysisEvidence
+                          summary={incidentSummary(i)}
+                          version={7}
+                          stale
+                          visit={() => close()}
+                        />
+                      ) : (
+                        <AnalysisEntry open={() => open({ kind: 'analysis' })} />
+                      )
+                    }
                   />
                 )}
                 {error && (

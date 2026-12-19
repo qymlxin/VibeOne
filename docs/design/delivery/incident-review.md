@@ -31,3 +31,11 @@ For a linked, active requirement at a stage already supporting the SRE role, all
 Keep the existing incident row. Add one accessible case button, short open work counts and the current owner beside the first acknowledgement. Add a second compact filter row if needed. One wide dialog contains a header, timing, timeline, current review and outstanding actions. A single editor replaces the body without stacking dialogs. On mobile, stack fields, wrap long text and keep the close and primary actions reachable. Use the existing four-bar mark, type, neutral cards, status colors, focus ring and day and night palettes. Show empty, loading, failed, read-only, pending, retried, outdated and saved states. Avoid resolving a case from the review panel.
 
 Verify a standalone study before wiring it, then test role isolation, races with automated recovery, stripped event bodies, duplicate submissions, immutable prior reviews, no bypasses of release gates, exact intake previews, responsive keyboard access and the SDK lease boundary with synthetic fixtures. No customer or model credentials are needed.
+
+### Review the incident context before using an SDK
+
+The response panel offers a single read-only SRE request for linked incidents. Read current eligibility from the linked requirement. Explain a blocked stage, withdrawal, an active run or missing worker. The editor uses the existing engine, budget and fee controls, states the requirement and incident revisions and shows the exact additional fields in local language with units. Leave task, sequence and separate runtime attachments out of this request. The editable instruction may add customer text, so the warning applies to it too.
+
+Check both versions at enqueue and again at handoff to the worker. Reject client-supplied incident data. A new entry or recovery after the lease started must not block the operator’s response. Keep the shared snapshot in execution details. If it is stale, display a warning and a link to the live event. The run cannot change the incident. No new SDK surface or remote command is introduced.
+
+Only the incident fields are minimized here. The ordinary requirement, design, recent review, release context and repository still go through the usual project policy, so they must be safe for the selected provider.
