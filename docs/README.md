@@ -21,6 +21,7 @@
 - [Independent approval](design/delivery/accountability.md)
 - [AI handoffs](design/delivery/collaboration.md)
 - [Change review](design/delivery/code-review.md)
+- [Acceptance evidence](design/delivery/acceptance.md)
 - [CI checks](design/delivery/builds.md)
 - [Release ownership](design/delivery/environments.md)
 - [Account sessions](design/delivery/continuity.md)

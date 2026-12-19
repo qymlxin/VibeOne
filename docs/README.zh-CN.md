@@ -21,6 +21,7 @@
 - [独立审批](design/delivery/accountability.zh-CN.md)
 - [AI 协作](design/delivery/collaboration.zh-CN.md)
 - [代码评审](design/delivery/code-review.zh-CN.md)
+- [逐条验收与复测](design/delivery/acceptance.zh-CN.md)
 - [构建检查](design/delivery/builds.zh-CN.md)
 - [发布互斥](design/delivery/environments.zh-CN.md)
 - [会话连续性](design/delivery/continuity.zh-CN.md)

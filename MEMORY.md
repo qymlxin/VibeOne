@@ -100,3 +100,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Promoted the tested screen renderer to the workbench. Added AI and manual editing, interactive previews and signed walkthroughs. Browser checks cover real overflow, failed and passed revisions, mobile, keyboard, accessibility and isolation of trial values.
 - New demo data includes VO-128 signed sample screens and a VO-125 editable walkthrough. Switching pages or retrying returns keyboard focus to the preview. The running demo uses .data/preview to retain the earlier local database.
 - Updated both entry points and the design index with live demo links, installation paths and two browser captures. The original desktop path remains documented.
+- Studied Kiwi TCMS and GitLab, designed human acceptance and structured QA proposals, verified the #acceptance prototype in Chrome.
