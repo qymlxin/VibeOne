@@ -4,3 +4,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 
 ## Decisions and verified increments
 - Baseline 2820a8a. Reviewed Orca, Dimo, Plane, Symphony, Argo, prior operations design and official contracts. Findings in docs/design/delivery/research.md. SDK-only coding, separate intake bot.
+- ADR 0002 replaces desktop ADR 0001. Product stages, review rights, deployment receipts and failure cases are designed. UI prototype and verification precede production code.

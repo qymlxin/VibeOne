@@ -4,3 +4,4 @@
 
 ## 决策与验证记录
 - 从 2820a8a 出发。已调研 Orca、Dimo、Plane、Symphony、Argo、已有运维方案和官方契约。见 docs/design/delivery/research.zh-CN.md。编码仅用官方 SDK，整理机器人独立。
+- ADR 0002 替代桌面 ADR 0001。已定义需求阶段、评审权限、部署回执与异常验收，生产代码前需先做原型验证。
