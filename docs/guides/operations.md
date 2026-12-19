@@ -54,7 +54,7 @@ The ARM64 K3s 1.36.1 trial used the [CSI hostpath sample](https://github.com/kub
 
 ## Connect operational resources
 
-Use `resources` in the [example project](../../deploy/examples/project.json). Choose stable IDs, owners and environments. Set `environments[].checks` to resources from that environment. Assign one project/environment identity per physical target and let the external pipeline serialize any changes originating outside VibeOne. Checks run on demand. Users cannot enter arbitrary commands, SQL or request URLs. A service probe that cannot parse a trustworthy result cannot pass observation.
+Use `resources` in the [example project](../../deploy/examples/project.json). Choose stable IDs, owners and environments. Set `environments[].checks` to resources from that environment. Assign one project/environment identity per physical target and let the external pipeline serialize any changes originating outside VibeOne. Checks run on demand or on a configured schedule. Users cannot enter arbitrary commands, SQL or request URLs. A service probe that cannot parse a trustworthy result cannot pass observation.
 
 | Type | What is checked |
 | --- | --- |
@@ -63,8 +63,18 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | `runtime` | [Authenticated release status](runtimes.md). Check the active policy fingerprint, digest, traffic allocation and service health. |
 | `kubernetes` | GET one named Deployment. Generation, desired, total, updated, ready and available replica counts must agree, with a positive desired count. |
 | `postgres` | Verified TLS connection, read-only session and fixed `SELECT 1 AS health`. Provide a restricted database login. |
+| `mysql` | Verified TLS, port 3306 by default. Login with no table privileges and run a fixed `SELECT 1 AS health`. |
+| `redis` | Verified TLS, port 6379 by default. Named ACL identity with only `+ping`. No keys or client metadata needed. |
+| `search` | Elasticsearch or OpenSearch `/_cluster/health` with a monitoring credential. Require green by default. Set `minimum` to `yellow` only if missing replicas are acceptable. |
+| `tempo` | Tempo TraceQL `/api/search` with optional tenant. Default to zero error traces in 15 minutes. A passing result requires a positive job count and all search jobs complete. |
 | `prometheus` | Instant query returning a nonempty vector or scalar of finite samples within five minutes. Apply `gte` to the minimum or `lte` to the maximum. |
 | `loki` | Count matches from a stream query in a configured window, up to `maxLines + 1`. No raw log lines are saved. |
+
+In **Connections**, choose infrastructure and assign one credential per resource on the deployment host. Use named MySQL and Redis users, DNS matching the certificate and TLS 1.2 or newer. Install the internal CA as a trusted root or mount its public PEM file read-only and set `NODE_EXTRA_CA_CERTS` before starting the service. Do not supply a private key or disable certificate verification. The database read has a five-second deadline.
+
+For search, set `scheme` to `ApiKey` for an encoded Elasticsearch API key or `Bearer` for a compatible gateway. The `bearer` field holds only the secret reference for both. For Tempo, give the read token access to only the configured tenant. Enforce that restriction on the gateway as well. Keep queries free of sensitive values, including in downloaded plans. `windowMinutes` spans 1–1440 minutes and `maxTraces` allows 0–99 matches. Fetch at most one more trace than the limit. An incomplete query cannot pass. Include a separate business probe since sampling and ingestion delays can hide failures.
+
+For reproducible local tests run as an unprivileged user with a new scratch directory. `npm run verify:databases` uses MySQL 8.0.42, Redis 8.10.3 with TLS support and OpenSSL on PATH. It initializes a temporary database, checks passwords and mismatched certificates, and stops both services. On Linux with Tempo 3.1.2 on PATH run `npm run verify:tempo` for synthetic OTLP errors and tenant checks. Use `npm run verify:search -- /path/to/disposable/opensearch` with an unpacked [OpenSearch Core](https://opensearch.org/downloads/) 3.10.1 archive without plugins. The test binds to loopback and changes the replica count of a temporary empty index. See [probe design](../design/delivery/data-services.md).
 
 ## Monitoring and on-call response
 

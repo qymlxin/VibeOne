@@ -49,6 +49,10 @@
 - [Jira Cloud 与来源筛选](design/delivery/jira.zh-CN.md)
 - [接入演练](design/delivery/integration-lab.zh-CN.md)
 - [运维摘要](design/delivery/telemetry.zh-CN.md)
+- [合并核验](design/delivery/merge.zh-CN.md)
+- [业务回告](design/delivery/feedback.zh-CN.md)
+- [定时巡检](design/delivery/monitor.zh-CN.md)
+- [数据服务与链路](design/delivery/data-services.zh-CN.md)
 - [运维恢复](design/delivery/operations.zh-CN.md)
 
 `archive` 仅描述历史桌面版。旧工具与路径请查阅对应历史版本。

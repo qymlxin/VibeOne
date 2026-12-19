@@ -49,6 +49,10 @@
 - [Jira Cloud and channel filtering](design/delivery/jira.md)
 - [Integration exercise](design/delivery/integration-lab.md)
 - [Runtime evidence](design/delivery/telemetry.md)
+- [Source merge verification](design/delivery/merge.md)
+- [Business replies](design/delivery/feedback.md)
+- [Periodic monitoring](design/delivery/monitor.md)
+- [Data services and tracing](design/delivery/data-services.md)
 - [Operations](design/delivery/operations.md)
 
 Files under `archive` describe the earlier desktop product. Consult that revision for old tools and paths.

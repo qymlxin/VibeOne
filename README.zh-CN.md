@@ -49,7 +49,7 @@ npx playwright install chromium
 VIBEONE_BROWSER=chromium npm run test:ui
 ```
 
-接入演练使用本机临时端点与模拟流水线。Kubernetes 离线检查以及真实 Prometheus、Alertmanager、PostgreSQL、node_exporter、Loki 演练见[运维手册](docs/guides/operations.zh-CN.md)。另见[全部设计](docs/README.zh-CN.md)和[开源调研](docs/design/delivery/research.zh-CN.md)。
+接入演练使用本机临时端点与模拟流水线。Kubernetes 离线检查以及真实 Prometheus、Alertmanager、PostgreSQL、MySQL、Redis、OpenSearch、Tempo、node_exporter、Loki 演练见[运维手册](docs/guides/operations.zh-CN.md)。另见[全部设计](docs/README.zh-CN.md)和[开源调研](docs/design/delivery/research.zh-CN.md)。
 
 ## 从桌面版切换
 

@@ -54,7 +54,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 ## 接入运维资源
 
-参考[项目示例](../../deploy/examples/project.json)的 `resources`，为每项资源配置稳定编号、归属人和环境。`environments[].checks` 必须引用同环境资源。同一个物理发布目标只用一个项目及环境组合，平台外的发布并发由流水线控制。检查按需执行，用户不能输入任意命令、SQL 或目标地址。无法解析出可信结果时，不能通过上线观察。
+参考[项目示例](../../deploy/examples/project.json)的 `resources`，为每项资源配置稳定编号、归属人和环境。`environments[].checks` 必须引用同环境资源。同一个物理发布目标只用一个项目及环境组合，平台外的发布并发由流水线控制。检查可按需执行或配置定时巡检，用户不能输入任意命令、SQL 或目标地址。无法解析出可信结果时，不能通过上线观察。
 
 | 类型 | 检查内容 |
 | --- | --- |
@@ -63,8 +63,18 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | `runtime` | [鉴权发布状态](runtimes.zh-CN.md)。核对策略指纹、当前版本摘要、流量分配和服务健康。 |
 | `kubernetes` | GET 单个指定 Deployment。代次一致，期望副本数大于零，总数、更新、就绪、可用副本数都等于期望值。 |
 | `postgres` | 校验证书的 TLS 连接，只读会话下固定执行 `SELECT 1 AS health`。使用受限数据库账号。 |
+| `mysql` | 验证 TLS，默认 3306 端口。使用无业务表权限的账户执行固定的 `SELECT 1 AS health`。 |
+| `redis` | 验证 TLS，默认 6379 端口。具名 ACL 用户仅需 `+ping`，不读键、不发送客户端元数据。 |
+| `search` | 使用监控凭据查询 Elasticsearch 或 OpenSearch 的 `/_cluster/health`，默认要求绿色。仅在允许缺少副本时将 `minimum` 设为 `yellow`。 |
+| `tempo` | 通过 Tempo TraceQL 的 `/api/search` 查询，可指定租户。默认 15 分钟内允许 0 条异常。通过时要求查询任务数大于零且全部完成。 |
 | `prometheus` | 即时查询，要求非空向量或标量，样本在五分钟内且为有限值。`gte` 检查最小值，`lte` 检查最大值。 |
 | `loki` | 在配置的窗口内统计流查询命中数，最多取 `maxLines + 1` 条，不保存日志原文。 |
+
+在「接入配置」中选择基础设施，在部署主机为每项资源单独提供凭据。MySQL 和 Redis 使用独立账号、与证书匹配的域名和 TLS 1.2 以上版本。将内部 CA 加入受信任根证书，或以只读形式挂载其公开 PEM 文件，启动服务前设置 `NODE_EXTRA_CA_CERTS`。不要提供私钥或关闭证书校验。数据库检查期限为 5 秒。
+
+搜索集群的 `scheme` 选择 `ApiKey` 时提供已编码的 Elasticsearch API 密钥，兼容网关可使用 `Bearer`。两者的 `bearer` 均只填密钥引用。Tempo 只读令牌仅可访问指定租户，网关也要执行相同的限制。查询条件及下载的方案中都不要携带敏感数据。`windowMinutes` 为 1 至 1440 分钟，`maxTraces` 可允许 0 至 99 条异常，多取一条判断超限。不完整的查询不能通过。采样和数据延迟可能掩盖故障，需另配独立的业务检查。
+
+使用普通用户和独立临时目录复现演练。将 MySQL 8.0.42、支持 TLS 的 Redis 8.10.3 和 OpenSSL 加入 PATH，运行 `npm run verify:databases`，初始化临时数据库，核对密码与错误证书，结束后停止两个服务。在 Linux 把 Tempo 3.1.2 加入 PATH，运行 `npm run verify:tempo` 验证模拟 OTLP 异常和租户隔离。解压不含插件的 [OpenSearch Core](https://opensearch.org/downloads/) 3.10.1 到临时目录，运行 `npm run verify:search -- /path/to/disposable/opensearch`。演练只监听回环地址，更改临时空索引的副本数量。详见[探测设计](../design/delivery/data-services.zh-CN.md)。
 
 ## 监控与值班响应
 
