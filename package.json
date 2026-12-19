@@ -37,6 +37,7 @@
     "runner:export": "node --experimental-strip-types scripts/export-review.ts",
     "runtime": "node --experimental-strip-types apps/deployer/runtime/main.ts",
     "deployer": "node --experimental-strip-types apps/deployer/main.ts",
+    "worker:probe": "node --experimental-strip-types apps/runner/main.ts --probe",
     "worker:check": "node --experimental-strip-types apps/runner/main.ts --check",
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",

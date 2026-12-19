@@ -1,22 +1,45 @@
+import { parseArgs } from 'node:util'
 import { configured } from './sdk.ts'
 import { checkWorker, SettingsError } from './settings.ts'
 import { serveWorker } from './worker.ts'
+import { checkAccess, reviewWorker } from './probe.ts'
 
-const args = process.argv.slice(2)
 const shutdown = new AbortController()
 process.once('SIGTERM', () => shutdown.abort())
 process.once('SIGINT', () => shutdown.abort())
+function argumentsForWorker() {
+  try {
+    const { values, tokens } = parseArgs({
+      options: { check: { type: 'boolean' }, probe: { type: 'boolean' }, from: { type: 'string' } },
+      tokens: true,
+    })
+    if (
+      tokens.length !== Object.keys(values).length ||
+      (values.check && values.probe) ||
+      values.from === ''
+    )
+      throw Error()
+    return values
+  } catch {
+    throw new SettingsError('Use worker, worker:check or worker:probe with optional --from FILE.')
+  }
+}
 try {
-  if (args.length > 1 || (args.length && args[0] !== '--check'))
-    throw new SettingsError('Use worker or worker:check.')
-  const options = await checkWorker(process.env)
-  if (args.length) {
+  const args = argumentsForWorker()
+  const local = await checkWorker(process.env)
+  const options = args.from ? reviewWorker(local, args.from) : local
+  const access =
+    args.probe || (args.from && !args.check)
+      ? await checkAccess(options, shutdown.signal)
+      : undefined
+  if (args.check || args.probe) {
     console.info(
       JSON.stringify({
         project: options.project,
         engines: configured(options.keys),
         shareDiff: options.shareDiff,
         localCheckout: 'verified',
+        ...access,
       }),
     )
   } else {

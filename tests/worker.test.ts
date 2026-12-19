@@ -220,3 +220,34 @@ test('broken repository is terminal and cannot launch a model', async () => {
   assert.equal(calls[0]?.[0], 'finish')
   assert.match(JSON.stringify(calls), /workspace_error/)
 })
+
+test('a read-only handoff independently rejects an edit before even touching the checkout', async () => {
+  const calls: unknown[] = []
+  await runJob(
+    { ...options, readOnly: true, repo: '/no-such-vibeone-checkout', keys: {} },
+    {
+      engine: 'codex',
+      id: 'noedit',
+      role: 'developer',
+      requirement: 'ONE-1',
+      prompt: '',
+      project: 'ONE',
+      lease: 'lease',
+    },
+    async (action, body) => {
+      calls.push([action, body])
+    },
+    new AbortController().signal,
+  )
+  assert.deepEqual(calls, [
+    [
+      'finish',
+      {
+        id: 'noedit',
+        lease: 'lease',
+        steps: [],
+        completion: { status: 'failed', error: 'cancelled' },
+      },
+    ],
+  ])
+})

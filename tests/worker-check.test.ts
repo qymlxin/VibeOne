@@ -135,3 +135,103 @@ test('configuration failure categories are safe to print and reject credentials 
     })
   }
 })
+
+test('a plan pins the worker to independently supplied settings before a read-only platform check', async (t) => {
+  const { base, repo, git, env } = fixture(t)
+  writeFileSync(join(repo, 'approved.md'), 'sample')
+  git('add', 'approved.md')
+  git('commit', '--quiet', '-m', 'start')
+  const requests: string[] = []
+  let mode = 'ok'
+  const server = createServer((req, res) => {
+    requests.push(req.method + ' ' + req.url)
+    if (
+      req.headers.authorization !== 'Bearer ' + env.VIBEONE_RUNNER_TOKEN ||
+      mode === 'unauthorized'
+    ) {
+      res.writeHead(401, { 'content-type': 'application/json' })
+      return res.end('private token response')
+    }
+    if (mode === 'redirect') {
+      res.writeHead(307, { location: '/other' })
+      return res.end()
+    }
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
+    if (mode === 'big') return res.end(' '.repeat(4096) + 'private response')
+    res.end(
+      JSON.stringify({
+        format: 'io.vibeone.worker-access.v1',
+        project: mode === 'project' ? 'OTHER' : 'SHOP',
+        origin: mode === 'origin' ? 'https://elsewhere.example' : env.VIBEONE_ORIGIN,
+        engines: mode === 'restricted' ? ['claude'] : ['codex', 'claude'],
+        readOnly: mode !== 'write',
+      }),
+    )
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => {
+    server.close()
+  })
+  const addr = server.address()
+  assert(addr && typeof addr === 'object')
+  env.VIBEONE_ORIGIN = 'http://127.0.0.1:' + addr.port
+  const plan = {
+    format: 'io.vibeone.worker.v1',
+    project: 'SHOP',
+    origin: env.VIBEONE_ORIGIN,
+    engines: ['codex'],
+    readOnly: true,
+    demo: false,
+  }
+  const file = join(base, 'SHOP.worker.json')
+  const cli = promisify(execFile)
+  const run = (...args: string[]) =>
+    cli(process.execPath, ['--experimental-strip-types', 'apps/runner/main.ts', ...args], {
+      env,
+      timeout: 15000,
+    })
+  const denied = (error: Error & { stderr: string; stdout: string; code: number }) => {
+    assert.equal(error.code, 1)
+    assert.equal(error.stdout, '')
+    assert.doesNotMatch(error.stderr, /private|dummy-|http:|vibe-worker-/)
+    return true
+  }
+  for (const patch of [
+    { demo: true },
+    { project: 'OTHER' },
+    { origin: 'https://other.example' },
+    { engines: ['codex', 'claude'] },
+    { readOnly: undefined },
+    { url: 'not allowed' },
+  ]) {
+    writeFileSync(file, JSON.stringify({ ...plan, ...patch }))
+    await assert.rejects(run('--probe', '--from', file), denied)
+  }
+  writeFileSync(file, ' '.repeat(4097))
+  await assert.rejects(run('--probe', '--from', file), denied)
+  writeFileSync(file, JSON.stringify(plan))
+  const ref = join(base, 'shortcut')
+  symlinkSync(file, ref)
+  await assert.rejects(run('--probe', '--from', ref), denied)
+  await assert.rejects(run('--probe', '--check'), denied)
+  await assert.rejects(run('--from', file, '--from', file), denied)
+  const checked = await run('--check', '--from', file)
+  assert.equal(JSON.parse(checked.stdout).platform, undefined)
+  assert.deepEqual(requests, [])
+  const result = await run('--probe', '--from', file)
+  assert.deepEqual(JSON.parse(result.stdout), {
+    project: 'SHOP',
+    engines: ['codex'],
+    shareDiff: false,
+    localCheckout: 'verified',
+    platform: 'verified',
+    readOnly: true,
+  })
+  assert.doesNotMatch(result.stdout + result.stderr, /private|dummy-|http:|vibe-worker-/)
+  const modes = ['write', 'project', 'origin', 'restricted', 'big', 'unauthorized', 'redirect']
+  for (mode of modes) await assert.rejects(run('--probe', '--from', file), denied)
+  mode = 'write'
+  await assert.rejects(run('--from', file), denied)
+  assert.deepEqual(requests, Array(modes.length + 2).fill('GET /api/runners/SHOP/check'))
+})

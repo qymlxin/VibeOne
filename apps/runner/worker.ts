@@ -16,6 +16,7 @@ export interface WorkerOptions {
   repo: string
   root: string
   shareDiff: boolean
+  readOnly?: boolean
 }
 export function validateOptions(options: WorkerOptions) {
   const url = new URL(options.url)
@@ -52,6 +53,15 @@ export async function runJob(
   request: (action: string, body: unknown) => Promise<unknown>,
   signal: AbortSignal,
 ) {
+  if (settings.readOnly && canEditCode(job.role)) {
+    await request('finish', {
+      id: job.id,
+      lease: job.lease,
+      steps: [],
+      completion: { status: 'failed', error: 'cancelled' },
+    })
+    return
+  }
   const events: Progress[] = []
   const controller = new AbortController()
   let aborted: 'timeout' | 'cancelled' | 'interrupted' | undefined
@@ -146,7 +156,7 @@ export async function serveWorker(options: WorkerOptions, signal: AbortSignal) {
   while (!signal.aborted) {
     let wait = 1500
     try {
-      const raw = await request('poll', { instance, engines })
+      const raw = await request('poll', { instance, engines, readOnly: options.readOnly })
       if (failed) console.info('Reconnected')
       failed = false
       if (raw !== null) {

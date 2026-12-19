@@ -5,6 +5,7 @@ import { engines, roles, taskRoles, type Role } from './model.ts'
 const token = z.string().min(32).max(128)
 export const poll = z.strictObject({
   instance: id,
+  readOnly: z.boolean().optional(),
   engines: z.array(z.enum(engines)).min(1).max(2),
 })
 export const objectId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)

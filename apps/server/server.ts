@@ -294,6 +294,16 @@ export async function createServer(options: ServerOptions) {
       const p = getProject(config, projectId(req))
       machine(req, config, p.runnerKey)
       const data = poll.parse(req.body)
+      if (data.readOnly !== undefined) {
+        const policy = workerPolicy(p, origin)
+        requireThat(
+          data.readOnly === policy.readOnly &&
+            data.engines.every((e) => policy.engines.includes(e)),
+          '执行器方案与项目策略不一致，请重新核对',
+          409,
+          'worker_policy_changed',
+        )
+      }
       return runs.claim(p, data.instance, data.engines)
     })
     machineApi.post(worker + 'heartbeat', async (req) => {

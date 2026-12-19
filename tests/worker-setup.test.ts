@@ -45,6 +45,15 @@ test('the private policy probe cannot acquire a lease or announce presence', asy
   ])
   const poll = '/api/runners/ONE/poll'
   const worker = { instance: 'existing', engines: ['codex', 'claude'] }
+  for (const rejected of [
+    { ...worker, readOnly: true },
+    { ...worker, engines: ['codex'], readOnly: false },
+  ]) {
+    const denied = await post(poll, rejected)
+    assert.equal(denied.statusCode, 409)
+    assert.equal(denied.json().code, 'worker_policy_changed')
+  }
+  assert.equal((await data()).engines[0]!.online, false)
   assert.equal((await post(poll, worker)).body, 'null')
   const create = '/api/projects/ONE/commands'
   const { id } = (
@@ -70,7 +79,15 @@ test('the private policy probe cannot acquire a lease or announce presence', asy
   assert.equal(store.count('ONE', 'run', 'queued'), 1)
   assert.equal(store.count('ONE', 'run', 'running'), 0)
   assert.equal((await post(poll, { ...worker, instance: 'different' })).statusCode, 409)
-  assert.equal((await post(poll, worker)).json().requirement, id)
+  assert.equal(
+    (await post(poll, { ...worker, engines: ['codex'], readOnly: false })).statusCode,
+    409,
+  )
+  assert.equal(store.count('ONE', 'run', 'queued'), 1)
+  assert.equal(
+    (await post(poll, { ...worker, engines: ['codex'], readOnly: true })).json().requirement,
+    id,
+  )
 })
 test('setup receipts are scoped to successful usage-bearing starts in the 30-day UTC window', async (t) => {
   let at = '2028-03-01T03:04:05.000Z'
@@ -127,6 +144,7 @@ test('worker handoff rejects private settings, repeated targets and origins outs
     origin,
     project: 'ONE',
     engines: ['claude', 'codex'],
+    readOnly: true,
     demo: false,
   }
   workerPlan.parse(plan)

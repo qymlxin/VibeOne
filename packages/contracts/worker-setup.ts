@@ -27,6 +27,7 @@ export const workerPlan = z.strictObject({
   project,
   origin,
   engines: targets,
+  readOnly: z.boolean(),
   demo: z.boolean(),
 })
 export type WorkerPlan = z.infer<typeof workerPlan>
