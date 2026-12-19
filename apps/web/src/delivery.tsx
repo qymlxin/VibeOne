@@ -38,6 +38,7 @@ import './environment.css'
 
 const states: Record<Dispatch['state'], string> = {
   pending: '等待下发',
+  cancelled: '发送前已撤销',
   sending: '下发中',
   waiting: '等待回执',
   uncertain: '需核对流水线',
@@ -60,13 +61,20 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
             <strong>
               {a.action === 'deploy' ? '部署' : '回滚'} · {states[a.state]}
             </strong>
-            <small>{a.actor.name} 下发</small>
+            <small>
+              {a.actor.name} {a.state === 'cancelled' ? '申请下发' : '下发'}
+            </small>
             <time>{when(a.at)}</time>
           </div>
           <code>{a.id}</code>
           {a.evidence && (
             <p className="text">
               {a.receivedBy?.name} · {a.evidence}
+            </p>
+          )}
+          {a.state === 'cancelled' && (
+            <p className="warn">
+              缺少独立业务检查，系统已在发送前撤销。请核对环境检查项后重新申请。
             </p>
           )}
           {a.state === 'uncertain' && (

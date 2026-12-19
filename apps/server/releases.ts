@@ -11,7 +11,14 @@ import {
 } from '../../packages/contracts/model.ts'
 import { businessProof } from '../../packages/contracts/business.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
-import { type Project, type Config, authorize, boundImage, boundRuntime } from './config.ts'
+import {
+  type Project,
+  type Config,
+  authorize,
+  boundImage,
+  boundRuntime,
+  pathBusinessIssue,
+} from './config.ts'
 import { targetRevision, requirePath, pathMatches, planPromotion } from './promotions.ts'
 import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
 import { requireThat, conflict } from './errors.ts'
@@ -36,6 +43,10 @@ function targetFor(project: Project, id: string) {
   const target = project.environments.find((row) => row.id === id)
   requireThat(target, '环境未配置或已下线')
   return target
+}
+function requireBusiness(project: Project, environment: string) {
+  const issue = pathBusinessIssue(project, environment)
+  if (issue) conflict(issue)
 }
 function current(item: Requirement) {
   const release = item.releases.at(-1)
@@ -164,6 +175,8 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
     typeof lastRecovery === 'string' && since && lastRecovery >= since ? lastRecovery : undefined
   const now = Date.parse(store.now())
   const other = holder(store, p, release.environment, item.id)
+  const business = pathBusinessIssue(project, release.environment)
+  if (business) issues.push(business)
   if (other) issues.push('环境正由 ' + other.requirement + ' 占用')
   for (const id of release.checks) {
     const r = project.resources.find((row) => row.id === id)
@@ -261,6 +274,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     )
     requireThat(c.artifact !== c.fallback, '发布版本和回退版本必须不同')
     const target = targetFor(project, c.environment)
+    requireBusiness(project, target.id)
     requireArtifact(project, item, c.artifact)
     const image = boundImage(project, c.environment)
     const binding = boundRuntime(project, c.environment)
@@ -363,6 +377,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
         exclusive(store, project.id, release.environment, item.id)
         if (!back) {
           requirePath(project, release)
+          requireBusiness(project, release.environment)
           requireArtifact(project, item, release.artifact)
         }
         const applicant = back ? release.rollbackBy : release.createdBy
@@ -392,6 +407,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       requireThat(back || release.state === 'approved', '尚未批准或已下发，请勿重复执行', 409)
       if (!back) {
         requirePath(project, release)
+        requireBusiness(project, release.environment)
         requireArtifact(project, item, release.artifact)
       }
       const attempt: Dispatch = {
@@ -513,7 +529,9 @@ export class Pipelines {
           (attempt.action === 'deploy' &&
             (!pathMatches(project, release) ||
               !approvedArtifact(project, item, release.artifact))) ||
-          attempt.state === 'sending'
+          attempt.state === 'sending' ||
+          attempt.dispatchedAt !== undefined ||
+          attempt.receivedAt !== undefined
         ) {
           if (
             attempt.state === 'sending' &&
@@ -529,6 +547,23 @@ export class Pipelines {
             note: '需核对流水线与环境配置',
           })
           return
+        }
+        // Pending is written before any outbound call. Never synthesize a pipeline receipt.
+        if (attempt.action === 'deploy') {
+          const issue = pathBusinessIssue(project, release.environment)
+          if (issue) {
+            attempt.state = 'cancelled'
+            attempt.cancelledAt = store.now()
+            release.state = 'rejected'
+            store.save(p, 'requirement', item)
+            store.event(p, pipeline, {
+              type: 'release.cancelled',
+              subject: attempt.id,
+              requirement: key,
+              note: '发送前撤销。' + issue,
+            })
+            return
+          }
         }
         attempt.state = 'sending'
         attempt.dispatchedAt = store.now()

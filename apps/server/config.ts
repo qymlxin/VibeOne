@@ -318,6 +318,14 @@ export function businessIssue(project: Project, target: Target) {
         : '请添加同环境的独立 HTTP 检查。')
     )
 }
+export function pathBusinessIssue(project: Project, environment: string) {
+  for (const id of new Set([environment, ...(project.promotionPath ?? [])])) {
+    const target = project.environments.find((e) => e.id === id)
+    if (!target) return '环境 ' + id + ' 未配置，请核对发布路径。'
+    const issue = businessIssue(project, target)
+    if (issue) return issue
+  }
+}
 // Older instances may already have an in-flight release. Keep the original read constraint
 // so operators can receive results and approve rollback before changing the deployment policy.
 function legacyCompanion(

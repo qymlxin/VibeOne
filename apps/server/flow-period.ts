@@ -73,6 +73,7 @@ WITH attempts AS (
   WHERE q.project=:project AND q.released=1 AND q.updated>=:from
     AND r.project=q.project AND r.kind='requirement' AND r.id=q.id
     AND json_extract(rel.value,'$.production')=1
+    AND (json_extract(a.value,'$.state') IS NOT 'cancelled' OR json_extract(a.value,'$.dispatchedAt') IS NOT NULL)
 ), classified AS (
   SELECT *, outcome IN ('succeeded','failed') AND julianday(received)>=julianday(requested) AS confirmed
   FROM attempts WHERE scope IN ('deploy','rollback')

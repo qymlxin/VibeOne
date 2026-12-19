@@ -17,7 +17,7 @@ const identity = z.strictObject({
   dependencies: z.array(id),
 })
 const verification = z.strictObject({ actor: id, verdict: z.enum(['pass', 'changes']), at: time })
-const attempt = z.strictObject({
+const confirmedAttempt = z.strictObject({
   id,
   actor: id,
   action: z.enum(['deploy', 'rollback']),
@@ -28,6 +28,21 @@ const attempt = z.strictObject({
   receivedBy: id,
   evidenceSha256: sha256,
 })
+const attempt = z.discriminatedUnion('state', [
+  confirmedAttempt,
+  z.strictObject({
+    id,
+    actor: id,
+    action: z.literal('deploy'),
+    state: z.literal('cancelled'),
+    at: time,
+    cancelledAt: time,
+    dispatchedAt: z.never().optional(),
+    receivedAt: z.never().optional(),
+    receivedBy: z.never().optional(),
+    evidenceSha256: z.never().optional(),
+  }),
+])
 const build = z.strictObject({
   id,
   revision,

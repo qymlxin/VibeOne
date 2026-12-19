@@ -197,6 +197,7 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         action: a.action,
         state: a.state,
         at: a.at,
+        ...(a.cancelledAt ? { cancelledAt: a.cancelledAt } : {}),
         dispatchedAt: a.dispatchedAt,
         receivedAt: a.receivedAt,
         receivedBy: a.receivedBy?.id,

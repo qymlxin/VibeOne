@@ -186,6 +186,7 @@ const actions: Record<string, string> = {
   'release.promote': '通过环境验证',
   'release.waiting': '等待发布回执',
   'release.uncertain': '下发待核对',
+  'release.cancelled': '发送前撤销部署',
   'release.deploy.succeeded': '收到部署成功回执',
   'release.deploy.failed': '收到部署失败回执',
   'release.rollback.succeeded': '已确认回滚',

@@ -245,7 +245,8 @@ export interface ReleasePlan {
   fallback: string
   strategy: string
 }
-export type DispatchState = 'pending' | 'sending' | 'waiting' | 'uncertain' | 'succeeded' | 'failed'
+export type DispatchState =
+  'pending' | 'sending' | 'waiting' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled'
 export interface Dispatch {
   id: string
   action: 'deploy' | 'rollback'
@@ -256,6 +257,7 @@ export interface Dispatch {
   receivedAt?: string
   receivedBy?: Actor
   dispatchedAt?: string
+  cancelledAt?: string
 }
 export interface Promotion {
   path: string[]
