@@ -71,6 +71,24 @@ test('support reports static coverage and file metadata without validating or ex
   assert.doesNotMatch(JSON.stringify([disk, s]), /CANARY|Private|malformed|VIBEONE|company/)
 })
 
+test('a WeCom-only project counts once without disclosing bot identities or credential names', (t) => {
+  const f = fixture(t)
+  const settings = JSON.parse(readFileSync(f.config, 'utf8'))
+  settings.projects[0].wecom = {
+    corpId: 'ww_private_example',
+    botId: 'aibot_private_example',
+    secret: 'CANARY_BOT_SECRET',
+    groups: [{ chatId: 'wr_orders', userId: 'employee_secret' }],
+    directUsers: ['staff_secret'],
+  }
+  writeFileSync(f.config, JSON.stringify(settings))
+  const report = readSettings(f.dir)
+  assert.ok(report.state === 'ready')
+  assert.equal(report.coverage.chat, 1)
+  assert.equal(report.references.state, 'checked')
+  assert.doesNotMatch(JSON.stringify(report), /secret|private|wecom|orders|canary/i)
+})
+
 test('deployment checks distinguish missing build evidence, missing receipts and cross-environment checks', (t) => {
   const f = fixture(t)
   const settings = demoConfig('https://canary.invalid')

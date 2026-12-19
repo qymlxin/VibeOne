@@ -30,7 +30,7 @@ function coverage(projects: Project[]) {
   const count = (test: (p: Project) => unknown) => projects.filter(test).length
   return {
     intakeApi: count((p) => p.intakeKey),
-    chat: count((p) => p.feishu || p.dingtalk),
+    chat: count((p) => p.feishu || p.dingtalk || p.wecom),
     issues: count((p) => p.github || p.gitlab || p.jira),
     drafting: count((p) => p.bot),
     runner: count((p) => p.runnerKey),

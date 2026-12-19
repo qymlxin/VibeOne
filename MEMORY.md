@@ -523,3 +523,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The reviewed connection editor now validates explicit WeCom group and sender pairs and separate direct permissions. Host activation requires a dedicated secret and bot across the instance, shows policy digests, and supports removal and rollback. Typecheck, 26 focused tests and the independent UI study passed. The previous Feishu, DingTalk, GitHub and GitLab sample produced byte-identical normalized settings, revisions, plans and credential references.
 - Withdrawal design distinguishes audited unsent cancellations from any real or uncertain dispatch. Reviewer return stays mandatory at release.
 - Support coverage counts distinct projects including WeCom, preserving the existing redaction boundary.
+- Verified 86 checks after integrating WeCom configuration and host recovery, including WeCom-only offline coverage with no bot ID, chat ID or credential reference exposed.
