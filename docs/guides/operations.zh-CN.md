@@ -8,6 +8,10 @@
 
 站点根路径由反向代理提供 HTTPS，保留外部 Host（含非标准端口）和 Origin。限制后端直连，禁用私有响应缓存，避免记录 Cookie、授权头、OIDC 回调参数和 Webhook 正文。按可信目标设置出站策略，保护内部探测地址。`/healthz` 检查进程存活，`/readyz` 尝试读取数据库。两个端点都不能反映外部集成是否可用。
 
+## Linux 主机
+
+按照 [systemd 或 PM2 安装指南](host-install.zh-CN.md)在本机回环地址运行工作台。使用独立账号区分工作台实例与[业务发布接收端](runtimes.zh-CN.md)。
+
 ## Compose 部署
 
 先创建并检查[实例](install.zh-CN.md)。[服务镜像](../../Dockerfile)提供打包后的网页和 API，编码执行器单独运行。[Compose 文件](../../compose.yaml)只读挂载配置和凭据，可写挂载数据库目录。以有文件权限的非 root 用户执行下列命令。默认仅映射到本机。

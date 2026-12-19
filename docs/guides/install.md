@@ -1,6 +1,6 @@
 # Install a VibeOne workspace
 
-[简体中文](install.zh-CN.md) · [Workflow](workflow.md) · [Connections](integration.md) · [Deploy and recover](operations.md) · [Compose and Helm planner](installer.md)
+[简体中文](install.zh-CN.md) · [Workflow](workflow.md) · [Connections](integration.md) · [Deploy and recover](operations.md) · [Compose and Helm planner](installer.md) · [Linux service](host-install.md)
 
 ## Pick a starting point
 
@@ -70,7 +70,7 @@ npm run instance:check -- --config "$VIBEONE_CONFIG" --secrets "$VIBEONE_SECRETS
 npm start
 ```
 
-A remote deployment requires your real `VIBEONE_ORIGIN` with HTTPS, including a non-default port when needed, and no trailing slash or path. `VIBEONE_BIND` and `VIBEONE_PORT` control the internal listener. Terminate TLS on a trusted reverse proxy and preserve the public `Host` and `Origin`. See [operations](operations.md).
+A remote deployment requires your real `VIBEONE_ORIGIN` with HTTPS, including a non-default port when needed, and no trailing slash or path. `VIBEONE_BIND` and `VIBEONE_PORT` control the internal listener. Terminate TLS on a trusted reverse proxy and preserve the public `Host` and `Origin`. See [operations](operations.md), the [deployment planner](installer.md) and [Linux service](host-install.md).
 
 ## Invite project members
 

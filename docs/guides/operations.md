@@ -8,6 +8,10 @@ Use one web service process per company data volume. SQLite uses WAL. Use a loca
 
 Expose only HTTPS at the site root through a reverse proxy. Preserve the external Host (including a custom port) and Origin, restrict direct backend access, disable caching of private responses and avoid logging cookies, authorization headers, OIDC callback queries and webhook bodies. Configure a separate egress policy for trusted endpoints and protect internal HTTP probes. Check `/healthz` for liveness and `/readyz` for a database read. These checks tell you nothing about external integration status.
 
+## Linux host
+
+Follow [systemd or PM2 installation](host-install.md) to serve the workspace on the loopback interface. Keep the host instance and the [deployment receivers](runtimes.md) under separate accounts.
+
 ## Compose
 
 Create and verify the [instance](install.md) first. The [service image](../../Dockerfile) serves the built UI and API. Coding workers run separately. The [Compose file](../../compose.yaml) mounts read-only configuration and credentials plus a writable database directory. Run these commands as a non-root user with access to the files. The default host binding is loopback only.
