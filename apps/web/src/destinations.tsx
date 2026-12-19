@@ -9,6 +9,7 @@ import {
   CircleDot,
   GitPullRequest,
   FolderPlus,
+  ListChecks,
   Inbox as Mail,
   MessageSquare,
   Plug,
@@ -21,6 +22,8 @@ import {
 import { allowed, isActive, type Delivery, type Run } from '../../../packages/contracts/model.ts'
 import type { Detail, Integration, RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint, usePage, request } from './api.ts'
+import { Readiness } from './readiness-view.tsx'
+import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
 import { DirectoryView } from './members.tsx'
 import type { DirectoryList, Issued } from '../../../packages/contracts/members.ts'
 import { RunCapacity } from './runner-policy.tsx'
@@ -333,6 +336,34 @@ function Members() {
     </PageShell>
   )
 }
+function ReadinessPage() {
+  const { ws, go } = useApp()
+  const admin = allowed(ws.member, 'admin')
+  const report = useEndpoint<ReadinessReport>(admin ? '/readiness' : '')
+  return (
+    <PageShell
+      subtitle="核对当前项目配置与已有记录。自检不会调用外部服务或启动 AI 任务。"
+      action={
+        <button className="outline" onClick={() => go('integrations')}>
+          返回集成
+        </button>
+      }
+    >
+      {admin ? (
+        <Readiness
+          key={ws.project.id}
+          data={report.data}
+          failed={!!report.error}
+          loading={report.isFetching}
+          reload={() => void report.refetch()}
+          visit={go}
+        />
+      ) : (
+        <Empty>仅管理员可以查看交付自检。</Empty>
+      )}
+    </PageShell>
+  )
+}
 function ConfigPage() {
   const { ws, go } = useApp()
   const admin = allowed(ws.member, 'admin')
@@ -377,6 +408,10 @@ function Integrations() {
       action={
         allowed(ws.member, 'admin') && (
           <div className="integration-actions">
+            <button className="outline" onClick={() => go('readiness')}>
+              <ListChecks size={15} />
+              交付自检
+            </button>
             <SetupEntry />
             <button className="primary" onClick={() => go('connections')}>
               <Plug size={15} />
@@ -479,6 +514,8 @@ export function Destination() {
       return <Resources />
     case 'incidents':
       return <Incidents />
+    case 'readiness':
+      return <ReadinessPage />
     case 'connections':
       return <ConfigPage />
     case 'members':

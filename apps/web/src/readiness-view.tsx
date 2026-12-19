@@ -14,9 +14,9 @@ import {
   readinessStates,
   type CheckState,
   type ReadinessReport,
-} from '../../packages/contracts/readiness.ts'
+} from '../../../packages/contracts/readiness.ts'
 import { details, groups, labels, type Destination } from './readiness-copy.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
+import { downloadJson } from './download.ts'
 import './readiness.css'
 const symbols = {
   blocked: TriangleAlert,

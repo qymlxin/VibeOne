@@ -1,4 +1,4 @@
-import type { CheckId, CheckState, CheckResult } from '../../packages/contracts/readiness.ts'
+import type { CheckId, CheckState, CheckResult } from '../../../packages/contracts/readiness.ts'
 export type Destination =
   | 'connections'
   | 'members'
