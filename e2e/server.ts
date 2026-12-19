@@ -11,6 +11,7 @@ import { addNodeFixtures } from './node-capacity-fixture.ts'
 import { addLegacySettings, seedLegacy } from './business-fixture.ts'
 import { setupGitlabReplies, gitlabReadHttp } from './gitlab-reply-fixture.ts'
 import { labKey, labLink } from '../tests/gitlab-replies-fixture.ts'
+import { setupFeishuQuestions } from './feishu-question-fixture.ts'
 import { setupExcerpts, draftLabUrl, reviewExcerpts } from './excerpt-fixture.ts'
 import { setupWecom } from './wecom-fixture.ts'
 import { setupFlow } from './flow-fixture.ts'
@@ -580,6 +581,7 @@ addWindowFixtures(cfg, originalApp, secured)
 addLegacySettings(cfg)
 setupWecom(cfg, secured)
 setupExcerpts(cfg, secured)
+const askLab = await setupFeishuQuestions(cfg, secured)
 setupGitlabReplies(cfg)
 const privateConfig = loadConfig(cfg, (key) =>
   key === 'GITLAB_KEY'
@@ -684,6 +686,7 @@ const access = await createServer({
     })
   },
   feedbackHttp: async (input, init) => {
+    if (String(input).startsWith('https://open.feishu.cn/')) return askLab.send(input, init)
     if (
       new Headers(init?.headers).get('Authorization') ===
       'Bearer ' + testKey('WITHDRAW_COMMENT')
@@ -726,6 +729,9 @@ const access = await createServer({
   store: secured,
   origin: privateUrl,
   publicDir,
+})
+access.addHook('onResponse', async (req, reply) => {
+  if (req.method === 'POST' && reply.statusCode === 200) await askLab.afterSend(req.url)
 })
 access.get('/paths-read', async (req, reply) => {
   if (req.headers.authorization !== 'Bearer ' + testKey('PATHS_READ')) return reply.code(403).send()
