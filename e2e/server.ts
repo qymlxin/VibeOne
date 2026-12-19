@@ -28,7 +28,12 @@ const cfg = settings()
 await installIssuer()
 Object.assign(cfg, {
   oidc: { issuer, clientId: 'browser-fixture', secret: 'OIDC_SECRET', name: '星云集团' },
-  users: [...cfg.users, { id: 'employee', subject: 'staff-id' }],
+  // The directory lifecycle has its own actor and keeps the production per-person login limit.
+  users: [
+    ...cfg.users,
+    { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
+    { id: 'employee', subject: 'staff-id' },
+  ],
 })
 Object.assign(cfg.projects[0]!, {
   localInvitations: true,
@@ -57,6 +62,12 @@ const trafficTarget = {
 Object.assign(cfg, {
   projects: [
     ...cfg.projects,
+    {
+      id: 'DIRECTORY',
+      name: '成员测试',
+      localInvitations: true,
+      members: [{ id: 'directory_admin', name: '成员管理员', roles: ['admin'] }],
+    },
     {
       id: 'IM',
       name: '镜像核验',

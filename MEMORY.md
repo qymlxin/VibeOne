@@ -223,3 +223,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added the receiver wizard to the release catalog. Nine browser scenarios exported valid files, previewed a single plan per target, verified local-only host fields and exercised narrow layouts and accessibility.
 - Activation and rollback now account for future environment checks including frozen paths after rejection. The operator sees policy summaries, previous destinations and query or allowlist fingerprints.
 - Paired operator guides now cover new and existing instances, receiver downloads, file references, offline approval, Compose remount, postchecks and safeguarded rollback. Verified all active relative documentation links.
+- A dedicated project and administrator prevent shared login throttling without changing access policy or supported handoff roles. 47 browser scenarios passed in a single run.
