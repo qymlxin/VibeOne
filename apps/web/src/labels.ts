@@ -123,6 +123,7 @@ const actions: Record<string, string> = {
   'requirement.confirm': '确认需求',
   'design.save': '保存设计',
   'proposal.adopt': '采纳协作方案与任务',
+  'instance.restored': '恢复数据库',
   'run.stopped': '停止后续协作',
   'task.save': '编辑任务',
   'task.move': '更新任务',

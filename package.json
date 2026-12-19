@@ -19,6 +19,8 @@
     "instance:check": "node --experimental-strip-types scripts/instance.ts check",
     "instance:start": "node --experimental-strip-types apps/server/main.ts --instance",
     "demo": "npm run build && npm start -- --demo",
+    "backup": "node --experimental-strip-types scripts/snapshot.ts backup",
+    "restore": "node --experimental-strip-types scripts/snapshot.ts restore",
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",

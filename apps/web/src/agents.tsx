@@ -43,6 +43,7 @@ const problems: Record<string, string> = {
   workspace_error: '请管理员检查执行器的检出目录、Git 仓库和权限。',
   timeout: '执行超时，请核查工作区后再发起新任务。',
   credentials: '执行器凭据不可用，请管理员检查配置。',
+  restored: '数据库已恢复。请先核对检出，再决定是否发起新的执行。',
   interrupted: '执行中断，请核查工作区内的改动。系统不会自动重跑。',
   cancelled: '执行已取消。',
 }

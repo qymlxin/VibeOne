@@ -51,3 +51,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Updated esbuild to 0.28.2 and checked in the standalone prototype lock. Both npm audits reported zero advisories. The prototype suite and production build passed.
 - Specified single-writer deployment, file-based credentials, consistent snapshots and a stopped state for recovered external work. No new UI in this slice.
 - Added instance:init, instance:check and instance:start with separate secret files and optional machine credentials. Validated file permissions and overwrite refusal. Booted a temporary instance and created CORP-1 using its generated credential.
+- Validated online backup against a running instance and restored CORP-1 through a new server. Clean snapshots have no WAL sidecars. Tested integrity, overwrite protection and holding runs, plugin deliveries and releases during restore.
