@@ -46,6 +46,7 @@ CREATE INDEX audit_subject ON audit(project,requirement,seq DESC);
 CREATE TABLE favorites (project TEXT,member TEXT,requirement TEXT,PRIMARY KEY(project,member,requirement));
 CREATE TABLE leases (project TEXT,run TEXT,token TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(project,run));
 CREATE TABLE requests (project TEXT,actor TEXT,request TEXT,digest TEXT NOT NULL,result TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,actor,request));`,
+  'CREATE TABLE run_context(project TEXT,run TEXT,prompt TEXT NOT NULL,PRIMARY KEY(project,run));',
 ]
 function decode<T>(row: Record<string, unknown>): T {
   return JSON.parse(String(row.body)) as T

@@ -1,0 +1,89 @@
+import { z } from 'zod'
+import { brief, design, id, plan, text } from './commands.ts'
+import { engines, roles, taskRoles, type Role } from './model.ts'
+
+const token = z.string().min(32).max(128)
+export const poll = z.strictObject({
+  instance: id,
+  engines: z.array(z.enum(engines)).min(1).max(2),
+})
+export const order = z.strictObject({
+  project: z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/),
+  requirement: z.string().regex(/^[A-Z][A-Z0-9]{1,11}-[1-9][0-9]*$/),
+  id: z.uuid(),
+  role: z.enum(roles),
+  engine: z.enum(engines),
+  prompt: z.string().min(1).max(110000),
+  lease: token,
+})
+export const step = z.strictObject({
+  tag: z.enum(['start', 'read', 'edit', 'command', 'message', 'other']),
+  text: z.string().min(1).max(180),
+})
+const lease = z.strictObject({ id: z.uuid(), lease: token, steps: z.array(step).max(30) })
+export const beat = lease
+export const outcome = z.strictObject({
+  summary: text,
+  design: design.optional(),
+  plan: plan.optional(),
+  brief: brief.optional(),
+  changes: z.array(z.string().max(400)).max(200).optional(),
+  diff: z.string().max(64000).optional(),
+  usage: z
+    .strictObject({ input: z.number().int().nonnegative(), output: z.number().int().nonnegative() })
+    .optional(),
+})
+export const finish = lease.extend({
+  completion: z.discriminatedUnion('status', [
+    z.strictObject({ status: z.literal('succeeded'), result: outcome }),
+    z.strictObject({
+      status: z.literal('failed'),
+      error: z.enum([
+        'sdk_error',
+        'invalid_output',
+        'workspace_error',
+        'timeout',
+        'cancelled',
+        'credentials',
+        'interrupted',
+      ]),
+    }),
+  ]),
+})
+export type Progress = z.infer<typeof step>
+export type Completion = z.infer<typeof finish>['completion']
+export type Heartbeat = z.infer<typeof beat>
+export type Finish = z.infer<typeof finish>
+
+export function expectedOutput(role: Role) {
+  if (role === 'analyst') return z.strictObject({ summary: text, brief })
+  if (role === 'planner') return z.strictObject({ summary: text, plan })
+  if (role === 'designer' || role === 'architect') return z.strictObject({ summary: text, design })
+  return z.strictObject({ summary: text })
+}
+
+// Both SDKs accept the common subset of JSON Schema. Apply stricter limits after decoding.
+const string = { type: 'string' }
+const array = (items: unknown) => ({ type: 'array', items })
+const object = (properties: Record<string, unknown>) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+})
+export function outputSchema(role: Role) {
+  const properties: Record<string, unknown> = { summary: string }
+  if (role === 'analyst')
+    properties.brief = object({ title: string, description: string, criteria: array(string) })
+  if (role === 'designer' || role === 'architect')
+    properties.design = object({ solution: string, validation: string, risks: string })
+  if (role === 'planner')
+    properties.plan = array(
+      object({
+        title: string,
+        role: { type: 'string', enum: [...taskRoles] },
+        after: array({ type: 'integer' }),
+      }),
+    )
+  return object(properties)
+}

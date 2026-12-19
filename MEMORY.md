@@ -13,3 +13,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Strict project configuration separates human roles, channel and runner keys, callbacks and fixed endpoints. Six tests and typecheck passed. npm audit reported zero production findings.
 - Added strict command schemas, deduplicated intake, dismissal, restore and atomic source linking. Eight tests passed including duplicate and mixed selection rollback.
 - Implemented design, plan and task lifecycle, human reviews, acceptance, optional separate reviewers, cascading reopen and version conflict checks. Eleven tests passed.
+- Added explicit engine selection, bounded queue, frozen prompts, structured results, expiry and cancellation handling. Fourteen tests passed. No external runs.
