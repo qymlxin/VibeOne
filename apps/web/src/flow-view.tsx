@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronRight, Download, RefreshCw } from 'lucide-react'
-import { usageWindows } from '../../packages/contracts/usage.ts'
+import { usageWindows } from '../../../packages/contracts/usage.ts'
 import {
   measurements,
   pageSize,
@@ -10,10 +10,10 @@ import {
   type FlowScope,
   type FlowSelection,
   type FlowStage,
-} from '../../packages/contracts/flow.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
-import { stagesText } from '../../apps/web/src/labels.ts'
-import '../../apps/web/src/usage.css'
+} from '../../../packages/contracts/flow.ts'
+import { downloadJson } from './download.ts'
+import { stagesText } from './labels.ts'
+import './usage.css'
 import './flow-view.css'
 
 const captions: Record<FlowScope, string> = {

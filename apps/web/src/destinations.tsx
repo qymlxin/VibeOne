@@ -27,6 +27,7 @@ import type { Detail, Integration, RunSummary } from '../../../packages/contract
 import { useApp, useEndpoint, usePage, request } from './api.ts'
 import type { UsageReport, UsageWindow } from '../../../packages/contracts/usage.ts'
 import { AuditPanel } from './audit-panel.tsx'
+import { FlowPage } from './flow-page.tsx'
 import { Usage } from './usage-view.tsx'
 import { Readiness } from './readiness-view.tsx'
 import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
@@ -66,6 +67,15 @@ function ProjectQueue({ review = false }: { review?: boolean }) {
         review
           ? '仅列出你有权批准的方案、代码、验收和变更申请。'
           : '通过验收的需求及历史发布计划。创建、审批、下发与回执单独留痕。'
+      }
+      action={
+        !review &&
+        allowed(ws.member, 'product') && (
+          <button className="outline" onClick={() => go('flow')}>
+            <ChartColumn size={16} />
+            交付度量
+          </button>
+        )
       }
     >
       <Toolbar query={q} search={search}>
@@ -695,6 +705,8 @@ export function Destination() {
       return <ProjectQueue />
     case 'worker':
       return <WorkerPage />
+    case 'flow':
+      return <FlowPage />
     case 'usage':
       return <UsagePage />
     case 'runs':

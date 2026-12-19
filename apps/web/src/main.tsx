@@ -353,6 +353,7 @@ function Shell({
                 const selected =
                   current.view === name ||
                   (name === 'runs' && ['usage', 'worker'].includes(current.view)) ||
+                  (name === 'releases' && current.view === 'flow') ||
                   (name === 'resources' && current.view === 'topology') ||
                   (name === 'integrations' && ['connections', 'readiness'].includes(current.view))
                 const count = field ? ws.counts[field] : 0

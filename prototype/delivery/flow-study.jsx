@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Moon, Sun, ChartColumn } from 'lucide-react'
 import { usageDates } from '../../packages/contracts/usage.ts'
 import { stages } from '../../packages/contracts/model.ts'
-import { ProjectFlow } from './flow-view.tsx'
+import { ProjectFlow } from '../../apps/web/src/flow-view.tsx'
 const captured = '2026-12-19T18:04:41.000Z'
 const base = { scope: 'delivery', days: 30, offset: 0 }
 const at = (k) => new Date(Date.parse(captured) - k * 3_600_000).toISOString()
