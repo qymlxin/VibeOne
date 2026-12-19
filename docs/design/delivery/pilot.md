@@ -15,3 +15,11 @@ A deployment administrator needs the same source revision, prototype, API contra
 ## Acceptance
 
 Test missing versions, duplicate paths and conflicting records, incomplete graphs, component isolation, unsafe archive paths, new-directory semantics and tampering. Unpack outside Git, install, compile, run the tests, verify the contracts and load the standalone preview. Exercise the optional image with fresh local credentials and a persisted requirement across container replacement. Existing output must survive retries.
+
+## A recorded trial using a single requirement
+
+A buyer should be able to follow a single change from the original messages through a failed check and a recovered service. Use the real delivery controls, including the return and retry paths. Follow [Playwright video capture](https://playwright.dev/docs/videos), the [W3C media accessibility guidance](https://www.w3.org/WAI/media/av/) and the contextual work views reviewed in [Orca](https://github.com/stablyai/orca). Use a disposable store with the standard synthetic demo data. Prevent outbound browser requests. Never write to the user’s running demo or invoke a model, production release or messaging channel.
+
+Present the unmodified desktop application in a 1600 × 900 video. Reserve a separate strip at the bottom for a chapter number, short stage name, one legible Chinese sentence and an explicit local-demo label. Preserve the original four-bar mark. Use a dark background with light text and a quiet accent. Show the controls for several seconds before moving on. Include a text alternative, without synthetic voices or success claims for the external steps.
+
+Check a sample frame before recording. Replay the whole path, assert the requirement number and source count, show a blocked dependency or failed check, verify the disabled action after an incident, observe the recheck after recovery and reload the archive. Verify the downloaded record’s checksum. Inspect the encoded frames and timing and ensure no screen content is covered. The video and trial data stay outside the repository and both installation packages.
