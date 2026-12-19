@@ -36,6 +36,7 @@
 - [Release ownership](design/delivery/environments.md)
 - [Account sessions](design/delivery/continuity.md)
 - [GitLab intake](design/delivery/gitlab.md)
+- [Jira Cloud and channel filtering](design/delivery/jira.md)
 - [Integration exercise](design/delivery/integration-lab.md)
 - [Runtime evidence](design/delivery/telemetry.md)
 - [Operations](design/delivery/operations.md)

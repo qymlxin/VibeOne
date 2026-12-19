@@ -36,6 +36,7 @@
 - [发布互斥](design/delivery/environments.zh-CN.md)
 - [会话连续性](design/delivery/continuity.zh-CN.md)
 - [GitLab 收件](design/delivery/gitlab.zh-CN.md)
+- [Jira Cloud 与来源筛选](design/delivery/jira.zh-CN.md)
 - [接入演练](design/delivery/integration-lab.zh-CN.md)
 - [运维摘要](design/delivery/telemetry.zh-CN.md)
 - [运维恢复](design/delivery/operations.zh-CN.md)
