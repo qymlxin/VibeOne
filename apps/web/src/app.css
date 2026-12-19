@@ -618,3 +618,68 @@ summary {
     padding: 4px;
   }
 }
+
+.integration {
+  margin-block: 30px;
+}
+.integration h2 {
+  font-size: 15px;
+}
+.integration .wide-row strong + .muted {
+  margin: 0;
+}
+.integration .wide-row + .muted {
+  margin-top: 10px;
+}
+.queue-line .grow {
+  min-width: min(210px, 100%);
+  overflow-wrap: anywhere;
+}
+.queue-line > .status {
+  white-space: nowrap;
+}
+.queue-line .clusters.muted {
+  gap: 13px;
+}
+.detail .crumb {
+  white-space: nowrap;
+}
+.tabs button {
+  white-space: nowrap;
+}
+.destination .note + .toolbar {
+  margin-top: 15px;
+}
+@media (max-width: 760px) {
+  .queue-line .grow {
+    min-width: 100%;
+    order: 1;
+  }
+  .queue-line > .status,
+  .wide-row > .badge {
+    flex: none !important;
+  }
+  .queue-line > time {
+    margin-left: auto;
+  }
+  .integration .wide-row > .grow {
+    min-width: 115px;
+  }
+}
+
+.detail .crumb code,
+.destination .crumb > strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 375px) {
+  .crumb .section-name,
+  .crumb .section-name + svg {
+    display: none;
+  }
+  .detail .crumb {
+    gap: 3px;
+    padding-inline: 10px;
+  }
+}

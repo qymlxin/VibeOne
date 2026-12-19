@@ -199,7 +199,7 @@ function Suggestions({ plan }: { plan: TaskSuggestion[] }) {
     </div>
   )
 }
-function Evidence({ run, data }: { run: Run } & DetailProps) {
+export function Evidence({ run, data }: { run: Run } & DetailProps) {
   const { apply, ws, go } = useApp()
   const [dialog, set] = useState<ReactNode>()
   const close = () => set(null),

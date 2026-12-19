@@ -1,0 +1,346 @@
+import { useState } from 'react'
+import {
+  ArrowUpRight,
+  Bot,
+  ChevronRight,
+  CircleDot,
+  GitPullRequest,
+  Inbox as Mail,
+  MessageSquare,
+  Plug,
+  Radio,
+  Rocket,
+  Server,
+  Webhook,
+  type LucideIcon,
+} from 'lucide-react'
+import { allowed, isActive, type Delivery, type Run } from '../../../packages/contracts/model.ts'
+import type { Detail, Integration, RunSummary } from '../../../packages/contracts/views.ts'
+import { useApp, useEndpoint, usePage, request } from './api.ts'
+import { actionText, age, releaseText, roleText, when } from './labels.ts'
+import {
+  Form,
+  MemberName,
+  Modal,
+  PageShell,
+  Pager,
+  Priority,
+  SearchBox,
+  Status,
+  Waiting,
+  Empty,
+  type Close,
+} from './ui.tsx'
+import { Entries, Toolbar } from './collection.tsx'
+import { Timeline } from './work.tsx'
+import { Evidence, RunLine } from './agents.tsx'
+import { Inbox } from './inbox.tsx'
+import { Incidents, Resources } from './operations.tsx'
+
+function ProjectQueue({ review = false }: { review?: boolean }) {
+  const { ws, go } = useApp()
+  const [q, search] = useState('')
+  const rows = usePage('requirement', review ? 'reviews' : 'releases', q)
+  return (
+    <PageShell
+      subtitle={
+        review
+          ? '仅列出你有权批准的方案、代码、验收和变更申请。'
+          : '通过验收的需求及历史发布计划。创建、审批、下发与回执单独留痕。'
+      }
+    >
+      <Toolbar query={q} search={search}>
+        <small>{rows.data?.total ?? '–'} 项需求</small>
+      </Toolbar>
+      <Entries query={rows} empty={review ? '暂无待你评审的需求。' : '暂无发布记录。'}>
+        {(r) => {
+          const deploy = !review || r.stage === 'release' || r.stage === 'observation'
+          const Label = deploy ? Rocket : GitPullRequest
+          const environment = ws.environments.find((e) => e.id === r.release?.environment)
+          return (
+            <button
+              key={r.id}
+              className="wide-row record queue-line"
+              onClick={() => go('work', r.id, deploy ? 'delivery' : 'design')}
+            >
+              <Label size={17} />
+              <code>{r.id}</code>
+              <div className="grow">
+                <strong>{r.title}</strong>
+                <div className="clusters muted">
+                  <Priority level={r.priority} />
+                  <MemberName id={r.owner} />
+                  {r.release && deploy && (
+                    <span>
+                      {environment?.name ?? r.release.environment} · {r.release.artifact}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Status stage={r.stage} />
+              {r.release && deploy && <span className="badge">{releaseText[r.release.state]}</span>}
+              <time>{age(r.updatedAt)}</time>
+              <ChevronRight size={16} />
+            </button>
+          )
+        }}
+      </Entries>
+    </PageShell>
+  )
+}
+function Inspect({ selected, close }: Close & { selected: RunSummary }) {
+  const { go } = useApp()
+  const run = useEndpoint<Run>('/runs/' + selected.id, isActive(selected) ? 2200 : undefined)
+  const info = useEndpoint<Detail>('/requirements/' + selected.requirement)
+  return (
+    <Modal wide close={close} title={roleText[selected.role] + ' · ' + selected.requirement}>
+      <button className="wide-row" onClick={() => go('work', selected.requirement, 'agents')}>
+        {info.data?.item.title ?? '查看对应需求'}
+        <ArrowUpRight size={15} />
+      </button>
+      {run.data && info.data ? (
+        <>
+          <div className="wide-row">
+            <RunLine run={run.data} />
+          </div>
+          <Evidence run={run.data} data={info.data} />
+        </>
+      ) : (
+        <Waiting
+          error={run.error ?? info.error}
+          retry={() => {
+            void run.refetch()
+            void info.refetch()
+          }}
+        />
+      )}
+    </Modal>
+  )
+}
+function Runs() {
+  const { ws, go } = useApp()
+  const [q, search] = useState(''),
+    [scope, set] = useState('all'),
+    [picked, select] = useState<RunSummary>()
+  const list = usePage('run', scope, q)
+  return (
+    <PageShell subtitle="从需求的 AI 协作页发起执行。在此查看结果、步骤和取消状态。">
+      {!ws.available.length && (
+        <div className="note">
+          项目暂无在线执行器。
+          <button className="link" onClick={() => go('integrations')}>
+            查看官方 SDK 连接状态
+            <ChevronRight size={13} />
+          </button>
+        </div>
+      )}
+      <Toolbar
+        query={q}
+        search={search}
+        placeholder="搜索需求编号、角色标识或引擎"
+        scope={scope}
+        change={set}
+        filters={{ all: '全部', active: '执行中', failed: '失败' }}
+      />
+      <Entries query={list} empty="没有匹配的执行记录。">
+        {(run) => (
+          <button key={run.id} className="wide-row" onClick={() => select(run)}>
+            <code>{run.requirement}</code>
+            <RunLine run={run} />
+            <ChevronRight size={15} />
+          </button>
+        )}
+      </Entries>
+      {picked && (
+        <Inspect
+          selected={list.data?.items.find((r) => r.id === picked.id) ?? picked}
+          close={() => select(undefined)}
+        />
+      )}
+    </PageShell>
+  )
+}
+const statusText: Record<Integration['status'], string> = {
+  disabled: '未配置',
+  configured: '已配置',
+  connected: '已连接',
+  failed: '异常',
+  starting: '连接中',
+  disconnected: '未连接',
+}
+const kinds: Record<Integration['kind'], LucideIcon> = {
+  issue: Mail,
+  chat: MessageSquare,
+  event: Webhook,
+  alert: Radio,
+  engine: Bot,
+  plugin: Plug,
+  draft: Server,
+}
+const messageStatus: Record<Delivery['status'], string> = {
+  queued: '排队中',
+  sending: '发送中',
+  delivered: '已投递',
+  failed: '投递失败',
+}
+function Outbox() {
+  const { ws, url, refresh } = useApp(),
+    [failed, choose] = useState<Delivery>()
+  const list = usePage('delivery')
+  return (
+    <>
+      <h2>插件事件投递</h2>
+      <Entries query={list} empty="还没有待投递或已投递的事件。">
+        {(d) => (
+          <div className="record" key={d.id}>
+            <div className="clusters">
+              <code>{d.subscription}</code>
+              <strong>{actionText(d.event)}</strong>
+              <span className="grow" />
+              <span
+                className={
+                  'badge ' +
+                  (d.status === 'failed' ? 'bad' : d.status === 'delivered' ? 'good' : '')
+                }
+              >
+                {messageStatus[d.status]}
+              </span>
+              {d.status === 'failed' && allowed(ws.member, 'admin') && (
+                <button className="outline small" onClick={() => choose(d)}>
+                  重新投递
+                </button>
+              )}
+            </div>
+            <p className="muted">
+              {when(d.createdAt)} · 已尝试 {d.attempts} 次 · #{d.event.seq} {d.message ?? ''}
+            </p>
+          </div>
+        )}
+      </Entries>
+      {failed && (
+        <Form
+          title="重新投递插件事件"
+          submit="确认重试"
+          close={() => choose(undefined)}
+          send={async () => {
+            await request(url + '/deliveries/' + failed.id + '/retry', {})
+            await refresh()
+          }}
+        >
+          <p>
+            使用同一事件编号向 {failed.subscription} 重新投递 #{failed.event.seq}
+            ，请确认接收端会去重。
+          </p>
+        </Form>
+      )}
+    </>
+  )
+}
+function Integrations() {
+  const { ws, demo } = useApp()
+  const sections: [string, Integration['kind'][]][] = [
+    ['代码与角色执行', ['engine']],
+    ['需求入口与整理', ['issue', 'event', 'chat', 'draft']],
+    ['告警与插件', ['alert', 'plugin']],
+  ]
+  const hasPlugins = ws.integrations.some((i) => i.kind === 'plugin')
+  return (
+    <PageShell subtitle="连接由企业管理员在实例配置中维护。此页展示当前项目的状态，不显示访问凭据。">
+      {demo && (
+        <p className="note info">
+          本机演示仅连接本服务的健康端点。消息样例、人员和发布演练均使用独立的演示数据。
+        </p>
+      )}
+      {sections.map(([name, types]) => (
+        <section key={name} className="integration">
+          <h2>{name}</h2>
+          {ws.integrations
+            .filter((i) => types.includes(i.kind))
+            .map((i) => {
+              const Icon = kinds[i.kind]
+              return (
+                <div className="wide-row" key={i.id}>
+                  <Icon size={18} />
+                  <div className="grow">
+                    <strong>{i.name}</strong>
+                    <div className="muted">{i.description}</div>
+                  </div>
+                  <span
+                    className={
+                      'badge ' +
+                      (i.status === 'connected'
+                        ? 'good'
+                        : i.status === 'configured'
+                          ? 'blue'
+                          : i.status === 'failed'
+                            ? 'bad'
+                            : '')
+                    }
+                  >
+                    <CircleDot size={13} />
+                    {statusText[i.status]}
+                  </span>
+                </div>
+              )
+            })}
+          {types.includes('engine') && (
+            <div className="muted">
+              执行器需要项目专用凭据、隔离的仓库检出和对应供应商的 API 密钥。启动{' '}
+              <code>npm run worker</code> 后根据心跳更新连接。
+            </div>
+          )}
+        </section>
+      ))}
+      {hasPlugins ? (
+        <Outbox />
+      ) : (
+        <p className="note list-actions">
+          扩展订阅使用签名 CloudEvents 1.0。管理员可按事件类别配置 HTTPS 接收端。
+        </p>
+      )}
+    </PageShell>
+  )
+}
+function Audit() {
+  const [q, search] = useState('')
+  const list = usePage('audit', 'all', q)
+  return (
+    <PageShell subtitle="按最新事件排序，关联人员、对象、操作标识和证据。">
+      <div className="toolbar">
+        <small>{list.data?.total ?? '–'} 条记录</small>
+        <span className="grow" />
+        <SearchBox value={q} change={search} placeholder="搜索成员、操作标识、编号或内容" />
+      </div>
+      {!list.data ? (
+        <Waiting error={list.error} retry={list.refetch} />
+      ) : !list.data.total ? (
+        <Empty>没有匹配的记录。</Empty>
+      ) : (
+        <>
+          <Timeline entries={list.data.items} showLinks />
+          <Pager page={list.data} jump={list.jump} />
+        </>
+      )}
+    </PageShell>
+  )
+}
+export function Destination() {
+  switch (useApp().current.view) {
+    case 'inbox':
+      return <Inbox />
+    case 'reviews':
+      return <ProjectQueue review />
+    case 'releases':
+      return <ProjectQueue />
+    case 'runs':
+      return <Runs />
+    case 'resources':
+      return <Resources />
+    case 'incidents':
+      return <Incidents />
+    case 'integrations':
+      return <Integrations />
+    case 'audit':
+      return <Audit />
+  }
+}

@@ -119,7 +119,7 @@ function Document({ data }: DetailProps) {
     <>
       <div className="crumb">
         <Back />
-        需求池
+        <span className="section-name">需求池</span>
         <ChevronRight size={14} />
         <code>{item.id}</code>
         <Icon icon={Copy} label="复制编号" onClick={copy} />
