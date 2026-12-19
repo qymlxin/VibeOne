@@ -1,0 +1,229 @@
+import Fastify from 'fastify'
+import cookies from '@fastify/cookie'
+import helmet from '@fastify/helmet'
+import rateLimit from '@fastify/rate-limit'
+import staticFiles from '@fastify/static'
+import { z } from 'zod'
+import { beat, finish, poll } from '../../packages/contracts/runner.ts'
+import { type Config, getProject, authorize } from './config.ts'
+import { secureAccess, machine, parameter, projectId } from './auth.ts'
+import { type Store } from './store.ts'
+import { executeCommand } from './commands.ts'
+import { Problem, requireThat } from './errors.ts'
+import { Runs } from './runs.ts'
+import { Pipelines, receipt, confirm } from './releases.ts'
+import { Plugins } from './plugins.ts'
+import { Probes } from './probes.ts'
+import { ChatConnections } from './chat.ts'
+import { draftFromIntake } from './bot.ts'
+import { receive } from './intake.ts'
+import { cloudEvent, github } from './channels.ts'
+import { acceptAlerts } from './incidents.ts'
+import { detail, pageQuery, page, workspace } from './views.ts'
+
+export interface ServerOptions {
+  config: Config
+  store: Store
+  origin: string
+  demo?: boolean
+  publicDir?: string
+  background?: boolean
+}
+export async function createServer(options: ServerOptions) {
+  const { config, store, origin, publicDir, demo = false, background = false } = options
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 512 * 1024,
+    requestTimeout: 60_000,
+    connectionTimeout: 65_000,
+  })
+  await app.register(cookies)
+  await app.register(rateLimit, { max: 600, timeWindow: 60_000 })
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        fontSrc: ["'self'", 'data:'],
+        frameAncestors: ["'none'"],
+        objectSrc: ["'none'"],
+        connectSrc: ["'self'"],
+        upgradeInsecureRequests: origin.startsWith('https:') ? [] : null,
+      },
+    },
+    hsts: origin.startsWith('https:'),
+    referrerPolicy: { policy: 'no-referrer' },
+  })
+  app.setErrorHandler((error, req, reply) => {
+    if (error instanceof Problem)
+      return reply.code(error.statusCode).send({ code: error.code, message: error.message })
+    if (error instanceof z.ZodError) {
+      const fields = error.issues
+        .map((i) => i.path.join('.'))
+        .filter(Boolean)
+        .slice(0, 5)
+      return reply.code(400).send({
+        code: 'invalid_input',
+        message: '请核对必填项、格式与长度' + (fields.length ? ' · ' + fields.join('，') : ''),
+      })
+    }
+    const status =
+      (error as { statusCode?: number })?.statusCode ?? (error instanceof SyntaxError ? 400 : 500)
+    if (status >= 400 && status < 500)
+      return reply.code(status).send({
+        code: 'bad_request',
+        message: status === 429 ? '请求过于频繁，请稍后重试' : '请求格式无效',
+      })
+    console.error('Service error', req.id, req.routeOptions.url, (error as Error)?.name)
+    return reply
+      .code(500)
+      .send({ code: 'internal', message: '操作失败，请稍后重试', request: req.id })
+  })
+  app.setNotFoundHandler(async (_req, reply) =>
+    reply.code(404).send({ code: 'not_found', message: '未找到资源' }),
+  )
+  const sessions = secureAccess(app, config, store, origin, demo)
+  const runs = new Runs(store),
+    chat = new ChatConnections(),
+    plugins = new Plugins(config, store),
+    probes = new Probes(),
+    pipelines = new Pipelines(config, store)
+  app.get('/healthz', async () => ({ status: 'ok' }))
+  const base = '/api/projects/:project'
+  app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
+  app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
+  app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
+  app.get(base + '/runs/:id', async (req) => {
+    const ctx = sessions(req)
+    return store.get(ctx.project.id, 'run', parameter(req))
+  })
+  app.post(base + '/commands', async (req) => {
+    const ctx = sessions(req)
+    const key = z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,128}$/)
+      .parse(req.headers['idempotency-key'])
+    return executeCommand(ctx, runs, key, req.body)
+  })
+  app.post(
+    base + '/probes/:id',
+    { config: { rateLimit: { max: 60, timeWindow: 60_000 } } },
+    async (req) => probes.run(sessions(req), config, parameter(req)),
+  )
+  app.post(
+    base + '/draft',
+    { config: { rateLimit: { max: 12, timeWindow: 60_000 } } },
+    async (req) => draftFromIntake(sessions(req), config, req.body),
+  )
+  app.post(base + '/deliveries/:id/retry', async (req) => {
+    const { member, project } = sessions(req)
+    authorize(member, 'admin')
+    const id = parameter(req)
+    store.atomic(() => {
+      plugins.retry(project.id, id)
+      store.event(project.id, member, {
+        type: 'plugin.retry',
+        subject: id,
+        note: '手动重试订阅投递',
+      })
+    })
+    return { id }
+  })
+  await app.register(async (machineApi) => {
+    machineApi.addContentTypeParser(
+      'application/cloudevents+json',
+      { parseAs: 'string' },
+      machineApi.getDefaultJsonParser('error', 'error'),
+    )
+    machineApi.post('/api/hooks/:project/intake', async (req) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.intakeKey)
+      return store.atomic(() => receive(store, p.id, cloudEvent(req.body)))
+    })
+    machineApi.post('/api/hooks/:project/alerts', async (req) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.alertKey)
+      return acceptAlerts(store, p, req.body)
+    })
+    machineApi.post('/api/hooks/:project/receipts/:id', async (req) => {
+      const project = getProject(config, projectId(req)),
+        env = parameter(req)
+      const target = project.environments.find((t) => t.id === env)
+      machine(req, config, target?.delivery === 'webhook' ? target.receiptKey : undefined)
+      return confirm(store, project, env, receipt.parse(req.body))
+    })
+    const worker = '/api/runners/:project/'
+    machineApi.post(worker + 'poll', async (req) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.runnerKey)
+      const data = poll.parse(req.body)
+      return runs.claim(p, data.instance, data.engines)
+    })
+    machineApi.post(worker + 'heartbeat', async (req) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.runnerKey)
+      return runs.heartbeat(p.id, beat.parse(req.body))
+    })
+    machineApi.post(worker + 'finish', async (req) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.runnerKey)
+      return runs.finish(p.id, finish.parse(req.body))
+    })
+  })
+  await app.register(async (githubApi) => {
+    githubApi.removeContentTypeParser('application/json')
+    githubApi.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, bytes, done) =>
+      done(null, bytes),
+    )
+    githubApi.post('/api/hooks/:project/github', async (req) => {
+      const p = getProject(config, projectId(req))
+      requireThat(p.github && Buffer.isBuffer(req.body), '未配置 GitHub 收件或请求格式不正确', 400)
+      const entry = github(
+        req.body,
+        config.secret(p.github.secret),
+        String(req.headers['x-hub-signature-256'] ?? ''),
+        String(req.headers['x-github-event'] ?? ''),
+        p.github.repository,
+      )
+      return entry ? store.atomic(() => receive(store, p.id, entry)) : { ignored: true }
+    })
+  })
+  if (publicDir)
+    await app.register(staticFiles, {
+      root: publicDir,
+      dotfiles: 'deny',
+      index: 'index.html',
+      cacheControl: false,
+    })
+  if (background) {
+    let inflight: Promise<void> | undefined
+    const tick = () => {
+      if (inflight) return
+      inflight = (async () => {
+        runs.sweep()
+        await Promise.all([plugins.drain(), pipelines.drain()])
+      })()
+        .catch(() => {
+          console.error('Background delivery failed')
+        })
+        .finally(() => {
+          inflight = undefined
+        })
+    }
+    let interval: ReturnType<typeof setInterval>
+    app.addHook('onReady', async () => {
+      await chat.start(config, store)
+      tick()
+      interval = setInterval(tick, 2000)
+      interval.unref()
+    })
+    app.addHook('onClose', async () => {
+      clearInterval(interval)
+      await inflight
+      await chat.close()
+    })
+  }
+  return app
+}

@@ -1,0 +1,119 @@
+import { randomBytes } from 'node:crypto'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
+import type { Session } from '../../packages/contracts/views.ts'
+import type { Context } from './context.ts'
+import { type Config, digest, getMember, getProject, sameToken, projectKey } from './config.ts'
+import { Problem, requireThat } from './errors.ts'
+import type { Store } from './store.ts'
+import { id } from '../../packages/contracts/commands.ts'
+
+const login = z.strictObject({ token: z.string().trim().max(4096).optional() })
+const params = z.object({ project: projectKey })
+const maxAge = 8 * 60 * 60
+export const parameter = (req: FastifyRequest) => z.object({ id }).parse(req.params).id
+export const projectId = (req: FastifyRequest) => params.parse(req.params).project
+export function bearer(req: FastifyRequest) {
+  return /^Bearer ([^\s]+)$/i.exec(req.headers.authorization ?? '')?.[1]
+}
+export function machine(req: FastifyRequest, config: Config, secret?: string) {
+  requireThat(
+    secret && sameToken(bearer(req), config.secret(secret)),
+    '接入凭据无效',
+    401,
+    'invalid_credential',
+  )
+}
+export function secureAccess(
+  app: FastifyInstance,
+  config: Config,
+  store: Store,
+  origin: string,
+  demo: boolean,
+) {
+  const publicUrl = new URL(origin)
+  const secure = publicUrl.protocol === 'https:'
+  const cookie = secure ? '__Host-vibeone' : 'vibeone-' + (publicUrl.port || 'local')
+  const sessions = new Map<string, { id: string; expires: number }>()
+  function clean() {
+    for (const [token, session] of sessions)
+      if (session.expires <= Date.now()) sessions.delete(token)
+  }
+  function owner(token?: string) {
+    if (!token) return undefined
+    return config.users.find((user) => sameToken(token, config.secret(user.key)))?.id
+  }
+  function active(req: FastifyRequest) {
+    if (req.headers.authorization) return owner(bearer(req))
+    const token = req.cookies[cookie]
+    if (!token) return undefined
+    const session = sessions.get(digest(token))
+    return session && session.expires > Date.now() ? session.id : undefined
+  }
+  function describe(uid?: string): Session {
+    const projects = config.projects.filter((p) => p.members.some((m) => uid === m.id))
+    const user = projects[0]?.members.find((m) => uid === m.id)
+    return {
+      demo,
+      user: user ? { id: user.id, name: user.name } : null,
+      projects: projects.map((p) => ({ id: p.id, name: p.name })),
+    }
+  }
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store')
+    if (req.url === '/healthz') return
+    requireThat(
+      req.headers.host?.toLowerCase() === publicUrl.host.toLowerCase(),
+      '主机与服务配置不符',
+      403,
+    )
+    if (req.headers.origin !== undefined)
+      requireThat(req.headers.origin === publicUrl.origin, '禁止跨站请求', 403)
+    if (
+      !['GET', 'HEAD'].includes(req.method) &&
+      !req.url.startsWith('/api/hooks/') &&
+      !req.url.startsWith('/api/runners/') &&
+      !bearer(req)
+    ) {
+      requireThat(
+        req.headers['x-vibeone'] === 'web' && req.headers.origin === publicUrl.origin,
+        '写入需要同源验证',
+        403,
+      )
+    }
+  })
+  app.get('/api/session', async (req) => describe(active(req)))
+  app.post(
+    '/api/session',
+    { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      const { token } = login.parse(req.body)
+      const uid = demo && !token ? config.users[0]?.id : owner(token)
+      requireThat(uid && describe(uid).user, '用户访问密钥无效或未分配项目', 401, 'unauthorized')
+      clean()
+      if (req.cookies[cookie]) sessions.delete(digest(req.cookies[cookie]))
+      requireThat(sessions.size < 10_000, '会话已满，请稍后重试', 503)
+      const value = randomBytes(32).toString('base64url')
+      sessions.set(digest(value), { id: uid, expires: Date.now() + maxAge * 1000 })
+      reply.setCookie(cookie, value, {
+        path: '/',
+        sameSite: 'strict',
+        httpOnly: true,
+        secure,
+        maxAge,
+      })
+      return describe(uid)
+    },
+  )
+  app.delete('/api/session', async (req, reply) => {
+    if (req.cookies[cookie]) sessions.delete(digest(req.cookies[cookie]))
+    reply.clearCookie(cookie, { path: '/', httpOnly: true, sameSite: 'strict', secure })
+    return describe()
+  })
+  return (req: FastifyRequest): Context => {
+    const uid = active(req)
+    if (!uid) throw new Problem(401, 'unauthorized', '请重新登录')
+    const project = getProject(config, projectId(req))
+    return { store, project, member: getMember(project, uid) }
+  }
+}
