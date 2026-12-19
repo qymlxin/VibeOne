@@ -82,7 +82,16 @@ export interface DetailProps {
 export const blocked = (data: Detail) =>
   data.item.status === 'withdrawn' || data.runs.some(isActive)
 
-export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: () => void }) {
+export function NextStep({
+  data,
+  stale,
+  viewFindings,
+}: {
+  data: Detail
+  stale?: boolean
+  viewFindings: () => void
+}) {
+  const [submission, preview] = useState<Pick<Detail, 'item' | 'build'>>()
   const { current, ws, go } = useApp()
   const [dialog, set] = useState<ReactNode>()
   const { item } = data,
@@ -118,7 +127,7 @@ export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: (
           ? primary('修订原型', () => set(<DesignForm {...props} />))
           : primary('验证原型', () => set(<VerifyScreens {...props} />))
       if (!item.tasks.length) return primary('拆解任务', () => set(<TaskForm {...props} />))
-      return primary('提交方案', () => set(<SubmitForm {...props} />))
+      return primary('提交方案', () => preview({ item }))
     }
     if (['review', 'codeReview', 'acceptance'].includes(stage) && allowed(me, 'reviewer')) {
       if (
@@ -146,7 +155,7 @@ export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: (
           ) : (
             primary('查看构建', () => visit('tasks'))
           )
-        return primary('提交代码评审', () => set(<SubmitForm {...props} build={data.build} />))
+        return primary('提交代码评审', () => preview({ item, build: data.build }))
       }
       if (current.tab !== 'tasks') return primary('查看任务', () => visit('tasks'))
     }
@@ -158,6 +167,14 @@ export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: (
     <>
       {next()}
       {dialog}
+      {submission && (
+        <SubmitForm
+          {...submission}
+          close={() => preview(undefined)}
+          stale={stale}
+          changed={submission.item.version !== item.version}
+        />
+      )}
     </>
   )
 }

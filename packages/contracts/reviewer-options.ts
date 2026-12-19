@@ -31,7 +31,7 @@ export function reviewerOptions(
   submitter?: string,
 ): ReviewerOptions | undefined {
   if (item.status === 'withdrawn') return
-  const sender = members.find((m) => m.id === submitter)
+  const sender = submitter === undefined ? undefined : members.find((m) => m.id === submitter)
   if (submitter !== undefined && !sender) return
   const projected = sender ? projectSubmission(item, sender) : item
   if (!projected) return

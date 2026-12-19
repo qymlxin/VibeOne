@@ -2,7 +2,6 @@ import type { OpenDraft } from '../../../packages/contracts/intake-drafts.ts'
 import { DraftEvidence } from './draft-dialogs.tsx'
 import { useRef, useState } from 'react'
 import {
-  allowed,
   acceptanceProgress,
   reviewConflict,
   taskRoles,
@@ -23,6 +22,8 @@ import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { TaskOwner, candidates } from './assignment.tsx'
 import { ReviewWarning } from './review-threads-view.tsx'
+import { Reviewers } from './reviewers.tsx'
+import { reviewerOptions } from '../../../packages/contracts/reviewer-options.ts'
 import { pendingFindings } from '../../../packages/contracts/review-threads.ts'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
@@ -372,7 +373,13 @@ export function MoveTaskForm({
     </Form>
   )
 }
-export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
+export function SubmitForm({
+  item,
+  close,
+  build,
+  stale,
+  changed,
+}: Edit & { build?: Build; stale?: boolean; changed?: boolean }) {
   const { apply, go } = useApp()
   const first = item.stage === 'definition',
     design = item.stage === 'design'
@@ -414,6 +421,7 @@ export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
               : '全部任务已完成，请提供本次送审的变更证据。'}
         </p>
       </div>
+      {!first && <Reviewers item={item} preview stale={stale} changed={changed} />}
       {first && (
         <ul className="criteria">
           {item.criteria.map((c, i) => (
@@ -444,7 +452,7 @@ export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
   )
 }
 export function ReviewForm({ item, close, viewFindings }: Edit & { viewFindings: () => void }) {
-  const { apply, go, ws } = useApp()
+  const { apply, go, ws, workspaceStale } = useApp()
   const conflict = ws.separateReviews ? reviewConflict(item, ws.member.id) : undefined
   const progress = item.stage === 'acceptance' ? acceptanceProgress(item) : undefined
   const toFindings = useRef(false)
@@ -452,7 +460,7 @@ export function ReviewForm({ item, close, viewFindings }: Edit & { viewFindings:
   const incomplete = !!(progress && !progress.complete) || pending > 0
   const own = !!conflict
   const eligible = own
-    ? ws.members.filter((m) => allowed(m, 'reviewer') && !reviewConflict(item, m.id))
+    ? (reviewerOptions(item, ws.members, ws.separateReviews)?.eligible ?? [])
     : []
   const explanation = {
     submitter: '你是本次送审人',
@@ -535,15 +543,17 @@ export function ReviewForm({ item, close, viewFindings }: Edit & { viewFindings:
       {conflict && (
         <p className="warn text" role="status">
           {explanation[conflict]}，可以退回修改。
-          {eligible.length
-            ? '可由' +
-              eligible
-                .slice(0, 3)
-                .map((m) => m.name)
-                .join('、') +
-              (eligible.length > 3 ? '等成员' : '') +
-              '通过。'
-            : '暂无可审批成员，请联系管理员增配独立评审人。'}
+          {workspaceStale
+            ? '评审名单暂不可用，请刷新后核对。'
+            : eligible.length
+              ? '可由' +
+                eligible
+                  .slice(0, 3)
+                  .map((m) => m.name)
+                  .join('、') +
+                (eligible.length > 3 ? '等成员' : '') +
+                '通过。'
+              : '暂无可审批成员，请联系管理员增配独立评审人。'}
         </p>
       )}
       <label>

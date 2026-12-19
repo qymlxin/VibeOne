@@ -73,6 +73,12 @@ Object.assign(cfg, {
     { id: 'withdraw_product', key: 'USER_WITHDRAW_PRODUCT' },
     { id: 'withdraw_reviewer', key: 'USER_WITHDRAW_REVIEWER' },
     { id: 'withdraw_viewer', key: 'USER_WITHDRAW_VIEWER' },
+    { id: 'sign_admin', key: 'USER_SIGN_ADMIN' },
+    { id: 'sign_product', key: 'USER_SIGN_PRODUCT' },
+    { id: 'sign_dev', key: 'USER_SIGN_DEV' },
+    { id: 'sign_viewer', key: 'USER_SIGN_VIEWER' },
+    { id: 'roster_admin', key: 'USER_ROSTER_ADMIN' },
+    ...Array.from({ length: 9 }, (_, i) => ({ id: 'roster_qa' + i, key: 'USER_ROSTER_QA' + i })),
     { id: 'staff_admin', key: 'USER_STAFF_ADMIN' },
     { id: 'staff_product', key: 'USER_STAFF_PRODUCT' },
     { id: 'staff_viewer', key: 'USER_STAFF_VIEWER' },
@@ -209,6 +215,30 @@ Object.assign(cfg, {
         { id: 'withdraw_product', name: '景经理', roles: ['product'] },
         { id: 'withdraw_reviewer', name: '杜评审', roles: ['reviewer'] },
         { id: 'withdraw_viewer', name: '撤回观察', roles: ['viewer'] },
+      ],
+    },
+    {
+      id: 'SIGN',
+      name: '送审资格演练',
+      separateReviews: true,
+      localInvitations: true,
+      members: [
+        { id: 'sign_admin', name: '林知夏', roles: ['admin'] },
+        { id: 'sign_product', name: '姜经理', roles: ['product'] },
+        { id: 'sign_dev', name: '陈舟', roles: ['developer'] },
+        { id: 'sign_viewer', name: '评审观察', roles: ['viewer'] },
+      ],
+    },
+    {
+      id: 'ROSTER',
+      name: '多人评审演练',
+      members: [
+        { id: 'roster_admin', name: '顾经理', roles: ['admin'] },
+        ...Array.from({ length: 9 }, (_, i) => ({
+          id: 'roster_qa' + i,
+          name: i < 2 ? '齐明' : '评审人 ' + i,
+          roles: ['reviewer'],
+        })),
       ],
     },
     {

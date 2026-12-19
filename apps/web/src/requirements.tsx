@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useVisibleTab } from './visible-tab.ts'
 import { AssignmentNote } from './workload-view.tsx'
+import { Reviewers } from './reviewers.tsx'
 import {
   CalendarDays,
   Check,
@@ -200,6 +201,7 @@ function Document({ data, stale, handover, change, sync, focus }: DetailProps & 
             {!withdrawn && (
               <NextStep
                 data={data}
+                stale={stale}
                 viewFindings={() => {
                   requestFindings(true)
                   visit('design')
@@ -243,6 +245,7 @@ function Document({ data, stale, handover, change, sync, focus }: DetailProps & 
               </button>
             ))}
           </div>
+          <Reviewers item={item} stale={stale} />
           {!withdrawn && blocked(data) && tab !== 'agents' && (
             <div className="note info list-actions">
               AI 执行期间暂停需求变更。

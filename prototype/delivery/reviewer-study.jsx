@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
-import { ReviewerView } from './reviewer-view.tsx'
+import { ReviewerView } from '../../apps/web/src/reviewer-view.tsx'
 import '../../apps/web/src/form-frame.css'
 
 const choices = {
