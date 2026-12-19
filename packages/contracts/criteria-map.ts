@@ -1,11 +1,11 @@
 import type { Task } from './model.ts'
-import type { ReworkImpact } from './rework.ts'
+import type { TaskCheckpoint } from './task-proof.ts'
+export type { TaskCheckpoint } from './task-proof.ts'
 
 export type MappedTask = Pick<
   Task,
   'id' | 'title' | 'status' | 'owner' | 'dependencies' | 'criterionIndices'
 >
-export type TaskCheckpoint = ReworkImpact['prior'][number]
 export interface RelatedTask {
   id: string
   title: string

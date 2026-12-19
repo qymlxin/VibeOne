@@ -12,6 +12,7 @@ import { secureAccess, machine, parameter, projectId } from './auth.ts'
 import { type Store } from './store.ts'
 import { readEvidence } from './evidence.ts'
 import { readReworkProof } from './rework.ts'
+import { readAcceptanceProof } from './task-proof.ts'
 import { executeCommand } from './commands.ts'
 import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
@@ -243,6 +244,14 @@ export async function createServer(options: ServerOptions) {
     store.get(ctx.project.id, 'requirement', id)
     return links(ctx, id, linkQuery.parse(req.query).offset)
   })
+  app.get(
+    base + '/requirements/:id/acceptance/:revision/:task',
+    { config: { rateLimit: { max: 120, timeWindow: 60000 } } },
+    async (req, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      return readAcceptanceProof(sessions(req), req.params)
+    },
+  )
   app.get(
     base + '/requirements/:id/rework/:revision/:task',
     { config: { rateLimit: { max: 120, timeWindow: 60000 } } },

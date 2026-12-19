@@ -232,7 +232,11 @@ export interface AcceptanceCheck {
   at: string
 }
 export interface Decision {
-  acceptance?: { criteria: string[]; checks: AcceptanceCheck[] }
+  acceptance?: {
+    criteria: string[]
+    checks: AcceptanceCheck[]
+    linkedTasks?: import('./task-proof.ts').TaskCheckpoint[]
+  }
   build?: Build
   designRevision?: number
   evidence?: string

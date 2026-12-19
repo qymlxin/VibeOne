@@ -4,7 +4,7 @@ import { nodeCapacityProof } from './node-capacity.ts'
 import { businessProof } from './business.ts'
 import { objectProof } from './kube-objects.ts'
 import { domainProof } from './domain-health.ts'
-import { id } from './commands.ts'
+import { id, criterionIndices } from './commands.ts'
 import { engines, roles, sources, taskRoles } from './model.ts'
 import { runtimeKinds, sha256 as versionDigest } from './runtime.ts'
 import { checkpoint, objectId } from './runner.ts'
@@ -17,6 +17,15 @@ const identity = z.strictObject({
   role: z.enum(taskRoles),
   owner: id,
   dependencies: z.array(id),
+  criterionIndices: criterionIndices.optional(),
+})
+const taskCheckpoint = z.strictObject({
+  id,
+  owner: id,
+  status: z.enum(['todo', 'doing', 'done']),
+  completedBy: id.optional(),
+  sequence: revision.optional(),
+  evidenceSha256: sha256.optional(),
 })
 const verification = z.strictObject({ actor: id, verdict: z.enum(['pass', 'changes']), at: time })
 const confirmedAttempt = z.strictObject({
@@ -166,23 +175,12 @@ export const deliverySnapshot = z.strictObject({
       reasonSha256: sha256,
       evidenceSha256: sha256.optional(),
       reopened: z.array(id).optional(),
+      linkedTasks: z.array(taskCheckpoint).min(1).max(100).optional(),
       rework: z
         .strictObject({
           revision,
           selected: z.array(id).min(1).max(100),
-          prior: z
-            .array(
-              z.strictObject({
-                id,
-                owner: id,
-                status: z.enum(['todo', 'doing', 'done']),
-                completedBy: id.optional(),
-                sequence: revision.optional(),
-                evidenceSha256: sha256.optional(),
-              }),
-            )
-            .min(1)
-            .max(100),
+          prior: z.array(taskCheckpoint).min(1).max(100),
         })
         .optional(),
     }),

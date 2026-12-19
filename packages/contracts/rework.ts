@@ -1,29 +1,17 @@
+import type { TaskCheckpoint } from './task-proof.ts'
+export type { CompletionProof } from './task-proof.ts'
 import type { AcceptanceCheck, Actor, Decision, Requirement, Task } from './model.ts'
 
 export interface ReworkImpact {
   revision: number
   selected: string[]
-  prior: {
-    id: string
-    owner: string
-    status: Task['status']
-    completedBy?: string
-    sequence?: number
-    evidenceSha256?: string
-  }[]
+  prior: TaskCheckpoint[]
 }
 
 export interface ManualRework {
   at: string
   actor: Actor
   rework: ReworkImpact
-}
-
-export interface CompletionProof {
-  sequence: number
-  at: string
-  actor: Actor
-  evidence: string
 }
 
 export function affectedTaskIds(tasks: Pick<Task, 'id' | 'dependencies'>[], selected: string[]) {

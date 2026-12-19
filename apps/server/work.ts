@@ -15,7 +15,8 @@ import { retainedQuestions } from './clarifications.ts'
 import { openQuestions, unresolved } from '../../packages/contracts/clarifications.ts'
 import { criterionNumbers } from '../../packages/contracts/criteria-map.ts'
 import { pendingFindings } from '../../packages/contracts/review-threads.ts'
-import { finishTask, resetTasks, reworkNote } from './rework.ts'
+import { resetTasks, reworkNote } from './rework.ts'
+import { finishTask, linkedTaskCheckpoints } from './task-proof.ts'
 import { recordFinding } from './review-threads.ts'
 import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
@@ -416,6 +417,7 @@ export function work(ctx: Context, c: WorkCommand) {
         change ? c.reopened?.length : !c.reopened?.length,
         change ? '请选择至少一项要重开的任务' : '当前结论无需重开任务',
       )
+      const linkedTasks = stage === 'acceptance' ? linkedTaskCheckpoints(item) : undefined
       const rework = change ? resetTasks(item, c.reopened!) : undefined
       item.decisions.push({
         stage,
@@ -429,7 +431,7 @@ export function work(ctx: Context, c: WorkCommand) {
         build: item.build,
         acceptance:
           stage === 'acceptance'
-            ? { criteria: item.criteria, checks: item.checks ?? [] }
+            ? { criteria: item.criteria, checks: item.checks ?? [], linkedTasks }
             : undefined,
         reopened: rework?.prior.map((t) => t.id),
         rework,

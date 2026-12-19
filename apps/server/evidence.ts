@@ -6,13 +6,28 @@ import {
   type Task,
   type Build,
 } from '../../packages/contracts/model.ts'
+import type { TaskCheckpoint } from '../../packages/contracts/task-proof.ts'
 import { digest } from './config.ts'
 import type { Context } from './context.ts'
 import { requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 
 const optionalDigest = (v?: string) => (v === undefined ? undefined : digest(v))
-const assignment = ({ id, owner, role, dependencies }: Task) => ({ id, owner, role, dependencies })
+const assignment = ({ id, owner, role, dependencies, criterionIndices }: Task) => ({
+  id,
+  owner,
+  role,
+  dependencies,
+  criterionIndices,
+})
+const taskState = ({
+  id,
+  owner,
+  status,
+  completedBy,
+  sequence,
+  evidenceSha256,
+}: TaskCheckpoint) => ({ id, owner, status, completedBy, sequence, evidenceSha256 })
 
 export const relatedIncidents = `WHERE project=? AND kind='incident'
     AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?)))`
@@ -177,19 +192,11 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
       reasonSha256: digest(d.reason),
       evidenceSha256: optionalDigest(d.evidence),
       reopened: d.reopened,
+      linkedTasks: d.acceptance?.linkedTasks?.map(taskState),
       rework: d.rework && {
         revision: d.rework.revision,
         selected: d.rework.selected,
-        prior: d.rework.prior.map(
-          ({ id, owner, status, completedBy, sequence, evidenceSha256 }) => ({
-            id,
-            owner,
-            status,
-            completedBy,
-            sequence,
-            evidenceSha256,
-          }),
-        ),
+        prior: d.rework.prior.map(taskState),
       },
     })),
     checks: item.decisions.flatMap(
