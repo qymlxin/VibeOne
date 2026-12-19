@@ -58,6 +58,8 @@ The command endpoint requires `Idempotency-Key` matching `[A-Za-z0-9_-]{8,128}` 
 
 - **DingTalk**. Enable [Stream](https://github.com/open-dingtalk/dingtalk-tutorial-nodejs) for a robot. Use the client ID as `dingtalk.appId` and list exact `conversationId` values in `conversations`. Plain text callbacks are deduplicated by `msgId`. Each chat app belongs to one configured project. Both channels open outbound connections. New verified messages can be grouped using **同会话**. Receiving and grouping never send replies. Manual replies require separate configuration.
 
+- **WeCom** uses the [official intelligent bot SDK](wecom-intake.md) to receive text over its own authenticated connection. Allow exact group and sender pairs or individual direct users. Verify corporate and time evidence before any missing-field exception. Use **同会话** to group originals. WeCom has no outbound feedback action.
+
 - **Draft bot**. Choose one `bot.provider`. Use `enterprise` for a [company HTTPS service](intake-drafts.md), `ark` with a [Volcengine Ark](https://docs.volcengine.com/docs/ark/chat-api?lang=zh) model or endpoint, or `bailian` with an [Alibaba Cloud Model Studio](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope) workspace, region and model. Use a separate provider key. Product members review the destination and 1–30 pending messages, up to 32,000 UTF-16 code units serialized. Cloud providers receive the selected texts and drafting instructions. A company service receives only those texts, the protocol version and a request ID. Review the draft before saving. The bot has no tools, repository access, execution rights or auto-approval.
 
 ```json

@@ -58,6 +58,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 - **钉钉**。为机器人启用 [Stream](https://github.com/open-dingtalk/dingtalk-tutorial-nodejs)，`dingtalk.appId` 填客户端 ID，将 `conversationId` 准确写入 `conversations`。按 `msgId` 去重文本回调。一个应用只能绑定一个项目。两个渠道均主动建立出站连接。新接收且已核实的消息可按「同会话」筛选。收件与分组不会触发回告，人工回告需另行配置。
 
+- **企业微信**使用[官方智能机器人 SDK](wecom-intake.zh-CN.md)建立已认证的长连接收取文本。按群与发言人精确配对或单独授权私聊用户。允许缺项前核对企业和发送时间依据。可使用「同会话」归集原件，不支持企业微信回告。
+
 - **整理机器人**。每个项目可选一个 `bot.provider`，支持 `enterprise`（[企业自有 HTTPS 服务](intake-drafts.zh-CN.md)）、`ark`（[火山方舟](https://docs.volcengine.com/docs/ark/chat-api?lang=zh)模型或推理接入点）和 `bailian`（[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)工作空间、地域及模型）。单独配置供应商凭据。产品人员核对接收方及 1 至 30 条待处理消息，序列化后最多 32,000 个 UTF-16 码元。云服务收到所选正文与整理指令。企业服务仅收到这些正文、协议版本和请求编号。人工核对草稿后再保存。机器人没有工具、仓库权限、执行权或自动批准能力。
 
 ```json

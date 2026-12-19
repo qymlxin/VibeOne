@@ -52,6 +52,8 @@ Use the existing [official SDK long connection](https://open.feishu.cn/document/
 
 In a selected conversation, unmatched or malformed replies are skipped. Other allowed conversations keep ordinary intake behavior. GitLab, Jira Cloud and DingTalk have no verified inbound reply binding in this version. Their existing intake and independently authorized posting flows continue. Do not use copied links, names or text matches to connect replies.
 
+[WeCom](wecom-intake.md) accepts only new text for independent review in the inbox. A quoted message grants no reply binding or outbound permission.
+
 ## Check decisions and evidence
 
 1. Only new verified originals received while this option is active can acquire a binding. CSV imports, pasted tickets and originals already stored before activation cannot. A reply arriving before its original is ignored. Verify the original first, then use an authorized redelivery if available. Re-deliveries preserve the first text and decision. The duplicate key includes the project plus GitHub repository and comment IDs, or the Feishu app, conversation and message IDs. Original messages already dismissed do not take new replies.

@@ -10,6 +10,8 @@ To prepare another installation, including from the [demo](http://127.0.0.1:4317
 
 For GitHub Issues or Feishu, [review inbound business replies](source-replies.md) separately from any outbound posting rights. Both start disabled.
 
+For [WeCom text intake](wecom-intake.md), assign a dedicated bot, pair each group with its permitted speakers and approve direct users separately. Test with both missing-field exceptions disabled first.
+
 ## 2. Build a plan
 
 Use **发布与网关 → 接入向导** for a managed destination. Set separate workspace and receiver origins, the package used by your CI system, an independent health address and a workload. To integrate a custom pipeline instead, select a signed environment and provide its own checks. Use IDs to reference resources. A probe must belong to the same environment. If the CI package is already installed, use that exact name. Confirm which checks are required. Production belongs at the end of a promotion path. For production, choose **JSON 字段匹配** or **纯文本匹配** on a checked HTTP resource. See [business response checks and existing instance upgrades](business-checks.md).

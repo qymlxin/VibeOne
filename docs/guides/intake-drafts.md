@@ -76,7 +76,7 @@ npm run instance:check -- --dir "$D"
 
 ## Triage and review
 
-1. In **收件箱**, filter by channel and text. For new, authenticated Feishu and DingTalk messages, **同会话** matches the exact project, app, channel and chat. Identically named groups stay separate. Earlier records without verified conversation data remain searchable. This grouping never authorizes a reply.
+1. In **收件箱**, filter by channel and text. For new, authenticated Feishu, DingTalk and [WeCom](wecom-intake.md) messages, **同会话** matches the exact project, app, channel and chat. Identically named groups stay separate. Earlier records without verified conversation data remain searchable. This grouping never authorizes a reply.
 
 2. Collect the current page of pending messages, oldest first up to the remaining capacity of 30. Add tickets from other search results. Changing state clears the selection. Inspect **已选** to remove individual messages. Choose **AI 整理**, review the destination origin and all bodies, then explicitly authorize and send. For sensitive data, close and use manual creation instead.
 
