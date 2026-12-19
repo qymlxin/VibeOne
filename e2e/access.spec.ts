@@ -1438,4 +1438,39 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await expect(dialog.locator('.runtime-version').last()).toContainText('green 20%')
   await expect(button('批准计划')).toHaveCount(0)
   await expect(dialog).not.toContainText('EDGE_READ')
+  await page.keyboard.press('Escape')
+  const additional = await imageReady(request)
+  await page.goto(privateUrl + '/#/IM/work/' + additional.id + '/delivery')
+  await click('创建发布计划')
+  await choose('environment', 'routes')
+  await click('核验变更')
+  const comparison = dialog.getByRole('region', { name: '路由变更对比' })
+  await expect(comparison).toContainText('1 / 3 条路径有变化')
+  await expect(comparison.locator('.gt-change').first()).toContainText('/orders/')
+  await expect(comparison.locator('.gt-change').first()).toContainText('green 25%')
+  await expect(comparison.locator('.gt-change').last()).toContainText('保持')
+  for (const [theme, width] of [
+    ['dark', 320],
+    ['light', 1380],
+  ] as const) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    await page.setViewportSize({ width, height: 890 })
+    await comparison.scrollIntoViewIfNeeded()
+    expect(
+      await dialog.locator('.form-fields').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+    ).toBe(true)
+    expect(
+      (await new AxeBuilder({ page }).include('.runtime-target').analyze()).violations,
+    ).toEqual([])
+    await page.screenshot({ path: info.outputPath('gateway-release-' + theme + '.png') })
+  }
+  await fill('strategy', '订单灰度，后台保持原有流量。')
+  await submit('提交审批')
+  await page.reload()
+  await click('审批发布')
+  await expect(comparison).toContainText('1 / 3 条路径有变化')
+  await expect(comparison).toContainText('internal 100%')
+  await expect(comparison).toContainText('green 25%')
+  await expect(button('批准计划')).toHaveCount(0)
+  await expect(dialog).not.toContainText('PATHS_READ')
 })

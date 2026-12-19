@@ -65,6 +65,12 @@ const trafficTarget = {
   package: 'orders',
   profile: 'sha256:' + 'e'.repeat(64),
 }
+const pathTarget = {
+  ...trafficTarget,
+  name: 'store',
+  scope: 'store.example /',
+  profile: 'sha256:' + 'f'.repeat(64),
+}
 Object.assign(cfg, {
   projects: [
     ...cfg.projects,
@@ -142,8 +148,36 @@ Object.assign(cfg, {
           receiptKey: 'EDGE_RECEIPT',
           checks: ['traffic', 'web'],
         },
+        {
+          id: 'routes',
+          name: '多路径网关',
+          production: true,
+          delivery: 'webhook',
+          url: privateUrl + '/paths-sink',
+          signingKey: 'PATHS_SIGN',
+          receiptKey: 'PATHS_RECEIPT',
+          checks: ['routes-read', 'routes-web'],
+        },
       ],
       resources: [
+        {
+          id: 'routes-read',
+          name: '多路径检查',
+          owner: 'Ops',
+          environment: 'routes',
+          type: 'runtime',
+          bearer: 'PATHS_READ',
+          target: pathTarget,
+          url: privateUrl + '/paths-read',
+        },
+        {
+          id: 'routes-web',
+          name: '独立业务检查',
+          owner: 'Ops',
+          environment: 'routes',
+          type: 'http',
+          url: privateUrl + '/healthz',
+        },
         {
           id: 'traffic',
           name: '分流检查',
@@ -329,6 +363,32 @@ const access = await createServer({
   store: secured,
   origin: privateUrl,
   publicDir,
+})
+access.get('/paths-read', async (req, reply) => {
+  if (req.headers.authorization !== 'Bearer ' + testKey('PATHS_READ')) return reply.code(403).send()
+  const { candidate } = req.query as { candidate?: string }
+  const version = (digest: string, shift: boolean) => ({
+    digest,
+    routes: [
+      { prefix: '/catalog/', traffic: [{ pool: 'cache', weight: 100 }] },
+      {
+        prefix: '/orders/',
+        traffic: shift
+          ? [
+              { pool: 'blue', weight: 75 },
+              { pool: 'green', weight: 25 },
+            ]
+          : [{ pool: 'blue', weight: 100 }],
+      },
+      { prefix: '/orders/admin/', traffic: [{ pool: 'internal', weight: 100 }] },
+    ],
+  })
+  return {
+    target: pathTarget,
+    healthy: true,
+    current: version('sha256:' + 'a'.repeat(64), false),
+    candidate: candidate ? version(candidate, true) : undefined,
+  }
 })
 access.get('/edge-read', async (req, reply) => {
   if (req.headers.authorization !== 'Bearer ' + testKey('EDGE_READ')) return reply.code(403).send()

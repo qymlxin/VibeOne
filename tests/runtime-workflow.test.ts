@@ -1,4 +1,5 @@
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
+import type { RuntimeVersion } from '../packages/contracts/runtime.ts'
 import assert from 'node:assert/strict'
 import { fixture, loopback, testKey } from './fixtures.ts'
 import { readyRelease, approve } from './release-fixture.ts'
@@ -73,7 +74,7 @@ test('runtime targets require an isolated key, matching CI policy and a distinct
   ])
     assert.throws(() => load(patch))
 })
-test('runtime plan requires fresh server-side preview and confirms actual version, route split and business check before closure', async (t) => {
+async function verifyTraffic(t: TestContext, baseline: RuntimeVersion, selected: RuntimeVersion) {
   const received: Deployment[] = []
   let current = baseline,
     mode = 'normal',
@@ -168,7 +169,7 @@ test('runtime plan requires fresh server-side preview and confirms actual versio
   assert.equal((await run('business')).status, 'unhealthy')
   business = true
   await run('business')
-  current = { ...selected, traffic: baseline.traffic }
+  current = { ...baseline, digest: selected.digest }
   await run()
   assert.throws(finish, /健康/)
   current = selected
@@ -183,4 +184,16 @@ test('runtime plan requires fresh server-side preview and confirms actual versio
     JSON.stringify([s.store.history('ONE'), s.store.list('ONE', 'probe')]),
     /private-error|RUNTIME_READ/,
   )
+}
+test('runtime plan requires fresh server-side preview and confirms actual version, route split and business check before closure', (t) =>
+  verifyTraffic(t, baseline, selected))
+test('an unchanged digest with different traffic on a nested route blocks delivery until the full approved table is measured', (t) => {
+  const nested = (version: typeof baseline) => ({
+    digest: version.digest,
+    routes: [
+      { prefix: '/api/', traffic: baseline.traffic },
+      { prefix: '/api/checkout/', traffic: version.traffic },
+    ],
+  })
+  return verifyTraffic(t, nested(baseline), nested(selected))
 })
