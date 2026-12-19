@@ -84,6 +84,9 @@ const bot = z.discriminatedUnion('provider', [
 ])
 export const pluginGroups = [
   'requirement',
+  'proposal',
+  'design',
+  'review',
   'task',
   'intake',
   'run',

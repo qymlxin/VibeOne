@@ -96,6 +96,7 @@ export interface DesignInput {
   risks: string
 }
 export interface Design extends DesignInput {
+  sourceRun?: string
   submittedPlan?: Task[]
   revision: number
   author: Actor

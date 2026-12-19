@@ -42,3 +42,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Studied Spec Kit, BMad and Symphony and designed opt-in role sequences with fixed permissions, review evidence and transactional handoffs. Prototype validation is next.
 - Prototype #team passed at four widths with both themes, keyboard focus, cancellation and required evidence. Verified the ordered role preview visually.
 - Added opt-in design, implementation and inspection sequences. Each step uses one chosen engine and a fresh lease. Cancellation, failure, scope drift and revocation stop handoff. Eleven focused tests passed.
+- Added a single revision-checked command to save a proposal, link its originating run, append tasks and preserve dependencies. Subscriptions can also filter proposal, design and review events. Focused workflow and plugin tests passed.

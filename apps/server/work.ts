@@ -123,13 +123,43 @@ export function work(ctx: Context, c: WorkCommand) {
       item.stage = 'design'
       note = '确认范围与验收标准'
       break
+    case 'proposal.adopt':
     case 'design.save': {
       authorize(member, 'product', 'developer')
       at(item, 'design')
       requireThat(item.designs.length < 100, '方案历史已达上限，请拆分新需求')
       const revision = item.designs.length + 1
-      item.designs.push({ ...c.value, revision, author: by, at: store.now() })
-      note = 'v' + revision
+      let sourceRun: string | undefined
+      if (c.type === 'proposal.adopt') {
+        const run = store.get(project.id, 'run', c.run)
+        requireThat(
+          run.requirement === item.id &&
+            run.revision === item.version &&
+            run.status === 'succeeded' &&
+            run.role === 'planner' &&
+            run.sequence?.track === 'proposal' &&
+            run.sequence.previous.length === 2 &&
+            run.result?.plan,
+          '该协作计划不属于当前需求版本，请核对后重新生成',
+          409,
+        )
+        sourceRun = run.id
+        const message = planTasks(ctx, item, {
+          type: 'task.import',
+          id: item.id,
+          version: item.version,
+          owner: c.owner,
+          items: run.result.plan,
+        })
+        store.event(project.id, by, {
+          type: 'task.import',
+          subject: run.id,
+          requirement: item.id,
+          note: message,
+        })
+      }
+      item.designs.push({ ...c.value, revision, author: by, at: store.now(), sourceRun })
+      note = 'v' + revision + (sourceRun ? ' · ' + sourceRun : '')
       break
     }
     case 'task.save':

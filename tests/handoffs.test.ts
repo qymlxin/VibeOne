@@ -133,3 +133,38 @@ test('inspection transfers concerns to QA without casting a human vote', (t) => 
   finish(qa, { summary: '补充空文件覆盖' })
   assert.deepEqual(read(), original)
 })
+
+test('accept a proposal atomically only at its original requirement revision', (t) => {
+  const { poll, advance, send, finish, change, read, store } = group(t)
+  advance('design')
+  const original = read()
+  send('proposal')
+  const designer = poll()!
+  finish(designer, { summary: '交互', design: sampleDesign })
+  finish(poll()!, { summary: '架构', design: sampleDesign })
+  const planner = poll()!
+  finish(planner, { summary: '任务', plan: planTasks })
+  const adopt = {
+    type: 'proposal.adopt' as const,
+    owner: 'developer',
+    run: planner.id,
+    value: { ...sampleDesign, validation: '实际测试了 390 和 1280 屏幕' },
+  }
+  assert.throws(() => change({ ...adopt, owner: 'external' }), /成员/)
+  assert.throws(() => change({ ...adopt, run: designer.id }), /当前需求版本/)
+  assert.throws(() => change(adopt, 'reviewer'), /权限/)
+  assert.deepEqual(read(), original)
+  change(adopt, 'product')
+  const item = read()
+  assert.equal(item.stage, 'design')
+  assert.equal(item.designs[0]?.sourceRun, planner.id)
+  assert.equal(item.designs[0]?.validation, adopt.value.validation)
+  assert.deepEqual(item.tasks[1]?.dependencies, ['T-1'])
+  assert.equal(item.tasks[0]?.owner, 'developer')
+  assert.equal(
+    store.history('ONE', { requirement: item.id }).filter((e) => e.type === 'task.import').length,
+    1,
+  )
+  assert.throws(() => change(adopt), /当前需求版本/)
+  assert.deepEqual(read(), item)
+})

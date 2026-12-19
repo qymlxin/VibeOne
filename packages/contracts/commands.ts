@@ -69,6 +69,7 @@ const work = [
   revision.extend({ type: z.literal('requirement.update'), value: definition }),
   revision.extend({ type: z.literal('requirement.confirm') }),
   revision.extend({ type: z.literal('design.save'), value: design }),
+  revision.extend({ type: z.literal('proposal.adopt'), run: id, value: design, owner: id }),
   revision.extend({ type: z.literal('task.save'), taskId: id.optional(), value: taskInput }),
   revision.extend({ type: z.literal('task.remove'), taskId: id }),
   revision.extend({ type: z.literal('task.import'), items: plan, owner: id }),
