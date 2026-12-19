@@ -57,3 +57,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed an opt-in CDEvents 0.5 profile and evidence panel. A versioned final CI report links tests, commit and an immutable OCI artifact through human review to deployment.
 - The #build prototype passed missing, failed, ready, frozen and rework states. Checked the long package URL at four widths and reviewed dark-mode status indicators.
 - Projects can require authenticated CDEvents 0.5 build reports for the completed task revision. Freeze the latest passing OCI digest through deployment, hold policy drift, and keep the original evidence when a reviewer reopens work before dispatch or a rollback succeeds.
+- The real task and approval flow now shows required checks, a pinned commit, and the original artifact. Verified missing and failed checks, read-only deployment targets and accountable pre-dispatch rework in Chromium at 360 and 1440px.

@@ -129,6 +129,23 @@ export interface Build extends RecordBase {
   timestamp: string
   digest: string
 }
+export interface QualityPolicy {
+  source: string
+  package: string
+  required: string[]
+}
+export function buildPasses(policy?: QualityPolicy, build?: Build) {
+  if (!policy) return !build
+  return (
+    !!build &&
+    build.status === 'passed' &&
+    policy.source === build.source &&
+    build.artifact.startsWith('pkg:oci/' + policy.package + '@') &&
+    policy.required.every((name) =>
+      build.checks.some((c) => c.name === name && c.status === 'passed'),
+    )
+  )
+}
 export interface Decision {
   build?: Build
   designRevision?: number
@@ -200,6 +217,13 @@ export interface Requirement extends RecordBase, Definition {
   submittedRevision?: number
   build?: Build
   taskSequence: number
+}
+export function canRework(item: Requirement) {
+  const prior = item.releases.at(-1)
+  return (
+    item.stage === 'release' &&
+    (!prior || ['requested', 'approved', 'rejected', 'rolledBack'].includes(prior.state))
+  )
 }
 export interface AuditEvent {
   seq: number

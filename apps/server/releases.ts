@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { event } from '../../packages/plugin-sdk/src/events.ts'
 import { id as key, line, note, type ReleaseCommand } from '../../packages/contracts/commands.ts'
-import type { Actor, Dispatch, Release, Requirement } from '../../packages/contracts/model.ts'
+import {
+  canRework,
+  type Actor,
+  type Dispatch,
+  type Release,
+  type Requirement,
+} from '../../packages/contracts/model.ts'
 import { type Project, type Config, type Target, authorize, digest } from './config.ts'
 import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
 import { requireThat, conflict } from './errors.ts'
@@ -195,12 +201,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
   if (c.type === 'release.rework') {
     authorize(member, 'reviewer')
     const prior = item.releases.at(-1)
-    requireThat(
-      item.stage === 'release' &&
-        (!prior || ['requested', 'approved', 'rejected', 'rolledBack'].includes(prior.state)),
-      '仅限下发前退回开发，已下发请核对回执或申请回滚',
-      409,
-    )
+    requireThat(canRework(item), '仅限下发前退回开发，已下发请核对回执或申请回滚', 409)
     const plan =
       prior && (prior.state === 'requested' || prior.state === 'approved') ? prior : undefined
     if (plan) plan.state = 'rejected'

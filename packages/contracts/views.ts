@@ -1,6 +1,7 @@
 import type {
   Actor,
   Build,
+  QualityPolicy,
   Member,
   Requirement,
   Intake,
@@ -38,7 +39,7 @@ export interface Workspace {
   member: Member
   members: Member[]
   separateReviews: boolean
-  quality?: { required: string[]; package: string; source: string }
+  quality?: QualityPolicy
   favorites: string[]
   available: Engine[]
   draftBot?: 'ark' | 'bailian'

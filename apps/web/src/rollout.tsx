@@ -6,6 +6,39 @@ import { revision } from './forms.tsx'
 
 type Item = Close & { item: Requirement }
 type Change = Item & { release: Release }
+export function ReworkForm({ item, close }: Item) {
+  const { apply, go } = useApp()
+  return (
+    <Form
+      title={'退回开发 · ' + item.id}
+      close={close}
+      danger
+      submit="确认退回"
+      send={async (form, _, key) => {
+        await apply(
+          { type: 'release.rework', ...revision(item), reason: value(form, 'reason') },
+          key,
+        )
+        go('work', item.id, 'tasks')
+      }}
+    >
+      <p className="note">
+        将取消未下发的计划，重开全部 {item.tasks.length} 项任务。
+        {item.build ? '再次送审需要新的构建。' : ''}历史审批和证据可回查。
+      </p>
+      <label>
+        退回原因
+        <textarea
+          required
+          name="reason"
+          rows={4}
+          maxLength={2400}
+          placeholder="请说明要修复的问题和再次送审的条件"
+        />
+      </label>
+    </Form>
+  )
+}
 export function PlanForm({ item, close }: Item) {
   const { ws, apply } = useApp()
   const [id, choose] = useState(ws.environments[0]!.id)
@@ -61,7 +94,16 @@ export function PlanForm({ item, close }: Item) {
       )}
       <label>
         发布制品
-        <input name="artifact" required maxLength={180} placeholder="版本号、镜像摘要或制品标识" />
+        {item.build ? (
+          <textarea name="artifact" readOnly rows={3} defaultValue={item.build.artifact} />
+        ) : (
+          <input
+            name="artifact"
+            required
+            maxLength={180}
+            placeholder="版本号、镜像摘要或制品标识"
+          />
+        )}
       </label>
       <label>
         回退制品
@@ -101,6 +143,11 @@ export function Target({ release: r, rollback = false }: { release: Release; rol
         <strong>{rollback ? '原发布制品' : '回退制品'} · </strong>
         <code>{rollback ? r.artifact : r.fallback}</code>
       </p>
+      {r.build && (
+        <p>
+          构建提交 · <code>{r.build.commit.slice(0, 12)}</code>
+        </p>
+      )}
       <p className="text">{r.strategy}</p>
       {r.rollbackReason && <p className="text">回滚原因 · {r.rollbackReason}</p>}
     </div>

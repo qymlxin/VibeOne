@@ -5,6 +5,7 @@ import { createServer } from '../apps/server/server.ts'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
+import { quality } from '../tests/build-fixture.ts'
 import { settings, testKey } from '../tests/fixtures.ts'
 import { issuer, installIssuer } from './issuer.ts'
 import { demoUrl, port, privateUrl } from './urls.ts'
@@ -32,6 +33,23 @@ Object.assign(cfg, {
 Object.assign(cfg.projects[0]!, {
   separateReviews: true,
   members: [...cfg.projects[0]!.members, { id: 'employee', name: '单点用户', roles: ['viewer'] }],
+})
+Object.assign(cfg, {
+  projects: [
+    ...cfg.projects,
+    {
+      ...cfg.projects[0],
+      id: 'CI',
+      name: '订单构建',
+      separateReviews: false,
+      quality,
+      runnerKey: undefined,
+      intakeKey: undefined,
+      alertKey: undefined,
+      github: undefined,
+      members: [{ id: 'admin', name: 'CI Owner', roles: ['admin'] }],
+    },
+  ],
 })
 const access = await createServer({
   config: loadConfig(cfg, testKey),

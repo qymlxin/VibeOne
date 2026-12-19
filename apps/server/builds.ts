@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { id, line } from '../../packages/contracts/commands.ts'
-import type { Build, Requirement } from '../../packages/contracts/model.ts'
+import { buildPasses, type Requirement } from '../../packages/contracts/model.ts'
 import { digest, slug, type Project } from './config.ts'
 import { noActiveRun } from './context.ts'
 import { conflict, requireThat } from './errors.ts'
@@ -81,17 +81,6 @@ export function parseBuild(body: unknown, headers: Record<string, unknown>) {
     'CloudEvents 与 CDEvents 元数据不一致',
   )
   return event.data
-}
-function matches(project: Project, build: Build) {
-  const policy = project.quality
-  return (
-    policy &&
-    policy.source === build.source &&
-    build.artifact.startsWith('pkg:oci/' + policy.package + '@') &&
-    policy.required.every((name) =>
-      build.checks.some((c) => c.name === name && c.status === 'passed'),
-    )
-  )
 }
 export function acceptBuild(
   store: Store,
@@ -178,7 +167,7 @@ export function bindBuild(store: Store, project: Project, item: Requirement, id?
   }
   const latest = latestBuild(store, project, item)
   requireThat(
-    latest && latest.id === id && latest.status === 'passed' && matches(project, latest),
+    latest && latest.id === id && buildPasses(project.quality, latest),
     '请核对当前版本的最新构建并通过所有必需检查',
     409,
   )
@@ -187,9 +176,7 @@ export function bindBuild(store: Store, project: Project, item: Requirement, id?
 export function approvedArtifact(project: Project, item: Requirement, artifact: string) {
   const build = item.build
   if (!project.quality && !build) return true
-  return (
-    !!build && build.status === 'passed' && matches(project, build) && build.artifact === artifact
-  )
+  return !!build && buildPasses(project.quality, build) && build.artifact === artifact
 }
 export function requireArtifact(project: Project, item: Requirement, artifact: string) {
   if (item.build) requireThat(item.build.artifact === artifact, '只能发布已送审的构建制品', 409)

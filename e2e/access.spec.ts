@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import { testKey, sampleBrief } from '../tests/fixtures.ts'
+import { testKey, sampleBrief, sampleDesign, planTasks } from '../tests/fixtures.ts'
+import { quality, artifact, buildEvent } from '../tests/build-fixture.ts'
+import AxeBuilder from '@axe-core/playwright'
 import { desk } from './support.ts'
 import { privateUrl } from './urls.ts'
 import type { WorkOrder } from '../packages/contracts/model.ts'
@@ -234,4 +236,92 @@ test('enterprise sign-in preserves a safe destination and revokes the app sessio
   await click('退出登录')
   await expect(button('星云集团 · 单点登录')).toBeVisible()
   await expect(page.getByRole('navigation')).toHaveCount(0)
+})
+
+test('required CI checks explain blocked submission, freeze release identity and reset on rework', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { dialog, button, click, fill, submit, approve } = desk(page)
+  let revision: { id: string; version: number } | undefined
+  async function issue(data: object) {
+    const res = await request.post(privateUrl + '/api/projects/CI/commands', {
+      data: { ...revision, ...data },
+      headers: {
+        authorization: 'Bearer ' + testKey('USER_ADMIN'),
+        'Idempotency-Key': crypto.randomUUID(),
+      },
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+    const { id, version } = await res.json()
+    revision = { id, version }
+    return revision
+  }
+  const owner = 'admin'
+  const { id } = await issue({
+    type: 'requirement.create',
+    items: [],
+    value: { ...sampleBrief, owner },
+  })
+  await issue({ type: 'requirement.confirm' })
+  await issue({ type: 'design.save', value: sampleDesign })
+  await issue({ type: 'task.import', items: planTasks, owner })
+  await issue({ type: 'review.submit' })
+  await issue({ type: 'review.decide', outcome: 'approve', reason: '方案合理' })
+  for (const taskId of ['T-1', 'T-2'])
+    await issue({ type: 'task.move', taskId, status: 'done', evidence: 'PR #55' })
+  async function report(eventId: string, failed = false) {
+    const data = buildEvent(id, revision!.version, eventId)
+    if (failed) data.data.customData.checks[0]!.status = 'failed'
+    const res = await request.post(privateUrl + '/api/hooks/CI/builds', {
+      data,
+      headers: {
+        authorization: 'Bearer ' + testKey(quality.key),
+        'content-type': 'application/cloudevents+json',
+      },
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+    await page.reload()
+  }
+  await page.goto(privateUrl + '/#/CI/work/' + id + '/tasks')
+  await login(page, 'admin')
+  const panel = page.locator('.subpage .build-panel')
+  await expect(panel).toContainText('等待 CI 上报此版本')
+  await expect(button('提交代码评审')).toBeDisabled()
+  await report('failure', true)
+  await expect(panel).toContainText('unit · 失败')
+  await expect(panel).toContainText('integration · 通过')
+  await expect(button('提交代码评审')).toBeDisabled()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(panel).toBeVisible()
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('ci-mobile.png') })
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await report('success')
+  await expect(panel).toContainText(artifact)
+  await expect(button('提交代码评审')).toBeEnabled()
+  await page.screenshot({ path: testInfo.outputPath('ci-pass.png') })
+  const scan = await new AxeBuilder({ page }).include('.build-panel').analyze()
+  expect(scan.violations).toEqual([])
+  await click('提交代码评审')
+  await expect(dialog).toContainText(artifact)
+  await fill('evidence', '已核对 PR #55')
+  await submit()
+  await expect(panel).toContainText('已冻结')
+  await approve('评审代码', '已审查构建')
+  await approve('记录验收', '已完成业务验收')
+  await click('创建发布计划')
+  const target = dialog.locator('[name="artifact"]')
+  await expect(target).toHaveValue(artifact)
+  await expect(target).toHaveAttribute('readonly', '')
+  await fill('fallback', 'orders:v1')
+  await fill('strategy', '分批上线')
+  await submit()
+  await expect(page.locator('.subpage')).toContainText('构建提交')
+  await click('退回开发')
+  await fill('reason', '重新核对依赖')
+  await submit('确认退回')
+  await expect(panel).toContainText('完成全部任务后')
+  await expect(panel).not.toContainText(artifact)
+  await expect(button('提交代码评审')).toHaveCount(0)
 })

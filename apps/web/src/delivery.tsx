@@ -2,10 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { ArrowLeftRight, Check, ChevronRight, Plus, Rocket, Undo2 } from 'lucide-react'
 import {
   allowed,
+  canRework,
   type Dispatch,
   type Release,
   type Requirement,
 } from '../../../packages/contracts/model.ts'
+import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import { releaseText, when } from './labels.ts'
 import { blocked, Decisions, type DetailProps } from './work.tsx'
@@ -14,6 +16,7 @@ import {
   DecideForm,
   DispatchForm,
   PlanForm,
+  ReworkForm,
   ReceiptForm,
   RollbackForm,
   Target,
@@ -136,6 +139,11 @@ export function Delivery({ data }: DetailProps) {
       <div className="section-title">
         <h2>发布与运维</h2>
         <div className="tools">
+          {!frozen && canRework(item) && allowed(ws.member, 'reviewer') && (
+            <button className="outline" onClick={() => open(<ReworkForm {...props} />)}>
+              退回开发
+            </button>
+          )}
           {r && !frozen && controls(r)}
           {canPlan && !frozen && !!ws.environments.length && (
             <button className="primary" onClick={() => open(<PlanForm {...props} />)}>
@@ -145,6 +153,7 @@ export function Delivery({ data }: DetailProps) {
           )}
         </div>
       </div>
+      {item.stage === 'release' && <BuildPanel item={item} build={data.build} />}
       {canPlan && !ws.environments.length && (
         <p className="note">此项目还没有发布环境。请管理员在项目配置中添加环境和观察项。</p>
       )}

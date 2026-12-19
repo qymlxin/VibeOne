@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import {
   allowed,
+  buildPasses,
   isActive,
   type Task,
   type Requirement,
@@ -25,6 +26,7 @@ import {
   type Intake,
 } from '../../../packages/contracts/model.ts'
 import type { Detail } from '../../../packages/contracts/views.ts'
+import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import {
   actionText,
@@ -92,8 +94,17 @@ export function NextStep({ data }: { data: Detail }) {
         allowed(me, 'developer') &&
         item.tasks.length &&
         item.tasks.every((t) => t.status === 'done')
-      )
-        return primary('提交代码评审', () => set(<SubmitForm {...props} />))
+      ) {
+        if (!buildPasses(ws.quality, data.build))
+          return current.tab === 'tasks' ? (
+            <button className="primary" disabled>
+              提交代码评审
+            </button>
+          ) : (
+            primary('查看构建', () => visit('tasks'))
+          )
+        return primary('提交代码评审', () => set(<SubmitForm {...props} build={data.build} />))
+      }
       if (current.tab !== 'tasks') return primary('查看任务', () => visit('tasks'))
     }
     if ((stage === 'release' || stage === 'observation') && current.tab !== 'delivery')
@@ -285,6 +296,14 @@ export function Decisions({ entries }: { entries: Decision[] }) {
             </div>
             <p className="text">{d.reason}</p>
             {d.evidence && <p className="muted text">变更证据 · {d.evidence}</p>}
+            {d.build && (
+              <details className="foldout">
+                <summary>构建记录 · {d.build.commit.slice(0, 12)}</summary>
+                <p className="text">
+                  {d.build.name} · {d.build.artifact}
+                </p>
+              </details>
+            )}
             {d.reopened?.length ? (
               <p className="muted">重开任务 · {d.reopened.join('、')}</p>
             ) : null}
@@ -378,6 +397,7 @@ export function Planning({ data }: DetailProps) {
               ))}
             </details>
           )}
+          {design === active && item.build && <BuildPanel item={item} build={item.build} />}
           <h3>评审记录</h3>
           {decisions.length ? (
             <Decisions entries={decisions} />
@@ -421,6 +441,7 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
           </button>
         )}
       </div>
+      <BuildPanel item={item} build={data.build} />
       {!item.tasks.length ? (
         <Empty>
           {canPlan ? '为每项任务指派角色、成员和前置任务。' : '在方案设计阶段拆解任务。'}

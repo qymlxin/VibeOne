@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   taskRoles,
   type Brief,
+  type Build,
   type Definition,
   type DesignInput,
   type Requirement,
@@ -9,6 +10,7 @@ import {
   type TaskRole,
 } from '../../../packages/contracts/model.ts'
 import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
+import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import { priorityText, roleText, stagesText } from './labels.ts'
 
@@ -310,7 +312,7 @@ export function MoveTaskForm({
     </Form>
   )
 }
-export function SubmitForm({ item, close }: Edit) {
+export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
   const { apply, go } = useApp()
   const first = item.stage === 'definition',
     design = item.stage === 'design'
@@ -325,7 +327,12 @@ export function SubmitForm({ item, close }: Edit) {
         await apply(
           first
             ? { type: 'requirement.confirm', ...id }
-            : { type: 'review.submit', ...id, evidence: value(form, 'evidence') || undefined },
+            : {
+                type: 'review.submit',
+                ...id,
+                build: build?.id,
+                evidence: value(form, 'evidence') || undefined,
+              },
           key,
         )
         go('work', item.id, 'design')
@@ -360,6 +367,7 @@ export function SubmitForm({ item, close }: Edit) {
             {t.id} · {t.title}
           </p>
         ))}
+      {build && <BuildPanel item={item} build={build} />}
       {!first && !design && (
         <label>
           变更证据
@@ -421,6 +429,7 @@ export function ReviewForm({ item, close }: Edit) {
         </p>
         {item.evidence && <p className="text">{item.evidence}</p>}
       </div>
+      {item.build && <BuildPanel item={item} build={item.build} />}
       {own && <p className="warn">当前项目需要由另一位成员通过评审。</p>}
       <label>
         评审结论
