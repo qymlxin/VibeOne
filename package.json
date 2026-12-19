@@ -38,6 +38,7 @@
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",
+    "verify:upgrade": "node --experimental-strip-types scripts/upgrade-lab.ts",
     "verify:identity": "node --experimental-strip-types scripts/identity-lab.ts",
     "verify:search": "node --experimental-strip-types scripts/search-lab.ts",
     "verify:tempo": "node --experimental-strip-types scripts/tempo-lab.ts",

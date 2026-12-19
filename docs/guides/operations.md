@@ -138,3 +138,15 @@ npm run restore -- --from /vault/team-001 --to /srv/recovered --verify-key /trus
 Keep only `delivery.sqlite`, `manifest.json` and the detached `manifest.sig` as independent regular files in the snapshot. Verification checks the signature, hashes, SQLite integrity, foreign keys, schema and audit position. A drill also runs the normal migration and hold checks, without starting the web service or contacting external systems. Both use a new temporary copy and remove it when the command exits normally. Without `--scratch` they use the OS temporary directory. Inspect private leftovers after a process or disk failure. For an older unsigned backup, first establish provenance separately, then omit `--verify-key`. Always supply it for new signed backups to reject signature removal. A signature does not encrypt the backup or establish freshness.
 
 In `recovered.held`, `deliveries` includes interrupted feedback attempts, also shown as `feedback`. `credentials` counts project invitation accounts whose login or invitation was revoked. Reconcile external changes, release attempts, monitor holds and delivery results before resuming. Reissue invitations deliberately. Record the actual restore duration, last event and data loss window separately. `elapsedMs` covers the local check only. See [recovery checks](../design/delivery/backup-check.md).
+
+## Test the 0.2.0 upgrade
+
+Use the source from the verified original distribution. Confirm its release identity and checksums independently before extracting it to a separate, clean location. From that location install its server dependencies with `npm ci --workspace=@vibeone/server --ignore-scripts`. From the new source with its own dependencies, run the following check on a disposable host. The previous source executes with your account permissions. Never supply an untrusted checkout.
+
+```sh
+npm run verify:upgrade -- --previous /trusted/0.2.0/VibeOne
+```
+
+The original 0.2.0 package at `f592aa0` produced schema 4, six configured members, nine requirements, 17 business records, 117 audit events and one completed delivery archive. The in-place upgrade to schema 5 and restore from its unsigned snapshot retained identical prior business rows, counters and audit entries. Both exercised authenticated archive reads, denied anonymous access, a new invitation, restart, and refusal by the old service. This small fixture gives no customer outage estimate.
+
+For production, rehearse with an approved copy of the current backup and matching private configuration. Record the recovery point, pause intake and workers, reconcile active deployments, stop the only writer and take a final verified backup. Start exactly one new instance. Review readiness, memberships, external endpoints and a known archive before reopening traffic. If rollback is necessary, stop the new writer, preserve its state, and restore the previous snapshot into a new directory with the matching old release. Reconcile writes made since the snapshot and any external effects before reconnecting.
