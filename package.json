@@ -25,6 +25,7 @@
     "restore": "node --experimental-strip-types scripts/snapshot.ts restore",
     "runner:export": "node --experimental-strip-types scripts/export-review.ts",
     "deployer": "node --experimental-strip-types apps/deployer/main.ts",
+    "worker:check": "node --experimental-strip-types apps/runner/main.ts --check",
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",
