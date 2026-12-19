@@ -11,6 +11,14 @@ import { acknowledge } from './notifications.ts'
 import { iterationCommand } from './iterations.ts'
 import { incidentCommand } from './incidents.ts'
 
+export function setFavorite({ store, project, member }: Context, id: string, active: boolean) {
+  store.get(project.id, 'requirement', id)
+  const sql = active
+    ? 'INSERT OR IGNORE INTO favorites(project,member,requirement) VALUES(?,?,?)'
+    : 'DELETE FROM favorites WHERE project=? AND member=? AND requirement=?'
+  store.db.prepare(sql).run(project.id, member.id, id)
+  return { id, requirement: id }
+}
 function apply(ctx: Context, runs: Runs, c: Command): Applied {
   const { store, project, member } = ctx,
     p = project.id
@@ -53,14 +61,8 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'notification.read':
     case 'notification.readAll':
       return acknowledge(ctx, c)
-    case 'favorite.set': {
-      store.get(p, 'requirement', c.id)
-      const sql = c.active
-        ? 'INSERT OR IGNORE INTO favorites(project,member,requirement) VALUES(?,?,?)'
-        : 'DELETE FROM favorites WHERE project=? AND member=? AND requirement=?'
-      store.db.prepare(sql).run(p, member.id, c.id)
-      return { id: c.id, requirement: c.id }
-    }
+    case 'favorite.set':
+      return setFavorite(ctx, c.id, c.active)
     case 'comment.add': {
       authorize(member, 'developer', 'product', 'reviewer', 'operator')
       store.get(p, 'requirement', c.id)

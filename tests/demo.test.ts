@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { iterationDetails, availableWork } from '../apps/server/iteration-views.ts'
+import { notificationQuery } from '../packages/contracts/notifications.ts'
+import { notifications } from '../apps/server/notifications.ts'
 import { Store } from '../apps/server/store.ts'
 import { stages } from '../packages/contracts/model.ts'
 
@@ -31,6 +33,23 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
   const current = plans.find((s) => s.items.length > 0)!
   const project = config.projects[0]!
   const ctx = { project, member: project.members[0]!, store }
+  const feed = notifications(ctx, notificationQuery.parse({}))
+  assert.deepEqual(
+    new Set(feed.items.map((n) => n.source.kind)),
+    new Set(['assignment', 'review', 'deadline', 'clarification', 'following']),
+  )
+  assert.ok(
+    feed.items.some(
+      (n) =>
+        n.source.kind === 'following' &&
+        n.requirement === 'VO-121' &&
+        n.source.event === 'incident.report',
+    ),
+  )
+  assert.equal(
+    notifications({ ...ctx, project: config.projects[1]! }, notificationQuery.parse({})).total,
+    0,
+  )
   const report = iterationDetails(ctx, current.id)
   assert.equal(report.plan.total, 6)
   assert.equal(report.plan.delivered, 1)

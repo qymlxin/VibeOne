@@ -4,6 +4,7 @@ import type { Stage, TaskRole, Definition } from '../../packages/contracts/model
 import { Store } from './store.ts'
 import { triage, receive } from './intake.ts'
 import { work } from './work.ts'
+import { setFavorite } from './commands.ts'
 import { iterationCommand } from './iterations.ts'
 import { releaseCommand } from './releases.ts'
 import { resourceRevision } from './probes.ts'
@@ -235,7 +236,7 @@ export function seedDemo(file: string, config: Config) {
         const main = index === samples.length - 1
         const latest = base - minutes * 60000
         cursor = latest - 3600000
-        const due = new Date(base + (5 + (index % 4)) * 86400000).toISOString().slice(0, 10)
+        const due = stage === 'definition' ? day(0) : day(5 + (index % 4))
         const { id } = triage(ctx(), {
           type: 'requirement.create',
           items: main ? selected : [],
@@ -436,6 +437,7 @@ export function seedDemo(file: string, config: Config) {
         '运营反馈群',
         '希望销售周报增加各渠道的订单数、退款和净收入对比。',
       )
+      setFavorite(ctx(), 'VO-121', true)
       incidentCommand(ctx(4), {
         type: 'incident.report',
         requirement: 'VO-121',
