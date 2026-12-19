@@ -1,3 +1,5 @@
+import type { OpenDraft } from '../../../packages/contracts/intake-drafts.ts'
+import { DraftEvidence } from './draft-dialogs.tsx'
 import { useState } from 'react'
 import {
   allowed,
@@ -30,16 +32,18 @@ export function DefinitionForm({
   item,
   origin,
   initial,
-  items = [],
+  fromDraft,
+  items = fromDraft?.entries.map((e) => e.id) ?? [],
   close,
 }: Close & {
   item?: Requirement
   origin?: Requirement
   initial?: Draft
+  fromDraft?: OpenDraft
   items?: string[]
 }) {
   const { apply, go } = useApp()
-  const draft = initial ?? item
+  const draft = fromDraft?.draft ?? initial ?? item
   return (
     <Form
       wide
@@ -81,7 +85,14 @@ export function DefinitionForm({
           : undefined
         if (follows && !follows.reason) throw Error('请填写跟进原因')
         const result = await apply(
-          { type: 'requirement.create', value: data, items, follows, ...additions },
+          {
+            type: 'requirement.create',
+            value: data,
+            items,
+            follows,
+            draft: fromDraft?.draft.receipt.request,
+            ...additions,
+          },
           key,
         )
         go('work', result.id)
@@ -90,6 +101,7 @@ export function DefinitionForm({
       {!!items.length && (
         <div className="note info">创建后保留 {items.length} 条原始消息，便于回查。</div>
       )}
+      {fromDraft && <DraftEvidence record={fromDraft} />}
       {origin && <OriginField item={origin} />}
       <label>
         需求标题
@@ -122,7 +134,10 @@ export function DefinitionForm({
           required
         />
       </label>
-      <QuestionField initial={initial?.questions} kept={item?.clarifications?.length} />
+      <QuestionField
+        initial={fromDraft?.draft.questions ?? initial?.questions}
+        kept={item?.clarifications?.length}
+      />
       <div className="field-grid">
         <MemberSelect selected={item?.owner} />
         <label>

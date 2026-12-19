@@ -224,3 +224,7 @@
 .draft-empty {
   padding: 20px 5px;
 }
+body:has(.dialog :is(.draft-readout, .draft-recipient, .draft-shelf, .draft-empty)) .toast {
+  visibility: hidden;
+  pointer-events: none;
+}

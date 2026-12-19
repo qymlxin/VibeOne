@@ -249,15 +249,23 @@ export function Filters<K extends string>({
     </div>
   )
 }
-export function Pager({ page, jump }: { page?: Page<unknown>; jump: (offset: number) => void }) {
-  if (!page || page.total <= 40) return null
+export function Pager({
+  page,
+  jump,
+  size = 40,
+}: {
+  page?: Page<unknown>
+  jump: (offset: number) => void
+  size?: number
+}) {
+  if (!page || page.total <= size) return null
   return (
     <div className="pager">
       <Icon
         label="上一页"
         disabled={!page.offset}
         icon={ChevronLeft}
-        onClick={() => jump(page.offset - 40)}
+        onClick={() => jump(Math.max(0, page.offset - size))}
       />
       <small>
         {page.offset + 1}–{page.offset + page.items.length} / {page.total}
@@ -265,8 +273,8 @@ export function Pager({ page, jump }: { page?: Page<unknown>; jump: (offset: num
       <Icon
         label="下一页"
         icon={ChevronRight}
-        disabled={page.offset + 40 >= page.total}
-        onClick={() => jump(page.offset + 40)}
+        disabled={page.offset + size >= page.total}
+        onClick={() => jump(page.offset + size)}
       />
     </div>
   )

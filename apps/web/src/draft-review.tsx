@@ -124,6 +124,7 @@ export function DraftConsent({
   changed,
   checked,
   accept,
+  locked = false,
 }: {
   service: string
   entries: Original[]
@@ -131,6 +132,7 @@ export function DraftConsent({
   changed: boolean
   checked: boolean
   accept: (on: boolean) => void
+  locked?: boolean
 }) {
   return (
     <>
@@ -156,7 +158,7 @@ export function DraftConsent({
         <input
           type="checkbox"
           checked={checked}
-          disabled={tooLong || changed}
+          disabled={tooLong || changed || locked}
           onChange={(e) => accept(e.target.checked)}
         />
         <span>我已核对接收方和正文，允许发送本次请求。</span>
@@ -244,16 +246,18 @@ export function DraftReadout({
 }
 
 export type ShelfItem = {
+  version: number
   id: string
   title: string
   service: string
   at: string
-  state: 'ready' | 'requested' | 'failed' | 'outdated'
+  state: 'ready' | 'requested' | 'failed' | 'outdated' | 'uncertain'
   count: number
 }
 const stateLabels = {
   ready: '待核对',
-  requested: '待核实',
+  requested: '处理中',
+  uncertain: '待核实',
   failed: '请求失败',
   outdated: '来源已更新',
 }
@@ -261,17 +265,24 @@ export function DraftShelf({
   rows,
   select,
   drop,
+  enabled = true,
   disabled,
 }: {
   rows: ShelfItem[]
   select: (row: ShelfItem) => void
   drop: (row: ShelfItem) => void
+  enabled?: boolean
   disabled: boolean
 }) {
   const [pending, confirm] = useState<string>()
   if (!rows.length)
     return (
-      <p className="draft-empty">暂无个人草稿。选中待整理消息并确认发送后，可在这里继续核对。</p>
+      <p className="draft-empty">
+        暂无个人草稿。
+        {enabled
+          ? '选中待整理消息并确认发送后，可在这里继续核对。'
+          : '当前未配置整理服务，仍可手动建单。'}
+      </p>
     )
   return (
     <>

@@ -31,6 +31,7 @@ import {
 import type { Detail, Page } from '../../../packages/contracts/views.ts'
 import type { Relation } from '../../../packages/contracts/links.ts'
 import { IterationLink } from './iteration-link.tsx'
+import { AdoptedDraft } from './draft-dialogs.tsx'
 import { RelatedPanel, LinkRows } from './follow-view.tsx'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { Checklist, CheckFields } from './checklist.tsx'
@@ -414,6 +415,15 @@ export function Overview({ data }: DetailProps) {
           <p className="muted">
             {item.createdBy.name} 直接创建 · {when(item.createdAt)}
           </p>
+        )}
+        {data.intakeDraft && (
+          <button
+            className="link"
+            onClick={() => set(<AdoptedDraft id={data.intakeDraft!} close={close} />)}
+          >
+            查看建单草稿
+            <ChevronRight size={14} />
+          </button>
         )}
         <RelatedPanel
           items={data.links.items}

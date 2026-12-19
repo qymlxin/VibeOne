@@ -10,7 +10,9 @@ import {
   X,
 } from 'lucide-react'
 import { allowed, type Intake, type Source } from '../../../packages/contracts/model.ts'
-import { useApp, usePage, request } from './api.ts'
+import type { OpenDraft, DraftTarget } from '../../../packages/contracts/intake-drafts.ts'
+import { RequestDraft, PersonalDrafts, original } from './draft-dialogs.tsx'
+import { useApp, usePage } from './api.ts'
 import './source-filter.css'
 import { sourceText, when } from './labels.ts'
 import { Icon, Form, Modal, PageShell, value } from './ui.tsx'
@@ -29,11 +31,8 @@ const channels: Source[] = [
   'manual',
   'incident',
 ]
-type Mode = 'add' | 'link' | 'dismiss' | 'restore' | 'bot' | 'preview' | 'selected'
+type Mode = 'add' | 'link' | 'dismiss' | 'restore' | 'drafts' | 'preview' | 'selected'
 type Scope = Intake['state'] | 'all'
-function original(entry: Intake) {
-  return { ...entry, channel: sourceText[entry.source], when: when(entry.createdAt) }
-}
 function manual(entries: Intake[]): Draft {
   const description = entries.map((i) => i.text).join('\n\n')
   return {
@@ -42,13 +41,15 @@ function manual(entries: Intake[]): Draft {
   }
 }
 export function Inbox() {
-  const { ws, url, current, go, apply, notify, refresh } = useApp()
+  const { ws, demo, current, go, apply, notify } = useApp()
   const [q, search] = useState(current.id ?? ''),
     [scope, filter] = useState<Scope>(current.id ? 'all' : 'pending')
   const [picked, select] = useState<Intake[]>([]),
     [preview, show] = useState<Intake[]>([])
   const [mode, open] = useState<Mode>(),
     [initial, draft] = useState<Draft>()
+  const [target, confirm] = useState<DraftTarget>()
+  const [review, inspect] = useState<OpenDraft>()
   const items = picked.map((i) => i.id)
   const [source, setSource] = useState<Source | ''>('')
   const picker = useRef<HTMLSelectElement>(null)
@@ -65,8 +66,6 @@ export function Inbox() {
       : []
   const canSort = allowed(ws.member, 'product')
   const canPick = canSort && (scope === 'pending' || scope === 'dismissed')
-  const bot =
-    ws.draftBot === 'enterprise' ? '企业接口' : ws.draftBot === 'ark' ? '火山方舟' : '阿里云百炼'
   const close = () => open(undefined)
   function change(next: Scope) {
     filter(next)
@@ -143,6 +142,7 @@ export function Inbox() {
           canSort && scope === 'pending' ? () => select([...picked, ...available]) : undefined
         }
         count={available.length}
+        drafts={canSort && !demo ? () => open('drafts') : undefined}
       />
       {canPick && !!picked.length && (
         <div className="selection">
@@ -160,8 +160,8 @@ export function Inbox() {
                 <Link2 size={14} />
                 关联需求
               </button>
-              {ws.draftBot && (
-                <button className="outline small" onClick={() => open('bot')}>
+              {ws.draftTarget && (
+                <button className="outline small" onClick={() => confirm(ws.draftTarget)}>
                   <Sparkles size={14} />
                   AI 整理
                 </button>
@@ -333,23 +333,25 @@ export function Inbox() {
           <SourceDetails entries={preview} />
         </Modal>
       )}
-      {mode === 'bot' && ws.draftBot && (
-        <Form
-          title="核对发送内容"
-          submit={'发送至' + bot}
-          close={close}
-          send={async () => {
-            const result = await request<Draft>(url + '/draft', { items })
-            draft(result)
-            void refresh()
+      {target && (
+        <RequestDraft
+          entries={picked}
+          target={target}
+          review={inspect}
+          close={() => confirm(undefined)}
+        />
+      )}
+      {mode === 'drafts' && <PersonalDrafts review={inspect} close={close} />}
+      {review && (
+        <DefinitionForm
+          fromDraft={review}
+          close={() => {
+            inspect(undefined)
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLButtonElement>('.draft-open')?.focus(),
+            )
           }}
-        >
-          <div className="note info">
-            仅将下方 {items.length} 条消息的正文发送到已配置的{bot}
-            ，可能产生费用。请核对敏感信息。返回的草稿需要人工确认。
-          </div>
-          <SourceDetails entries={picked} />
-        </Form>
+        />
       )}
       {mode === 'link' && (
         <Form

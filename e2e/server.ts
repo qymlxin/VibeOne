@@ -104,6 +104,11 @@ Object.assign(cfg, {
         { id: 'intake_admin', name: '整理员', roles: ['admin'] },
         { id: 'intake_viewer', name: '观察员', roles: ['viewer'] },
       ],
+      bot: {
+        provider: 'enterprise',
+        key: 'PRIVATE_DRAFT',
+        url: 'https://draft.team.example/v1/intake',
+      },
       dingtalk: { appId: 'private-app', secret: 'PRIVATE_DING', conversations: ['a', 'b'] },
     },
     {
@@ -359,6 +364,27 @@ const monitors = new Monitors(secured, privateConfig, {
 monitors.tick()
 await monitors.drain()
 const access = await createServer({
+  draftHttp: async (url, init) => {
+    const raw = JSON.parse(String(init?.body))
+    if (
+      String(url) !== 'https://draft.team.example/v1/intake' ||
+      new Headers(init?.headers).get('authorization') !== 'Bearer ' + testKey('PRIVATE_DRAFT') ||
+      JSON.stringify(raw.messages) !==
+        JSON.stringify(['门店经理能导出账单', '退款行需要保留并显示负数'])
+    )
+      return new Response('private draft upstream error', { status: 422 })
+    return Response.json({
+      request: raw.request,
+      format: raw.format,
+      draft: {
+        title: '按门店导出账单',
+        description: '每月由本店负责人核对账单。',
+        criteria: ['能导出本店账单', '保留退款负数'],
+        questions: ['金额是否保留两位小数？'],
+      },
+      references: [[1], [2]],
+    })
+  },
   mergeHttp: async (input, init) => {
     if (
       new Headers(init?.headers).get('authorization') !== 'Bearer ' + testKey('MERGE_READ') ||
