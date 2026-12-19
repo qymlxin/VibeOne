@@ -8,6 +8,8 @@ import { Store } from '../apps/server/store.ts'
 import { receiveVerified } from '../apps/server/return-address.ts'
 import { addNodeFixtures } from './node-capacity-fixture.ts'
 import { addLegacySettings, seedLegacy } from './business-fixture.ts'
+import { setupGitlabReplies, gitlabReadHttp } from './gitlab-reply-fixture.ts'
+import { labKey, labLink } from '../tests/gitlab-replies-fixture.ts'
 import { setupWecom } from './wecom-fixture.ts'
 import { setupFlow } from './flow-fixture.ts'
 import { Monitors } from '../apps/server/monitor.ts'
@@ -525,8 +527,13 @@ setupFlow(cfg, secured)
 addNodeFixtures(cfg, originalApp, secured)
 addLegacySettings(cfg)
 setupWecom(cfg, secured)
+setupGitlabReplies(cfg)
 const privateConfig = loadConfig(cfg, (key) =>
-  key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
+  key === 'GITLAB_KEY'
+    ? 'whsec_' + Buffer.alloc(32, 7).toString('base64')
+    : key === labLink.secret
+      ? labKey(key)
+      : testKey(key),
 )
 seedLegacy(privateConfig, secured)
 secured.atomic(() => {
@@ -579,6 +586,7 @@ const monitors = new Monitors(secured, privateConfig, {
 monitors.tick()
 await monitors.drain()
 const access = await createServer({
+  gitlabReadHttp,
   draftHttp: async (url, init) => {
     const raw = JSON.parse(String(init?.body))
     if (
