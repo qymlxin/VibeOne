@@ -9,16 +9,16 @@ export function WorkerSetupStudy() {
     project: 'SHOP',
     demo: mode === 'demo',
     origin: 'https://delivery.example',
-    configured: mode !== 'empty',
+    configured: mode !== 'empty' && mode !== 'demo',
     readOnly: mode === 'locked',
     captured: '2026-12-19T17:00:11.000Z',
     engines: [
       {
         engine: 'codex',
         allowed: true,
-        online: mode !== 'empty',
+        online: mode !== 'empty' && mode !== 'demo',
         success:
-          mode === 'empty'
+          mode === 'empty' || mode === 'demo'
             ? undefined
             : { requirement: 'SHOP-178', role: 'analyst', at: '2026-12-18T16:37:31.000Z' },
       },

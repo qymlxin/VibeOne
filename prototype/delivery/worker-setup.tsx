@@ -63,7 +63,7 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
   const enabled = data.engines
     .filter((e) => e.allowed && selection.includes(e.engine))
     .map((e) => e.engine)
-  const ready = enabled.length > 0 && !unavailable && data.configured
+  const ready = enabled.length > 0 && !unavailable && (data.configured || data.demo)
   const plan = {
     format: 'io.vibeone.worker.v1',
     project: data.project,
@@ -122,7 +122,7 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
               <input
                 type="checkbox"
                 aria-label={engineText[engine]}
-                disabled={!allowed || !data.configured || unavailable}
+                disabled={!allowed || (!data.configured && !data.demo) || unavailable}
                 checked={enabled.includes(engine)}
                 onChange={(e) => {
                   choose(

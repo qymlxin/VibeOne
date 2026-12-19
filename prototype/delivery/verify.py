@@ -1895,6 +1895,8 @@ with sync_playwright() as playwright:
         button('配置接入').click()
         expect(page.locator('output')).to_have_text('前往接入配置')
         mode.select_option('demo')
+        expect(page.locator('.worker-status')).to_have_text(['未配置','未配置'])
+        expect(page.locator('.worker-success')).to_have_count(0)
         claude.check()
         with page.expect_download() as download:button('下载演示样例').click()
         file=download.value
