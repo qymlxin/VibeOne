@@ -1,0 +1,48 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { loadConfig } from '../apps/server/config.ts'
+import { inventory } from '../apps/server/instance.ts'
+import { cloudEvent } from '../apps/server/channels.ts'
+import { parseBuild } from '../apps/server/builds.ts'
+import { alertPayload } from '../apps/server/incidents.ts'
+import { receipt } from '../apps/server/releases.ts'
+import { resourceTypes, permissions } from '../packages/contracts/model.ts'
+import { testKey } from './fixtures.ts'
+const example = (name: string) =>
+  JSON.parse(readFileSync(new URL('../deploy/examples/' + name + '.json', import.meta.url), 'utf8'))
+test('the example instance has isolated authority credentials and all sample inputs match its configuration', () => {
+  const refs = new Set<string>()
+  const config = loadConfig(example('project'), (name) => {
+    refs.add(name)
+    return testKey(name)
+  })
+  const summary = inventory(config)
+  assert.equal(summary.oidc, true)
+  assert.ok(refs.size >= 18)
+  assert.equal(JSON.stringify(config).includes('test-only'), false)
+  const p = config.projects[0]!
+  assert.deepEqual(
+    p.members.flatMap((row) => row.roles),
+    [...permissions],
+  )
+  assert.deepEqual([...new Set(p.resources.map((r) => r.type))].sort(), [...resourceTypes].sort())
+  const ticket = cloudEvent(example('ticket'))
+  assert.equal(ticket.source, 'cloudevents')
+  const build = parseBuild(example('build'), { 'content-type': 'application/cloudevents+json' })
+  assert.equal(build.context.source, p.quality!.source)
+  assert.equal(build.customData.requirement, p.id + '-1')
+  assert.deepEqual(
+    build.customData.checks.map((c) => c.name),
+    p.quality!.required,
+  )
+  const confirmation = receipt.parse(example('receipt'))
+  assert.equal(confirmation.artifact, build.subject.content.artifactId)
+  assert.equal(confirmation.requirement, build.customData.requirement)
+  const alert = alertPayload.parse(example('alert')).alerts[0]!
+  const target = p.environments.find((e) => e.id === alert.labels.vibeone_environment)!
+  assert.equal(target.delivery, 'webhook')
+  assert.equal(target.production, true)
+  assert.ok(target.checks.includes(alert.labels.vibeone_resource!))
+  assert.equal(alert.labels.vibeone_requirement, confirmation.requirement)
+})

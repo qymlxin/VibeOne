@@ -1,0 +1,7 @@
+{
+  "requirement": "SHOP-1",
+  "attempt": "aaaabbbb-1111-4033-a901-a413ab772cc0",
+  "artifact": "pkg:oci/orders@sha256%3Acccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "success": true,
+  "evidence": "https://pipeline.example/runs/120"
+}

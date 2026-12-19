@@ -1,0 +1,206 @@
+{
+  "users": [
+    {
+      "id": "admin",
+      "key": "SHOP_OWNER"
+    },
+    {
+      "id": "product",
+      "subject": "replace-with-product-subject"
+    },
+    {
+      "id": "developer",
+      "subject": "replace-with-developer-subject"
+    },
+    {
+      "id": "reviewer",
+      "subject": "replace-with-reviewer-subject"
+    },
+    {
+      "id": "operator",
+      "subject": "replace-with-operator-subject"
+    },
+    {
+      "id": "viewer",
+      "subject": "replace-with-viewer-subject"
+    }
+  ],
+  "oidc": {
+    "issuer": "https://identity.example/tenant",
+    "name": "Company SSO",
+    "clientId": "replace-client-id",
+    "secret": "SSO_CLIENT_SECRET",
+    "method": "client_secret_basic"
+  },
+  "projects": [
+    {
+      "id": "SHOP",
+      "name": "Orders",
+      "separateReviews": true,
+      "members": [
+        {
+          "id": "admin",
+          "name": "Owner",
+          "roles": ["admin"]
+        },
+        {
+          "id": "product",
+          "name": "Product",
+          "roles": ["product"]
+        },
+        {
+          "id": "developer",
+          "name": "Engineer",
+          "roles": ["developer"]
+        },
+        {
+          "id": "reviewer",
+          "name": "Reviewer",
+          "roles": ["reviewer"]
+        },
+        {
+          "id": "operator",
+          "name": "Operations",
+          "roles": ["operator"]
+        },
+        {
+          "id": "viewer",
+          "name": "Observer",
+          "roles": ["viewer"]
+        }
+      ],
+      "runnerKey": "SHOP_RUNNER",
+      "intakeKey": "SHOP_TICKETS",
+      "alertKey": "SHOP_ALERTS",
+      "metricsKey": "SHOP_METRICS",
+      "github": {
+        "repository": "example/orders",
+        "secret": "SHOP_GITHUB"
+      },
+      "quality": {
+        "source": "https://ci.example/orders",
+        "key": "SHOP_BUILDS",
+        "package": "orders",
+        "required": ["unit", "smoke"]
+      },
+      "feishu": {
+        "appId": "replace_feishu_app_id",
+        "secret": "FEISHU_APP_SECRET",
+        "conversations": ["replace_feishu_chat_id"]
+      },
+      "dingtalk": {
+        "appId": "replace_dingtalk_client_id",
+        "secret": "DINGTALK_CLIENT_SECRET",
+        "conversations": ["replace_dingtalk_conversation_id"]
+      },
+      "bot": {
+        "provider": "ark",
+        "key": "ARK_API_KEY",
+        "model": "replace-with-ark-endpoint-id"
+      },
+      "resources": [
+        {
+          "id": "preview-http",
+          "name": "Preview readiness",
+          "type": "http",
+          "environment": "preview",
+          "owner": "Application",
+          "url": "https://preview.example/readyz"
+        },
+        {
+          "id": "api",
+          "name": "Orders readiness",
+          "type": "http",
+          "url": "https://orders.example/readyz",
+          "bearer": "SHOP_READY_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "host",
+          "type": "node",
+          "name": "Orders node",
+          "url": "https://exporter.example/metrics",
+          "bearer": "NODE_METRICS_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "app",
+          "type": "kubernetes",
+          "name": "Deployment",
+          "url": "https://kubernetes.example",
+          "namespace": "shop",
+          "deployment": "orders",
+          "bearer": "SHOP_DEPLOYMENT_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "sql",
+          "type": "postgres",
+          "name": "Orders database",
+          "host": "postgres.example",
+          "port": 5432,
+          "database": "orders",
+          "user": "vibeone_probe",
+          "password": "SHOP_POSTGRES_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "availability",
+          "type": "prometheus",
+          "name": "Prometheus target health",
+          "url": "https://prometheus.example",
+          "bearer": "SHOP_PROM_READ",
+          "query": "min(up{job=\"orders\"})",
+          "operator": "gte",
+          "threshold": 1,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "errors",
+          "type": "loki",
+          "name": "Recent error volume",
+          "url": "https://loki.example",
+          "bearer": "SHOP_LOKI_READ",
+          "query": "{service_name=\"orders\"} |= \"ERROR\"",
+          "windowMinutes": 5,
+          "maxLines": 0,
+          "environment": "live",
+          "owner": "Operations"
+        }
+      ],
+      "environments": [
+        {
+          "id": "preview",
+          "name": "Preview",
+          "production": false,
+          "delivery": "manual",
+          "checks": ["preview-http"]
+        },
+        {
+          "id": "live",
+          "name": "Orders production",
+          "production": true,
+          "delivery": "webhook",
+          "url": "https://pipeline.example/hooks/shop-live",
+          "signingKey": "SHOP_DEPLOY_SIGN",
+          "receiptKey": "SHOP_DEPLOY_RECEIPTS",
+          "checks": ["api", "app", "sql", "availability", "errors", "host"]
+        }
+      ],
+      "subscriptions": [
+        {
+          "id": "delivery",
+          "name": "Delivery feed",
+          "url": "https://events.example/vibeone",
+          "signingKey": "SHOP_SUBSCRIPTION_SIGN",
+          "events": ["requirement", "review", "build", "release", "incident"]
+        }
+      ]
+    }
+  ]
+}
