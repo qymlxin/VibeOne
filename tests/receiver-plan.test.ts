@@ -189,3 +189,62 @@ test('production receivers require an exact independent response rule for every 
     await assert.rejects(prepareReceiver(input), /独立/)
   }
 })
+
+test('gateway wizard assigns forwarding only to fixed single or per-path policies', async () => {
+  for (const engine of ['nginx', 'traefik', 'caddy', 'haproxy'] as const) {
+    const req = load(engine)
+    req.values.prefix = '/orders/'
+    const legacy = await prepareReceiver(req)
+    req.values.stripPrefix = 'no'
+    assert.deepEqual(await prepareReceiver(req), legacy)
+    req.values.stripPrefix = 'yes'
+    const enabled = await prepareReceiver(req)
+    assert.notEqual(enabled.identity, legacy.identity)
+    assert.deepEqual(enabled.route, legacy.route)
+    assert.equal(enabled.template?.paths[0]?.stripPrefix, true)
+    const { profile, spec } = resolveHost(enabled.config)
+    assert.ok('pools' in profile)
+    assert.equal(profile.stripPrefix, true)
+    assert.equal(spec.runtime.profile, enabled.identity)
+    assert.doesNotMatch(JSON.stringify(enabled.entries), /stripPrefix|127\.0\.0\.1|healthz/)
+    req.values.prefix = '/'
+    await assert.rejects(prepareReceiver(req), /根路径不能/)
+    req.paths = [
+      { prefix: '/orders/', stripPrefix: true, weights: ['100', '0'] },
+      { prefix: '/orders/admin/', weights: [null, '100'] },
+      { prefix: '/billing/', stripPrefix: true, weights: ['50', '50'] },
+    ]
+    await assert.rejects(prepareReceiver(req), /单路径网关/)
+    req.values.stripPrefix = 'no'
+    const mixed = await prepareReceiver(req)
+    assert.deepEqual(
+      mixed.template?.paths.map((p) => p.stripPrefix),
+      [true, undefined, true],
+    )
+    assert.doesNotMatch(JSON.stringify(mixed.route), /stripPrefix|healthz|127\.0\.0\.1/)
+    const target = resolveHost(mixed.config)
+    assert.ok('pools' in target.profile)
+    assert.equal(target.profile.stripPrefix, undefined)
+    assert.deepEqual(
+      target.profile.paths?.map((p) => p.stripPrefix),
+      [true, undefined, true],
+    )
+    const plan = makePlan(inventory, mixed.entries)
+    const { updated, review } = compileConnections(clean, plan)
+    assert.deepEqual(review.issues, [])
+    assert.deepEqual(boundRuntime(updated, req.values.environment!)?.target, target.spec.runtime)
+    assert.doesNotMatch(JSON.stringify(plan), /stripPrefix|billing|admin|127\.0\.0\.1/)
+    req.paths[2]!.stripPrefix = false
+    const updatedMode = await prepareReceiver(req)
+    assert.notEqual(mixed.identity, updatedMode.identity)
+    assert.deepEqual(mixed.route, updatedMode.route)
+    req.paths[2]!.stripPrefix = true
+    req.paths[2]!.prefix = '/'
+    await assert.rejects(prepareReceiver(req), /根路径不能/)
+    req.values.stripPrefix = '/private/'
+    await assert.rejects(prepareReceiver(req), /转发方式/)
+  }
+  const docker = load('docker')
+  docker.values.stripPrefix = 'yes'
+  await assert.rejects(prepareReceiver(docker), /单路径网关/)
+})

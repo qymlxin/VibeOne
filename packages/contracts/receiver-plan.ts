@@ -189,6 +189,12 @@ export async function prepareReceiver(
   }
   if (request.paths && (!isGateway(driver) || request.paths.length < 2))
     throw Error('多路径网关至少需要两条路径。')
+  if (v.stripPrefix !== undefined && v.stripPrefix !== 'yes' && v.stripPrefix !== 'no')
+    throw Error('请核对转发方式。')
+  if (v.stripPrefix === 'yes') {
+    if (!isGateway(driver) || request.paths) throw Error('只有单路径网关可在顶层设置移除前缀。')
+    if ((v.prefix ?? '/') === '/') throw Error('根路径不能移除前缀，请取消勾选或填写其他路径。')
+  }
   if (driver === 'kubernetes') {
     const config = parse(receiverConfig, {
       ...base,
@@ -229,8 +235,16 @@ export async function prepareReceiver(
     )
   const profile = {
     ...hostDetails(request),
+    ...(v.stripPrefix === 'yes' ? { stripPrefix: true } : {}),
     ...(paths
-      ? { prefix: scopeFor(paths), paths: paths.map(({ prefix, pools }) => ({ prefix, pools })) }
+      ? {
+          prefix: scopeFor(paths),
+          paths: paths.map(({ prefix, stripPrefix, pools }) => ({
+            prefix,
+            ...(stripPrefix ? { stripPrefix } : {}),
+            pools,
+          })),
+        }
       : {}),
   }
   if (profile.port === base.port) throw Error('服务与接收器必须使用不同端口。')
@@ -261,7 +275,7 @@ export async function prepareReceiver(
         [{ prefix: config.profile.prefix, weights: pools.map((p) => p.weight) }],
         pools.map((p) => p.pool),
       )
-    const route = toRouteFile(rows.map(({ prefix, traffic }) => ({ prefix, traffic })))
+    const route = toRouteFile(rows)
     const template = buildTemplate(spec, config.profile, route)
     return { entries, config, identity, route, template }
   }
