@@ -84,7 +84,7 @@ function prepare(
       number +
       '】' +
       body +
-      '请原发送人直接回复本条消息，避免包含敏感信息。'
+      '请原发送人直接回复本条，群内请同时 @ 本机器人。请勿发敏感信息。'
     const review = digest(
       JSON.stringify([
         id,

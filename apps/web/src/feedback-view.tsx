@@ -8,7 +8,8 @@ import {
 } from 'react'
 import { ArrowLeft, CheckCircle2, RefreshCw, Send, ShieldCheck } from 'lucide-react'
 import type { QuestionChoice, QuestionMenu } from '../../../packages/contracts/feishu-questions.ts'
-import { QuestionFields, QuestionPreview, QuestionStatus } from './question-fields.tsx'
+import { QuestionPreview } from './question-preview.tsx'
+import { QuestionFields, QuestionStatus } from './question-fields.tsx'
 import './feedback-view.css'
 import type { Action, State, Receipt, Report } from '../../../packages/contracts/feedback.ts'
 type Props = {
@@ -284,7 +285,12 @@ export function FeedbackView({ Modal, load, act, close, historyOnly, questions }
                                 }}
                               />
                               {choice && (
-                                <QuestionPreview value={choice} consent={consent} agree={check} />
+                                <QuestionPreview
+                                  destination={target.target}
+                                  value={choice}
+                                  consent={consent}
+                                  agree={check}
+                                />
                               )}
                             </>
                           ) : (

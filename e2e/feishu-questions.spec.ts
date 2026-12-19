@@ -50,7 +50,7 @@ test('a product user approves one exact Feishu prompt and manually resolves the 
   const consent = dialog.getByRole('checkbox')
   const submit = button('确认发送')
   const expected =
-    '【VibeOne · ASK-1 · Q-2】按哪个时间点和时区统计？跨日或跨月的记录如何归属？请原发送人直接回复本条消息，避免包含敏感信息。'
+    '【VibeOne · ASK-1 · Q-2】按哪个时间点和时区统计？跨日或跨月的记录如何归属？请原发送人直接回复本条，群内请同时 @ 本机器人。请勿发敏感信息。'
   async function open() {
     await click('业务反馈')
     await destination.selectOption({ label: '飞书 · oc_one · om_root' })
@@ -64,6 +64,10 @@ test('a product user approves one exact Feishu prompt and manually resolves the 
     await expect(dialog.locator('.fq-private')).toContainText('内部结算')
     await wording.selectOption('time')
     await expect(dialog.locator('.feedback-preview p')).toHaveText(expected)
+    await expect(dialog.locator('.fq-target bdi')).toHaveText(
+      (await destination.locator('option:checked').textContent())!,
+    )
+    await expect(dialog.locator('.feedback-preview')).not.toContainText(/oc_|om_/)
     await expect(dialog.locator('.fq-preview')).not.toContainText(/内部|PRIVATE-ORDER/)
     await expect(consent).not.toBeChecked()
     await expect(submit).toBeDisabled()
@@ -142,6 +146,7 @@ test('a product user approves one exact Feishu prompt and manually resolves the 
   await rows.first().click()
   await expect(dialog.locator('.fq-direct p')).toHaveText(expected)
   await expect(dialog.locator('.reply-evidence')).toContainText('采用退款实际完成时间')
+  await expect(dialog.locator('.reply-evidence')).toContainText('@_user_1')
   await expect(dialog).not.toContainText(/oc_one|ou_customer|om_ask|cli_questions/)
   await expect(dialog.locator('[name=question]')).toHaveValue('')
   const note = dialog.getByLabel('业务结论或排除原因')

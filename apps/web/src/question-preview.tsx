@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { ShieldCheck } from 'lucide-react'
-import type { QuestionChoice as Choice } from '../../packages/contracts/feishu-questions.ts'
+import type { QuestionChoice as Choice } from '../../../packages/contracts/feishu-questions.ts'
 export function QuestionPreview({
   destination,
   value,

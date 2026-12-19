@@ -58,7 +58,7 @@ export async function setupFeishuQuestions(
   const expected =
     '【VibeOne · ' +
     id +
-    ' · Q-2】按哪个时间点和时区统计？跨日或跨月的记录如何归属？请原发送人直接回复本条消息，避免包含敏感信息。'
+    ' · Q-2】按哪个时间点和时区统计？跨日或跨月的记录如何归属？请原发送人直接回复本条，群内请同时 @ 本机器人。请勿发敏感信息。'
   let token = false,
     posted = false,
     delivered = false
@@ -100,8 +100,13 @@ export async function setupFeishuQuestions(
       return
     if (store.list(project.id, 'feedback', { requirement: id })[0]?.status !== 'accepted') return
     delivered = true
-    await dispatch(response)
-    await dispatch(response)
+    const reply = {
+      ...response,
+      content: JSON.stringify({ text: '@_user_1 ' + JSON.parse(response.content).text }),
+      mentions: [{ key: '@_user_1', id: { open_id: 'ou_bot' }, name: '测试机器人' }],
+    }
+    await dispatch(reply)
+    await dispatch(reply)
   }
   return { send, afterSend }
 }
