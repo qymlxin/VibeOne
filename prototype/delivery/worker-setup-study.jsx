@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Sun, Moon } from 'lucide-react'
-import { WorkerSetup } from '../../apps/web/src/worker-setup.tsx'
+import { WorkerSetup } from './worker-preview.tsx'
 export function WorkerSetupStudy() {
   const [dark, toggle] = useState(false)
   const [mode, set] = useState('active')
@@ -8,7 +8,7 @@ export function WorkerSetupStudy() {
   const data = {
     project: 'SHOP',
     demo: mode === 'demo',
-    origin: 'https://delivery.example',
+    origin: mode === 'local' ? 'http://127.0.0.1:4000' : 'https://delivery.example',
     configured: mode !== 'empty' && mode !== 'demo',
     readOnly: mode === 'locked',
     captured: '2026-12-19T17:00:11.000Z',
@@ -51,6 +51,7 @@ export function WorkerSetupStudy() {
       >
         {Object.entries({
           active: '运行中',
+          local: '本机服务',
           empty: '未配置',
           locked: '单引擎',
           demo: '演示',
