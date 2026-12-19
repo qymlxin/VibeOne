@@ -36,3 +36,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Inbox supports batch selection, linking, draft review, dismissal and restoration. Drafting shows exactly which texts go to the configured provider. Intake and channel tests passed.
 - The session shell, project switching, reviews, execution, releases, integration status and audit search are wired. Built production assets and scanned 105 browser layout combinations after a 320 px fix. Accessibility audit identified contrast, heading and naming improvements.
 - Adjusted text contrast, names, heading hierarchy and keyboard scrolling. Browser axe scans reported no violations in 14 desktop states per theme.
+- Chrome exercised merging, design revision, task dependencies, code return, acceptance, non-production dispatch, a real local probe, incident blocking, follow-up and rollback on isolated services. Both paths passed.
