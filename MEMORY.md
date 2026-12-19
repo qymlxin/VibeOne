@@ -20,3 +20,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added fixed HTTP, node_exporter, Kubernetes Deployment, PostgreSQL TLS, Prometheus and Loki checks. No user-supplied URL or SQL. Twenty-five tests passed. PostgreSQL still needs live verification.
 - scripts/test-postgres.sh passed with PostgreSQL 16.15 in a private temporary cluster, a trusted test certificate and SCRAM. A valid probe succeeded, invalid credentials returned unknown, and the cluster was removed.
 - Release plans bind immutable environments and artifacts. Production uses independent sign-off and authenticated receipts. Dispatch never blind-retries. Rollback reopens work, closure requires fresh health and no open incident. Twenty-nine tests passed including callback races.
+- Alertmanager groups alert occurrences by fingerprint and start time. Operators can acknowledge, link, resolve and create one traceable follow-up. Thirty-one tests passed.

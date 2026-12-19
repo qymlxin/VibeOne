@@ -20,3 +20,4 @@
 - 已接入固定 HTTP、node_exporter、Kubernetes Deployment、PostgreSQL TLS、Prometheus 和 Loki 探测，用户不能自填 URL 或 SQL。二十五项测试通过，PostgreSQL 尚待真实验证。
 - scripts/test-postgres.sh 已在独立 PostgreSQL 16.15 临时实例验证 TLS 和 SCRAM。合法探测通过，错误凭据返回未知，测试实例已清理。
 - 发布计划锁定环境和制品。生产需独立审批和鉴权回执。下发不盲重试。回滚会重开任务，结案需要新鲜健康证据且无未结事件。二十九项测试通过，含回执竞态。
+- 按指纹与起始时间去重 Alertmanager 事件。运维可认领、关联、解决并创建一次可追溯的跟进收件。三十一项测试通过。
