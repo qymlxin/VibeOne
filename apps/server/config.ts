@@ -15,7 +15,7 @@ import {
 import { mergeTarget, validProject } from '../../packages/contracts/merge.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
 import { imageBinding, imageMapping } from '../../packages/contracts/kubernetes.ts'
-import { packagePattern, type ImageTarget } from '../../packages/contracts/images.ts'
+import { dnsName, packagePattern, type ImageTarget } from '../../packages/contracts/images.ts'
 import { forbidden, notFound } from './errors.ts'
 
 export const slug = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/)
@@ -42,6 +42,22 @@ const chat = z.strictObject({
 })
 const base = name.extend({ environment: slug, owner: label })
 const service = base.extend({ url: endpoint, bearer: secretRef.optional() })
+const tlsDatabase = base.extend({
+  host: z
+    .string()
+    .refine(
+      (host) => dnsName(host) && !/^[\d.]+$/.test(host),
+      'Expected a DNS name for TLS identity verification',
+    ),
+  user: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .regex(/^[^\s\0\x01-\x1f\x7f]+$/),
+  password: secretRef,
+})
+const port = z.number().int().min(1).max(65535)
 const resource = z.discriminatedUnion('type', [
   service.extend({ type: z.literal('http') }),
   service.extend({
@@ -71,6 +87,12 @@ const resource = z.discriminatedUnion('type', [
     query: z.string().min(1).max(1200),
     windowMinutes: z.number().int().min(1).max(1440).default(15),
     maxLines: z.number().int().min(0).max(999).default(0),
+  }),
+  tlsDatabase.extend({ type: z.literal('mysql'), port: port.default(3306) }),
+  tlsDatabase.extend({
+    type: z.literal('redis'),
+    port: port.default(6379),
+    user: tlsDatabase.shape.user.refine((v) => v !== 'default', 'Expected a dedicated ACL user'),
   }),
   base.extend({
     type: z.literal('postgres'),
@@ -401,7 +423,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
               other.environment === r.environment &&
               other.type !== 'runtime' &&
               target.checks.includes(other.id) &&
-              (other.type === 'postgres' || other.url !== r.url),
+              (!('url' in other) || other.url !== r.url),
           )
         )
           throw Error(
@@ -411,7 +433,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         mapped.add(r.environment)
         continue
       }
-      register(r.type === 'postgres' ? r.password : r.bearer, false)
+      register('password' in r ? r.password : r.bearer, false)
       if (r.type !== 'kubernetes' || !r.image) continue
       const target = project.environments.find((env) => env.id === r.environment)
       if (

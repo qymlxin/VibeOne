@@ -262,3 +262,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented cadence, health states, incident recovery, metrics, capacity limits and restoring paused checks.
 - Designed fixed TLS database reads, cluster health and bounded trace checks with separate credentials and no raw data in evidence.
 - Validated four service forms at 320, 390, 760 and 1440 px, including the dark theme, TLS hints, secret-free fields, default ports and focus return.
+- Added MySQL and Redis to connection plans, resources, incident monitoring and release checks. Real isolated MySQL 8.0.42 and Redis 8.10.3 passed minimal-permission, CA, hostname, password, reconnect and outage checks. Fifteen focused tests include stalled socket cleanup.

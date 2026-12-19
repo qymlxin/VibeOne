@@ -178,6 +178,14 @@ const resource = (
   fields: Field[],
   credential = offline,
 ) => entry(ops, kind, title, about, [...base, ...fields], credential, true)
+const databaseFields = (port: string, hint: string) => [
+  text('host', '主机域名', 'db.example', {
+    format: 'host',
+    hint: '仅通过 TLS 连接，证书必须与域名匹配。',
+  }),
+  number('port', '端口', port),
+  text('user', '巡检账户', 'monitor', { hint }),
+]
 export const catalog: Template[] = [
   entry(intake, 'feishu', '飞书', '通过长连接接收会话白名单内的消息。', chat, offline),
   entry(
@@ -415,6 +423,18 @@ export const catalog: Template[] = [
     text('database', '数据库名', 'orders'),
     text('user', '只读账户', 'monitor'),
   ]),
+  resource(
+    'mysql',
+    'MySQL',
+    '使用独立账户检查 SELECT 1，无需读写业务表。',
+    databaseFields('3306', '仅需登录权限。'),
+  ),
+  resource(
+    'redis',
+    'Redis',
+    '验证 PING 响应，无需读取任何键。',
+    databaseFields('6379', '使用仅允许 PING 的具名 ACL 账户。'),
+  ),
   resource('prometheus', 'Prometheus', '根据 PromQL 结果及阈值判断健康状态。', [
     url('服务地址', 'https://metrics.example'),
     auth,

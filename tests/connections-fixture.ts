@@ -53,6 +53,22 @@ export const fields: Record<string, Inputs> = {
   http: { ...basic('api') },
   node: { ...basic('node') },
   prometheus: { ...basic('prometheus'), query: 'up' },
+  mysql: {
+    id: 'mysql',
+    name: 'MySQL',
+    environment: 'live',
+    owner: 'ops',
+    host: 'mysql.example',
+    user: 'monitor',
+  },
+  redis: {
+    id: 'redis',
+    name: 'Redis',
+    environment: 'live',
+    owner: 'ops',
+    host: 'redis.example',
+    user: 'monitor',
+  },
   postgres: {
     id: 'store',
     name: 'Orders',

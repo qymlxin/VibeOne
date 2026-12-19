@@ -104,6 +104,8 @@ export const resourceText: Record<ResourceType, string> = {
   http: 'HTTP',
   node: 'Node Exporter',
   postgres: 'PostgreSQL',
+  mysql: 'MySQL',
+  redis: 'Redis',
   kubernetes: 'Kubernetes',
   runtime: '部署目标',
   prometheus: 'Prometheus',

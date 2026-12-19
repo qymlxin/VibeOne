@@ -83,6 +83,15 @@ function drop(project: Project, row: Draft) {
 type Reference = (purpose: string, source?: Credential['source'], previous?: string) => string
 function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
   const base = { id: v.id!, name: v.name!, environment: v.environment!, owner: v.owner! }
+  if (kind === 'mysql' || kind === 'redis')
+    return {
+      ...base,
+      type: kind,
+      host: v.host!,
+      port: Number(v.port),
+      user: v.user!,
+      password: key('PASSWORD', 'operator'),
+    }
   if (kind === 'postgres')
     return {
       ...base,
@@ -332,10 +341,7 @@ function problems(p: Project) {
       env &&
       (!env.checks.some((id) =>
         p.resources.some(
-          (r) =>
-            r.id === id &&
-            r.type !== 'runtime' &&
-            (r.type === 'postgres' || r.url !== resource.url),
+          (r) => r.id === id && r.type !== 'runtime' && (!('url' in r) || r.url !== resource.url),
         ),
       ) ||
         (env.delivery === 'webhook' && env.url === resource.url))

@@ -170,7 +170,12 @@ function routeList(project: Project, changes: Change[]) {
     }
     if (type === 'resource') {
       const r = project.resources.find((r) => r.id === id)
-      if (r) add(r.type === 'postgres' ? r.host + ':' + r.port + '/' + r.database : url(r.url))
+      if (r)
+        add(
+          'url' in r
+            ? url(r.url)
+            : r.host + ':' + r.port + (r.type === 'postgres' ? '/' + r.database : ''),
+        )
     }
     if (type === 'environment') {
       const e = project.environments.find((e) => e.id === id)

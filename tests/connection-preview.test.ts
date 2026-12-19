@@ -19,7 +19,7 @@ test('the catalog maps every template into a fully validated project without cha
   const input = makePlan(inventory, ops)
   const { updated, review } = compileConnections(project, input)
   assert.deepEqual(review.issues, [])
-  assert.equal(updated.resources.length, 8)
+  assert.equal(updated.resources.length, 10)
   assert.deepEqual(updated.runnerPolicy?.engines, ['codex', 'claude'])
   assert.equal(updated.runnerKey, project.runnerKey)
   assert.notEqual(updated.github?.secret, project.github?.secret)

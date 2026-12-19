@@ -139,6 +139,13 @@ async function sampleResource(
 ): Promise<Sample> {
   if (r.type === 'runtime') return sampleRuntime(config, r, expected, candidate)
   if (r.type === 'postgres') return checkPostgres(r, config)
+  if (r.type === 'mysql' || r.type === 'redis') {
+    const { checkDatabase } = await import('./database-checks.ts')
+    return measured(
+      await checkDatabase(r, config.secret(r.password)),
+      r.type === 'mysql' ? 'MySQL · SELECT 1' : 'Redis · PING',
+    )
+  }
   const time = Date.now()
   let url = new URL(r.url)
   if (r.type === 'kubernetes')

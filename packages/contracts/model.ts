@@ -359,6 +359,8 @@ export const resourceTypes = [
   'prometheus',
   'loki',
   'postgres',
+  'mysql',
+  'redis',
   'node',
 ] as const
 export type ResourceType = (typeof resourceTypes)[number]

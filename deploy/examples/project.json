@@ -171,6 +171,28 @@
           "owner": "Operations"
         },
         {
+          "id": "mysql",
+          "name": "MySQL",
+          "type": "mysql",
+          "host": "mysql.example",
+          "port": 3306,
+          "user": "vibeone_probe",
+          "password": "SHOP_MYSQL_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "redis",
+          "name": "Redis",
+          "type": "redis",
+          "host": "redis.example",
+          "port": 6379,
+          "user": "vibeone_probe",
+          "password": "SHOP_REDIS_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
           "id": "availability",
           "type": "prometheus",
           "name": "Prometheus target health",
