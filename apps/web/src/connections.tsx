@@ -57,6 +57,7 @@ const icons: Record<string, LucideIcon> = {
   kubernetes: Container,
   promotion: GitBranch,
   http: Activity,
+  monitor: Activity,
   node: HardDrive,
   postgres: Database,
   prometheus: ChartSpline,

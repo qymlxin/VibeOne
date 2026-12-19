@@ -1,28 +1,15 @@
 import { useState, useRef, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { Radio, Pause, Play, ArrowLeft, ArrowUpRight } from 'lucide-react'
 import './monitor-view.css'
-type Status = 'healthy' | 'unhealthy' | 'unknown'
-type Data = {
-  interval: number
-  failures: number
-  recoveries: number
-  severity: 'critical' | 'warning'
-  samples: { status: Status; at: string; latencyMs: number }[]
-  summary?: string
-  streak: number
-  due: string
-  late: boolean
-  hold?: boolean
-  until?: string
-  reason?: string
-  actor?: string
-  incident?: string
-}
+import type { MonitorViewData as Data } from '../../../packages/contracts/monitor.ts'
 type Props = {
   name: string
   data: Data
   Modal: ComponentType<{ title: string; close: () => void; busy?: boolean; children: ReactNode }>
-  act?: (input: { minutes: number; reason: string } | undefined, key: string) => Promise<void>
+  act?: (
+    input: { minutes: 15 | 30 | 60 | 120 | 480; reason: string } | undefined,
+    key: string,
+  ) => Promise<void>
   visit: () => void
 }
 const names = { healthy: '健康', unhealthy: '异常', unknown: '未知' }
@@ -83,6 +70,8 @@ export function MonitorView({ data: d, name, Modal, act, visit }: Props) {
   const [error, fail] = useState('')
   const [minutes, duration] = useState('30')
   const [reason, explain] = useState('')
+  const expected = useRef('')
+  const target = d.fingerprint + '/' + d.control
   const key = useRef('')
   const warning = useRef<HTMLParagraphElement>(null)
   function close() {
@@ -106,7 +95,12 @@ export function MonitorView({ data: d, name, Modal, act, visit }: Props) {
     event.preventDefault()
     if (!act || busy) return
     if (!edit) {
+      expected.current = target
       form(true)
+      return
+    }
+    if (expected.current !== target) {
+      errorMessage('维护状态已变化，请返回并重新确认。')
       return
     }
     if (!paused && !reason.trim()) {
@@ -118,12 +112,18 @@ export function MonitorView({ data: d, name, Modal, act, visit }: Props) {
     try {
       key.current ||= crypto.randomUUID()
       await act(
-        paused ? undefined : { minutes: Number(minutes), reason: reason.trim() },
+        paused
+          ? undefined
+          : { minutes: Number(minutes) as 15 | 30 | 60 | 120 | 480, reason: reason.trim() },
         key.current,
       )
       close()
     } catch (err) {
-      errorMessage(err instanceof Error ? err.message : '操作未完成，请刷新后核对。')
+      errorMessage(
+        err instanceof Error && !(err instanceof TypeError)
+          ? err.message
+          : '操作未完成，请刷新后核对。',
+      )
     } finally {
       wait(false)
     }
@@ -159,7 +159,7 @@ export function MonitorView({ data: d, name, Modal, act, visit }: Props) {
                 {edit ? (
                   paused ? (
                     <div className="monitor-explain" tabIndex={-1} ref={(node) => node?.focus()}>
-                      <h4>恢复巡检</h4>
+                      <h3>恢复巡检</h3>
                       <p>确认资源、权限和环境仍适用。恢复后将重新计数，尚未解决的事件会保留。</p>
                     </div>
                   ) : (
@@ -227,7 +227,7 @@ export function MonitorView({ data: d, name, Modal, act, visit }: Props) {
                         查看运维事件 <ArrowUpRight size={14} />
                       </button>
                     )}
-                    <h4>最近 {d.samples.length} 次巡检</h4>
+                    <h3>最近 {d.samples.length} 次巡检</h3>
                     <p>{d.summary ?? '暂无巡检结果。'}</p>
                     <ul>
                       {[...d.samples].reverse().map((s, i) => (

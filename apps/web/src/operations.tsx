@@ -13,6 +13,7 @@ import { allowed, type Incident, type Probe } from '../../../packages/contracts/
 import type { Workspace } from '../../../packages/contracts/views.ts'
 import { useApp, usePage, request, failure } from './api.ts'
 import { when, age, severityText, incidentText, probeText, resourceText } from './labels.ts'
+import { MonitorView, MonitorNote } from './monitor-view.tsx'
 import { engineLabels } from './runtime-target.tsx'
 import { revision } from './forms.tsx'
 import { Empty, Form, Modal, PageShell, value, type Close } from './ui.tsx'
@@ -102,6 +103,7 @@ export function IncidentRow({
   const close = () => open(null)
   const ref = revision(i)
   const resource = ws.resources.find((r) => r.id === i.resource)
+  const managed = i.origin === 'monitor' && resource?.monitor?.incident === i.id
   return (
     <section className="record incident">
       <div className="clusters">
@@ -124,7 +126,13 @@ export function IncidentRow({
       </div>
       <div className="clusters muted">
         <time>{when(i.createdAt)}</time>
-        <small>{i.origin === 'manual' ? '手动上报' : 'Alertmanager'}</small>
+        <small>
+          {i.origin === 'manual'
+            ? '手动上报'
+            : i.origin === 'monitor'
+              ? '定时巡检'
+              : 'Alertmanager'}
+        </small>
         {i.resource && (
           <button className="link" onClick={() => go('resources', i.resource)}>
             {resource?.name ?? i.resource}
@@ -148,6 +156,7 @@ export function IncidentRow({
           {i.resolvedBy.name} 解决{i.resolvedAt && ' · ' + when(i.resolvedAt)}
         </p>
       )}
+      {i.origin === 'monitor' && i.status !== 'resolved' && <MonitorNote managed={managed} />}
       {i.origin === 'alertmanager' && i.status !== 'resolved' && (
         <p className="text warn">等待 Alertmanager 确认恢复。请确保已开启 send_resolved。</p>
       )}
@@ -202,35 +211,40 @@ export function IncidentRow({
                 关联需求
               </button>
             )}
-            {i.origin === 'manual' && i.status !== 'resolved' && (
-              <button
-                className="outline small"
-                onClick={() =>
-                  open(
-                    <Form
-                      title="解决事件"
-                      submit="标为已解决"
-                      close={close}
-                      send={(f, _, key) =>
-                        apply(
-                          { type: 'incident.resolve', ...ref, resolution: value(f, 'resolution') },
-                          key,
-                        )
-                      }
-                    >
-                      <p>{i.title}</p>
-                      <label>
-                        处置与验证
-                        <textarea name="resolution" rows={4} maxLength={2400} required />
-                      </label>
-                    </Form>,
-                  )
-                }
-              >
-                <Check size={14} />
-                解决
-              </button>
-            )}
+            {(i.origin === 'manual' || (i.origin === 'monitor' && !managed)) &&
+              i.status !== 'resolved' && (
+                <button
+                  className="outline small"
+                  onClick={() =>
+                    open(
+                      <Form
+                        title="解决事件"
+                        submit="标为已解决"
+                        close={close}
+                        send={(f, _, key) =>
+                          apply(
+                            {
+                              type: 'incident.resolve',
+                              ...ref,
+                              resolution: value(f, 'resolution'),
+                            },
+                            key,
+                          )
+                        }
+                      >
+                        <p>{i.title}</p>
+                        <label>
+                          处置与验证
+                          <textarea name="resolution" rows={4} maxLength={2400} required />
+                        </label>
+                      </Form>,
+                    )
+                  }
+                >
+                  <Check size={14} />
+                  解决
+                </button>
+              )}
             {!i.intake && (
               <button
                 className="outline small"
@@ -345,7 +359,8 @@ export function ResourceRow({
   resource: Asset
   compact?: boolean
 }) {
-  const { ws, url, refresh, notify } = useApp()
+  const { ws, url, refresh, notify, apply, go } = useApp()
+  const monitor = r.monitor
   const target =
     r.type === 'runtime'
       ? ws.environments.find((env) => env.runtimeResource === r.id)?.runtime
@@ -390,6 +405,32 @@ export function ResourceRow({
         <code>{r.id}</code>
       </div>
       {r.latest && <p>{r.latest.summary}</p>}
+      {monitor && !compact && (
+        <MonitorView
+          name={r.name}
+          data={monitor}
+          Modal={Modal}
+          visit={() => go('incidents', monitor.incident)}
+          act={
+            allowed(ws.member, 'operator')
+              ? async (input, key) => {
+                  const target = {
+                    id: r.id,
+                    version: monitor.control,
+                    fingerprint: monitor.fingerprint,
+                  }
+                  await apply(
+                    input
+                      ? { type: 'monitor.pause', ...target, ...input }
+                      : { type: 'monitor.resume', ...target },
+                    key,
+                  )
+                  notify(input ? '巡检已暂停' : '定时巡检已恢复')
+                }
+              : undefined
+          }
+        />
+      )}
       {error && (
         <div role="alert" className="error">
           {error}

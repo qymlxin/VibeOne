@@ -5,6 +5,7 @@ import { createServer } from '../apps/server/server.ts'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
+import { Monitors } from '../apps/server/monitor.ts'
 import { quality } from '../tests/build-fixture.ts'
 import { settings, testKey } from '../tests/fixtures.ts'
 import { issuer, installIssuer } from './issuer.ts'
@@ -32,6 +33,8 @@ Object.assign(cfg, {
   users: [
     ...cfg.users,
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
+    { id: 'watch_admin', key: 'USER_WATCH_ADMIN' },
+    { id: 'watch_viewer', key: 'USER_WATCH_VIEWER' },
     { id: 'employee', subject: 'staff-id' },
   ],
 })
@@ -62,6 +65,27 @@ const trafficTarget = {
 Object.assign(cfg, {
   projects: [
     ...cfg.projects,
+    {
+      id: 'WATCH',
+      name: '巡检演练',
+      members: [
+        { id: 'watch_admin', name: '巡检管理员', roles: ['admin'] },
+        { id: 'watch_viewer', name: '巡检观察员', roles: ['viewer'] },
+      ],
+      resources: [
+        {
+          id: 'orders',
+          type: 'http',
+          url: privateUrl + '/readyz',
+          owner: '客户运维',
+          environment: 'prod',
+          name: '订单服务',
+        },
+      ],
+      monitors: [
+        { id: 'orders', interval: 3600, failures: 1, recoveries: 2, severity: 'critical' },
+      ],
+    },
     {
       id: 'DIRECTORY',
       name: '成员测试',
@@ -208,6 +232,14 @@ Object.assign(cfg, {
 })
 // This fixture never reaches a real provider. The first send loses its receipt.
 let submissions = 0
+const privateConfig = loadConfig(cfg, (key) =>
+  key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
+)
+const monitors = new Monitors(secured, privateConfig, {
+  scheduled: async () => ({ status: 'unhealthy', summary: 'HTTP 503', latencyMs: 35 }),
+})
+monitors.tick()
+await monitors.drain()
 const access = await createServer({
   mergeHttp: async (input, init) => {
     if (
@@ -250,9 +282,7 @@ const access = await createServer({
     if (submissions === 1) throw Error('Lost receipt')
     return Response.json({ id: 5550 + submissions, issue_url: url }, { status: 201 })
   },
-  config: loadConfig(cfg, (key) =>
-    key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
-  ),
+  config: privateConfig,
   store: secured,
   origin: privateUrl,
   publicDir,

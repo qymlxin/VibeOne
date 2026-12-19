@@ -104,7 +104,8 @@
 .monitor-panel p.warn {
   color: var(--warn);
 }
-.monitor-panel h4 {
+.monitor-panel h3 {
+  font-size: 14px;
   margin: 14px 0 6px;
 }
 .monitor-panel .actions button {

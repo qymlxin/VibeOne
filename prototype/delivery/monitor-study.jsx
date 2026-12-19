@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MonitorView, MonitorNote } from './monitor-view.tsx'
+import { MonitorView, MonitorNote } from '../../apps/web/src/monitor-view.tsx'
 import '../../apps/web/src/form-frame.css'
 export function MonitorStudy({ Modal }) {
   const [mode, set] = useState('incident'),

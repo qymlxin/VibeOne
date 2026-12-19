@@ -167,6 +167,8 @@ const actions: Record<string, string> = {
   'incident.followUp': '创建跟进收件',
   'incident.firing': '告警触发',
   'incident.resolved': '告警恢复',
+  'probe.paused': '暂停定时巡检',
+  'probe.resumed': '恢复定时巡检',
   'probe.healthy': '健康检查通过',
   'probe.unknown': '健康结果未知',
   'probe.unhealthy': '健康检查异常',

@@ -258,3 +258,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified the monitoring prototype and no-secret connection card at three widths, both themes, read-only state, unknown samples, recovery, pause and retry.
 - Added optional resource-bound monitor plans with bounded intervals, trigger and recovery counts and no new credentials. Preview and activation reject unregistered targets.
 - Bound scheduled reads to twelve concurrent tasks, retained 24 samples per resource, kept manual evidence separate, and added incident thresholds, maintenance, metrics and restore holds. Verified real HTTP, restarts, two-project fairness, credential isolation, commands and recovery in 25 tests.
+- Promoted monitor history and operator controls into resources and incidents. Browser and accessibility tests cover both themes, retry, inspection only, incident navigation and policy validation.
