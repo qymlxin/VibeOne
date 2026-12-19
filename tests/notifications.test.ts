@@ -365,3 +365,107 @@ test('personal revisions change at UTC midnight even when all due-day notificati
   assert.notEqual(before.revision, after.revision)
   assert.equal(after.revision, notificationSummary(ctx('product')).revision)
 })
+
+test('design findings route to active participants and only their replies renew review requests', (t) => {
+  const { change, advance, list, member, act, id, read } = setup(t, { separateReviews: true })
+  advance('review')
+  const open = {
+    type: 'review.open',
+    anchor: 'solution',
+    note: 'Review detail stays on the requirement',
+  } as const
+  const found = (role: Permission) => list(role, { kind: 'finding' })
+  const reviews = () => list('reviewer', { kind: 'review' })
+  const reply = {
+    type: 'review.respond',
+    action: 'reply',
+    finding: 'R-1',
+    note: 'Please check this report',
+  } as const
+  const resolve = { ...reply, action: 'resolve' } as const
+  act('reviewer', ack(reviews()))
+  change(open, 'reviewer')
+  const initial = found('product')
+  assert.deepEqual(initial.items[0]!.source, { kind: 'finding', stage: 'review', count: 1 })
+  assert.equal(found('developer').total, 1)
+  assert.equal(found('operator').total, 0)
+  assert.equal(found('reviewer').total, 0)
+  assert.ok(!JSON.stringify(initial).includes(open.note))
+  act('product', ack(initial))
+  assert.equal(found('developer').items[0]!.read, false)
+  member('developer').roles = ['viewer']
+  assert.equal(found('developer').total, 0)
+  member('developer').roles = ['developer', 'reviewer']
+  assert.equal(list('developer', { kind: 'review' }).total, 0)
+  change(reply, 'operator')
+  assert.equal(reviews().items[0]!.read, true)
+  change(reply, 'product')
+  assert.equal(reviews().items[0]!.read, false)
+  act('reviewer', ack(reviews()))
+  change(reply, 'developer')
+  assert.equal(reviews().items[0]!.read, false)
+  assert.equal(found('product').items[0]!.read, true)
+  change({ ...open, anchor: 'validation' }, 'reviewer')
+  act('product', ack(initial))
+  assert.equal(found('product').items[0]!.read, false)
+  assert.deepEqual(found('product').items[0]!.source, {
+    kind: 'finding',
+    stage: 'review',
+    count: 2,
+  })
+  act('product', ack(found('product')))
+  change(resolve, 'reviewer')
+  const partial = found('product').items[0]!
+  assert.equal(partial.read, true)
+  assert.deepEqual(partial.source, { kind: 'finding', stage: 'review', count: 1 })
+  change({ ...reply, action: 'reopen' }, 'reviewer')
+  assert.equal(found('product').items[0]!.read, false)
+  const ref = () => ({ id, version: read().version })
+  act('admin', {
+    type: 'requirement.handover',
+    assignments: [{ ...ref(), from: 'product' }],
+    owner: 'operator',
+    reason: 'Coverage',
+  })
+  assert.equal(found('product').total, 0)
+  assert.equal(found('operator').total, 1)
+  const before = found('developer')
+  act('developer', ack(before))
+  change({ type: 'review.decide', outcome: 'return', reason: 'Rework' }, 'reviewer')
+  assert.equal(found('developer').items[0]!.read, true)
+  assert.equal(reviews().total, 0)
+  act('product', {
+    type: 'requirement.withdraw',
+    ...ref(),
+    reason: 'Moved to backlog',
+    iteration: null,
+  })
+  assert.equal(found('developer').total, 0)
+  assert.equal(found('operator').total, 0)
+  act('product', { type: 'requirement.restore', ...ref(), reason: 'Customer confirmed' })
+  act('developer', ack(before))
+  assert.equal(found('developer').items[0]!.read, false)
+  change({ type: 'design.save', value: sampleDesign }, 'admin')
+  change({ type: 'review.submit' }, 'admin')
+  assert.equal(found('developer').total, 0)
+  assert.equal(found('admin').total, 1)
+  change(resolve, 'reviewer')
+  change({ ...resolve, finding: 'R-2' }, 'reviewer')
+  assert.equal(found('operator').total, 0)
+  assert.equal(found('admin').total, 0)
+})
+
+test('code findings deduplicate owner and submitter even during a second development pass', (t) => {
+  const { change, advance, list } = setup(t)
+  change({ type: 'requirement.update', value: { ...sampleBrief, owner: 'developer' } })
+  advance('codeReview')
+  change({ type: 'review.open', anchor: 'change', note: 'Change report' }, 'reviewer')
+  const found = () => list('developer', { kind: 'finding' }).items
+  assert.equal(found().length, 1)
+  assert.deepEqual(found()[0]!.source, { kind: 'finding', stage: 'codeReview', count: 1 })
+  change(
+    { type: 'review.decide', outcome: 'return', reason: 'Correct report', reopened: ['T-1'] },
+    'reviewer',
+  )
+  assert.equal(found().length, 1)
+})

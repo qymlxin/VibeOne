@@ -1,5 +1,6 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import type { Requirement } from '../../packages/contracts/model.ts'
+import { findingOpen } from '../../packages/contracts/review-threads.ts'
 import { reviewConflict } from '../../packages/contracts/model.ts'
 import { openQuestions } from '../../packages/contracts/clarifications.ts'
 import type { NotificationSource } from '../../packages/contracts/notifications.ts'
@@ -14,6 +15,39 @@ type Topic = {
   restricted?: string[]
   production?: boolean
 }
+// Pending findings survive rework. A reply changes a reviewer's reminder, never the
+// author's receipt. Keep the actual discussion on the requirement.
+function findingTopics(item: Requirement, result: Topic[]) {
+  const { stage, submittedBy, submittedRevision } = item
+  const reviewStage = stage === 'design' ? 'review' : stage === 'development' ? 'codeReview' : stage
+  const replies: string[] = []
+  if (reviewStage !== 'review' && reviewStage !== 'codeReview') return replies
+  const participants = new Set([item.owner])
+  if (submittedBy) participants.add(submittedBy.id)
+  const causes: string[] = []
+  for (const f of item.findings ?? []) {
+    if (f.stage !== reviewStage || !findingOpen(f)) continue
+    causes.push(
+      f.id + '-' + (f.events.findLast((e) => e.action === 'reopen')?.revision ?? f.revision),
+    )
+    const event = f.events.at(-1)
+    if (
+      event?.action === 'reply' &&
+      participants.has(event.actor.id) &&
+      event.submittedRevision === submittedRevision
+    )
+      replies.push('reply-' + event.revision)
+  }
+  if (causes.length)
+    for (const recipient of participants)
+      result.push({
+        recipient,
+        source: { kind: 'finding', stage: reviewStage, count: causes.length },
+        causes,
+      })
+  return replies
+}
+
 function topics(item: Requirement): Topic[] {
   if (item.stage === 'done' || item.status === 'withdrawn') return []
   const result: Topic[] = []
@@ -39,6 +73,7 @@ function topics(item: Requirement): Topic[] {
         causes: [item.due],
       })
   }
+  const replies = findingTopics(item, result)
   const { stage } = item
   if (stage === 'definition') {
     const unresolved = openQuestions(item.clarifications)
@@ -60,7 +95,7 @@ function topics(item: Requirement): Topic[] {
       recipient: reviewers,
       source: { kind: 'review', stage, actor: item.submittedBy?.name },
       restricted: [...ids].filter((id) => reviewConflict(item, id)),
-      causes: [stage + '-' + item.submittedRevision],
+      causes: [stage + '-' + item.submittedRevision, ...replies],
     })
   }
   const release = item.releases.at(-1)
@@ -81,7 +116,7 @@ function topics(item: Requirement): Topic[] {
 // Retain only live signals. An ID is never reused, even when the last topic is replaced.
 const install = `
 CREATE TABLE IF NOT EXISTS notification_versions (
- project TEXT NOT NULL, requirement TEXT NOT NULL, version INTEGER NOT NULL,
+ project TEXT NOT NULL, requirement TEXT NOT NULL, version INTEGER NOT NULL, generation INTEGER NOT NULL DEFAULT 1,
  PRIMARY KEY(project,requirement)
 );
 CREATE TABLE IF NOT EXISTS notification_topics (
@@ -138,6 +173,12 @@ export class NotificationIndex {
     )
       db.exec('DROP TRIGGER notification_follow')
     db.exec(install)
+    if (
+      !db
+        .prepare("SELECT 1 FROM pragma_table_info('notification_versions') WHERE name='generation'")
+        .get()
+    )
+      db.exec('ALTER TABLE notification_versions ADD COLUMN generation INTEGER NOT NULL DEFAULT 1')
     this.existing = db.prepare(
       "SELECT id,recipient,kind,causes,source,restricted,production FROM notification_topics WHERE project=? AND requirement=? AND kind<>'following'",
     )
@@ -146,12 +187,14 @@ export class NotificationIndex {
       db.prepare(`INSERT INTO notification_topics(project,requirement,recipient,kind,at,due,causes,restricted,production,source)
      VALUES(?,?,?,?,?,?,?,?,?,?)`)
     this.narrow = db.prepare('UPDATE notification_topics SET causes=?, source=? WHERE id=?')
-    this.record = db.prepare('INSERT OR REPLACE INTO notification_versions VALUES(?,?,?)')
+    this.record = db.prepare(
+      'INSERT OR REPLACE INTO notification_versions(project,requirement,version,generation) VALUES(?,?,?,2)',
+    )
     // A database may include requirements written before this projection was installed.
     const stale =
       db.prepare(`SELECT r.project,r.body FROM records r LEFT JOIN notification_versions v
      ON v.project=r.project AND v.requirement=r.id
-     WHERE r.kind='requirement' AND (v.version IS NULL OR v.version<>r.version)`)
+     WHERE r.kind='requirement' AND (v.version IS NULL OR v.version<>r.version OR v.generation<2)`)
     for (const row of stale.iterate()) {
       const item = JSON.parse(String(row.body)) as Requirement
       if (item.id && item.owner && item.updatedAt) this.update(String(row.project), item)

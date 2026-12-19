@@ -20,6 +20,7 @@ In a [fresh demo](http://127.0.0.1:4317/#/VO/notifications), try **待澄清** f
 | 工作分派 | You own an open requirement or one or more unfinished tasks. The row combines your assignments for that requirement. New or reopened work makes it unread again. Completing part of the work preserves the existing read state. |
 | 待澄清 | Product members and administrators see unanswered questions. Opening a new question or reopening a previous one renews the reminder. Use the overview to record a decision. |
 | 待评审 | Eligible reviewers and administrators see design, code, acceptance, release and rollback decisions. The same independence rules as **待我评审** apply. |
+| 评审问题 | Owners and submitters with an active working role see the count of [open findings](review-threads.md) during review and rework. The same person receives one row. Opening or reopening a finding marks it unread. Partial resolution keeps your receipt. Your reply refreshes the request for eligible reviewers. |
 | 截止提醒 | Your requirement or a requirement with unfinished tasks assigned to you reaches its own deadline. It reappears once when overdue. An overdue reminder remains read on subsequent days until the due date or responsibility changes. |
 | 关注动态 | The latest action by someone else on a requirement you follow. Choose **关注** on the requirement to start receiving future changes. **取消关注** removes this reminder. The original activity includes the details. |
 
@@ -29,7 +30,7 @@ A requirement can have different reasons to notify you. For example, a task assi
 
 ## Connect an internal client
 
-Use a project member credential. Replace `SHOP` in `GET /api/projects/SHOP/notifications?state=unread&kind=review&offset=0` with the current project. The server infers the person from the authenticated request. Use `state=all` for both states. Valid kinds are `all`, `assignment`, `review`, `clarification`, `deadline` and `following`.
+Use a project member credential. Replace `SHOP` in `GET /api/projects/SHOP/notifications?state=unread&kind=review&offset=0` with the current project. The server infers the person from the authenticated request. Use `state=all` for both states. Valid kinds are `all`, `assignment`, `review`, `finding`, `clarification`, `deadline` and `following`.
 
 `total` is the filtered count. `all` and `unread` cover all sources. `revision` corresponds to `notificationRevision` in the workspace. Reuse its polling cycle and project event cursor to refresh a visible page. Read receipts are private and do not generate project events. Keep page caches separate by project and session.
 

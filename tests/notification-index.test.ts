@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { NotificationIndex } from '../apps/server/notification-index.ts'
 import { Store } from '../apps/server/store.ts'
 import { scenario } from './fixtures.ts'
 
@@ -17,6 +18,33 @@ function topics(store: Store, project = 'ONE') {
     detail: JSON.parse(String(r.source)),
   }))
 }
+test('opening a pre-finding index projects active reviews without resetting other receipts', (t) => {
+  const { store, advance, change } = scenario(t)
+  advance('review')
+  change({ type: 'review.open', anchor: 'risks', note: 'Check capacity' }, 'reviewer')
+  const owner = topics(store).find(
+    (row) => row.kind === 'assignment' && row.recipient === 'product',
+  )!
+  store.db.prepare("INSERT INTO notification_reads VALUES(?,'ONE','product',0)").run(owner.id)
+  store.db.exec(
+    "DELETE FROM notification_topics WHERE kind='finding';ALTER TABLE notification_versions DROP COLUMN generation",
+  )
+  store.atomic(() => new NotificationIndex(store.db))
+  const after = topics(store)
+  assert.deepEqual(
+    after
+      .filter((row) => row.kind === 'finding')
+      .map((row) => row.recipient)
+      .sort(),
+    ['developer', 'product'],
+  )
+  assert.equal(
+    store.db.prepare("SELECT topic FROM notification_reads WHERE member='product'").get()?.topic,
+    owner.id,
+  )
+  store.atomic(() => new NotificationIndex(store.db))
+  assert.deepEqual(topics(store), after)
+})
 test('new responsibilities get new IDs while narrowing a set preserves its receipt', (t) => {
   const { store, advance, change } = scenario(t)
   assert.deepEqual(

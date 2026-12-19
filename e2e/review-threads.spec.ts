@@ -249,3 +249,38 @@ test('the isolated lease receives only the edited draft after explicit submissio
   expect(after.stage).toBe('review')
   expect(after.findings[0].events.map((e: { action: string }) => e.action)).toEqual(['reply'])
 })
+
+test('a deduplicated finding opens its review, keeps a private receipt and retires after resolution', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  const item = await seed(request, true)
+  const board = await enter(page, item.id, 'ADMIN')
+  const inbox = async () => {
+    await page.goto(privateUrl + '/#/FIND/notifications')
+    await page.getByLabel('通知来源').selectOption('finding')
+    await expect(page.getByLabel('通知来源')).toHaveValue('finding')
+  }
+  await inbox()
+  const row = page.locator('.nt-row').filter({ has: page.getByText(item.id, { exact: true }) })
+  const open = row.locator('.nt-open')
+  await expect(row).toHaveCount(1)
+  await expect(open).toContainText('1 项问题待核对')
+  await expect(open).not.toContainText(note)
+  await expect(row).not.toHaveClass(/nt-read/)
+  await open.focus()
+  await page.keyboard.press('Enter')
+  await expect(board).toContainText(note)
+  await inbox()
+  await expect(row).toHaveClass(/nt-read/)
+  await item.apply(
+    { type: 'review.respond', finding: 'R-1', action: 'resolve', note: '已确认' },
+    'QA',
+  )
+  const wait = page.waitForResponse((r) => r.url().includes('/notifications') && r.ok())
+  await page.reload()
+  await wait
+  await page.getByLabel('通知来源').selectOption('finding')
+  await expect(row).toHaveCount(0)
+})

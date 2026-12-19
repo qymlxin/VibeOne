@@ -13,6 +13,7 @@ A project member needs to find new responsibilities, urgent decisions and change
 | Assignment | Active requirement owner or assignee of an unfinished task. Combine assignments. Adding or reopening work renews the signal. Finishing a subset keeps the read state. | Tasks when assigned, otherwise overview |
 | Clarification | Product members and administrators while questions remain. New or reopened questions renew the signal. | Overview |
 | Review | Eligible reviewers and administrators for design, code, acceptance, release or rollback. Mirror separation of duties including production policy. A new review stage or submission is a fresh decision. | Existing review controls |
+| Review finding | [Open design or code findings](review-threads.md) go to the owner and submitter. Their replies refresh the existing eligible review audience. | Design and review |
 | Deadline | Current owner or unfinished task assignee. Once on the due date in UTC and once when overdue. No daily repeats. Remove when the date is cleared or the work ends. | Relevant requirement or tasks |
 | Following | Latest audit event on a favorited requirement by someone else, only after the follow begins. Unfollowing removes it. Show author and action without copying message content. | Requirement activity |
 

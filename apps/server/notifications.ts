@@ -1,4 +1,4 @@
-import { allowed } from '../../packages/contracts/model.ts'
+import { allowed, coordinator } from '../../packages/contracts/model.ts'
 import {
   notificationLimit,
   type NotificationCommand,
@@ -14,6 +14,7 @@ import { conflict, notFound } from './errors.ts'
 const phase = "(t.due<>'' AND t.due<:today)"
 const unread = '(r.phase IS NULL OR r.phase<' + phase + ')'
 const eligible = `t.project=:project AND t.recipient IN (:member,:product,:reviewer) AND t.due<=:today
+ AND (t.kind<>'finding' OR :working=1)
  AND (t.kind<>'review' OR (:separate=0 AND t.production=0)
    OR NOT EXISTS (SELECT 1 FROM json_each(t.restricted) WHERE value=:member))`
 const audience =
@@ -28,6 +29,7 @@ function scope({ member, project }: Context, today: string) {
     member: member.id,
     product: allowed(member, 'product') ? products : null,
     reviewer: allowed(member, 'reviewer') ? reviewers : null,
+    working: Number(coordinator(member)),
     separate: Number(project.separateReviews),
     today,
   }
