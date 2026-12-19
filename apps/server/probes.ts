@@ -1,0 +1,215 @@
+import { Client } from 'pg'
+import { z } from 'zod'
+import type { Probe } from '../../packages/contracts/model.ts'
+import { type Config, type ResourceConfig, authorize, digest } from './config.ts'
+import { actor, type Context } from './context.ts'
+import { requireThat } from './errors.ts'
+import { limitedText } from './http.ts'
+
+type Sample = Pick<Probe, 'status' | 'summary'>
+const measured = (ok: boolean, summary: string): Sample => ({
+  status: ok ? 'healthy' : 'unhealthy',
+  summary,
+})
+const unknown = (summary: string): Sample => ({ status: 'unknown', summary })
+const deployment = z.object({
+  kind: z.literal('Deployment'),
+  metadata: z.object({ name: z.string(), namespace: z.string(), generation: z.number().int() }),
+  spec: z.object({ replicas: z.number().int().nonnegative().default(1) }),
+  status: z.object({
+    observedGeneration: z.number().int(),
+    replicas: z.number().int().nonnegative().default(0),
+    availableReplicas: z.number().int().nonnegative().default(0),
+    updatedReplicas: z.number().int().nonnegative().default(0),
+    readyReplicas: z.number().int().nonnegative().default(0),
+  }),
+})
+const sample = z.tuple([z.number(), z.string().trim().min(1)])
+const prometheus = z.object({
+  status: z.literal('success'),
+  data: z.discriminatedUnion('resultType', [
+    z.object({ resultType: z.literal('vector'), result: z.array(z.object({ value: sample })) }),
+    z.object({ resultType: z.literal('scalar'), result: sample }),
+  ]),
+})
+const loki = z.object({
+  status: z.literal('success'),
+  data: z.object({
+    resultType: z.literal('streams'),
+    result: z.array(z.object({ values: z.array(z.array(z.unknown()).min(2)) })),
+  }),
+})
+function path(url: string, subpath: string, params: Record<string, string> = {}) {
+  const target = new URL(url)
+  target.pathname = target.pathname.replace(/\/$/, '') + subpath
+  for (const [name, value] of Object.entries(params)) target.searchParams.set(name, value)
+  return target
+}
+export function resourceRevision(resource: ResourceConfig) {
+  return digest(JSON.stringify(resource))
+}
+function nodeSummary(body: string): Sample {
+  const value = (metric: string) =>
+    Number(body.match(new RegExp('^' + metric + '(?:\\{[^}]*\\})?\\s+(\\S+)', 'm'))?.[1])
+  const total = value('node_memory_MemTotal_bytes'),
+    available = value('node_memory_MemAvailable_bytes')
+  if (
+    !Number.isFinite(total) ||
+    total <= 0 ||
+    !Number.isFinite(available) ||
+    available < 0 ||
+    available > total
+  )
+    return unknown('缺少主机内存指标')
+  const percent = (100 * available) / total
+  return measured(percent >= 5, '可用内存 ' + percent.toFixed(1) + '% · 阈值 ≥ 5%')
+}
+async function checkPostgres(r: Extract<ResourceConfig, { type: 'postgres' }>, config: Config) {
+  const client = new Client({
+    host: r.host,
+    user: r.user,
+    password: config.secret(r.password),
+    port: r.port,
+    database: r.database,
+    ssl: { rejectUnauthorized: true },
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 4000,
+    query_timeout: 5000,
+    application_name: 'vibeone-probe',
+    options: '-c default_transaction_read_only=on',
+  })
+  client.on('error', () => {})
+  try {
+    await client.connect()
+    const result = await client.query<{ health: number }>('SELECT 1 AS health')
+    return measured(result.rows[0]?.health === 1, 'PostgreSQL · SELECT 1')
+  } finally {
+    await client.end()
+  }
+}
+async function sampleResource(config: Config, r: ResourceConfig): Promise<Sample> {
+  if (r.type === 'postgres') return checkPostgres(r, config)
+  const time = Date.now()
+  let url = new URL(r.url)
+  if (r.type === 'kubernetes')
+    url = path(r.url, '/apis/apps/v1/namespaces/' + r.namespace + '/deployments/' + r.deployment)
+  if (r.type === 'prometheus') url = path(r.url, '/api/v1/query', { query: r.query, timeout: '5s' })
+  if (r.type === 'loki')
+    url = path(r.url, '/loki/api/v1/query_range', {
+      query: r.query,
+      limit: String(r.maxLines + 1),
+      start: String(time - r.windowMinutes * 60000) + '000000',
+      end: String(time) + '000000',
+    })
+  const response = await fetch(url, {
+    headers: r.bearer ? { authorization: 'Bearer ' + config.secret(r.bearer) } : {},
+    redirect: 'error',
+    signal: AbortSignal.timeout(7000),
+  })
+  if (!response.ok || r.type === 'http') {
+    await response.body?.cancel()
+    return measured(response.ok, 'HTTP ' + response.status)
+  }
+  const body = await limitedText(response, 4 * 1024 * 1024)
+  if (r.type === 'node') return nodeSummary(body)
+  const json: unknown = JSON.parse(body)
+  if (r.type === 'kubernetes') {
+    const { metadata, status, spec } = deployment.parse(json)
+    const desired = spec.replicas
+    if (metadata.name !== r.deployment || metadata.namespace !== r.namespace)
+      return unknown('目标不匹配')
+    const healthy =
+      desired > 0 &&
+      status.observedGeneration === metadata.generation &&
+      [
+        status.replicas,
+        status.readyReplicas,
+        status.updatedReplicas,
+        status.availableReplicas,
+      ].every((count) => count === desired)
+    return measured(
+      healthy,
+      'Ready ' +
+        status.readyReplicas +
+        '/' +
+        desired +
+        ' · Updated ' +
+        status.updatedReplicas +
+        ' · Available ' +
+        status.availableReplicas,
+    )
+  }
+  if (r.type === 'prometheus') {
+    const { data } = prometheus.parse(json)
+    const samples =
+      data.resultType === 'scalar' ? [data.result] : data.result.map((item) => item.value)
+    if (
+      !samples.length ||
+      samples.some(
+        ([ts, val]) => Math.abs(ts * 1000 - time) > 300_000 || !Number.isFinite(Number(val)),
+      )
+    )
+      return unknown('缺少有效的近期样本')
+    const values = samples.map(([, val]) => Number(val))
+    const min = r.operator === 'gte'
+    const extreme = values.reduce((a, b) => (min ? Math.min(a, b) : Math.max(a, b)))
+    return measured(
+      min ? extreme >= r.threshold : extreme <= r.threshold,
+      (min ? 'min ' : 'max ') + extreme + ' · ' + (min ? '≥ ' : '≤ ') + r.threshold,
+    )
+  }
+  const { data } = loki.parse(json)
+  const count = data.result.reduce((total, stream) => total + stream.values.length, 0)
+  return measured(
+    count <= r.maxLines,
+    r.windowMinutes +
+      ' min · 匹配 ' +
+      count +
+      (count > r.maxLines ? '+' : '') +
+      ' 条 · 阈值 ≤ ' +
+      r.maxLines,
+  )
+}
+export async function measure(config: Config, resource: ResourceConfig): Promise<Sample> {
+  try {
+    return await sampleResource(config, resource)
+  } catch {
+    return unknown('连接失败、超时或返回格式不匹配')
+  }
+}
+export class Probes {
+  private live = new Set<string>()
+  async run(ctx: Context, config: Config, id: string) {
+    authorize(ctx.member, 'operator', 'reviewer', 'developer')
+    const { project, member, store } = ctx
+    const resource = project.resources.find((r) => r.id === id)
+    requireThat(resource, '资源尚未配置', 404)
+    const key = project.id + '/' + id
+    requireThat(!this.live.has(key), '资源正在检查，请稍后再试', 409)
+    this.live.add(key)
+    try {
+      const started = performance.now(),
+        startedAt = store.now()
+      const result = await measure(config, resource)
+      const latencyMs = Math.round(performance.now() - started)
+      return store.atomic(() => {
+        const probe = store.insert(project.id, 'probe', {
+          resource: id,
+          ...result,
+          checkedBy: actor(member),
+          startedAt,
+          latencyMs,
+          resourceRevision: resourceRevision(resource),
+        })
+        store.event(project.id, member, {
+          type: 'probe.' + probe.status,
+          subject: id,
+          note: probe.summary,
+        })
+        return probe
+      })
+    } finally {
+      this.live.delete(key)
+    }
+  }
+}

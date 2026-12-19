@@ -17,3 +17,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Pinned Codex SDK 0.179.0 and Claude Agent SDK 0.3.353. Public APIs, restricted tools, step summaries, cancellation and validated role output only. Eighteen tests passed with installed SDK types and synthetic stream fixtures, no paid calls.
 - An isolated local Git clone persists per requirement. Opt-in diff sharing uses a private index. Worker heartbeat and cancellation are wired. Twenty-one tests passed, including real local clones and unchanged source staging.
 - Extension SDK 0.2 signs CloudEvents and checks timestamped requests. Subscription deliveries are transactional, filtered and retried with stable ids. Twenty-three tests passed, including real loopback HTTP.
+- Added fixed HTTP, node_exporter, Kubernetes Deployment, PostgreSQL TLS, Prometheus and Loki checks. No user-supplied URL or SQL. Twenty-five tests passed. PostgreSQL still needs live verification.
