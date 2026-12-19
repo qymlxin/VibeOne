@@ -1,0 +1,73 @@
+# 对接企业项目
+
+[English](integration.md) · [安装](install.zh-CN.md) · [配置样例](../../deploy/examples/project.json) · [插件 SDK](../../packages/plugin-sdk/README.zh-CN.md)
+
+## 离线验证接口
+
+```sh
+npm run contracts -- --dir .vibeone/contracts
+npm run verify:integrations
+```
+
+导出命令在新目录生成 `openapi.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 16 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
+
+联调演练用临时凭据启动本机 HTTP 服务，验证收件、角色权限、CI、审批、下发、回执、健康检查、事件恢复及订阅。业务服务与外部流水线由本地模拟，不调用模型或实际部署。
+
+## 发送第一张工单
+
+按[安装指南](install.zh-CN.md)使用 `--intake` 创建并启动 `SHOP` 项目。在仓库根目录另开终端，发送 [CloudEvents 1.0 示例](../../deploy/examples/ticket.json)。凭据不会出现在 URL 或 curl 参数中，请关闭 Shell 命令跟踪。
+
+```sh
+INSTANCE=${INSTANCE:-.vibeone/company}
+BASE=${BASE:-http://127.0.0.1:4318}
+
+printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_INTAKE_KEY")" |
+  curl -fsS --header @- -H 'Content-Type: application/cloudevents+json' \
+    --data-binary @deploy/examples/ticket.json "$BASE/api/hooks/SHOP/intake"
+
+printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY")" |
+  curl -fsS --header @- "$BASE/api/projects/SHOP/queue?kind=intake&scope=pending"
+```
+
+首次 POST 返回 `id` 和 `duplicate: false`。重复投递返回原 ID 和 `duplicate: true`。第二条命令使用成员凭据读取待分拣消息。同一项目中 `source` 与 `id` 共同标识首次收件。新消息请用新事件编号。`data.text` 最多 24,000 个字符，可选原文链接使用 HTTPS。
+
+成员还可以用唯一编号提交操作。重试时保留原编号及内容。不同操作要使用新编号，下例再次独立操作前运行 `unset IDEMPOTENCY_KEY`。
+
+```sh
+IDEMPOTENCY_KEY=${IDEMPOTENCY_KEY:-$(openssl rand -hex 16)}
+printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY")" |
+  curl -fsS --header @- -H 'Content-Type: application/json' \
+    -H "Idempotency-Key: $IDEMPOTENCY_KEY" \
+    --data-binary '{"type":"intake.add","text":"Check masked phone numbers on order download."}' \
+    "$BASE/api/projects/SHOP/commands"
+```
+
+操作接口要求 `Idempotency-Key` 匹配 `[A-Za-z0-9_-]{8,128}`，按项目和人员隔离。带版本的命令从 `GET /api/projects/SHOP/requirements/SHOP-1` 的 `item.version` 读取最新需求版本，或取相应实体上次写入返回的版本。遇到 409 重新读取并核对差异，不能修改内容后沿用旧编号。请求体限制 512 KiB。格式错误通常返回 400，凭据错误 401，无权访问 403 或 404，业务约束 422，限流 429。
+
+## 连接现有业务渠道
+
+- **GitHub**。`github.repository` 使用 `owner/repo`，`github.secret` 使用专用凭据引用。为 Issues 配置 JSON Webhook `/api/hooks/SHOP/github`，保留原始字节用于 [HMAC 验签](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)。已签名的 ping 会获确认。`opened` 和 `reopened` 按仓库与工单编号去重。
+
+- **飞书**。企业应用使用官方[长连接事件 SDK](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/server-side-sdk/nodejs-sdk/handling-events)。按需开通消息权限，订阅 `im.message.receive_v1`，把允许接收的 `chat_id` 写入 `feishu.conversations`。只接收指定会话的用户文本消息。
+
+- **钉钉**。为机器人启用 [Stream](https://github.com/open-dingtalk/dingtalk-tutorial-nodejs)，`dingtalk.appId` 填客户端 ID，将 `conversationId` 准确写入 `conversations`。按 `msgId` 去重文本回调。一个应用只能绑定一个项目。两个渠道均主动建立出站连接，仅用于收件，不主动回复。
+
+- **整理机器人**。可选的 `bot.provider` 支持 `ark`（[火山方舟](https://docs.volcengine.com/docs/ark/chat-api?lang=zh)模型或推理接入点）和 `bailian`（[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)工作空间、地域及模型）。单独配置供应商凭据。产品人员显式选择 1 至 30 条待处理消息，序列化后最多 32,000 字符。仅向供应商发送所选正文与整理指令。人工核对返回的 JSON 后再保存。机器人没有工具、仓库权限、执行权或自动批准能力。
+
+```json
+{"provider":"bailian","key":"BAILIAN_KEY","model":"replace-with-your-model","workspace":"replace-with-workspace","region":"cn-beijing"}
+```
+
+## 接入构建与发布系统
+
+1. 全部任务有完成证据、代码尚未送审时，CI 任务使用 `quality.key` 向 `/api/hooks/SHOP/builds` 投递[构建事件](../../deploy/examples/build.json)。完整事件使用 `Content-Type: application/cloudevents+json`。二进制绑定模式以 `application/json` 发送内部 `data`，同时携带 `ce-id`、`ce-specversion`、`ce-type`、`ce-source`、`ce-subject` 和 `ce-time`。外层元数据须与 CDEvents 一致。参见[支持的构建格式](../design/delivery/builds.zh-CN.md)。
+
+2. 替换全部样例值。核对 `quality.source`、OCI 包名、SHA-256 摘要、提交哈希、当前需求编号与修订号。通过交接人员或授权成员获取修订号。CI 凭据仅可上报。每份不可变报告使用唯一事件编号。必选检查必须全部通过，任何失败都会阻止送审。最新接收的合格报告在代码送审时绑定，并锁定准许发布的制品。CI 必须可信，VibeOne 无法独立证明实际构建的代码内容。
+
+3. 发布环境使用 `environments[].delivery` 的 `webhook` 模式，填写 HTTPS 地址、出站 `signingKey` 和独立的环境回执 `receiptKey`。凭据及环境授权分别隔离。仅非生产环境支持手工模式。每个环境至少关联一个同环境检查项。运维人员应保持现有目标与检查配置稳定，直至关闭或完成回滚。
+
+4. 流水线通过 `readDeployment` 校验原始字节及目标，持久化去重尝试编号，并针对相同制品执行已批准的部署流程。禁止把用户文本当命令执行。HTTP 2xx 只表示收到请求。实际结果核实后，使用该环境的回执密钥作为 `Authorization: Bearer …` 向 `/api/hooks/SHOP/receipts/live` 投递[回执](../../deploy/examples/receipt.json)。原样保留请求中的 `requirement`、`attempt` 和 `artifact`。回滚请求的制品已经是回退版本。填写 `success` 和可追溯的结果依据，重试必须保持回执一致。
+
+5. 结果不确定的下发不会自动重发。用尝试编号核查流水线和目标环境的真实状态，并使用匹配且通过鉴权的回执进行核对。不能为了释放环境伪造成功回执。按审计事件扩展时，给 `subscriptions` 配置专用签名密钥和事件组。订阅方仅收到编号及事件元数据，不包含业务正文或代码。参见[接收示例](../../packages/plugin-sdk/README.zh-CN.md)和[本地模拟流水线](../../scripts/partner-lab.ts)。
+
+指标、Alertmanager 与各类资源的接入见[运维手册](operations.zh-CN.md)。

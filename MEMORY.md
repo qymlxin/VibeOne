@@ -88,3 +88,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Incident records now preserve acknowledgement and recovery identity. Only the signed-in operator can resolve manual incidents, and Alertmanager occurrences need a matching authenticated recovery before delivery.
 - Documented the three launch modes, immutable member IDs, project credentials, OIDC redirect registration, mounted secrets and proxy origin.
 - Added a role-by-role delivery walkthrough, worker setup, provider boundaries and verified checkout handoff directions.
+- Verified the ticket and command curl examples against a fresh SHOP instance, including duplicate requests. Documented chat intake, draft-only providers, CI and signed deployment reconciliation.
