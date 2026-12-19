@@ -13,6 +13,7 @@ async function exercise(
   kind: Kind,
   images: { repository: string; before: string; after: string },
   multi = false,
+  strip = false,
 ) {
   const signingKey = randomUUID(),
     token = randomUUID(),
@@ -79,6 +80,9 @@ async function exercise(
           })
           assert.equal(preview.current.digest, before)
           assert.equal(preview.candidate?.digest, after)
+          const selected = strip ? (multi ? ['/orders/', '/billing/'] : ['/orders/']) : undefined
+          assert.deepEqual(preview.current.stripPrefixes, selected)
+          assert.deepEqual(preview.candidate?.stripPrefixes, selected)
           const verify = async (digest: string) => {
             const state = await status()
             assert.ok(state?.healthy)
@@ -87,36 +91,82 @@ async function exercise(
               const wrong = await sample(profile.port, 'invalid.example', '/orders/')
               assert.equal(wrong.status, 404)
               assert.equal((await sample(profile.port, profile.host, '/not-orders/')).status, 404)
-              if (multi) {
-                assert.equal(state.current.routes?.length, 3)
+              assert.deepEqual(state.current.stripPrefixes, selected)
+              if (strip) {
+                const canonical = [
+                  ['/orders', '/', '/orders', 'r1'],
+                  ['/orders/', '/', '/orders', 'r1'],
+                  ['/orders?detail=1', '/?detail=1', '/orders', 'r1'],
+                  ['/orders/42?detail=1&a=2', '/42?detail=1&a=2', '/orders', 'r1'],
+                  ['/orders/orders/42', '/orders/42', '/orders', 'r1'],
+                  ['/orders/administer/', '/administer/', '/orders', 'r1'],
+                  ...(multi
+                    ? [
+                        ['/orders/admin', '/orders/admin', 'none', 'r2'],
+                        ['/orders/admin/?x=1', '/orders/admin/?x=1', 'none', 'r2'],
+                        ['/orders/admin/42', '/orders/admin/42', 'none', 'r2'],
+                        ['/billing', '/', '/billing', 'r3'],
+                        ['/billing/42?x=2', '/42?x=2', '/billing', 'r3'],
+                      ]
+                    : []),
+                ]
+                for (const [path, upstream, prefix, route] of canonical) {
+                  const result = await sample(profile.port, profile.host, path!, 'canonical')
+                  assert.equal(result.status, 200, kind + ' ' + path)
+                  assert.equal(result.marker, digest, path)
+                  assert.match(
+                    String(result.route),
+                    new RegExp('^' + route + 's[0-9a-f]{16}$'),
+                    path,
+                  )
+                  assert.equal(result.upstream, upstream, path)
+                  assert.equal(result.forwarded, prefix, path)
+                  if (route === 'r2') assert.equal(result.body, 'green')
+                  if (route === 'r3') assert.equal(result.body, digest === after ? 'blue' : 'green')
+                }
+                const aliases = await sample(profile.port, profile.host, '/orders/42', 'aliases')
+                // A strict entry point can also reject non-standard headers before forwarding.
+                if (aliases.status !== 400) {
+                  assert.equal(aliases.status, 200)
+                  assert.equal(aliases.forwarded, '/orders')
+                  assert.equal(aliases.upstream, '/42')
+                }
+              }
+              if (multi || strip) {
+                if (multi) assert.equal(state.current.routes?.length, 3)
                 for (const path of ['/', '/ORDERS/', '/orders-old/', '/billing-new/'])
                   assert.equal(
                     (await sample(profile.port, profile.host, path)).status,
                     404,
                     kind + ' rejected ' + path,
                   )
-                for (const [path, route, expected] of [
-                  ['/orders', 'r1', ''],
-                  ['/orders/administer/', 'r1', ''],
-                  ['/orders/admin', 'r2', 'green'],
-                  ['/orders/admin/?x=1', 'r2', 'green'],
-                  ['/orders/admin/42', 'r2', 'green'],
-                  ['/billing', 'r3', digest === after ? 'blue' : 'green'],
-                  ['/billing/42', 'r3', digest === after ? 'blue' : 'green'],
-                ] as const) {
-                  const result = await sample(profile.port, profile.host, path)
-                  assert.equal(result.status, 200, path)
-                  assert.equal(result.marker, digest, path)
-                  assert.equal(result.route, route, path)
-                  if (expected) assert.equal(result.body, expected, path)
-                }
+                if (!strip)
+                  for (const [path, route, expected] of [
+                    ['/orders', 'r1', ''],
+                    ['/orders/administer/', 'r1', ''],
+                    ['/orders/admin', 'r2', 'green'],
+                    ['/orders/admin/?x=1', 'r2', 'green'],
+                    ['/orders/admin/42', 'r2', 'green'],
+                    ['/billing', 'r3', digest === after ? 'blue' : 'green'],
+                    ['/billing/42', 'r3', digest === after ? 'blue' : 'green'],
+                  ] as const) {
+                    const result = await sample(profile.port, profile.host, path)
+                    assert.equal(result.status, 200, path)
+                    assert.equal(result.marker, digest, path)
+                    assert.equal(result.route, route, path)
+                    if (expected) assert.equal(result.body, expected, path)
+                  }
               }
               let green = 0
               for (let sampleNo = 0; sampleNo < 20; sampleNo++) {
                 const result = await sample(profile.port, profile.host, '/orders/')
                 assert.equal(result.status, 200)
                 assert.equal(result.marker, digest)
-                if (multi) assert.equal(result.route, 'r1')
+                if (strip) {
+                  assert.equal(result.upstream, '/')
+                  assert.equal(result.forwarded, '/orders')
+                  assert.match(String(result.route), /^r1s[0-9a-f]{16}$/)
+                } else if (multi) assert.equal(result.route, 'r1')
                 assert.ok(['green', 'blue'].includes(result.body))
                 if (result.body === 'green') green++
               }
@@ -177,7 +227,8 @@ async function exercise(
           console.info(
             'PASS',
             kind,
-            multi ? 'multi-path' : 'single',
+            (multi ? 'multi-path' : 'single') +
+              (strip ? ' prefix removal, query and header checks' : ''),
             'signed change, duplicate suppression, live traffic, rollback and two receipts',
           )
         } finally {
@@ -185,6 +236,7 @@ async function exercise(
         }
       },
       multi,
+      strip,
     )
   } finally {
     await receiver.close()
@@ -206,5 +258,9 @@ if (
 const images = { repository, before: sha256.parse(before), after: sha256.parse(after) }
 for (const kind of selected.length ? (selected as Kind[]) : runtimeKinds) {
   await exercise(kind, images)
-  if (isGateway(kind)) await exercise(kind, images, true)
+  if (isGateway(kind)) {
+    await exercise(kind, images, true)
+    await exercise(kind, images, false, true)
+    await exercise(kind, images, true, true)
+  }
 }

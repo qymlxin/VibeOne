@@ -43,35 +43,52 @@ async function free() {
   await temp.close()
   return temp.port
 }
-export function sample(port: number, host: string, path: string) {
-  return new Promise<{ status?: number; body: string; marker: unknown; route: unknown }>(
-    (resolve, reject) => {
-      const req = request(
-        {
-          hostname: '127.0.0.1',
-          port,
-          path,
-          headers: { host },
-          agent: false,
-          signal: AbortSignal.timeout(3000),
+export function sample(port: number, host: string, path: string, spoof?: 'canonical' | 'aliases') {
+  return new Promise<{
+    status?: number
+    body: string
+    marker: unknown
+    route: unknown
+    upstream: unknown
+    forwarded: unknown
+  }>((resolve, reject) => {
+    const req = request(
+      {
+        hostname: '127.0.0.1',
+        port,
+        path,
+        headers: {
+          host,
+          ...(spoof ? { 'X-Forwarded-Prefix': ['/client', '/also-client'] } : {}),
+          ...(spoof === 'aliases'
+            ? {
+                X_Forwarded_Prefix: '/client',
+                'X-Forwarded_Prefix': '/client',
+                'X_Forwarded-Prefix': '/client',
+              }
+            : {}),
         },
-        (res) => {
-          let body = ''
-          res.on('data', (chunk) => (body += chunk))
-          res.on('end', () =>
-            resolve({
-              status: res.statusCode,
-              body: body.trim(),
-              marker: res.headers['x-vibeone-release'],
-              route: res.headers['x-vibeone-route'],
-            }),
-          )
-        },
-      )
-      req.on('error', reject)
-      req.end()
-    },
-  )
+        agent: false,
+        signal: AbortSignal.timeout(3000),
+      },
+      (res) => {
+        let body = ''
+        res.on('data', (chunk) => (body += chunk))
+        res.on('end', () =>
+          resolve({
+            status: res.statusCode,
+            body: body.trim(),
+            marker: res.headers['x-vibeone-release'],
+            route: res.headers['x-vibeone-route'],
+            upstream: res.headers['x-lab-upstream'],
+            forwarded: res.headers['x-lab-prefix'],
+          }),
+        )
+      },
+    )
+    req.on('error', reject)
+    req.end()
+  })
 }
 export async function stop(proc: ChildProcess) {
   if (proc.exitCode !== null || proc.signalCode !== null) return
@@ -99,6 +116,7 @@ export async function laboratory(
     runtime: RuntimeTarget
   }) => Promise<void>,
   multi = false,
+  strip = false,
 ) {
   const root = await mkdtemp(join(tmpdir(), 'vo-lab-'))
   const name = 'vo' + randomUUID().replaceAll('-', '').slice(0, 10)
@@ -206,13 +224,29 @@ export async function laboratory(
         const peers = []
         for (const pool of ['blue', 'green']) {
           const upstream = await server((req, res) => {
-            if (req.headers.host !== host || (!multi && req.url !== '/orders/'))
+            const prefix = req.headers['x-forwarded-prefix']
+            const aliases = ['x_forwarded_prefix', 'x-forwarded_prefix', 'x_forwarded-prefix']
+            if (req.headers.host !== host || (!multi && !strip && req.url !== '/orders/'))
               res.writeHead(404).end()
+            else if (
+              strip &&
+              (aliases.some((key) => req.headers[key] !== undefined) ||
+                (prefix !== undefined &&
+                  prefix !== '/orders' &&
+                  !(multi && prefix === '/billing')) ||
+                (req.url?.endsWith('/healthz') &&
+                  !(req.url === '/healthz' && prefix) &&
+                  !(multi && req.url === '/orders/admin/healthz' && !prefix)))
+            )
+              res.writeHead(422).end()
             else
               res
                 .writeHead(200, {
                   'x-vibeone-release': 'upstream-must-not-win',
-                  ...(multi ? { 'x-vibeone-route': 'wrong' } : {}),
+                  ...(multi || strip ? { 'x-vibeone-route': 'wrong' } : {}),
+                  ...(strip
+                    ? { 'x-lab-upstream': req.url!, 'x-lab-prefix': prefix ?? 'none' }
+                    : {}),
                 })
                 .end(pool)
           })
@@ -225,12 +259,21 @@ export async function laboratory(
           host,
           pools: peers,
           prefix: multi ? '/' : '/orders/',
+          ...(strip ? { probe: '/healthz', ...(!multi ? { stripPrefix: true } : {}) } : {}),
           ...(multi
             ? {
                 paths: [
-                  { prefix: '/orders/', pools: ['blue', 'green'] },
+                  {
+                    prefix: '/orders/',
+                    ...(strip ? { stripPrefix: true } : {}),
+                    pools: ['blue', 'green'],
+                  },
                   { prefix: '/orders/admin/', pools: ['green'] },
-                  { prefix: '/billing/', pools: ['blue', 'green'] },
+                  {
+                    prefix: '/billing/',
+                    ...(strip ? { stripPrefix: true } : {}),
+                    pools: ['blue', 'green'],
+                  },
                 ],
               }
             : {}),
