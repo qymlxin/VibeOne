@@ -225,3 +225,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Paired operator guides now cover new and existing instances, receiver downloads, file references, offline approval, Compose remount, postchecks and safeguarded rollback. Verified all active relative documentation links.
 - A dedicated project and administrator prevent shared login throttling without changing access policy or supported handoff roles. 47 browser scenarios passed in a single run.
 - Designed dedicated company project plans. The study verified mode selection, per-person grants, reset on mode change and private downloads at 1440, 390 and 320 pixels in light and dark themes.
+- Added host plan and add commands with configuration-bound approval, project history and invitation checks, new service keys and protected project records. Verified unchanged OIDC mappings, operator lease, isolated APIs and fresh credentials.
