@@ -1,3 +1,4 @@
+import { IdentityStudy } from './identity-study.jsx'
 import { LoadingStudy } from './loading-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
@@ -1022,7 +1023,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#loading' ? (
+  location.hash === '#identity-setup' ? (
+    <IdentityStudy Modal={Modal} />
+  ) : location.hash === '#loading' ? (
     <LoadingStudy />
   ) : location.hash === '#usage' ? (
     <UsageStudy />
