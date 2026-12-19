@@ -1,0 +1,125 @@
+import { test, expect, type Page } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+import { readFileSync } from 'node:fs'
+import { desk } from './support.ts'
+import { engineLabels } from '../packages/contracts/catalog.ts'
+import { hostConfig } from '../packages/contracts/host.ts'
+import { runtimeKinds } from '../packages/contracts/runtime.ts'
+import { resolveHost } from '../apps/deployer/runtime/profile.ts'
+import { normalizePlan } from '../packages/contracts/connections.ts'
+const json = (file: string) => JSON.parse(readFileSync('deploy/examples/' + file + '.json', 'utf8'))
+async function file(page: Page, button: string, name: string) {
+  const request = page.waitForEvent('download')
+  await desk(page).click(button)
+  const download = await request
+  expect(download.suggestedFilename()).toBe(name)
+  const value = JSON.parse(readFileSync(await download.path(), 'utf8'))
+  await download.delete()
+  return value
+}
+async function accessible(page: Page) {
+  const issues = (await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations
+  expect(
+    issues.map((v) => [v.id, v.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary])]),
+  ).toEqual([])
+}
+for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
+  test(
+    'receiver wizard prepares the ' + driver + ' target without transmitting its private file',
+    async ({ page }, info) => {
+      const { click, dialog, fill, button, submit } = desk(page)
+      const expected = json(driver === 'kubernetes' ? 'deployer/config' : 'runtime/' + driver)
+      const tag = driver === 'kubernetes' ? 'Kubernetes' : engineLabels[driver]
+      await page.goto('/#/VO/connections')
+      await click('为新项目配置')
+      const sent: string[] = []
+      page.on('request', (r) => {
+        if (r.method() !== 'GET') sent.push(r.url() + ' ' + r.postData())
+      })
+      await dialog.getByLabel('新装项目编号').fill('shop')
+      await submit('开始配置')
+      if (driver === 'nginx') await click('切换主题')
+      await page.getByRole('button', { name: /^发布与网关/ }).click()
+      await click('接入向导')
+      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      await dialog.getByText(tag, { exact: true }).click()
+      if (driver === 'nginx' || driver === 'kubernetes')
+        await page.setViewportSize({ width: 320, height: 700 })
+      if (driver === 'traefik') await page.setViewportSize({ width: 390, height: 760 })
+      await click('下一步')
+      for (const [field, value] of Object.entries({
+        environment: expected.environment,
+        title: '灰度场景',
+        owner: '运维组',
+        package: 'orders',
+        workspace: expected.workspace,
+        endpoint: 'https://ops.example',
+        health: 'https://orders.example/ready',
+        source: 'https://ci.example/shop/orders',
+      }))
+        await fill(field, value)
+      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      await click('下一步')
+      await fill('receiverPort', String(expected.port))
+      await fill('rollout', String(expected.rolloutSeconds))
+      const profile = expected.profile ?? expected.image
+      for (const [name, value] of Object.entries(profile)) {
+        if (['checksum', 'pools', 'package', 'kind'].includes(name)) continue
+        await fill(name === 'project' ? 'composeProject' : name, String(value))
+      }
+      if (driver === 'kubernetes') await fill('kubernetes', expected.kubernetes)
+      if (profile.checksum) {
+        await dialog
+          .getByLabel('选择本地文件计算摘要')
+          .setInputFiles(
+            'deploy/examples/runtime/' + (driver === 'nginx' ? 'nginx.conf' : 'compose.yaml'),
+          )
+        await expect(dialog.getByLabel('基准文件摘要')).toHaveValue(profile.checksum)
+      }
+      if (profile.pools) {
+        for (const i of [1, 2]) {
+          const pool = profile.pools[i - 1]
+          await dialog.getByLabel('主机 ' + i, { exact: true }).fill(pool.host)
+          await dialog.getByLabel('端口 ' + i, { exact: true }).fill(String(pool.port))
+          await dialog.getByLabel('权重 % ' + i, { exact: true }).fill(i === 1 ? '75' : '25')
+        }
+        await expect(dialog.getByText('合计 100%')).toBeVisible()
+      }
+      expect(
+        await page
+          .locator('.receiver-form .form-fields')
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true)
+      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      if (driver === 'traefik' || driver === 'docker')
+        await page.screenshot({ path: info.outputPath(driver + '-settings.png') })
+      await click('核对配置')
+      await expect(button('加入接入方案')).toBeVisible()
+      if (driver === 'nginx' || driver === 'docker') await accessible(page)
+      if (driver === 'nginx') await page.screenshot({ path: info.outputPath('nginx-review.png') })
+      const config = await file(page, '下载 config.json', 'config.json')
+      expect(config).toEqual(driver === 'kubernetes' ? expected : hostConfig.parse(expected))
+      if (profile.pools)
+        expect(await file(page, '下载分流文件', 'orders.json')).toEqual(
+          json('runtime/routes/orders'),
+        )
+      expect(sent).toEqual([])
+      await submit('加入接入方案')
+      await click('核对方案 4')
+      await page.getByLabel('我已核对变更范围与目标').check()
+      const plan = normalizePlan(await file(page, '下载接入方案', 'SHOP.connections.json'))
+      const target = plan.changes.find(
+        (c) => c.key === 'resource/' + expected.environment + '-deploy',
+      )!
+      if (driver === 'kubernetes') expect(target.values.uid).toBe(expected.image.uid)
+      else expect(target.values.profile).toBe(resolveHost(config).spec.runtime.profile)
+      expect(sent).toHaveLength(1)
+      expect(sent[0]).toContain('/connections/preview')
+      const data = sent[0]!.split('/connections/preview')[1]!
+      expect(data).not.toMatch(
+        /127\.0\.0\.1|\/srv\/|nginx\.conf|9101|65532|compose\.yaml|receiverPort|serviceId/,
+      )
+      expect(JSON.parse(data)).toEqual(plan)
+    },
+  )
+}

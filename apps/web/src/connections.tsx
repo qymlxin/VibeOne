@@ -36,6 +36,8 @@ import { Modal, Waiting } from './ui.tsx'
 import { downloadJson } from './download.ts'
 import { useState } from 'react'
 import { PlanTarget } from './plan-target.tsx'
+import { ReceiverLauncher } from './receiver-view.tsx'
+import { checkReceiver, prepareReceiver } from '../../../packages/contracts/receiver-plan.ts'
 import { ConnectionView } from './connection-view.tsx'
 
 const icons: Record<string, LucideIcon> = {
@@ -70,7 +72,9 @@ export function Connections() {
   const [project, choose] = useState<string>()
   const current = result.data
   if (!current) return <Waiting error={result.error} retry={result.refetch} />
-  const source = project ? { project, revision: 'new', installed: [] } : current
+  const source: ConnectionInventory = project
+    ? { project, revision: 'new', installed: [] }
+    : current
   const slot = source.project + '/' + source.revision
   const filename = source.project + '.connections.json'
   return (
@@ -85,6 +89,27 @@ export function Connections() {
         initial={connectionDrafts.get(slot)}
         remember={(rows) => connectionDrafts.set(slot, rows)}
         prepare={draft}
+        extra={(insert, list) => {
+          const staged = list.find((x) => x.kind === 'quality')
+          const quality = staged
+            ? staged.action === 'remove'
+              ? undefined
+              : staged.values.package
+            : source.ciPackage
+          return (
+            <ReceiverLauncher
+              Modal={Modal}
+              project={source.project}
+              workspace={project ? '' : location.origin}
+              quality={quality}
+              inspect={(data) => {
+                checkReceiver(data, quality)
+              }}
+              prepare={(data) => prepareReceiver(data, quality)}
+              insert={insert}
+            />
+          )
+        }}
         review={(ops) => request<PlanReview>(url + '/connections/preview', makePlan(source, ops))}
         restore={(text) => restorePlan(source, text)}
         save={(ops) =>

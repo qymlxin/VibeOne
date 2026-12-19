@@ -50,7 +50,7 @@ type Props = {
   commands: string
   initial?: Draft[]
   remember?: (ops: Draft[]) => void
-  extra?: (insert: (rows: Draft[]) => void) => ReactNode
+  extra?: (insert: (rows: Draft[]) => void, list: Draft[]) => ReactNode
 }
 const categories: { name: string; icon: LucideIcon }[] = [
   { name: '业务收集', icon: Inbox },
@@ -450,7 +450,7 @@ export function ConnectionView({
               {current ? '搜索结果' : section}
               <span>{rows.length} 类</span>
             </h2>
-            {section === '发布与网关' && !current && extra?.(insert)}
+            {section === '发布与网关' && !current && extra?.(insert, list)}
             {rows.map((template) => {
               const Icon = template.icon ?? Webhook
               const existing = installed.filter((i) => i.kind === template.kind)

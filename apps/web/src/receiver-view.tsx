@@ -14,15 +14,17 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { engineLabels, type Inputs } from '../../packages/contracts/catalog.ts'
-import type { Draft } from '../../packages/contracts/connections.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
+import { engineLabels, type Inputs } from '../../../packages/contracts/catalog.ts'
+import type { Draft } from '../../../packages/contracts/connections.ts'
+import { downloadJson } from './download.ts'
 import './receiver-view.css'
 
-export type Driver = keyof typeof engineLabels | 'kubernetes'
-export type PoolInput = { pool: string; host: string; port: string; weight: string }
-export type ReceiverInput = { driver: Driver; project: string; values: Inputs; pools: PoolInput[] }
-export type Prepared = { config: unknown; identity: string; entries: Draft[]; route?: unknown }
+import type {
+  Driver,
+  ReceiverInput,
+  Prepared,
+  PoolInput,
+} from '../../../packages/contracts/receiver-plan.ts'
 type Props = {
   project: string
   workspace: string
