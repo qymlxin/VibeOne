@@ -11,7 +11,7 @@
   align-items: center;
   justify-content: space-between;
 }
-.install-shell main > h1 {
+.install-shell .install-draft > h1 {
   margin-bottom: 5px;
   font-size: 23px;
   letter-spacing: -0.4px;
@@ -28,5 +28,47 @@
   .install-shell > header {
     height: 57px;
     margin-bottom: 20px;
+  }
+}
+
+.install-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px;
+}
+.install-tools button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  color: var(--dim);
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.install-tools button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 3px #171f351e;
+}
+.install-tools button:hover {
+  color: var(--blue);
+}
+.install-shell > header:has(.install-tools) {
+  height: auto;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 15px 0;
+}
+@media (max-width: 520px) {
+  .install-tools {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .install-tools button {
+    flex: 1;
+    min-height: 36px;
   }
 }

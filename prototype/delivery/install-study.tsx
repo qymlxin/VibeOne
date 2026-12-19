@@ -1,15 +1,29 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Brand } from '../../apps/web/src/brand.tsx'
 import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
 import './install-shell.css'
 
-export function Installer() {
+export function Installer({
+  acceptance,
+  initial = false,
+}: { acceptance?: ReactNode; initial?: boolean } = {}) {
+  const [review, show] = useState(initial && !!acceptance)
   const [dark, change] = useState(document.documentElement.dataset.theme === 'dark')
   return (
     <div className="install-shell">
       <header>
         <Brand />
+        {acceptance && (
+          <div role="group" aria-label="交付工具" className="install-tools">
+            <button type="button" aria-pressed={!review} onClick={() => show(false)}>
+              安装配置
+            </button>
+            <button type="button" aria-pressed={review} onClick={() => show(true)}>
+              现场验收
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="icon"
@@ -23,9 +37,12 @@ export function Installer() {
         </button>
       </header>
       <main>
-        <h1>安装 VibeOne</h1>
-        <p className="install-desc">准备企业私有部署参数。团队与身份设置请使用新实例向导。</p>
-        <InstallPlanner />
+        <div hidden={review} className="install-draft">
+          <h1>安装 VibeOne</h1>
+          <p className="install-desc">准备企业私有部署参数。团队与身份设置请使用新实例向导。</p>
+          <InstallPlanner />
+        </div>
+        {acceptance && <div hidden={!review}>{acceptance}</div>}
       </main>
     </div>
   )

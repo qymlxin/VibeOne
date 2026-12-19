@@ -1,4 +1,5 @@
 import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
+import { HandoverStudy } from './handover-study.tsx'
 import { SwitchStudy } from './switch-study.jsx'
 import { IncidentStudy } from './incident-study.jsx'
 import { ClaimStudy } from './claim-study.tsx'
@@ -1080,7 +1081,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#project-switcher' ? (
+  location.hash === '#offline-acceptance' ? (
+    <HandoverStudy />
+  ) : location.hash === '#project-switcher' ? (
     <SwitchStudy Modal={Modal} />
   ) : location.hash === '#incident-case' ? (
     <IncidentStudy Modal={Modal} />
