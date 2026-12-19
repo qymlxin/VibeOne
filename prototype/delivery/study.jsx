@@ -1,4 +1,5 @@
 import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
+import { ClaimStudy } from './claim-study.tsx'
 import { Installer } from './install-study.tsx'
 import { WorkerSetupStudy } from './worker-setup-study.jsx'
 import { AuditStudy } from './audit-study.jsx'
@@ -1068,7 +1069,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#installer' ? (
+  location.hash === '#claim-recovery' ? (
+    <ClaimStudy />
+  ) : location.hash === '#installer' ? (
     <Installer />
   ) : location.hash === '#withdrawal' ? (
     <WithdrawalStudy Modal={Modal} />
