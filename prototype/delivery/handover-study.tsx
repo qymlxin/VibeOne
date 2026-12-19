@@ -6,14 +6,14 @@ import { Handover } from './handover-view.tsx'
 import './install-shell.css'
 const release: Build = {
   format: 'io.vibeone.release.v3',
-  version: '0.3.0',
+  version: '0.3.1',
   revision: 'f'.repeat(40),
   sourceFiles: 635,
   image: {
     os: 'linux',
     architecture: 'arm64',
     id: 'sha256:' + '2'.repeat(64),
-    tag: 'vibeone:0.3.0-ffffffffffff-arm64',
+    tag: 'vibeone:0.3.1-ffffffffffff-arm64',
   },
 }
 export function HandoverStudy() {
