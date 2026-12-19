@@ -508,6 +508,8 @@ function api(version: string) {
   add('post', p + 'requirements/{id}/feedback', {
     operationId: 'performFeedback',
     summary: 'Confirm a single reviewed reply or reconcile an uncertain receipt',
+    description:
+      'For action ask, use one current Feishu question option and confirmed=true after checking its public wording and audience. The server composes the fixed text. A provider acknowledgement without direct reply evidence cannot establish correspondence.',
     auth: 'member',
     body: { [json]: 'FeedbackAction' },
     result: 'ProjectView',

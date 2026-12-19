@@ -1,3 +1,4 @@
+import type { QuestionMenu, QuestionTemplate } from '../packages/contracts/feishu-questions.ts'
 import { randomUUID } from 'node:crypto'
 import type { TestContext } from 'node:test'
 import { EventDispatcher, LoggerLevel } from '@larksuiteoapi/node-sdk'
@@ -85,4 +86,59 @@ export async function setupQuestions(
   const menu = async (key = source, role = 'PRODUCT') =>
     feishuQuestionMenu.parse((await read(key, role)).json())
   return { ...base, runs, call, apply, item, ref, id, source, dispatch, read, path, query, menu }
+}
+
+export function choice(
+  menu: QuestionMenu,
+  questionId = 'Q-2',
+  template: QuestionTemplate = 'time',
+) {
+  const chosen = menu.questions
+    .find((q) => q.id === questionId)!
+    .options.find((o) => o.template === template)!
+  const body = {
+    action: 'ask',
+    source: menu.source,
+    questionId,
+    template,
+    review: chosen.review,
+    confirmed: true,
+  } as const
+  return { chosen, body }
+}
+export const tenantToken = 'mock-token-ask'
+export const tokenUrl = 'https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal'
+export const messageUrl = 'https://open.feishu.cn/open-apis/im/v1/messages/om_root/reply'
+export function acknowledgement(message_id = 'om_ask') {
+  return {
+    code: 0,
+    data: {
+      chat_id: original.chat_id,
+      message_id,
+      root_id: original.message_id,
+      parent_id: original.message_id,
+      msg_type: 'text',
+      create_time: '1797600010000',
+      updated: false,
+      deleted: false,
+    },
+  }
+}
+export function transport(
+  result: (send: number) => unknown = () => acknowledgement(),
+  onToken?: () => void,
+) {
+  const requests: { url: string; init: RequestInit }[] = []
+  let sends = 0
+  const http: typeof fetch = async (input, init) => {
+    const url = String(input)
+    requests.push({ url, init: init! })
+    if (url === tokenUrl) {
+      onToken?.()
+      return Response.json({ code: 0, tenant_access_token: tenantToken })
+    }
+    if (url !== messageUrl) throw Error('Unexpected destination')
+    return Response.json(await result(++sends))
+  }
+  return { http, requests, sends: () => sends }
 }

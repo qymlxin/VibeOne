@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { questionId, questionTemplate, type QuestionTemplate } from './feishu-questions.ts'
 import type { RecordBase } from './model.ts'
 export const feedbackProviders = ['github', 'gitlab', 'jira', 'feishu', 'dingtalk'] as const
 export type FeedbackProvider = (typeof feedbackProviders)[number]
@@ -18,6 +19,14 @@ export const feedbackAction = z.discriminatedUnion('action', [
     source: token,
     topic: z.enum(topics),
     review: token,
+  }),
+  z.strictObject({
+    action: z.literal('ask'),
+    source: token,
+    questionId,
+    template: questionTemplate,
+    review: token,
+    confirmed: z.literal(true),
   }),
   z.strictObject({
     action: z.literal('reconcile'),
@@ -44,6 +53,7 @@ export interface Receipt {
   target: string
   title: string
   state: State
+  direct?: boolean
   reference?: string
   actor: string
   attempts: number
@@ -55,6 +65,10 @@ export interface Report {
 }
 export interface ReplyRecord extends RecordBase {
   earlier?: Receipt[]
+  question?: { id: string; round: number; template: QuestionTemplate; title: string }
+  // Indexed digest of project, Feishu app, room and provider acknowledgement.
+  resource?: string
+  questionAt?: string
   requirement: string
   source: string
   title: string

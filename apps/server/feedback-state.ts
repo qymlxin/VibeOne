@@ -12,6 +12,9 @@ export function receipt(r: ReplyRecord, now: string): Receipt {
     attempts: r.attempts,
     state: stale ? 'unknown' : r.status,
     reference: r.reference,
+    ...(r.question && (r.status === 'accepted' || r.status === 'confirmed')
+      ? { direct: !!r.resource && !!r.questionAt }
+      : {}),
     reason: stale ? '发送已中断，请在原渠道核对。' : r.reason,
   }
 }

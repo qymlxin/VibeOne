@@ -9,7 +9,8 @@ import {
   type Topic,
 } from '../../packages/contracts/feedback.ts'
 import { availability, receipt } from './feedback-state.ts'
-import { questionGrant } from './feishu-questions.ts'
+import { chatReplyId } from './reply-thread.ts'
+import { prepareQuestion, questionGrant } from './feishu-questions.ts'
 import { authorize, digest } from './config.ts'
 import { destination, replyAddress } from './return-address.ts'
 import { type Context, requireNotWithdrawn } from './context.ts'
@@ -132,6 +133,24 @@ function reconcileAttempt(
     return receipt(updated, store.now())
   })
 }
+function prepareSend(
+  ctx: Context,
+  item: Requirement,
+  input: Exclude<Action, { action: 'reconcile' }>,
+) {
+  if (input.action === 'ask') return prepareQuestion(ctx, item, input)
+  const prepared = optionsFor(ctx, item, input.source)
+  const selected = prepared?.options.find((s) => s.option.topic === input.topic)
+  if (!prepared || !selected) conflict('来源或进度已变化，请刷新后重新确认。')
+  return {
+    ...selected,
+    target: prepared.target,
+    route: prepared.route,
+    grant: undefined,
+    question: undefined,
+  }
+}
+
 export async function performFeedback(
   ctx: Context,
   id: string,
@@ -142,25 +161,22 @@ export async function performFeedback(
   authorize(member, 'product')
   const input = feedbackAction.parse(body)
   if (input.action === 'reconcile') return reconcileAttempt(ctx, id, input)
-  const { attempt, route, version } = store.atomic(() => {
+  const { attempt, route, version, grant } = store.atomic(() => {
     const item = requireNotWithdrawn(store.get(project.id, 'requirement', id))
-    const prepared = optionsFor(ctx, item, input.source)
-    const selected = prepared?.options.find((s) => s.option.topic === input.topic)
-    if (
-      !prepared ||
-      !selected ||
-      !selected.option.canSend ||
-      selected.option.review !== input.review
-    )
+    const prepared = prepareSend(ctx, item, input)
+    const { option, prior } = prepared
+    if (!option.canSend || option.review !== input.review)
       conflict('来源、进度或发送状态已变化，请刷新后重新确认。')
-    const { option, prior } = selected
     const values = {
       requirement: id,
       source: input.source,
+      ...(prepared.question ? { question: prepared.question } : {}),
       actor: member.name,
       target: prepared.target,
       title: option.title,
       message: option.message,
+      resource: undefined,
+      questionAt: undefined,
       status: 'sending' as const,
       attempts: (prior?.attempts ?? 0) + 1,
       request: randomUUID(),
@@ -173,14 +189,14 @@ export async function performFeedback(
           ...values,
           earlier: [receipt(prior, store.now()), ...(prior.earlier ?? [])],
         })
-      : store.insert(project.id, 'feedback', values, selected.id)
+      : store.insert(project.id, 'feedback', values, prepared.id)
     store.event(project.id, member, {
       type: 'feedback.started',
       subject: attempt.id,
       requirement: id,
       note: option.title + ' · ' + prepared.route.provider + ' · ' + attempt.attempts,
     })
-    return { attempt, route: prepared.route, version: item.version }
+    return { attempt, route: prepared.route, version: item.version, grant: prepared.grant }
   })
   let result: PostResult
   try {
@@ -188,6 +204,7 @@ export async function performFeedback(
       route,
       project,
       message: attempt.message,
+      ...(grant ? { question: true as const } : {}),
       request: attempt.request,
       current: () => {
         const person = project.members.find((p) => p.id === member.id)
@@ -200,6 +217,9 @@ export async function performFeedback(
           replyAddress(store, project, entry)?.authority === route.authority &&
           current.status !== 'withdrawn' &&
           current.version === version &&
+          (!grant ||
+            (entry.version === grant.sourceVersion &&
+              questionGrant(ctx, current, entry, route) === grant.inbound)) &&
           store.get(project.id, 'feedback', attempt.id).version === attempt.version
         )
       },
@@ -208,8 +228,16 @@ export async function performFeedback(
     result = { state: 'unknown', reason: '发送过程被中断，请先核对原渠道。' }
   }
   return store.atomic(() => {
+    const direct =
+      grant && result.state === 'accepted' && result.postedAt
+        ? {
+            resource: chatReplyId(project.id, grant.appId, route.address, result.reference),
+            questionAt: result.postedAt,
+          }
+        : undefined
     const updated = store.save(project.id, 'feedback', {
       ...attempt,
+      ...direct,
       status: result.state,
       ...(result.state === 'accepted'
         ? { reference: result.reference }

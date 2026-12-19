@@ -8,7 +8,7 @@ import {
   type QuestionChoice,
   type QuestionMenu,
 } from '../../packages/contracts/feishu-questions.ts'
-import type { ReplyAddress } from '../../packages/contracts/feedback.ts'
+import type { Action, ReplyAddress } from '../../packages/contracts/feedback.ts'
 import type { Intake, Requirement } from '../../packages/contracts/model.ts'
 import { authorize, digest } from './config.ts'
 import { hasActiveRun, type Context } from './context.ts'
@@ -106,4 +106,29 @@ export function questionMenu(ctx: Context, id: string, raw: unknown): QuestionMe
     options: prepare(ctx, item, scope, q).options,
   }))
   return feishuQuestionMenu.parse({ source, questions })
+}
+
+export function prepareQuestion(
+  ctx: Context,
+  item: Requirement,
+  input: Extract<Action, { action: 'ask' }>,
+) {
+  const scope = questionSource(ctx, item, input.source)
+  const question = openQuestions(item.clarifications).find((q) => q.id === input.questionId)
+  if (!question) conflict('澄清题状态已变化，请刷新后重新确认。')
+  const { id, prior, round, options } = prepare(ctx, item, scope, question)
+  const option = options.find((o) => o.template === input.template)!
+  return {
+    id,
+    prior,
+    option: { ...option, title: question.id + ' · ' + option.title },
+    target: scope.target,
+    route: scope.route,
+    grant: {
+      inbound: scope.inbound,
+      sourceVersion: scope.entry.version,
+      appId: ctx.project.feishu!.appId,
+    },
+    question: { id: question.id, round, template: option.template, title: option.title },
+  }
 }
