@@ -1,10 +1,11 @@
 import { engineLabels } from '../../../packages/contracts/catalog.ts'
 export { engineLabels } from '../../../packages/contracts/catalog.ts'
 import { isGateway, isProcess } from '../../../packages/plugin-sdk/src/runtime.ts'
-import type {
-  RuntimeTarget,
-  RuntimeChange,
-  RuntimeVersion as Version,
+import {
+  gatewayLimits,
+  type RuntimeTarget,
+  type RuntimeChange,
+  type RuntimeVersion as Version,
 } from '../../../packages/contracts/runtime.ts'
 import { Box, Cable, RefreshCw, Server } from 'lucide-react'
 import { useId } from 'react'
@@ -48,6 +49,28 @@ function VersionRow({ label, version }: { label: string; version?: Version }) {
   )
 }
 
+function previewStatus(
+  gateway: boolean,
+  selected?: string,
+  change?: RuntimeChange,
+  busy?: boolean,
+) {
+  if (!selected) return '缺少匹配的构建制品。'
+  if (busy)
+    return gateway
+      ? '核对线上标记和各路径上游，接收器请求限时 ' +
+          gatewayLimits.workspacePreviewMs / 1000 +
+          ' 秒。'
+      : '正在读取线上版本与候选制品…'
+  if (change) {
+    const checked = gateway ? '已核对 ' + (change.current.routes?.length ?? 1) + ' 条路径。' : ''
+    return checked + '回退版本已核验，10 分钟内有效。'
+  }
+  return gateway
+    ? '提交前需核验线上路径、响应标记和候选上游。'
+    : '提交前需核验线上版本和待发布制品。'
+}
+
 export function RuntimeDestination({
   target,
   change,
@@ -66,7 +89,8 @@ export function RuntimeDestination({
   rollback?: boolean
 }) {
   const key = useId()
-  const Icon = isGateway(target.kind) ? Cable : isProcess(target.kind) ? Server : Box
+  const gateway = isGateway(target.kind)
+  const Icon = gateway ? Cable : isProcess(target.kind) ? Server : Box
   const proposed = change?.candidate ?? (selected ? { digest: selected } : undefined)
   return (
     <section className="runtime-target" aria-label="部署目标">
@@ -101,21 +125,16 @@ export function RuntimeDestination({
             type="button"
             className="outline small"
             aria-describedby={key}
-            disabled={busy || !selected}
-            onClick={check}
+            disabled={!selected || (!gateway && busy)}
+            aria-disabled={(gateway && busy) || undefined}
+            aria-busy={(gateway && busy) || undefined}
+            onClick={busy ? undefined : check}
           >
             <RefreshCw size={13} aria-hidden />
             {busy ? '正在核验' : change ? '重新核验' : '核验变更'}
           </button>
           <span role="status" className={error ? 'bad' : ''} id={key}>
-            {error ||
-              (busy
-                ? '正在读取线上版本与候选制品…'
-                : !selected
-                  ? '缺少匹配的构建制品。'
-                  : change
-                    ? '回退版本已核验，10 分钟内有效。'
-                    : '提交前需核验线上版本和待发布制品。')}
+            {error || previewStatus(gateway, selected, change, busy)}
           </span>
         </div>
       )}

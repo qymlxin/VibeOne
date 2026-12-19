@@ -72,6 +72,9 @@
   font-size: 12px;
   margin-bottom: 8px;
 }
+.runtime-preview button[aria-busy='true'] {
+  cursor: wait;
+}
 .runtime-preview > span {
   flex: 1 1 170px;
 }

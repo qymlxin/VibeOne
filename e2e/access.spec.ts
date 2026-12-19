@@ -1394,6 +1394,54 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await expect(button('提交审批')).toBeDisabled()
   await expect(dialog.getByLabel('部署目标')).toContainText('Traefik · orders')
   const path = '**/projects/IM/probes/traffic/preview'
+  let finish!: () => void
+  const response = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  let requests = 0
+  const unavailable = async (route: import('@playwright/test').Route) => {
+    requests++
+    await response
+    await route.fulfill({
+      json: {
+        status: 'unknown',
+        summary: '网关核验超时。请核查上游能否在 2.5 秒内响应，以及代理等待时长，再重试。',
+      },
+    })
+  }
+  await page.route(path, unavailable)
+  const verify = dialog.locator('.runtime-preview button')
+  await verify.focus()
+  await page.keyboard.press('Enter')
+  await expect(verify).toBeDisabled()
+  await expect(verify).toBeFocused()
+  await expect(dialog.getByRole('status')).toContainText(
+    '核对线上标记和各路径上游，接收器请求限时 27 秒。',
+  )
+  await page.keyboard.press('Space')
+  await expect(button('提交审批')).toBeDisabled()
+  await page.setViewportSize({ width: 320, height: 812 })
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'dark'))
+  await expect.poll(() => requests).toBe(1)
+  await dialog
+    .locator('.runtime-target')
+    .screenshot({ path: info.outputPath('gateway-wait-320.png') })
+  finish()
+  await expect(dialog.getByRole('status')).toContainText('网关核验超时')
+  await expect(verify).toBeFocused()
+  await expect(verify).toBeEnabled()
+  await expect(button('提交审批')).toBeDisabled()
+  await dialog
+    .locator('.runtime-target')
+    .screenshot({ path: info.outputPath('gateway-timeout-320.png') })
+  expect(
+    await dialog.locator('.form-fields').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true)
+  expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
+  expect(requests).toBe(1)
+  await page.unroute(path, unavailable)
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'light'))
   await page.route(
     path,
     (route) => route.fulfill({ status: 409, json: { message: '线上版本变化，请重新核验' } }),
@@ -1446,6 +1494,7 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await click('核验变更')
   const comparison = dialog.getByRole('region', { name: '路由变更对比' })
   await expect(comparison).toContainText('1 / 3 条路径有变化')
+  await expect(dialog.getByRole('status')).toContainText('已核对 3 条路径。回退版本已核验')
   await expect(comparison.locator('.gt-change').first()).toContainText('/orders/')
   await expect(comparison.locator('.gt-change').first()).toContainText('green 25%')
   await expect(comparison.locator('.gt-change').last()).toContainText('保持')
