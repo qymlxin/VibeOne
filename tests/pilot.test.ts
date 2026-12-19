@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import {
   copyFileSync,
+  existsSync,
   linkSync,
   readFileSync,
   mkdirSync,
@@ -225,3 +227,68 @@ test('an image-less package can never claim an image inventory', async (t) => {
   writeFileSync(file, JSON.stringify(manifest))
   await assert.rejects(checksumList(root), /inventory/)
 })
+
+test(
+  'a supplied signer uses detached OpenSSH trust outside the release and covers the same checksum bytes',
+  {
+    skip: !existsSync('/usr/bin/ssh-keygen') && 'Optional OpenSSH tools unavailable',
+  },
+  async (t) => {
+    const { root, sha256 } = await releaseSample(t, 'arm64')
+    const keys = mkdtempSync(join(tmpdir(), 'vo-test-signing-'))
+    t.after(() => rmSync(keys, { recursive: true, force: true }))
+    const signer = 'rehearsal@example.invalid'
+    const key = join(keys, 'test-key')
+    const signature = join(keys, 'checksums.sig')
+    const allowedSigners = join(keys, 'allowed_signers')
+    const revokedKeys = join(keys, 'revoked')
+    const sums = join(root, 'SHA256SUMS')
+    const ssh = (args: string[], input?: Buffer) =>
+      execFileSync('/usr/bin/ssh-keygen', args, {
+        env: { LANG: 'C' },
+        stdio: ['pipe', 'pipe', 'pipe'],
+        input,
+        timeout: 10000,
+      })
+    ssh(['-q', '-t', 'ed25519', '-C', 'test-only', '-N', '', '-f', key])
+    const pub = readFileSync(key + '.pub', 'utf8')
+    writeFileSync(allowedSigners, signer + ' namespaces="vibeone-release" ' + pub)
+    writeFileSync(revokedKeys, pub)
+    const sign = (namespace: string) =>
+      writeFileSync(signature, ssh(['-Y', 'sign', '-n', namespace, '-f', key], readFileSync(sums)))
+    const policy = { signer, signature, allowedSigners }
+    sign('vibeone-release')
+    assert.equal(await verifyPackage(root, { ...policy, sha256, revision }), sha256)
+    await assert.rejects(verifyPackage(root, { ...policy, revokedKeys }), /signer policy rejected/)
+    await assert.rejects(
+      verifyPackage(root, { ...policy, signer: 'other' }),
+      /signer policy rejected/,
+    )
+    for (const bad of [
+      { signature },
+      { allowedSigners },
+      { revokedKeys },
+      { ...policy, signer: '*' },
+      { ...policy, signer: 'bad\nname' },
+      { ...policy, signer: 'two,ids' },
+    ])
+      await assert.rejects(verifyPackage(root, bad), /together/)
+    await assert.rejects(
+      verifyPackage(root, { ...policy, allowedSigners: join(root, 'README.md') }),
+      /outside/,
+    )
+    symlinkSync(allowedSigners, join(keys, 'link'))
+    await assert.rejects(
+      verifyPackage(root, { ...policy, allowedSigners: join(keys, 'link') }),
+      /external/,
+    )
+    sign('file')
+    await assert.rejects(verifyPackage(root, policy), /signer policy rejected/)
+    sign('vibeone-release')
+    writeFileSync(join(root, 'README.md'), 'changed')
+    await assert.rejects(verifyPackage(root, policy), /checksum mismatch/)
+    writeFileSync(sums, await checksumList(root))
+    await assert.rejects(verifyPackage(root, policy), /signer policy rejected/)
+    await verifyPackage(root)
+  },
+)

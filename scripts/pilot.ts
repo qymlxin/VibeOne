@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { hasSignatureOptions } from './release-signature.ts'
 import { imageInventoryFile, scanImage } from './service-inventory.ts'
 import { scopes, workspaceInventory } from './inventory.ts'
 import {
@@ -190,21 +191,33 @@ try {
       platform: { type: 'string' },
       revision: { type: 'string' },
       sha256: { type: 'string' },
+      signer: { type: 'string' },
+      signature: { type: 'string' },
+      'allowed-signers': { type: 'string' },
+      'revoked-keys': { type: 'string' },
     },
   })
+  const policy = {
+    signature: values.signature,
+    signer: values.signer,
+    allowedSigners: values['allowed-signers'],
+    revokedKeys: values['revoked-keys'],
+  }
+  const signed = hasSignatureOptions(policy)
   if (
     !values.dir ||
     positionals.length !== 1 ||
     !['pack', 'verify'].includes(positionals[0]!) ||
     (positionals[0] === 'verify' && values['with-image']) ||
     (positionals[0] === 'pack' &&
-      (values.revision !== undefined ||
+      (signed ||
+        values.revision !== undefined ||
         values.sha256 !== undefined ||
         ((values.platform !== undefined || values['image-sbom']) && !values['with-image']))) ||
     tokens.filter((t) => t.kind === 'option').length !== Object.keys(values).length
   )
     throw Error(
-      'Expected pack --dir NEW_DIRECTORY [--with-image [--image-sbom] [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM] [--image-sbom]',
+      'Expected pack --dir NEW_DIRECTORY [--with-image [--image-sbom] [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM] [--image-sbom] [--signature FILE --signer ID --allowed-signers FILE [--revoked-keys FILE]]',
     )
   const { revision, sha256, platform } = values
   const imageSbom = values['image-sbom'] ?? false
@@ -213,8 +226,11 @@ try {
   const digest =
     positionals[0] === 'pack'
       ? await pack(target, values['with-image'] ?? false, imageSbom, platform)
-      : await verifyPackage(target, { revision, sha256, platform, imageSbom })
+      : await verifyPackage(target, { ...policy, revision, sha256, platform, imageSbom })
   console.info('Verified release directory', target)
+  console.info(
+    signed ? 'Verified OpenSSH signature for ' + policy.signer : 'No distributor signature checked',
+  )
   console.info('SHA256SUMS SHA256', digest)
 } catch (error) {
   console.error(

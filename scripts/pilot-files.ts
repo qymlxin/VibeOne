@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { scopes } from './inventory.ts'
+import { verifySigner, type SignerOptions } from './release-signature.ts'
 import {
   fileDigest,
   imageInventoryFile,
@@ -102,7 +103,12 @@ const standard = [
   'contracts/setup.schema.json',
   ...scopes.map((scope) => 'sbom/' + scope + '.cdx.json'),
 ]
-export type Pins = { revision?: string; sha256?: string; platform?: string; imageSbom?: boolean }
+export type Pins = SignerOptions & {
+  revision?: string
+  sha256?: string
+  platform?: string
+  imageSbom?: boolean
+}
 export function platformArch(platform?: string) {
   if (platform === undefined) return undefined
   if (platform !== 'linux/arm64' && platform !== 'linux/amd64')
@@ -218,6 +224,7 @@ export async function verifyPackage(root: string, pins: Pins = {}) {
   const sha256 = createHash('sha256').update(list).digest('hex')
   if (pins.sha256 !== undefined && sha256 !== pins.sha256)
     throw Error('Independent SHA256SUMS digest mismatch')
+  verifySigner(root, list, pins)
   const expected = await checksumList(root, pins)
   if (!list.equals(Buffer.from(expected))) throw Error('Release checksum mismatch')
   return sha256
