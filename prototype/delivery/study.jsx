@@ -1,4 +1,5 @@
 import { InstallPlanner } from '../../apps/web/src/install-view.tsx'
+import { IncidentStudy } from './incident-study.jsx'
 import { ClaimStudy } from './claim-study.tsx'
 import { Installer } from './install-study.tsx'
 import { WorkerSetupStudy } from './worker-setup-study.jsx'
@@ -290,21 +291,21 @@ function TaskList({ onOpen }) {
     </>
   )
 }
-function Modal({ title, close, children, afterClose }) {
+function Modal({ title, close, children, afterClose, wide = false, busy = false }) {
   const origin = useRef(document.activeElement)
   useEffect(() => () => origin.current?.focus(), [])
   return (
     <Dialog.Root
       open
       onOpenChange={(open) => {
-        if (!open) close()
+        if (!open && !busy) close()
       }}
     >
       <Dialog.Portal>
         <Dialog.Overlay className="backdrop" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="dialog"
+          className={'dialog' + (wide ? ' dialog-wide' : '')}
           onCloseAutoFocus={(e) => {
             if (afterClose) {
               e.preventDefault()
@@ -314,7 +315,7 @@ function Modal({ title, close, children, afterClose }) {
         >
           <div className="row">
             <Dialog.Title>{title}</Dialog.Title>
-            <Icon icon={X} label="关闭" onClick={close} />
+            <Icon icon={X} label="关闭" onClick={busy ? undefined : close} />
           </div>
           {children}
         </Dialog.Content>
@@ -1071,7 +1072,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#claim-recovery' ? (
+  location.hash === '#incident-case' ? (
+    <IncidentStudy Modal={Modal} />
+  ) : location.hash === '#claim-recovery' ? (
     <ClaimStudy />
   ) : location.hash === '#installer' ? (
     <Installer />
