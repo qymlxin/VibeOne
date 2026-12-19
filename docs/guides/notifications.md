@@ -44,3 +44,9 @@ const bulk = { type: 'notification.readAll', through, today, stamp }
 ```
 
 Keep all three boundary fields together and unchanged. A later UTC deadline phase stays unread even if the notification ID is unchanged. A missing row or changed visibility can return HTTP 404 or 409. Read a fresh page and ask the member to review it. A page stamp grants no access. See the [notification types](../../packages/contracts/notifications.ts).
+
+## When you work in several projects
+
+Choose the project name in the sidebar to see up to six projects at a time, with the current one first. Search names or codes locally. A project's name opens its requirement pool. The bell opens **我的通知** for that project. Neither action changes read receipts. Counts refer to unread notifications. **评审** includes unresolved review findings. **事件** includes response and corrective duties. **截止** covers requirement deadlines. **其他** includes assignments, clarification and followed activity.
+
+Each preview reflects your current rights in the selected projects and uses the same UTC day as the bell. It is a snapshot. Choose **刷新未读数** to check again. If the whole page is unavailable, open the project directly or refresh your session after membership changes. The [switcher](../design/delivery/project-switcher.md) requests counts on demand and never retrieves another project's notification text.

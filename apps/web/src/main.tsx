@@ -20,7 +20,6 @@ import {
   ArrowRight,
   Plug,
   UsersRound,
-  Check,
   LogOut,
   LoaderCircle,
   type LucideIcon,
@@ -32,6 +31,8 @@ import { Redeem } from './members.tsx'
 import { AppContext, client, request, failure } from './api.ts'
 import { navLabels, permissionText, route, taskAnchor, type View, type Tab } from './labels.ts'
 import { Icon, Modal, Waiting, MemberName, MenuButton } from './ui.tsx'
+import type { ProjectTally } from '../../../packages/contracts/project-notices.ts'
+import { ProjectSwitcher } from './project-switcher.tsx'
 import { RouteState } from './route-state.tsx'
 import './workspace.css'
 import './app.css'
@@ -191,6 +192,25 @@ function visit(project: string, view: View = 'work', id?: string, tab?: Tab, tas
   const anchor = taskAnchor(view, id, tab, task)
   if (anchor) segments.push(anchor)
   location.hash = ['', project, view, ...segments].join('/')
+}
+async function readSwitchPage(ids: string[]) {
+  const result = await request<ProjectTally[]>(
+    '/api/session/project-notices?' + new URLSearchParams({ ids: ids.join(',') }),
+  )
+  if (
+    !Array.isArray(result) ||
+    result.length !== ids.length ||
+    result.some(
+      (row, i) =>
+        row?.id !== ids[i] ||
+        ![row.unread, row.reviews, row.incidents, row.deadlines].every(
+          (n) => Number.isSafeInteger(n) && n >= 0,
+        ) ||
+        row.reviews + row.incidents + row.deadlines > row.unread,
+    )
+  )
+    throw Error('未能核对项目通知')
+  return result
 }
 function Shell({
   session,
@@ -404,22 +424,16 @@ function Shell({
         )}
         {modal === 'project' && (
           <Modal title="切换项目" close={() => open(undefined)}>
-            {session.projects.map((p) => (
-              <button
-                key={p.id}
-                className="wide-row"
-                onClick={() => {
-                  open(undefined)
-                  toggle(false)
-                  visit(p.id)
-                }}
-              >
-                <code>{p.id}</code>
-                {p.name}
-                <span className="grow" />
-                {project === p.id && <Check size={16} />}
-              </button>
-            ))}
+            <ProjectSwitcher
+              selected={project}
+              projects={session.projects}
+              load={readSwitchPage}
+              go={(id, view) => {
+                open(undefined)
+                toggle(false)
+                visit(id, view)
+              }}
+            />
           </Modal>
         )}
         {modal === 'identity' && (

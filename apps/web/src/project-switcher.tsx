@@ -3,14 +3,10 @@ import { Bell, Check, ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lu
 import type { ProjectRef } from '../../../packages/contracts/views.ts'
 import './project-switcher.css'
 
-export type ProjectTally = {
-  id: string
-  unread: number
-  reviews: number
-  incidents: number
-  deadlines: number
-}
-const perPage = 6
+import {
+  projectPageSize as perPage,
+  type ProjectTally,
+} from '../../../packages/contracts/project-notices.ts'
 type Result = { page: string; rows?: ProjectTally[] }
 type Props = {
   projects: ProjectRef[]
