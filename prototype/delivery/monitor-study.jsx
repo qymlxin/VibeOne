@@ -6,6 +6,7 @@ export function MonitorStudy({ Modal }) {
     [dark, theme] = useState(false),
     [failed, fail] = useState(false),
     [pause, hold] = useState({})
+  const [filter, show] = useState('')
   const rows =
     mode === 'empty'
       ? []
@@ -33,40 +34,62 @@ export function MonitorStudy({ Modal }) {
   return (
     <main className="group-study">
       <h1>资源检查</h1>
-      <section className="record">
-        <strong>{name}</strong>
-        <p>业务探针 · 平台工程 · orders-api</p>
-        <MonitorView
-          data={data}
-          name={name}
-          Modal={Modal}
-          visit={() => set('linked')}
-          act={
-            mode === 'viewer'
-              ? undefined
-              : async (input) => {
-                  await new Promise((r) => setTimeout(r, 350))
-                  if (failed) {
-                    fail(false)
-                    throw Error('规则已变化，请刷新后核对。')
-                  }
-                  if (input)
-                    hold({
-                      reason: input.reason,
-                      actor: '运维人员',
-                      until: new Date(Date.now() + input.minutes * 60000).toISOString(),
-                    })
-                  else {
-                    hold({})
-                    set('empty')
-                  }
-                }
-          }
-        />
-        <button className="outline small">立即检查</button>
-      </section>
-      {data.incident && <MonitorNote managed />}
-      {mode === 'linked' && <p>事件详情</p>}
+      <select
+        aria-label="资源类型"
+        className="source-select"
+        style={{ maxWidth: '100%', marginBlock: 12 }}
+        value={filter}
+        onChange={(e) => show(e.target.value)}
+      >
+        <option value="">全部资源 · 1</option>
+        {['HTTP', 'MySQL', 'Redis', 'Elasticsearch / OpenSearch', 'Grafana Tempo'].map((value) => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+      {mode === 'none' ? (
+        <div className="empty">
+          项目尚未配置资源。管理员可在「接入配置」中添加检查。
+        </div>
+      ) : filter && filter !== 'HTTP' ? (
+        <div className="empty">未找到符合条件的资源。</div>
+      ) : (
+        <>
+          <section className="record">
+            <strong>{name}</strong>
+            <p>业务探针 · 平台工程 · orders-api</p>
+            <MonitorView
+              data={data}
+              name={name}
+              Modal={Modal}
+              visit={() => set('linked')}
+              act={
+                mode === 'viewer'
+                  ? undefined
+                  : async (input) => {
+                      await new Promise((r) => setTimeout(r, 350))
+                      if (failed) {
+                        fail(false)
+                        throw Error('规则已变化，请刷新后核对。')
+                      }
+                      if (input)
+                        hold({
+                          reason: input.reason,
+                          actor: '运维人员',
+                          until: new Date(Date.now() + input.minutes * 60000).toISOString(),
+                        })
+                      else {
+                        hold({})
+                        set('empty')
+                      }
+                    }
+              }
+            />
+            <button className="outline small">立即检查</button>
+          </section>
+          {data.incident && <MonitorNote managed />}
+          {mode === 'linked' && <p>事件详情</p>}
+        </>
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 32 }}>
         <select
           aria-label="模拟状态"
@@ -78,6 +101,7 @@ export function MonitorStudy({ Modal }) {
           }}
         >
           {Object.entries({
+            none: '尚未配置资源',
             empty: '暂无样本',
             viewer: '仅查看',
             incident: '告警中',

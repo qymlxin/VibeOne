@@ -1165,6 +1165,20 @@ with sync_playwright() as playwright:
             assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
             page.keyboard.press("Escape")
             expect(add).to_be_focused()
+    # data-filters
+    for width in [1440,390,320]:
+        page.set_viewport_size({"width":width,"height":680})
+        visit("#monitor")
+        if width==320:button("切换主题").click()
+        options=page.get_by_label('资源类型')
+        for service in ["MySQL","Redis","Elasticsearch / OpenSearch","Grafana Tempo"]:
+            options.select_option(service)
+            expect(page.locator(".empty")).to_contain_text("未找到符合条件的资源")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        options.select_option("HTTP")
+        expect(page.locator(".monitor-band")).to_be_visible()
+        page.get_by_label("模拟状态").select_option("none")
+        expect(page.locator(".empty")).to_contain_text("接入配置")
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
