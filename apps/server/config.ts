@@ -231,6 +231,10 @@ const projectSchema = z.strictObject({
     .optional(),
   bot: bot.optional(),
   resources: z.array(resource).default([]),
+  dependencies: z
+    .array(z.strictObject({ id: slug, dependsOn: z.array(slug).min(1).max(50) }))
+    .max(500)
+    .optional(),
   monitors: z.array(monitorRule).max(200).optional(),
   environments: z.array(environment).default([]),
   promotionPath: z.array(slug).min(2).max(6).optional(),
@@ -360,6 +364,16 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   for (const project of projects) {
     unique(ids(project.members), 'membership')
     unique(ids(project.resources), 'resource')
+    unique(ids(project.dependencies ?? []), 'resource dependency')
+    const registered = new Set(ids(project.resources))
+    for (const row of project.dependencies ?? []) {
+      unique(row.dependsOn, 'dependency target')
+      if (
+        !registered.has(row.id) ||
+        row.dependsOn.some((id) => id === row.id || !registered.has(id))
+      )
+        throw Error('Dependencies require distinct registered resources in this project')
+    }
     unique(ids(project.monitors ?? []), 'monitor')
     for (const rule of project.monitors ?? []) {
       if (!project.resources.some((r) => r.id === rule.id))

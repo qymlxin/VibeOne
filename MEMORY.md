@@ -297,3 +297,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified a first-use prototype with 13 optional services, no empty ratios, distinct next actions and links for the relevant connection groups and members at 320, 520 and 1120 px.
 - Administrators now see a next action instead of empty ratios. Verified real routing to members and the relevant connection catalog categories, safe fallback, no automatic edits, theme and small-screen behavior.
 - Designed explicit resource dependencies and tested interactive prototypes for cycles, 19 consumers, missing assets, stale evidence, keyboard access and a reviewed relation form across 320–1440 px. No incident or deployment inference.
+- Added bounded project relations and an iterative impact query, with manual evidence freshness shared by workspace and metrics. Nine checks pass, including a 500-node cycle, cross-environment dependencies, owner scope and stale readings.

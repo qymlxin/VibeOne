@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { resourceText } from '../../apps/web/src/labels.ts'
 import type { Environment } from '../../packages/contracts/model.ts'
-import { impact, type Asset } from './topology.ts'
+import { impact, type Asset } from '../../packages/contracts/topology.ts'
 import './topology.css'
 type Visit = (
   where: 'topology' | 'resources' | 'work' | 'incidents' | 'connections',

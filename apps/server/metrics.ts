@@ -1,3 +1,4 @@
+import { manualState } from '../../packages/contracts/topology.ts'
 import { monitorView } from './monitor.ts'
 import { engines, stages } from '../../packages/contracts/model.ts'
 import type { Project } from './config.ts'
@@ -111,9 +112,7 @@ export function healthChecks(store: Store, project: Project) {
   const health = project.resources.map((resource) => {
     const last = store.list(p, 'probe', { resource: resource.id, limit: 1 })[0]
     if (!last || last.resourceRevision !== resourceRevision(resource)) return 'unchecked'
-    const age = now - Date.parse(last.startedAt)
-    if (!Number.isFinite(age) || age < 0 || age > 600_000) return 'stale'
-    return last.status
+    return manualState(last, now)
   })
   return health
 }

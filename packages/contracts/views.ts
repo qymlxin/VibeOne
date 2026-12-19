@@ -11,7 +11,6 @@ import type {
   AuditEvent,
   Engine,
   Environment,
-  Resource,
   Probe,
   Run,
   RuntimeSummary,
@@ -52,7 +51,7 @@ export interface Workspace {
   capacity?: Capacity
   draftBot?: 'ark' | 'bailian'
   environments: Environment[]
-  resources: (Resource & { latest?: Probe; monitor?: import('./monitor.ts').MonitorViewData })[]
+  resources: import('./topology.ts').Asset[]
   integrations: Integration[]
   counts: { pending: number; reviews: number; incidents: number; runs: number }
   latest: number

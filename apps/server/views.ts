@@ -27,6 +27,7 @@ import { holder } from './environments.ts'
 import { previewRuntime } from './telemetry.ts'
 import { publicTarget } from '../../packages/contracts/merge.ts'
 import { latestBuild } from './builds.ts'
+import { manualState } from '../../packages/contracts/topology.ts'
 import { monitorView } from './monitor.ts'
 import { resourceRevision } from './probes.ts'
 import { promotionView } from './promotions.ts'
@@ -204,6 +205,8 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
 export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Workspace {
   const { store, project, member } = ctx,
     p = project.id
+  const dependencies = new Map((project.dependencies ?? []).map((r) => [r.id, r.dependsOn]))
+  const captured = Date.parse(store.now())
   const available = runs.available(p).filter((e) => allowedEngine(project, e))
   const favorites = store.db
     .prepare('SELECT requirement FROM favorites WHERE project=? AND member=?')
@@ -347,7 +350,8 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     })),
     resources: project.resources.map((r) => {
       const { id, name, owner, environment, type } = r
-      const latest = store.list(p, 'probe', { resource: id, limit: 1 })[0]
+      const snapshot = store.list(p, 'probe', { resource: id, limit: 1 })[0]
+      const latest = snapshot?.resourceRevision === resourceRevision(r) ? snapshot : undefined
       return {
         id,
         name,
@@ -355,7 +359,9 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
         environment,
         type,
         monitor: monitorView(store, project, id),
-        latest: latest?.resourceRevision === resourceRevision(r) ? latest : undefined,
+        latest,
+        manual: manualState(latest, captured),
+        dependsOn: dependencies.get(id),
       }
     }),
     latest: store.history(p, { limit: 1 })[0]?.seq ?? 0,
