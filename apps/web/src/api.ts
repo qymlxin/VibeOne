@@ -1,3 +1,4 @@
+import type { Draft } from '../../../packages/contracts/connections.ts'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { QueryClient, useQuery } from '@tanstack/react-query'
 import type {
@@ -47,6 +48,7 @@ export function failure(error: unknown) {
     : '连接失败，请检查网络后重试'
 }
 interface State {
+  connectionDrafts: Map<string, Draft[]>
   ws: Workspace
   sessionRevision?: string
   url: string

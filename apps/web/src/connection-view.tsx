@@ -28,46 +28,15 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import './connection-view.css'
+import type { Inputs, Template as SchemaTemplate } from '../../../packages/contracts/catalog.ts'
+import type { Draft, Installed, PlanReview } from '../../../packages/contracts/connections.ts'
 type ModalType = ComponentType<{
   title: string
   close: () => void
   children: ReactNode
   busy?: boolean
 }>
-export type Inputs = Record<string, string>
-export type Field = {
-  id: string
-  title: string
-  hint?: string
-  placeholder?: string
-  optional?: boolean
-  type?: 'check' | 'select' | 'memo' | 'multi' | 'number'
-  options?: [string, string][]
-  initial?: string
-  when?: [string, string]
-  limit?: number
-}
-export type Template = {
-  kind: string
-  title: string
-  about: string
-  section: string
-  icon?: LucideIcon
-  fields: Field[]
-  repeat?: boolean
-  credential?: string
-}
-export type Installed = { kind: string; key: string; label: string }
-export type Draft = {
-  key: string
-  kind: string
-  action: 'add' | 'replace' | 'remove'
-  values: Inputs
-}
-export type PlanReview = {
-  issues: string[]
-  credentials: { name: string; purpose: string; source: 'generated' | 'operator' | 'preserved' }[]
-}
+type Template = SchemaTemplate & { icon?: LucideIcon }
 type Editor = { template: Template; installed?: Installed; draft?: Draft }
 type Props = {
   project: string
@@ -79,6 +48,8 @@ type Props = {
   save: (draft: Draft[]) => void
   restore: (input: string) => Draft[]
   commands: string
+  initial?: Draft[]
+  remember?: (ops: Draft[]) => void
   extra?: (insert: (rows: Draft[]) => void) => ReactNode
 }
 const categories: { name: string; icon: LucideIcon }[] = [
@@ -91,7 +62,7 @@ const categories: { name: string; icon: LucideIcon }[] = [
 const actions = { add: '新增', replace: '替换', remove: '移除' }
 function labelOf(template: Template, entry: Installed | Draft) {
   if ('label' in entry) return entry.label
-  return entry.values.name || entry.values.id || template.title
+  return entry.values.name || entry.values.id || (template.repeat ? entry.key : template.title)
 }
 function describe(error: unknown) {
   return error instanceof Error ? error.message : '处理失败，请稍后重试。'
@@ -263,10 +234,18 @@ export function ConnectionView({
   restore,
   commands,
   extra,
+  initial,
+  remember,
 }: Props) {
   const [section, select] = useState(categories[0]!.name),
     [search, find] = useState('')
-  const [list, update] = useState<Draft[]>([])
+  const [list, setList] = useState<Draft[]>(initial ?? [])
+  const [exported, setExported] = useState(false)
+  function update(changes: Draft[]) {
+    setList(changes)
+    remember?.(changes)
+    setExported(false)
+  }
   const [editor, open] = useState<Editor>(),
     [reviewing, show] = useState(false)
   const [report, showReport] = useState<PlanReview>(),
@@ -298,6 +277,9 @@ export function ConnectionView({
   )
   function insert(changes: Draft[], prior?: Draft) {
     const others = list.filter((op) => op !== prior)
+    if (others.length + changes.length > 120) throw Error('每份方案最多包含 120 项变更。')
+    if (new Set(changes.map((op) => op.key)).size !== changes.length)
+      throw Error('请为不同资源设置不同编号。')
     for (const entry of changes) {
       if (others.some((op) => op.key === entry.key))
         throw Error('方案中已有同一项，请到待变更清单编辑。')
@@ -347,6 +329,7 @@ export function ConnectionView({
   function download() {
     try {
       save(list)
+      setExported(true)
       tell('方案已下载，请在部署主机核对后启用。')
       fail('')
     } catch (err) {
@@ -364,14 +347,14 @@ export function ConnectionView({
     }
   }
   useEffect(() => {
-    if (!list.length) return
+    if (!list.length || exported) return
     const protect = (e: BeforeUnloadEvent) => {
       e.preventDefault()
       e.returnValue = true
     }
     window.addEventListener('beforeunload', protect)
     return () => window.removeEventListener('beforeunload', protect)
-  }, [list])
+  }, [list, exported])
   const reviewButton = (
     <button className="primary" disabled={busy || !list.length} onClick={inspect}>
       <CheckCheck size={16} />
@@ -492,7 +475,7 @@ export function ConnectionView({
                         onClick={() => begin(template)}
                       >
                         <Plus size={14} />
-                        {template.repeat ? '新增' : '接入'}
+                        添加
                       </button>
                     )}
                   </div>
@@ -553,7 +536,7 @@ export function ConnectionView({
             )}
             <div className="connection-foot">
               <ShieldCheck size={16} />
-              草稿仅保留在此页。方案不含密钥，需在部署主机核对后启用。
+              切换项目或刷新前请下载草稿。方案不含密钥，需在部署主机核对后启用。
             </div>
           </section>
         </div>
@@ -573,9 +556,17 @@ export function ConnectionView({
                       {actions[op.action]}
                     </span>
                     <strong>{template.title}</strong>
-                    {op.values.name && <span>{op.values.name}</span>}
+                    {(template.repeat || op.action === 'remove') && (
+                      <span>
+                        {op.values.name || installed.find((i) => i.key === op.key)?.label || op.key}
+                      </span>
+                    )}
                   </summary>
                   <dl>
+                    <div>
+                      <dt>目标</dt>
+                      <dd>{op.key}</dd>
+                    </div>
                     {Object.entries(op.values).map(([name, value]) => (
                       <div key={name}>
                         <dt>{template.fields.find((f) => f.id === name)?.title ?? name}</dt>

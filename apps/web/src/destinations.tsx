@@ -333,8 +333,39 @@ function Members() {
     </PageShell>
   )
 }
+function ConfigPage() {
+  const { ws, go } = useApp()
+  const admin = allowed(ws.member, 'admin')
+  const ui = useQuery({
+    queryKey: ['connections-view'],
+    queryFn: () => import('./connections.tsx'),
+    enabled: admin,
+    staleTime: Infinity,
+  })
+  return (
+    <PageShell
+      subtitle="准备接入方案并核对变更。由部署主机保管凭据、启用配置。"
+      action={
+        <button className="outline" onClick={() => go('integrations')}>
+          返回集成
+        </button>
+      }
+    >
+      {!admin ? (
+        <Empty>仅管理员可以配置接入。</Empty>
+      ) : !ui.data ? (
+        <Waiting
+          error={ui.error ? new Error('接入配置加载失败，请刷新后重试。') : undefined}
+          retry={() => location.reload()}
+        />
+      ) : (
+        <ui.data.Connections />
+      )}
+    </PageShell>
+  )
+}
 function Integrations() {
-  const { ws, demo } = useApp()
+  const { ws, demo, go } = useApp()
   const sections: [string, Integration['kind'][]][] = [
     ['代码与角色执行', ['engine']],
     ['需求入口与整理', ['issue', 'event', 'chat', 'draft']],
@@ -343,7 +374,17 @@ function Integrations() {
   const hasPlugins = ws.integrations.some((i) => i.kind === 'plugin')
   return (
     <PageShell
-      action={allowed(ws.member, 'admin') && <SetupEntry />}
+      action={
+        allowed(ws.member, 'admin') && (
+          <div className="integration-actions">
+            <SetupEntry />
+            <button className="primary" onClick={() => go('connections')}>
+              <Plug size={15} />
+              配置接入
+            </button>
+          </div>
+        )
+      }
       subtitle="连接由企业管理员在实例配置中维护。此页展示当前项目的状态，不显示访问凭据。"
     >
       {demo && (
@@ -438,6 +479,8 @@ export function Destination() {
       return <Resources />
     case 'incidents':
       return <Incidents />
+    case 'connections':
+      return <ConfigPage />
     case 'members':
       return <Members />
     case 'integrations':

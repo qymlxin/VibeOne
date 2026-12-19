@@ -14,7 +14,7 @@ import {
   ClipboardList,
   GitPullRequest,
 } from 'lucide-react'
-import { ConnectionView } from './connection-view.tsx'
+import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import '../../apps/web/src/form-frame.css'
 import { downloadJson } from '../../apps/web/src/download.ts'
 const chat = [

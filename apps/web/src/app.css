@@ -702,3 +702,17 @@ summary {
     padding-inline: 10px;
   }
 }
+
+.integration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+@media (max-width: 860px) {
+  .heading:has(.integration-actions) {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}

@@ -21,6 +21,7 @@ export const navLabels = {
   incidents: '事件响应',
   members: '成员与权限',
   integrations: '集成与插件',
+  connections: '接入配置',
   audit: '审计日志',
 }
 export type View = keyof typeof navLabels

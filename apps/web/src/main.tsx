@@ -1,3 +1,4 @@
+import type { Draft } from '../../../packages/contracts/connections.ts'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
@@ -192,6 +193,7 @@ function Shell({
 }) {
   const url = '/api/projects/' + project
   const [dark, theme] = useState(document.documentElement.dataset.theme === 'dark')
+  const [connectionDrafts] = useState(() => new Map<string, Draft[]>())
   const [fold, collapse] = useState(localStorage.getItem('vibe-fold') === 'yes')
   const [menu, toggle] = useState(false),
     [modal, open] = useState<'project' | 'identity'>(),
@@ -263,6 +265,7 @@ function Shell({
   return (
     <AppContext.Provider
       value={{
+        connectionDrafts,
         ws,
         url,
         demo: session.demo,
@@ -315,14 +318,17 @@ function Shell({
               <small>{group}</small>
               {links.map(([name, I, field]) => {
                 if (name === 'members' && !ws.member.roles.includes('admin')) return null
+                const selected =
+                  current.view === name ||
+                  (name === 'integrations' && current.view === 'connections')
                 const count = field ? ws.counts[field] : 0
                 return (
                   <button
                     aria-label={navLabels[name] + (count > 0 ? ' ' + count : '')}
                     title={navLabels[name]}
                     key={name}
-                    aria-current={current.view === name ? 'page' : undefined}
-                    className={current.view === name ? 'selected' : ''}
+                    aria-current={selected ? 'page' : undefined}
+                    className={selected ? 'selected' : ''}
                     onClick={() => go(name)}
                   >
                     <I size={17} />
