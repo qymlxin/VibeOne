@@ -137,6 +137,19 @@ export function IncidentRow({
         )}
       </div>
       <p className="text">{i.detail}</p>
+      {i.acknowledgedBy && (
+        <p className="text muted">
+          {i.acknowledgedBy.name} 认领{i.acknowledgedAt && ' · ' + when(i.acknowledgedAt)}
+        </p>
+      )}
+      {i.resolvedBy && (
+        <p className="text muted">
+          {i.resolvedBy.name} 解决{i.resolvedAt && ' · ' + when(i.resolvedAt)}
+        </p>
+      )}
+      {i.origin === 'alertmanager' && i.status !== 'resolved' && (
+        <p className="text warn">等待 Alertmanager 确认恢复。请确保已开启 send_resolved。</p>
+      )}
       {i.resolution && <p className="muted text">解决记录 · {i.resolution}</p>}
       <div className="clusters row-controls">
         {allowed(ws.member, 'operator') && (
@@ -188,7 +201,7 @@ export function IncidentRow({
                 关联需求
               </button>
             )}
-            {i.status !== 'resolved' && (
+            {i.origin === 'manual' && i.status !== 'resolved' && (
               <button
                 className="outline small"
                 onClick={() =>

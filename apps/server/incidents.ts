@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { IncidentCommand } from '../../packages/contracts/commands.ts'
 import type { Incident } from '../../packages/contracts/model.ts'
-import { type Context } from './context.ts'
+import { actor, type Context } from './context.ts'
 import { authorize, digest, type Project } from './config.ts'
 import { requireThat } from './errors.ts'
 import { receive } from './intake.ts'
@@ -32,10 +32,14 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
       case 'incident.acknowledge':
         requireThat(item.status === 'open', '仅能认领待处理的事件', 409)
         item.status = 'acknowledged'
+        item.acknowledgedBy = actor(member)
+        item.acknowledgedAt = store.now()
         break
       case 'incident.resolve':
         requireThat(item.status !== 'resolved', '事件已经解决', 409)
+        requireThat(item.origin === 'manual', '上游告警需要 Alertmanager 确认恢复', 409)
         item.status = 'resolved'
+        item.resolvedBy = actor(member)
         item.resolution = c.resolution
         item.resolvedAt = store.now()
         break
@@ -115,6 +119,7 @@ export function acceptAlerts(store: Store, project: Project, body: unknown) {
             ...previous,
             status: 'resolved',
             resolution,
+            resolvedBy: sender,
             resolvedAt: store.now(),
           })
         : store.insert(
@@ -130,6 +135,7 @@ export function acceptAlerts(store: Store, project: Project, body: unknown) {
               environment,
               resource: resource?.id,
               resolution,
+              resolvedBy: resolved ? sender : undefined,
               resolvedAt: resolved ? store.now() : undefined,
             },
             id,

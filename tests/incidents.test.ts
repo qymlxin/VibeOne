@@ -29,9 +29,19 @@ test('one incident per alert occurrence, deduplication, recovery and product fol
   assert.equal(incident().requirement, id)
   act({ type: 'incident.acknowledge', id: first.id, version: 1 })
   assert.equal(incident().status, 'acknowledged')
+  assert.equal(incident().acknowledgedBy?.id, 'operator')
+  assert.ok(incident().acknowledgedAt)
+  assert.throws(
+    () => act({ type: 'incident.resolve', id: first.id, version: 2, resolution: 'local override' }),
+    /Alertmanager/,
+  )
+  assert.ok(deliver().duplicate)
+  assert.equal(incident().status, 'acknowledged')
   deliver({ ...message, status: 'resolved' })
   assert.ok(deliver().duplicate)
   assert.equal(incident().status, 'resolved')
+  assert.equal(incident().resolvedBy?.id, 'alertmanager')
+  assert.equal(incident().acknowledgedBy?.id, 'operator')
   act({ type: 'incident.followUp', id: first.id, version: 3 })
   assert.equal(store.get('ONE', 'intake', incident().intake!).origin, id)
   assert.throws(() => act({ type: 'incident.followUp', id: first.id, version: 4 }), Problem)
@@ -63,4 +73,5 @@ test('incident linkage uses only this project and remediation is restricted', (t
     }),
   )
   assert.equal(store.get('ONE', 'incident', item.id).status, 'resolved')
+  assert.equal(store.get('ONE', 'incident', item.id).resolvedBy?.id, 'operator')
 })

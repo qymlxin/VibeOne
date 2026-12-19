@@ -85,3 +85,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Validated #accountability and #recovery prototypes with keyboard, narrow and dark layouts before changing review rules and recovery behavior.
 - Reject personal IDs reserved for internal channel, CI, runner, recovery, alert and pipeline actors. Names can still be customized.
 - In projects with separateReviews, delegated submissions cannot bypass independent design or code sign-off. Navigation, approval queues, return-only dialog and writes agree. Verified a narrow-screen contributor return.
+- Incident records now preserve acknowledgement and recovery identity. Only the signed-in operator can resolve manual incidents, and Alertmanager occurrences need a matching authenticated recovery before delivery.

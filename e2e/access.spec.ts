@@ -487,3 +487,49 @@ test('delegated submission explains who can approve and still allows a contribut
   await submit('确认退回')
   await expect(page).toHaveURL(new RegExp(id + '/tasks'))
 })
+
+test('active monitoring alerts show ownership and await recovery from their sender', async ({
+  page,
+  request,
+}, testInfo) => {
+  const title = '模拟网关告警 ' + crypto.randomUUID()
+  async function deliver(status: string) {
+    const res = await request.post(privateUrl + '/api/hooks/ONE/alerts', {
+      headers: { authorization: 'Bearer ' + testKey('ALERT_KEY') },
+      data: {
+        version: '4',
+        alerts: [
+          {
+            status,
+            startsAt: '2026-12-01T04:12:00Z',
+            fingerprint: title,
+            labels: { alertname: title, vibeone_resource: 'probe', severity: 'critical' },
+          },
+        ],
+      },
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+  }
+  await deliver('firing')
+  await page.goto(privateUrl + '/#/ONE/incidents')
+  await login(page, 'operator')
+  const row = page.locator('.incident').filter({ hasText: title })
+  const { submit } = desk(page)
+  await expect(row).toContainText('send_resolved')
+  await expect(row.getByRole('button', { name: '解决' })).toHaveCount(0)
+  await row.getByRole('button', { name: '认领' }).click()
+  await submit('确认认领')
+  await expect(row).toContainText('operator 认领')
+  await page.setViewportSize({ width: 320, height: 775 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await row.scrollIntoViewIfNeeded()
+  expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('monitoring-owner.png') })
+  await deliver('resolved')
+  await page.reload()
+  await page.getByRole('button', { name: '已解决', exact: true }).click()
+  await expect(row).toContainText('Alertmanager 解决')
+  await expect(row).toContainText('operator 认领')
+  await expect(row).not.toContainText('send_resolved')
+  await expect(row.getByRole('button', { name: '解决' })).toHaveCount(0)
+})

@@ -260,6 +260,9 @@ export interface Incident extends RecordBase {
   title: string
   detail: string
   status: 'open' | 'acknowledged' | 'resolved'
+  acknowledgedBy?: Actor
+  acknowledgedAt?: string
+  resolvedBy?: Actor
   resolution?: string
   resolvedAt?: string
   intake?: string
