@@ -26,6 +26,7 @@ import type { RunSummary, Detail } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint } from './api.ts'
 import { engineText, roleText, runText, stagesText, when } from './labels.ts'
 import { DefinitionForm, DesignForm, revision } from './forms.tsx'
+import { TestCases } from './checklist.tsx'
 import { FlowPreview } from './wireflow.tsx'
 import { blocked, DesignBody, readyTask, type DetailProps } from './work.tsx'
 import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
@@ -323,6 +324,13 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
           )}
           {!current && (plan || result.brief || result.design) && (
             <p className="note">需求版本已变化，此次建议仅供回查。</p>
+          )}
+          {result.cases && (
+            <>
+              <h3>测试用例 · {result.cases.length}</h3>
+              <p className="muted">以下为测试建议，需人工执行并单独记录结果。</p>
+              <TestCases cases={result.cases} />
+            </>
           )}
           {result.brief && (
             <>

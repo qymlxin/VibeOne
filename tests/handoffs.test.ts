@@ -132,8 +132,35 @@ test('inspection transfers concerns to QA without casting a human vote', (t) => 
   const qa = poll()!
   assert.equal(qa.role, 'qa')
   assert.match(qa.prompt, /边界场景未测/)
-  finish(qa, { summary: '补充空文件覆盖' })
+  assert.match(qa.prompt, /criterion/)
+  finish(qa, {
+    summary: '补充空文件覆盖',
+    cases: [{ criterion: 0, title: '空文件', steps: ['无数据时导出'], expected: '仅表头' }],
+  })
   assert.deepEqual(read(), original)
+})
+
+test('QA cannot reference a criterion outside the submission or leave a blocked lease', (t) => {
+  const { poll, send, finish, advance, run, read } = group(t)
+  advance('acceptance')
+  const revision = read()
+  send('inspection')
+  finish(poll()!, { summary: '请核对' })
+  const qa = poll()!
+  assert.equal(
+    finish(qa, {
+      summary: '越界',
+      cases: [
+        { criterion: revision.criteria.length, title: '未知标准', steps: ['试验'], expected: '无' },
+      ],
+    }).status,
+    'failed',
+  )
+  assert.equal(run(qa).error, 'invalid_output')
+  assert.equal(run(qa).result, undefined)
+  assert.deepEqual(read(), revision)
+  send('inspection')
+  assert.equal(poll()?.role, 'reviewer')
 })
 
 test('accept a proposal atomically only at its original requirement revision', (t) => {

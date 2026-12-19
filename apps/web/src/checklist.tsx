@@ -7,7 +7,7 @@ type Check = {
   at: string
   actor: { name: string }
 }
-type Suggestion = { criterion: number; title: string; steps: string[]; expected: string }
+import type { TestSuggestion as Suggestion } from '../../../packages/contracts/model.ts'
 const labels = { passed: '通过', failed: '未通过', blocked: '阻塞', empty: '待测' }
 const symbols = { passed: CircleCheckBig, failed: CircleX, blocked: Ban, empty: Circle }
 export function TestCases({ cases }: { cases: Suggestion[] }) {

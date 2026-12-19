@@ -40,6 +40,8 @@ export function validateOptions(options: WorkerOptions) {
 }
 export function safeAnswer(value: unknown, secrets: string[]) {
   const body = JSON.stringify(value)
+  // Reserve room in the 512 KiB envelope for progress and the lease.
+  if (Buffer.byteLength(body) > 464 * 1024) throw new InvalidOutput()
   if (secrets.some((secret) => secret && body.includes(secret))) throw new InvalidOutput()
   return outcome.parse(value)
 }

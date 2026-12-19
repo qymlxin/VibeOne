@@ -101,3 +101,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - New demo data includes VO-128 signed sample screens and a VO-125 editable walkthrough. Switching pages or retrying returns keyboard focus to the preview. The running demo uses .data/preview to retain the earlier local database.
 - Updated both entry points and the design index with live demo links, installation paths and two browser captures. The original desktop path remains documented.
 - Studied Kiwi TCMS and GitLab, designed human acceptance and structured QA proposals, verified the #acceptance prototype in Chrome.
+- QA can suggest bounded plain-text cases mapped to criteria. Both SDK adapters reject verdicts. Unknown indices stop the job and oversize results cannot strand a lease. Seventeen focused checks passed.

@@ -165,6 +165,17 @@ test('isolated clones retain work between roles, include untracked changes, and 
 })
 test('no plaintext runner credential or SDK key in results, no unauthenticated origins', () => {
   validateOptions(options)
+  assert.throws(() =>
+    safeAnswer(
+      {
+        summary: 'ok',
+        checkpoint: { base: 'a'.repeat(40), tree: 'b'.repeat(40), files: 1 },
+        changes: Array(200).fill('测'.repeat(400)),
+        diff: '\u0000'.repeat(64000),
+      },
+      [],
+    ),
+  )
   assert.throws(() => validateOptions({ ...options, url: 'http://company.internal' }))
   assert.throws(() => validateOptions({ ...options, keys: {} }))
   assert.throws(() =>

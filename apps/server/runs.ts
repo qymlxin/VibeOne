@@ -22,7 +22,7 @@ const tasks: Record<Role, string> = {
   backend: '按已批准方案完成所选后端任务。列出文件、验证情况和剩余风险。',
   developer: '完成所选开发任务。列出文件、验证情况和剩余风险。',
   reviewer: '只读复核设计或工作区改动，按影响列出问题、依据和改进建议，注明尚未验证的内容。',
-  qa: '以验收条件为主线提出测试用例，核对已有证据，标记未覆盖场景，不得虚构结果。',
+  qa: '以验收条件为主线提出测试用例，核对已有证据，标记未覆盖场景，不得虚构结果。cases 给出 1 到 30 条建议，尽量覆盖每项标准。criterion 只能填 criteria 中对应标准的零起始下标。title 和每个步骤为 180 字内单行文字，steps 包含 1 到 8 步，expected 为 480 字内的预期现象。不得声称已通过验收。',
   sre: '检查发布计划与回滚风险。仅在附有 runtime 时引用其中的运维快照，标明过期、未检查及其他部署的结果。只提出建议，禁止连接或更改外部环境。',
 }
 const worker = { id: 'system-runner', name: '执行器' }
@@ -345,7 +345,12 @@ export class Runs {
         const previous = this.previousCheckpoint(p, run)
         const parsed = expectedOutput(run.role).safeParse(answer)
         requireThat(parsed.success, '执行器返回的角色结果无效')
-        if (
+        const criterionCount =
+          run.role === 'qa' ? this.store.get(p, 'requirement', run.requirement).criteria.length : 0
+        if (answer.cases?.some((c) => c.criterion >= criterionCount)) {
+          run.status = 'failed'
+          run.error = 'invalid_output'
+        } else if (
           previous &&
           (previous.base !== checkpoint.base ||
             previous.tree !== checkpoint.tree ||

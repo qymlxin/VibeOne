@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Sun, Moon } from 'lucide-react'
-import { Checklist, CheckFields } from './checklist.tsx'
+import { Checklist, CheckFields } from '../../apps/web/src/checklist.tsx'
 const criteria = [
   '仅导出已选渠道当周的数据',
   '没有导出权限的成员无法发起任务',

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { brief, design, id, plan, text, narrative, screenList } from './commands.ts'
+import { brief, design, id, line, plan, text, narrative, screenList } from './commands.ts'
 import { engines, roles, taskRoles, type Role } from './model.ts'
 
 const token = z.string().min(32).max(128)
@@ -27,7 +27,19 @@ export const step = z.strictObject({
 })
 const lease = z.strictObject({ id: z.uuid(), lease: token, steps: z.array(step).max(30) })
 export const beat = lease
+const cases = z
+  .array(
+    z.strictObject({
+      criterion: z.int().min(0).max(29),
+      title: line,
+      steps: z.array(line).min(1).max(8),
+      expected: z.string().trim().min(1).max(480),
+    }),
+  )
+  .min(1)
+  .max(30)
 export const outcome = z.strictObject({
+  cases: cases.optional(),
   checkpoint,
   summary: text,
   design: design.optional(),
@@ -63,6 +75,7 @@ export type Heartbeat = z.infer<typeof beat>
 export type Finish = z.infer<typeof finish>
 
 export function expectedOutput(role: Role) {
+  if (role === 'qa') return z.strictObject({ summary: text, cases })
   if (role === 'analyst') return z.strictObject({ summary: text, brief })
   if (role === 'planner') return z.strictObject({ summary: text, plan })
   if (role === 'designer')
@@ -82,6 +95,15 @@ const object = (properties: Record<string, unknown>) => ({
 })
 export function outputSchema(role: Role) {
   const properties: Record<string, unknown> = { summary: string }
+  if (role === 'qa')
+    properties.cases = array(
+      object({
+        criterion: { type: 'integer' },
+        title: string,
+        steps: array(string),
+        expected: string,
+      }),
+    )
   if (role === 'analyst')
     properties.brief = object({ title: string, description: string, criteria: array(string) })
   const description = { solution: string, validation: string, risks: string }

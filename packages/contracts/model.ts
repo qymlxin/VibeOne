@@ -321,8 +321,15 @@ export interface Checkpoint {
   tree: string
   files: number
 }
+export interface TestSuggestion {
+  criterion: number
+  title: string
+  steps: string[]
+  expected: string
+}
 export interface Result {
   summary: string
+  cases?: TestSuggestion[]
   checkpoint?: Checkpoint
   design?: DesignInput
   plan?: TaskSuggestion[]

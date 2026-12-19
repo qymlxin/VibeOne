@@ -128,6 +128,31 @@ test('only structured final SDK messages become artifacts', async () => {
   const claude = await readClaude(stream(msg(answer)), 'planner', push)
   assert.deepEqual(codex, claude)
   assert.equal(codex.plan?.length, 2)
+  const suggestion = {
+    criterion: 1,
+    title: '不可导出敏感数据',
+    steps: ['下载 CSV', '核对手机号'],
+    expected: '掩码显示',
+  }
+  const qa = { summary: '建议人工验证', cases: [suggestion] }
+  const qaCodex = await readCodex(stream(event(JSON.stringify(qa)), done), 'qa', push)
+  const qaClaude = await readClaude(stream(msg(qa)), 'qa', push)
+  assert.deepEqual(qaCodex, qaClaude)
+  assert.deepEqual(qaCodex.cases, [suggestion])
+  for (const invalid of [
+    { verdict: 'passed' },
+    { criterion: -1 },
+    { steps: [] },
+    { script: 'hidden' },
+  ]) {
+    const modified = { ...qa, cases: [{ ...suggestion, ...invalid }] }
+    await assert.rejects(readClaude(stream(msg(modified)), 'qa', push), InvalidOutput)
+    await assert.rejects(
+      readCodex(stream(event(JSON.stringify(modified)), done), 'qa', push),
+      InvalidOutput,
+    )
+  }
+  await assert.rejects(readClaude(stream(msg(qa)), 'reviewer', push), InvalidOutput)
   const ux = { summary: 'screens', design: { ...sampleDesign, screens: [sampleScreen] } }
   const uxCodex = await readCodex(stream(event(JSON.stringify(ux)), done), 'designer', push)
   const uxClaude = await readClaude(stream(msg(ux)), 'designer', push)
