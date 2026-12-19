@@ -104,3 +104,22 @@ Set the optional `runnerPolicy.monthlyStarts` from 1 through 3100000 in the revi
 Open AI runs → AI usage as a project administrator or `GET /api/projects/{project}/usage?days=30` with a member credential. Choose 7, 30 (default), or 90 dates including today. The chart counts role leases by UTC start, including failures and interruptions. A day selection filters the engine and role display. Export always includes the complete selected interval with project code and demo flag. Treat this report as internal data. It does not include intake bot calls or charges.
 
 `started` counts leases. `reported` counts stored results with both SDK counters. Totals cover only these results and use `null` when none reported. Zeros are real measurements. Compare SDK reports separately, since input and caching semantics vary. There is no independent provider reconciliation or mid-run token cutoff. See [design and SDK references](../design/delivery/usage.md).
+
+## Operator handoff and read-only commissioning
+
+In **AI 执行 → 执行器接入**, a project administrator checks the intended server origin, project code and write policy. Enable an absent worker in 接入配置 first. Select exactly the providers that will be configured on the worker. One worker serves this project. The JSON is a constraint on its independent environment settings. Keep the file private, review it and place a regular copy outside the VibeOne source directory. The browser never requests a credential or a local checkout path. Demo files are rejected.
+
+Prepare the worker as described under [Connect a coding worker](#connect-a-coding-worker). Independently set the expected `VIBEONE_ORIGIN`, `VIBEONE_PROJECT`, credential mounts and repository locations before running these commands from the VibeOne root. Replace `SHOP` with your project code.
+
+```sh
+npm run worker:check -- --from ../SHOP.worker.json
+npm run worker:probe -- --from ../SHOP.worker.json
+```
+
+`check` stays offline. `probe` repeats the local checks and uses the project runner token for one read-only platform request. A successful probe reports `localCheckout`, `platform` and `readOnly`. Neither command claims a lease, registers presence, sends repository data or contacts a model provider. TLS, redirects, a wrong project, mismatched keys or policy errors stop commissioning. Recheck the independent environment, network and approved configuration. Never disable TLS verification. A changed write policy or newly restricted engine invalidates the planned poll.
+
+Only after approval and cost review, start the process below. It can immediately claim queued work and incur vendor charges. Before opening to the team, use a clean test project, synthetic data and a read-only role. Confirm the successful output in the original requirement. Refresh the handoff page. An online engine signals an active heartbeat. A receipt links to the last successful usage-bearing task started in the last 30 UTC days. Missing counters are different from zero. Verify charges separately. Existing deployments without a handoff can run `npm run worker:probe` with their independently prepared environment. See the [design](../design/delivery/worker-setup.md).
+
+```sh
+npm run worker -- --from ../SHOP.worker.json
+```
