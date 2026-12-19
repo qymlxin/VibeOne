@@ -53,3 +53,7 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
 ```
 
 The new format `io.vibeone.release.v2` includes a blank [acceptance record](../../deploy/pilot/ACCEPTANCE.md). Copy it out before filling it in. Image packages also carry `manage.sh` for local administration with Docker. Use it from the verified directory as documented in its README. The `pilot:pack` and `pilot:verify` aliases still work and verification accepts `io.vibeone.pilot.v1` and `io.vibeone.release.v1` with their original file lists. Old handoffs do not contain the new tools. Review the [distribution design](../design/delivery/distribution.md).
+
+## Diagnostics without Node
+
+Use the verified image and [administration instructions](../../deploy/pilot/README.md) to collect or verify a [support report](support.md) without a running web server. `support collect` mounts the instance read-only and writes a new file in the transfer directory. `support verify` has only a read-only transfer mount. Both actions refuse `--online`.

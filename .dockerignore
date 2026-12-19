@@ -24,3 +24,4 @@
 !scripts/identity-setup.ts
 !scripts/audit.ts
 !scripts/audit-segment.ts
+!scripts/support*.ts

@@ -101,8 +101,40 @@ assert.equal(row.status,200)
 assert.equal((await row.json()).item.title,'Restore check')
 NODE
 }
+support_readback() {
+  local file="$1" summary pin
+  summary="$(manage support collect --to "/transfer/$file.json")"
+  pin="$(printf '%s' "$summary" | sed -n 's/.*"sha256":"\([0-9a-f]*\)".*/\1/p')"
+  [[ "$pin" =~ ^[0-9a-f]{64}$ && "$summary" == *'"configuration":"ready","database":"ready"'* ]] || {
+    echo "Diagnostics failed: $summary" >&2
+    return 1
+  }
+  [[ "$summary" == "$(VIBEONE_INSTANCE= manage support verify --from "/transfer/$file.json" --sha256 "$pin")" ]]
+  if grep -E '(/company|SHOP|TEAM|VIBEONE_OWNER_KEY|Restore check)' "$VIBEONE_TRANSFER/$file.json";then return 1;fi
+  if manage support collect --to "/transfer/$file.json" >/dev/null 2>&1;then return 1;fi
+  if manage support verify --from "/transfer/$file.json" --sha256 "$(printf '%064d' 0)" >/dev/null 2>&1;then return 1;fi
+}
+deny_support() {
+  if manage "$@" >/dev/null 2>&1;then
+    echo "Unexpected support action" >&2
+    exit 1
+  fi
+}
+deny_support --online support collect --to /transfer/online.json
+deny_support support collect --dir /tmp --to /transfer/wrong.json
+deny_support support collect --to /tmp/lost.json
+deny_support support verify --from /transfer/../company/project.json
+deny_support support collect --to /company/unsafe.json
+mkdir "$work/incomplete"
+incomplete="$(VIBEONE_INSTANCE="$work/incomplete" manage support collect --to /transfer/unconfigured.json)"
+[[ "$incomplete" == *'"configuration":"missing","database":"missing"'* ]]
+rmdir "$work/incomplete"
+VIBEONE_TRANSFER="$VIBEONE_INSTANCE/data" deny_support support collect --to /transfer/overlap.json
 start_lab "$VIBEONE_INSTANCE/data"
 read_workspace write
+support_readback active
+grep -q '"mode": "wal"' "$VIBEONE_TRANSFER/active.json"
+echo "PASS offline diagnostics with active WAL, separate verification, incomplete root and refusal checks"
 before="$(manage connections plan --from /transfer/agent.json | digest)"
 if manage connections apply --from /transfer/agent.json --confirm "$before" >"$VIBEONE_TRANSFER/lease" 2>&1;then exit 1;fi
 grep -q 'Stop the active service' "$VIBEONE_TRANSFER/lease"
@@ -114,6 +146,8 @@ manage snapshot restore --from /transfer/save --to /transfer/restore --verify-ke
 docker stop --time 35 "$cid" >/dev/null
 docker rm "$cid" >/dev/null
 cid=
+support_readback stopped
+echo "PASS stopped instance diagnostics"
 reviewed="$(manage connections plan --from /transfer/agent.json | digest)"
 manage connections apply --from /transfer/agent.json --confirm "$reviewed" >/dev/null
 manage connections history | grep -q '"matchesCurrent": true'

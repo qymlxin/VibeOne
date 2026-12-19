@@ -92,3 +92,17 @@ bash manage.sh snapshot backup --to /transfer/first --sign-key /transfer/sign.pe
 bash manage.sh snapshot verify --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
 bash manage.sh snapshot drill --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
 ```
+
+## 离线诊断报告
+
+仅由授权运维人员采集。在服务稳定运行或完全停止时使用，另建与实例分离的私有 `VIBEONE_TRANSFER` 目录。采集只读挂载整个公司实例，根目录存在即可排查内部缺件，全程断网。文件直接放在 `/transfer` 下。报告仅供内部使用，另行保管采集结果中的 `sha256`。
+
+```sh
+bash manage.sh support collect --to /transfer/case-1.json
+```
+
+核验时将 `EXPECTED_SHA256` 设为从可信渠道取得的原始值。只挂载只读传递目录，报告保持私有权限 `0600`。未能采集的指标应视为未知。即使仅分享部分统计，也请先阅读源码中的 `docs/guides/support.zh-CN.md`。仅凭核验无法证明作者。
+
+```sh
+bash manage.sh support verify --from /transfer/case-1.json --sha256 "$EXPECTED_SHA256"
+```

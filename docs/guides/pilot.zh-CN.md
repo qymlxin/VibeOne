@@ -53,3 +53,7 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \
 ```
 
 新格式 `io.vibeone.release.v2` 附带空白[验收单](../../deploy/pilot/ACCEPTANCE.zh-CN.md)，填写前请另存。镜像包还带有通过 Docker 本地管理的 `manage.sh`，按包内 README 在已核验目录中操作。保留 `pilot:pack` 和 `pilot:verify` 命令别名，校验仍按原清单支持 `io.vibeone.pilot.v1` 和 `io.vibeone.release.v1`。旧包不含新增工具。另见[交付设计](../design/delivery/distribution.zh-CN.md)。
+
+## 无需 Node 的排障
+
+使用已核验的镜像并参照[主机管理说明](../../deploy/pilot/README.zh-CN.md)，网页服务未启动也可采集或核验[诊断报告](support.zh-CN.md)。`support collect` 只读挂载实例，在传递目录新建文件。`support verify` 只挂只读传递目录。两项操作均拒绝 `--online`。

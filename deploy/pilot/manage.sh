@@ -33,6 +33,17 @@ case "$group/$action" in
   instance/check|connections/inventory|connections/history|connections/plan|connections/apply|connections/rollback|projects/plan|projects/add|identity/plan|identity/apply)
     set -- --dir /company "$@"
     ;;
+  support/collect)
+    [[ "$#" == 2 && "$1" == --to && "$2" =~ ^/transfer/[^/]+$ ]] || fail_management "Use support collect --to /transfer/NEW_FILE."
+    need_instance=diagnose
+    transfer=write
+    set -- --dir /company "$@"
+    ;;
+  support/verify)
+    [[ ( "$#" == 2 || ( "$#" == 4 && "$3" == --sha256 ) ) && "$1" == --from && "$2" =~ ^/transfer/[^/]+$ ]] || fail_management "Use support verify --from /transfer/FILE [--sha256 DIGEST]."
+    need_instance=no
+    transfer=read
+    ;;
   snapshot/backup)
     need_instance=data
     transfer=write
@@ -58,12 +69,16 @@ local_directory() {
 company=
 if [[ "$need_instance" != no ]]; then
   company="$(local_directory "${VIBEONE_INSTANCE:-}")"
-  [[ -f "$company/project.json" && -d "$company/data" && ! -L "$company/data" ]] || fail_management "Select an initialized instance."
-  # Read-only SQLite checks can still require shared-memory and WAL sidecars.
-  if [[ "$need_instance" == data ]]; then
-    mounts+=(--mount "type=bind,src=$company/data,dst=/database")
+  if [[ "$need_instance" == diagnose ]]; then
+    mounts+=(--mount "type=bind,src=$company,dst=/company,readonly")
   else
-    mounts+=(--mount "type=bind,src=$company,dst=/company")
+    [[ -f "$company/project.json" && -d "$company/data" && ! -L "$company/data" ]] || fail_management "Select an initialized instance."
+    # Snapshot operations can need writable SQLite sidecars.
+    if [[ "$need_instance" == data ]]; then
+      mounts+=(--mount "type=bind,src=$company/data,dst=/database")
+    else
+      mounts+=(--mount "type=bind,src=$company,dst=/company")
+    fi
   fi
 fi
 if [[ "$transfer" != optional || -n "${VIBEONE_TRANSFER:-}" ]]; then

@@ -36,7 +36,8 @@ COPY packages/contracts/ packages/contracts/
 COPY packages/plugin-sdk/src/ packages/plugin-sdk/src/
 COPY scripts/instance.ts scripts/snapshot.ts scripts/instance-files.ts \
     scripts/connections.ts scripts/connection-changes.ts scripts/projects.ts scripts/project-setup.ts \
-    scripts/identity.ts scripts/identity-setup.ts scripts/audit.ts scripts/audit-segment.ts scripts/
+    scripts/identity.ts scripts/identity-setup.ts scripts/audit.ts scripts/audit-segment.ts \
+    scripts/support*.ts scripts/
 RUN mkdir -p /var/lib/vibeone && chown node:node /var/lib/vibeone
 USER 1000:1000
 EXPOSE 4318

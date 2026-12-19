@@ -92,3 +92,17 @@ bash manage.sh snapshot backup --to /transfer/first --sign-key /transfer/sign.pe
 bash manage.sh snapshot verify --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
 bash manage.sh snapshot drill --from /transfer/first --verify-key /transfer/verify.pem --sha256 SAVED_HASH
 ```
+
+## Offline support report
+
+Collect only as an authorized operator. Use a stable running or stopped instance and a new private `VIBEONE_TRANSFER` directory separate from the instance. The collector reads the entire company mount read-only. It can diagnose missing components inside an existing root. It needs no network. Files must be directly under `/transfer`. Keep the output internal and save the printed `sha256` separately.
+
+```sh
+bash manage.sh support collect --to /transfer/case-1.json
+```
+
+For verification, set `EXPECTED_SHA256` to that original value from a trusted channel. Only the transfer directory is mounted and it is read-only. The report must be private (`0600`). An unavailable measurement is unknown. Read `docs/guides/support.md` in the extracted source before sharing even selected counts. Verification alone cannot establish the author.
+
+```sh
+bash manage.sh support verify --from /transfer/case-1.json --sha256 "$EXPECTED_SHA256"
+```
