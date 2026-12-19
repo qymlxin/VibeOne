@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { dependencies, releasePlan } from './dependency-fixture.ts'
+import { acceptingProbe } from './release-fixture.ts'
 import { loopback } from './fixtures.ts'
 import { assertPrerequisitesDelivered } from '../apps/server/dependencies.ts'
 import { Pipelines, confirm } from '../apps/server/releases.ts'
@@ -127,6 +128,7 @@ test('production approvals, queued attempts, retries and emergency rollback cann
   })
   const { config, project, store, id, advance, post, release, read, create, add, remove, ctx } =
     dependencies(t, {
+      resources: [acceptingProbe(url + '/ready')],
       environments: [
         {
           id: 'stage',
