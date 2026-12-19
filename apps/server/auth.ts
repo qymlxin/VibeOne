@@ -63,7 +63,7 @@ export function secureAccess(
   }
   app.addHook('onRequest', async (req, reply) => {
     if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store')
-    if (req.url === '/healthz') return
+    if (req.url === '/healthz' || req.url === '/readyz') return
     requireThat(
       req.headers.host?.toLowerCase() === publicUrl.host.toLowerCase(),
       '主机与服务配置不符',

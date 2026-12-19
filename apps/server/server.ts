@@ -91,6 +91,15 @@ export async function createServer(options: ServerOptions) {
     probes = new Probes(),
     pipelines = new Pipelines(config, store)
   app.get('/healthz', async () => ({ status: 'ok' }))
+  app.get('/readyz', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    try {
+      store.db.prepare('SELECT seq FROM audit ORDER BY seq DESC LIMIT 1').get()
+      return { status: 'ready' }
+    } catch {
+      return reply.code(503).send({ status: 'unavailable' })
+    }
+  })
   const base = '/api/projects/:project'
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))

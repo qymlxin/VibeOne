@@ -175,3 +175,15 @@ test('project runners only get authorized work and the owning lease can post res
   assert.equal((await post(runners + 'finish', result)).statusCode, 409)
   assert.equal(store.get('ONE', 'requirement', id).version, 1)
 })
+
+test('readiness probes the store, reports no internal errors and is distinct from liveness', async (t) => {
+  const { app, store } = await setup(t)
+  const read = (url: string) => app.inject({ url, headers: { host: 'pod.local:4318' } })
+  assert.deepEqual((await read('/readyz')).json(), { status: 'ready' })
+  store.db.exec('ALTER TABLE audit RENAME TO offline_for_test')
+  const unavailable = await read('/readyz')
+  assert.equal(unavailable.statusCode, 503)
+  assert.deepEqual(unavailable.json(), { status: 'unavailable' })
+  assert.equal((await read('/healthz')).statusCode, 200)
+  assert.equal((await read('/api/session')).statusCode, 403)
+})
