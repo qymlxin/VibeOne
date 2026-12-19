@@ -184,6 +184,11 @@ async function verifyTraffic(t: TestContext, baseline: RuntimeVersion, selected:
   current = { ...baseline, digest: selected.digest }
   await run()
   assert.throws(finish, /健康/)
+  if (selected.stripPrefixes) {
+    current = { ...selected, stripPrefixes: undefined }
+    await run()
+    assert.throws(finish, /健康/)
+  }
   current = selected
   assert.equal((await run()).status, 'healthy')
   finish()
@@ -191,7 +196,7 @@ async function verifyTraffic(t: TestContext, baseline: RuntimeVersion, selected:
   assert.equal(snapshot.observations[0]?.runtime?.digest, nextDigest)
   assert.equal(snapshot.releases[0]?.runtime?.profile, target.profile)
   assert.equal(snapshot.releases[0]?.runtime?.kind, 'traefik')
-  assert.doesNotMatch(JSON.stringify(snapshot), /orders\.internal|blue|green/)
+  assert.doesNotMatch(JSON.stringify(snapshot), /orders\.internal|blue|green|stripPrefixes|\/api\//)
   assert.doesNotMatch(
     JSON.stringify([s.store.history('ONE'), s.store.list('ONE', 'probe')]),
     /private-error|RUNTIME_READ/,
@@ -205,6 +210,22 @@ test('an unchanged digest with different traffic on a nested route blocks delive
     routes: [
       { prefix: '/api/', traffic: baseline.traffic },
       { prefix: '/api/checkout/', traffic: version.traffic },
+    ],
+  })
+  return verifyTraffic(t, nested(baseline), nested(selected))
+})
+
+test('same weights and digest with different forwarding cannot close a gateway release', async (t) => {
+  const single = (version: typeof baseline) => ({ ...version, stripPrefixes: ['/api/'] })
+  await verifyTraffic(t, single(baseline), single(selected))
+})
+test('the entire forwarding policy is verified before closing a mixed gateway release', (t) => {
+  const nested = (version: typeof baseline) => ({
+    digest: version.digest,
+    stripPrefixes: ['/api/'],
+    routes: [
+      { prefix: '/api/', traffic: version.traffic },
+      { prefix: '/api/checkout/', traffic: baseline.traffic },
     ],
   })
   return verifyTraffic(t, nested(baseline), nested(selected))

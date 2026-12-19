@@ -1481,7 +1481,7 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await submit('提交审批')
   await page.reload()
   await click('审批发布')
-  await expect(dialog.getByLabel('部署目标')).toContainText('shop.example /api/')
+  await expect(dialog.getByLabel('部署目标')).toContainText('shop.example /api/ · 移除前缀')
   await expect(dialog.locator('.runtime-version').first()).toContainText('blue 100%')
   await expect(dialog.locator('.runtime-version').last()).toContainText('green 20%')
   await expect(button('批准计划')).toHaveCount(0)
@@ -1496,6 +1496,8 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await expect(comparison).toContainText('1 / 3 条路径有变化')
   await expect(dialog.getByRole('status')).toContainText('已核对 3 条路径。回退版本已核验')
   await expect(comparison.locator('.gt-change').first()).toContainText('/orders/')
+  await expect(comparison.locator('.gt-change').first()).toContainText('移除前缀')
+  await expect(comparison.locator('.gt-change').last()).toContainText('保留前缀')
   await expect(comparison.locator('.gt-change').first()).toContainText('green 25%')
   await expect(comparison.locator('.gt-change').last()).toContainText('保持')
   for (const [theme, width] of [
@@ -1519,6 +1521,7 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await click('审批发布')
   await expect(comparison).toContainText('1 / 3 条路径有变化')
   await expect(comparison).toContainText('internal 100%')
+  await expect(comparison.locator('.gt-change').first()).toContainText('移除前缀')
   await expect(comparison).toContainText('green 25%')
   await expect(button('批准计划')).toHaveCount(0)
   await expect(dialog).not.toContainText('PATHS_READ')
@@ -1528,6 +1531,7 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   })
   const release = (await result.json()).item.releases.at(-1)
   const baseline = release.change.current
+  expect(baseline.stripPrefixes).toEqual(['/orders/'])
   const source = {
     format: 'io.vibeone.traffic.v1',
     project: 'IM',
@@ -1537,19 +1541,29 @@ test('runtime approval verifies the live route, handles errors and preserves rev
     paths: baseline.routes.map((row: { prefix: string; traffic: { pool: string }[] }) => ({
       ...row,
       pools: row.traffic.map((r) => r.pool),
+      ...(baseline.stripPrefixes.includes(row.prefix) ? { stripPrefix: true } : {}),
     })),
   }
   await page.goto(privateUrl + '/#/IM/connections')
   await page.getByRole('button', { name: /^发布与网关/ }).click()
   await click('调整分流')
   const load = (data: object) =>
-    dialog
-      .getByLabel('选择模板文件')
-      .setInputFiles({
-        name: 'store.traffic.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(data)),
-      })
+    dialog.getByLabel('选择模板文件').setInputFiles({
+      name: 'store.traffic.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(data)),
+    })
+  await load({
+    ...source,
+    paths: source.paths.map((row: { prefix: string; pools: string[]; traffic: unknown }) => ({
+      prefix: row.prefix,
+      pools: row.pools,
+      traffic: row.traffic,
+    })),
+  })
+  await expect(dialog.getByRole('alert')).toContainText('转发方式与近期检查不符')
+  await expect(button('比较变更')).toBeDisabled()
+  await click('更换模板')
   await load({ ...source, digest: 'sha256:' + 'b'.repeat(64) })
   await expect(dialog.getByRole('alert')).toContainText('参照版本与近期检查不符')
   await expect(button('比较变更')).toBeDisabled()

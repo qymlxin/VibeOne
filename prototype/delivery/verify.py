@@ -2084,6 +2084,7 @@ with sync_playwright() as playwright:
         for i in [1,2]:
             page.get_by_label("主机 "+str(i),exact=True).fill("127.0.0.1")
             page.get_by_label("端口 "+str(i),exact=True).fill("910"+str(i))
+        dialog.get_by_label("转发时移除前缀").check()
         button("添加路径").focus()
         page.keyboard.press("Enter")
         prefix=dialog.get_by_label("路径前缀")
@@ -2121,6 +2122,7 @@ with sync_playwright() as playwright:
         with page.expect_download() as event:
             button("下载分流模板").click()
         data=event.value.path().read_bytes()
+        assert [p.get("stripPrefix") for p in json.loads(data)['paths']]==[True,None]
         assert b'127.0.0.1' not in data and b'/srv' not in data
         event.value.delete()
         page.keyboard.press("Escape")
@@ -2182,6 +2184,8 @@ with sync_playwright() as playwright:
         button("回滚详情").click()
         changes=page.get_by_role("region",name="路由回滚对比")
         expect(changes).to_contain_text("保持")
+        expect(changes.locator('.gt-change').first).to_contain_text('移除前缀')
+        expect(changes.locator('.gt-change').last).to_contain_text('保留前缀')
         content=changes.inner_text()
         assert content.index('20%')<content.index('100%')
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")

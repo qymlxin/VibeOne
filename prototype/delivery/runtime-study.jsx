@@ -41,6 +41,7 @@ export function RuntimeStudy({ Modal }) {
       ? {
           current: {
             digest: current.digest,
+            stripPrefixes: ['/orders/'],
             routes: [
               { prefix: '/orders/', traffic: current.traffic },
               { prefix: '/orders/admin/', traffic: [{ pool: 'ops', weight: 100 }] },
@@ -48,6 +49,7 @@ export function RuntimeStudy({ Modal }) {
           },
           candidate: {
             digest: candidate.digest,
+            stripPrefixes: ['/orders/'],
             routes: [
               { prefix: '/orders/', traffic: candidate.traffic },
               { prefix: '/orders/admin/', traffic: [{ pool: 'ops', weight: 100 }] },

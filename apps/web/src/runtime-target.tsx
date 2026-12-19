@@ -10,7 +10,7 @@ import {
 import { Box, Cable, RefreshCw, Server } from 'lucide-react'
 import { useId } from 'react'
 import './runtime-target.css'
-import { RouteChanges } from './gateway-compare.tsx'
+import { forwardingLabel, RouteChanges } from './gateway-compare.tsx'
 
 const actions = {
   docker: '替换独立容器',
@@ -101,7 +101,10 @@ export function RuntimeDestination({
         </strong>
         <span>{actions[target.kind]}</span>
       </header>
-      <div className="runtime-scope">{target.scope}</div>
+      <div className="runtime-scope">
+        {target.scope}
+        {change?.current.traffic && ' · ' + forwardingLabel(!!change.current.stripPrefixes?.length)}
+      </div>
       <div className="runtime-diff">
         <VersionRow
           label={rollback ? '原发布' : '回退版本'}
@@ -114,6 +117,7 @@ export function RuntimeDestination({
       </div>
       {change?.current.routes && change.candidate.routes && (
         <RouteChanges
+          stripPrefixes={change.current.stripPrefixes}
           previous={rollback ? change.candidate.routes : change.current.routes}
           proposed={rollback ? change.current.routes : change.candidate.routes}
           rollback={rollback}

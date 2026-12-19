@@ -732,6 +732,7 @@ access.get('/paths-read', async (req, reply) => {
   const { candidate } = req.query as { candidate?: string }
   const version = (digest: string, shift: boolean) => ({
     digest,
+    stripPrefixes: ['/orders/'],
     routes: [
       { prefix: '/catalog/', traffic: [{ pool: 'cache', weight: 100 }] },
       {
@@ -759,10 +760,15 @@ access.get('/edge-read', async (req, reply) => {
   return {
     target: trafficTarget,
     healthy: true,
-    current: { digest: 'sha256:' + 'a'.repeat(64), traffic: [{ pool: 'blue', weight: 100 }] },
+    current: {
+      digest: 'sha256:' + 'a'.repeat(64),
+      traffic: [{ pool: 'blue', weight: 100 }],
+      stripPrefixes: ['/api/'],
+    },
     candidate: candidate
       ? {
           digest: candidate,
+          stripPrefixes: ['/api/'],
           traffic: [
             { pool: 'blue', weight: 80 },
             { pool: 'green', weight: 20 },
