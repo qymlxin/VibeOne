@@ -40,10 +40,18 @@ async function fixture(t: TestContext, kind: GateProfile['kind'], multi = false)
   const config = join(home, 'nginx.conf')
   await writeFile(config, 'http {}')
   marker = before
+  const requests: string[] = []
+  let onRead: (() => Promise<void>) | undefined
   const port = async (external: boolean) =>
     Number(
       new URL(
-        await loopback(t, (req, res) => {
+        await loopback(t, async (req, res) => {
+          requests.push((external ? 'listener' : 'upstream') + req.url)
+          if (onRead) {
+            const action = onRead
+            onRead = undefined
+            await action()
+          }
           const nested = multi && req.url === '/api/admin/healthz'
           if (!nested) assert.equal(req.url, '/api/healthz')
           assert.equal(req.headers.host, 'shop.example')
@@ -125,6 +133,10 @@ async function fixture(t: TestContext, kind: GateProfile['kind'], multi = false)
     baseline,
     config,
     commands,
+    requests,
+    duringRead: (action: () => Promise<void>) => {
+      onRead = action
+    },
     bundle,
     marker: (v: string) => (marker = v),
     invalid: () => (valid = false),
@@ -341,4 +353,66 @@ test('existing single-path policy fingerprints and managed bytes stay identical 
     const bytes = (await renderRoute({ ...profile, home }, digest)).replaceAll(home, profile.home)
     assert.equal(hash(bytes), 'sha256:' + expected)
   }
+})
+
+for (const kind of ['nginx', 'traefik', 'caddy', 'haproxy'] as const) {
+  test(
+    kind +
+      ' combines preview reads but rechecks all active markers and newly authorized peers before a write',
+    async (t) => {
+      const s = await fixture(t, kind, true)
+      await assert.rejects(s.driver.preview!(s.before), /baseline/)
+      await assert.rejects(s.driver.preview!(s.next, signal, s.next), /baseline/)
+      assert.equal(s.requests.length, 0)
+      const expected = [
+        'listener/api/admin/healthz',
+        'listener/api/healthz',
+        'upstream/api/admin/healthz',
+        'upstream/api/healthz',
+        'upstream/api/healthz',
+      ].sort()
+      const { previous, candidate } = await s.driver.preview!(s.next, signal, s.before)
+      assert.equal(previous.healthy, true)
+      assert.deepEqual(s.requests.splice(0).sort(), expected)
+      s.wrongPath(true)
+      await assert.rejects(s.driver.apply(previous, candidate, signal), Unchanged)
+      assert.equal(await readFile(s.file, 'utf8'), s.baseline)
+      s.wrongPath(false)
+      s.requests.length = 0
+      await s.driver.apply(previous, candidate, signal)
+      assert.deepEqual(s.requests.sort(), expected)
+      s.marker(s.next)
+      s.wrongPath(true)
+      const damaged = await s.driver.read()
+      assert.equal(damaged.healthy, false)
+      await s.driver.apply(damaged, await s.driver.candidate(s.before), signal)
+      assert.equal(await readFile(s.file, 'utf8'), s.baseline)
+    },
+  )
+}
+test('preview detects generated file, base configuration and staged bundle changes during HTTP observation', async (t) => {
+  for (const target of ['site', 'base', 'current', 'candidate', 'identity']) {
+    const s = await fixture(t, 'nginx', true)
+    const digest = target === 'current' ? s.before : s.next
+    const file =
+      target === 'site'
+        ? s.file
+        : target === 'base'
+          ? s.config
+          : join(s.profile.home, 'releases', digest.slice(7), 'routes/orders.json')
+    s.duringRead(async () => {
+      await chmod(file, 0o600)
+      if (target !== 'identity') await writeFile(file, 'changed')
+    })
+    await assert.rejects(s.driver.preview!(s.next), /changed|revision/)
+    assert.deepEqual(s.commands, [])
+  }
+})
+test('caller cancellation clears the combined inspection and permits a fresh preview', async (t) => {
+  const s = await fixture(t, 'traefik', true)
+  const request = new AbortController()
+  s.duringRead(async () => request.abort())
+  await assert.rejects(s.driver.preview!(s.next, request.signal), { name: 'AbortError' })
+  assert.equal((await s.driver.preview!(s.next)).previous.healthy, true)
+  assert.deepEqual(s.commands, [])
 })

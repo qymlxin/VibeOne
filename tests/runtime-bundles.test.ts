@@ -15,7 +15,13 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { hash, packBundle, stageBundle, verifyBundle } from '../apps/deployer/runtime/bundles.ts'
+import {
+  hash,
+  packBundle,
+  stageBundle,
+  verifiedAsset,
+  verifyBundle,
+} from '../apps/deployer/runtime/bundles.ts'
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), 'vibeone-release-'))
   t.after(() => rm(root, { recursive: true, force: true }))
@@ -75,4 +81,19 @@ test('rejects links, private inputs and layouts under the release root', async (
   await unlink(path)
   await writeFile(join(source, '.env.production'), 'example')
   await assert.rejects(packBundle(source, layout))
+})
+
+test('verified route assets are selected from the pinned inventory and respect read cancellation', async (t) => {
+  const { source, layout, releases } = await fixture(t)
+  const digest = await packBundle(source, layout)
+  const root = await stageBundle(layout, releases, digest)
+  assert.deepEqual(await verifiedAsset(releases, digest, 'bin/api'), {
+    path: join(root, 'bin/api'),
+    checksum: hash('data'),
+  })
+  for (const path of ['missing', '../api', './bin/api'])
+    await assert.rejects(verifiedAsset(releases, digest, path), /Missing release asset/)
+  const signal = AbortSignal.abort()
+  await assert.rejects(verifiedAsset(releases, digest, 'bin/api', signal), { name: 'AbortError' })
+  await assert.rejects(verifyBundle(releases, digest, signal), { name: 'AbortError' })
 })

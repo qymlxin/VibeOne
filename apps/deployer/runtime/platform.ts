@@ -15,8 +15,13 @@ export type Snapshot = {
 }
 export type ContainerCheckpoint = (phase: 'staged' | 'starting', identity: string) => void
 export interface Driver {
-  read(): Promise<Snapshot>
-  candidate(digest: string): Promise<RuntimeVersion>
+  read(signal?: AbortSignal): Promise<Snapshot>
+  candidate(digest: string, signal?: AbortSignal): Promise<RuntimeVersion>
+  preview?(
+    digest: string,
+    signal?: AbortSignal,
+    expected?: string,
+  ): Promise<{ previous: Snapshot; candidate: RuntimeVersion }>
   parked?(digest: string, identity: string): Promise<boolean>
   apply(
     previous: Snapshot,
@@ -121,11 +126,11 @@ export async function localSocket(home: string, file: string) {
   )
     throw Error('Expected a private local management socket')
 }
-export async function checkedText(path: string, checksum?: string) {
+export async function checkedText(path: string, checksum?: string, signal?: AbortSignal) {
   const info = await lstat(path)
   if (!info.isFile() || info.nlink !== 1 || info.size > 1024 * 1024)
     throw Error('Expected a managed file')
-  const bytes = await readFile(path)
+  const bytes = await readFile(path, { signal })
   if (checksum && hash(bytes) !== checksum) throw Error('Unapproved file revision')
   return bytes.toString('utf8')
 }

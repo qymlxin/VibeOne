@@ -75,18 +75,20 @@ async function regular(path: string, size?: number) {
     throw Error('Expected a regular release file')
   return info
 }
-async function fileDigest(path: string) {
+async function fileDigest(path: string, signal?: AbortSignal) {
   const sum = createHash('sha256')
-  for await (const chunk of createReadStream(path)) sum.update(chunk)
+  for await (const chunk of createReadStream(path, { signal })) sum.update(chunk)
   return 'sha256:' + sum.digest('hex')
 }
-async function inventory(root: string) {
+async function inventory(root: string, signal?: AbortSignal) {
   const files: z.infer<typeof layer>[] = []
   let total = 0,
     visited = 0
   async function walk(prefix: string) {
+    signal?.throwIfAborted()
     const entries = await readdir(join(root, prefix))
     for (const part of entries.sort()) {
+      signal?.throwIfAborted()
       const name = prefix + part
       if (++visited > maxFiles * 2 || !safeName(name)) throw Error('Invalid file name in release')
       const path = join(root, name),
@@ -100,7 +102,7 @@ async function inventory(root: string) {
       withinBudget(total, files.length + 1)
       files.push({
         mediaType: fileType,
-        digest: await fileDigest(path),
+        digest: await fileDigest(path, signal),
         size: info.size,
         annotations: { [nameKey]: name, [modeKey]: info.mode & 0o111 ? 'true' : 'false' },
       })
@@ -123,10 +125,26 @@ async function inventory(root: string) {
 export function releaseDirectory(releases: string, digest: string) {
   return join(releases, sha256.parse(digest).slice(7))
 }
-export async function verifyBundle(releases: string, digest: string) {
+async function verified(releases: string, digest: string, signal?: AbortSignal) {
   const dir = releaseDirectory(releases, digest)
-  if ((await inventory(dir)).digest !== digest) throw Error('Release contents changed')
-  return dir
+  const result = await inventory(dir, signal)
+  signal?.throwIfAborted()
+  if (result.digest !== digest) throw Error('Release contents changed')
+  return { dir, files: result.files }
+}
+export async function verifyBundle(releases: string, digest: string, signal?: AbortSignal) {
+  return (await verified(releases, digest, signal)).dir
+}
+export async function verifiedAsset(
+  releases: string,
+  digest: string,
+  file: string,
+  signal?: AbortSignal,
+) {
+  const { dir, files } = await verified(releases, digest, signal)
+  const asset = files.find((entry) => entry.annotations[nameKey] === file)
+  if (!asset) throw Error('Missing release asset')
+  return { path: join(dir, file), checksum: asset.digest }
 }
 // Emit a deterministic OCI image layout. One descriptor per file avoids unpacking tar archives.
 export async function packBundle(source: string, output: string) {

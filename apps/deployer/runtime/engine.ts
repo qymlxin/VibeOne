@@ -9,12 +9,18 @@ import type { Secrets } from '../settings.ts'
 import type { HostDestination } from './profile.ts'
 import { Unchanged, type Driver, type Snapshot } from './platform.ts'
 
-export async function inspectHost(spec: HostDestination, driver: Driver, digest?: string) {
-  const { current, healthy } = await driver.read()
+export async function inspectHost(
+  spec: HostDestination,
+  driver: Driver,
+  digest?: string,
+  signal?: AbortSignal,
+) {
+  const combined = digest === undefined ? undefined : await driver.preview?.(digest, signal)
+  const { current, healthy } = combined?.previous ?? (await driver.read(signal))
   if (digest === undefined) return runtimeReading.parse({ target: spec.runtime, current, healthy })
   if (!healthy || digest === current.digest) throw Error('Expected a healthy, different baseline')
-  await driver.candidate(current.digest)
-  const candidate = await driver.candidate(digest)
+  if (!combined) await driver.candidate(current.digest, signal)
+  const candidate = combined?.candidate ?? (await driver.candidate(digest, signal))
   if (candidate.digest !== digest) throw Error('Candidate mismatch')
   return runtimeReading.parse({ target: spec.runtime, current, healthy, candidate })
 }
@@ -40,7 +46,7 @@ export function hostDelivery(
     const until = Date.now() + spec.rolloutSeconds * 1000
     do {
       if (signal.aborted) return hold(entry)
-      const observed = await driver.read().catch(() => undefined)
+      const observed = await driver.read(signal).catch(() => undefined)
       if (observed) {
         const { current, healthy, identity } = observed
         if (current.digest === intent.next && identity !== intent.identity) {
@@ -67,7 +73,8 @@ export function hostDelivery(
           identity === intent.identity
         ) {
           // A human has confirmed no pending manager operation. Also require the absence of staging drift.
-          if (!(await driver.candidate(current.digest).catch(() => undefined))) return hold(entry)
+          if (!(await driver.candidate(current.digest, signal).catch(() => undefined)))
+            return hold(entry)
           const container = intent.container
           if (container?.phase === 'staged' && container.reviews?.length) {
             if (!(await driver.parked?.(intent.next, container.identity).catch(() => false)))
@@ -99,11 +106,13 @@ export function hostDelivery(
     if (!next || !fallback) throw new Conflict('Invalid artifact')
     let previous: Snapshot, candidate: RuntimeVersion
     try {
-      previous = await driver.read()
+      const combined =
+        job.action === 'deploy' ? await driver.preview?.(next, signal, fallback) : undefined
+      previous = combined?.previous ?? (await driver.read(signal))
       if (job.action === 'deploy') {
         if (!previous.healthy || previous.current.digest !== fallback)
           return finish(entry, false, 'Baseline changed or unhealthy. No mutation submitted.')
-        await driver.candidate(fallback)
+        if (!combined) await driver.candidate(fallback, signal)
       } else {
         const prior = journal.deployed(job.release)
         if (
@@ -119,7 +128,7 @@ export function hostDelivery(
           )
         }
       }
-      candidate = await driver.candidate(next)
+      candidate = combined?.candidate ?? (await driver.candidate(next, signal))
       if (candidate.digest !== next) throw Error('Unexpected artifact')
     } catch {
       return finish(entry, false, 'Target or staged release unavailable. No mutation submitted.')
