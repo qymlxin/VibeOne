@@ -40,7 +40,7 @@ export function Installer({
       <main>
         <div hidden={review} className="install-draft">
           <h1>安装 VibeOne</h1>
-          <p className="install-desc">准备企业私有部署参数。团队与身份设置请使用新实例向导。</p>
+          <p className="install-desc">准备容器或 Linux 主机部署参数。团队与身份设置请使用新实例向导。</p>
           {content ?? <InstallPlanner />}
         </div>
         {acceptance && <div hidden={!review}>{acceptance}</div>}

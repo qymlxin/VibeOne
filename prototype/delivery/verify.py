@@ -3757,7 +3757,7 @@ with sync_playwright() as playwright:
     button('集成与插件').click()
     for width in [1440,960,650,390,320]:
         page.set_viewport_size({"width":width,"height":763})
-        control=button("安装 VibeOne 在本机准备 Docker Compose 或 Helm 部署文件。")
+        control=button("安装 VibeOne 在本机准备 Compose、Helm 或 Linux 主机部署文件。")
         expect(control).to_be_visible()
         assert control.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
         control.focus()
