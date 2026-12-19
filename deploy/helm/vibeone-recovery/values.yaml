@@ -1,0 +1,12 @@
+# Supply values from the local planner or a reviewed values file.
+# Keep all credentials outside Helm. Do not install as a service.
+action: ""
+namespace: ""
+snapshot: ""
+image: ""
+pullSecret: ""
+source: ""
+archive: ""
+target: ""
+keySecret: ""
+sha256: ""

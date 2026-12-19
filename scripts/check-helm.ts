@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { blankInstall, prepareInstall } from '../packages/contracts/install-values.ts'
+import { checkClaimChart } from './check-claim-chart.ts'
 import { localManifests } from './local-manifests.ts'
 
 // Template locally with no Kubernetes context or Helm extensions. No install or cluster discovery.
@@ -219,6 +220,7 @@ try {
       (invalid.length + 1) +
       ' rejected configurations passed',
   )
+  checkClaimChart(temp, helm, run, config)
 } finally {
   rmSync(temp, { recursive: true, force: true })
 }
