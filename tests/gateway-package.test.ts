@@ -104,6 +104,19 @@ test('the published three-path example produces the documented deterministic dig
   const load = async (name: string) => JSON.parse(await readFile(dir + name + '.json', 'utf8'))
   const { spec, profile } = resolveHost(await load('config'))
   if (!('pools' in profile)) throw Error()
+  const prefix = 'deploy/examples/runtime/prefix/'
+  const alternate = resolveHost(JSON.parse(await readFile(prefix + 'config.json', 'utf8')))
+  if (!('pools' in alternate.profile)) throw Error()
+  assert.equal(
+    alternate.spec.runtime.profile,
+    'sha256:2ed4f80c6b9c60aa7d016f881c94da49ea793a54d1d9ca466ae71b04d0043853',
+  )
+  assert.notEqual(alternate.spec.runtime.profile, spec.runtime.profile)
+  const mixed = prefix + 'orders.traffic.json'
+  assert.deepEqual(
+    JSON.parse(await readFile(mixed, 'utf8')),
+    buildTemplate(alternate.spec, alternate.profile, await load('orders')),
+  )
   const template = dir + 'orders.traffic.json'
   assert.deepEqual(await load('orders.traffic'), buildTemplate(spec, profile, await load('orders')))
   for (const [part, name, expected] of [
@@ -116,5 +129,15 @@ test('the published three-path example produces the documented deterministic dig
     await stageBundle(layout, join(root, 'releases'), digest)
     const installed = await stagedTraffic({ ...profile, home: root }, digest)
     assert.deepEqual(installed.routes, (await load(part + 'orders')).routes)
+    const identical = await packTraffic(
+      mixed,
+      dir + part + 'orders.json',
+      join(root, name + '-prefix'),
+    )
+    assert.equal(identical, digest)
+    assert.deepEqual(await stagedTraffic({ ...alternate.profile, home: root }, digest), {
+      ...installed,
+      stripPrefixes: ['/orders/', '/billing/'],
+    })
   }
 })
