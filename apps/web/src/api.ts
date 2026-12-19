@@ -84,7 +84,8 @@ export function usePage<K extends QueueName>(
     resource,
     source,
     conversation,
-  }: { resource?: string; source?: Source | ''; conversation?: string } = {},
+    batch,
+  }: { resource?: string; source?: Source | ''; conversation?: string; batch?: string } = {},
 ) {
   const [from, setFrom] = useState({ query: '', offset: 0 })
   const [q, set] = useState(search)
@@ -96,6 +97,7 @@ export function usePage<K extends QueueName>(
   if (resource) params.set('resource', resource)
   if (source) params.set('source', source)
   if (conversation) params.set('conversation', conversation)
+  if (batch) params.set('batch', batch)
   const query = params.toString()
   const offset = from.query === query ? from.offset : 0
   const result = useEndpoint<Page<QueueMap[K]>>('/queue?' + query + '&offset=' + offset)

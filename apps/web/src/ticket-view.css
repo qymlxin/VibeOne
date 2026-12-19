@@ -2,7 +2,6 @@
 .ti-filters,
 .ti-top,
 .ti-download,
-.ti-batch,
 .ti-history,
 .ti-history > span:last-child,
 .ti-pages,
@@ -15,28 +14,6 @@
 }
 .ti-tools {
   flex: none;
-}
-.ti-batch,
-.ti-provenance {
-  overflow-wrap: anywhere;
-  min-width: 0;
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.65;
-}
-.ti-batch {
-  padding: 10px 0;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-}
-.ti-provenance {
-  display: block;
-  margin-top: 6px;
-}
-.ti-batch code,
-.ti-provenance code {
-  font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 .dialog:has(.ti-root) {
   width: min(780px, 94vw);

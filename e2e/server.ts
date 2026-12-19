@@ -52,6 +52,9 @@ Object.assign(cfg, {
     { id: 'plan_admin', key: 'USER_PLAN_ADMIN' },
     { id: 'plan_product', key: 'USER_PLAN_PRODUCT' },
     { id: 'plan_viewer', key: 'USER_PLAN_VIEWER' },
+    { id: 'import_admin', key: 'USER_IMPORT_ADMIN' },
+    { id: 'import_product', key: 'USER_IMPORT_PRODUCT' },
+    { id: 'import_viewer', key: 'USER_IMPORT_VIEWER' },
     { id: 'intake_admin', key: 'USER_INTAKE_ADMIN' },
     { id: 'intake_viewer', key: 'USER_INTAKE_VIEWER' },
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
@@ -128,6 +131,20 @@ Object.assign(cfg, {
         { id: 'plan_product', name: '顾经理', roles: ['product'] },
         { id: 'plan_viewer', name: '周观察', roles: ['viewer'] },
       ],
+    },
+    {
+      id: 'MIGRATE',
+      name: '工单迁移验证',
+      members: [
+        { id: 'import_admin', name: '迁移管理员', roles: ['admin'] },
+        { id: 'import_product', name: '迁移产品', roles: ['product'] },
+        { id: 'import_viewer', name: '迁移观察者', roles: ['viewer'] },
+      ],
+      bot: {
+        provider: 'enterprise',
+        key: 'IMPORT_DRAFT',
+        url: 'https://migration.team.example/v1/intake',
+      },
     },
     {
       id: 'INTAKE',

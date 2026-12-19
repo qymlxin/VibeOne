@@ -7,9 +7,8 @@ import {
   FileUp,
   History,
   LoaderCircle,
-  X,
 } from 'lucide-react'
-import type { Modal as Dialog } from '../../apps/web/src/ui.tsx'
+import type { Modal as Dialog } from './ui.tsx'
 import {
   example,
   template,
@@ -21,14 +20,14 @@ import {
   type TicketFile,
   type Mapping,
   type Parsed,
-} from '../../apps/web/src/ticket-csv.ts'
+} from './ticket-csv.ts'
 import {
   historyLimit,
   type TicketPreview,
   type TicketRow,
   type TicketHistory,
   type Decision,
-} from '../../packages/contracts/ticket-imports.ts'
+} from '../../../packages/contracts/ticket-imports.ts'
 import './ticket-view.css'
 
 export function ImportButton({ open }: { open: () => void }) {
@@ -39,34 +38,12 @@ export function ImportButton({ open }: { open: () => void }) {
     </button>
   )
 }
-export function BatchFilter({ id, clear }: { id: string; clear: () => void }) {
-  return (
-    <div className="ti-batch">
-      <span>
-        导入批次 <code>{id}</code>
-      </span>
-      <button type="button" className="link" onClick={clear}>
-        <X size={14} aria-hidden />
-        移除批次筛选
-      </button>
-    </div>
-  )
-}
-export function Provenance({ data }: { data: { batch: string; line: number; opened?: string } }) {
-  return (
-    <small className="ti-provenance">
-      {data.opened && <>原创建时间 {data.opened} · </>}CSV 第 {data.line} 行 · 批次{' '}
-      <code>{data.batch}</code>
-    </small>
-  )
-}
-
 type Props = {
   Modal: typeof Dialog
   project: string
   stale: boolean
   close: () => void
-  showBatch: (id: string) => void
+  showBatch: (id: string, pending?: boolean) => void
   preview: (rows: TicketRow[]) => Promise<TicketPreview>
   save: (rows: TicketRow[], token: string, key: string) => Promise<string>
   load: (offset: number) => Promise<TicketHistory>
@@ -257,7 +234,7 @@ function ReviewRows({ review, rows }: { review: TicketPreview; rows: TicketRow[]
         total={items.length}
         jump={(value) => {
           jump(value)
-          top.current?.querySelector('button[aria-pressed=true]')?.focus()
+          top.current?.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus()
         }}
       />
     </>
@@ -390,7 +367,11 @@ export function TicketDialog({
     try {
       await action()
     } catch (err) {
-      report(err instanceof Error ? err.message : '操作未完成，请重试。')
+      report(
+        err instanceof Error && !(err instanceof TypeError)
+          ? err.message
+          : '连接失败，请检查网络后原样重试。',
+      )
     } finally {
       wait('')
       active.current = false
@@ -465,7 +446,7 @@ export function TicketDialog({
                 <p>
                   批次 <code>{batch}</code>
                 </p>
-                <button type="button" className="primary" onClick={() => showBatch(batch)}>
+                <button type="button" className="primary" onClick={() => showBatch(batch, true)}>
                   查看本批收件
                 </button>
               </div>

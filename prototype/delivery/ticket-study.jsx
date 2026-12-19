@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
-import { TicketDialog, ImportButton, BatchFilter, Provenance } from './ticket-view.tsx'
+import { TicketDialog, ImportButton } from '../../apps/web/src/ticket-view.tsx'
+import { BatchFilter, Provenance } from '../../apps/web/src/ticket-origin.tsx'
 import { compareTickets, ticketKey, historyLimit } from '../../packages/contracts/ticket-imports.ts'
 const previous = { line: 2, system: '原工单', ticket: 'T-2', title: '退款' }
 export function TicketStudy({ Modal }) {

@@ -32,6 +32,7 @@ import type { Detail, Page } from '../../../packages/contracts/views.ts'
 import type { Relation } from '../../../packages/contracts/links.ts'
 import { IterationLink } from './iteration-link.tsx'
 import { AdoptedDraft } from './draft-dialogs.tsx'
+import { Provenance } from './ticket-origin.tsx'
 import { RelatedPanel, LinkRows } from './follow-view.tsx'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { Checklist, CheckFields } from './checklist.tsx'
@@ -183,6 +184,7 @@ export function SourceDetails({ entries }: { entries: Intake[] }) {
             <small>{s.author}</small>
             <time>{when(s.createdAt)}</time>
           </div>
+          {s.imported && <Provenance data={s.imported} />}
           <p className="text">{s.text}</p>
           {s.url && /^https:\/\//i.test(s.url) && (
             <a href={s.url} target="_blank" rel="noopener noreferrer">

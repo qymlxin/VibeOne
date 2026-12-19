@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import {
   ChevronRight,
   CircleMinus,
@@ -12,7 +12,10 @@ import {
 import { allowed, type Intake, type Source } from '../../../packages/contracts/model.ts'
 import type { OpenDraft, DraftTarget } from '../../../packages/contracts/intake-drafts.ts'
 import { RequestDraft, PersonalDrafts, original } from './draft-dialogs.tsx'
-import { useApp, usePage } from './api.ts'
+import { useApp, usePage, request } from './api.ts'
+import type { TicketHistory, TicketPreview } from '../../../packages/contracts/ticket-imports.ts'
+import { ImportButton, TicketDialog } from './ticket-view.tsx'
+import { BatchFilter, Provenance } from './ticket-origin.tsx'
 import './source-filter.css'
 import { sourceText, when } from './labels.ts'
 import { Icon, Form, Modal, PageShell, value } from './ui.tsx'
@@ -28,10 +31,11 @@ const channels: Source[] = [
   'github',
   'gitlab',
   'cloudevents',
+  'csv',
   'manual',
   'incident',
 ]
-type Mode = 'add' | 'link' | 'dismiss' | 'restore' | 'drafts' | 'preview' | 'selected'
+type Mode = 'import' | 'add' | 'link' | 'dismiss' | 'restore' | 'drafts' | 'preview' | 'selected'
 type Scope = Intake['state'] | 'all'
 function manual(entries: Intake[]): Draft {
   const description = entries.map((i) => i.text).join('\n\n')
@@ -41,7 +45,13 @@ function manual(entries: Intake[]): Draft {
   }
 }
 export function Inbox() {
-  const { ws, demo, current, go, apply, notify } = useApp()
+  const { ws, demo, current, go, apply, notify, url, workspaceStale } = useApp()
+  const [batch, setBatch] = useState<string>()
+  const imports = url + '/ticket-imports'
+  const history = useCallback(
+    (offset: number) => request<TicketHistory>(imports + '?offset=' + offset),
+    [imports],
+  )
   const [q, search] = useState(current.id ?? ''),
     [scope, filter] = useState<Scope>(current.id ? 'all' : 'pending')
   const [picked, select] = useState<Intake[]>([]),
@@ -55,7 +65,7 @@ export function Inbox() {
   const picker = useRef<HTMLSelectElement>(null)
   const [conversation, group] = useState<{ name: string; id: string }>()
   const selectedList = useRef<HTMLDivElement>(null)
-  const page = usePage('intake', scope, q, { source, conversation: conversation?.id })
+  const page = usePage('intake', scope, q, { source, conversation: conversation?.id, batch })
   const available =
     conversation && page.settled
       ? (page.data?.items ?? [])
@@ -99,10 +109,13 @@ export function Inbox() {
       subtitle="归集工单与会话，保留每一条原始反馈。"
       action={
         allowed(ws.member, 'product', 'developer', 'reviewer', 'operator') && (
-          <button className="primary" onClick={() => open('add')}>
-            <Plus size={15} />
-            录入消息
-          </button>
+          <div className="ti-tools">
+            {canSort && <ImportButton open={() => open('import')} />}
+            <button className="primary" onClick={() => open('add')}>
+              <Plus size={15} />
+              录入消息
+            </button>
+          </div>
         )
       }
     >
@@ -121,6 +134,7 @@ export function Inbox() {
           value={source}
           onChange={(e) => {
             group(undefined)
+            setBatch(undefined)
             setSource(channels.find((k) => k === e.target.value) ?? '')
           }}
         >
@@ -132,6 +146,16 @@ export function Inbox() {
           ))}
         </select>
       </Toolbar>
+      {batch && (
+        <BatchFilter
+          id={batch}
+          clear={() => {
+            setBatch(undefined)
+            setSource('')
+            picker.current?.focus()
+          }}
+        />
+      )}
       <ConversationBar
         name={conversation?.name}
         clear={() => {
@@ -195,6 +219,7 @@ export function Inbox() {
               className="link"
               onClick={() => {
                 group(undefined)
+                setBatch(undefined)
                 setSource('')
                 search('')
                 picker.current?.focus()
@@ -225,6 +250,7 @@ export function Inbox() {
                 <span className="grow" />
                 <time>{when(i.createdAt)}</time>
               </div>
+              {i.imported && <Provenance data={i.imported} />}
               <button className="message" onClick={() => read([i])}>
                 {i.text}
               </button>
@@ -234,6 +260,7 @@ export function Inbox() {
                     type="button"
                     className="link"
                     onClick={() => {
+                      setBatch(undefined)
                       group({ id: i.conversation!, name: sourceText[i.source] + ' · ' + i.origin })
                       requestAnimationFrame(() =>
                         document.querySelector<HTMLButtonElement>('.conversation-pill')?.focus(),
@@ -276,6 +303,29 @@ export function Inbox() {
           </button>
         </div>
       )}
+      {mode === 'import' && canSort && (
+        <TicketDialog
+          Modal={Modal}
+          project={ws.project.name + ' · ' + ws.project.id}
+          close={close}
+          stale={workspaceStale}
+          preview={(rows) => request<TicketPreview>(imports + '/preview', { rows })}
+          save={async (rows, token, key) =>
+            (await apply({ type: 'import.tickets', rows, token }, key)).id
+          }
+          load={history}
+          showBatch={(id, pending) => {
+            close()
+            setSource('csv')
+            group(undefined)
+            search('')
+            change(pending ? 'pending' : 'all')
+            setBatch(id)
+            page.jump(0)
+            requestAnimationFrame(() => picker.current?.focus())
+          }}
+        />
+      )}
       {mode === 'add' && (
         <Form
           title="录入消息"
@@ -294,6 +344,7 @@ export function Inbox() {
             )
             search('')
             group(undefined)
+            setBatch(undefined)
             setSource('')
             change('pending')
             page.jump(0)
