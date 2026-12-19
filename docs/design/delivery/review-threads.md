@@ -1,0 +1,21 @@
+# Resolve findings before approval
+
+[简体中文](review-threads.zh-CN.md) · [Independent decisions](accountability.md) · [Wireframes](wireframes.md)
+
+[GitLab discussions](https://docs.gitlab.com/user/discussions/) preserve replies and resolutions. [GitHub protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) can require conversation resolution. [Penpot](https://github.com/penpot/penpot) places feedback next to the work. In VibeOne a reviewer needs to identify the exact submitted design or code revision and ask for a verifiable change. Keep ordinary comments and pre-confirmation business questions independent.
+
+## Scope and guarantees
+
+During design or code review, eligible reviewers open specific findings against the submitted work. The service derives a short label from an offered section, page, criterion, task or change record and stores it with the original design number and submission revision. Changing page order, names, or subsequent submissions cannot move that reference. Each finding remains associated with the same requirement and review stage.
+
+Product, development, reviewer and operations roles may reply during that review stage. Only eligible reviewers may resolve or reopen with reasons recorded against the current submission. Apply the same independent-review restrictions used for approval, including administrators. Refuse obsolete versions, concurrent agent work and updates outside the active review. Up to 24 findings per review stage, 16 follow-up entries each and 600 characters per entry. Reserve space to resolve an open finding. The service assigns identifiers and authors.
+
+Unresolved findings prevent approval. Reviewers can always return work under existing rework rules. Show open findings read-only during rework, then allow replies and resolution on resubmission without changing the old design, CI binding or approval history. Pin every transition to the current requirement version. The final approval stays a separate operation. Keep findings out of automatic SDK prompts, plugin events, external feedback and notification text. Evidence may include identifiers, revisions, actions and content digests.
+
+## Interaction to validate before integration
+
+Prototype `#review-threads` sits in the existing design column under the submission context. Place unresolved items first, with numbered anchors, author and time, a short status, expandable history and distinct text actions. Collapse resolved items. Include old open findings on the latest version and retain the original reference. Historical design selections are read-only. Use the established neutral surface, purple actions, amber open state, green resolved state, text and icons. Narrow screens wrap content and actions. Keep dialogs keyboard accessible and restore focus.
+
+Explain why approval is blocked in the review dialog. Replies and resolution require text. Preserve edits during an error. Show work in progress, no findings, closed history, view-only access and reviewer conflict. A separate action may prefill the existing editable AI request for one open finding. Preview only the selected text and original reference. No replies, implicit runs or automatic choice of provider. Keep all regular SDK policies, billing checks and manual approval.
+
+Check light and dark layouts at 320–1440 px, long text, Escape and keyboard submission, return and resubmission, conflict, reopen and error recovery. Repeat against an authenticated service, including stale writes, idempotency, no cross-project access and no text disclosure.

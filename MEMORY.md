@@ -463,3 +463,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Specified detached OpenSSH signatures over SHA256SUMS with trust and revocation supplied outside the release. No application access to signing keys. The ARM64 v3 service archive loaded and passed five offline administration and replacement scenarios.
 - Added optional OpenSSH verification without accepting a signing key. Twelve tests on macOS and offline Debian passed. A temporary rehearsal signature verified the full ARM64 v3 archive and revoking the same test key was rejected. No production signature was made.
 - Recorded offline signing and verification, key revocation, the expected commit and explicit treatment of unsigned packages in both languages. Kept production approvals pending.
+- Planned independently resolved design and code findings with stable page or task references, rework carry-over, redacted evidence, voluntary single-finding AI handoff and a UI validation plan.
