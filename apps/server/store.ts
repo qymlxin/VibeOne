@@ -11,6 +11,7 @@ import type {
   RecordBase,
 } from '../../packages/contracts/model.ts'
 import { dependencyIndexes } from './dependency-index.ts'
+import { responseIndex } from './response-metrics.ts'
 import { requirementIndex } from './requirement-index.ts'
 import { conflict, notFound } from './errors.ts'
 
@@ -106,6 +107,7 @@ export class Store {
           this.db.exec('PRAGMA user_version=' + (i + 1))
         }
         this.db.exec(dependencyIndexes)
+        this.db.exec(responseIndex)
         return new NotificationIndex(this.db)
       })
     } catch (error) {
