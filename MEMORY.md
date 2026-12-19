@@ -183,3 +183,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Fixed the missing versions without changing any resolved dependency. All six npm lockfile inventory commands now run with development dependencies omitted.
 - Six pre-build inventories passed the CycloneDX 1.5 JSON schema. The tests check unique references, all dependency edges, ambiguous duplicates and coding SDK isolation.
 - The handoff checker accepts regular product files, rejects stale outputs, extra files, links, sensitive filenames and tampering. The tracked tree and five focused tests passed.
+- Added standalone pilot instructions for source, browser preview and a matching offline Docker engine. Keep credentials outside the handoff and verify image identity before initialization.
