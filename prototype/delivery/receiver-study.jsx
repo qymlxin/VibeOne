@@ -1,0 +1,48 @@
+import { useState } from 'react'
+import { ReceiverLauncher } from './receiver-view.tsx'
+export function ReceiverStudy({ Modal }) {
+  const [count, set] = useState(0)
+  return (
+    <main style={{ margin: '42px auto', maxWidth: 725, padding: '0 16px' }}>
+      <h1>发布与网关</h1>
+      <ReceiverLauncher
+        project="SHOP"
+        workspace="https://delivery.example"
+        Modal={Modal}
+        inspect={({ values }) => {
+          if (!values.endpoint.startsWith('https://')) throw Error('请检查接收器地址。')
+        }}
+        prepare={async ({ driver, pools, values }) => {
+          await new Promise((r) => setTimeout(r, 150))
+          const identity = values.uid ?? 'sha256:' + '2d'.repeat(32)
+          const route = ['nginx', 'traefik'].includes(driver)
+            ? {
+                traffic: pools
+                  .filter((p) => +p.weight)
+                  .map(({ pool, weight }) => ({ pool, weight: +weight })),
+              }
+            : undefined
+          return {
+            config: { project: 'SHOP', environment: values.environment, driver },
+            identity,
+            route,
+            entries: [
+              'environment/preview',
+              'resource/preview-deploy',
+              'resource/preview-ready',
+              'quality',
+            ].map((key) => ({ key })),
+          }
+        }}
+        insert={(entries) => {
+          if (count) throw Error('方案中已有同一项，请到待变更清单编辑。')
+          set(entries.length)
+        }}
+      />
+      <p role="status">待变更 {count} 项</p>
+      <button className="outline" onClick={() => (document.documentElement.dataset.theme = 'dark')}>
+        切换主题
+      </button>
+    </main>
+  )
+}

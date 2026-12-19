@@ -1,3 +1,4 @@
+import { ReceiverStudy } from './receiver-study.jsx'
 import { ConnectionStudy } from './connection-study.jsx'
 import { RuntimeStudy } from './runtime-study.jsx'
 import { MembersStudy } from './members-study.jsx'
@@ -1015,7 +1016,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#connections' ? (
+  location.hash === '#receiver' ? (
+    <ReceiverStudy Modal={Modal} />
+  ) : location.hash === '#connections' ? (
     <ConnectionStudy Modal={Modal} />
   ) : location.hash === '#runtimes' ? (
     <RuntimeStudy Modal={Modal} />

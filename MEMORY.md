@@ -217,3 +217,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Integrated the verified connection catalog with 23 templates and revision-bound previews. In-memory drafts survive workspace navigation. Tested real downloads, invalid imports, both themes, 320 px layout, accessibility and direct viewer denial.
 - Validated a separate fresh-project entry in the connection prototype. Checked input correction, scope switching, focus, independent drafts and both themes at 320 and 1440 pixels.
 - Fresh-project previews validate only submitted additions against an empty project. Verified a browser export from the demo, host approval and activation on a clean isolated instance, and duplicate rejection.
+- Designed and exercised the four-step receiver prototype before production integration. Verified step focus, in-place correction, narrow and dark layouts, weighted pools and two downloaded files.

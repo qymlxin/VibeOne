@@ -867,6 +867,64 @@ with sync_playwright() as playwright:
         expect(button("核对方案 1")).to_be_enabled()
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.screenshot(path=f"/tmp/vo-target-{width}.png")
+    # receiver
+    for width in [1440,390,320]:
+        page.set_viewport_size({"width":width,"height":740})
+        visit("#receiver")
+        if width==390: button("切换主题").click()
+        button("接入向导").focus()
+        page.keyboard.press("Enter")
+        dialog=page.get_by_role("dialog")
+        def receiver_fit():
+            assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            assert page.locator('.receiver-form .form-fields').evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        receiver_fit()
+        page.screenshot(path=f"/tmp/vo-receiver-first-{width}.png")
+        assert page.get_by_role("radio").count()==9
+        page.get_by_text("Traefik",exact=True).click()
+        button("下一步").click()
+        expect(page.get_by_role("heading",name="设置环境")).to_be_focused()
+        for k,v in {"environment":"preview","title":"灰度验证","owner":"运维组","package":"orders","endpoint":"bad","health":"https://shop.example/ready","source":"https://ci.example/shop/orders"}.items():page.locator('[name="'+k+'"]').fill(v)
+        button("下一步").click()
+        expect(dialog.get_by_role('alert')).to_be_visible()
+        page.get_by_label("接收器地址").fill("https://ops.example")
+        receiver_fit()
+        button("下一步").click()
+        for k,v in {"name":"orders","home":"/srv/shop","host":"shop.example","file":"/srv/edge/orders.yaml"}.items():page.locator('[name="'+k+'"]').fill(v)
+        receiver_fit()
+        button("添加上游").click()
+        expect(page.get_by_label("名称 3",exact=True)).to_be_focused()
+        button("移除上游 3").click()
+        for i in [1,2]:
+            page.get_by_label('主机 '+str(i),exact=True).fill("127.0.0.1")
+            page.get_by_label('端口 '+str(i),exact=True).fill("910"+str(i))
+        page.get_by_label("权重 % 1",exact=True).fill("75")
+        button("核对配置").click()
+        expect(dialog.get_by_role("alert")).to_be_focused()
+        page.get_by_label("权重 % 2",exact=True).fill("25")
+        expect(page.get_by_text("合计 100%")).to_be_visible()
+        receiver_fit()
+        page.screenshot(path=f"/tmp/vo-receiver-pools-{width}.png")
+        button("核对配置").click()
+        expect(button("加入接入方案")).to_be_visible()
+        receiver_fit()
+        page.screenshot(path=f"/tmp/vo-receiver-last-{width}.png")
+        for title in ["下载 config.json","下载分流文件"]:
+            with page.expect_download() as event:
+                button(title).click()
+            dl=event.value
+            data=json.loads(dl.path().read_bytes())
+            if title=="下载分流文件":
+                assert data=={"traffic":[{"pool":"blue","weight":75},{"pool":"green","weight":25}]}
+            else:assert data['environment']=='preview'
+            dl.delete()
+        button("上一步").click()
+        expect(page.get_by_label("权重 % 2",exact=True)).to_have_value('25')
+        button("核对配置").click()
+        button("加入接入方案").click()
+        expect(page.get_by_text("待变更 4 项")).to_be_visible()
+        expect(button("接入向导")).to_be_focused()
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
