@@ -1,3 +1,4 @@
+import { monitorView } from './monitor.ts'
 import { engines, stages } from '../../packages/contracts/model.ts'
 import type { Project } from './config.ts'
 import type { Runs } from './runs.ts'
@@ -89,6 +90,20 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     'state',
     ['healthy', 'unhealthy', 'unknown', 'unchecked', 'stale'],
     (s) => health.filter((v) => v === s).length,
+  )
+  const states = (project.monitors ?? []).map((rule) => {
+    const row = monitorView(store, project, rule.id)
+    if (!row) return 'waiting'
+    if (row.hold || row.until) return 'paused'
+    if (row.late) return 'late'
+    return row.streak ? (row.samples.at(-1)?.status ?? 'waiting') : 'waiting'
+  })
+  gauge(
+    'resource_monitors',
+    'Configured periodic checks by last reading or scheduling state.',
+    'state',
+    ['healthy', 'unhealthy', 'unknown', 'waiting', 'paused', 'late'],
+    (s) => states.filter((x) => x === s).length,
   )
   return lines.join('\n') + '\n'
 }

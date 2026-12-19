@@ -340,7 +340,7 @@ export interface Incident extends RecordBase {
   requirement?: string
   resource?: string
   environment?: string
-  origin: 'manual' | 'alertmanager'
+  origin: 'manual' | 'alertmanager' | 'monitor'
   severity: 'critical' | 'warning' | 'info'
   title: string
   detail: string
@@ -489,6 +489,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
+  monitor: import('./monitor.ts').MonitorState
   replyAddress: import('./feedback.ts').ReplyAddress
   feedback: import('./feedback.ts').ReplyRecord
   evidence: RecordBase & DeliveryEvidence

@@ -189,7 +189,15 @@ const collaboration = [
   }),
   z.strictObject({ type: z.literal('run.cancel'), id }),
 ] as const
+const monitorKey = z.string().regex(/^[a-f0-9]{64}$/)
 const operations = [
+  revision.extend({
+    type: z.literal('monitor.pause'),
+    fingerprint: monitorKey,
+    minutes: z.literal([15, 30, 60, 120, 480]),
+    reason: z.string().trim().min(1).max(240),
+  }),
+  revision.extend({ type: z.literal('monitor.resume'), fingerprint: monitorKey }),
   revision.extend({
     type: z.literal('release.plan'),
     preview: id.optional(),
@@ -239,6 +247,7 @@ export type IntakeCommand = z.infer<(typeof intake)[number]> | z.infer<typeof cr
 export type WorkCommand = z.infer<(typeof work)[number]>
 export type RunCommand = Extract<Command, { type: 'run.queue' | 'run.sequence' | 'run.cancel' }>
 export type ReleaseCommand = Extract<Command, { type: `release.${string}` }>
+export type MonitorCommand = Extract<Command, { type: 'monitor.pause' | 'monitor.resume' }>
 export type IncidentCommand = Extract<Command, { type: `incident.${string}` }>
 export interface Applied {
   id: string

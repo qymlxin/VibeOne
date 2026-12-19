@@ -52,7 +52,7 @@ export interface Workspace {
   capacity?: Capacity
   draftBot?: 'ark' | 'bailian'
   environments: Environment[]
-  resources: (Resource & { latest?: Probe })[]
+  resources: (Resource & { latest?: Probe; monitor?: import('./monitor.ts').MonitorViewData })[]
   integrations: Integration[]
   counts: { pending: number; reviews: number; incidents: number; runs: number }
   latest: number

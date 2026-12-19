@@ -194,7 +194,7 @@ export const deliverySnapshot = z.strictObject({
   recoveries: z.array(
     z.strictObject({
       id,
-      origin: z.enum(['manual', 'alertmanager']),
+      origin: z.enum(['manual', 'alertmanager', 'monitor']),
       severity: z.enum(['critical', 'warning', 'info']),
       resource: id.optional(),
       environment: id.optional(),

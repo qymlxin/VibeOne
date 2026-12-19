@@ -4,6 +4,7 @@ import type { Incident } from '../../packages/contracts/model.ts'
 import { actor, type Context } from './context.ts'
 import { authorize, digest, type Project } from './config.ts'
 import { requireThat } from './errors.ts'
+import { managedIncident } from './monitor.ts'
 import { receive } from './intake.ts'
 import type { Store } from './store.ts'
 
@@ -37,7 +38,8 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
         break
       case 'incident.resolve':
         requireThat(item.status !== 'resolved', '事件已经解决', 409)
-        requireThat(item.origin === 'manual', '上游告警需要 Alertmanager 确认恢复', 409)
+        requireThat(item.origin !== 'alertmanager', '上游告警需要 Alertmanager 确认恢复', 409)
+        requireThat(!managedIncident(store, project, item), '请等待定时巡检确认持续恢复。', 409)
         item.status = 'resolved'
         item.resolvedBy = actor(member)
         item.resolution = c.resolution

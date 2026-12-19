@@ -75,7 +75,7 @@ export async function snapshot(dataDir: string, destination: string) {
 }
 function hold(store: Store, lastEvent: number) {
   const actor = { id: 'recovery', name: '恢复工具' }
-  const counts = { runs: 0, deliveries: 0, releases: 0 }
+  const counts = { runs: 0, deliveries: 0, releases: 0, monitors: 0 }
   const projects = store.db
     .prepare('SELECT DISTINCT project FROM records UNION SELECT DISTINCT project FROM audit')
     .all()
@@ -102,6 +102,23 @@ function hold(store: Store, lastEvent: number) {
         })
         counts.runs++
       }
+    }
+    for (const row of store.list(project, 'monitor')) {
+      store.save(project, 'monitor', {
+        ...row,
+        control: row.control + 1,
+        hold: true,
+        streak: 0,
+        actor: undefined,
+        until: undefined,
+        reason: undefined,
+      })
+      store.event(project, actor, {
+        type: 'probe.paused',
+        subject: row.id,
+        note: '恢复备份后暂停定时巡检',
+      })
+      counts.monitors++
     }
     for (const row of store.list(project, 'feedback', { status: 'sending' })) {
       store.save(project, 'feedback', {

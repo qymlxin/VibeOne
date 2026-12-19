@@ -27,6 +27,7 @@ import { holder } from './environments.ts'
 import { previewRuntime } from './telemetry.ts'
 import { publicTarget } from '../../packages/contracts/merge.ts'
 import { latestBuild } from './builds.ts'
+import { monitorView } from './monitor.ts'
 import { resourceRevision } from './probes.ts'
 import { promotionView } from './promotions.ts'
 
@@ -353,6 +354,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
         owner,
         environment,
         type,
+        monitor: monitorView(store, project, id),
         latest: latest?.resourceRevision === resourceRevision(r) ? latest : undefined,
       }
     }),

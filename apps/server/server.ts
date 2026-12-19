@@ -19,6 +19,7 @@ import { feedbackDesk, performFeedback } from './feedback.ts'
 import { poster } from './feedback-post.ts'
 import { Plugins } from './plugins.ts'
 import { installedConnections, previewConnections } from './connections.ts'
+import { Monitors } from './monitor.ts'
 import { Probes } from './probes.ts'
 import { ChatConnections } from './chat.ts'
 import { draftFromIntake } from './bot.ts'
@@ -280,6 +281,7 @@ export async function createServer(options: ServerOptions) {
       cacheControl: false,
     })
   if (background) {
+    const monitors = new Monitors(store, config, probes)
     // A slow webhook or an expired lease must not stop unrelated queues.
     const inflight = new Map<string, Promise<void>>()
     function start(name: string, action: () => unknown) {
@@ -297,6 +299,7 @@ export async function createServer(options: ServerOptions) {
     }
     const tick = () => {
       start('leases', () => runs.sweep())
+      start('monitors', () => monitors.tick())
       start('plugins', () => plugins.drain())
       start('pipelines', () => pipelines.drain())
     }
@@ -310,6 +313,7 @@ export async function createServer(options: ServerOptions) {
     app.addHook('onClose', async () => {
       clearInterval(interval)
       await Promise.allSettled(inflight.values())
+      await monitors.drain()
       await chat.close()
     })
   }

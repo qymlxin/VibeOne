@@ -6,6 +6,7 @@ import { triage } from './intake.ts'
 import { work } from './work.ts'
 import type { Runs } from './runs.ts'
 import { releaseCommand } from './releases.ts'
+import { controlMonitor } from './monitor.ts'
 import { incidentCommand } from './incidents.ts'
 
 function apply(ctx: Context, runs: Runs, c: Command): Applied {
@@ -31,6 +32,9 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'release.promote':
     case 'release.close':
       return releaseCommand(ctx, c)
+    case 'monitor.pause':
+    case 'monitor.resume':
+      return controlMonitor(ctx, c)
     case 'incident.report':
     case 'incident.acknowledge':
     case 'incident.resolve':

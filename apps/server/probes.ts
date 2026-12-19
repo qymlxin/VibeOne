@@ -243,6 +243,18 @@ export async function measure(
 }
 export class Probes {
   private live = new Set<string>()
+  async scheduled(config: Config, project: string, resource: ResourceConfig) {
+    const key = project + '/' + resource.id
+    if (this.live.has(key)) return
+    this.live.add(key)
+    const started = performance.now()
+    try {
+      const { status, summary } = await measure(config, resource)
+      return { status, summary, latencyMs: Math.round(performance.now() - started) }
+    } finally {
+      this.live.delete(key)
+    }
+  }
   async run(ctx: Context, config: Config, id: string, preview?: Probe['preview']) {
     authorize(ctx.member, 'operator', 'reviewer', 'developer')
     const { project, member, store } = ctx
