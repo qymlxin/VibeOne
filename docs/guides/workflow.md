@@ -41,6 +41,8 @@ The [personal filter](../design/delivery/ownership.md) 我负责 combines open r
 
 7. In 发布与运维 wait for success, resolve related incidents, then run all configured checks within ten minutes of confirmation. Each check must have started after the successful receipt and the latest related recovery. Save the closing observation. A rollback requires its own request, approval, dispatch and receipt. Success returns the work to development. Choose 生成跟进收件 on an incident. When that ticket is attached to a different requirement, both overviews link to each other with the incident title. Use 查看全部关联 for longer lists. The original delivery archive stays unchanged.
 
+   With [a promotion path](../design/delivery/promotion.md), each plan locks its environment and reviewed build. At an intermediate target use 通过本环境 to record the outcome, preserve measurements and release the environment. Prepare a new plan and fallback for the next target. Repeat approval, dispatch, receipt and checks. Only the last step permits 确认交付. Review previous steps under 之前的发布记录. A new build after rework or rollback must start again at the first step.
+
 ## Connect a coding worker
 
 Use a dedicated, isolated machine and OS account for each trusted project repository. A single worker with one persistent checkout root per project keeps all roles on the same workspace. Do not share the platform database, container socket, deployment access, home directories or production secrets. The worker must reach the platform and the chosen vendor. Enforce network and filesystem boundaries outside the SDK. Treat repository instructions and model output as untrusted.

@@ -3,6 +3,7 @@ import type { Release, Requirement } from '../../../packages/contracts/model.ts'
 import { useApp } from './api.ts'
 import { Form, value, type Close } from './ui.tsx'
 import { revision } from './forms.tsx'
+import { NextEnvironment } from './promotion-view.tsx'
 
 type Item = Close & { item: Requirement }
 type Change = Item & { release: Release }
@@ -39,10 +40,10 @@ export function ReworkForm({ item, close }: Item) {
     </Form>
   )
 }
-export function PlanForm({ item, close }: Item) {
+export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: string }) {
   const { ws, apply } = useApp()
   const [id, choose] = useState(
-    (ws.environments.find((env) => !env.occupiedBy) ?? ws.environments[0]!).id,
+    fixedTarget ?? (ws.environments.find((env) => !env.occupiedBy) ?? ws.environments[0]!).id,
   )
   const env = ws.environments.find((e) => e.id === id)
   return (
@@ -67,7 +68,12 @@ export function PlanForm({ item, close }: Item) {
     >
       <label>
         目标环境
-        <select name="environment" value={id} onChange={(e) => choose(e.target.value)}>
+        <select
+          name="environment"
+          value={id}
+          disabled={!!fixedTarget}
+          onChange={(e) => choose(e.target.value)}
+        >
           {ws.environments.map((e) => (
             <option value={e.id} key={e.id}>
               {e.name} · {e.production ? '生产' : '非生产'}
@@ -158,18 +164,19 @@ export function Target({ release: r, rollback = false }: { release: Release; rol
     </div>
   )
 }
-export function DecideForm({ item, release: r, close }: Change) {
+export function DecideForm({ item, release: r, close, changed }: Change & { changed: boolean }) {
   const { ws, apply } = useApp()
   const rollback = r.state === 'rollbackRequested'
   const applicant = rollback ? r.rollbackBy : r.createdBy
   const own = (r.production || ws.separateReviews) && applicant?.id === ws.member.id
   const occupied = ws.environments.find((env) => env.id === r.environment)?.occupiedBy
   const busy = !!occupied && occupied !== item.id
-  const [outcome, choose] = useState<'approve' | 'return'>(own || busy ? 'return' : 'approve')
+  const mustReturn = own || busy || changed
+  const [outcome, choose] = useState<'approve' | 'return'>(mustReturn ? 'return' : 'approve')
   return (
     <Form
       title={rollback ? '审批回滚' : '审批发布'}
-      disabled={outcome === 'approve' && (busy || own)}
+      disabled={outcome === 'approve' && mustReturn}
       close={close}
       submit={outcome === 'approve' ? '批准计划' : '退回计划'}
       danger={outcome === 'return'}
@@ -183,6 +190,7 @@ export function DecideForm({ item, release: r, close }: Change) {
       <Target release={r} rollback={rollback} />
       <p>申请人 · {applicant?.name}</p>
       {busy && <p className="warn">环境由 {occupied} 占用，释放后才能批准。</p>}
+      {changed && <p className="warn">发布配置已变化，请先核对路径，或退回重新制定计划。</p>}
       {own && <p className="warn">当前计划需其他评审成员批准，申请人可退回修改。</p>}
       <label>
         审批决定
@@ -191,7 +199,7 @@ export function DecideForm({ item, release: r, close }: Change) {
           name="outcome"
           onChange={(e) => choose(e.target.value as typeof outcome)}
         >
-          <option value="approve" disabled={own || busy}>
+          <option value="approve" disabled={mustReturn}>
             批准
           </option>
           <option value="return">退回</option>
@@ -292,20 +300,31 @@ export function RollbackForm({ item, release: r, close }: Change) {
   )
 }
 export function CloseForm({ item, release: r, close }: Change) {
-  const { apply } = useApp()
+  const { apply, ws } = useApp()
+  const next = r.promotion?.path[r.promotion.index + 1]
   return (
     <Form
-      title={'确认交付 · ' + item.id}
-      submit="完成交付"
+      title={(next ? '通过本环境 · ' : '确认交付 · ') + item.id}
+      submit={next ? '保存验证记录' : '完成交付'}
       close={close}
-      send={(form, _, key) =>
-        apply({ type: 'release.close', ...revision(item), evidence: value(form, 'evidence') }, key)
-      }
+      send={(form, _, key) => {
+        const ref = { ...revision(item), evidence: value(form, 'evidence') }
+        return apply(
+          next
+            ? { type: 'release.promote', ...ref, nextEnvironment: next }
+            : { type: 'release.close', ...ref },
+          key,
+        )
+      }}
     >
       <Target release={r} />
-      <p>确认时会重新检查观察项和未解决事件。通过后保存交付档案，项目成员可下载。</p>
+      {next ? (
+        <NextEnvironment name={ws.environments.find((t) => t.id === next)?.name ?? next} />
+      ) : (
+        <p>确认时会重新检查观察项和未解决事件。通过后保存交付档案，项目成员可下载。</p>
+      )}
       <label>
-        上线观察结论
+        {next ? '本环境验证结论' : '上线观察结论'}
         <textarea
           required
           name="evidence"

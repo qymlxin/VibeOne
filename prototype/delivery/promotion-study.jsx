@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { ReleasePath, NextEnvironment } from './promotion-view.tsx'
+import { ReleasePath, NextEnvironment } from '../../apps/web/src/promotion-view.tsx'
 export function PromotionStudy({ Modal }) {
   const [phase, set] = useState('blocked')
   const [modal, open] = useState(false)

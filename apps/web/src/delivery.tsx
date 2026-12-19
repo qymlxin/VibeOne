@@ -17,6 +17,7 @@ import {
   type Release,
   type Requirement,
 } from '../../../packages/contracts/model.ts'
+import { ReleasePath } from './promotion-view.tsx'
 import { EvidenceBar } from './evidence.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
@@ -75,9 +76,14 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
           )}
         </section>
       ))}
-      {r.state === 'closed' && (
+      {(r.state === 'closed' || r.state === 'promoted') && (
         <section className="observation-proof">
-          <h3>交付时的健康记录</h3>
+          <h3>{r.state === 'closed' ? '交付时的健康记录' : '本环境通过时的健康记录'}</h3>
+          {r.promotion?.verification && (
+            <p>
+              {r.promotion.verification.actor.name} 验证 · {when(r.promotion.verification.at)}
+            </p>
+          )}
           {r.observations?.length ? (
             r.observations.map((probe) => (
               <article key={probe.id}>
@@ -107,7 +113,9 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
 }
 export function Delivery({ data }: DetailProps) {
   const { ws, go } = useApp()
-  const { item, blocks, incidents } = data
+  const { item, blocks, incidents, promotion } = data
+  const fixedTarget = promotion?.path[promotion.index]
+  const changed = promotion?.changed === true
   const r = item.releases.at(-1)
   const target = ws.environments.find((env) => env.id === r?.environment)
   const other =
@@ -122,20 +130,22 @@ export function Delivery({ data }: DetailProps) {
   const canPlan =
     item.stage === 'release' &&
     allowed(ws.member, 'operator', 'developer') &&
-    (!r || ['failed', 'rejected', 'rolledBack'].includes(r.state))
+    (!r || ['failed', 'rejected', 'rolledBack', 'promoted'].includes(r.state))
   const frozen = blocked(data)
   const observes = r?.state === 'observing'
   const props = { item, close }
   function controls(release: Release) {
     const args = { ...props, release }
     const { state } = release
+    const stopApproval = changed && state === 'requested'
+    const next = release.promotion?.path[release.promotion.index + 1]
     if (state === 'requested' || state === 'rollbackRequested')
       return allowed(ws.member, 'reviewer') ? (
         <button
-          className={other ? 'outline' : 'primary'}
-          onClick={() => open(<DecideForm {...args} />)}
+          className={other || stopApproval ? 'outline' : 'primary'}
+          onClick={() => open(<DecideForm {...args} changed={stopApproval} />)}
         >
-          {other ? '退回计划' : state === 'requested' ? '审批发布' : '审批回滚'}
+          {other || stopApproval ? '退回计划' : state === 'requested' ? '审批发布' : '审批回滚'}
         </button>
       ) : (
         <small>等待评审人员审批</small>
@@ -144,7 +154,7 @@ export function Delivery({ data }: DetailProps) {
       return canOperate ? (
         <button
           className="primary"
-          disabled={!!other}
+          disabled={!!other || (changed && state === 'approved')}
           onClick={() => open(<DispatchForm {...args} />)}
         >
           <Rocket size={15} />
@@ -171,11 +181,11 @@ export function Delivery({ data }: DetailProps) {
           {observes && (
             <button
               className="primary"
-              disabled={blocks.length > 0}
+              disabled={blocks.length > 0 || changed}
               onClick={() => open(<CloseForm {...args} />)}
             >
               <Check size={15} />
-              确认交付
+              {next ? '通过本环境' : '确认交付'}
             </button>
           )}
         </>
@@ -193,13 +203,27 @@ export function Delivery({ data }: DetailProps) {
           )}
           {r && !frozen && controls(r)}
           {canPlan && !frozen && !!ws.environments.length && (
-            <button className="primary" onClick={() => open(<PlanForm {...props} />)}>
+            <button
+              className="primary"
+              disabled={changed}
+              onClick={() => open(<PlanForm {...props} fixedTarget={fixedTarget} />)}
+            >
               <Plus size={15} />
               创建发布计划
             </button>
           )}
         </div>
       </div>
+      {promotion && (
+        <ReleasePath
+          names={promotion.path.map(
+            (id) => ws.environments.find((env) => env.id === id)?.name ?? id,
+          )}
+          index={promotion.index}
+          changed={changed}
+          done={item.stage === 'done'}
+        />
+      )}
       {other && (
         <section className="target-busy">
           <div>
@@ -227,11 +251,13 @@ export function Delivery({ data }: DetailProps) {
         <>
           {r.state === 'closed' && <EvidenceBar item={item} available={data.hasEvidence} />}
           <div className="section-title">
-            <h3>发布计划 {item.releases.length}</h3>
+            <h3>
+              {r.state === 'promoted' ? '上次通过的计划' : '发布计划'} {item.releases.length}
+            </h3>
             <span
               className={
                 'badge ' +
-                (['closed', 'observing'].includes(r.state)
+                (['closed', 'observing', 'promoted'].includes(r.state)
                   ? 'good'
                   : ['failed', 'rollbackFailed'].includes(r.state)
                     ? 'bad'
@@ -252,11 +278,13 @@ export function Delivery({ data }: DetailProps) {
             ].includes(r.state)}
           />
           <Records item={item} release={r} />
-          {r.state !== 'closed' && r.checks.length > 0 && <h3>上线观察项</h3>}
+          {r.state !== 'closed' && r.state !== 'promoted' && r.checks.length > 0 && (
+            <h3>上线观察项</h3>
+          )}
           {observes &&
             (blocks.length ? (
               <div className="note">
-                <strong className="warn">交付前还需处理</strong>
+                <strong className="warn">{promotion ? '验证前还需处理' : '交付前还需处理'}</strong>
                 {blocks.map((block, i) => (
                   <p key={i}>{block}</p>
                 ))}
@@ -267,6 +295,7 @@ export function Delivery({ data }: DetailProps) {
               </p>
             ))}
           {r.state !== 'closed' &&
+            r.state !== 'promoted' &&
             r.checks.map((id) => {
               const resource = ws.resources.find((r) => r.id === id)
               return resource ? (

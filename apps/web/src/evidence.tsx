@@ -47,7 +47,10 @@ function Archive({ item }: { item: Requirement }) {
           checks: snapshot.checks.length,
           attempts: snapshot.releases.reduce((count, r) => count + r.attempts.length, 0),
           observations: snapshot.observations.length,
-          recoveries: snapshot.recoveries.length,
+          recoveries: new Set([
+            ...snapshot.recoveries.map((r) => r.id),
+            ...snapshot.releases.flatMap((r) => r.promotion?.verification?.recoveries ?? []),
+          ]).size,
         },
       }
       return { data, summary }

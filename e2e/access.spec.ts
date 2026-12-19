@@ -867,3 +867,105 @@ test('a signed GitLab issue appears once with its trusted project link and no si
   await page.keyboard.press('Space')
   await expect(entry.getByRole('checkbox')).toBeChecked()
 })
+
+test('a verified path locks targets and requires independent checks and approvals per environment', async ({
+  page,
+  request,
+}, info) => {
+  const { click, button, dialog, fill, choose, submit, approve } = desk(page)
+  const { id, issue, version } = await completedTasks(request, 'CI')
+  const report = await request.post(privateUrl + '/api/hooks/CI/builds', {
+    data: buildEvent(id, version, 'route-' + id),
+    headers: {
+      authorization: 'Bearer ' + testKey(quality.key),
+      'content-type': 'application/cloudevents+json',
+    },
+  })
+  expect(report.ok(), await report.text()).toBe(true)
+  await issue({ type: 'review.submit', evidence: 'PR 21', build: (await report.json()).id })
+  const accept = { type: 'review.decide', outcome: 'approve', reason: 'Passed' }
+  await issue(accept, 'USER_REVIEWER')
+  for (const criterion of [0, 1])
+    await issue(
+      { type: 'review.check', criterion, verdict: 'passed', evidence: 'run 12' },
+      'USER_REVIEWER',
+    )
+  await issue(accept, 'USER_REVIEWER')
+  await page.goto(privateUrl + '/#/CI/work/' + id + '/delivery')
+  await login(page, 'admin')
+  const path = page.locator('.release-path')
+  const current = path.locator('[aria-current=step]')
+  await expect(current).toContainText('预发演练')
+  const configured = page.locator('.subpage')
+  const verify = async (target: string) => {
+    await click('创建发布计划')
+    const select = dialog.locator('[name=environment]')
+    await expect(select).toBeDisabled()
+    await expect(select).toHaveValue(target)
+    await expect(dialog.locator('[name=artifact]')).toHaveValue(artifact)
+    await expect(dialog.locator('[name=artifact]')).toHaveAttribute('readonly', '')
+    await fill('fallback', 'orders:previous')
+    await fill('strategy', '观察响应时间和流量')
+    await submit()
+    await expect(button('下发部署')).toHaveCount(0)
+    await approve('审批发布', '制品和回退方案已核对')
+    await click('下发部署')
+    await submit()
+    await click('记录回执')
+    await choose('result', 'success')
+    await fill('evidence', '部署演练已完成')
+    await submit()
+  }
+  await verify('stage')
+  await expect(button('确认交付')).toHaveCount(0)
+  await expect(button('通过本环境')).toBeDisabled()
+  await click('立即检查')
+  await expect(button('通过本环境')).toBeEnabled()
+  await click('通过本环境')
+  await expect(dialog).toContainText('下一环境 · 最终演练')
+  await dialog.locator('[type=submit]').click()
+  await expect(dialog.locator('[name=evidence]')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(button('通过本环境')).toBeFocused()
+  await click('通过本环境')
+  await fill('evidence', '预发指标已验证')
+  await submit('保存验证记录')
+  await expect(current).toContainText('最终演练')
+  await expect(path.locator('.verified')).toHaveCount(1)
+  await expect(button('查看档案')).toHaveCount(0)
+  await page.reload()
+  await expect(configured).toContainText('预发指标已验证')
+  await expect(configured.locator('.observation-proof')).toContainText('验证')
+  await expect(button('立即检查')).toHaveCount(0)
+  await expect(button('下发部署')).toHaveCount(0)
+  for (const theme of ['dark', 'light'] as const) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    const scan = await new AxeBuilder({ page }).include('.release-path').analyze()
+    expect(scan.violations).toEqual([])
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(path).toBeVisible()
+      expect(await path.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      if (width === 320 || width === 1440) {
+        await path.scrollIntoViewIfNeeded()
+        await page.screenshot({
+          path: info.outputPath('promotion-' + theme + '-' + width + '.png'),
+        })
+      }
+    }
+  }
+  await verify('final')
+  await expect(button('通过本环境')).toHaveCount(0)
+  await expect(button('确认交付')).toBeDisabled()
+  await click('立即检查')
+  await click('确认交付')
+  await fill('evidence', '最终环境健康')
+  await submit('完成交付')
+  await expect(path.locator('.verified')).toHaveCount(2)
+  await click('查看档案')
+  await expect(dialog).toContainText('2 次下发')
+  await expect(dialog).toContainText('2 项检查')
+  await page.keyboard.press('Escape')
+  await configured.getByText('之前的发布记录', { exact: false }).click()
+  await expect(configured.locator('details .observation-proof')).toContainText('HTTP 200')
+})
