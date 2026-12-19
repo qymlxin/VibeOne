@@ -1,5 +1,9 @@
 import { join } from 'node:path'
-import { z } from 'zod'
+import {
+  allowedPaths,
+  checkTraffic,
+  toRouteFile,
+} from '../../../packages/contracts/gateway-rules.ts'
 import { traffic, type RuntimeVersion } from '../../../packages/contracts/runtime.ts'
 import { ensureEdge, edgeReady, edgeFile, reloadEdge, validateEdge } from './edge.ts'
 import { verifyBundle } from './bundles.ts'
@@ -15,7 +19,6 @@ import {
   type Invoke,
 } from './platform.ts'
 import type { GateProfile } from './profile.ts'
-const route = z.strictObject({ traffic })
 function upstreams(profile: GateProfile, version: RuntimeVersion) {
   return traffic.parse(version.traffic).map(({ pool, weight }) => {
     const peer = profile.pools.find((p) => p.pool === pool)
@@ -26,7 +29,8 @@ function upstreams(profile: GateProfile, version: RuntimeVersion) {
 async function candidate(profile: GateProfile, digest: string) {
   const root = await verifyBundle(join(profile.home, 'releases'), digest)
   const path = join(root, 'routes', profile.name + '.json')
-  const version = { digest, ...route.parse(JSON.parse(await checkedText(path))) }
+  const rows = checkTraffic(allowedPaths(profile), JSON.parse(await checkedText(path)))
+  const version = { digest, ...toRouteFile(rows) }
   upstreams(profile, version)
   return version
 }

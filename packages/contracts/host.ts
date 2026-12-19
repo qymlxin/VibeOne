@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { packagePattern, dnsName, validRepository } from './images.ts'
-import { runtimeBinding, runtimeName, sha256 } from './runtime.ts'
+import { runtimeBinding, runtimeName, sha256, routePrefix, maxPaths } from './runtime.ts'
 import { receiverConfig } from './receiver.ts'
 
 const name = runtimeName.refine(
@@ -45,15 +45,24 @@ const upstream = z.strictObject({
   host: z.string().refine(dnsName),
   port: z.int().min(1).max(65535),
 })
+export const pathPolicy = z.strictObject({
+  prefix: routePrefix,
+  pools: z
+    .array(runtimeName)
+    .min(1)
+    .max(32)
+    .refine((names) => new Set(names).size === names.length),
+})
+export type PathPolicy = z.infer<typeof pathPolicy>
+export function matchesRoute(path: string, prefix: string) {
+  return path.startsWith(prefix) || path === prefix.slice(0, -1)
+}
 const gateway = service.extend({
   home: path,
   file: path,
   host: z.string().refine((n) => dnsName(n) && n.includes('.')),
-  prefix: z
-    .string()
-    .max(90)
-    .regex(/^\/(?:[a-zA-Z0-9_-]+\/)*$/)
-    .default('/'),
+  prefix: routePrefix.default('/'),
+  paths: z.array(pathPolicy).min(2).max(maxPaths).optional(),
   pools: z
     .array(upstream)
     .min(1)
@@ -102,6 +111,31 @@ export const profileConfig = z
       entryPoint: runtimeName,
     }),
   ])
+  .refine(
+    (p) => {
+      if (!('paths' in p) || !p.paths) return true
+      const { paths, prefix, pools, probe } = p
+      if (probe.includes('//') || new Set(paths.map((r) => r.prefix)).size !== paths.length)
+        return false
+      const names = new Set(pools.map((p) => p.pool))
+      return paths.every((route) => {
+        const check = route.prefix + probe.slice(1)
+        return (
+          route.prefix.startsWith(prefix) &&
+          route.pools.every((pool) => names.has(pool)) &&
+          !paths.some(
+            (other) =>
+              other.prefix.length > route.prefix.length && matchesRoute(check, other.prefix),
+          )
+        )
+      })
+    },
+    {
+      path: ['paths'],
+      message:
+        'Check the prefix boundary, distinct allowed upstreams and health path for every route',
+    },
+  )
   .refine((p) => p.kind !== 'nginx' || p.config !== p.file)
   .refine((p) => p.kind !== 'compose' || p.file !== p.override)
 export type Profile = z.infer<typeof profileConfig>

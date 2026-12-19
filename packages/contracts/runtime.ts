@@ -24,7 +24,29 @@ export const traffic = z
       new Set(rows.map((row) => row.pool)).size === rows.length,
     'Expected distinct pool names totalling 100 percent',
   )
-export const runtimeVersion = z.strictObject({ digest: sha256, traffic: traffic.optional() })
+export const maxPaths = 8
+export const routePrefix = z
+  .string()
+  .max(90)
+  .regex(/^\/(?:[a-zA-Z0-9_-]+\/)*$/)
+export const routeRows = z
+  .array(z.strictObject({ prefix: routePrefix, traffic }))
+  .min(2)
+  .max(maxPaths)
+  .refine(
+    (rows) => new Set(rows.map((r) => r.prefix)).size === rows.length,
+    'Expected distinct route paths',
+  )
+const distribution = { traffic: traffic.optional(), routes: routeRows.optional() }
+export const routeFile = z
+  .strictObject(distribution)
+  .refine(
+    (v) => Boolean(v.traffic) !== Boolean(v.routes),
+    'Expected either one traffic list or a complete path table',
+  )
+export const runtimeVersion = z
+  .strictObject({ digest: sha256, ...distribution })
+  .refine((v) => !(v.traffic && v.routes))
 export const runtimeChange = z.strictObject({ current: runtimeVersion, candidate: runtimeVersion })
 export const runtimeReading = z
   .strictObject({
@@ -35,11 +57,30 @@ export const runtimeReading = z
   })
   .refine(({ target, current, candidate }) => {
     const gateway = isGateway(target.kind)
+    if (gateway !== Boolean(current.traffic || current.routes)) return false
+    if (current.routes) {
+      const boundary = target.scope.split(' ')[1]
+      if (
+        !boundary ||
+        !routePrefix.safeParse(boundary).success ||
+        current.routes.some((r) => !r.prefix.startsWith(boundary))
+      )
+        return false
+    }
+    if (!candidate) return true
+    if (
+      current.digest === candidate.digest ||
+      Boolean(current.traffic) !== Boolean(candidate.traffic) ||
+      current.routes?.length !== candidate.routes?.length
+    )
+      return false
     return (
-      gateway === !!current.traffic &&
-      (!candidate || (gateway === !!candidate.traffic && current.digest !== candidate.digest))
+      !current.routes ||
+      current.routes.every((row, i) => row.prefix === candidate.routes?.[i]?.prefix)
     )
   })
+export type RouteFile = z.infer<typeof routeFile>
+export type TrafficPath = z.infer<typeof routeRows>[number]
 export type RuntimeVersion = z.infer<typeof runtimeVersion>
 export type RuntimeChange = z.infer<typeof runtimeChange>
 export type RuntimeReading = z.infer<typeof runtimeReading>
