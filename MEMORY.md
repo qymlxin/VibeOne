@@ -157,3 +157,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified four real mutations against a disposable two-replica K3s workload with a separate receiver. Three synthetic tickets exercised rollback and two closures. Added a read-only CLI inspection design.
 - Added a one-read inspection command. Four scoped tests and a live K3s inspection verified the original digest at generation five with two available replicas.
 - Documented independent receiver configuration and recovery with the new sample. A clean install of the isolated workspace passed offline validation and loopback readiness without either coding SDK. Docker service and Compose replacement passed again.
+- Designed a local rehearsal before advertising coding capacity. It uses the existing checkout and review pipeline and must never contact a service or either model during the check.
