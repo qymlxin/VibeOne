@@ -112,6 +112,15 @@ const projectSchema = z.strictObject({
   separateReviews: z.boolean().default(false),
   requirePrototype: z.boolean().default(false),
   members: z.array(name.extend({ roles: z.array(z.enum(permissions)).min(1) })).min(1),
+  jira: z
+    .strictObject({
+      secret: secretRef,
+      site: z.string().regex(/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/),
+      projectId: z.string().regex(/^[1-9]\d{0,19}$/),
+      projectKey: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/),
+      label: z.string().regex(/^[\w.-]{1,100}$/),
+    })
+    .optional(),
   gitlab: z
     .strictObject({
       secret: secretRef,
@@ -294,6 +303,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       project.quality?.key,
       project.github?.secret,
       project.gitlab?.secret,
+      project.jira?.secret,
     ])
       register(key)
     if (project.gitlab) {

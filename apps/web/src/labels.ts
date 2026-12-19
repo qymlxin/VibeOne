@@ -67,6 +67,7 @@ export const sourceText: Record<Source, string> = {
   manual: '手动',
   github: 'GitHub',
   gitlab: 'GitLab',
+  jira: 'Jira',
   cloudevents: '工单',
   incident: '运维反馈',
   feishu: '飞书',

@@ -44,6 +44,7 @@ test('personal accounts cannot impersonate internal audit actors', () => {
     'recovery',
     'channel-github',
     'channel-gitlab',
+    'channel-jira',
     'channel-feishu',
     'channel-dingtalk',
     'channel-cloudevents',

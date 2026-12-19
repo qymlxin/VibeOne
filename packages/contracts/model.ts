@@ -67,6 +67,7 @@ export const sources = [
   'manual',
   'github',
   'gitlab',
+  'jira',
   'feishu',
   'dingtalk',
   'cloudevents',
