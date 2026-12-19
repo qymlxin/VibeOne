@@ -23,3 +23,11 @@ Check light and dark layouts at 320–1440 px, long text, Escape and keyboard su
 ## Focus after closing a decision
 
 The integrated reviewer scenario exposed a competing focus restoration. Both desktop and narrow tests ended on the opener. Validate the actual modal path in the study. Escape returns to the opener. Explicit navigation or a successful save returns to the latest findings heading, even if an older version was selected. Use the modal close lifecycle and the destination render, independent of animation timing.
+
+## Route unresolved work to the people who can act
+
+Follow [GitLab to-do grouping](https://docs.gitlab.com/user/todos/) and the [notification reasons used by GitHub](https://docs.github.com/en/rest/activity/notifications). The existing personal inbox gains a reason called **评审问题**. Show one current row per requirement to the owner and current submitter with a working role. Deduplicate the same person. Use the usual row layout and icon size, stage and unresolved count. Opening the row marks it read and selects **方案与评审**. Do not include a finding body in the notification.
+
+Opening or reopening a finding creates a new unread notice. A smaller set retains its read receipt. Rework keeps the notice. Handover or resubmission moves it to current participants. Resolution or withdrawal removes it. When an owner or submitter replies during review, refresh the existing eligible reviewer notification. Keep independent approval exclusions and per-project read boundaries.
+
+Use a standalone copy of **我的通知** with sample cases before connecting it. Validate source filtering, keyboard activation, empty, error, read and navigation states in light and dark themes at desktop and phone widths. Repeat with real commands, role changes and receipt checks.
