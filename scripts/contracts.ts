@@ -448,7 +448,7 @@ function api(version: string) {
     summary: 'Send selected pending items to the configured intake bot for a draft',
     auth: 'member',
     description:
-      'Use the workspace draftTarget.revision and the displayed intake versions in order. Supply a new request UUID for each confirmation. A repeat of that request never dispatches again. The items-only form is limited to legacy cloud services, with no replay protection or retained draft.',
+      'Use the workspace draftTarget.revision and the displayed intake versions in order. Supply a new request UUID for each confirmation. A repeat of that request never dispatches again. To limit the outgoing copies, specify excerpts for all items and check the exact reviewed array digest. The items-only form is limited to legacy cloud services, with no replay protection or retained draft.',
     body: { [json]: 'DraftRequest' },
     result: 'DraftResult',
   })

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { excerptLimit } from './draft-excerpts.ts'
 import { validDraftEndpoint } from './draft-url.ts'
 import type { Actor, Intake, RecordBase } from './model.ts'
 import { brief, questions, selection } from './commands.ts'
@@ -69,14 +70,42 @@ export const intakeDraftResponse = envelope
 export type DraftPayload = z.infer<typeof intakeDraftRequest>
 export type DraftSuggestion = z.infer<typeof intakeDraftResponse>
 
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
+const retainedSpan = z
+  .strictObject({ start: z.int().min(0).max(23999), end: z.int().min(1).max(24000) })
+  .refine((r) => r.start < r.end)
+const excerptProof = z.strictObject({
+  ranges: z
+    .array(
+      z
+        .array(retainedSpan)
+        .min(1)
+        .max(excerptLimit)
+        .refine((spans) => spans.every((s, i) => !i || s.start > spans[i - 1]!.end)),
+    )
+    .min(1)
+    .max(30)
+    .describe(
+      'One list per message in reviewed order. Keep non-touching [start,end) spans on the original UTF-16 text, respecting surrogate pairs and CRLF. Replace each gap including either edge with 〔已省略〕.',
+    ),
+  sha256: sha256.describe(
+    'Lowercase SHA-256 of JSON.stringify(messages) in UTF-8, after clipping.',
+  ),
+})
+
 export const reviewedInput = z
   .strictObject({
     items: selection,
     versions: z.array(z.int().positive()).min(1).max(30),
-    target: z.string().regex(/^[0-9a-f]{64}$/),
+    target: sha256,
+    excerpts: excerptProof.optional(),
     request: z.uuidv4(),
   })
-  .refine((row) => row.items.length === row.versions.length)
+  .refine(
+    (row) =>
+      row.items.length === row.versions.length &&
+      (!row.excerpts || row.excerpts.ranges.length === row.items.length),
+  )
 export type ReviewedInput = z.infer<typeof reviewedInput>
 const provider = z.enum(['ark', 'bailian', 'enterprise'])
 export type DraftTarget = {
@@ -88,6 +117,7 @@ export interface IntakeDraft extends RecordBase {
   actor: Actor
   provider: DraftTarget['provider']
   target: string
+  excerpts?: ReviewedInput['excerpts']
   sources: { id: string; version: number }[]
   status: 'requested' | 'failed' | 'outdated' | 'ready' | 'adopted' | 'discarded'
   result?: Pick<DraftSuggestion, 'draft' | 'references'>
@@ -99,6 +129,7 @@ const draftReceipt = z.strictObject({
   actor: z.string(),
   at: z.iso.datetime(),
   provider,
+  excerpts: excerptProof.optional(),
   references: sourceNumbers.optional(),
 })
 export const reviewedDraft = draftBrief.extend({ receipt: draftReceipt })

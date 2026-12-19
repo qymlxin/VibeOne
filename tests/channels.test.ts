@@ -96,7 +96,10 @@ test('intake bot only transmits selected text to a fixed cloud, validates answer
     draftFromIntake({ ...ctx, member: member('developer') }, config, body),
     Problem,
   )
-  const input = promptFor(project.bot!, store.list('ONE', 'intake'))
+  const input = promptFor(
+    project.bot!,
+    store.list('ONE', 'intake').map((i) => i.text),
+  )
   assert.doesNotMatch(JSON.stringify(input), /private|external-id|ARK_SECRET|tools/)
   assert.equal(
     botUrl({

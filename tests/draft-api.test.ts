@@ -2,7 +2,7 @@ import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { fixture, sampleBrief, settings, testKey } from './fixtures.ts'
-import { loadConfig } from '../apps/server/config.ts'
+import { digest, loadConfig } from '../apps/server/config.ts'
 import { receive } from '../apps/server/intake.ts'
 import { createServer } from '../apps/server/server.ts'
 import { intakeFormat } from '../packages/contracts/intake-drafts.ts'
@@ -17,10 +17,15 @@ const draft = {
 }
 const origin = 'https://workspace.example'
 
-async function lab(t: TestContext, send: typeof fetch, patch: object = bot) {
+async function lab(
+  t: TestContext,
+  send: typeof fetch,
+  patch: object = bot,
+  texts = ['核对报表', '标明数据范围'],
+) {
   const { config, store, project } = fixture(t, { bot: patch })
   const items = store.atomic(() =>
-    ['核对报表', '标明数据范围'].map(
+    texts.map(
       (text, i) =>
         receive(store, 'ONE', {
           source: 'jira',
@@ -206,4 +211,194 @@ test('the reviewed flow retains cloud endpoint isolation and accepts an ordinary
   assert.equal(result.statusCode, 200)
   assert.equal(result.json().receipt.provider, 'ark')
   assert.equal(result.json().receipt.references, undefined)
+})
+
+const clouds = [
+  { provider: 'ark', model: 'text', key: 'ARK_SAMPLE' },
+  {
+    provider: 'bailian',
+    model: 'text',
+    key: 'BAILIAN_SAMPLE',
+    workspace: 'ws-1',
+    region: 'cn-beijing',
+  },
+]
+const range = (start: number, end: number) => ({ start, end })
+const rawMessages = [
+  'LOCAL_PHONE_7\r\n导出🔒明细。LOCAL_CARD_9退款负数。',
+  '只看本店。LOCAL_TRACE_3',
+]
+const clipped = ['〔已省略〕导出🔒明细。〔已省略〕退款负数。', '只看本店。〔已省略〕']
+function evidence() {
+  const retained = (index: number, value: string) => {
+    const start = rawMessages[index]!.indexOf(value)
+    assert.ok(start >= 0)
+    return range(start, start + value.length)
+  }
+  return {
+    ranges: [[retained(0, '导出🔒明细。'), retained(0, '退款负数。')], [retained(1, '只看本店。')]],
+    sha256: digest(JSON.stringify(clipped)),
+  }
+}
+
+for (const policy of [bot, ...clouds]) {
+  test(
+    policy.provider +
+      ' receives only the exact excerpts, once, with local evidence after human adoption',
+    async (t) => {
+      const calls: string[] = []
+      const { call, items, input, store } = await lab(
+        t,
+        async (url, opts) => {
+          const payload = String(opts?.body)
+          calls.push(payload)
+          const body = JSON.parse(payload)
+          if (policy.provider === 'enterprise') {
+            assert.equal(url, endpoint)
+            assert.deepEqual(body, {
+              format: intakeFormat,
+              request: input.request,
+              messages: clipped,
+            })
+            return Response.json({
+              format: body.format,
+              request: body.request,
+              draft,
+              references: [[2, 1]],
+            })
+          }
+          assert.equal(
+            url,
+            policy.provider === 'ark'
+              ? 'https://ark.cn-beijing.volces.com/api/v3/chat/completions'
+              : 'https://ws-1.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
+          )
+          assert.deepEqual(Object.keys(body).sort(), ['messages', 'model'])
+          assert.equal(body.messages.length, 2)
+          assert.deepEqual(body.messages[1], { role: 'user', content: JSON.stringify(clipped) })
+          return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] })
+        },
+        policy,
+        rawMessages,
+      )
+      const excerpts = evidence(),
+        selection = { ...input, excerpts }
+      assert.equal((await call('draft', selection, 'VIEWER')).statusCode, 403)
+      assert.equal(calls.length, 0)
+      const sent = await call('draft', selection)
+      assert.equal(sent.statusCode, 200)
+      assert.deepEqual(sent.json().receipt.excerpts, excerpts)
+      assert.deepEqual((await call('draft', selection)).json(), sent.json())
+      assert.equal((await call('draft', input)).statusCode, 409)
+      const narrower = evidence()
+      narrower.ranges[0]!.pop()
+      narrower.sha256 = digest(JSON.stringify(['〔已省略〕导出🔒明细。〔已省略〕', clipped[1]]))
+      assert.equal((await call('draft', { ...input, excerpts: narrower })).statusCode, 409)
+      assert.equal(
+        (await call('draft', { ...selection, items: [...items].reverse() })).statusCode,
+        409,
+      )
+      assert.equal((await call('draft', selection, 'ADMIN')).statusCode, 409)
+      assert.equal(calls.length, 1)
+      assert.doesNotMatch(
+        calls[0]!,
+        /LOCAL_|private-channel|Private sender|ranges|excerpts|sha256|ticket-/,
+      )
+      assert.doesNotMatch(JSON.stringify(store.history('ONE')), /LOCAL_|只看本店|导出🔒|sha256/)
+      assert.doesNotMatch(
+        JSON.stringify(store.get('ONE', 'intakeDraft', input.request)),
+        /LOCAL_|只看本店|导出🔒/,
+      )
+      assert.equal(store.count('ONE', 'requirement'), 0)
+      assert.equal(store.count('ONE', 'run'), 0)
+      const personal = await call('drafts/' + input.request)
+      assert.deepEqual(personal.json().draft, sent.json())
+      assert.deepEqual(
+        personal.json().entries.map((e: { text: string }) => e.text),
+        rawMessages,
+      )
+      const created = await call('commands', {
+        type: 'requirement.create',
+        items,
+        draft: input.request,
+        value: sampleBrief,
+      })
+      assert.equal(created.statusCode, 200)
+      const record = await call('drafts/' + input.request, undefined, 'VIEWER')
+      assert.deepEqual(record.json().draft.receipt.excerpts, excerpts)
+      assert.deepEqual(
+        record.json().entries.map((e: { text: string }) => e.text),
+        rawMessages,
+      )
+      assert.equal(calls.length, 1)
+      assert.equal(store.count('ONE', 'run'), 0)
+    },
+  )
+}
+
+test('malformed, incomplete, stale and unconfirmed selections never fall back to legacy full-text cloud delivery', async (t) => {
+  let attempts = 0
+  const { call, input, store } = await lab(
+    t,
+    async () => {
+      attempts++
+      throw Error('unexpected')
+    },
+    clouds[0]!,
+    rawMessages,
+  )
+  const proof = evidence(),
+    item = proof.ranges[1]!
+  const split = rawMessages[0]!.indexOf('🔒') + 1
+  const cases: [number, unknown][] = [
+    [400, null],
+    [400, { ranges: proof.ranges }],
+    [400, { ...proof, ranges: [item] }],
+    [400, { ...proof, ranges: [[], item] }],
+    [400, { ...proof, ranges: [[range(0, 4), range(3, 6)], item] }],
+    [400, { ...proof, ranges: [[range(0, 3), range(3, 6)], item] }],
+    [422, { ...proof, ranges: [[range(0, split)], item] }],
+    [422, { ...proof, ranges: [[range(0, rawMessages[0]!.indexOf('\n'))], item] }],
+    [400, { ...proof, replacement: 'manual text' }],
+    [409, { ...proof, sha256: '0'.repeat(64) }],
+  ]
+  for (const [status, excerpts] of cases) {
+    const result = await call('draft', { ...input, excerpts })
+    assert.equal(result.statusCode, status)
+    assert.doesNotMatch(result.body, /LOCAL_|导出🔒|manual text/)
+  }
+  assert.equal((await call('draft', { items: input.items, excerpts: proof })).statusCode, 400)
+  assert.equal(
+    (await call('draft', { ...input, versions: [1, 2], excerpts: proof })).statusCode,
+    409,
+  )
+  assert.equal(attempts, 0)
+  assert.equal(store.count('ONE', 'intakeDraft'), 0)
+})
+
+test('limits apply after adding all omission markers, allowing long originals to be shortened safely', async (t) => {
+  const received: string[][] = []
+  const { call, input } = await lab(
+    t,
+    async (_, opts) => {
+      const { format, request, messages } = JSON.parse(String(opts?.body))
+      received.push(messages)
+      return Response.json({ format, request, draft })
+    },
+    bot,
+    ['a'.repeat(24000), 'b'.repeat(24000)],
+  )
+  const proof = (a: number, b: number) => {
+    const copies = ['a'.repeat(a) + '〔已省略〕', 'b'.repeat(b) + '〔已省略〕']
+    return {
+      ...input,
+      excerpts: { ranges: [[range(0, a)], [range(0, b)]], sha256: digest(JSON.stringify(copies)) },
+    }
+  }
+  assert.equal((await call('draft', input)).statusCode, 422)
+  assert.equal((await call('draft', proof(23999, 1))).statusCode, 422)
+  assert.equal((await call('draft', proof(16000, 16000))).statusCode, 422)
+  assert.equal(received.length, 0)
+  assert.equal((await call('draft', proof(1, 2))).statusCode, 200)
+  assert.deepEqual(received, [['a〔已省略〕', 'bb〔已省略〕']])
 })

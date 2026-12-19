@@ -6,10 +6,9 @@ import {
   type DraftTarget,
   type IntakeDraft,
 } from '../../packages/contracts/intake-drafts.ts'
-import { reserveDraft, finishDraft } from './draft-receipts.ts'
+import { draftCopies, reserveDraft, finishDraft } from './draft-receipts.ts'
 import { enterpriseDraft } from './enterprise-draft.ts'
 import { selection } from '../../packages/contracts/commands.ts'
-import type { Intake } from '../../packages/contracts/model.ts'
 import { authorize, digest, type Config, type Project } from './config.ts'
 import { type Context } from './context.ts'
 import { Problem, requireThat } from './errors.ts'
@@ -42,9 +41,9 @@ export function draftTarget(project: Project): DraftTarget | undefined {
     revision: digest(JSON.stringify([project.id, bot])),
   }
 }
-export function promptFor(bot: Bot, entries: Intake[]) {
+export function promptFor(bot: Bot, messages: string[]) {
   requireThat(bot.provider !== 'enterprise', '企业整理服务不接受模型指令')
-  const text = JSON.stringify(entries.map(({ text }) => text))
+  const text = JSON.stringify(messages)
   requireThat(text.length <= 32000, '所选内容过长，请减少收件或分批整理')
   return {
     model: bot.model,
@@ -78,20 +77,19 @@ export async function draftFromIntake(
   requireThat(bot && destination, '当前项目未配置需求整理机器人', 503, 'bot_unavailable')
   const reviewed = 'request' in input ? input : undefined
   requireThat(reviewed || bot.provider !== 'enterprise', '请先核对企业接收方与所选消息版本')
-  const entries = pending(store, project.id, items)
-  const messages = entries.map((i) => i.text)
-  requireThat(JSON.stringify(messages).length <= 32000, '所选内容过长，请减少收件或分批整理')
+  const entries = () => pending(store, project.id, items)
   const approval = reviewed
-    ? store.atomic(() => reserveDraft(ctx, reviewed, destination, entries))
+    ? store.atomic(() => reserveDraft(ctx, reviewed, destination, entries()))
     : undefined
   if (approval?.existing) return approval.existing
+  const messages = approval ? approval.messages : draftCopies(entries())
   const reservation = approval?.record
   const legacyAudit = (type: string) =>
     store.atomic(() =>
       store.event(project.id, member, {
         type,
         subject: items[0]!,
-        note: bot.provider + ' · ' + entries.length,
+        note: bot.provider + ' · ' + items.length,
       }),
     )
   if (!reservation) legacyAudit('intake.draftRequested')
@@ -112,7 +110,7 @@ export async function draftFromIntake(
         headers: { authorization: 'Bearer ' + credential, 'content-type': 'application/json' },
         redirect: 'error',
         signal: AbortSignal.timeout(45_000),
-        body: JSON.stringify(promptFor(bot, entries)),
+        body: JSON.stringify(promptFor(bot, messages)),
       })
       result = { draft: parseDraft(JSON.parse(await limitedText(res, 256 * 1024))) }
     }

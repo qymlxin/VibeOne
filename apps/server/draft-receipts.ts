@@ -7,8 +7,9 @@ import type {
   OpenDraft,
   ReviewedDraft,
 } from '../../packages/contracts/intake-drafts.ts'
+import { excerpt } from '../../packages/contracts/draft-excerpts.ts'
 import { allowed, type Intake } from '../../packages/contracts/model.ts'
-import { authorize } from './config.ts'
+import { authorize, digest } from './config.ts'
 import { actor, type Context } from './context.ts'
 import { conflict, notFound, requireThat } from './errors.ts'
 
@@ -50,9 +51,25 @@ function response(row: IntakeDraft): ReviewedDraft {
       provider: row.provider,
       actor: row.actor.name,
       at: row.createdAt,
+      ...(row.excerpts ? { excerpts: row.excerpts } : {}),
       ...(row.result.references ? { references: row.result.references } : {}),
     },
   }
+}
+
+// Construct the only business text a provider can see, before reserving or dispatching.
+export function draftCopies(entries: Intake[], proof?: ReviewedInput['excerpts']) {
+  if (proof && proof.ranges.length !== entries.length) conflict('片段与所选消息不一致，请重新核对')
+  const messages = entries.map(({ text }, i) => {
+    if (!proof) return text
+    const copy = excerpt(text, proof.ranges[i]!)
+    requireThat(copy && copy.length <= 24000, '片段无效或单条超过限制，请重新核对')
+    return copy
+  })
+  const body = JSON.stringify(messages)
+  requireThat(body.length <= 32000, '所选内容过长，请缩短片段或分批整理')
+  if (proof && proof.sha256 !== digest(body)) conflict('发送副本与预览不一致，请重新核对')
+  return messages
 }
 
 // Called with the current ordered sources inside the reservation transaction.
@@ -80,12 +97,14 @@ export function reserveDraft(
     if (
       prior.actor.id !== member.id ||
       prior.target !== input.target ||
+      JSON.stringify(prior.excerpts) !== JSON.stringify(input.excerpts) ||
       prior.status !== 'ready' ||
       !fresh(prior, entries)
     )
       conflict('此请求已有记录，未再次发送。请查看「我的草稿」')
     return { existing: response(prior) }
   }
+  const messages = draftCopies(entries, input.excerpts)
   const record = store.insert(
     project.id,
     'intakeDraft',
@@ -94,12 +113,13 @@ export function reserveDraft(
       provider: destination.provider,
       status: 'requested',
       actor: actor(member),
+      ...(input.excerpts ? { excerpts: input.excerpts } : {}),
       sources: entries.map(({ id, version }) => ({ id, version })),
     },
     input.request,
   )
   event(ctx, record, 'intake.draftRequested')
-  return { record }
+  return { record, messages }
 }
 
 export function finishDraft(
@@ -187,6 +207,7 @@ export function readDraft(ctx: Context, id: string): OpenDraft {
       notFound()
     store.get(project.id, 'requirement', row.requirement)
   } else if (!fresh(row, entries)) conflict('草稿来源已经变化，请重新核对')
+  if (row.excerpts) draftCopies(entries, row.excerpts)
   return { draft: response(row), entries }
 }
 
