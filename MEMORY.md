@@ -2,6 +2,14 @@
 
 Start at the latest entry below and [design](docs/design/delivery/product.md). Update this pair in every feature commit. Commits use Conventional Commits with ASCII English. Keep credentials, local paths and customer data out.
 
+## Handoff · 20 December 2026 (UTC+8)
+
+[Open work by owner and acceptance evidence](docs/guides/handoff-0.3.1.md) · [Package identity](docs/guides/release-0.3-verification.md) · [Capacity](docs/guides/capacity-0.3.md) · [Declaration review](docs/guides/distribution-review.md) · [Demonstration](docs/guides/walkthrough.md)
+
+The user requested a hard stop by 07:20 local time. Use the unsigned private trial 0.3.1 from `9e6d190`, verifier from `1787b39`, and the newer engineering tools on `feat/requirements-platform`. Keep 0.3.0 out of production distribution. Leave the original working directory intact. No remote push, customer changes or paid SDK calls. Keep the [approved four-bar mark](assets/brand/README.md), the two official coding SDKs, draft-only intake and human gates. Research, design and validate the prototype before implementing UI changes.
+
+Resume with the 48-client Traefik first-wave delay. Distribution reviews and signing, real enterprise channels, capped model trials, enterprise identity, native targets, disaster recovery and final customer acceptance still require owners and evidence. Shared SaaS, multi-writer storage, automated regional failover, billing, commercial licensing services, a multilingual UI and desktop migration remain unimplemented.
+
 ## Decisions and verified increments
 - Baseline 2820a8a. Reviewed Orca, Dimo, Plane, Symphony, Argo, prior operations design and official contracts. Findings in docs/design/delivery/research.md. SDK-only coding, separate intake bot.
 - ADR 0002 replaces desktop ADR 0001. Product stages, review rights, deployment receipts and failure cases are designed. UI prototype and verification precede production code.
@@ -785,3 +793,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Distinguish missing declarations, free-form names, expressions and identifier fields in each of the seven verified inventories. Keep image contents separate from optional dependency records. Leave rights decisions with the distributor.
 - The read-only declaration review requires the approved manifest digest, release revision and platform. Eighteen focused pilot tests passed. Both kits reproduced identical reports on rerun, and all 14 documents matched source bytes and zero-based component positions. Ten invalid invocations returned no report. The result does not grant release approval.
 - Both image reports have 257 non-file entries each, six lacking a declaration and 66 using free-form names. The runner inventory has 10 missing entries. The local Claude Agent SDK includes LICENSE.md. Confirm product rights and vendor terms separately. Reports and paired guidance are in docs/guides/distribution-review.md.
+- Added a handoff by owner, the next performance investigation and instructions for recovering the internal development branch on top of 2820a8a. Tested the procedure on a separate baseline-only repository. The source-only rehearsal at 1f87578 passed 847 Node tests, local Kustomize, Helm 3 and 4, offline installer verification and archive integrity.

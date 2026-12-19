@@ -4,7 +4,7 @@
 
 Start with the scenario below. Each section pairs operating instructions with design decisions and test scope. For extension points, see the [plugin SDK](../packages/plugin-sdk/README.md).
 
-[Follow one requirement from intake to incident recovery](guides/walkthrough.md)
+[Engineering handoff and remaining work](guides/handoff-0.3.1.md) · [Follow one requirement from intake to incident recovery](guides/walkthrough.md)
 
 ## Receive and install a release
 
