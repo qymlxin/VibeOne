@@ -209,3 +209,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added validated receiver examples for all eight profiles, bundled gateway and Compose templates, and a sample preview to Docker canary to Kubernetes production path.
 - Added English and Chinese operator instructions for host profiles, CI packages, traffic checks, configuration examples, recovery and Linux lab reproduction.
 - Full regression revealed an undefined preview property differed from stored evidence. Optional fields are now absent consistently in returned and persisted probes.
+- Designed the integration catalog, typed changes, credential isolation, host-side validation, atomic application and reviewed rollback. See docs/design/delivery/connections.
