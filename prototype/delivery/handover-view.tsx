@@ -13,6 +13,7 @@ import {
   type Outcome,
   type RecordBook,
 } from '../../packages/contracts/handover.ts'
+import { validDay, validReason } from '../../packages/contracts/acceptance-record.ts'
 import { areas, checkText, outcomeText } from './handover-copy.ts'
 import './handover.css'
 
@@ -202,11 +203,10 @@ export function Handover({ release, practice = false, read, download }: Props) {
     if (!identifier.test(evidence)) return invalidField('evidence', '证据编号无效。' + invalidCode)
     if (outcome === 'blocked') {
       if (!identifier.test(owner)) return invalidField('owner', '请填写跟进人代号。' + invalidCode)
-      if (!/^\d{4}-\d\d-\d\d$/.test(due) || !Number.isFinite(Date.parse(due)))
-        return invalidField('due', '请设置有效的 UTC 截止日。')
+      if (!validDay(due)) return invalidField('due', '请设置有效的 UTC 截止日。')
     }
     if (outcome !== 'passed' && !reason) return invalidField('reason', '请简述本次结论的原因。')
-    if (reason && (/[\u0000-\u001f\u007f]/.test(reason) || reason.length > 180))
+    if (reason && !validReason(reason))
       return invalidField('reason', '请使用 180 字以内的单行说明。')
     const entry: Outcome = {
       check: focused,

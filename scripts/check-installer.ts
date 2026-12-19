@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { checkAcceptance } from './check-acceptance.ts'
 import { checkBrowserNotices } from './browser-notices.ts'
 import { chromium } from '@playwright/test'
 
@@ -136,6 +137,7 @@ try {
   await page.reload()
   assert.equal(await field('站点域名').inputValue(), '')
   assert.equal(await field('服务镜像').inputValue(), '')
+  await checkAcceptance(page, file, html)
   assert.deepEqual(errors, [])
   console.log(
     'Offline installer • pinned code and styles, no network, brand, exact Compose, Gateway and four recovery downloads and reset passed',

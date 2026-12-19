@@ -13,6 +13,8 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { bindInstaller } from './acceptance-binding.ts'
+import { parseBuild } from '../packages/contracts/acceptance-record.ts'
 import { hasSignatureOptions } from './release-signature.ts'
 import { imageInventoryFile, scanImage } from './service-inventory.ts'
 import { scopes, workspaceInventory } from './inventory.ts'
@@ -130,8 +132,7 @@ async function prepare(work: string, withImage: boolean, imageSbom: boolean, pla
   const study = join(source, 'prototype/delivery')
   run(study, 'npm', ...install, '--workspaces=false', '--include=optional')
   run(study, process.execPath, 'build.mjs')
-  for (const name of ['preview.html', 'install.html'])
-    copyFileSync(join(study, name), join(output, name), constants.COPYFILE_EXCL)
+  copyFileSync(join(study, 'preview.html'), join(output, 'preview.html'), constants.COPYFILE_EXCL)
   copyFileSync(join(source, 'compose.yaml'), join(output, 'compose.yaml'))
   const image = withImage ? imageFor(source, output, version, revision, platform) : undefined
   if (imageSbom) {
@@ -147,13 +148,16 @@ async function prepare(work: string, withImage: boolean, imageSbom: boolean, pla
       : guide.replace(/\n## (?:Optional offline service image|可选离线服务镜像)\n[\s\S]*$/, '\n')
     writeFileSync(join(output, file), body.trimEnd() + '\n', { flag: 'wx' })
   }
-  json(join(output, 'manifest.json'), {
+  const manifest = parseBuild({
     format: imageSbom ? scannedFormat : releaseFormat,
     version,
     revision,
     sourceFiles: count,
-    image,
+    ...(image ? { image } : {}),
   })
+  json(join(output, 'manifest.json'), manifest)
+  const html = bindInstaller(readFileSync(join(study, 'install.html'), 'utf8'), manifest)
+  writeFileSync(join(output, 'install.html'), html, { flag: 'wx', mode: 0o600 })
   writeFileSync(join(output, 'SHA256SUMS'), await checksumList(output), { flag: 'wx' })
   return output
 }
