@@ -4,7 +4,7 @@ import {
   selectedContainer,
   type DeploymentObject,
 } from '../../packages/contracts/kubernetes.ts'
-import { artifactDigest } from '../../packages/contracts/images.ts'
+import { artifactDigest, asArtifact, pinnedDigest } from '../../packages/contracts/images.ts'
 import { limitedText } from '../../packages/contracts/http.ts'
 import type { Deployment } from '../../packages/plugin-sdk/src/delivery.ts'
 import type { Destination, Secrets } from './settings.ts'
@@ -28,6 +28,16 @@ function workload(spec: Destination, object: DeploymentObject) {
   )
     return
   return selectedContainer(object, image.container)
+}
+export function describe(spec: Destination, data: DeploymentObject) {
+  const container = workload(spec, data)
+  const digest = container && pinnedDigest(container.image, spec.image.repository)
+  if (!digest || !isComplete(data)) throw new Declined('No ready pinned image on this workload')
+  return {
+    artifact: asArtifact(digest, spec.image),
+    generation: data.metadata.generation,
+    availableReplicas: data.status.availableReplicas,
+  }
 }
 export function prepare(
   spec: Destination,

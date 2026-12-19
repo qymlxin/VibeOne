@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { settings } from './settings.ts'
+import { cluster, describe } from './cluster.ts'
 import { delivery } from './delivery.ts'
 import { listen } from './listener.ts'
 import { Journal, type Entry } from './journal.ts'
@@ -34,14 +35,14 @@ async function main() {
   if (
     !dir ||
     !command ||
-    !['check', 'serve', 'status', 'recover'].includes(command) ||
+    !['check', 'inspect', 'serve', 'status', 'recover'].includes(command) ||
     other.length ||
     (command === 'recover' && !attempt) ||
     (attempt && (!['status', 'recover'].includes(command) || !/^[a-f0-9-]{36}$/.test(attempt))) ||
     (option && (option !== '--verified-unchanged' || command !== 'recover'))
   ) {
     console.error(
-      'Usage: npm run deployer -- (check|serve|status|recover) DIRECTORY [ATTEMPT] [--verified-unchanged]',
+      'Usage: npm run deployer -- (check|inspect|serve|status|recover) DIRECTORY [ATTEMPT] [--verified-unchanged]',
     )
     process.exitCode = 2
     return
@@ -49,6 +50,11 @@ async function main() {
   const { root, spec, secrets } = settings(dir)
   const data = join(root, 'data'),
     db = join(data, 'attempts.sqlite')
+  if (command === 'inspect') {
+    const current = await cluster(spec, secrets).read()
+    console.info(JSON.stringify(describe(spec, current), null, 2))
+    return
+  }
   if (command === 'check') {
     console.info(
       JSON.stringify(

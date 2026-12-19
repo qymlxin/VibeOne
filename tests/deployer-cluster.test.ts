@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import {
+  describe,
   cluster,
   outcome,
   matchesChange,
@@ -21,6 +22,22 @@ import {
   update,
 } from './deployer-fixture.ts'
 
+test('inspection returns only a pinned fallback and counts for a healthy configured workload', () => {
+  const data = object()
+  assert.deepEqual(describe(config, data), {
+    artifact: order().fallback,
+    generation: 5,
+    availableReplicas: 2,
+  })
+  data.status.readyReplicas = 1
+  assert.throws(() => describe(config, data), Declined)
+  data.status.readyReplicas = 2
+  data.spec.template.spec.containers[1]!.image = 'registry.example/shop/orders:latest'
+  assert.throws(() => describe(config, data), Declined)
+  data.spec.template.spec.containers[1]!.image = current
+  data.metadata.uid = randomUUID()
+  assert.throws(() => describe(config, data), Declined)
+})
 test('the only mutation tests the object and selected container at its actual index', async () => {
   const job = order(),
     data = object()

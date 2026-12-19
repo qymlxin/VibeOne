@@ -155,3 +155,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Journal the intent before one PATCH, verify readiness through a fresh read and persist the exact receipt before delivery. Ten tests covered a lost patch reply, response loss on receipt, version drift, deadlines, interrupted reservations and rollback.
 - Added deployer check, serve, status and recovery commands with an isolated role example. Fourteen focused tests passed, including three simultaneous requests with one durable attempt. The guest Role allows GET and PATCH on orders only.
 - Verified four real mutations against a disposable two-replica K3s workload with a separate receiver. Three synthetic tickets exercised rollback and two closures. Added a read-only CLI inspection design.
+- Added a one-read inspection command. Four scoped tests and a live K3s inspection verified the original digest at generation five with two available replicas.
