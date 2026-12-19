@@ -210,3 +210,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added English and Chinese operator instructions for host profiles, CI packages, traffic checks, configuration examples, recovery and Linux lab reproduction.
 - Full regression revealed an undefined preview property differed from stored evidence. Optional fields are now absent consistently in returned and persisted probes.
 - Designed the integration catalog, typed changes, credential isolation, host-side validation, atomic application and reviewed rollback. See docs/design/delivery/connections.
+- Verified #connections search, errors, approval preview, export and import on four viewports. Corrected mobile category overlap before integration.

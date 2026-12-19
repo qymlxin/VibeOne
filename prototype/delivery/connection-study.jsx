@@ -1,0 +1,173 @@
+import { useState } from 'react'
+import {
+  Moon,
+  Sun,
+  MessageSquare,
+  Webhook,
+  GitBranch,
+  Cloud,
+  Server,
+  Activity,
+  Bot,
+  Boxes,
+  Inbox,
+  ClipboardList,
+  GitPullRequest,
+} from 'lucide-react'
+import { ConnectionView } from './connection-view.tsx'
+import '../../apps/web/src/form-frame.css'
+import { downloadJson } from '../../apps/web/src/download.ts'
+const chat = [
+  { id: 'appId', title: '应用 ID', placeholder: 'cli_abcd1234' },
+  { id: 'conversations', title: '会话白名单', hint: '每行填写一个会话编号。', type: 'memo' },
+]
+const fields = [
+  { id: 'id', title: '资源编号', placeholder: 'orders-api' },
+  { id: 'name', title: '名称' },
+  { id: 'url', title: '检查地址' },
+]
+const card = (section, kind, title, about, icon, fields = [], repeat = false) => ({
+  kind,
+  title,
+  about,
+  section,
+  icon,
+  fields,
+  repeat,
+  credential: '密钥由运维人员在部署主机上配置。',
+})
+const catalog = [
+  card('业务收集', 'feishu', '飞书', '通过长连接接收指定群聊中的业务消息。', MessageSquare, chat),
+  card('业务收集', 'dingtalk', '钉钉', '订阅企业应用消息，限制允许接入的会话。', Inbox, chat),
+  card('业务收集', 'github', 'GitHub Issues', '将指定仓库的问题整理为需求来源。', GitBranch, [
+    { id: 'repository', title: '代码仓库', placeholder: 'org/repo' },
+  ]),
+  card('业务收集', 'gitlab', 'GitLab Issues', '接收指定项目的工单。', GitPullRequest),
+  card('业务收集', 'jira', 'Jira Cloud', '按站点、项目和标签筛选工单。', ClipboardList),
+  card('业务收集', 'intake', 'CloudEvents', '使用标准事件对接自有系统。', Webhook),
+  card('开发与评审', 'runner', '编码执行器', '仅允许 Codex 和 Claude Code 官方 SDK。', Bot, [
+    {
+      id: 'engines',
+      title: '允许的引擎',
+      type: 'multi',
+      initial: 'codex',
+      options: [
+        ['codex', 'Codex'],
+        ['claude', 'Claude Code'],
+      ],
+    },
+    { id: 'readOnly', title: '只读运行', type: 'check' },
+    { id: 'budget', title: '每日执行上限', optional: true },
+  ]),
+  card(
+    '发布与网关',
+    'runtime',
+    '主机与网关',
+    'Docker、Podman、Compose、Swarm、PM2、systemd、NGINX 和 Traefik。',
+    Boxes,
+    fields,
+    true,
+  ),
+  card(
+    '发布与网关',
+    'webhook',
+    '签名发布环境',
+    '按环境审批、发布并核对回执。',
+    Server,
+    fields,
+    true,
+  ),
+  card('基础设施', 'http', 'HTTP', '检查服务状态与依赖可用性。', Activity, fields, true),
+  card('基础设施', 'kubernetes', 'Kubernetes', '验证工作负载副本与镜像摘要。', Cloud, fields, true),
+  card(
+    '通知与插件',
+    'subscription',
+    '事件订阅',
+    '向外部服务发送经签名的项目事件。',
+    Webhook,
+    fields,
+    true,
+  ),
+]
+export function ConnectionStudy({ Modal }) {
+  const [dark, theme] = useState(false)
+  const [broken, fail] = useState(false)
+  return (
+    <main
+      className="connection-study"
+      style={{ maxWidth: 1010, margin: '4vh auto', padding: '0 18px' }}
+    >
+      <header className="section-title" style={{ marginBottom: 24 }}>
+        <h1>接入配置</h1>
+        <button
+          className="icon"
+          aria-label="切换主题"
+          onClick={() => {
+            document.documentElement.dataset.theme = dark ? 'light' : 'dark'
+            theme(!dark)
+          }}
+        >
+          {dark ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
+      </header>
+      <ConnectionView
+        Modal={Modal}
+        project="SHOP"
+        templates={catalog}
+        installed={[
+          { key: 'github', kind: 'github', label: 'orders' },
+          { key: 'resource/ready', kind: 'http', label: '订单服务' },
+        ]}
+        prepare={(template, values, installed) => {
+          if (values.id && !/^[a-z][a-z-]+$/.test(values.id)) throw Error('请核对资源编号。')
+          return {
+            action: installed ? 'replace' : 'add',
+            kind: template.kind,
+            key: installed?.key ?? (template.repeat ? 'resource/' + values.id : template.kind),
+            values,
+          }
+        }}
+        review={async (list) => {
+          await new Promise((r) => setTimeout(r, 280))
+          if (broken) {
+            fail(false)
+            throw Error('试算失败，请重试。')
+          }
+          return {
+            issues: [],
+            credentials: list
+              .filter((x) => x.action !== 'remove')
+              .map((x) => ({
+                name: 'VO_SHOP_' + x.kind.toUpperCase() + '_8E3F11',
+                purpose: catalog.find((t) => t.kind === x.kind).title,
+                source: x.kind === 'feishu' ? 'operator' : 'generated',
+              })),
+          }
+        }}
+        commands="npm run connections -- plan --dir .vibeone/SHOP --from ./SHOP.connections.json"
+        save={(changes) =>
+          downloadJson(
+            new TextEncoder().encode(JSON.stringify({ changes })),
+            'SHOP.connections.json',
+          )
+        }
+        restore={(text) => {
+          try {
+            const { changes } = JSON.parse(text)
+            if (
+              !Array.isArray(changes) ||
+              changes.some((x) => !catalog.some((y) => x.kind === y.kind))
+            )
+              throw Error()
+            return changes
+          } catch {
+            throw Error('请检查方案格式和项目编号。')
+          }
+        }}
+      />
+      <button className="outline" style={{ marginTop: 24 }} onClick={() => fail(true)}>
+        模拟下次核对失败
+      </button>
+    </main>
+  )
+}
