@@ -2,10 +2,17 @@ import type { Actor, Intake, Requirement, channelSources } from '../../packages/
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
 import { adoptDraft, discardDraft } from './draft-receipts.ts'
 import { retainedQuestions } from './clarifications.ts'
-import { actor, type Context, requireCoordinator, loadRequirement, update } from './context.ts'
 import { authorize } from './config.ts'
 import { intakeId } from './intake-id.ts'
 import { adoptReply, dismissReply } from './reply-decisions.ts'
+import {
+  actor,
+  type Context,
+  requireCoordinator,
+  requireNotWithdrawn,
+  loadRequirement,
+  update,
+} from './context.ts'
 import { conflict, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 import { randomUUID } from 'node:crypto'
@@ -116,6 +123,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
     requireCoordinator(project, command.value.owner)
     if (command.follows) {
       const origin = store.get(p, 'requirement', command.follows.id, command.follows.version)
+      requireNotWithdrawn(origin)
       requireThat(origin.stage !== 'definition', '原需求还未确认，可先补充原范围', 409)
       const { reply, ...relation } = command.follows
       follows = relation

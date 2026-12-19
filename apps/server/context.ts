@@ -24,13 +24,17 @@ export function existingMember(project: Project, id: string) {
 export function requireCoordinator(project: Project, id: string) {
   requireThat(coordinator(existingMember(project, id)), '请选择有项目工作权限的负责人')
 }
+export function requireNotWithdrawn(item: Requirement) {
+  requireThat(item.status !== 'withdrawn', '需求已撤回，请先恢复再操作', 409)
+  return item
+}
 export function loadRequirement(
   ctx: Context,
   ref: { id: string; version?: number },
   ...roles: Permission[]
 ) {
   authorize(ctx.member, ...roles)
-  return ctx.store.get(ctx.project.id, 'requirement', ref.id, ref.version)
+  return requireNotWithdrawn(ctx.store.get(ctx.project.id, 'requirement', ref.id, ref.version))
 }
 export function hasActiveRun(ctx: Pick<Context, 'project' | 'store'>, id: string) {
   const row = ctx.store.db

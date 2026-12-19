@@ -1,7 +1,7 @@
 import { maxIterationScope, maxOpenIterations } from '../../packages/contracts/iteration-limits.ts'
 import type { Iteration } from '../../packages/contracts/iterations.ts'
 import type { IterationCommand } from '../../packages/contracts/commands.ts'
-import { actor, type Context } from './context.ts'
+import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { authorize } from './config.ts'
 import { requireThat, conflict } from './errors.ts'
 import { iterationDetails, openPlans } from './iteration-views.ts'
@@ -104,6 +104,7 @@ export function iterationCommand(ctx: Context, c: IterationCommand) {
       const assigned = new Set(openPlans(ctx).flatMap((s) => s.items))
       for (const ref of c.items) {
         const item = store.get(p, 'requirement', ref.id, ref.version)
+        requireNotWithdrawn(item)
         requireThat(item.stage !== 'done', '已交付需求不再参与排期', 409)
         if (assigned.has(ref.id)) conflict('所选需求已经排期，请刷新后核对')
         assigned.add(ref.id)
@@ -124,6 +125,7 @@ export function iterationCommand(ctx: Context, c: IterationCommand) {
     case 'iteration.move': {
       requireThat(plan.items.includes(c.item.id), '需求已不在当前迭代', 409)
       const item = store.get(p, 'requirement', c.item.id, c.item.version)
+      requireNotWithdrawn(item)
       requireThat(item.stage !== 'done', '已交付需求保留在原迭代', 409)
       const target = appendTo(ctx, plan, c.destination, [item.id], store.now().slice(0, 10), false)
       const saved = store.save(p, 'iteration', {

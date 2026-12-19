@@ -8,6 +8,7 @@ import {
   type Sequence,
   type Track,
 } from '../../packages/contracts/model.ts'
+import { requireNotWithdrawn } from './context.ts'
 import { authorize } from './config.ts'
 import { requireThat } from './errors.ts'
 import { ready, taskById } from './work.ts'
@@ -48,6 +49,7 @@ export function validateAssignment(
   item: Requirement,
   run: Pick<Run, 'revision' | 'role' | 'taskId' | 'sequence'>,
 ) {
+  requireNotWithdrawn(item)
   requireThat(item.version === run.revision, '需求版本已变化，请再次核对', 409)
   const { sequence, role, taskId } = run
   if (sequence) {

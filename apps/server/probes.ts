@@ -10,7 +10,7 @@ import { Client } from 'pg'
 import { z } from 'zod'
 import type { Probe } from '../../packages/contracts/model.ts'
 import { type Config, type ResourceConfig, authorize, digest } from './config.ts'
-import { actor, type Context } from './context.ts'
+import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { requireThat } from './errors.ts'
 import { observing, exclusive } from './environments.ts'
 import { inspectBusiness } from './business-checks.ts'
@@ -367,6 +367,7 @@ export class Probes {
       authorize(member, 'operator', 'developer')
       requireThat(resource.type === 'runtime', '此资源不是部署目标')
       const requirement = store.get(project.id, 'requirement', preview.id, preview.version)
+      requireNotWithdrawn(requirement)
       requireThat(requirement.stage === 'release' && requirement.build, '请先通过构建和验收', 409)
       exclusive(store, project.id, resource.environment, preview.id)
       candidate = artifactDigest(requirement.build.artifact, resource.target.package)

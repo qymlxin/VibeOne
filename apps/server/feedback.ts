@@ -11,7 +11,7 @@ import {
 } from '../../packages/contracts/feedback.ts'
 import { authorize, digest } from './config.ts'
 import { destination, replyAddress } from './return-address.ts'
-import type { Context } from './context.ts'
+import { type Context, requireNotWithdrawn } from './context.ts'
 import { conflict, requireThat } from './errors.ts'
 import type { PostFeedback, PostResult } from './feedback-post.ts'
 
@@ -97,7 +97,9 @@ export function feedbackDesk(ctx: Context, id: string): Report {
   const item = store.get(project.id, 'requirement', id)
   const targets: Report['targets'] = []
   const seen = new Set<string>()
-  for (const entry of store.list(project.id, 'intake', { requirement: id })) {
+  const sources =
+    item.status === 'withdrawn' ? [] : store.list(project.id, 'intake', { requirement: id })
+  for (const entry of sources) {
     if (entry.state !== 'linked') continue
     const data = optionsFor(ctx, item, entry.id)
     if (!data || seen.has(data.target)) continue
@@ -122,6 +124,7 @@ function reconcileAttempt(
 ) {
   const { store, member, project } = ctx
   return store.atomic(() => {
+    requireNotWithdrawn(store.get(project.id, 'requirement', id))
     const previous = store.get(project.id, 'feedback', input.id, input.version)
     requireThat(
       previous.requirement === id && receipt(previous, store.now()).state === 'unknown',
@@ -153,10 +156,9 @@ export async function performFeedback(
   const { store, member, project } = ctx
   authorize(member, 'product')
   const input = feedbackAction.parse(body)
-  store.get(project.id, 'requirement', id)
   if (input.action === 'reconcile') return reconcileAttempt(ctx, id, input)
   const { attempt, route, version } = store.atomic(() => {
-    const item = store.get(project.id, 'requirement', id)
+    const item = requireNotWithdrawn(store.get(project.id, 'requirement', id))
     const prepared = optionsFor(ctx, item, input.source)
     const selected = prepared?.options.find((s) => s.option.topic === input.topic)
     if (
@@ -205,12 +207,14 @@ export async function performFeedback(
       current: () => {
         const person = project.members.find((p) => p.id === member.id)
         const entry = store.get(project.id, 'intake', attempt.source)
+        const current = store.get(project.id, 'requirement', id)
         return (
           !!person &&
           allowed(person, 'product') &&
           entry.requirement === id &&
           replyAddress(store, project, entry)?.authority === route.authority &&
-          store.get(project.id, 'requirement', id).version === version &&
+          current.status !== 'withdrawn' &&
+          current.version === version &&
           store.get(project.id, 'feedback', attempt.id).version === attempt.version
         )
       },

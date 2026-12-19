@@ -10,7 +10,13 @@ import {
   type Position,
 } from '../../packages/contracts/ownership.ts'
 import { authorize, type Project } from './config.ts'
-import { type Context, existingMember, hasActiveRun, update } from './context.ts'
+import {
+  type Context,
+  existingMember,
+  hasActiveRun,
+  requireNotWithdrawn,
+  update,
+} from './context.ts'
 import { requireThat } from './errors.ts'
 
 // Derive the role matrix from the same policy as the write path. A member who
@@ -139,6 +145,7 @@ export function handoverWork(ctx: Context, input: Handover) {
     let change = changes.get(id)
     if (!change) {
       const item = store.get(project.id, 'requirement', id, version)
+      requireNotWithdrawn(item)
       requireThat(item.stage !== 'done', '已交付需求不可交接', 409)
       requireThat(!blocked(ctx, item), '仍有 AI 执行或发布回执待确认，请核对后交接', 409)
       change = { item, notes: [] }

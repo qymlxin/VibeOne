@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { IncidentCommand } from '../../packages/contracts/commands.ts'
 import type { Incident } from '../../packages/contracts/model.ts'
-import { actor, type Context } from './context.ts'
+import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { authorize, digest, type Project } from './config.ts'
 import { requireThat } from './errors.ts'
 import { managedIncident } from './monitor.ts'
@@ -15,7 +15,7 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
     authorize(member, 'operator', 'reviewer', 'product', 'developer')
     const resource = project.resources.find((r) => r.id === c.resource)
     requireThat(!c.resource || resource, '未配置关联资源')
-    if (c.requirement) store.get(p, 'requirement', c.requirement)
+    if (c.requirement) requireNotWithdrawn(store.get(p, 'requirement', c.requirement))
     item = store.insert(p, 'incident', {
       title: c.title,
       severity: c.severity,
@@ -47,7 +47,7 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
         break
       case 'incident.link':
         requireThat(!item.requirement, '事件已经关联需求', 409)
-        item.requirement = store.get(p, 'requirement', c.requirement).id
+        item.requirement = requireNotWithdrawn(store.get(p, 'requirement', c.requirement)).id
         break
       case 'incident.followUp':
         requireThat(!item.intake, '已生成跟进收件', 409)
@@ -104,9 +104,10 @@ export function acceptAlerts(store: Store, project: Project, body: unknown) {
       const environment =
         resource?.environment ??
         project.environments.find((r) => r.id === labels.vibeone_environment)?.id
-      const requirement = labels.vibeone_requirement
-        ? store.find(p, 'requirement', labels.vibeone_requirement)?.id
+      const candidate = labels.vibeone_requirement
+        ? store.find(p, 'requirement', labels.vibeone_requirement)
         : undefined
+      const requirement = candidate?.status === 'withdrawn' ? undefined : candidate?.id
       const title = (annotations.summary || labels.alertname || input.fingerprint).slice(0, 180)
       const detail = (annotations.description || annotations.message || title).slice(0, 2400)
       const severity =

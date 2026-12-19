@@ -12,7 +12,7 @@ import {
   type Requirement,
 } from '../../packages/contracts/model.ts'
 import { digest, slug, type Project, type Config } from './config.ts'
-import { noActiveRun } from './context.ts'
+import { noActiveRun, requireNotWithdrawn } from './context.ts'
 import { conflict, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 
@@ -147,6 +147,7 @@ export function acceptBuild(
       return { id: key, status: prior.status, duplicate: true }
     }
     const item = store.get(p, 'requirement', info.requirement, info.revision)
+    requireNotWithdrawn(item)
     requireThat(
       item.stage === 'development' &&
         item.tasks.length &&

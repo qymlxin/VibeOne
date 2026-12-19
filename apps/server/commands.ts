@@ -1,5 +1,5 @@
 import { command, type Command, type Applied } from '../../packages/contracts/commands.ts'
-import { actor, type Context } from './context.ts'
+import { actor, requireNotWithdrawn, type Context } from './context.ts'
 import { conflict } from './errors.ts'
 import { authorize, digest } from './config.ts'
 import { handoverWork } from './ownership.ts'
@@ -73,7 +73,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
       return setFavorite(ctx, c.id, c.active)
     case 'comment.add': {
       authorize(member, 'developer', 'product', 'reviewer', 'operator')
-      store.get(p, 'requirement', c.id)
+      requireNotWithdrawn(store.get(p, 'requirement', c.id))
       const comment = store.insert(p, 'comment', {
         requirement: c.id,
         actor: actor(member),
