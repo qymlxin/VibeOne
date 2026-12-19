@@ -9,3 +9,7 @@ Process open or reopen. Deduplicate using the configured instance, GitLab projec
 Reuse the integration status row and selectable inbox item in both themes. Show configured or disabled, reveal no token and keep the existing empty, loading, keyboard and retry behavior. Verify combined GitLab and chat selection, signed replay and source attribution without vendor requests.
 
 The Chrome study verified the light integration list, keyboard selection of a GitLab issue in a 320px dark inbox and a combined draft with a Feishu message.
+
+## Test sender dependency
+
+The test and loopback sender import Standard Webhooks directly. Declare the sender explicitly in the root development dependencies at 1.3.0 and keep the receiver on 1.4.2 in the service. Exercise the wire format across these versions. This keeps installation independent of transitive dependencies from the coding SDK. The service-only build must resolve its own copy. No UI changes.
