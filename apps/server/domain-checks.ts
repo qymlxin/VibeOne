@@ -1,8 +1,16 @@
+import { Resolver } from 'node:dns/promises'
 import tls, { type SecureContext } from 'node:tls'
 import type { TcpNetConnectOpts } from 'node:net'
 import type { X509Certificate } from 'node:crypto'
 import type { Probe } from '../../packages/contracts/model.ts'
-import { certificateDays, domainName } from '../../packages/contracts/domain-health.ts'
+import {
+  certificateDays,
+  domainName,
+  type DnsRecord,
+  dnsRecord,
+  expectedAnswers,
+  canonicalAnswer,
+} from '../../packages/contracts/domain-health.ts'
 
 type Reading = Pick<Probe, 'status' | 'summary'>
 const unknown = (summary: string): Reading => ({ status: 'unknown', summary })
@@ -107,4 +115,53 @@ export function inspectCertificate(binding: { host: string; minDays: number }): 
       }
     })
   })
+}
+
+type DomainRecords = { host: string; record: DnsRecord; expected: string[] }
+export async function inspectRecords(binding: DomainRecords): Promise<Reading> {
+  const host = domainName.safeParse(binding.host).data
+  const record = dnsRecord.safeParse(binding.record).data
+  const expected = host && record && expectedAnswers(host, record, binding.expected)
+  if (!host || !record || !expected) return unknown('DNS · 检查策略无效')
+  const label = 'DNS ' + record + ' · '
+  // The resolver is private to one check. Its deadline cannot cancel another project.
+  const resolver = new Resolver({ timeout: deadline, tries: 1 })
+  const timer = setTimeout(() => resolver.cancel(), deadline)
+  try {
+    const response = await resolver.resolve(host + '.', record)
+    if (!response.length) return unhealthy(label + '记录不存在')
+    const answers = new Set<string>()
+    for (const value of response) {
+      const canonical = canonicalAnswer(record, value)
+      if (!canonical) return unknown(label + '无法识别解析结果')
+      answers.add(canonical)
+    }
+    const matched = expected.filter((value) => answers.has(value)).length
+    const missing = expected.length - matched,
+      added = answers.size - matched
+    if (missing || added)
+      return unhealthy(
+        label + '预期 ' + expected.length + ' 条 · 缺少 ' + missing + ' 条 · 新增 ' + added + ' 条',
+      )
+    return { status: 'healthy', summary: label + expected.length + ' 条记录与预期一致' }
+  } catch (error) {
+    switch ((error as NodeJS.ErrnoException)?.code) {
+      case 'ENOTFOUND':
+        return unhealthy(label + '域名不存在')
+      case 'ENODATA':
+        return unhealthy(label + '记录不存在')
+      case 'ECANCELLED':
+      case 'ETIMEOUT':
+      case 'ETIMEDOUT':
+        return unknown(label + '解析超时')
+      case 'EREFUSED':
+        return unknown(label + '解析请求被拒绝')
+      case 'EBADRESP':
+        return unknown(label + '无法识别解析结果')
+      default:
+        return unknown(label + '解析服务不可用')
+    }
+  } finally {
+    clearTimeout(timer)
+  }
 }
