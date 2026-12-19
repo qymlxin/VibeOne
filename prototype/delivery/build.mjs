@@ -9,7 +9,7 @@ const { outputFiles } = await build({
   outdir: 'dist',
   jsx: 'automatic',
   alias: Object.fromEntries(
-    ['react', 'lucide-react'].map((name) => [name, resolve('node_modules', name)]),
+    ['react', 'lucide-react', 'zod'].map((name) => [name, resolve('node_modules', name)]),
   ),
   loader: { '.woff2': 'dataurl', '.svg': 'dataurl' },
   minify: true,

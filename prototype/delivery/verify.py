@@ -1,4 +1,5 @@
 """Build preview.html first. Use a local Playwright installation with Chrome."""
+import json
 from hashlib import sha256
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
@@ -375,6 +376,69 @@ with sync_playwright() as playwright:
     button("历史记录").click()
     expect(button("查看档案")).to_have_count(0)
     expect(page.get_by_text("该次交付未保存档案",exact=False)).to_be_visible()
+    visit("#setup")
+    def check_setup():
+        for w in (1250,768,590,390,320):
+            page.set_viewport_size({"width":w,"height":709})
+            assert page.get_by_role("dialog").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    button("新实例向导").focus()
+    page.keyboard.press("Enter")
+    check_setup()
+    button("下一步").click()
+    expect(page.get_by_label("项目编号")).to_be_focused()
+    page.get_by_label("项目编号").fill("shop")
+    page.get_by_label("项目名称").fill("订单中心")
+    page.get_by_role("checkbox",name="强制页面原型").check()
+    button("下一步").click()
+    check_setup()
+    button("添加成员").focus()
+    page.keyboard.press("Enter")
+    last_member=page.get_by_role("group",name="成员 6")
+    expect(last_member.get_by_label("账号")).to_be_focused()
+    last_member.get_by_label("账号").fill("owner")
+    last_member.get_by_label("显示名").fill("观察者")
+    button("下一步").click()
+    expect(page.get_by_role("alert")).to_contain_text("账号重复")
+    expect(last_member.get_by_label("账号")).to_be_focused()
+    button("移除成员 6").click()
+    page.get_by_role("group",name="成员 4").get_by_label("角色").select_option("viewer")
+    button("下一步").click()
+    expect(page.get_by_role("alert")).to_contain_text("独立评审")
+    page.get_by_role("group",name="成员 4").get_by_label("角色").select_option("reviewer")
+    button("下一步").click()
+    page.get_by_role("checkbox",name="AI 执行器").check()
+    page.get_by_role("checkbox",name="人工回执预发环境").check()
+    page.get_by_label("预发健康地址").fill("https://some:password@my.example/health")
+    button("下一步").click()
+    expect(page.get_by_label("预发健康地址")).to_be_focused()
+    page.get_by_label("预发健康地址").fill("https://orders.example/ready")
+    check_setup()
+    button("下一步").click()
+    check_setup()
+    expect(page.get_by_text("核对新实例")).to_be_visible()
+    button("上一步").click()
+    expect(page.get_by_label("预发健康地址")).to_have_value("https://orders.example/ready")
+    button("下一步").click()
+    with page.expect_download() as downloading:
+        button("下载模板").click()
+    exported=downloading.value
+    assert exported.suggested_filename=="vibeone-SHOP.setup.json"
+    plan=json.loads(exported.path().read_text())
+    assert plan["project"]=="SHOP" and plan["services"]["runner"] and plan["requirePrototype"]
+    assert len(plan["members"])==5 and "password" not in str(plan)
+    page.keyboard.press("Escape")
+    expect(button("新实例向导")).to_be_focused()
+    button("切换主题").click()
+    button("模拟下载失败").click()
+    button("新实例向导").click()
+    expect(page.get_by_label("项目编号")).to_have_value("")
+    page.get_by_label("项目编号").fill("test")
+    page.get_by_label("项目名称").fill("试点")
+    for _ in range(3):
+        button("下一步").click()
+    button("下载模板").click()
+    expect(page.get_by_role("alert")).to_contain_text("下载权限")
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
