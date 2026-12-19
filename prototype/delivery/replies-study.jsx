@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { ReplyView, RepliesButton, ReplyEvidence } from './replies-view.tsx'
+import { ReplyView, RepliesButton, ReplyEvidence, ReplyReference } from './replies-view.tsx'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { OriginField } from '../../apps/web/src/follow-view.tsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
@@ -8,7 +8,7 @@ import { draft } from '../../packages/contracts/connections.ts'
 
 const templates = ['github', 'feishu'].map(templateFor)
 const github = {
-  id: 'row1',
+  id: 'b182209fc377',
   version: 1,
   provider: 'github',
   source: 'shop/orders #418',
@@ -134,14 +134,31 @@ export function RepliesStudy({ Modal }) {
           </button>
         </div>
       </div>
-      <div className="ti-top ti-tools">
-        <h4>需求来源</h4>
+      <section className="ti-top" style={{ maxWidth: 390 }}>
+        <div className="ti-top ti-tools">
+          <h4>需求来源</h4>
+          <button className="link" disabled>
+            业务反馈
+          </button>
+        </div>
+        <p>GitHub · shop/orders #418</p>
         {authorized && (
           <button type="button" className="link" onClick={() => launch('work')}>
             业务回复
           </button>
         )}
-      </div>
+      </section>
+      {items[0].decision && (
+        <section className="question-review" style={{ maxWidth: 420 }}>
+          <strong>{github.questions[0].question}</strong>
+          <div className="clarification-log">
+            <small>
+              已答复 · 陈舟 · 12 月 18 日 16:23 · <ReplyReference id={github.id} />
+            </small>
+            <p>{items[0].decision.note}</p>
+          </div>
+        </section>
+      )}
       {authorized && (
         <ConnectionView
           Modal={Modal}

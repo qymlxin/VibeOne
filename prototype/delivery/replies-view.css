@@ -10,6 +10,9 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+.rp-reference {
+  display: inline-block;
+}
 .replies-button b {
   font-variant-numeric: tabular-nums;
   color: var(--blue);

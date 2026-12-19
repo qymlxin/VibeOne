@@ -85,6 +85,10 @@ export function RepliesButton({ count, open }: { count?: number; open: () => voi
   )
 }
 
+export function ReplyReference({ id }: { id: string }) {
+  return <span className="rp-reference">业务回复 #{id.slice(0, 8)}</span>
+}
+
 export function ReplyEvidence({ row }: { row: ReplyRow }) {
   return (
     <section className="reply-evidence" aria-label="外部回复原文">
@@ -365,7 +369,7 @@ export function ReplyView({ Modal, close, scope, load, act, visit, follow }: Pro
                 </strong>
                 <p>{row.decision.note}</p>
                 <span>
-                  {row.decision.by} · {format(row.decision.at)}
+                  {row.decision.by} · {format(row.decision.at)} · <ReplyReference id={row.id} />
                 </span>
                 {row.decision.outcome === 'followed' && row.decision.requirement && (
                   <button className="link" onClick={() => visit(row.decision!.requirement!)}>
