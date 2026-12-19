@@ -139,6 +139,19 @@ try {
   assert.equal(await field('站点域名').inputValue(), hostname)
   await field('实例名称').fill('shop')
   await field('主机端口').fill('4599')
+  const site = field('站点域名')
+  await site.fill('xn--x.corp.test')
+  await button('核对文件').click()
+  assert.equal(await site.getAttribute('aria-invalid'), 'true')
+  assert.ok(await site.evaluate((el) => el === document.activeElement))
+  await site.fill('xn--fiqs8s.test')
+  await button('核对文件').click()
+  assert.match(
+    (await field('文件内容').textContent()) ?? '',
+    /VIBEONE_ORIGIN=https:\/\/xn--fiqs8s\.test\n/,
+  )
+  await button('返回编辑').click()
+  await site.fill(hostname)
   for (const [kind, title] of [
     ['systemd', 'systemd'],
     ['pm2', 'PM2'],
@@ -163,7 +176,7 @@ try {
   await checkAcceptance(page, file, html)
   assert.deepEqual(errors, [])
   console.log(
-    'Offline installer • pinned code and styles, no network, brand, exact Compose, Gateway, four recovery and four native host downloads and reset passed',
+    'Offline installer • pinned code and styles, no network, brand, IDNA, exact Compose, Gateway, four recovery and four native host downloads and reset passed',
   )
 } finally {
   await browser.close()

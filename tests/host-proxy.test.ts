@@ -96,7 +96,7 @@ test('host proxy and Compose enforce identical host and port boundaries', () => 
       }
     }
   }
-  for (const hostname of [site.hostname, 'a.b', 'api1.live-01.a2', longest]) {
+  for (const hostname of [site.hostname, 'a.b', 'api1.live-01.a2', 'xn--fiqs8s.test', longest]) {
     for (const port of ['1024', '65535']) compare(hostname, port, true)
   }
   for (const hostname of [
@@ -109,6 +109,8 @@ test('host proxy and Compose enforce identical host and port boundaries', () => 
     '*.corp.test',
     '127.0.0.1',
     'corp.2stage',
+    'xn--x.corp.test',
+    'corp.xn--u',
     'corp.test/',
     'corp.test.',
     'corp..test',

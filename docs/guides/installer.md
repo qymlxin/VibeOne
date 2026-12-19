@@ -6,7 +6,7 @@ Use a verified `install.html` offline or select **集成与插件 → 安装 Vib
 
 1. Use the [instance wizard](install.md) for the team and review policy. Initialize the private instance **once** and run `instance:check`. Preserve `project.json`, `secrets/` and the database together using the approved backup process. Never run a development server on the real directory.
 
-2. Choose a dedicated lower-case hostname, such as `desk.corp.test` in an isolated network, and an instance name such as `shop`. Terminate HTTPS at the trusted edge. Forward the original `Host` at the site root. Reject plaintext or redirect it before authentication. Set the approved site as the enterprise login callback origin. A different host is expected to receive a 403 for application requests.
+2. Choose a dedicated lower-case hostname, such as `desk.corp.test` in an isolated network, and an instance name such as `shop`. For an internationalized name enter the approved ASCII form, such as `xn--fiqs8s.test`. The installer verifies that the URL parser returns that same hostname. Terminate HTTPS at the trusted edge. Forward the original `Host` at the site root. Reject plaintext or redirect it before authentication. Set the approved site as the enterprise login callback origin. A different Host is rejected by the application with 403 or blocked earlier by the proxy.
 
 3. Replace all sample values. For Compose use a verified package image tag from `manifest.json` or a registry manifest digest. On Kubernetes use the full registry path and the approved `@sha256:…` registry digest. A local Docker image ID and the archive checksum identify different objects. Keep the image platform consistent with the destination.
 

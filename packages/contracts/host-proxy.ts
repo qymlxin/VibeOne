@@ -1,5 +1,4 @@
-import { dnsName } from './images.ts'
-import type { Output } from './install-values.ts'
+import { validHostPort, validInstallSite, type Output } from './install-values.ts'
 
 const files = ['/', '/index.html', '/THIRD_PARTY_NOTICES.json']
 const prefixes = ['/api/', '/assets/']
@@ -138,15 +137,9 @@ export function prepareHostProxy(input: {
     (proxy !== 'nginx' && proxy !== 'traefik') ||
     typeof release !== 'string' ||
     !/^[a-z](?:[a-z0-9-]{0,22}[a-z0-9])?$/.test(release) ||
-    typeof hostname !== 'string' ||
-    !dnsName(hostname) ||
-    !hostname.includes('.') ||
-    !/^[a-z]/.test(hostname.split('.').at(-1) ?? '') ||
-    hostname === 'delivery.example' ||
+    !validInstallSite(hostname) ||
     typeof port !== 'string' ||
-    !/^[1-9][0-9]{3,4}$/.test(port) ||
-    Number(port) < 1024 ||
-    Number(port) > 65535
+    !validHostPort(port)
   )
     throw Error(error)
 

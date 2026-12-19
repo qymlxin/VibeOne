@@ -24,6 +24,8 @@ const sample: HostInput = { ...blankHost, hostname: 'desk.corp.test', release: '
 test('service and reverse proxy fields are strict and cannot select paths or shell syntax', () => {
   for (const kind of ['systemd', 'pm2', 'nginx', 'traefik'] as const) {
     assert.equal(invalidHost({ ...sample, kind }), undefined)
+    const international = prepareHost({ ...sample, kind, hostname: 'xn--fiqs8s.test' })
+    assert.ok('content' in international && international.content.includes('xn--fiqs8s.test'))
     for (const [field, bad] of [
       [
         'release',
@@ -35,6 +37,8 @@ test('service and reverse proxy fields are strict and cannot select paths or she
           'desk',
           'delivery.example',
           'desk.3a',
+          'xn--x.corp.test',
+          'desk.xn--a',
           'example.net:443',
           '*.test',
           'a.b/',

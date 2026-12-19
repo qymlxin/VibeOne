@@ -35,13 +35,25 @@ export function exampleInstall(method: string): InstallDraft {
 const name = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
 export const validHostPort = (value: string) =>
   /^[1-9][0-9]{3,4}$/.test(value) && Number(value) >= 1024 && Number(value) <= 65535
-export const validInstallSite = (v: string) =>
-  v !== 'delivery.example' &&
-  v.length === v.trim().length &&
-  v.includes('.') &&
-  dnsName(v) &&
-  /^[a-z]/.test(v.split('.').at(-1) ?? '') &&
-  v.length <= 253
+export function validInstallSite(v: string) {
+  if (
+    typeof v !== 'string' ||
+    v === 'delivery.example' ||
+    v !== v.trim() ||
+    !v.includes('.') ||
+    !dnsName(v) ||
+    !/^[a-z]/.test(v.split('.').at(-1) ?? '')
+  )
+    return false
+  // Chromium can skip IDNA processing for all-ASCII input. UTS #46 maps U+3002
+  // to a dot, so this local round trip validates xn-- labels without changing the output.
+  const domain = /(?:^|\.)xn--/.test(v) ? v.replace('.', '\u3002') : v
+  try {
+    return new URL('https://' + domain).hostname === v
+  } catch {
+    return false
+  }
+}
 const published = /^vibeone:\d+\.\d+\.\d+-[a-f0-9]{12}(-(arm64|amd64))?$/
 export function prepareInstall(d: InstallDraft): Output | { field: Field; error: string } {
   const compose = d.method === 'compose'

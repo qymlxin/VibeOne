@@ -127,3 +127,11 @@ test('Both exports reject samples, shell fragments and placeholder registries', 
     assert.ok(prepare({ ...d, release: 's'.repeat(53) }).file.startsWith('s'.repeat(53)))
   }
 })
+
+test('Compose and Helm reject invalid ASCII encodings before the service parses its HTTPS origin', () => {
+  for (const method of ['compose', 'helm']) {
+    reject('hostname', ['xn--x.corp.test', 'corp.xn--u', 'xn--a.test', '中国.test'], { method })
+    const hostname = 'xn--fiqs8s.test'
+    assert.ok(prepare({ method, hostname }).content.includes(hostname))
+  }
+})
