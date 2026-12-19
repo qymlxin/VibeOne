@@ -26,6 +26,7 @@ import { ExcerptStudy } from './excerpt-study.jsx'
 import { IntakeStudy } from './intake-study.jsx'
 import { WecomStudy } from './wecom-study.jsx'
 import { RepliesStudy } from './replies-study.jsx'
+import { FeishuStudy } from './feishu-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
 import { WindowStudy } from './prometheus-window-study.jsx'
@@ -1137,6 +1138,8 @@ createRoot(document.getElementById('root')).render(
     <RepliesStudy Modal={Modal} gitlab />
   ) : location.hash === '#source-replies' ? (
     <RepliesStudy Modal={Modal} />
+  ) : location.hash === '#feishu-questions' ? (
+    <FeishuStudy Modal={Modal} />
   ) : location.hash === '#feedback' ? (
     <FeedbackStudy Modal={Modal} />
   ) : location.hash === '#projects' ? (
