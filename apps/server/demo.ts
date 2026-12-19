@@ -313,6 +313,15 @@ export function seedDemo(file: string, config: Config) {
           finish()
           return
         }
+        criteria.forEach((_, criterion) =>
+          work(ctx(3), {
+            ...ref(),
+            type: 'review.check',
+            criterion,
+            verdict: 'passed',
+            evidence: '演示环境回归报告 #' + (index + 1) + '-' + (criterion + 1),
+          }),
+        )
         approve('演示环境验收通过。')
         releaseCommand(ctx(4), {
           ...ref(),

@@ -63,7 +63,13 @@ function ProjectQueue({ review = false }: { review?: boolean }) {
             <button
               key={r.id}
               className="wide-row record queue-line"
-              onClick={() => go('work', r.id, deploy ? 'delivery' : 'design')}
+              onClick={() =>
+                go(
+                  'work',
+                  r.id,
+                  deploy ? 'delivery' : r.stage === 'acceptance' ? 'overview' : 'design',
+                )
+              }
             >
               <Label size={17} />
               <code>{r.id}</code>

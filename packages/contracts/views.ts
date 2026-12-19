@@ -13,6 +13,7 @@ import type {
   Probe,
   Run,
   RuntimeSummary,
+  TestSuggestion,
   Delivery,
   Comment,
   Release,
@@ -58,6 +59,7 @@ export type Head = Pick<
 > & { release?: Pick<Release, 'state' | 'environment' | 'artifact'> }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
 export interface Detail {
+  testPlan?: { run: string; cases: TestSuggestion[] }
   runtime?: { digest: string; summary: RuntimeSummary }
   build?: Build
   item: Requirement

@@ -102,3 +102,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Updated both entry points and the design index with live demo links, installation paths and two browser captures. The original desktop path remains documented.
 - Studied Kiwi TCMS and GitLab, designed human acceptance and structured QA proposals, verified the #acceptance prototype in Chrome.
 - QA can suggest bounded plain-text cases mapped to criteria. Both SDK adapters reject verdicts. Unknown indices stop the job and oversize results cannot strand a lease. Seventeen focused checks passed.
+- Bound reviewer observations to the code submission. Retests are append-only, all latest checks must pass and returns archive the round. Verified with 79 tests, HTTP lab and browser paths including 320px QA evidence.

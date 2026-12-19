@@ -1,13 +1,9 @@
 import { Circle, CircleCheckBig, Ban, CircleX } from 'lucide-react'
 import './checklist.css'
-type Check = {
-  criterion: number
-  verdict: 'passed' | 'failed' | 'blocked'
-  evidence: string
-  at: string
-  actor: { name: string }
-}
-import type { TestSuggestion as Suggestion } from '../../../packages/contracts/model.ts'
+import type {
+  AcceptanceCheck as Check,
+  TestSuggestion as Suggestion,
+} from '../../../packages/contracts/model.ts'
 const labels = { passed: '通过', failed: '未通过', blocked: '阻塞', empty: '待测' }
 const symbols = { passed: CircleCheckBig, failed: CircleX, blocked: Ban, empty: Circle }
 export function TestCases({ cases }: { cases: Suggestion[] }) {

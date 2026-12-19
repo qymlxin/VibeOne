@@ -294,6 +294,21 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     latest: store.history(p, { limit: 1 })[0]?.seq ?? 0,
   }
 }
+// Keep a proposal available across retests, only for the current code submission.
+function testPlan(ctx: Context, item: Requirement): Detail['testPlan'] {
+  if (item.stage !== 'acceptance' || !item.submittedRevision) return
+  const row = ctx.store.db
+    .prepare(
+      `SELECT id, json_extract(body,'$.result.cases') AS cases
+ FROM records WHERE project=? AND kind='run' AND requirement=? AND status='succeeded'
+ AND json_extract(body,'$.role')='qa'
+ AND json_extract(body,'$.revision') BETWEEN ? AND ?
+ AND json_type(body,'$.result.cases')='array'
+ ORDER BY updated DESC,rowid DESC LIMIT 1`,
+    )
+    .get(ctx.project.id, item.id, item.submittedRevision, item.version)
+  if (row) return { run: String(row.id), cases: JSON.parse(String(row.cases)) }
+}
 export function detail(ctx: Context, id: string): Detail {
   const { store, project } = ctx,
     p = project.id
@@ -302,6 +317,7 @@ export function detail(ctx: Context, id: string): Detail {
   const release = item.releases.at(-1)
   return {
     item,
+    testPlan: testPlan(ctx, item),
     build: latestBuild(store, project, item),
     runtime: previewRuntime(ctx, item),
     sources: store.list(p, 'intake', filter),

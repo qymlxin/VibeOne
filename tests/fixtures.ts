@@ -118,9 +118,22 @@ export function scenario(
           change({ type: 'task.import', items: planTasks, owner: 'developer' }, 'developer')
           change({ type: 'review.submit' }, 'developer')
           break
+        case 'acceptance':
+          read().criteria.forEach((_, criterion) =>
+            change(
+              {
+                type: 'review.check',
+                criterion,
+                verdict: 'passed',
+                evidence: 'Report #' + criterion,
+              },
+              'reviewer',
+            ),
+          )
+          approve()
+          break
         case 'review':
         case 'codeReview':
-        case 'acceptance':
           approve()
           break
         case 'development':

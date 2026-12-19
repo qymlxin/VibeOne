@@ -123,6 +123,12 @@ const work = [
     build: id.optional(),
   }),
   revision.extend({
+    type: z.literal('review.check'),
+    criterion: z.int().min(0).max(29),
+    verdict: z.enum(['passed', 'failed', 'blocked']),
+    evidence: note,
+  }),
+  revision.extend({
     type: z.literal('review.decide'),
     outcome: z.enum(['approve', 'return']),
     reason: note,

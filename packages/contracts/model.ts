@@ -155,7 +155,16 @@ export function buildPasses(policy?: QualityPolicy, build?: Build) {
     )
   )
 }
+export interface AcceptanceCheck {
+  criterion: number
+  verdict: 'passed' | 'failed' | 'blocked'
+  evidence: string
+  revision: number
+  actor: Actor
+  at: string
+}
 export interface Decision {
+  acceptance?: { criteria: string[]; checks: AcceptanceCheck[] }
   build?: Build
   designRevision?: number
   evidence?: string
@@ -221,12 +230,21 @@ export interface Requirement extends RecordBase, Definition {
   designs: Design[]
   tasks: Task[]
   decisions: Decision[]
+  checks?: AcceptanceCheck[]
   releases: Release[]
   evidence?: string
   submittedBy?: Actor
   submittedRevision?: number
   build?: Build
   taskSequence: number
+}
+export function acceptanceProgress(item: Requirement) {
+  const latest = new Map<number, AcceptanceCheck>()
+  for (const check of item.checks ?? [])
+    if (check.revision === item.submittedRevision) latest.set(check.criterion, check)
+  const total = item.criteria.length
+  const passed = item.criteria.filter((_, i) => latest.get(i)?.verdict === 'passed').length
+  return { total, passed, complete: total > 0 && total === passed }
 }
 export function reviewConflict(item: Requirement, member: string) {
   if (item.submittedBy?.id === member) return 'submitter'

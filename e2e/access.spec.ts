@@ -346,6 +346,8 @@ test('required CI checks explain blocked submission, freeze release identity and
   await submit()
   await expect(panel).toContainText('已冻结')
   await approve('评审代码', '已审查构建')
+  await desk(page).check(1, '文件成功打开')
+  await desk(page).check(2, '账号信息已隐藏')
   await approve('记录验收', '已完成业务验收')
   await click('创建发布计划')
   const target = dialog.locator('[name="artifact"]')
@@ -410,8 +412,13 @@ test('an operator must re-confirm the exact runtime evidence before sharing it w
   const { id, issue } = await completedTasks(request, 'ONE')
   const { click, dialog, submit } = desk(page)
   await issue({ type: 'review.submit', evidence: 'PR #55' })
-  for (const reason of ['review', 'acceptance'])
-    await issue({ type: 'review.decide', outcome: 'approve', reason }, 'USER_REVIEWER')
+  await issue({ type: 'review.decide', outcome: 'approve', reason: 'code' }, 'USER_REVIEWER')
+  for (const criterion of [0, 1])
+    await issue(
+      { type: 'review.check', criterion, verdict: 'passed', evidence: 'Evidence ' + criterion },
+      'USER_REVIEWER',
+    )
+  await issue({ type: 'review.decide', outcome: 'approve', reason: 'acceptance' }, 'USER_REVIEWER')
   await issue({
     type: 'release.plan',
     environment: 'stage',
@@ -660,4 +667,83 @@ test('versioned UI walkthrough isolates trial data, catches overflow and gates d
   await expect(wire).toContainText('长标题可能溢出')
   const body = await (await request.get(project + '/requirements/' + id, { headers })).text()
   expect(body).not.toContain(trial)
+})
+
+test('an independent reviewer can inspect QA suggestions, record retests and review the submission history', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { id, issue } = await completedTasks(request, 'ONE')
+  await issue({ type: 'review.submit', evidence: 'PR #51' })
+  await issue(
+    { type: 'review.decide', outcome: 'approve', reason: '代码评审通过' },
+    'USER_REVIEWER',
+  )
+  const { check, button, click, fill, choose, submit, dialog, approve } = desk(page)
+  const worker = async (path: string, data: unknown) => {
+    const res = await request.post(privateUrl + '/api/runners/ONE/' + path, {
+      data,
+      headers: { authorization: 'Bearer ' + testKey('RUNNER_KEY') },
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+    return res.json()
+  }
+  const poll = () => worker('poll', { instance: 'e2e', engines: ['claude', 'codex'] })
+  await poll()
+  await issue({ type: 'run.queue', role: 'qa', engine: 'codex' }, 'USER_REVIEWER')
+  const job: WorkOrder = await poll()
+  expect(job.role).toBe('qa')
+  const cases = [
+    {
+      title: '脱敏下载',
+      criterion: 1,
+      steps: ['查看手机号', '复核导出的 CSV'],
+      expected: '无法直接读取号码',
+    },
+  ]
+  await worker('finish', {
+    id: job.id,
+    lease: job.lease,
+    steps: [],
+    completion: { status: 'succeeded', result: { summary: '建议使用脱敏样例', checkpoint, cases } },
+  })
+  await page.goto(privateUrl + '/#/ONE/work/' + id + '/agents')
+  await login(page, 'reviewer')
+  await expect(page.locator('.qa-suggestions')).toContainText('脱敏下载')
+  await click('逐条验收')
+  const progress = page.locator('.qa-list [role=status]')
+  await expect(progress).toContainText('0 / 2 已通过')
+  await check(1, '可以下载与打开文件')
+  await expect(progress).toContainText('1 / 2 已通过')
+  await expect(page.locator('.qa-row').first()).toContainText('reviewer')
+  await page.screenshot({ path: testInfo.outputPath('acceptance.png') })
+  expect((await new AxeBuilder({ page }).include('.qa-list').analyze()).violations).toEqual([])
+  await click('切换主题')
+  await page.setViewportSize({ width: 320, height: 780 })
+  await button('记录标准 2').focus()
+  await page.keyboard.press('Enter')
+  await dialog.locator('.qa-suggestions summary').click()
+  await expect(dialog).toContainText('无法直接读取号码')
+  expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('acceptance-mobile.png') })
+  expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
+  await choose('verdict', 'blocked')
+  await fill('evidence', '   ')
+  await dialog.locator('[type=submit]').click()
+  await expect(dialog.getByRole('alert')).toContainText('请填写实测证据')
+  await expect(dialog.locator('select')).toHaveValue('blocked')
+  await fill('evidence', '尚无脱敏样例')
+  await submit()
+  await check(2, '下载样例仅展示尾号', 'passed', true)
+  await expect(progress).toContainText('2 / 2 已通过')
+  await approve('记录验收', '按标准复核完毕')
+  await page.locator('.tabs').getByText('方案与评审').click()
+  await page.getByText('验收明细', { exact: false }).click()
+  await page.getByText('2 次记录', { exact: false }).click()
+  await expect(page.getByText('尚无脱敏样例', { exact: true })).toBeVisible()
+  await expect(page.getByText('下载样例仅展示尾号', { exact: true })).toBeVisible()
+  await expect(button('复测标准 2')).toHaveCount(0)
+  expect(await page.locator('.paper').evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(
+    true,
+  )
 })

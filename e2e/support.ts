@@ -17,5 +17,16 @@ export function desk(page: Page) {
     await fill('reason', reason)
     await submit()
   }
-  return { dialog, button, click, fill, choose, submit, approve }
+  async function check(
+    index: number,
+    evidence: string,
+    verdict: 'passed' | 'failed' | 'blocked' = 'passed',
+    retry = false,
+  ) {
+    await click((retry ? '复测' : '记录') + '标准 ' + index)
+    await choose('verdict', verdict)
+    await fill('evidence', evidence)
+    await submit('保存结果')
+  }
+  return { dialog, button, click, fill, choose, submit, approve, check }
 }

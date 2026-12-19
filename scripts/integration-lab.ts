@@ -227,7 +227,23 @@ async function exercise(call: ReturnType<typeof client>) {
   await change('tester', approve, 403)
   await change('reviewer', approve)
   await change('tester', approve, 403)
+  await change('reviewer', approve, 409)
+  const tested = {
+    type: 'review.check',
+    criterion: 0,
+    verdict: 'passed',
+    evidence: 'Compared staging results to the reference CSV',
+  } as const
+  await change('tester', tested, 403)
+  await change('reviewer', {
+    ...tested,
+    verdict: 'blocked',
+    evidence: 'Waiting for the staging dataset',
+  })
+  await change('reviewer', approve, 409)
+  await change('reviewer', tested)
   await change('reviewer', { ...approve, reason: 'Lab acceptance result' })
+  assert.equal((await detail()).item.decisions.at(-1)?.acceptance?.checks.length, 2)
   assert.equal((await detail()).item.build?.artifact, artifact)
   console.info('3/6  Bound the CDEvents build to code review and acceptance.')
   await change('operator', {

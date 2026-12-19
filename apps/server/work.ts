@@ -1,5 +1,6 @@
 import type { WorkCommand } from '../../packages/contracts/commands.ts'
 import {
+  acceptanceProgress,
   reviewConflict,
   type Requirement,
   type Stage,
@@ -262,11 +263,42 @@ export function work(ctx: Context, c: WorkCommand) {
         requireThat(c.evidence, '请提供变更、提交或合并请求的证据')
         bindBuild(store, project, item, c.build)
         item.evidence = c.evidence
+        delete item.checks
         item.stage = 'codeReview'
         note = c.evidence
       }
       item.submittedBy = by
       item.submittedRevision = item.version + 1
+      break
+    }
+    case 'review.check': {
+      authorize(member, 'reviewer')
+      at(item, 'acceptance')
+      if (project.separateReviews)
+        requireThat(
+          !reviewConflict(item, by.id),
+          '请由未参与本轮送审或交付的其他成员记录实测结果',
+          403,
+        )
+      requireThat(
+        item.submittedRevision && item.criteria[c.criterion],
+        '请选择本次送审范围内的验收标准',
+      )
+      const { criterion, verdict, evidence } = c
+      const checks = (item.checks ??= [])
+      checks.push({
+        criterion,
+        verdict,
+        evidence,
+        revision: item.submittedRevision,
+        actor: by,
+        at: store.now(),
+      })
+      note =
+        '标准 ' +
+        (criterion + 1) +
+        ' · ' +
+        { passed: '通过', failed: '未通过', blocked: '阻塞' }[verdict]
       break
     }
     case 'review.decide': {
@@ -279,6 +311,10 @@ export function work(ctx: Context, c: WorkCommand) {
       )
       if (project.separateReviews && c.outcome === 'approve') {
         requireThat(!reviewConflict(item, by.id), '请由未参与本轮送审或交付的其他成员审批', 403)
+      }
+      if (stage === 'acceptance' && c.outcome === 'approve') {
+        const { complete, passed, total } = acceptanceProgress(item)
+        requireThat(complete, '请逐条验收并全部通过，目前已通过 ' + passed + ' / ' + total, 409)
       }
       const change = c.outcome === 'return' && stage !== 'review'
       requireThat(
@@ -296,8 +332,13 @@ export function work(ctx: Context, c: WorkCommand) {
         designRevision: item.designs.length,
         evidence: item.evidence,
         build: item.build,
+        acceptance:
+          stage === 'acceptance'
+            ? { criteria: item.criteria, checks: item.checks ?? [] }
+            : undefined,
         reopened,
       })
+      delete item.checks
       if (c.outcome === 'return') {
         item.stage = stage === 'review' ? 'design' : 'development'
         delete item.evidence

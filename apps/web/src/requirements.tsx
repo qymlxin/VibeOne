@@ -44,7 +44,7 @@ const steps: [string, string, Tab][] = [
   ['方案评审', '评审', 'design'],
   ['开发', '开发', 'tasks'],
   ['代码评审', '审查', 'design'],
-  ['验收', '验收', 'design'],
+  ['验收', '验收', 'overview'],
   ['发布', '发布', 'delivery'],
   ['观察', '观察', 'delivery'],
 ]

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   allowed,
+  acceptanceProgress,
   reviewConflict,
   taskRoles,
   type Brief,
@@ -394,6 +395,8 @@ export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
 export function ReviewForm({ item, close }: Edit) {
   const { apply, go, ws } = useApp()
   const conflict = ws.separateReviews ? reviewConflict(item, ws.member.id) : undefined
+  const progress = item.stage === 'acceptance' ? acceptanceProgress(item) : undefined
+  const incomplete = progress && !progress.complete
   const own = !!conflict
   const eligible = own
     ? ws.members.filter((m) => allowed(m, 'reviewer') && !reviewConflict(item, m.id))
@@ -403,7 +406,7 @@ export function ReviewForm({ item, close }: Edit) {
     author: '你是本版方案作者',
     finisher: '你完成了本轮任务',
   }
-  const [outcome, set] = useState<'approve' | 'return'>(own ? 'return' : 'approve')
+  const [outcome, set] = useState<'approve' | 'return'>(own || incomplete ? 'return' : 'approve')
   const change = outcome === 'return' && item.stage !== 'review'
   return (
     <Form
@@ -434,7 +437,7 @@ export function ReviewForm({ item, close }: Edit) {
             : item.stage === 'review'
               ? 'tasks'
               : item.stage === 'codeReview'
-                ? 'design'
+                ? 'overview'
                 : 'delivery',
         )
       }}
@@ -447,6 +450,22 @@ export function ReviewForm({ item, close }: Edit) {
         {item.evidence && <p className="text">{item.evidence}</p>}
       </div>
       {item.build && <BuildPanel item={item} build={item.build} />}
+      {progress && (
+        <div className={incomplete ? 'warn' : 'note'} role="status">
+          已通过 {progress.passed} / {progress.total} 条验收标准。
+          {incomplete ? '请完成逐条验收或退回修改。' : ''}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              close()
+              go('work', item.id, 'overview')
+            }}
+          >
+            查看验收标准
+          </button>
+        </div>
+      )}
       {conflict && (
         <p className="warn text" role="status">
           {explanation[conflict]}，可以退回修改。
@@ -468,7 +487,7 @@ export function ReviewForm({ item, close }: Edit) {
           value={outcome}
           onChange={(e) => set(e.target.value as typeof outcome)}
         >
-          <option value="approve" disabled={own}>
+          <option value="approve" disabled={own || incomplete}>
             通过
           </option>
           <option value="return">退回修改</option>

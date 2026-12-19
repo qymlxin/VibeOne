@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 import {
   allowed,
+  acceptanceProgress,
+  reviewConflict,
   buildPasses,
   isActive,
   type Task,
@@ -27,6 +29,7 @@ import {
 } from '../../../packages/contracts/model.ts'
 import type { Detail } from '../../../packages/contracts/views.ts'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
+import { Checklist, CheckFields } from './checklist.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import {
@@ -92,6 +95,12 @@ export function NextStep({ data }: { data: Detail }) {
       return primary('提交方案', () => set(<SubmitForm {...props} />))
     }
     if (['review', 'codeReview', 'acceptance'].includes(stage) && allowed(me, 'reviewer')) {
+      if (
+        stage === 'acceptance' &&
+        current.tab !== 'overview' &&
+        !acceptanceProgress(item).complete
+      )
+        return primary('逐条验收', () => visit('overview'))
       return primary(
         stage === 'review' ? '评审方案' : stage === 'codeReview' ? '评审代码' : '记录验收',
         () => set(<ReviewForm {...props} />),
@@ -154,6 +163,62 @@ function TaskIcon({ t }: { t: Task }) {
   const Icon = t.status === 'done' ? CircleCheckBig : t.status === 'doing' ? CircleDot : Circle
   return <Icon size={16} aria-hidden />
 }
+function Acceptance({ data }: DetailProps) {
+  const { item, testPlan } = data
+  const { ws, apply } = useApp()
+  const [dialog, set] = useState<ReactNode>()
+  const conflict = ws.separateReviews && reviewConflict(item, ws.member.id)
+  const reviewer = allowed(ws.member, 'reviewer')
+  function open(criterion: number) {
+    const cases = testPlan?.cases.filter((c) => c.criterion === criterion) ?? []
+    set(
+      <Form
+        title={'实测记录 · 标准 ' + (criterion + 1)}
+        submit="保存结果"
+        close={() => set(null)}
+        send={(form, _, key) => {
+          const verdict = value(form, 'verdict')
+          const evidence = value(form, 'evidence')
+          if (verdict !== 'passed' && verdict !== 'failed' && verdict !== 'blocked')
+            throw Error('请选择实测结论')
+          if (!evidence) throw Error('请填写实测证据')
+          return apply(
+            {
+              type: 'review.check',
+              id: item.id,
+              version: item.version,
+              criterion,
+              verdict,
+              evidence,
+            },
+            key,
+          )
+        }}
+      >
+        <div className="muted text">
+          {item.id} · 送审版本 {item.submittedRevision} · {item.evidence}
+        </div>
+        <CheckFields criterion={item.criteria[criterion]!} cases={cases} />
+      </Form>,
+    )
+  }
+  return (
+    <>
+      <Checklist
+        criteria={item.criteria}
+        results={item.checks ?? []}
+        date={when}
+        open={reviewer && !conflict && !blocked(data) ? open : undefined}
+      />
+      {reviewer && conflict ? (
+        <p className="warn">本轮需要其他评审人记录实测结果。你可以退回修改。</p>
+      ) : reviewer && blocked(data) ? (
+        <p className="note">AI 协作结束后可记录实测结果。</p>
+      ) : null}
+      {dialog}
+    </>
+  )
+}
 export function Overview({ data }: DetailProps) {
   const { item, events, sources } = data
   const { go, ws } = useApp()
@@ -181,14 +246,20 @@ export function Overview({ data }: DetailProps) {
           )}
         </div>
         <p className="text">{item.description}</p>
-        <h3>验收标准</h3>
-        <ul className="criteria">
-          {item.criteria.map((c, i) => (
-            <li className="text" key={i}>
-              {c}
-            </li>
-          ))}
-        </ul>
+        {item.stage === 'acceptance' ? (
+          <Acceptance data={data} />
+        ) : (
+          <>
+            <h3>验收标准</h3>
+            <ul className="criteria">
+              {item.criteria.map((c, i) => (
+                <li className="text" key={i}>
+                  {c}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <div className="separator" />
         <div className="section-title">
           <h3>
@@ -304,6 +375,18 @@ export function Decisions({ entries }: { entries: Decision[] }) {
             </div>
             <p className="text">{d.reason}</p>
             {d.evidence && <p className="muted text">变更证据 · {d.evidence}</p>}
+            {d.acceptance && (
+              <details className="foldout">
+                <summary>
+                  验收明细 · 送审版本 {d.revision} · {d.acceptance.checks.length} 次记录
+                </summary>
+                <Checklist
+                  criteria={d.acceptance.criteria}
+                  results={d.acceptance.checks}
+                  date={when}
+                />
+              </details>
+            )}
             {d.build && (
               <details className="foldout">
                 <summary>构建记录 · {d.build.commit.slice(0, 12)}</summary>
