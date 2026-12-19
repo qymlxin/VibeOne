@@ -1,6 +1,6 @@
 # VibeOne · Requirement delivery
 
-[简体中文](README.zh-CN.md) · [Product design](docs/design/delivery/product.md) · [Decision record](docs/adr/0002-delivery-platform.md) · [Project memory](MEMORY.md)
+[简体中文](README.zh-CN.md) · [0.3.0 release scope and open items](docs/guides/release-0.3.md) · [Product design](docs/design/delivery/product.md) · [Decision record](docs/adr/0002-delivery-platform.md) · [Project memory](MEMORY.md)
 
 Bring chat messages and issues into a shared requirement. Review the design, split implementation work, verify a release and connect production incidents back to the original request. Companies host their own instance and use their own credentials. Coding runs are limited to the official Codex SDK and Claude Agent SDK.
 

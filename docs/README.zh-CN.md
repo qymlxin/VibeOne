@@ -6,6 +6,7 @@
 
 ## 接收与安装
 
+- [VibeOne 0.3.0 · 交付范围与未结事项](guides/release-0.3.zh-CN.md)
 - [制作企业私有交付包](guides/pilot.zh-CN.md)
 - [私有部署现场验收](guides/offline-acceptance.zh-CN.md)
 - [用 Compose、Helm 或 Linux 服务准备企业部署](guides/installer.zh-CN.md)

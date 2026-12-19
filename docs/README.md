@@ -6,6 +6,7 @@ Start with the scenario below. Each section pairs operating instructions with de
 
 ## Receive and install a release
 
+- [VibeOne 0.3.0 · Release scope and open acceptance work](guides/release-0.3.md)
 - [Prepare a private release](guides/pilot.md)
 - [Record a private installation review](guides/offline-acceptance.md)
 - [Prepare a company deployment with Compose, Helm or a Linux service](guides/installer.md)
