@@ -108,6 +108,10 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 产品人员创建变更需求时可在 `requirement.create` 里加上 `"follows":{"id":"SHOP-1","version":14,"reason":"增加一个地区"}`。使用已确认原需求的当前版本。发生冲突时保留所选收件的待处理状态。项目成员可调用 `GET /api/projects/SHOP/requirements/SHOP-1/links?offset=0`，每页最多 40 条直接关系，原需求在前。`via` 区分范围变更 `scope` 和将跟进收件归入另一项需求的事件 `incident`。同一对需求之间可能有多个事件，按 `subject` 区分。新交付快照的可选 `follows` 字段仅保存原因的 SHA-256 摘要和原项引用。旧档案保持原样。
 
+## 业务回复回流
+
+[业务回复](source-replies.zh-CN.md)可将指定 GitHub 工单评论和飞书消息回复纳入人工核对。接收范围和对外回告策略分别设置。原消息待关联时，已核实的回复可先留在待处理列表中。
+
 ## 回告已核实的业务来源
 
 管理员可在[接入配置](connections.zh-CN.md)为指定渠道开启「允许人工回告业务方」，默认关闭。先检查范围，在主机放置凭据并启用变更，再让业务方发送**新的**签名工单事件或来自官方客户端的聊天消息，关联到需求。历史导入、粘贴链接或其他企业均不能提供回告地址。撤掉授权后停止发送。

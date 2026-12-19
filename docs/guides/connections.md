@@ -8,6 +8,8 @@ Sign in as a project administrator. In **集成与插件 → 配置接入** the 
 
 To prepare another installation, including from the [demo](http://127.0.0.1:4317/#/VO/connections), choose **为新项目配置** and enter its project code. Set the same code in the setup template and leave overlapping services off. Initialize that template in its own private directory first. Fresh-project plans allow only additions. Their web preview uses an empty project, even if that project code already exists. It does not verify the external destination. Use synthetic values in a demo.
 
+For GitHub Issues or Feishu, [review inbound business replies](source-replies.md) separately from any outbound posting rights. Both start disabled.
+
 ## 2. Build a plan
 
 Use **发布与网关 → 接入向导** for a managed destination. Set separate workspace and receiver origins, the package used by your CI system, an independent health address and a workload. To integrate a custom pipeline instead, select a signed environment and provide its own checks. Use IDs to reference resources. A probe must belong to the same environment. If the CI package is already installed, use that exact name. Confirm which checks are required. Production belongs at the end of a promotion path. For production, choose **JSON 字段匹配** or **纯文本匹配** on a checked HTTP resource. See [business response checks and existing instance upgrades](business-checks.md).

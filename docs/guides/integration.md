@@ -108,6 +108,10 @@ Add `questions: ["Include archived orders?"]` next to `value` in `requirement.cr
 
 A product member creating a change can add `"follows":{"id":"SHOP-1","version":14,"reason":"Support another region"}` to `requirement.create`. Use the current confirmed version. A conflict leaves selected messages available. Read `GET /api/projects/SHOP/requirements/SHOP-1/links?offset=0` with a member token. Each page returns 40 direct relationships, origins first. `via` identifies a `scope` change or an `incident` whose ticket was linked to a different requirement. The same pair may have multiple incidents. `subject` distinguishes the underlying records. The optional `follows` in a new delivery snapshot contains a SHA-256 digest of the reason. Earlier archives stay unchanged.
 
+## Incoming business replies
+
+[Business replies](source-replies.md) opt selected GitHub issue comments and Feishu threads into human review. Set the inbound scope independently from the outgoing feedback policy. A reply can remain pending until its verified original has been linked.
+
 ## Reply to a verified source
 
 An administrator can enable manual replies in [Connections](connections.md) for selected channels. This is off by default. Review the scope, configure credentials on the host and activate the change. Collect a **new** signed ticket or official chat event and link it to a requirement. An earlier import, a pasted link or a different organization cannot supply a destination. Removing the authorization disables further sends.
