@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, CircleAlert, UsersRound } from 'lucide-react'
 import { stagesText } from '../../apps/web/src/labels.ts'
-import type { ReviewerOptions } from './reviewer-options.ts'
+import type { ReviewerOptions } from '../../packages/contracts/reviewer-options.ts'
 import './reviewers.css'
 
 const reasons = { submitter: '送审人', author: '方案作者', finisher: '任务完成人' }
