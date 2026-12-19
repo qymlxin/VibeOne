@@ -37,6 +37,30 @@ test('typed external ticket and CI envelopes interoperate with the HTTP schemas'
   assert.equal(parsed.subject.content.artifactId, artifact)
   assert.equal(parsed.customData.revision, 3)
 })
+test('CI helpers accept root trees in the commit object format and reject abbreviated or mixed identifiers', () => {
+  const event = (size: number, tree?: string) =>
+    buildFinished(identity, artifact, {
+      requirement: 'ONE-1',
+      revision: 1,
+      commit: 'd'.repeat(size),
+      tree,
+      checks: [{ name: 'unit', status: 'passed' }],
+    })
+  const parse = (b: unknown) =>
+    parseBuild(JSON.parse(JSON.stringify(b)), { 'content-type': 'application/cloudevents+json' })
+  for (const size of [40, 64]) {
+    const tree = 'a'.repeat(size)
+    assert.equal(parse(event(size, tree)).customData.tree, tree)
+    assert.equal(parse(event(size)).customData.tree, undefined)
+    for (const wrong of [
+      '',
+      tree.slice(0, 12),
+      tree.toUpperCase(),
+      'b'.repeat(size === 40 ? 64 : 40),
+    ])
+      assert.throws(() => parse(event(size, wrong)))
+  }
+})
 test('deployment helpers verify one expected direction, target, raw payload, event and idempotency identifier', () => {
   const signingKey = testKey('PIPE'),
     project = 'ONE',

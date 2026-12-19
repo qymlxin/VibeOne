@@ -143,6 +143,7 @@ export interface Build extends RecordBase {
   externalId: string
   name: string
   commit: string
+  tree?: string
   artifact: string
   checks: { name: string; status: 'passed' | 'failed' | 'skipped' }[]
   required: string[]

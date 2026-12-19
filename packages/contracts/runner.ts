@@ -7,7 +7,7 @@ export const poll = z.strictObject({
   instance: id,
   engines: z.array(z.enum(engines)).min(1).max(2),
 })
-const objectId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
+export const objectId = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)
 export const checkpoint = z
   .strictObject({ base: objectId, tree: objectId, files: z.number().int().nonnegative() })
   .refine((c) => c.base.length === c.tree.length)

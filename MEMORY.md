@@ -174,3 +174,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added Jira setup, restrictions, first-message checks and the filtered queue URL to the bilingual guides. Documented the thirty-item selection boundary and which actions reset selection.
 - Defined an optional CI root-tree comparison against the most recently started coding role, policy changes, failure evidence and prototype acceptance. Ordinary CI submissions remain compatible.
 - Chrome #build study covered differing and missing trees, missing edits, a match with failing tests and frozen evidence. Long identifiers and keyboard navigation passed at 320–1280px in the two themes.
+- The optional customData.tree now crosses the typed plugin helper, service contract and delivery evidence. Full Git object IDs must share a format with commit. Eighteen focused tests and the four-source HTTP exercise passed.

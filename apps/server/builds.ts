@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { objectId } from '../../packages/contracts/runner.ts'
 import { id, line } from '../../packages/contracts/commands.ts'
 import { buildPasses, type Requirement } from '../../packages/contracts/model.ts'
 import { digest, slug, type Project } from './config.ts'
@@ -26,23 +27,26 @@ export const report = z.object({
     }),
   }),
   customDataContentType: z.literal('application/json').optional(),
-  customData: z.strictObject({
-    requirement: id,
-    revision: z.number().int().positive(),
-    commit: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/),
-    checks: z
-      .array(z.strictObject({ name: slug, status: z.enum(['passed', 'failed', 'skipped']) }))
-      .min(1)
-      .max(60),
-    url: z
-      .url({ protocol: /^https$/ })
-      .max(1800)
-      .refine((s) => {
-        const u = new URL(s)
-        return !u.username && !u.password && !u.search
-      })
-      .optional(),
-  }),
+  customData: z
+    .strictObject({
+      requirement: id,
+      revision: z.number().int().positive(),
+      commit: objectId,
+      tree: objectId.optional(),
+      checks: z
+        .array(z.strictObject({ name: slug, status: z.enum(['passed', 'failed', 'skipped']) }))
+        .min(1)
+        .max(60),
+      url: z
+        .url({ protocol: /^https$/ })
+        .max(1800)
+        .refine((s) => {
+          const u = new URL(s)
+          return !u.username && !u.password && !u.search
+        })
+        .optional(),
+    })
+    .refine((c) => c.tree === undefined || c.tree.length === c.commit.length),
 })
 export const envelope = z.object({
   specversion: z.literal('1.0'),

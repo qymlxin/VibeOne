@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { id } from './commands.ts'
 import { engines, roles, sources, taskRoles } from './model.ts'
-import { checkpoint } from './runner.ts'
+import { checkpoint, objectId } from './runner.ts'
 
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
 const time = z.iso.datetime()
@@ -27,7 +27,8 @@ const attempt = z.strictObject({
 const build = z.strictObject({
   id,
   revision,
-  commit: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/),
+  commit: objectId,
+  tree: objectId.optional(),
   artifact: z.string().regex(/^pkg:oci\/[a-z0-9][a-z0-9._-]{0,79}@sha256%3[Aa][0-9a-f]{64}$/),
   status: z.enum(['passed', 'failed', 'incomplete']),
   checks: z.array(z.strictObject({ name: id, status: z.enum(['passed', 'failed', 'skipped']) })),

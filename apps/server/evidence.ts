@@ -37,10 +37,11 @@ function builds(item: Requirement) {
     if (build) unique.set(build.id, build)
   return Array.from(
     unique.values(),
-    ({ id, revision, commit, artifact, status, checks, required }) => ({
+    ({ id, revision, commit, tree, artifact, status, checks, required }) => ({
       id,
       revision,
       commit,
+      tree,
       artifact,
       status,
       required,
