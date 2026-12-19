@@ -11,7 +11,7 @@ import {
   openQuestions,
   unresolved,
   clarifyingMax,
-} from '../../packages/contracts/clarifications.ts'
+} from '../../../packages/contracts/clarifications.ts'
 import './clarify.css'
 
 const status = { answered: '已答复', excluded: '本期不做', reopened: '重新打开' }

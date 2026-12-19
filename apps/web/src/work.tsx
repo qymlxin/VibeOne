@@ -31,6 +31,8 @@ import {
 import type { Detail } from '../../../packages/contracts/views.ts'
 import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { Checklist, CheckFields } from './checklist.tsx'
+import { Answer, ScopeQuestions } from './clarifications.tsx'
+import { openQuestions } from '../../../packages/contracts/clarifications.ts'
 import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
@@ -77,8 +79,11 @@ export function NextStep({ data }: { data: Detail }) {
   }
   function next() {
     if (blocked(data)) return current.tab !== 'agents' && primary('查看执行', () => visit('agents'))
-    if (stage === 'definition' && allowed(me, 'product'))
+    if (stage === 'definition' && allowed(me, 'product')) {
+      const next = openQuestions(item.clarifications)[0]
+      if (next) return primary('处理澄清', () => set(<Answer {...props} q={next} />))
       return primary('确认需求', () => set(<SubmitForm {...props} />))
+    }
     if (stage === 'design' && allowed(me, 'product', 'developer')) {
       if (!item.designs.length || item.designs.at(-1)?.submittedPlan)
         return primary(item.designs.length ? '修订方案' : '编写方案', () =>
@@ -260,6 +265,7 @@ export function Overview({ data }: DetailProps) {
             </ul>
           </>
         )}
+        <ScopeQuestions data={data} />
         <div className="separator" />
         <div className="section-title">
           <h3>

@@ -6,7 +6,7 @@ import {
   AnswerInput,
   QuestionHistory,
   QuestionInput,
-} from './clarify-view.tsx'
+} from '../../apps/web/src/clarify-view.tsx'
 import { openQuestions, unresolved } from '../../packages/contracts/clarifications.ts'
 const actor = { id: 'sample', name: '林知夏' }
 const suggested = ['销量包含取消的订单吗？', '同价商品先后顺序怎么定？']

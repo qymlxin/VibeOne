@@ -5,6 +5,7 @@ import { desk } from './support.ts'
 const routes = [
   'work/VO-128/overview',
   'work/VO-124/overview',
+  'work/VO-123/overview',
   'work/VO-127/design',
   'work/VO-125/design',
   'work/VO-128/design',

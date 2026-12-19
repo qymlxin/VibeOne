@@ -122,6 +122,8 @@ const actions: Record<string, string> = {
   'requirement.update': '更新需求',
   'requirement.sources': '追加来源',
   'requirement.confirm': '确认需求',
+  'requirement.ask': '补充澄清问题',
+  'requirement.answer': '处理澄清问题',
   'design.save': '保存设计',
   'design.verify': '原型走查',
   'proposal.adopt': '采纳协作方案与任务',

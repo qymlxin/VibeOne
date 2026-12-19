@@ -21,7 +21,9 @@ The [personal filter](../design/delivery/ownership.md) 我负责 combines open r
 
 ## From tickets to a release
 
-1. In 收件箱 select related messages, for example a customer asking for exports and an operator asking to mask phone numbers. Combine them into one requirement. Attach later context to the existing item. Record why irrelevant input was dismissed. A product member can optionally ask a [draft bot](integration.md) to extract a title, scope, criteria and questions. Check unresolved questions with the requester before saving.
+1. In 收件箱 select related messages, for example a customer asking for exports and an operator asking to mask phone numbers. Combine them into one requirement. Attach later context to the existing item. Record why irrelevant input was dismissed. A product member can optionally ask a [draft bot](integration.md) to extract a title, scope, criteria and questions. Review suggestions before saving. The editable questions field accepts one per line. Remove unwanted suggestions.
+
+   See [VO-123](http://127.0.0.1:4317/#/VO/work/VO-123/overview) for the clarification step. Members other than viewers can raise issues before scope confirmation. Keep up to 15 per requirement, each up to 480 characters. Product members and administrators consult the requester and record answers or explicit exclusions. Reopening requires a reason and retains the prior decision. Settle every question before confirmation. Keep sensitive data out of questions and answers. Subsequent SDK collaborators receive current questions and effective answers.
 
 2. Confirm priority, owner, due date and measurable outcomes. For example, export only filtered orders, mask phone numbers and reject unauthorized downloads. Confirmation freezes this scope. For a changed scope, create a new requirement and record the relationship in the discussion.
 

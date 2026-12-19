@@ -343,6 +343,18 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
                   <li key={i}>{c}</li>
                 ))}
               </ul>
+              {!!result.brief.questions?.length && (
+                <>
+                  <h3>建议澄清</h3>
+                  <ul className="criteria">
+                    {result.brief.questions.map((q, i) => (
+                      <li className="text" key={i}>
+                        {q}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {canAdopt && item.stage === 'definition' && allowed(ws.member, 'product') && (
                 <button
                   className="outline list-actions"

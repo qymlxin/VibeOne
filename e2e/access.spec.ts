@@ -83,6 +83,7 @@ test('choose an official engine, receive an isolated fixture and review a draft 
     title: '按自然周生成周报',
     description: '每周一生成汇总',
     criteria: ['数据覆盖上周一到周日'],
+    questions: ['按哪个时区计算？', '是否使用上月数据？'],
   }
   await worker('finish', {
     id: job.id,
@@ -118,7 +119,10 @@ test('choose an official engine, receive an isolated fixture and review a draft 
   expect((await new AxeBuilder({ page }).include('.checkpoint').analyze()).violations).toEqual([])
   await click('核对需求草稿')
   await expect(dialog.locator('[name=title]')).toHaveValue(brief.title)
+  await expect(dialog.getByLabel('本次新增的问题')).toHaveValue(brief.questions.join('\n'))
+  await fill('questions', '财务周报使用哪个时区？')
   await submit('保存修改')
+  await expect(button('处理澄清')).toBeVisible()
   await expect(page.locator('h1')).toHaveText(brief.title)
   await expect(page.locator('.subpage')).toContainText('此次建议仅供回查')
   await expect(button('核对需求草稿')).toHaveCount(0)
@@ -128,6 +132,12 @@ test('choose an official engine, receive an isolated fixture and review a draft 
   await click('取消执行')
   await submit('确认取消')
   await expect(page.locator('.subpage')).toContainText('已取消')
+  await click('处理澄清')
+  await expect(dialog).toContainText('财务周报使用哪个时区？')
+  await expect(dialog).not.toContainText('是否使用上月数据')
+  await fill('note', '上海时间')
+  await submit('记录结论')
+  await expect(button('确认需求')).toBeVisible()
 })
 test('stale edits never overwrite the current requirement and failed input remains visible', async ({
   page,

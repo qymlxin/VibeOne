@@ -207,6 +207,10 @@ export function seedDemo(file: string, config: Config) {
         const { id } = triage(ctx(), {
           type: 'requirement.create',
           items: main ? selected : [],
+          questions:
+            stage === 'definition'
+              ? ['销量包含已取消和退款的订单吗？', '价格相同的商品按什么顺序展示？']
+              : undefined,
           value: { title, description, criteria, owner: ctx(owner).member.id, due, priority },
         })
         const ref = () => ({ id, version: store.get(p, 'requirement', id).version })
@@ -216,6 +220,13 @@ export function seedDemo(file: string, config: Config) {
           store.save(p, 'requirement', item)
         }
         if (stage === 'definition') {
+          work(ctx(), {
+            ...ref(),
+            type: 'requirement.answer',
+            questionId: 'Q-1',
+            outcome: 'answered',
+            note: '只计入已支付且未全额退款的订单，使用近 30 天销量。',
+          })
           finish()
           return
         }

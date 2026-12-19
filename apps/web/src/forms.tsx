@@ -13,6 +13,8 @@ import {
   type TaskRole,
 } from '../../../packages/contracts/model.ts'
 import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
+import { QuestionField } from './clarify-view.tsx'
+import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { TaskOwner, candidates } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
@@ -57,22 +59,28 @@ export function DefinitionForm({
           data.criteria.some((c) => c.length > 2400)
         )
           throw Error('请填写 1–30 条验收标准，每条最多 2400 字')
-        if (item) return apply({ type: 'requirement.update', ...revision(item), value: data }, key)
-        const result = await apply({ type: 'requirement.create', value: data, items }, key)
+        const questions = lines(form, 'questions')
+        if (
+          questions.length + (item?.clarifications?.length ?? 0) > clarifyingMax ||
+          questions.some((q) => q.length > 480)
+        )
+          throw Error('最多保留 15 条问题，每条不超过 480 个字符')
+        const additions = questions.length ? { questions } : {}
+        if (item)
+          return apply(
+            { type: 'requirement.update', ...revision(item), value: data, ...additions },
+            key,
+          )
+        const result = await apply(
+          { type: 'requirement.create', value: data, items, ...additions },
+          key,
+        )
         go('work', result.id)
       }}
     >
       {!!items.length && (
         <div className="note info">创建后保留 {items.length} 条原始消息，便于回查。</div>
       )}
-      {initial?.questions?.length ? (
-        <div className="note">
-          <strong>待确认的问题</strong>
-          {initial.questions.map((q, i) => (
-            <p key={i}>{q}</p>
-          ))}
-        </div>
-      ) : null}
       <label>
         需求标题
         <input
@@ -104,6 +112,7 @@ export function DefinitionForm({
           required
         />
       </label>
+      <QuestionField initial={initial?.questions} kept={item?.clarifications?.length} />
       <div className="field-grid">
         <MemberSelect selected={item?.owner} />
         <label>
@@ -359,7 +368,7 @@ export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
         </strong>
         <p>
           {first
-            ? '确认后锁定本次需求范围和验收标准，进入方案设计。'
+            ? '确认后锁定本次范围、澄清结论和验收标准，进入方案设计。'
             : design
               ? '提交后冻结方案 v' +
                 item.designs.length +
