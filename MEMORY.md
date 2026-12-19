@@ -182,3 +182,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed a local pilot handoff. A dry run identified missing npm workspace versions and duplicate CycloneDX references for identical nested packages. Preserve distinct paths and reject conflicting records.
 - Fixed the missing versions without changing any resolved dependency. All six npm lockfile inventory commands now run with development dependencies omitted.
 - Six pre-build inventories passed the CycloneDX 1.5 JSON schema. The tests check unique references, all dependency edges, ambiguous duplicates and coding SDK isolation.
+- The handoff checker accepts regular product files, rejects stale outputs, extra files, links, sensitive filenames and tampering. The tracked tree and five focused tests passed.
