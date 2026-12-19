@@ -81,18 +81,28 @@ export class Store {
     this.now = now
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
     this.db = new DatabaseSync(file)
-    if (file !== ':memory:') chmodSync(file, 0o600)
-    this.db.exec(
-      'PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF',
-    )
-    this.atomic(() => {
-      const version = Number(this.db.prepare('PRAGMA user_version').get()?.user_version)
-      if (version > schema.length) throw new Error('Database version is newer than this server')
-      for (let i = version; i < schema.length; i++) {
-        this.db.exec(schema[i]!)
-        this.db.exec('PRAGMA user_version=' + (i + 1))
+    try {
+      const version = () => {
+        const n = Number(this.db.prepare('PRAGMA user_version').get()?.user_version)
+        if (n > schema.length) throw new Error('Database version is newer than this server')
+        if (!Number.isSafeInteger(n) || n < 0) throw new Error('Invalid database version')
+        return n
       }
-    })
+      this.db.exec('PRAGMA busy_timeout=5000; PRAGMA trusted_schema=OFF')
+      version()
+      if (file !== ':memory:') chmodSync(file, 0o600)
+      this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON')
+      this.atomic(() => {
+        // Re-check after acquiring the write lock.
+        for (let i = version(); i < schema.length; i++) {
+          this.db.exec(schema[i]!)
+          this.db.exec('PRAGMA user_version=' + (i + 1))
+        }
+      })
+    } catch (error) {
+      this.db.close()
+      throw error
+    }
   }
   close() {
     this.db.close()

@@ -304,3 +304,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - A disposable Dex 2.46.1 and Chromium 156 lab passed discovery, signed subject enrollment, HTTPS login to a protected page, project scoping and session rejection after switching back to a new key. Document operator steps.
 - Operators can sign exact v1 manifests with an independent Ed25519 key, pin the stored DB hash, verify a disposable copy and drill the actual restore. Trapped work and revoked credentials are counted and checked.
 - Use only a trusted previous release and a temporary instance to compare in-place upgrade with snapshot recovery, protected reads, fresh writes and incompatible downgrade refusal.
+- Read the compatibility marker before changing permissions and WAL mode, check it again inside the migration lock and close the database on startup errors.

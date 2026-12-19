@@ -10,6 +10,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -152,4 +153,19 @@ test('CLI rejects ambiguous commands and does not print manifest data or paths o
   assert.doesNotMatch(result.stderr, /Confidential|PRIVATE|vo-backup-/)
   assert.equal(result.stdout, '')
   assert.deepEqual(readdirSync(scratch), [])
+})
+
+test('a newer schema is refused before switching journal modes or changing file permissions', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vo-future-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const path = join(root, file)
+  const db = new DatabaseSync(path)
+  db.exec('PRAGMA journal_mode=DELETE; PRAGMA user_version=9999; CREATE TABLE untouched(id TEXT)')
+  db.close()
+  chmodSync(path, 0o640)
+  const saved = readFileSync(path)
+  for (let n = 0; n < 3; n++) assert.throws(() => new Store(path), /newer/)
+  assert.deepEqual(readFileSync(path), saved)
+  if (process.platform !== 'win32') assert.equal(statSync(path).mode & 0o777, 0o640)
+  assert.deepEqual(readdirSync(root), [file])
 })
