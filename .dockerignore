@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!apps/runner/package.json
+!apps/server/package.json
+!apps/server/*.ts
+!apps/web/package.json
+!apps/web/index.html
+!apps/web/vite.config.ts
+!apps/web/src/**
+!assets/brand/*.svg
+!packages/contracts/*.ts
+!packages/plugin-sdk/package.json
+!packages/plugin-sdk/src/**
+!scripts/instance.ts
+!scripts/snapshot.ts
