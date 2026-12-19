@@ -1,0 +1,22 @@
+.iteration-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  width: 100%;
+  border-radius: 6px;
+  white-space: normal;
+  text-align: left;
+  color: var(--blue);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.iteration-link:hover {
+  background: var(--soft);
+}
+.iteration-link small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+}

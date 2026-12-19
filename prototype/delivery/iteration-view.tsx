@@ -720,6 +720,7 @@ export function IterationDetail({ report, ...props }: Props & { report: Iteratio
   const [owner, filter] = useState('')
   const [q, search] = useState('')
   const canWrite = editable && !closed
+  const expired = report.today > plan.end
   const namesById = new Map(rows.map((row) => [row.owner, row.ownerName]))
   const found = rows.filter(
     (row) =>
@@ -739,6 +740,7 @@ export function IterationDetail({ report, ...props }: Props & { report: Iteratio
       stale ||
       !!closed ||
       intent?.report.plan.version !== plan.version ||
+      (intent?.type === 'add' && expired) ||
       (intent?.type === 'close' && intent.report.snapshot !== report.snapshot),
   }
   return (
@@ -805,7 +807,7 @@ export function IterationDetail({ report, ...props }: Props & { report: Iteratio
           <button
             type="button"
             className="primary"
-            disabled={stale || rows.length >= maxIterationScope}
+            disabled={stale || expired || rows.length >= maxIterationScope}
             onClick={() => open({ type: 'add', report })}
           >
             <ListPlus size={16} />
@@ -813,6 +815,9 @@ export function IterationDetail({ report, ...props }: Props & { report: Iteratio
           </button>
         )}
       </div>
+      {canWrite && expired && (
+        <p className="it-muted">已过结束日期。可转出、结项或先调整日期再排入新需求。</p>
+      )}
       {canWrite && rows.length >= maxIterationScope && (
         <p className="it-muted">本期已达 {maxIterationScope} 项上限。</p>
       )}

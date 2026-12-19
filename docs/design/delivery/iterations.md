@@ -22,3 +22,9 @@ Use existing accessible dialogs for editing, multi-select, moving and closing. S
 ## Persistence and verification
 
 Use a project-bound iteration record in the current store. Read only scoped data and expose bounded query pages. Validate commands on the server and use the same transaction, request identity, revision checks and audit events as other delivery mutations. A close checks the reviewed scope again before committing both plans. A requirement keeps its own revision and evidence. Test simultaneous planning, permission and project boundaries, UTC edge dates, independent schedules, stale plan and requirement references, replay, capacity, rollback, reopen after restart, archived snapshots, trace links and read-only access. Record any limitations in the guide.
+
+## Review after the first study
+
+An overdue plan must remain clearable. Prevent further additions after its UTC end, keep adjustment and transfer available, and explain that changing the window requires a separate revision. On the requirement overview, place a compact dated link after the team list when the requirement has an open plan. Long names wrap. The link goes to the existing iteration route. A member without write privileges can still follow it. Use the same presentation on fresh demo data, created only with the existing sample workflow. Validate overdue and backlink states before connecting production data.
+
+Keep derived summary work proportional to assigned keys when many completed requirements exist in the project. A closed report uses its own stored stage labels, even after subsequent delivery.

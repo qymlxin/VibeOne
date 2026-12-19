@@ -1,3 +1,4 @@
+import { IterationLink } from './iteration-link.tsx'
 import { useState } from 'react'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
 import '../../apps/web/src/form-frame.css'
@@ -137,7 +138,9 @@ export function IterationStudy({ Modal }) {
               items: rows.map((x) => ({ ...x, title: 'L'.repeat(177), ownerName: 'N'.repeat(92) })),
             },
           ]
-        : set
+        : mode === 'expired'
+          ? [{ ...active, end: '2026-12-18' }, target]
+          : set
   const live = content.filter((x) => !x.closed)
   const archived = content.filter((x) => !!x.closed)
   const plan = content.find((x) => x.id === id)
@@ -232,6 +235,8 @@ export function IterationStudy({ Modal }) {
             empty: '空',
             stale: '过期',
             viewer: '只读',
+            expired: '超期',
+            link: '需求概览',
             long: '长文字',
             busy: '加载中',
             error: '错误',
@@ -255,7 +260,14 @@ export function IterationStudy({ Modal }) {
         </button>
         <output>{output}</output>
       </div>
-      {mode === 'busy' ? (
+      {mode === 'link' && !id ? (
+        <div style={{ maxWidth: 222 }}>
+          <IterationLink
+            plan={{ ...active, name: '团队交付计划 · ' + 'long'.repeat(16) }}
+            visit={go}
+          />
+        </div>
+      ) : mode === 'busy' ? (
         <div role="status">正在加载…</div>
       ) : mode === 'error' ? (
         <div role="alert">
