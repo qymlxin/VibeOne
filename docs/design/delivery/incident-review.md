@@ -1,0 +1,33 @@
+# Incident response, review and prevention
+
+[简体中文](incident-review.zh-CN.md) · [Monitoring](monitor.md) · [Operations summaries](telemetry.md) · [Requirement follow-up](follow-up.md)
+
+## One incident, two independent outcomes
+
+Consider a download service recovering after an overloaded database slowed large exports. Operators need the sequence of decisions and the next responder, product needs a considered follow-up, and the team still owes verification that pagination bounds the work. Recovery must close the alert promptly. Corrective work can continue afterwards.
+
+Use the incident timeline from [GitLab](https://docs.gitlab.com/operations/incident_management/incidents/), the response and retrospective flow of [Mattermost Playbooks](https://github.com/mattermost/mattermost-plugin-playbooks), and the impact, contributing causes and accountable actions in [Google SRE postmortems](https://sre.google/sre-book/postmortem-culture/) and its [workbook](https://sre.google/workbook/postmortem-culture/). Keep confirmed facts separate from hypotheses and provide an explicit no-action reason.
+
+## State and access
+
+- Keep the existing incident lifecycle and recovery authority. A live monitor or Alertmanager can still settle its own incident during handover. An incident blocks delivery precisely while unresolved. Investigation, notes, AI results, reviews, transfers, and action completion never mark it recovered or mutate the original release.
+
+- All project members can inspect the record. Only operators and administrators write response notes, hand over an acknowledged incident to another active operator, publish a review, assign or verify work, reopen a closed action or record an explicit decision to drop it. Require a reason and preserve the first acknowledgement and every later decision. A working assignee may add evidence to an open action. A disabled member retains historical attribution and can be replaced by an operator.
+
+- Before recovery, add up to 32 time-stamped impact, mitigation, verification or transfer notes. After recovery, publish a structured review including impact, cause status (confirmed or under investigation), analysis and recovery evidence. Include corrective actions with an owner and a UTC due date. Record an explicit reason when no action is needed. An unconfirmed cause requires an open investigation action. Corrections are additive, with a revision reason and retained history. Revisions can add actions and never silently remove an earlier obligation.
+
+- Use up to 8 review versions and 12 actions per incident. Each open action has a bounded trail of progress, reassignment and final decisions with one place reserved for closure. Derive live counts, owners and earliest outstanding due date. The incident list can filter resolved incidents awaiting review, those with pending actions and my active handovers or corrective work before pagination. Keep current incidents and all resolved incidents accessible regardless of review.
+
+- Read the detailed log separately by project and incident ID, with a small summary in existing incident lists. Store it transactionally with the incident revision and receipt. Require the displayed revision, an idempotency key and current permission on writes and retries. Keep note bodies and responder identities out of outbound events. Preserve an operator's input on failure and fail closed on a stale revision. Never replace a follow-up already created.
+
+- Keep the existing single follow-up and incident-to-requirement trace. After review an operator may preview and submit the open corrective action titles and deadlines as the incident follow-up, with no copied alert description, raw analysis, participant names or credentials. This is internal intake only. Product triages it through existing manual or draft-only channels. This operation cannot sign off an action or change a task, approval or deployment.
+
+## Optional AI analysis
+
+For a linked, active requirement at a stage already supporting the SRE role, allow the operator to explicitly request a single read-only analysis with the official Codex or Claude Agent SDK. Reuse the existing engine selector, cost warning, policy, quota, lease, permission checks and cancellation. The preview shows the added allowlist of source kind, severity, status, response counts and recovery timing. No alert title, body, incident notes, responder IDs, hostnames, telemetry payloads or prior review text are added automatically. Normal requirement and repository context still applies. Manual instructions must be editable. Confirm the requirement and incident revisions and relationship before issuing work. Mark stale results for review without embedding them into the signed record. Never prompt or execute on a customer's behalf from incoming alerts.
+
+## Screen study and acceptance
+
+Keep the existing incident row. Add one accessible case button, short open work counts and the current owner beside the first acknowledgement. Add a second compact filter row if needed. One wide dialog contains a header, timing, timeline, current review and outstanding actions. A single editor replaces the body without stacking dialogs. On mobile, stack fields, wrap long text and keep the close and primary actions reachable. Use the existing four-bar mark, type, neutral cards, status colors, focus ring and day and night palettes. Show empty, loading, failed, read-only, pending, retried, outdated and saved states. Avoid resolving a case from the review panel.
+
+Verify a standalone study before wiring it, then test role isolation, races with automated recovery, stripped event bodies, duplicate submissions, immutable prior reviews, no bypasses of release gates, exact intake previews, responsive keyboard access and the SDK lease boundary with synthetic fixtures. No customer or model credentials are needed.
