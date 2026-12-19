@@ -13,6 +13,7 @@ import { FlowStudy } from './flow-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
+import { WorkloadStudy } from './workload-study.jsx'
 import { DependencyStudy } from './dependency-study.jsx'
 import { WithdrawalStudy } from './withdrawal-study.jsx'
 import { OwnershipStudy } from './ownership-study.jsx'
@@ -1079,6 +1080,8 @@ createRoot(document.getElementById('root')).render(
     <ClaimStudy />
   ) : location.hash === '#installer' ? (
     <Installer />
+  ) : location.hash === '#workload' ? (
+    <WorkloadStudy Modal={Modal} />
   ) : location.hash === '#dependencies' ? (
     <DependencyStudy Modal={Modal} />
   ) : location.hash === '#withdrawal' ? (
