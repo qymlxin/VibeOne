@@ -20,7 +20,7 @@ import { client, partner } from './partner-lab.ts'
 const project = 'SHOP',
   environment = 'live'
 const source = 'urn:lab:orders-ci'
-const roles = ['admin', 'product', 'developer', 'reviewer', 'operator', 'viewer'] as const
+const roles = ['admin', 'product', 'developer', 'reviewer', 'tester', 'operator', 'viewer'] as const
 type Role = (typeof roles)[number]
 const keys = new Map<string, string>()
 const secret = (name: string) => {
@@ -49,7 +49,12 @@ async function start() {
           members: roles.map((id) => ({
             id,
             name: id,
-            roles: id === 'operator' || id === 'developer' ? [id, 'reviewer'] : [id],
+            roles:
+              id === 'tester'
+                ? ['reviewer']
+                : id === 'operator' || id === 'developer'
+                  ? [id, 'reviewer']
+                  : [id],
           })),
           separateReviews: true,
           intakeKey: 'TICKETS',
@@ -182,7 +187,7 @@ async function exercise(call: ReturnType<typeof client>) {
   } as const
   await change('reviewer', approve)
   await change(
-    'reviewer',
+    'tester',
     { type: 'task.move', taskId: 'T-2', status: 'done', evidence: 'Premature' },
     409,
   )
@@ -192,7 +197,7 @@ async function exercise(call: ReturnType<typeof client>) {
     status: 'done',
     evidence: 'Lab change 51',
   })
-  await change('reviewer', {
+  await change('tester', {
     type: 'task.move',
     taskId: 'T-2',
     status: 'done',
@@ -219,7 +224,9 @@ async function exercise(call: ReturnType<typeof client>) {
   assert.equal(report.status, 'passed')
   await change('developer', { type: 'review.submit', build: report.id, evidence: 'Lab change 51' })
   await change('developer', approve, 403)
+  await change('tester', approve, 403)
   await change('reviewer', approve)
+  await change('tester', approve, 403)
   await change('reviewer', { ...approve, reason: 'Lab acceptance result' })
   assert.equal((await detail()).item.build?.artifact, artifact)
   console.info('3/6  Bound the CDEvents build to code review and acceptance.')
