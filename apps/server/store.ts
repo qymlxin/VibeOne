@@ -9,6 +9,7 @@ import type {
   Kind,
   RecordBase,
 } from '../../packages/contracts/model.ts'
+import { requirementIndex } from './requirement-index.ts'
 import { conflict, notFound } from './errors.ts'
 
 type Payload<K extends Kind> = Omit<EntityMap[K], keyof RecordBase>
@@ -67,6 +68,7 @@ CREATE VIEW requirement_links AS
     UNIQUE(project,request),
     CHECK((invite IS NULL)=(deadline IS NULL) AND (credential IS NULL OR invite IS NULL))
   );`,
+  requirementIndex,
 ]
 function decode<T>(row: Record<string, unknown>): T {
   return JSON.parse(String(row.body)) as T

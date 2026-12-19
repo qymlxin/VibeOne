@@ -114,6 +114,12 @@ async function exercise(previous: string, root: string) {
         store.history('VO')[0]!.seq,
         mode === 'upgrade' ? old.lastEvent : recovered.lastEvent,
       )
+      const projected = store.db
+        .prepare(
+          "SELECT count(*) n FROM requirement_queue q JOIN records r ON r.project=q.project AND r.kind='requirement' AND r.id=q.id WHERE q.version=r.version AND q.status=r.status AND q.title=json_extract(r.body,'$.title')",
+        )
+        .get()
+      assert.equal(projected!.n, original.requirements)
       step = 'loading the old instance credentials after ' + mode
       const config = fromFile(paths.config, paths.secrets)
       const admin = config.users[0]!

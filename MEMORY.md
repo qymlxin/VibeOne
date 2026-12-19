@@ -315,3 +315,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Measure a closed-loop workload against a private disk-backed service, testing authenticated reads, replayed writes, intake and persistence with explicit scale and latency inputs.
 - New verify:load uses real loopback HTTP, disk WAL and separate worker with random keys. At 5,000 requirements and 16 clients, baseline p95 was 434 ms for 704 requests with 65 unique writes of each type including warm-up.
 - Plan schema 6 after the isolated baseline showed repeated full-document filtering. Preserve canonical commands and existing review rules across migration.
+- Schema 6 indexes requirement edits, active task owners and finishers atomically. Repeated upgrade and recovery from the 0.2.0 archive populated all nine original requirements and passed 33 focused tests.
