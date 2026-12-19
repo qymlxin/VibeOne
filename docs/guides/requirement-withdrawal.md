@@ -19,7 +19,7 @@ The example export remains in its original stage with tasks and reviews visible.
 | --- | --- |
 | Active AI execution | Use **查看执行**. Wait for completion, or have an authorized member cancel it. Wait for cancellation to finish. |
 | Feedback sending or unconfirmed | Use **核对回告**. Check the original channel and reconcile any uncertain result. |
-| Waiting for release | Use **查看发布**. A reviewer must **退回开发** first. An unsent, rejected plan remains in the history. |
+| Waiting for release | Use **查看发布**. A reviewer must **退回开发** first. An unsent, rejected plan remains in the history. A single webhook cancelled before the send counts as unsent only with matching pipeline audit and no receipt, dispatch or other execution evidence. |
 | A prior dispatch | Check receipts and follow the release and rollback procedures. A failed or rolled-back deployment still has a dispatch history. |
 | Delivered | The delivery record is final. Use **新建跟进** for later changes. |
 | A version or schedule changed | Choose **重新核对**. Reopen the dialog and review the latest scope. A conflict leaves both records unchanged. |

@@ -524,3 +524,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Withdrawal design distinguishes audited unsent cancellations from any real or uncertain dispatch. Reviewer return stays mandatory at release.
 - Support coverage counts distinct projects including WeCom, preserving the existing redaction boundary.
 - Verified 86 checks after integrating WeCom configuration and host recovery, including WeCom-only offline coverage with no bot ID, chat ID or credential reference exposed.
+- A rejected deployment cancelled before sending can be withdrawn after reviewer return. Require an exact pre-send record and independent matching pipeline event. Fail closed on uncertain or damaged history. All 58 focused checks and 19 integrated browser cases passed.

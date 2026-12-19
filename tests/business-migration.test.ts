@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { changeWithdrawal, withdrawalLock } from '../apps/server/withdrawal.ts'
 import { flow } from '../apps/server/flow.ts'
 import { Pipelines, confirm, observationBlocks } from '../apps/server/releases.ts'
 import { targetRevision } from '../apps/server/promotions.ts'
@@ -170,6 +171,75 @@ test('an old unsent deployment is cancelled once without a receipt or production
     receivedBy: 'pipeline',
   })
   assert.equal(deliverySnapshot.safeParse(fake).success, false)
+})
+test('only an audited, never-sent cancellation permits withdrawal after a reviewer returns it', async (t) => {
+  const s = await scenario(t)
+  s.act(plan)
+  s.dispatch()
+  s.legacy()
+  const ctx = s.ctx('product')
+  const ref = () => ({ id: s.id, version: s.read().version })
+  const withdraw = () =>
+    s.store.atomic(() =>
+      changeWithdrawal(ctx, {
+        type: 'requirement.withdraw',
+        ...ref(),
+        iteration: null,
+        reason: 'Adjust scope',
+      }),
+    )
+  const lock = () => detail(ctx, s.id).withdrawalLock
+  assert.equal(lock(), 'dispatch')
+  await s.pipelines.drain()
+  assert.equal(lock(), 'release')
+  assert.throws(withdraw, /退回开发/)
+  assert.throws(() => s.act(rework, 'product'), /权限/)
+  s.act(rework, 'reviewer')
+  assert.equal(lock(), undefined)
+  const original = s.read()
+  withdraw()
+  assert.equal(s.read().status, 'withdrawn')
+  s.store.atomic(() =>
+    changeWithdrawal(ctx, { type: 'requirement.restore', ...ref(), reason: 'Scope confirmed' }),
+  )
+  assert.deepEqual(s.read(), { ...original, version: original.version + 2 })
+  const cancelled = s.attempt()
+  for (const patch of [
+    { action: 'rollback' },
+    { state: 'uncertain' },
+    { dispatchedAt: cancelled.at },
+    { receivedBy: cancelled.actor },
+    { receivedAt: cancelled.at },
+    { unknownField: 'ambiguous' },
+    { evidence: '' },
+    { cancelledAt: undefined },
+    { cancelledAt: 'invalid' },
+    { cancelledAt: '1990-01-01T00:00:00.000Z' },
+    { cancelledAt: '2099-01-01T00:00:00.000Z' },
+    { id: 'fc9a6bd3-82f6-4c41-9571-b8d260a79af9' },
+  ]) {
+    const item = s.read()
+    Object.assign(item.releases[0]!.attempts[0]!, patch)
+    assert.equal(withdrawalLock(ctx, item), 'dispatch')
+  }
+  for (const patch of [
+    { delivery: 'manual' },
+    { observations: [] },
+    { previous: 'failed' },
+    { state: 'requested' },
+    { attempts: [cancelled, cancelled] },
+  ]) {
+    const item = s.read()
+    Object.assign(item.releases[0]!, patch)
+    assert.equal(withdrawalLock(ctx, item), 'dispatch')
+  }
+  s.store.db
+    .prepare("DELETE FROM audit WHERE project='ONE' AND type='release.cancelled' AND requirement=?")
+    .run(s.id)
+  assert.equal(lock(), 'dispatch')
+  assert.throws(withdraw, /下发记录/)
+  await s.pipelines.drain()
+  assert.deepEqual(s.calls, [])
 })
 test('possibly sent, failed and accepted legacy deliveries retain authenticated receipts and an independently reviewed rollback', async (t) => {
   for (const success of [true, false]) {
