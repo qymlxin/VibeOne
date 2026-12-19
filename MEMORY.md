@@ -193,3 +193,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Seventeen HTTP and domain tests passed. Concurrent code exchanges have one winner. All browser sessions are revoked on change and old personal keys are denied after reset or suspension. OIDC defaults to configuration-managed accounts.
 - Promoted the tested directory and sign-in study. Seven browser tests passed, including separate contexts, permissions, keyboard, 21 responsive destinations, theme contrast and the unchanged four-bar mark.
 - Documented invitation limits, identity authority, loss, rotation, revocation, role changes and recovery in both languages.
+- Designed native host and gateway targets, verified releases, independent observation and failure recovery in docs/design/delivery/runtimes.
