@@ -36,6 +36,7 @@
 - [AI 协作](design/delivery/collaboration.zh-CN.md)
 - [个人负责与改派](design/delivery/ownership.zh-CN.md)
 - [代码评审](design/delivery/code-review.zh-CN.md)
+- [项目交付自检](design/delivery/readiness.zh-CN.md)
 - [独立创建草稿](design/delivery/review-drafts.zh-CN.md)
 - [逐条验收与复测](design/delivery/acceptance.zh-CN.md)
 - [项目编码执行策略](design/delivery/runner-policy.zh-CN.md)

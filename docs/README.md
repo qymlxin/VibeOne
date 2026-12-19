@@ -36,6 +36,7 @@
 - [AI handoffs](design/delivery/collaboration.md)
 - [Assigned work](design/delivery/ownership.md)
 - [Change review](design/delivery/code-review.md)
+- [Project readiness](design/delivery/readiness.md)
 - [Independent draft publication](design/delivery/review-drafts.md)
 - [Acceptance evidence](design/delivery/acceptance.md)
 - [SDK project limits](design/delivery/runner-policy.md)

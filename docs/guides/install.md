@@ -96,3 +96,11 @@ npm run instance:check -- --dir "$D"
 ```
 
 Follow the [restart and verification steps](connections.md). Verify that shared identities see the new project and its roles and that newly created identities have no access to other projects. File references for newly issued logins are listed in the host preview. Protect the private records under `project-history/`. The record identifies an attempted addition. Verify the installed configuration before assuming success. A project code already in storage cannot be reassigned. Only restore a pre-addition configuration backup after confirming the project has not been used.
+
+## Check a new project before handover
+
+Open **集成与插件 → 交付自检** as a project administrator. Or call `GET /api/projects/{project}/readiness` using the existing member authorization. This read-only check contacts no vendor or infrastructure. It leaves `/healthz` and `/readyz` independent. Sample reports always have `demo: true`. A saved report contains the project ID, capture time and all 18 checks regardless of the current filter. Restrict distribution to the project team.
+
+Address **阻塞** first. Replace reserved example domains and confirm that an independent reviewer can approve without participating in delivery. If CI requires an exact runner tree, keep an approved editing runner online. Check uncertain releases and fresh failed or unknown probes with operations before retrying. **待验证** means a setting or recent observation requires attention. **未启用** marks unused options. **已核对** confirms only the stated local fact.
+
+Channel, draft, completed run and build evidence covers the previous seven days. Build checks sample up to 12 recent builds and compare them to the current policy. Older evidence can refer to a previous connection or account. Re-test after a configuration change. Scheduled [monitoring](operations.md) and manual checks are distinct. Fresh required manual probes expire after 10 minutes. Refresh before downloading and retain real business acceptance and recovery records alongside the report. See [check design](../design/delivery/readiness.md).
