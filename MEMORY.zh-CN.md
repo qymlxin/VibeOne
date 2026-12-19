@@ -1,0 +1,6 @@
+# VibeOne 交付记忆
+
+从下方最近一条记录及[方案](docs/design/delivery/product.zh-CN.md)开始阅读。每个功能提交同步更新这两个文件。提交遵循英文 ASCII Conventional Commits。不要写入凭据、本机路径和客户数据。
+
+## 决策与验证记录
+- 从 2820a8a 出发。已调研 Orca、Dimo、Plane、Symphony、Argo、已有运维方案和官方契约。见 docs/design/delivery/research.zh-CN.md。编码仅用官方 SDK，整理机器人独立。

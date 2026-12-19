@@ -1,0 +1,6 @@
+# VibeOne delivery memory
+
+Start at the latest entry below and [design](docs/design/delivery/product.md). Update this pair in every feature commit. Commits use Conventional Commits with ASCII English. Keep credentials, local paths and customer data out.
+
+## Decisions and verified increments
+- Baseline 2820a8a. Reviewed Orca, Dimo, Plane, Symphony, Argo, prior operations design and official contracts. Findings in docs/design/delivery/research.md. SDK-only coding, separate intake bot.
