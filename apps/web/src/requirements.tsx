@@ -94,7 +94,7 @@ function Document({ data }: DetailProps) {
         chosen.offsetLeft - row.offsetLeft - row.clientWidth / 2 + chosen.offsetWidth / 2
   }, [tab])
   function queue(task?: Task) {
-    open(<QueueRun item={item} task={task} close={() => open(null)} />)
+    open(<QueueRun item={item} task={task} runtime={data.runtime} close={() => open(null)} />)
   }
   async function copy() {
     try {

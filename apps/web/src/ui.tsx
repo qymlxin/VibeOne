@@ -386,7 +386,12 @@ export function Form({
   }
   return (
     <Modal title={title} close={close} busy={busy} wide={wide}>
-      <form onSubmit={save}>
+      <form
+        onSubmit={save}
+        onChange={() => {
+          if (error) setError('')
+        }}
+      >
         <fieldset disabled={busy}>{children}</fieldset>
         {error && (
           <p className="error" role="alert">

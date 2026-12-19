@@ -47,7 +47,10 @@ Object.assign(cfg, {
       intakeKey: undefined,
       alertKey: undefined,
       github: undefined,
-      members: [{ id: 'admin', name: 'CI Owner', roles: ['admin'] }],
+      members: [
+        { id: 'admin', name: 'CI Owner', roles: ['admin'] },
+        { id: 'reviewer', name: 'CI Review', roles: ['reviewer'] },
+      ],
     },
   ],
 })

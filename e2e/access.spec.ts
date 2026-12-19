@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import { checkpoint, testKey, sampleBrief, sampleDesign, planTasks } from '../tests/fixtures.ts'
 import { quality, artifact, buildEvent } from '../tests/build-fixture.ts'
 import AxeBuilder from '@axe-core/playwright'
@@ -253,17 +253,13 @@ test('enterprise sign-in preserves a safe destination and revokes the app sessio
   await expect(page.getByRole('navigation')).toHaveCount(0)
 })
 
-test('required CI checks explain blocked submission, freeze release identity and reset on rework', async ({
-  page,
-  request,
-}, testInfo) => {
-  const { dialog, button, click, fill, submit, approve } = desk(page)
+async function completedTasks(request: APIRequestContext, projectId: string) {
   let revision: { id: string; version: number } | undefined
-  async function issue(data: object) {
-    const res = await request.post(privateUrl + '/api/projects/CI/commands', {
+  async function issue(data: object, actor = 'USER_ADMIN') {
+    const res = await request.post(privateUrl + '/api/projects/' + projectId + '/commands', {
       data: { ...revision, ...data },
       headers: {
-        authorization: 'Bearer ' + testKey('USER_ADMIN'),
+        authorization: 'Bearer ' + testKey(actor),
         'Idempotency-Key': crypto.randomUUID(),
       },
     })
@@ -282,11 +278,20 @@ test('required CI checks explain blocked submission, freeze release identity and
   await issue({ type: 'design.save', value: sampleDesign })
   await issue({ type: 'task.import', items: planTasks, owner })
   await issue({ type: 'review.submit' })
-  await issue({ type: 'review.decide', outcome: 'approve', reason: '方案合理' })
+  await issue({ type: 'review.decide', outcome: 'approve', reason: '方案合理' }, 'USER_REVIEWER')
   for (const taskId of ['T-1', 'T-2'])
     await issue({ type: 'task.move', taskId, status: 'done', evidence: 'PR #55' })
+  return { id, issue, version: revision!.version }
+}
+
+test('required CI checks explain blocked submission, freeze release identity and reset on rework', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { dialog, button, click, fill, submit, approve } = desk(page)
+  const { id, version } = await completedTasks(request, 'CI')
   async function report(eventId: string, failed = false) {
-    const data = buildEvent(id, revision!.version, eventId)
+    const data = buildEvent(id, version, eventId)
     if (failed) data.data.customData.checks[0]!.status = 'failed'
     const res = await request.post(privateUrl + '/api/hooks/CI/builds', {
       data,
@@ -379,4 +384,81 @@ test('sign-out clears private content across tabs and stale forms cannot borrow 
   expect((await context.request.delete(session, { headers })).status()).toBe(401)
   expect((await (await context.request.get(session)).json()).user.id).toBe('viewer')
   await second.close()
+})
+
+test('an operator must re-confirm the exact runtime evidence before sharing it with the selected engine', async ({
+  page,
+  request,
+}, testInfo) => {
+  const { id, issue } = await completedTasks(request, 'ONE')
+  const { click, dialog, submit } = desk(page)
+  await issue({ type: 'review.submit', evidence: 'PR #55' })
+  for (const reason of ['review', 'acceptance'])
+    await issue({ type: 'review.decide', outcome: 'approve', reason }, 'USER_REVIEWER')
+  await issue({
+    type: 'release.plan',
+    environment: 'stage',
+    artifact: 'orders:v2',
+    fallback: 'orders:v1',
+    strategy: 'deploy canary',
+  })
+  async function worker(path: string, data: unknown) {
+    const res = await request.post(privateUrl + '/api/runners/ONE/' + path, {
+      data,
+      headers: { authorization: 'Bearer ' + testKey('RUNNER_KEY') },
+    })
+    expect(res.ok(), await res.text()).toBe(true)
+    return res.json()
+  }
+  const poll = () => worker('poll', { instance: 'e2e', engines: ['claude', 'codex'] })
+  await poll()
+  await page.goto(privateUrl + '/#/ONE/work/' + id + '/delivery')
+  await login(page, 'operator')
+  await page.locator('.crumb .outline').click()
+  const share = dialog.getByLabel('附带运维摘要')
+  await expect(share).not.toBeChecked()
+  await expect(dialog.locator('.telemetry')).toContainText('未检查')
+  await share.check()
+  const incident = await request.post(project + '/commands', {
+    data: {
+      type: 'incident.report',
+      requirement: id,
+      title: 'Private alert',
+      severity: 'critical',
+      detail: 'sensitive text',
+    },
+    headers: {
+      authorization: 'Bearer ' + testKey('USER_OPERATOR'),
+      'Idempotency-Key': crypto.randomUUID(),
+    },
+  })
+  expect(incident.ok()).toBe(true)
+  await click('提交执行')
+  await expect(dialog.getByRole('alert')).toContainText('运维摘要已更新')
+  await click('刷新摘要')
+  await expect(share).not.toBeChecked()
+  await expect(dialog.locator('.telemetry')).toContainText('严重 1')
+  await share.focus()
+  await page.keyboard.press('Space')
+  await expect(share).toBeChecked()
+  await page.setViewportSize({ width: 320, height: 810 })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  expect(await share.evaluate((el) => el.parentElement!.clientHeight)).toBeLessThan(32)
+  await share.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('sre.png') })
+  const axe = await new AxeBuilder({ page }).include('.telemetry').analyze()
+  expect(axe.violations).toEqual([])
+  await submit()
+  const job = await poll()
+  expect(job.role).toBe('sre')
+  expect(job.prompt).toContain('"critical":1')
+  expect(job.prompt).not.toContain('Private alert')
+  await worker('finish', {
+    id: job.id,
+    lease: job.lease,
+    steps: [],
+    completion: { status: 'succeeded', result: { checkpoint, summary: '只读运维建议样本' } },
+  })
+  await page.reload()
+  await expect(page.locator('.telemetry')).toContainText('本次已共享的运维摘要')
 })

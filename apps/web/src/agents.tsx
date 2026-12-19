@@ -22,12 +22,13 @@ import {
   type TaskSuggestion,
   type Member,
 } from '../../../packages/contracts/model.ts'
-import type { RunSummary } from '../../../packages/contracts/views.ts'
+import type { RunSummary, Detail } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint } from './api.ts'
 import { engineText, roleText, runText, stagesText, when } from './labels.ts'
 import { DefinitionForm, DesignForm, revision } from './forms.tsx'
 import { blocked, DesignBody, readyTask, type DetailProps } from './work.tsx'
 import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
+import { SharedSummary, RuntimeChoice } from './telemetry.tsx'
 import { CheckoutReview } from './checkpoint.tsx'
 
 const Summary = lazy(() => import('./summary.tsx'))
@@ -49,7 +50,13 @@ const problems: Record<string, string> = {
   interrupted: '执行中断，请核查工作区内的改动。系统不会自动重跑。',
   cancelled: '执行已取消。',
 }
-export function QueueRun({ item, task, close }: Close & { item: Requirement; task?: Task }) {
+export function QueueRun({
+  item,
+  task,
+  close,
+  runtime,
+}: Close & { item: Requirement; task?: Task; runtime?: Detail['runtime'] }) {
+  const [reloading, loading] = useState(false)
   const { ws, apply, go } = useApp()
   const roles = stageRoles[item.stage].filter((role) => permits(ws.member, role))
   const [single, setRole] = useState<Role | undefined>(
@@ -88,7 +95,7 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
       title="发起 AI 协作"
       submit={sequence ? '开始 ' + sequence.length + ' 步协作' : '提交执行'}
       close={close}
-      disabled={!!why || !online}
+      disabled={!!why || !online || (role === 'sre' && reloading)}
       send={async (form, _, key) => {
         if (!role || !engine || !online) throw Error('所选执行器不可用')
         const command = {
@@ -100,7 +107,12 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
         await apply(
           sequence && track
             ? { type: 'run.sequence', track, ...command }
-            : { type: 'run.queue', role, ...command },
+            : {
+                type: 'run.queue',
+                role,
+                ...command,
+                runtime: role === 'sre' ? value(form, 'runtime') || undefined : undefined,
+              },
           key,
         )
         go('work', item.id, 'agents')
@@ -172,6 +184,9 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
                 ))}
               </select>
             </label>
+          )}
+          {role === 'sre' && runtime && (
+            <RuntimeChoice initial={runtime} item={item} loading={loading} />
           )}
           <label>
             执行引擎
@@ -276,6 +291,7 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
         </>
       )}
       {run.instruction && <p className="text">{run.instruction}</p>}
+      {run.runtime && <SharedSummary data={run.runtime} />}
       {run.error && (
         <p className="error">
           {problems[run.error] ?? '请检查执行器状态。'} · {run.error}
