@@ -123,6 +123,7 @@ test('manual node checks reject overrides before contact, enforce roles and reda
   const view = await app.inject({ url: '/api/projects/ONE/workspace', headers: headers('VIEWER') })
   assert.equal(view.statusCode, 200)
   assert.ok(!view.body.includes(root))
+  assert.equal(view.json().resources[0]?.checksMount, true)
   assert.doesNotMatch(JSON.stringify(view.json().resources), privateData)
 })
 

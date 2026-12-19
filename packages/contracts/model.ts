@@ -428,6 +428,7 @@ export interface Resource {
   type: ResourceType
   business?: BusinessProof['kind']
   objectKind?: ObjectKind
+  checksMount?: true
   name: string
   owner: string
   environment: string

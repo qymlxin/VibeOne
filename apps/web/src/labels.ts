@@ -130,6 +130,8 @@ export const resourceText: Record<ResourceType, string> = {
   loki: 'Loki',
 }
 export function resourceKind(resource: Resource) {
+  if (resource.type === 'node')
+    return resourceText.node + (resource.checksMount ? ' · 内存和挂载点' : ' · 仅内存')
   if (resource.type === 'http')
     return resource.business ? 'HTTP · ' + businessLabel(resource.business) : 'HTTP · 仅连通性'
   return resource.type === 'kubeobject' && resource.objectKind

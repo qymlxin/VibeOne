@@ -6,6 +6,7 @@ import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
 import { receiveVerified } from '../apps/server/return-address.ts'
+import { addNodeFixtures } from './node-capacity-fixture.ts'
 import { addLegacySettings, seedLegacy } from './business-fixture.ts'
 import { setupWecom } from './wecom-fixture.ts'
 import { setupFlow } from './flow-fixture.ts'
@@ -505,6 +506,7 @@ Object.assign(cfg, {
 // This fixture never reaches a real provider. The first send loses its receipt.
 let submissions = 0
 setupFlow(cfg, secured)
+addNodeFixtures(cfg, originalApp, secured)
 addLegacySettings(cfg)
 setupWecom(cfg, secured)
 const privateConfig = loadConfig(cfg, (key) =>
