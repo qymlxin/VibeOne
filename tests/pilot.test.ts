@@ -29,6 +29,7 @@ import { parseBuild, recordText } from '../packages/contracts/acceptance-record.
 import { checks, type RecordBook } from '../packages/contracts/handover.ts'
 import { scopes } from '../scripts/inventory.ts'
 import { inventoryExample } from './image-sample.ts'
+import { reviewDeclarations, inventoryReview } from '../scripts/review-declarations.ts'
 import { imageInventoryFile, fileDigest } from '../scripts/service-inventory.ts'
 
 const revision = 'a'.repeat(40)
@@ -618,3 +619,132 @@ test(
     run(signature, 1)
   },
 )
+
+test('inventory declaration review reports field categories without copying vendor content', () => {
+  const base = {
+    name: '@org/util',
+    type: 'library',
+    version: '1.2.3',
+    properties: [{ name: 'path', value: 'private/secret' }],
+  }
+  const item = { license: { id: 'MIT' } }
+  const doc = {
+    bomFormat: 'CycloneDX',
+    specVersion: '1.6',
+    components: [
+      { name: '/private/secret', type: 'file' },
+      { ...base, licenses: [] },
+      { ...base, licenses: [item] },
+      { ...base, licenses: [{ expression: 'MIT OR Apache-2.0' }] },
+      {
+        ...base,
+        licenses: [
+          item,
+          { license: { name: 'supplier-specific', text: { content: 'private notice' } } },
+        ],
+      },
+      { ...base, name: 'unreported' },
+    ],
+  }
+  const result = reviewDeclarations(doc)
+  assert.deepEqual(result.counts, { files: 1, missing: 2, identifiers: 1, expression: 1, named: 1 })
+  assert.deepEqual(
+    result.review.map((r) => r.index),
+    [1, 3, 4, 5],
+  )
+  assert.doesNotMatch(JSON.stringify(result), /private|notice|secret|supplier-specific|Apache/)
+  assert.equal(result.entries, 6)
+})
+
+test('unsupported component layouts and ambiguous license shapes cannot lose records', () => {
+  const base = { name: 'a', version: '1.2.3', type: 'library' }
+  const read = (entry: unknown) =>
+    reviewDeclarations({ bomFormat: 'CycloneDX', specVersion: '1.5', components: [base, entry] })
+  for (const invalid of [
+    undefined,
+    [],
+    null,
+    {},
+    { ...base, components: [base] },
+    { ...base, name: 'private/secret' },
+    { ...base, type: 'file', components: [] },
+    { ...base, version: 'check\nname' },
+    ...[
+      null,
+      false,
+      'MIT',
+      [{}],
+      [{ license: {} }],
+      [{ expression: ' ' }],
+      [{ license: { id: 'MIT', name: 'custom' } }],
+      [{ license: { id: 'x' }, expression: 'MIT' }],
+      [{ expression: 'MIT' }, { expression: 'Apache-2.0' }],
+    ].map((licenses) => ({ ...base, licenses })),
+  ])
+    assert.throws(() => read(invalid), /Unsupported/)
+  assert.throws(() =>
+    reviewDeclarations({ bomFormat: 'CycloneDX', specVersion: 'private', components: [base] }),
+  )
+  assert.throws(() =>
+    reviewDeclarations({ bomFormat: 'CycloneDX', specVersion: '1.5', components: [] }),
+  )
+})
+
+test('all seven declarations are bound to the verified release, platform and original file digests', async (t) => {
+  const { root, file, manifest } = await releaseSample(t, 'amd64')
+  const { report } = inventoryExample(
+    revision,
+    await fileDigest(join(root, 'service.tar')),
+    'amd64',
+  )
+  const components = report.components.map((c) => ({ ...c, version: c.version ?? '1.0' }))
+  writeFileSync(join(root, imageInventoryFile), JSON.stringify({ ...report, components }))
+  for (const scope of scopes)
+    writeFileSync(
+      join(root, 'sbom', scope + '.cdx.json'),
+      JSON.stringify({
+        bomFormat: 'CycloneDX',
+        specVersion: '1.5',
+        components: [
+          {
+            type: 'library',
+            name: '@org/' + scope,
+            version: '0.2.0',
+            licenses: [{ license: { id: 'MIT' } }],
+          },
+        ],
+      }),
+    )
+  writeFileSync(file, JSON.stringify({ ...manifest, format: scannedFormat }))
+  writeFileSync(join(root, 'SHA256SUMS'), await checksumList(root))
+  const hash = await fileDigest(join(root, 'SHA256SUMS'))
+  const args = [
+    '--dir',
+    root,
+    '--revision',
+    revision,
+    '--platform',
+    'linux/amd64',
+    '--sha256',
+    hash,
+  ]
+  const good = await inventoryReview(args)
+  assert.equal(good.signature, 'not-checked')
+  assert.equal(good.rights, 'not-assessed')
+  assert.deepEqual(
+    good.inventories.map((inv) => inv.scope),
+    [...scopes, 'service'],
+  )
+  for (const inv of good.inventories)
+    assert.equal(inv.sha256, await fileDigest(join(root, inv.file)))
+  for (const bad of [
+    args.slice(0, -2),
+    [...args, '--dir', root],
+    args.map((v) => (v === revision ? '1'.repeat(40) : v)),
+    args.map((v) => (v === hash ? 'f'.repeat(64) : v)),
+    args.map((v) => (v === 'linux/amd64' ? 'linux/arm64' : v)),
+  ])
+    await assert.rejects(inventoryReview(bad))
+  writeFileSync(join(root, 'sbom', 'runner.cdx.json'), '{}')
+  await assert.rejects(inventoryReview(args), /checksum mismatch/)
+})
