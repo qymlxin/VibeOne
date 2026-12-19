@@ -13,3 +13,11 @@
 按原评审资格规则逐项核对角色、阶段、生产发布、回滚和职责分离开关。覆盖跨项目同编号、改派、重复负责人、重开、事务回滚、直接删除和历史版本恢复。检查[查询计划](https://sqlite.org/eqp.html)，复测同等负载并记录空间增量。继续采用单进程写入。升级前备份，为存量回填预留空间，回退时使用原版可读的快照。
 
 在 2 万行测试中，将默认 SQLite 连接缓存与 [16 MiB 的建议缓存](https://www.sqlite.org/pragma.html#pragma_cache_size) 进行对比，以容纳活跃查询索引。缓存按连接按需分配。保持完整持久化和磁盘 WAL，不改系统或其他进程的设置，沿用相同计时和正确性校验。
+
+## 分开测量首轮工作台请求与持续访问
+
+同机 2 万条需求、32 并发的工作台首轮 p95 为 1692 毫秒，后续各轮为 126 至 142 毫秒。参考 [Node HTTP 事件](https://github.com/nodejs/node/blob/v22.22.0/doc/api/http.md)、[单调时钟](https://github.com/nodejs/node/blob/v22.22.0/doc/api/perf_hooks.md)、[libuv 接入实现](https://github.com/nodejs/node/blob/v22.22.0/deps/uv/src/unix/stream.c)、[autocannon 连接参数](https://github.com/mcollina/autocannon)与 [wrk2 的请求节奏分析](https://github.com/giltene/wrk2)。闭环场景在停顿期间不会按固定速率继续发请求，可能低估等待。保留全体分布、分操作分布和首轮结果。
+
+只调整本地负载工具。保留单客户端预热及原请求序列。默认 `--start direct` 同时启动其余客户端。`--start pooled` 在计时前并发访问一次回环健康检查，按本机连接对象核实全部首轮工作台请求均使用这组已建立的连接，否则停止。只统计原有计时请求，另报连接池准备时间。除 `--p95-ms` 外可独立指定 `--opening-p95-ms` 与 `--subsequent-p95-ms` 上限。只有一轮时禁止指定后续上限。超限保留 JSON，返回失败。
+
+工作台客户端按首轮与后续分组，服务端记录新连接事件距开始信号的时间和 Node 识别工作台请求到写完响应的间隔。禁止输出连接地址、令牌和逐条轨迹。服务端间隔不含识别请求前的等待和响应写完后的传输，禁止直接相减两个分位数。检查单轮、重复参数、延迟上限、数量、身份和写入持久性。在 macOS 和 Linux 对比两种条件。不改变页面、协议、线上服务或已交付的 0.3.1 制品。
