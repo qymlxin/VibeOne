@@ -372,3 +372,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented independent worker configuration, file review, verified offline and platform checks, policy changes, billing consent and the final provider trial.
 - Designed single-domain TLS lifetime and DNS answer checks in [domain health](docs/design/delivery/domain-health.md), with local operator review, fresh release evidence and independent runtime business checks.
 - Verified certificate and DNS dialogs and incident details in Chrome at 1440, 1280, 390 and 320 px, with both themes, keyboard focus, invalid input recovery, retry and credential-free review. Existing data service and filter studies also passed.
+- Shared validators restrict each check to a concrete hostname and canonical A, AAAA or CNAME answers. Typecheck and two focused contract tests passed, including duplicate IPv6 spellings, numeric host aliases and policy bounds.
