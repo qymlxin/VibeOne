@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, realpath, writeFile, rm } from 'node:fs/promises'
-import { dirname, join, resolve, basename } from 'node:path'
-import { prepare, verifiedPatch, isInside } from './workspace.ts'
+import { dirname, join, resolve } from 'node:path'
+import { prepare, verifiedPatch, isInside, resolvedTarget } from './workspace.ts'
 
 export interface ExportOptions {
   project: string
@@ -11,15 +11,6 @@ export interface ExportOptions {
   base: string
   tree: string
   to: string
-}
-async function resolvedTarget(dir: string): Promise<string> {
-  try {
-    return await realpath(dir)
-  } catch (error) {
-    const parent = dirname(dir)
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || dir === parent) throw error
-    return join(await resolvedTarget(parent), basename(dir))
-  }
 }
 export async function exportReview(options: ExportOptions) {
   const { repo, root, requirement, project, base, tree, to } = options

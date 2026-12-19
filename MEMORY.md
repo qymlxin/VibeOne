@@ -158,3 +158,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added a one-read inspection command. Four scoped tests and a live K3s inspection verified the original digest at generation five with two available replicas.
 - Documented independent receiver configuration and recovery with the new sample. A clean install of the isolated workspace passed offline validation and loopback readiness without either coding SDK. Docker service and Compose replacement passed again.
 - Designed a local rehearsal before advertising coding capacity. It uses the existing checkout and review pipeline and must never contact a service or either model during the check.
+- Reused the actual local clone and review index in an isolated scratch directory. Confirmed rejection of an empty repository and overlapping paths before creating nested roots. Existing job files survived. Git transport for workspace operations is local only.

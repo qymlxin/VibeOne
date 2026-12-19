@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { exportReview } from '../apps/runner/export.ts'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, statSync, readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { prepare, snapshot } from '../apps/runner/workspace.ts'
+import { prepare, snapshot, rehearse, isInside } from '../apps/runner/workspace.ts'
 import { runJob, safeAnswer, validateOptions } from '../apps/runner/worker.ts'
 import { testKey } from './fixtures.ts'
 
@@ -71,6 +71,23 @@ test('isolated clones retain work between roles, include untracked changes, and 
   assert.equal(readFileSync(join(two.cwd, 'hello.txt'), 'utf8'), 'before\n')
   assert.equal(git(repo, 'status', '--porcelain'), '')
   assert.equal(git(one.cwd, 'remote'), '')
+  await rehearse(repo, root, 'ONE')
+  assert.deepEqual(readdirSync(root).sort(), ['ONE-1', 'ONE-2'])
+  assert.equal(readFileSync(join(one.cwd, 'hello.txt'), 'utf8'), 'after\n')
+  assert.equal(isInside('/', '/tmp'), true)
+  assert.equal(isInside(repo, repo + '-new'), false)
+  const link = join(parent, 'link')
+  symlinkSync(repo, link, 'dir')
+  await assert.rejects(rehearse(repo, join(link, 'missing', 'nested'), 'ONE'), /disjoint/)
+  assert.equal(existsSync(join(repo, 'missing')), false)
+  const empty = join(parent, 'empty')
+  mkdirSync(empty)
+  git(empty, 'init', '--quiet')
+  const fresh = join(parent, 'new', 'checkouts')
+  await assert.rejects(rehearse(empty, fresh, 'ONE'))
+  assert.deepEqual(readdirSync(fresh), [])
+  await rehearse(repo, fresh, 'ONE')
+  assert.deepEqual(readdirSync(fresh), [])
   const preview = await snapshot(one, false)
   assert.deepEqual(preview.changes, ['hello.txt', 'new.txt'])
   assert.equal(preview.diff, undefined)
