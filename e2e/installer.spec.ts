@@ -22,7 +22,7 @@ test('an administrator reviews and downloads exact local deployment settings wit
   const { button, click } = desk(page)
   const field = (name: string) => page.getByLabel(name, { exact: true })
   await page.goto('/#/VO/integrations')
-  const entry = button('安装 VibeOne 在本机准备 Docker Compose 或 Helm 部署文件。')
+  const entry = button('安装 VibeOne 在本机准备 Compose、Helm 或 Linux 主机部署文件。')
   await entry.focus()
   await page.keyboard.press('Enter')
   await expect(page.locator('h1')).toHaveText('安装 VibeOne')
@@ -120,7 +120,9 @@ test('a viewer gets an explanation without an entry or an installer chunk', asyn
   await expect(page.getByRole('main')).toContainText('仅管理员可以准备部署文件')
   await click('返回集成')
   await expect(page.locator('h1')).toHaveText('集成与插件')
-  await expect(button('安装 VibeOne 在本机准备 Docker Compose 或 Helm 部署文件。')).toHaveCount(0)
+  await expect(button('安装 VibeOne 在本机准备 Compose、Helm 或 Linux 主机部署文件。')).toHaveCount(
+    0,
+  )
   expect(chunks).toEqual([])
 })
 
@@ -212,4 +214,88 @@ test('a recovery plan inherits the installation without changing it and never su
   await page.reload()
   await expect(field('站点域名')).toHaveValue('')
   expect(sent).toEqual([])
+})
+
+test('the Linux installer reviews only local manager and proxy settings and retains independent drafts', async ({
+  page,
+}, info) => {
+  const { click, button } = desk(page)
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  await page.goto('/#/VO/install')
+  await field('站点域名').fill('desk.corp.test')
+  await field('服务镜像').fill('a-compose-only-value')
+  const unexpected: string[] = []
+  page.on('request', (request) => {
+    if (
+      request.method() !== 'GET' ||
+      (request.url() + ' ' + (request.postData() ?? '')).includes('shop-edge')
+    )
+      unexpected.push(request.method())
+  })
+  await button('Linux 主机').focus()
+  await page.keyboard.press('Enter')
+  const title = page.locator('.install-layout form h2')
+  await expect(title).toBeFocused()
+  await expect(field('站点域名')).toHaveValue('desk.corp.test')
+  await field('实例名称').fill('invalid/path')
+  await click('核对文件')
+  await expect(field('实例名称')).toBeFocused()
+  await field('实例名称').fill('shop-edge')
+  await field('主机端口').fill('4599')
+  await field('站点域名').fill('shop-edge.corp.test')
+  await field('Node.js 路径').selectOption('system')
+  await click('PM2')
+  await readable(page)
+  await page.screenshot({ path: info.outputPath('workspace-host.png') })
+  await click('核对文件')
+  await expect(field('本地核对命令')).toContainText('--service pm2')
+  await expect(button('下载文件')).toBeDisabled()
+  await page.locator('.install-ack input').check()
+  const pending = page.waitForEvent('download')
+  await click('下载文件')
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('vibeone-shop-edge.pm2.json')
+  const text = readFileSync(await file.path(), 'utf8')
+  expect(text).toBe(await field('文件内容').textContent())
+  expect(text).not.toContain('a-compose-only-value')
+  expect(JSON.parse(text).apps).toMatchObject([
+    {
+      script: '/usr/bin/node',
+      instances: 1,
+      env: { VIBEONE_ORIGIN: 'https://shop-edge.corp.test' },
+    },
+  ])
+  await click('返回编辑')
+  await click('Docker Compose')
+  await expect(button('Docker Compose')).toBeFocused()
+  await expect(field('服务镜像')).toHaveValue('a-compose-only-value')
+  await expect(field('站点域名')).toHaveValue('desk.corp.test')
+  await click('Linux 主机')
+  await expect(field('站点域名')).toHaveValue('shop-edge.corp.test')
+  await expect(field('Node.js 路径')).toHaveValue('system')
+  await click('Traefik')
+  await expect(field('Node.js 路径')).toHaveCount(0)
+  await click('切换主题')
+  for (const width of [1050, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 780 })
+    await readable(page)
+  }
+  await click('核对文件')
+  await expect(title).toBeFocused()
+  await expect(button('下载文件')).toBeDisabled()
+  await expect(field('文件内容')).toContainText('127.0.0.1:4599')
+  await expect(field('本地核对命令')).toContainText('shop-edge.corp.test:443:127.0.0.1')
+  await readable(page)
+  await page.screenshot({ path: info.outputPath('workspace-host-320.png') })
+  await click('返回编辑')
+  await click('NGINX')
+  await click('核对文件')
+  await expect(field('文件内容')).toContainText('server_name shop-edge.corp.test;')
+  await expect(button('下载文件')).toBeDisabled()
+  await click('返回编辑')
+  await click('systemd')
+  await click('核对文件')
+  await expect(field('文件内容')).toContainText('User=vo-shop-edge')
+  await expect(field('文件内容')).toContainText('ExecStart=/usr/bin/node')
+  expect(unexpected).toEqual([])
 })

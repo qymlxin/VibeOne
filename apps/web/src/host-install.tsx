@@ -8,9 +8,9 @@ import {
   ShieldCheck,
   RotateCcw,
 } from 'lucide-react'
-import { useLocalPlan } from '../../apps/web/src/install-common.tsx'
-import type { Output } from '../../packages/contracts/install-values.ts'
-import type { HostInput, HostFailure } from './host-demo.ts'
+import { useLocalPlan } from './install-common.tsx'
+import type { Output } from '../../../packages/contracts/install-values.ts'
+import type { HostInput, HostFailure } from '../../../packages/contracts/host-values.ts'
 import './host-install.css'
 
 const methods = [

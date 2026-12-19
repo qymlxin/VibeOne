@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { prepareHost } from '../packages/contracts/host-values.ts'
 import { checkAcceptance } from './check-acceptance.ts'
 import { checkBrowserNotices } from './browser-notices.ts'
 import { chromium } from '@playwright/test'
@@ -134,13 +135,35 @@ try {
   }
   await button('返回安装方案').click()
   assert.equal(await field('网关名称').inputValue(), 'orders')
+  await button('Linux 主机').click()
+  assert.equal(await field('站点域名').inputValue(), hostname)
+  await field('实例名称').fill('shop')
+  await field('主机端口').fill('4599')
+  for (const [kind, title] of [
+    ['systemd', 'systemd'],
+    ['pm2', 'PM2'],
+    ['nginx', 'NGINX'],
+    ['traefik', 'Traefik'],
+  ] as const) {
+    await button(title).click()
+    const output = prepareHost({ kind, release: 'shop', hostname, port: '4599', node: 'local' })
+    assert.ok('file' in output)
+    assert.equal(await download(output.file), output.content)
+    assert.equal(await field('本地核对命令').textContent(), output.check)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await button('返回编辑').click()
+  }
+  await button('Kubernetes / Helm').click()
+  assert.equal(await field('网关名称').inputValue(), 'orders')
+  await button('Linux 主机').click()
+  assert.equal(await field('主机端口').inputValue(), '4599')
   await page.reload()
   assert.equal(await field('站点域名').inputValue(), '')
   assert.equal(await field('服务镜像').inputValue(), '')
   await checkAcceptance(page, file, html)
   assert.deepEqual(errors, [])
   console.log(
-    'Offline installer • pinned code and styles, no network, brand, exact Compose, Gateway and four recovery downloads and reset passed',
+    'Offline installer • pinned code and styles, no network, brand, exact Compose, Gateway, four recovery and four native host downloads and reset passed',
   )
 } finally {
   await browser.close()

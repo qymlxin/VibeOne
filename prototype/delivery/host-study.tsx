@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Installer } from './install-study.tsx'
-import { HostPlanner, InstallModes } from './host-install.tsx'
+import { HostPlanner, InstallModes } from '../../apps/web/src/host-install.tsx'
 import { blankHost, mock } from './host-demo.ts'
 export function HostStudy() {
   const [draft, edit] = useState(blankHost)

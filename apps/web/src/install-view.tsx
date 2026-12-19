@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLocalPlan, download } from './install-common.tsx'
 import { ClaimEntry, ClaimPlanner } from './claim-view.tsx'
 import { blankClaim, prepareClaim } from '../../../packages/contracts/claim-values.ts'
-import { Boxes, Layers, ChevronRight, FileCheck2, Network, RotateCcw, FileText } from 'lucide-react'
+import { ChevronRight, FileCheck2, Network, RotateCcw, FileText } from 'lucide-react'
 import {
   blankInstall,
   exampleInstall,
@@ -10,6 +10,8 @@ import {
   type Field,
 } from '../../../packages/contracts/install-values.ts'
 import './install-view.css'
+import { HostPlanner, InstallModes } from './host-install.tsx'
+import { blankHost, prepareHost, type HostInput } from '../../../packages/contracts/host-values.ts'
 const routes: Record<string, string> = {
   internal: '仅 ClusterIP',
   ingress: 'Ingress',
@@ -35,6 +37,7 @@ const label: Record<Field, string> = {
 }
 export function InstallPlanner() {
   const [draft, set] = useState({ ...blankInstall })
+  const [host, setHost] = useState<HostInput>()
   const [maintenance, show] = useState(false)
   const {
     preview,
@@ -55,7 +58,17 @@ export function InstallPlanner() {
   function change(method: string) {
     if (method === draft.method) return
     refresh()
+    if (method === 'linux' && !host) {
+      const { release, hostname, port } = draft
+      setHost({ ...blankHost, release, hostname, port })
+    }
     set({ ...draft, method })
+    if (draft.method === 'linux')
+      requestAnimationFrame(() =>
+        form.current
+          ?.querySelector<HTMLButtonElement>('.install-modes [aria-pressed=true]')
+          ?.focus(),
+      )
   }
   function example() {
     refresh()
@@ -73,6 +86,16 @@ export function InstallPlanner() {
       optional,
     )
   }
+  if (draft.method === 'linux' && host)
+    return (
+      <HostPlanner
+        input={host}
+        initial={blankHost}
+        update={setHost}
+        choose={change}
+        prepare={prepareHost}
+      />
+    )
   if (maintenance)
     return (
       <ClaimPlanner
@@ -111,16 +134,7 @@ export function InstallPlanner() {
             })
           ) : (
             <>
-              <div className="install-method" role="group" aria-label="部署方式">
-                <button type="button" aria-pressed={compose} onClick={() => change('compose')}>
-                  <Boxes size={18} />
-                  Docker Compose
-                </button>
-                <button type="button" aria-pressed={!compose} onClick={() => change('helm')}>
-                  <Layers size={18} />
-                  Kubernetes / Helm
-                </button>
-              </div>
+              <InstallModes value={draft.method} choose={change} />
               {!compose && (
                 <ClaimEntry
                   open={() => {

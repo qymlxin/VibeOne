@@ -1,12 +1,5 @@
 import type { Output } from '../../packages/contracts/install-values.ts'
-export type HostInput = {
-  kind: 'systemd' | 'pm2' | 'nginx' | 'traefik'
-  release: string
-  port: string
-  hostname: string
-  node: 'local' | 'system'
-}
-export type HostFailure = { field: 'release' | 'hostname' | 'port'; error: string }
+import type { HostFailure, HostInput } from '../../packages/contracts/host-values.ts'
 export const blankHost: HostInput = {
   kind: 'systemd',
   release: 'shop',

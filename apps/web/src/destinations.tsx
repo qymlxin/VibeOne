@@ -643,7 +643,7 @@ function Integrations() {
           <Server size={18} />
           <span className="grow">
             <strong>安装 VibeOne</strong>
-            <p className="muted">在本机准备 Docker Compose 或 Helm 部署文件。</p>
+            <p className="muted">在本机准备 Compose、Helm 或 Linux 主机部署文件。</p>
           </span>
           <ChevronRight size={16} />
         </button>
