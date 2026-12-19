@@ -2,6 +2,8 @@
 
 [English](connections.md) · [安装](install.zh-CN.md) · [接入协议](integration.zh-CN.md) · [主机接收器](runtimes.zh-CN.md) · [Kubernetes](kubernetes.zh-CN.md) · [只读对象](kubernetes-objects.zh-CN.md)
 
+若工作台直接部署在 Linux 上并使用 systemd 或 PM2，每次离线应用或回退配置后，在重新启动前[复核服务账号权限](host-install.zh-CN.md#每次配置变更后复核权限)。
+
 ## 1. 选择项目
 
 以项目管理员身份登录，在「集成与插件 → 配置接入」中默认编辑当前项目。可按名称搜索并新增，或在「已接入」按固定编号替换或移除。替换需要完整填写新配置，未填的可选项恢复为页面默认值。未列入变更的接入保留原状。评审规则只能替换。人员和企业身份另行维护。

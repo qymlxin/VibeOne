@@ -2,6 +2,8 @@
 
 [English](install.md) · [交付流程](workflow.zh-CN.md) · [接入指南](integration.zh-CN.md) · [部署与恢复](operations.zh-CN.md) · [Compose 与 Helm 向导](installer.zh-CN.md) · [Linux 主机](host-install.zh-CN.md)
 
+若工作台直接部署在 Linux 上并使用 systemd 或 PM2，每次离线应用或回退配置后，在重新启动前[复核服务账号权限](host-install.zh-CN.md#每次配置变更后复核权限)。
+
 ## 选择启动方式
 
 在仓库根目录使用 Node.js 22.18 或更高版本与 npm 10。服务使用 `node:sqlite`，Node 22 可能打印实验性提示。独立编码执行器需要 Git。请勿将桌面版数据复制到服务目录。

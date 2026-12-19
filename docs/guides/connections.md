@@ -2,6 +2,8 @@
 
 [简体中文](connections.zh-CN.md) · [Install](install.md) · [Integration protocols](integration.md) · [Runtime receivers](runtimes.md) · [Kubernetes](kubernetes.md) · [Read-only objects](kubernetes-objects.md)
 
+For a workspace hosted directly on Linux under systemd or PM2, [recheck service account access](host-install.md#recheck-access-after-every-configuration-change) after any offline configuration activation or rollback and before restarting.
+
 ## 1. Choose the destination
 
 Sign in as a project administrator. In **集成与插件 → 配置接入** the default scope is the current project. Search the catalog, add connections, or use **已接入** to replace or remove an item by its stable ID. A replacement is a complete new definition. Omitted options reset to the displayed defaults. Unlisted connections stay as they were. Review rules can be replaced, never removed. Configure local and enterprise identities separately.

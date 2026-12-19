@@ -2,6 +2,8 @@
 
 [简体中文](install.zh-CN.md) · [Workflow](workflow.md) · [Connections](integration.md) · [Deploy and recover](operations.md) · [Compose and Helm planner](installer.md) · [Linux service](host-install.md)
 
+For a workspace hosted directly on Linux under systemd or PM2, [recheck service account access](host-install.md#recheck-access-after-every-configuration-change) after any offline configuration activation or rollback and before restarting.
+
 ## Pick a starting point
 
 Run commands at the repository root with Node.js 22.18+ and npm 10. The service uses `node:sqlite`, which can print an experimental warning on Node 22. Git is needed on the separate coding worker. Do not copy desktop data into the service.

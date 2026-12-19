@@ -86,3 +86,27 @@ curl --fail --silent --show-error http://127.0.0.1:4599/readyz
 切换进程管理器或版本前，暂停用户和后台工作，停止服务并确认没有其他自启策略，制作经过核验的备份，单独保存配置与凭据副本。先在隔离副本上验证新构建。若已迁移，回退需在隔离环境还原经核验的升级前副本，核对之后的写入再切换。禁止使用旧程序访问已迁移的线上库。
 
 在 Debian 13 ARM64、Node.js 22.22、systemd 257、PM2 7.1.4 上，已用专用账户运行生成的单元与进程配置。第二个写进程被拒绝，`SHOP-1` 在两次重启及进程管理器切换后仍可读取，站点名、请求来源和登录 Cookie 检查通过。交付时需在客户主机复测。
+
+## 每次配置变更后复核权限
+
+停止选定的服务，维护期间关闭自动重启并做好已验证的备份。先完成 `connections`、`identity` 或 `projects` 的离线变更或回退。私有写入会重置部分文件权限。保持停机，直到实际服务账号执行 `instance.ts check` 成功。
+
+仅用于上面的固定 Linux 目录结构。程序及其依赖必须由 root 持有，其他账号不可写。主组不得有其他用户，需要可信本机文件系统，无额外 ACL、挂载和并发编辑。实例和凭据目录须为 `root:vo-shop`、`0750`，`data` 为 `vo-shop:vo-shop`、`0700`。`secrets` 只存 root 持有、名称符合大写引用规则的凭据文件。私有文件使用 `0600` 或 `0400`，已有的组读仅允许服务专属组。不要以 root 执行包管理器脚本。
+
+审阅首份计划，核对现用凭据数、拟授予读取的文件数（含 `project.json`）和撤权数。`prepareLease` 表示空锁文件缺失或属主、权限需要恢复。确认后在 `read` 处粘贴计划中的 `approval` 摘要，否则按 Ctrl+C 取消。
+
+```sh
+cd /opt/vibeone-shop/current
+review_vibeone_shop_access() {
+  sudo env -i PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/node \
+    --experimental-strip-types scripts/host-access.ts "$@" --name shop
+}
+review_vibeone_shop_access plan
+read -r approved_access
+review_vibeone_shop_access apply --confirm "$approved_access"
+review_vibeone_shop_access plan
+sudo -u vo-shop env -i PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/node \
+  --experimental-strip-types scripts/instance.ts check --dir /var/lib/vibeone-shop
+```
+
+复查应显示授权和撤权均为零、`prepareLease` 为 false，账号检查通过。工具保留属主原有写权限，仅开放在用文件，停用的凭据撤销组读并保留。锁由服务身份持有。中断时保持停机，排除故障并重新审阅计划。重启后复查就绪状态、一条已知记录及本次改动的接入。上游旧密钥另行盘点和撤销。

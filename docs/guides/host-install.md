@@ -36,7 +36,7 @@ ss -ltn '( sport = :4599 )'
 
 ## Review the selected files
 
-From a trusted checkout in a private build area, use an empty destination for preparation. You can instead place files downloaded from the verified installer in `./handoff` and run only `check`. Supply your own approved parameters independently. The command compares the selected files byte by byte. It does not evaluate their contents or inspect unrelated files, permissions of installed paths, DNS, certificates or running processes.
+From a trusted checkout in a private build area, use a destination that does not yet exist for preparation. You can instead place files downloaded from the verified installer in `./handoff` and run only `check`. Supply your own approved parameters independently. The command compares the selected files byte by byte. It does not evaluate their contents or inspect unrelated files, permissions of installed paths, DNS, certificates or running processes.
 
 ```sh
 npm run host:install -- prepare --dir ./handoff --name shop --hostname desk.corp.test \
@@ -86,3 +86,27 @@ Allow time for startup. A running process alone is insufficient. Require `/ready
 Before changing manager or version, drain users and background work, stop the service, confirm there is no other startup policy and take a verified backup with a separate copy of the configuration and credentials. Test the new build on a private copy. If migration has occurred, restore the verified pre-upgrade copy in isolation and reconcile later writes before switching back. Never run an older binary on a migrated live database.
 
 On Debian 13 ARM64 with Node.js 22.22, systemd 257 and PM2 7.1.4, the generated unit and declaration ran under a dedicated service account. The service rejected a second writer, preserved `SHOP-1` across both restarts and a change of manager, and checked site names, request origins and login cookies. Repeat these checks on the customer's host.
+
+## Recheck access after every configuration change
+
+Stop the selected service, disable automatic restarts for maintenance and make a verified backup. Finish any offline `connections`, `identity` or `projects` change or rollback before using this procedure. Their private writes can reset file permissions. Stay offline until the actual service account passes `instance.ts check`.
+
+Use this procedure only on the fixed Linux layout above. The program and its dependencies must belong to root and be protected against other writers. Require a private primary group with no other users, a trusted local filesystem without extended ACLs or additional mounts, and no concurrent edits. The instance and credentials directories must be `root:vo-shop` with mode `0750`, `data` must be `vo-shop:vo-shop` with mode `0700`. Keep only root-owned credential files in `secrets` using the supported uppercase names. Use `0600` or `0400` for private files. Only the service group can already have read access. Do not run package manager scripts as root.
+
+Review the first plan. Check the number of active credentials, grants including `project.json`, and revocations. `prepareLease` indicates a missing or incorrectly owned or permissioned empty lease. If approved, paste the printed `approval` digest at `read`. Otherwise cancel with Ctrl+C.
+
+```sh
+cd /opt/vibeone-shop/current
+review_vibeone_shop_access() {
+  sudo env -i PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/node \
+    --experimental-strip-types scripts/host-access.ts "$@" --name shop
+}
+review_vibeone_shop_access plan
+read -r approved_access
+review_vibeone_shop_access apply --confirm "$approved_access"
+review_vibeone_shop_access plan
+sudo -u vo-shop env -i PATH=/usr/local/bin:/usr/bin:/bin /usr/local/bin/node \
+  --experimental-strip-types scripts/instance.ts check --dir /var/lib/vibeone-shop
+```
+
+Expect zero grants and revocations, `prepareLease` false and a successful account check. The helper keeps owner write permissions unchanged, restores access to referenced files and removes group read from retired generations without deleting them. The lease helper runs as the service account. If interrupted, leave the service stopped, resolve the error and review a new plan. After a restart, check readiness, a known record and the affected integration. Inventory and revoke superseded upstream credentials separately.
