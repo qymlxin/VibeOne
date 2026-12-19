@@ -9,3 +9,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Prototype gate passed. Run prototype/delivery/verify.py after building the study. Reuse the layout, concise mobile labels, next-action routing and dialog focus rules.
 - Retired the old desktop, ACP dependencies, launch scripts and desktop packaging in this branch. Desktop source and tests remain at 2820a8a. Archived historical docs. Kept lifecycle helpers. npm install, SDK build and prototype build passed.
 - Service contract and types cover human rights, frozen proposals, version checks, independent attempts, resources and incident links. Strict TypeScript passed.
+- SQLite WAL with scoped counters, migration and optimistic revisions. Four checks passed including rollback on event failure, stale writes and cold restart.
