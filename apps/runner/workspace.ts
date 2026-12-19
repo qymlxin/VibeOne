@@ -6,15 +6,15 @@ import { join, sep } from 'node:path'
 
 const exec = promisify(execFile)
 // Local Git plumbing only. SDK communication never goes through this module.
-async function git(cwd: string, args: string[], index?: string) {
+async function gitBytes(cwd: string, args: string[], index?: string, limit = 4 * 1024 * 1024) {
   const { stdout } = await exec(
     'git',
     ['-c', 'core.hooksPath=' + devNull, '-c', 'core.fsmonitor=false', ...args],
     {
       cwd,
       timeout: 60_000,
-      maxBuffer: 4 * 1024 * 1024,
-      encoding: 'utf8',
+      maxBuffer: limit,
+      encoding: 'buffer',
       windowsHide: true,
       env: {
         PATH: process.env.PATH,
@@ -29,7 +29,11 @@ async function git(cwd: string, args: string[], index?: string) {
   )
   return stdout
 }
-const isInside = (base: string, child: string) => child === base || child.startsWith(base + sep)
+async function git(cwd: string, args: string[], index?: string) {
+  return (await gitBytes(cwd, args, index)).toString('utf8')
+}
+export const isInside = (base: string, child: string) =>
+  child === base || child.startsWith(base + sep)
 
 export interface Checkout {
   cwd: string
@@ -40,10 +44,11 @@ export async function prepare(
   source: string,
   root: string,
   requirement: string,
+  existingOnly = false,
 ): Promise<Checkout> {
   if (!/^[A-Z][A-Z0-9]{1,11}-[1-9][0-9]*$/.test(requirement)) throw Error('Invalid requirement')
   const repo = await realpath(source)
-  await mkdir(root, { recursive: true, mode: 0o700 })
+  if (!existingOnly) await mkdir(root, { recursive: true, mode: 0o700 })
   const parent = await realpath(root)
   if (isInside(repo, parent) || isInside(parent, repo)) throw Error('Use disjoint workspace paths')
   const path = join(parent, requirement)
@@ -54,6 +59,7 @@ export async function prepare(
     return null
   })
   if (!exists) {
+    if (existingOnly) throw Error('No existing checkout for this requirement')
     const temp = await mkdtemp(join(parent, '.initial-'))
     try {
       await git(temp, [
@@ -79,11 +85,13 @@ export async function prepare(
   if (
     (await realpath(cwd)) !== cwd ||
     (await realpath(join(cwd, '.git'))) !== join(cwd, '.git') ||
-    (await realpath(meta)) !== meta
+    (await realpath(meta)) !== meta ||
+    !(await lstat(join(cwd, '.git'))).isDirectory() ||
+    !(await lstat(meta)).isFile()
   )
     throw Error('Unsafe checkout path')
   const record = JSON.parse(await readFile(meta, 'utf8'))
-  if (record.repo !== repo || !/^[a-f0-9]{40,64}$/.test(record.base))
+  if (record.repo !== repo || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(record.base))
     throw Error('Checkout does not belong to this repository')
   return { cwd, path, base: record.base }
 }
@@ -104,11 +112,32 @@ const excluded = [
   'id_rsa',
   'id_ed25519',
 ].map((glob) => ':(exclude,glob,icase)**/' + glob)
-export async function snapshot(checkout: Checkout, shareDiff: boolean) {
+export interface Checkpoint {
+  base: string
+  tree: string
+  files: number
+}
+export class CheckoutChanged extends Error {}
+export function verifyCheckpoint(actual: Checkpoint, expected: Pick<Checkpoint, 'base' | 'tree'>) {
+  if (actual.base !== expected.base || actual.tree !== expected.tree)
+    throw new CheckoutChanged('Checkout differs from the recorded checkpoint')
+}
+async function withIndex<T>(
+  checkout: Checkout,
+  inspect: (
+    record: Checkpoint,
+    names: string[],
+    args: string[],
+    index: string,
+    scratch: string,
+  ) => Promise<T>,
+) {
   const { cwd, path, base } = checkout
   const scratch = await mkdtemp(join(path, '.review-'))
   const index = join(scratch, 'index')
   try {
+    if ((await git(cwd, ['rev-parse', '--verify', 'HEAD'])).trim() !== base)
+      throw new CheckoutChanged('Checkout HEAD changed')
     // A private temporary index includes new files without changing the developer's staging area.
     await git(cwd, ['read-tree', base], index)
     await git(cwd, ['add', '-A', '--', '.', ...excluded], index)
@@ -125,17 +154,55 @@ export async function snapshot(checkout: Checkout, shareDiff: boolean) {
       [...args, '--name-only', '-z', base, '--', '.', ...excluded],
       index,
     )
-    const changes = names
-      .split('\0')
-      .filter(Boolean)
-      .slice(0, 200)
-      .map((name) => name.slice(0, 400))
-    const diff =
-      shareDiff && changes.length
-        ? await git(cwd, [...args, base, '--', '.', ...excluded], index).catch(() => undefined)
-        : undefined
-    return { changes, diff: diff && diff.length <= 64000 ? diff : undefined }
+    const paths = names.split('\0').filter(Boolean)
+    const tree = (await git(cwd, ['write-tree'], index)).trim()
+    return await inspect({ base, tree, files: paths.length }, paths, args, index, scratch)
   } finally {
     await rm(scratch, { force: true, recursive: true })
   }
+}
+
+export function snapshot(checkout: Checkout, shareDiff: boolean) {
+  return withIndex(checkout, async (checkpoint, paths, args, index) => {
+    const changes = paths.slice(0, 200).map((name) => name.slice(0, 400))
+    const diff =
+      shareDiff && changes.length
+        ? await git(checkout.cwd, [...args, checkpoint.base, '--', '.', ...excluded], index).catch(
+            () => undefined,
+          )
+        : undefined
+    return { checkpoint, changes, diff: diff && diff.length <= 64000 ? diff : undefined }
+  })
+}
+
+export function verifiedPatch(checkout: Checkout, expected: Pick<Checkpoint, 'base' | 'tree'>) {
+  return withIndex(checkout, async (checkpoint, _, args, index, scratch) => {
+    verifyCheckpoint(checkpoint, expected)
+    if (!checkpoint.files) throw Error('No changes to export')
+    const { cwd, base } = checkout
+    const patch = await gitBytes(
+      cwd,
+      [
+        ...args,
+        '--binary',
+        '--full-index',
+        '--src-prefix=a/',
+        '--dst-prefix=b/',
+        base,
+        '--',
+        '.',
+        ...excluded,
+      ],
+      index,
+      16 * 1024 * 1024,
+    )
+    const file = join(scratch, 'review.patch'),
+      replay = join(scratch, 'verify')
+    await writeFile(file, patch, { mode: 0o600, flag: 'wx' })
+    await git(cwd, ['read-tree', base], replay)
+    await git(cwd, ['apply', '--cached', '--whitespace=nowarn', '--', file], replay)
+    if ((await git(cwd, ['write-tree'], replay)).trim() !== checkpoint.tree)
+      throw Error('Patch does not reproduce the recorded tree')
+    return { checkpoint, patch }
+  })
 }

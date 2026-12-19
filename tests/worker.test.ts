@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { exportReview } from '../apps/runner/export.ts'
+import { existsSync, statSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -68,14 +71,74 @@ test('isolated clones retain work between roles, include untracked changes, and 
   assert.equal(readFileSync(join(two.cwd, 'hello.txt'), 'utf8'), 'before\n')
   assert.equal(git(repo, 'status', '--porcelain'), '')
   assert.equal(git(one.cwd, 'remote'), '')
-  assert.deepEqual(await snapshot(one, false), {
-    changes: ['hello.txt', 'new.txt'],
-    diff: undefined,
-  })
+  const preview = await snapshot(one, false)
+  assert.deepEqual(preview.changes, ['hello.txt', 'new.txt'])
+  assert.equal(preview.diff, undefined)
+  assert.equal(preview.checkpoint.base, one.base)
+  assert.equal(preview.checkpoint.files, 2)
   const { diff } = await snapshot(one, true)
   assert.match(diff!, /\+new file/)
   assert.doesNotMatch(diff!, /SECRET|private/)
   assert.equal(git(one.cwd, 'diff', '--cached'), '')
+  const request = {
+    project: 'ONE',
+    root,
+    repo,
+    requirement: 'ONE-1',
+    ...preview.checkpoint,
+    to: join(parent, 'out', 'review'),
+  }
+  await assert.rejects(exportReview({ ...request, requirement: 'ONE-123' }), /existing/)
+  assert.equal(existsSync(join(root, 'ONE-123')), false)
+  await assert.rejects(exportReview({ ...request, project: 'TWO' }), /Invalid/)
+  await assert.rejects(exportReview({ ...request, to: join(repo, 'export') }), /outside/)
+  await assert.rejects(
+    exportReview({ ...request, requirement: 'ONE-2', ...(await snapshot(two, false)).checkpoint }),
+    /No changes/,
+  )
+  writeFileSync(join(one.cwd, '图.bin'), Buffer.from([0, 1, 2, 255]))
+  await assert.rejects(exportReview(request), /differs/)
+  assert.equal(existsSync(request.to), false)
+  const snapshot2 = await snapshot(one, false)
+  const final = { ...request, ...snapshot2.checkpoint }
+  const manifest = await exportReview(final)
+  assert.equal(manifest.files, 3)
+  assert.equal(statSync(join(request.to, 'changes.patch')).mode & 0o777, 0o600)
+  const patch = readFileSync(join(request.to, 'changes.patch'))
+  assert.doesNotMatch(patch.toString(), /SECRET|private/)
+  assert.match(patch.toString(), /GIT binary patch/)
+  assert.equal(manifest.sha256, createHash('sha256').update(patch).digest('hex'))
+  await assert.rejects(exportReview(final), /EEXIST/)
+  assert.equal(git(one.cwd, 'diff', '--cached'), '')
+  assert.equal(git(repo, 'status', '--porcelain'), '')
+  git(two.cwd, 'apply', '--index', join(request.to, 'changes.patch'))
+  assert.equal(git(two.cwd, 'write-tree').trim(), manifest.tree)
+  assert.deepEqual(readFileSync(join(two.cwd, '图.bin')), Buffer.from([0, 1, 2, 255]))
+  const cli = join(parent, 'cli-export')
+  execFileSync(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      'scripts/export-review.ts',
+      '--requirement',
+      'ONE-1',
+      '--base',
+      final.base,
+      '--tree',
+      final.tree,
+      '--to',
+      cli,
+    ],
+    {
+      env: {
+        PATH: process.env.PATH,
+        VIBEONE_REPOSITORY: repo,
+        VIBEONE_CHECKOUTS: root,
+        VIBEONE_PROJECT: 'ONE',
+      },
+    },
+  )
+  assert.deepEqual(readFileSync(join(cli, 'changes.patch')), patch)
   await assert.rejects(prepare(repo, root, '../outside'))
   await assert.rejects(prepare(repo, repo, 'ONE-3'), /disjoint/)
   symlinkSync(one.path, join(root, 'ONE-4'), 'dir')

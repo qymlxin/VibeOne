@@ -21,6 +21,7 @@
     "demo": "npm run build && npm start -- --demo",
     "backup": "node --experimental-strip-types scripts/snapshot.ts backup",
     "restore": "node --experimental-strip-types scripts/snapshot.ts restore",
+    "runner:export": "node --experimental-strip-types scripts/export-review.ts",
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",

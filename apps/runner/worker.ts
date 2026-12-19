@@ -89,8 +89,8 @@ export async function runJob(
       },
     )
     failure = 'workspace_error'
-    const changes = await snapshot(checkout, settings.shareDiff)
-    const result = safeAnswer({ ...answer, ...changes }, [
+    const { changes, diff } = await snapshot(checkout, settings.shareDiff)
+    const result = safeAnswer({ ...answer, changes, diff }, [
       settings.token,
       job.lease,
       ...Object.values(settings.keys),
