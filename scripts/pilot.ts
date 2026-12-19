@@ -1,0 +1,171 @@
+import { execFileSync } from 'node:child_process'
+import {
+  constants,
+  copyFileSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { parseArgs } from 'node:util'
+import { scopes, workspaceInventory } from './inventory.ts'
+import { checksumList, productPaths, trackedFiles, verifyPackage } from './pilot-files.ts'
+
+function text(command: string, args: string[], cwd = process.cwd()) {
+  return execFileSync(command, args, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+  }).trimEnd()
+}
+function run(cwd: string, command: string, ...args: string[]) {
+  execFileSync(command, args, { cwd, stdio: 'inherit' })
+}
+function json(path: string, value: unknown) {
+  writeFileSync(path, JSON.stringify(value, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+}
+function imageFor(source: string, output: string, version: string, revision: string) {
+  const tag = 'vibeone:' + version + '-' + revision.slice(0, 12)
+  if (text('docker', ['image', 'ls', '--quiet', tag]))
+    throw Error('Image tag already exists: ' + tag)
+  run(
+    source,
+    'docker',
+    'build',
+    '--target',
+    'service',
+    '--tag',
+    tag,
+    '--label',
+    'org.opencontainers.image.revision=' + revision,
+    '--label',
+    'org.opencontainers.image.version=' + version,
+    '.',
+  )
+  const [image] = JSON.parse(text('docker', ['image', 'inspect', tag]))
+  if (image.Config.Labels['org.opencontainers.image.revision'] !== revision || image.Os !== 'linux')
+    throw Error('Unexpected service image')
+  run(source, 'docker', 'image', 'save', '--output', join(output, 'service.tar'), tag)
+  if (text('docker', ['image', 'inspect', '--format', '{{.Id}}', tag]) !== image.Id)
+    throw Error('Local image changed while saving')
+  return { tag, id: image.Id, os: image.Os, architecture: image.Architecture }
+}
+
+async function prepare(work: string, withImage: boolean) {
+  if (text('git', ['rev-parse', '--show-toplevel']) !== process.cwd())
+    throw Error('Run from the Git root')
+  const revision = text('git', ['rev-parse', '--verify', 'HEAD^{commit}'])
+  if (text('git', ['status', '--porcelain', '--untracked-files=no']))
+    throw Error('Commit tracked changes before packaging')
+  const count = trackedFiles(text('git', ['ls-tree', '-rz', revision, '--', ...productPaths]))
+  const output = join(work, 'output')
+  const source = join(work, 'VibeOne')
+  mkdirSync(output)
+  console.info('Preparing', count, 'product files from', revision)
+  const archive = join(output, 'VibeOne.tar.gz')
+  run(
+    work,
+    'git',
+    '-C',
+    process.cwd(),
+    'archive',
+    '--format=tar.gz',
+    '--prefix=VibeOne/',
+    '--output=' + archive,
+    revision,
+    '--',
+    ...productPaths,
+  )
+  run(work, 'tar', '-xzf', archive)
+  const { version } = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
+  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version))
+    throw Error('Expected a stable product version')
+  const inventory = join(output, 'sbom')
+  mkdirSync(inventory)
+  for (const scope of scopes)
+    json(join(inventory, scope + '.cdx.json'), workspaceInventory(source, scope, version))
+  const install = ['ci', '--ignore-scripts', '--no-fund', '--no-audit', '--prefer-offline']
+  run(source, 'npm', ...install, '--omit=dev', '--workspace=@vibeone/server')
+  run(
+    source,
+    process.execPath,
+    '--experimental-strip-types',
+    'scripts/export-contracts.ts',
+    '--dir',
+    join(output, 'contracts'),
+  )
+  const study = join(source, 'prototype/delivery')
+  run(study, 'npm', ...install, '--workspaces=false', '--include=optional')
+  run(study, process.execPath, 'build.mjs')
+  copyFileSync(join(study, 'preview.html'), join(output, 'preview.html'))
+  copyFileSync(join(source, 'compose.yaml'), join(output, 'compose.yaml'))
+  const image = withImage ? imageFor(source, output, version, revision) : undefined
+  for (const file of ['README.md', 'README.zh-CN.md']) {
+    const guide = readFileSync(join(source, 'deploy/pilot', file), 'utf8')
+    const body = image
+      ? guide.replaceAll('vibeone:replace-with-manifest-tag', image.tag)
+      : guide.replace(/\n## (?:Optional offline service image|可选离线服务镜像)\n[\s\S]*$/, '\n')
+    writeFileSync(join(output, file), body.trimEnd() + '\n', { flag: 'wx' })
+  }
+  json(join(output, 'manifest.json'), {
+    format: 'io.vibeone.pilot.v1',
+    version,
+    revision,
+    sourceFiles: count,
+    image,
+  })
+  writeFileSync(join(output, 'SHA256SUMS'), await checksumList(output), { flag: 'wx' })
+  return output
+}
+
+async function pack(target: string, withImage: boolean) {
+  if (lstatSync(target, { throwIfNoEntry: false }))
+    throw Error('Destination exists. Choose a new --dir.')
+  const work = mkdtempSync(join(tmpdir(), 'vibeone-release-'))
+  try {
+    const output = await prepare(work, withImage)
+    // Reserve the new directory only after a successful build. Publish the checksum list last.
+    mkdirSync(target, { mode: 0o700 })
+    for (const name of ['contracts', 'sbom']) mkdirSync(join(target, name), { mode: 0o700 })
+    const files = readdirSync(output, { recursive: true, encoding: 'utf8' }).filter(
+      (name) => name !== 'SHA256SUMS',
+    )
+    for (const path of [...files, 'SHA256SUMS']) {
+      if (lstatSync(join(output, path)).isFile())
+        copyFileSync(join(output, path), join(target, path), constants.COPYFILE_EXCL)
+    }
+    await verifyPackage(target)
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+try {
+  const { positionals, values, tokens } = parseArgs({
+    allowPositionals: true,
+    tokens: true,
+    options: { dir: { type: 'string' }, 'with-image': { type: 'boolean' } },
+  })
+  if (
+    !values.dir ||
+    positionals.length !== 1 ||
+    !['pack', 'verify'].includes(positionals[0]!) ||
+    (positionals[0] === 'verify' && values['with-image']) ||
+    tokens.filter((t) => t.kind === 'option').length !== Object.keys(values).length
+  )
+    throw Error('Expected pack --dir NEW_DIRECTORY [--with-image] or verify --dir DIRECTORY')
+  const target = resolve(values.dir)
+  if (positionals[0] === 'pack') await pack(target, values['with-image'] ?? false)
+  else await verifyPackage(target)
+  console.info('Verified pilot package', target)
+} catch (error) {
+  console.error(
+    error instanceof Error ? error.message : 'Could not prepare or verify the pilot package',
+  )
+  process.exitCode = 1
+}

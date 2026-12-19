@@ -20,6 +20,8 @@
     "instance:check": "node --experimental-strip-types scripts/instance.ts check",
     "instance:start": "node --experimental-strip-types apps/server/main.ts --instance",
     "demo": "npm run build && npm start -- --demo",
+    "pilot:pack": "node --experimental-strip-types scripts/pilot.ts pack",
+    "pilot:verify": "node --experimental-strip-types scripts/pilot.ts verify",
     "contracts": "node --experimental-strip-types scripts/export-contracts.ts",
     "backup": "node --experimental-strip-types scripts/snapshot.ts backup",
     "restore": "node --experimental-strip-types scripts/snapshot.ts restore",

@@ -184,3 +184,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Six pre-build inventories passed the CycloneDX 1.5 JSON schema. The tests check unique references, all dependency edges, ambiguous duplicates and coding SDK isolation.
 - The handoff checker accepts regular product files, rejects stale outputs, extra files, links, sensitive filenames and tampering. The tracked tree and five focused tests passed.
 - Added standalone pilot instructions for source, browser preview and a matching offline Docker engine. Keep credentials outside the handoff and verify image identity before initialization.
+- The no-image packer rebuilt the identical preview, four contract files and six inventories in a fresh checkout. All checksums passed. Existing output and tracked modifications were rejected.
