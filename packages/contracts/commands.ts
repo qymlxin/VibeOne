@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { handover } from './ownership.ts'
 import { notificationCommands } from './notifications.ts'
 import { ticketCommit } from './ticket-imports.ts'
 import { iterationDefinition, iterationNote } from './iterations.ts'
@@ -269,6 +270,7 @@ const iterations = [
 export const command = z.discriminatedUnion('type', [
   create,
   ticketCommit,
+  handover,
   ...intake,
   ...work,
   ...collaboration,

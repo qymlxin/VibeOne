@@ -4,12 +4,14 @@ import {
   coordinator,
   ownershipPageSize,
   ownershipQuery,
+  type Handover,
   type OwnershipFilter,
   type OwnershipPage,
   type Position,
 } from '../../packages/contracts/ownership.ts'
 import { authorize, type Project } from './config.ts'
-import { type Context, hasActiveRun } from './context.ts'
+import { type Context, existingMember, hasActiveRun, update } from './context.ts'
+import { requireThat } from './errors.ts'
 
 // Derive the role matrix from the same policy as the write path. A member who
 // can take every task needs no JSON reads. Only check individual specialist roles.
@@ -123,4 +125,40 @@ export function ownedWork(ctx: Context, raw: unknown): OwnershipPage {
     }
   })
   return { items, total, offset }
+}
+
+// executeCommand owns the transaction and idempotency key. Build every change
+// first, then save each requirement exactly once regardless of the number of tasks.
+export function handoverWork(ctx: Context, input: Handover) {
+  const { member, store, project } = ctx
+  authorize(member, 'product')
+  const next = existingMember(project, input.owner)
+  const changes = new Map<string, { item: Requirement; notes: string[] }>()
+  for (const { id, version, taskId, from } of input.assignments) {
+    let change = changes.get(id)
+    if (!change) {
+      const item = store.get(project.id, 'requirement', id, version)
+      requireThat(item.stage !== 'done', '已交付需求不可交接', 409)
+      requireThat(!blocked(ctx, item), '仍有 AI 执行或发布回执待确认，请核对后交接', 409)
+      change = { item, notes: [] }
+      changes.set(id, change)
+    }
+    const { item, notes } = change
+    requireThat(item.version === version, '同一需求版本不一致，请刷新清单', 409)
+    const task = taskId ? item.tasks.find((t) => t.id === taskId) : undefined
+    if (taskId) {
+      requireThat(task && task.status !== 'done', '请选择本需求未完成的任务', 409)
+      requireThat(!taskLock(item), '当前阶段不允许改派该任务', 409)
+    }
+    const slot = task ?? item
+    requireThat(slot.owner === from, '原负责人已变化，请刷新清单', 409)
+    requireThat(from !== next.id, '请选择其他成员')
+    requireThat(canTake(next, task?.role), '接手人缺少所选职责需要的项目权限')
+    slot.owner = next.id
+    notes.push((taskId ?? '需求') + ' ' + from)
+  }
+  const results = Array.from(changes.values(), ({ item, notes }) =>
+    update(ctx, item, input.type, notes.join('、') + ' → ' + next.id + ' · ' + input.reason),
+  )
+  return results[0]!
 }

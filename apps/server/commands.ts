@@ -2,6 +2,7 @@ import { command, type Command, type Applied } from '../../packages/contracts/co
 import { actor, type Context } from './context.ts'
 import { conflict } from './errors.ts'
 import { authorize, digest } from './config.ts'
+import { handoverWork } from './ownership.ts'
 import { triage } from './intake.ts'
 import { commitTickets } from './ticket-imports.ts'
 import { work } from './work.ts'
@@ -24,6 +25,8 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
   const { store, project, member } = ctx,
     p = project.id
   switch (c.type) {
+    case 'requirement.handover':
+      return handoverWork(ctx, c)
     case 'import.tickets':
       return commitTickets(ctx, c)
     case 'intake.add':
@@ -91,7 +94,8 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
       .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
       .get(...args)
     if (prior) {
-      if (input.type === 'import.tickets') authorize(member, 'product')
+      if (input.type === 'import.tickets' || input.type === 'requirement.handover')
+        authorize(member, 'product')
       if (prior.digest !== hash) conflict('请求编号已用于不同的操作')
       return JSON.parse(String(prior.result)) as Applied
     }
