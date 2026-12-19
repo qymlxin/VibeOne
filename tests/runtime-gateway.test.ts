@@ -1,6 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { once } from 'node:events'
+import { chmod, mkdtemp, mkdir, rm, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { loopback } from './fixtures.ts'
@@ -13,7 +15,7 @@ const one = [{ pool: 'blue', weight: 100 }],
     { pool: 'green', weight: 20 },
     { pool: 'blue', weight: 80 },
   ]
-async function fixture(t: TestContext, kind: 'nginx' | 'traefik') {
+async function fixture(t: TestContext, kind: GateProfile['kind']) {
   const home = await mkdtemp(join(tmpdir(), 'vo-route-')),
     source = join(home, 'src')
   t.after(() => rm(home, { recursive: true, force: true }))
@@ -44,7 +46,16 @@ async function fixture(t: TestContext, kind: 'nginx' | 'traefik') {
         }),
       ).port,
     )
-  const file = join(home, kind === 'nginx' ? 'managed.conf' : 'managed.yaml')
+  const file = join(
+    home,
+    kind === 'nginx'
+      ? 'managed.conf'
+      : kind === 'caddy'
+        ? 'site.caddyfile'
+        : kind === 'haproxy'
+          ? 'site.cfg'
+          : 'managed.yaml',
+  )
   const profile = profileConfig.parse({
     kind,
     home,
@@ -57,14 +68,35 @@ async function fixture(t: TestContext, kind: 'nginx' | 'traefik') {
       { pool: 'blue', host: '127.0.0.1', port: await port(false) },
       { pool: 'green', host: '127.0.0.1', port: await port(false) },
     ],
-    ...(kind === 'nginx' ? { config, checksum: hash('http {}') } : { entryPoint: 'web' }),
+    ...(kind === 'nginx'
+      ? { config, checksum: hash('http {}') }
+      : kind === 'traefik'
+        ? { entryPoint: 'web' }
+        : {}),
   }) as GateProfile
+  if (kind === 'caddy') {
+    const server = createServer()
+    const file = join(home, 'caddy-admin.sock')
+    server.listen(file)
+    await once(server, 'listening')
+    t.after(() => {
+      server.close()
+    })
+    await chmod(file, 0o600)
+  }
   const baseline = await renderRoute(profile, before)
   await writeFile(file, baseline)
   const commands: string[] = []
-  let valid = true
+  let valid = true,
+    capable = true
   const driver = gatewayDriver(profile, async (program, args) => {
     commands.push(program + ' ' + args.join(' '))
+    if (args[0] === 'list-modules')
+      return capable
+        ? 'http.reverse_proxy.selection_policies.weighted_round_robin'
+        : 'http.reverse_proxy.selection_policies.round_robin'
+    if (program === 'systemctl' && args.includes('is-active')) return 'active'
+    if (program === 'systemctl' && args.includes('show')) return capable ? 'yes' : 'no'
     if (!valid) throw Error('private config')
     return ''
   })
@@ -80,11 +112,12 @@ async function fixture(t: TestContext, kind: 'nginx' | 'traefik') {
     bundle,
     marker: (v: string) => (marker = v),
     invalid: () => (valid = false),
+    unsupported: () => (capable = false),
     offline: () => (up = false),
   }
 }
 const signal = new AbortController().signal
-for (const kind of ['nginx', 'traefik'] as const)
+for (const kind of ['nginx', 'traefik', 'caddy', 'haproxy'] as const)
   test(
     kind +
       ' weighted routes are limited to named upstreams and require identical file and live traffic markers',
@@ -109,6 +142,18 @@ for (const kind of ['nginx', 'traefik'] as const)
         assert.equal(route.routers.vo_orders.rule, 'Host(`shop.example`) && PathPrefix(`/api/`)')
         assert.equal(route.services.vo_orders.weighted.services[1].weight, 80)
         assert.deepEqual(s.commands, [])
+      } else if (kind === 'caddy') {
+        assert.match(actual, /lb_policy weighted_round_robin 1 4/)
+        assert.ok(
+          s.commands
+            .at(-1)
+            ?.startsWith(
+              'caddy reload --config ' + s.file + ' --adapter caddyfile --address unix/',
+            ),
+        )
+      } else if (kind === 'haproxy') {
+        assert.match(actual, / weight 20/)
+        assert.equal(s.commands.at(-1), 'systemctl --user reload orders.service')
       } else {
         assert.match(actual, /weight=20;/)
         assert.deepEqual(s.commands, ['nginx -t -c ' + s.config, 'nginx -s reload -c ' + s.config])
@@ -135,3 +180,25 @@ test('invalid nginx syntax restores previous managed bytes without reloading', a
   await writeFile(s.config, 'drift')
   await assert.rejects(s.driver.read(), /revision/)
 })
+
+for (const kind of ['caddy', 'haproxy'] as const) {
+  test(
+    kind + ' blocks an unsupported plan before writing and restores rejected native configs',
+    async (t) => {
+      const s = await fixture(t, kind)
+      const before = await s.driver.read(),
+        after = await s.driver.candidate(s.next)
+      s.invalid()
+      await assert.rejects(s.driver.apply(before, after, signal), Unchanged)
+      assert.equal(await readFile(s.file, 'utf8'), s.baseline)
+      s.unsupported()
+      await assert.rejects(s.driver.candidate(s.next), /weighted_round_robin|reload action/)
+      await assert.rejects(
+        s.driver.apply(before, after, signal),
+        /weighted_round_robin|reload action/,
+      )
+      assert.equal(await readFile(s.file, 'utf8'), s.baseline)
+      assert.ok(!s.commands.some((cmd) => cmd.includes(' reload ')))
+    },
+  )
+}

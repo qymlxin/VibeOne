@@ -11,3 +11,5 @@ Extend [host deployments](runtimes.md) using the documented [Supervisor controll
 ## Interface
 
 Add Supervisor under Processes, and Caddy and HAProxy under Gateways in the receiver wizard and the runtime selector. Retain the four-step order. Show only relevant paths, checksum or upstream fields, explain the private socket or user service, and keep the traffic sum and confirmation visible. Reuse the release comparison panel with precise action labels for preview and rollback. Verify keyboard access, status, failure, retry, empty data, long paths, both themes and widths down to 320 pixels before promoting.
+
+Before returning an approvable candidate or writing a route, check for Caddy's exact weighted round-robin module and the HAProxy unit's reload capability. Test an unavailable capability, invalid native syntax and configuration drift. Keep offline file generation independent of installed executables.

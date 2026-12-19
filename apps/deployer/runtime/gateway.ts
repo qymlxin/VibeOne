@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { z } from 'zod'
 import { traffic, type RuntimeVersion } from '../../../packages/contracts/runtime.ts'
-import { edgeReady, edgeFile, reloadEdge, validateEdge } from './edge.ts'
+import { ensureEdge, edgeReady, edgeFile, reloadEdge, validateEdge } from './edge.ts'
 import { verifyBundle } from './bundles.ts'
 import {
   assertSnapshot,
@@ -132,6 +132,7 @@ export function gatewayDriver(profile: GateProfile, run: Invoke = invoke): Drive
   }
   async function inspect(digest: string) {
     const version = await candidate(profile, digest)
+    if (profile.kind === 'caddy' || profile.kind === 'haproxy') await ensureEdge(profile, run)
     if (!(await peersReady(version))) throw Error('Unavailable upstream')
     return version
   }

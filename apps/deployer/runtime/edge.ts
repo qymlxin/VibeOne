@@ -85,6 +85,21 @@ export function edgeFile(p: Edge, peers: Peer[], digest: string) {
   ].join('\n')
 }
 
+export async function ensureEdge(p: Edge, run: Invoke) {
+  if (p.kind === 'haproxy') {
+    if (
+      (await run('systemctl', ['--user', 'show', '--value', '--property=CanReload', unit(p)])) !==
+      'yes'
+    )
+      throw Error('HAProxy user unit needs a reload action')
+    return
+  }
+  const modules = await run('caddy', ['list-modules'])
+  if (
+    !modules.split(/\r?\n/).includes('http.reverse_proxy.selection_policies.weighted_round_robin')
+  )
+    throw Error('Caddy needs weighted_round_robin')
+}
 export async function edgeReady(p: Edge, run: Invoke) {
   if (p.kind === 'haproxy')
     return (await run('systemctl', ['--user', 'is-active', unit(p)])) === 'active'

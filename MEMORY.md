@@ -249,3 +249,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Supervisor supports exact-program status and restart through a checksum-bound client file and private socket. Tests reject other programs, groups, untrusted options and drift.
 - Generated loopback-only weighted sites with exact host and path rules. Validated native syntax in Caddy 2.11.9 and HAProxy 3.0.11 and verified a private Unix Caddy reload.
 - Enabled the three drivers, signed target bindings, release and rollback comparisons and private receiver configuration export. All twelve wizard cases, three study groups, and 21 focused host checks passed.
+- Preview verifies Caddy's weighted module and the HAProxy user unit reload action. Native validation failures restore the original route bytes without reloading. Twelve targeted tests passed.
