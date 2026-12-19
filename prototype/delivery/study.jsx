@@ -11,6 +11,7 @@ import { FlowStudy } from './flow-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
+import { OwnershipStudy } from './ownership-study.jsx'
 import { TicketStudy } from './ticket-study.jsx'
 import { IntakeStudy } from './intake-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
@@ -1054,6 +1055,8 @@ function AccessStudy() {
 createRoot(document.getElementById('root')).render(
   location.hash === '#installer' ? (
     <Installer />
+  ) : location.hash === '#handover' ? (
+    <OwnershipStudy Modal={Modal} />
   ) : location.hash === '#ticket-imports' ? (
     <TicketStudy Modal={Modal} />
   ) : location.hash === '#worker' ? (
