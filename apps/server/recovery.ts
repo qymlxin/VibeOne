@@ -103,6 +103,20 @@ function hold(store: Store, lastEvent: number) {
         counts.runs++
       }
     }
+    for (const row of store.list(project, 'feedback', { status: 'sending' })) {
+      store.save(project, 'feedback', {
+        ...row,
+        status: 'unknown',
+        reason: '实例从备份恢复，请核对原渠道。',
+      })
+      store.event(project, actor, {
+        type: 'feedback.unknown',
+        subject: row.id,
+        requirement: row.requirement,
+        note: '数据库恢复后暂停',
+      })
+      counts.deliveries++
+    }
     for (const status of ['queued', 'sending']) {
       for (const job of store.list(project, 'delivery', { status })) {
         store.save(project, 'delivery', { ...job, status: 'failed', message: 'restored_hold' })

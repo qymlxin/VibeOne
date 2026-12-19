@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
+import { feedbackAction } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
@@ -26,6 +27,7 @@ const applied = z.object({ id, version: z.int().positive().optional(), requireme
 const shapes = {
   Command: command,
   ConnectionPlan: connectionPlan,
+  FeedbackAction: feedbackAction,
   RuntimePreviewRequest: revision,
   DeliveryEvidence: deliveryEvidence,
   LinkedRequirements: linkedRequirements,
@@ -209,6 +211,19 @@ function api(version: string) {
     summary: 'Send selected pending items to the configured intake bot for a draft',
     auth: 'member',
     body: { [json]: 'DraftRequest' },
+    result: 'ProjectView',
+  })
+  add('get', p + 'requirements/{id}/feedback', {
+    operationId: 'feedbackDesk',
+    summary: 'Review eligible business recipients and progress messages as product staff',
+    auth: 'member',
+    result: 'ProjectView',
+  })
+  add('post', p + 'requirements/{id}/feedback', {
+    operationId: 'performFeedback',
+    summary: 'Confirm a single reviewed reply or reconcile an uncertain receipt',
+    auth: 'member',
+    body: { [json]: 'FeedbackAction' },
     result: 'ProjectView',
   })
   add('get', p + 'connections', {

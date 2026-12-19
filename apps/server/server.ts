@@ -15,6 +15,8 @@ import { executeCommand } from './commands.ts'
 import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
 import { Pipelines, receipt, confirm } from './releases.ts'
+import { feedbackDesk, performFeedback } from './feedback.ts'
+import { poster } from './feedback-post.ts'
 import { Plugins } from './plugins.ts'
 import { installedConnections, previewConnections } from './connections.ts'
 import { Probes } from './probes.ts'
@@ -37,6 +39,7 @@ export interface ServerOptions {
   demo?: boolean
   publicDir?: string
   background?: boolean
+  feedbackHttp?: typeof fetch
 }
 export async function createServer(options: ServerOptions) {
   const { config, store, origin, publicDir, demo = false, background = false } = options
@@ -126,6 +129,15 @@ export async function createServer(options: ServerOptions) {
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
+  const postFeedback = poster(config, options.feedbackHttp)
+  app.get(base + '/requirements/:id/feedback', async (req) =>
+    feedbackDesk(sessions(req), parameter(req)),
+  )
+  app.post(
+    base + '/requirements/:id/feedback',
+    { bodyLimit: 4096, config: { rateLimit: { max: 12, timeWindow: 60000 } } },
+    async (req) => performFeedback(sessions(req), parameter(req), req.body, postFeedback),
+  )
   app.get(base + '/requirements/:id/links', async (req) => {
     const ctx = sessions(req),
       id = parameter(req)

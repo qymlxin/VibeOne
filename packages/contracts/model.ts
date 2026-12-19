@@ -471,6 +471,7 @@ export interface Delivery extends RecordBase {
 }
 export interface EntityMap {
   replyAddress: import('./feedback.ts').ReplyAddress
+  feedback: import('./feedback.ts').ReplyRecord
   evidence: RecordBase & DeliveryEvidence
   build: Build
   requirement: Requirement

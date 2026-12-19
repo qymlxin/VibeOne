@@ -48,6 +48,17 @@ test('a live snapshot restores without replaying SDK, pipeline or subscription w
         outcome: 'return',
         reason: 'Choose the free target',
       })
+      store.insert(p, 'feedback', {
+        status: 'sending',
+        source: 'test',
+        target: 'group',
+        message: 'status',
+        attempts: 1,
+        actor: 'test',
+        request: 'req',
+        title: 'progress',
+        requirement: 'VO-122',
+      })
       releaseCommand(ctx, {
         type: 'release.plan',
         ...ref(),
@@ -80,7 +91,7 @@ test('a live snapshot restores without replaying SDK, pipeline or subscription w
     const restored = await restore(from, to)
     assert.equal(restored.held.runs, 1)
     assert.equal(restored.held.releases, 1)
-    assert.equal(restored.held.deliveries, 2)
+    assert.equal(restored.held.deliveries, 3)
     assert.deepEqual(readdirSync(to), ['delivery.sqlite'])
     await assert.rejects(restore(from, to), /EEXIST/)
     const copy = new Store(join(to, 'delivery.sqlite'))
@@ -92,6 +103,7 @@ test('a live snapshot restores without replaying SDK, pipeline or subscription w
       assert.equal(copy.db.prepare('SELECT * FROM leases').get(), undefined)
       assert.equal(copy.db.prepare('SELECT * FROM run_context').get(), undefined)
       assert.equal(copy.count(p, 'delivery', 'failed'), 2)
+      assert.equal(copy.count(p, 'feedback', 'unknown'), 1)
       assert.equal(
         copy.get(p, 'requirement', 'VO-122').releases.at(-1)?.attempts.at(-1)?.state,
         'uncertain',
