@@ -925,6 +925,34 @@ with sync_playwright() as playwright:
         button("加入接入方案").click()
         expect(page.get_by_text("待变更 4 项")).to_be_visible()
         expect(button("接入向导")).to_be_focused()
+    # projects
+    for width in [1440,390,320]:
+        page.set_viewport_size({"width":width,"height":740})
+        visit("#projects")
+        if width==320:button("切换主题").click()
+        button("新实例向导").click()
+        dialog=page.get_by_role("dialog")
+        expect(button("独立实例")).to_have_attribute("aria-pressed","true")
+        button("已有实例增设项目").focus()
+        page.keyboard.press("Space")
+        expect(button("已有实例增设项目")).to_have_attribute("aria-pressed","true")
+        assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        button("下一步").click()
+        page.get_by_label("沿用 owner",exact=False).check()
+        expect(page.get_by_text("沿用 1 个账号",exact=False)).to_be_visible()
+        assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        page.screenshot(path=f"/tmp/vo-projects-{width}.png")
+        button("上一步").click()
+        button("独立实例").click()
+        button("已有实例增设项目").click()
+        button("下一步").click()
+        expect(page.get_by_text("沿用 0 个账号",exact=False)).to_be_visible()
+        page.get_by_label("沿用 owner",exact=False).check()
+        with page.expect_download() as event:
+            button("下载项目模板").click()
+        dl=event.value
+        assert json.loads(dl.path().read_bytes())["reuse"]==["owner"]
+        dl.delete()
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
