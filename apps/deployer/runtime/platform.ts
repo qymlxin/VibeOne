@@ -15,7 +15,7 @@ export interface Driver {
 }
 // Only throw after establishing that this attempt did not mutate the live target.
 export class Unchanged extends Error {}
-export type Program = 'docker' | 'podman' | 'pm2' | 'systemctl' | 'nginx'
+export type Program = 'docker' | 'podman' | 'pm2' | 'systemctl' | 'nginx' | 'supervisorctl'
 export type Invoke = (
   program: Program,
   args: string[],
@@ -87,6 +87,20 @@ export function probe(
     req.once('error', () => resolve({ healthy: false }))
     req.end()
   })
+}
+export async function localSocket(home: string, file: string) {
+  const dir = await lstat(home)
+  const socket = await lstat(join(home, file))
+  const uid = process.geteuid?.()
+  if (
+    !dir.isDirectory() ||
+    dir.mode & 0o022 ||
+    uid !== dir.uid ||
+    !socket.isSocket() ||
+    uid !== socket.uid ||
+    socket.mode & 0o007
+  )
+    throw Error('Expected a private local management socket')
 }
 export async function checkedText(path: string, checksum?: string) {
   const info = await lstat(path)

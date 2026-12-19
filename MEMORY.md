@@ -246,3 +246,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented optional merged change verification, repository approvals and retry semantics in CI and plugin guides.
 - Defined Supervisor, Caddy and HAProxy bindings, narrow control surfaces, UI flow and Linux verification matrix.
 - Receiver and runtime studies passed for Supervisor, HAProxy and Caddy at three widths, including validation failure and keyboard recovery.
+- Supervisor supports exact-program status and restart through a checksum-bound client file and private socket. Tests reject other programs, groups, untrusted options and drift.
