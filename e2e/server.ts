@@ -34,6 +34,7 @@ Object.assign(cfg, {
     ...cfg.users,
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
     { id: 'watch_admin', key: 'USER_WATCH_ADMIN' },
+    { id: 'meter_admin', key: 'USER_METER_ADMIN' },
     { id: 'watch_viewer', key: 'USER_WATCH_VIEWER' },
     { id: 'employee', subject: 'staff-id' },
   ],
@@ -65,6 +66,11 @@ const trafficTarget = {
 Object.assign(cfg, {
   projects: [
     ...cfg.projects,
+    {
+      id: 'METER',
+      name: '用量测试',
+      members: [{ id: 'meter_admin', name: '用量管理员', roles: ['admin'] }],
+    },
     {
       id: 'WATCH',
       name: '巡检演练',
@@ -235,6 +241,27 @@ let submissions = 0
 const privateConfig = loadConfig(cfg, (key) =>
   key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
 )
+secured.atomic(() => {
+  const at = Date.now() - 1000
+  for (const [i, elapsed] of [0, 1, 3, 4, 5, 8, 20, 32, 48, 55, 68, 88].entries()) {
+    const startedAt = new Date(at - elapsed * 86400000).toISOString()
+    secured.insert('METER', 'run', {
+      requirement: 'METER-2',
+      revision: 1,
+      engine: i % 2 ? 'codex' : 'claude',
+      role: i % 3 ? 'developer' : 'qa',
+      instruction: 'private note',
+      requester: { id: 'meter_admin', name: '用量管理员' },
+      status: i === 0 ? 'failed' : 'succeeded',
+      startedAt,
+      finishedAt: startedAt,
+      steps: [],
+      ...(i === 0
+        ? { error: 'sdk_error' }
+        : { result: { summary: 'confidential', usage: { input: 10127 * i, output: 507 * i } } }),
+    })
+  }
+})
 const monitors = new Monitors(secured, privateConfig, {
   scheduled: async () => ({ status: 'unhealthy', summary: 'HTTP 503', latencyMs: 35 }),
 })

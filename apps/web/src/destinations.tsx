@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   ArrowUpRight,
+  ChartColumn,
   Activity,
   Box,
   Bot,
@@ -22,6 +23,8 @@ import {
 import { allowed, isActive, type Delivery, type Run } from '../../../packages/contracts/model.ts'
 import type { Detail, Integration, RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint, usePage, request } from './api.ts'
+import type { UsageReport, UsageWindow } from '../../../packages/contracts/usage.ts'
+import { Usage } from './usage-view.tsx'
 import { Readiness } from './readiness-view.tsx'
 import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
 import { DirectoryView } from './members.tsx'
@@ -133,6 +136,36 @@ function Inspect({ selected, close }: Close & { selected: RunSummary }) {
     </Modal>
   )
 }
+function UsagePage() {
+  const { ws, go } = useApp()
+  const [days, change] = useState<UsageWindow>(30)
+  const admin = allowed(ws.member, 'admin')
+  const report = useEndpoint<UsageReport>(admin ? '/usage?days=' + days : '')
+  return (
+    <PageShell
+      subtitle="按项目查看角色启动记录与官方 SDK 已上报的用量。"
+      action={
+        <button className="outline" onClick={() => go('runs')}>
+          返回执行
+        </button>
+      }
+    >
+      {admin ? (
+        <Usage
+          key={ws.project.id}
+          days={days}
+          change={change}
+          data={report.data}
+          loading={report.isFetching}
+          failed={!!report.error}
+          reload={() => void report.refetch()}
+        />
+      ) : (
+        <Empty>仅管理员可以查看 AI 用量。</Empty>
+      )}
+    </PageShell>
+  )
+}
 function Runs() {
   const { ws, go } = useApp()
   const [q, search] = useState(''),
@@ -140,7 +173,17 @@ function Runs() {
     [picked, select] = useState<RunSummary>()
   const list = usePage('run', scope, q)
   return (
-    <PageShell subtitle="从需求的 AI 协作页发起执行。在此查看结果、步骤和取消状态。">
+    <PageShell
+      subtitle="从需求的 AI 协作页发起执行。在此查看结果、步骤和取消状态。"
+      action={
+        allowed(ws.member, 'admin') && (
+          <button className="outline" onClick={() => go('usage')}>
+            <ChartColumn size={16} />
+            AI 用量
+          </button>
+        )
+      }
+    >
       <RunCapacity data={ws.capacity} />
       {!ws.available.length && (
         <div className="note">
@@ -508,6 +551,8 @@ export function Destination() {
       return <ProjectQueue review />
     case 'releases':
       return <ProjectQueue />
+    case 'usage':
+      return <UsagePage />
     case 'runs':
       return <Runs />
     case 'resources':

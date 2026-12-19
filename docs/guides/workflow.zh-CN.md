@@ -96,3 +96,11 @@ npm run runner:export -- --requirement SHOP-1 --base "$BASE_COMMIT" --tree "$REV
 [参考项目](../../deploy/examples/project.json)的 `runnerPolicy` 允许两个官方引擎，启用只读模式，每日共用 30 次角色启动额度。只开放 Codex 的试点可在该项目配置 `"runnerPolicy":{"engines":["codex"],"readOnly":true,"dailyStarts":10}`。运行 `instance:check` 核对并重启服务。获得客户授权并准备好隔离检出后，可将 `readOnly` 改成 `false` 允许编辑。省略 `dailyStarts` 可取消本地每日上限。省略整个对象则沿用现有角色、SDK 在线状态及流程规则。
 
 执行器领取租约时计一次启动。平台在入队前预留流程所需全部步骤。停止后释放未启动的步骤，启动后失败仍计入当天，UTC 次日重置。已经领取的任务可能在策略变化后完成。消费限额需在供应商侧单独配置。收件整理机器人独立运行。详见[策略设计](../design/delivery/runner-policy.zh-CN.md)。
+
+## 月度限额与 SDK 用量
+
+在接入配置的编码执行器表单或项目配置中填写可选 `runnerPolicy.monthlyStarts`，范围 1 至 3100000。例如每日 8 次、每月 100 次，今天已启动 6 次、本月已启动 96 次，另预留 1 步，当前还可启动 1 次。日、月限额分别生效，均在项目内共享。UTC 每日零点重算当日次数，每月第一天零点重算当月次数。跨日、跨月排队的角色继续预留。恢复备份后数据库缺少快照之后的活动，需重新核对可用额度。
+
+项目管理员可打开「AI 执行 → AI 用量」，也可用成员凭据访问 `GET /api/projects/{project}/usage?days=30`，选择含今天的近 7、30（默认）或 90 天。图表按 UTC 领取时间统计，包含失败与中断。点击或用键盘选日后，下方按引擎和角色展示该日统计。导出包含所选区间的全部日期数据、项目代号与演示标识，仅供内部流转。不含业务整理机器人用量和费用。
+
+`started` 统计领取次数，`reported` 统计同时保存了两项 SDK 计数的结果。输入、输出只汇总已上报结果，全部缺报时返回 `null`，与真实零值区分。各 SDK 输入与缓存口径不同，请分开核对。不做厂商账单对账，也不会按 Token 截断执行中的请求。见[设计与 SDK 参考](../design/delivery/usage.zh-CN.md)。

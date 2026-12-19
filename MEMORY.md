@@ -285,3 +285,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Optional per-project monthlyStarts applies at enqueue and lease. Verified cancellations, role preallocation, lower limits, leap day, cross-project isolation, month and year rollover in seven runner policy tests.
 - Added the monthly option to reviewed runner plans and all role launch controls. Seventeen server tests plus two browser scenarios cover the installed configuration, mobile display, keyboard operation, contrast, and cancellation.
 - Added the no-store admin usage endpoint and OpenAPI contract. Verified UTC cutoffs, empty or zero counters, duplicate finish rejection, strict windows and tenant isolation in the usage, SDK, limit and contract suites.
+- Linked reports from AI runs and documented daily and monthly limits. Browser checks covered both themes, accessibility, day filters, stale data, seven-day download, empty demo, narrow viewport, and viewer isolation.

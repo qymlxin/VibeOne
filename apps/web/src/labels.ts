@@ -16,6 +16,7 @@ export const navLabels = {
   inbox: '收件箱',
   reviews: '待我评审',
   runs: 'AI 执行',
+  usage: 'AI 用量',
   releases: '发布中心',
   resources: '资源目录',
   incidents: '事件响应',

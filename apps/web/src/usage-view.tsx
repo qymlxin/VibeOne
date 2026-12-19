@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Download, RefreshCw } from 'lucide-react'
-import { engines, roles } from '../../packages/contracts/model.ts'
+import { engines, roles } from '../../../packages/contracts/model.ts'
 import {
   usageDates,
   usageWindows,
   type UsageWindow,
   type UsageReport,
   type UsageRow,
-} from '../../packages/contracts/usage.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
-import { engineText, roleText } from '../../apps/web/src/labels.ts'
+} from '../../../packages/contracts/usage.ts'
+import { downloadJson } from './download.ts'
+import { engineText, roleText } from './labels.ts'
 import './usage.css'
 const n = (value: number) => value.toLocaleString('zh-CN')
 function counts(rows: UsageRow[]) {
@@ -89,7 +89,7 @@ function UsageDetails({ data }: { data: UsageReport }) {
             aria-valuetext={
               index < 0
                 ? '全部日期'
-                : dates[index] + '，启动 ' + n(hits.get(dates[index]) ?? 0) + ' 次'
+                : dates[index] + '，启动 ' + n(hits.get(dates[index]!) ?? 0) + ' 次'
             }
             min={0}
             max={data.days - 1}
@@ -110,7 +110,7 @@ function UsageDetails({ data }: { data: UsageReport }) {
           />
         </div>
         <div className="usage-axis">
-          <span>{dates[0].slice(5)}</span>
+          <span>{dates[0]!.slice(5)}</span>
           <span>点选或用方向键查看单日</span>
           <span>{dates.at(-1)!.slice(5)}</span>
         </div>
