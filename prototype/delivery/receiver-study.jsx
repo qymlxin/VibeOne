@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ReceiverLauncher } from '../../apps/web/src/receiver-view.tsx'
+import { ReceiverLauncher } from './receiver-view.tsx'
 export function ReceiverStudy({ Modal }) {
   const [count, set] = useState(0)
   return (
@@ -15,7 +15,7 @@ export function ReceiverStudy({ Modal }) {
         prepare={async ({ driver, pools, values }) => {
           await new Promise((r) => setTimeout(r, 150))
           const identity = values.uid ?? 'sha256:' + '2d'.repeat(32)
-          const route = ['nginx', 'traefik'].includes(driver)
+          const route = ['nginx', 'traefik', 'caddy', 'haproxy'].includes(driver)
             ? {
                 traffic: pools
                   .filter((p) => +p.weight)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { RuntimeDestination, engineLabels } from '../../apps/web/src/runtime-target.tsx'
+import { RuntimeDestination, engineLabels } from './runtime-target.tsx'
 const digest = (c) => 'sha256:' + c.repeat(64)
 export function RuntimeStudy({ Modal }) {
   const [kind, choose] = useState('traefik'),
@@ -8,7 +8,7 @@ export function RuntimeStudy({ Modal }) {
     [open, toggle] = useState(false),
     [result, show] = useState('idle'),
     [rollback, back] = useState(false)
-  const gateway = kind === 'nginx' || kind === 'traefik'
+  const gateway = ['nginx', 'traefik', 'caddy', 'haproxy'].includes(kind)
   const target = {
     kind,
     name: 'orders',
@@ -17,7 +17,7 @@ export function RuntimeStudy({ Modal }) {
       ? 'shop.example.com /orders/'
       : kind === 'systemd'
         ? 'orders.service'
-        : kind === 'pm2'
+        : kind === 'pm2' || kind === 'supervisor'
           ? 'orders'
           : 'registry.example/team/orders',
     profile: digest('d'),

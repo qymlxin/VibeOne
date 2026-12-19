@@ -775,7 +775,7 @@ with sync_playwright() as playwright:
         button("创建发布计划").click()
         app = page.get_by_role("dialog")
         expect(button("提交审批")).to_be_disabled()
-        for name in ["docker","podman","compose","swarm","pm2","systemd","nginx","traefik"]:
+        for name in ["docker","podman","compose","swarm","pm2","systemd","supervisor","nginx","traefik","caddy","haproxy"]:
             page.get_by_label("部署方式").select_option(name)
             expect(app.locator(".runtime-target")).to_contain_text("待核验")
             assert app.evaluate("el => el.scrollWidth <= el.clientWidth+1")
@@ -881,7 +881,7 @@ with sync_playwright() as playwright:
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         receiver_fit()
         page.screenshot(path=f"/tmp/vo-receiver-first-{width}.png")
-        assert page.get_by_role("radio").count()==9
+        assert page.get_by_role("radio").count()==12
         page.get_by_text("Traefik",exact=True).click()
         button("下一步").click()
         expect(page.get_by_role("heading",name="设置环境")).to_be_focused()
@@ -1042,6 +1042,41 @@ with sync_playwright() as playwright:
         page.get_by_label("核对仓库合并记录").uncheck()
         expect(page.get_by_label("目标分支")).to_have_count(0)
 
+    # managers
+    for width in [1440,390,320]:
+        page.set_viewport_size({"width":width,"height":780})
+        for name in ["Supervisor","HAProxy","Caddy"]:
+            visit("#receiver")
+            if width==320:button("切换主题").click()
+            button("接入向导").click()
+            dialog=page.get_by_role("dialog")
+            radio=page.get_by_role('radio',name=name,exact=True)
+            radio.focus()
+            page.keyboard.press("Space")
+            expect(radio).to_be_checked()
+            button("下一步").click()
+            for k,v in {"environment":"preview","title":"灰度验证","owner":"运维组","package":"orders","endpoint":"https://ops.example","health":"https://shop.example/ready","source":"https://ci.example/shop/orders"}.items():
+                page.locator('[name="'+k+'"]').fill(v)
+            button("下一步").click()
+            fields={"name":"orders","home":"/srv/orders"}
+            if name=="Supervisor":
+                fields.update(config="/srv/shop/supervisorctl.conf",checksum="sha256:"+"1"*64)
+                expect(dialog).to_contain_text("supervisor.sock")
+                expect(page.get_by_label('路由域名')).to_have_count(0)
+            else:
+                fields.update(host="shop.example",file="/srv/orders/config/"+("orders.cfg" if name=="HAProxy" else "orders.caddyfile"))
+                expect(dialog).to_contain_text("systemd" if name=="HAProxy" else "caddy-admin.sock")
+                expect(page.get_by_label('入口名称')).to_have_count(0)
+                for i in [1,2]:
+                    page.get_by_label('主机 '+str(i),exact=True).fill("127.0.0.1")
+                    page.get_by_label('端口 '+str(i),exact=True).fill("910"+str(i))
+            for k,v in fields.items():page.locator('[name="'+k+'"]').fill(v)
+            assert dialog.locator('.form-fields').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+            page.screenshot(path=f"/tmp/vo-extended-{name}-{width}.png")
+            button("核对配置").click()
+            expect(button("加入接入方案")).to_be_visible()
+            expect(button("下载分流文件")).to_have_count(0 if name=="Supervisor" else 1)
+            assert dialog.locator('.form-fields').evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")
