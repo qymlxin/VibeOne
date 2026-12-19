@@ -15,3 +15,12 @@
 !packages/plugin-sdk/src/**
 !scripts/instance.ts
 !scripts/snapshot.ts
+!scripts/instance-files.ts
+!scripts/connections.ts
+!scripts/connection-changes.ts
+!scripts/projects.ts
+!scripts/project-setup.ts
+!scripts/identity.ts
+!scripts/identity-setup.ts
+!scripts/audit.ts
+!scripts/audit-segment.ts

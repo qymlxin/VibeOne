@@ -1,5 +1,5 @@
-# syntax=docker/dockerfile:1
-ARG NODE_IMAGE=node:22-bookworm-slim
+# Both targets are members of the same official multi-platform index.
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
 FROM ${NODE_IMAGE} AS workspace
 WORKDIR /opt/vibeone
 COPY package.json package-lock.json ./
@@ -9,11 +9,15 @@ COPY apps/runner/package.json apps/runner/
 COPY apps/deployer/package.json apps/deployer/
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 
-FROM workspace AS frontend
+# Build static assets natively even when creating a service for another architecture.
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS frontend
+WORKDIR /opt/vibeone
+COPY --from=workspace /opt/vibeone/ ./
 RUN npm ci --workspace=@vibeone/web --include-workspace-root --no-audit --no-fund
 COPY apps/web/ apps/web/
 COPY assets/brand/ assets/brand/
 COPY packages/contracts/ packages/contracts/
+COPY packages/plugin-sdk/src/ packages/plugin-sdk/src/
 RUN npm run build --workspace=@vibeone/web
 
 FROM workspace AS dependencies
@@ -30,7 +34,9 @@ COPY package.json ./
 COPY apps/server/ apps/server/
 COPY packages/contracts/ packages/contracts/
 COPY packages/plugin-sdk/src/ packages/plugin-sdk/src/
-COPY scripts/instance.ts scripts/snapshot.ts scripts/
+COPY scripts/instance.ts scripts/snapshot.ts scripts/instance-files.ts \
+    scripts/connections.ts scripts/connection-changes.ts scripts/projects.ts scripts/project-setup.ts \
+    scripts/identity.ts scripts/identity-setup.ts scripts/audit.ts scripts/audit-segment.ts scripts/
 RUN mkdir -p /var/lib/vibeone && chown node:node /var/lib/vibeone
 USER 1000:1000
 EXPOSE 4318

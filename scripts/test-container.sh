@@ -48,3 +48,4 @@ docker exec "$cid" node -e "
     .then(r=>r.json()).then(ws=>{if(ws.project?.id!=='SMOKE')process.exit(1)})
 "
 echo 'Container health, assets, identity and SDK isolation passed'
+bash scripts/test-management.sh "$(cat "$work/image")"
