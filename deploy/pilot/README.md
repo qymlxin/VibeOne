@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-Confirm the sender, expected Git revision and the digest of `SHA256SUMS` through a trusted channel before opening files. From the handoff directory check the copy with `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Stop on any discrepancy. These hashes have no digital signature.
+Confirm the sender, expected Git revision and the digest of `SHA256SUMS` through a trusted channel before opening files. From the handoff directory check the copy with `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Stop on any discrepancy. No signature is included in this directory. If the agreement requires a detached OpenSSH signature, verify it using the independent trust policy and trusted verifier described in the release guide before opening the package.
 
 Keep [the acceptance record](ACCEPTANCE.md) outside the verified directory when filling it in. Review the required channels, providers and deployment targets with the customer.
 

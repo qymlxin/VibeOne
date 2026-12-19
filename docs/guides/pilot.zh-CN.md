@@ -74,3 +74,27 @@ npm run release:verify -- --dir ../VibeOne-amd64 --image-sbom --platform linux/a
 构建时扫描本地 `service.tar`。v3 将 `sbom/service.cdx.json` 纳入校验。扫描失败时请先核对构建机上留下的确切标签，再到干净环境重试。该操作不会发布交付包。接收端在加载前核对归档字节、元数据、系统包架构及部分应用组件，不调用 Syft 或 Docker。独立批准的提交号和摘要应放在包外。
 
 打包时省略参数即保持 v2 文件范围。核验命令总会校验 v3 报告，增加 `--image-sbom` 还会拒绝旧版本。报告中含文件记录，统计软件包时按组件类型筛选。网页、所选 SDK 安装、部署主机、漏洞报告及分发授权仍需分别审阅。
+
+## 可选的离线清单签名
+
+交付包默认没有分发方签名。发行方可采用自己的 [OpenSSH 签发流程](https://man.openbsd.org/ssh-keygen)。先核对已审阅的构建和摘要。所有签名材料及独立签名文件放在交付目录以外。以下步骤仅由授权签发主机使用已批准的专用密钥执行，签名输出请选择新路径。
+
+```sh
+(
+  set -euC
+  umask 077
+  ssh-keygen -Y sign -n vibeone-release -f "$SIGNING_KEY" \
+    < ../VibeOne-amd64/SHA256SUMS > ../VibeOne-amd64.sig
+)
+```
+
+接收端使用独立可信的核验代码和支持 `-Y verify` 的 `/usr/bin/ssh-keygen`。由本方信任管理员通过独立渠道提供身份及可信签发人文件。策略行可采用 `distribution@example.org namespaces="vibeone-release" ssh-ed25519 PUBLIC_KEY_BASE64`，替换为认可的身份和真实公钥。未经核实，不采信交付包或发送方提供的信任配置。另行维护密钥轮换与吊销。
+
+```sh
+npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 --image-sbom \
+  --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST" \
+  --signature ../VibeOne-amd64.sig --signer "$APPROVED_SIGNER" \
+  --allowed-signers "$ALLOWED_SIGNERS" --revoked-keys "$REVOKED_KEYS"
+```
+
+使用普通文件。可选吊销文件支持每行一个已吊销公钥，或 OpenSSH 密钥吊销列表。若本地策略未配置吊销文件，省略 `--revoked-keys` 及其值。早期格式省略 `--image-sbom`，无镜像时去掉平台参数。约定需签名时，必须同时确认退出码为零并出现 `Verified OpenSSH signature`。`No distributor signature checked` 表示本次没核验签名。旧版本也可能持有有效签名，请独立固定获批提交。

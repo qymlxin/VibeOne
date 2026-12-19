@@ -74,3 +74,27 @@ npm run release:verify -- --dir ../VibeOne-amd64 --image-sbom --platform linux/a
 The build scans the local `service.tar`. Release v3 adds `sbom/service.cdx.json` to the checksummed files. If the scan fails, inspect the builder for the exact tag before retrying on a clean builder. No package is published. The verifier checks the archived bytes, metadata, installed OS package architecture and selected application records locally without invoking Syft or Docker. Verify before loading. Keep the separately approved commit and digest outside the package.
 
 Omitting the flag at build time keeps the v2 file set. The verifier always checks a declared v3 report. With `--image-sbom` it also rejects older packages. This inventory includes file records. Filter by component type when counting packages. Perform separate checks of the UI, selected SDK installation, deployment host, vulnerability reports and permissions to distribute.
+
+## Optional offline signature on the checksum list
+
+A package has no distributor signature by default. A publisher may use its own [OpenSSH signing authority](https://man.openbsd.org/ssh-keygen). Confirm the reviewed build and digest first. Keep all signing material and the detached signature outside the release directory. Run only on the authorized signing host with the approved key. Choose a new signature filename.
+
+```sh
+(
+  set -euC
+  umask 077
+  ssh-keygen -Y sign -n vibeone-release -f "$SIGNING_KEY" \
+    < ../VibeOne-amd64/SHA256SUMS > ../VibeOne-amd64.sig
+)
+```
+
+On the receiving side, use an independently trusted checkout and `/usr/bin/ssh-keygen` with `-Y verify` support. Obtain the permitted identity and allowed signers file from your trust administrator through an independent channel. A policy line can take the form `distribution@example.org namespaces="vibeone-release" ssh-ed25519 PUBLIC_KEY_BASE64`. Substitute the approved identity and actual public key. Do not accept trust settings from a release or its sender without verification. Maintain key rotation and revocation separately.
+
+```sh
+npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 --image-sbom \
+  --revision "$APPROVED_COMMIT" --sha256 "$INDEPENDENT_DIGEST" \
+  --signature ../VibeOne-amd64.sig --signer "$APPROVED_SIGNER" \
+  --allowed-signers "$ALLOWED_SIGNERS" --revoked-keys "$REVOKED_KEYS"
+```
+
+Use ordinary files. The optional revocation file can contain revoked public keys, one per line, or an OpenSSH key revocation list. If the local policy has no revocation file, omit the full `--revoked-keys` pair. For earlier formats omit only `--image-sbom` and any inapplicable platform argument. Require exit status zero and `Verified OpenSSH signature` when a signature is agreed. `No distributor signature checked` only indicates an unsigned verification. A valid signature can be old. Pin the approved revision independently.
