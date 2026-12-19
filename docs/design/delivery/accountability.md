@@ -6,7 +6,7 @@
 
 When `separateReviews` is enabled, exclude the submitter and the current design author at design review. For code review and acceptance, exclude the submitter and everyone recorded as completing a current task. This includes administrators. A reviewer who contributed can still return a submission. Reopening a task invalidates its completion evidence. Evaluate these rules on the current aggregate inside the command transaction, and filter review counts and queues before pagination. Keep production applicant separation independent of the project setting. Reserve machine actor IDs to avoid confusing audit history.
 
-`#accountability` follows the existing review dialog. Directly under the submission summary, identify why approval is unavailable and name up to three eligible reviewers, or explain how to add an independent reviewer. Keep return selected, disable approval, and keep the reason field reachable by keyboard. Long names wrap. Test a delegated submission, a task finisher, an eligible reviewer and no available reviewers in both themes at 320–1280 px.
+[Reviewer eligibility](review-availability.md) lists current signers before and after submission. `#accountability` follows the existing review dialog. Directly under the submission summary, identify why approval is unavailable and name up to three eligible reviewers, or explain how to add an independent reviewer. Keep return selected, disable approval, and keep the reason field reachable by keyboard. Long names wrap. Test a delegated submission, a task finisher, an eligible reviewer and no available reviewers in both themes at 320–1280 px.
 
 ## Incident ownership and recovery
 
