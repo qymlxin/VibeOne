@@ -73,6 +73,7 @@ import {
 } from 'lucide-react'
 import logo from '../../assets/brand/vibeone-logo-mark.svg'
 import './workspace.css'
+import './source-filter.css'
 
 const navigation = [
   [
@@ -138,6 +139,7 @@ const inbox = [
   ['钉钉', '财务 · 沈玥', '每天核对一万笔左右，能不能在后台异步导出 Excel？'],
   ['GitHub', 'Issue #237', 'Export job should keep its audit trail.'],
   ['GitLab', 'orders #42', '导出结果需隐藏客户联系方式。'],
+  ['Jira', 'SHOP-217 · 叶筱', '导出历史里需要看到任务提交人和创建时间。'],
 ]
 const resources = [
   ['订单生产集群', 'Kubernetes', Container],
@@ -148,6 +150,7 @@ const resources = [
 ]
 const integrations = [
   ['GitLab Issues', 'Standard Webhooks'],
+  ['Jira Cloud', 'SHOP · 已配置'],
   ['飞书', '消息订阅'],
   ['钉钉', 'Stream'],
   ['GitHub', 'Issues'],
@@ -292,9 +295,19 @@ function Study() {
     [menu, toggle] = useState(false),
     [modal, open] = useState(''),
     [selected, select] = useState([]),
+    [channel, setChannel] = useState(''),
+    [messageQuery, filterMessages] = useState(''),
+    picker = useRef(null),
     [fav, star] = useState([]),
     [message, notify] = useState('')
   const tabRow = useVisibleTab(tab)
+  const matches = inbox
+    .map((entry, i) => ({ entry, i }))
+    .filter(
+      ({ entry }) =>
+        (!channel || entry[0] === channel) &&
+        entry.join(' ').toLowerCase().includes(messageQuery.toLowerCase().trim()),
+    )
   const field = useRef(null),
     [reviews, record] = useState({}),
     [preview, setPreview] = useState(location.hash.slice(1))
@@ -724,23 +737,66 @@ function Study() {
               )}
             </div>
             {nav === '收件箱' ? (
-              inbox.map(([src, who, text], i) => (
-                <label className="wide-row" key={i}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(i)}
-                    onChange={(e) =>
-                      select(e.target.checked ? [...selected, i] : selected.filter((x) => x !== i))
-                    }
-                  />
-                  <span>
-                    <strong>
-                      {src} · {who}
-                    </strong>
-                    <p>{text}</p>
-                  </span>
-                </label>
-              ))
+              <>
+                <div className="source-study">
+                  <select
+                    aria-label="收件来源"
+                    className={'source-select' + (channel ? ' active' : '')}
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value)}
+                    ref={picker}
+                  >
+                    <option value="">全部来源</option>
+                    {['飞书', '钉钉', 'Jira', 'GitHub', 'GitLab', '工单', '手动', '运维反馈'].map(
+                      (x) => (
+                        <option key={x}>{x}</option>
+                      ),
+                    )}
+                  </select>
+                  <label className="search">
+                    <Search size={15} />
+                    <input
+                      value={messageQuery}
+                      onChange={(e) => filterMessages(e.target.value)}
+                      placeholder="搜索消息、发件人或来源"
+                    />
+                  </label>
+                </div>
+                {!matches.length && (
+                  <div className="empty">
+                    <p>没有匹配的收件。</p>
+                    <button
+                      className="link"
+                      onClick={() => {
+                        setChannel('')
+                        filterMessages('')
+                        picker.current?.focus()
+                      }}
+                    >
+                      清除筛选
+                    </button>
+                  </div>
+                )}
+                {matches.map(({ entry: [src, who, text], i }) => (
+                  <label className="wide-row" key={i}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(i)}
+                      onChange={(e) =>
+                        select(
+                          e.target.checked ? [...selected, i] : selected.filter((x) => x !== i),
+                        )
+                      }
+                    />
+                    <span>
+                      <strong>
+                        {src} · {who}
+                      </strong>
+                      <p>{text}</p>
+                    </span>
+                  </label>
+                ))}
+              </>
             ) : nav === '事件响应' ? (
               <button className="wide-row" onClick={() => openItem('VO-121', 4)}>
                 <TriangleAlert size={18} />

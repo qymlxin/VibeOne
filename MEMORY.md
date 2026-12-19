@@ -162,3 +162,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added worker:check and the same startup gate. Nine worker and SDK checks passed. An isolated Linux install of only @vibeone/runner passed with separate Codex, Claude and dual configurations using synthetic credentials, without an SDK session or request to the service.
 - Published the tested Linux worker-only installation and startup commands, local check scope, mounted key separation and operator verification steps.
 - Studied Jira Cloud signed webhooks, document nodes and Sentry project mappings. Specified label routing, project and issue identity validation, restricted data handling and channel filters before implementation.
+- Verified the Jira integration entry and channel picker in Chrome before implementation. All seven widths passed including keyboard merging a Jira ticket with a Feishu message after clearing a failed search.
