@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { checkRecord } from './acceptance-check.ts'
 import { bindInstaller } from './acceptance-binding.ts'
 import { parseBuild } from '../packages/contracts/acceptance-record.ts'
 import { hasSignatureOptions } from './release-signature.ts'
@@ -196,6 +197,9 @@ try {
       revision: { type: 'string' },
       sha256: { type: 'string' },
       signer: { type: 'string' },
+      acceptance: { type: 'string' },
+      environment: { type: 'string' },
+      'require-complete': { type: 'boolean' },
       signature: { type: 'string' },
       'allowed-signers': { type: 'string' },
       'revoked-keys': { type: 'string' },
@@ -208,6 +212,22 @@ try {
     revokedKeys: values['revoked-keys'],
   }
   const signed = hasSignatureOptions(policy)
+  const checksRecord =
+    values.acceptance !== undefined ||
+    values.environment !== undefined ||
+    values['require-complete'] !== undefined
+  if (
+    checksRecord &&
+    (positionals[0] !== 'verify' ||
+      !values.acceptance ||
+      !values.environment ||
+      !values.revision ||
+      !values.sha256)
+  ) {
+    throw Error(
+      'Acceptance verification requires verify --dir DIRECTORY --revision FULL_COMMIT --sha256 DIGEST --acceptance EXTERNAL_JSON --environment CODE [--require-complete]',
+    )
+  }
   if (
     !values.dir ||
     positionals.length !== 1 ||
@@ -221,7 +241,7 @@ try {
     tokens.filter((t) => t.kind === 'option').length !== Object.keys(values).length
   )
     throw Error(
-      'Expected pack --dir NEW_DIRECTORY [--with-image [--image-sbom] [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM] [--image-sbom] [--signature FILE --signer ID --allowed-signers FILE [--revoked-keys FILE]]',
+      'Expected pack --dir NEW_DIRECTORY [--with-image [--image-sbom] [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM] [--image-sbom] [--signature FILE --signer ID --allowed-signers FILE [--revoked-keys FILE]] [--acceptance EXTERNAL_JSON --environment CODE [--require-complete]]',
     )
   const { revision, sha256, platform } = values
   const imageSbom = values['image-sbom'] ?? false
@@ -236,6 +256,15 @@ try {
     signed ? 'Verified OpenSSH signature for ' + policy.signer : 'No distributor signature checked',
   )
   console.info('SHA256SUMS SHA256', digest)
+  if (checksRecord) {
+    const counts = checkRecord(target, values.acceptance!, revision!, digest, values.environment!)
+    console.info(
+      'Unsigned acceptance record (review exclusions separately)',
+      JSON.stringify(counts),
+    )
+    if (values['require-complete'] && counts.pending + counts.blocked > 0)
+      throw Error('Acceptance contains pending or blocked checks')
+  }
 } catch (error) {
   console.error(
     error instanceof Error ? error.message : 'Could not prepare or verify the release directory',

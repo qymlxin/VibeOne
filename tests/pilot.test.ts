@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -23,6 +23,10 @@ import {
   trackedFiles,
   verifyPackage,
 } from '../scripts/pilot-files.ts'
+import { checkRecord } from '../scripts/acceptance-check.ts'
+import { assertBinding, bindInstaller } from '../scripts/acceptance-binding.ts'
+import { parseBuild, recordText } from '../packages/contracts/acceptance-record.ts'
+import { checks, type RecordBook } from '../packages/contracts/handover.ts'
 import { scopes } from '../scripts/inventory.ts'
 import { inventoryExample } from './image-sample.ts'
 import { imageInventoryFile, fileDigest } from '../scripts/service-inventory.ts'
@@ -292,3 +296,101 @@ test(
     await verifyPackage(root)
   },
 )
+
+test('offline installer tags use only the bound build and cannot be injected twice', async (t) => {
+  const { manifest } = await releaseSample(t, 'amd64')
+  const html = '<html><head><title>x</title></head><body></body></html>'
+  const bound = bindInstaller(html, manifest)
+  assert.ok(bound.includes(encodeURIComponent(JSON.stringify(parseBuild(manifest)))))
+  assert.throws(() => bindInstaller(bound, manifest), /mismatched/)
+  assert.throws(() => bindInstaller('missing head', manifest), /mismatched/)
+  assert.throws(() => bindInstaller(html, { ...manifest, version: '1.2.3"><script>' }))
+  assert.throws(() => assertBinding(bound, { ...manifest, sourceFiles: 751 }), /mismatched/)
+})
+test('operator-pinned verification reports counts only and fails open items on request', async (t) => {
+  const { root, manifest } = await releaseSample(t, 'amd64')
+  const temp = mkdtempSync(join(tmpdir(), 'vo-accept-'))
+  t.after(() => rmSync(temp, { recursive: true, force: true }))
+  const file = join(temp, 'internal.json')
+  const installer = join(root, 'install.html')
+  const html = bindInstaller('<html><head></head></html>', manifest)
+  writeFileSync(installer, html)
+  const list = await checksumList(root)
+  writeFileSync(join(root, 'SHA256SUMS'), list)
+  const fingerprint = createHash('sha256').update(list).digest('hex')
+  const environment = 'SHOP-01'
+  const book: RecordBook = {
+    format: 'io.vibeone.acceptance.v1',
+    environment,
+    fingerprint,
+    release: parseBuild(manifest),
+    entries: [],
+  }
+  const run = (options: string[], action = 'verify') => {
+    const out = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', 'scripts/pilot.ts', action, '--dir', root, ...options],
+      { encoding: 'utf8' },
+    )
+    assert.doesNotMatch(
+      out.stdout + out.stderr,
+      /reviewer-88|evidence-14|secret-exclusion|SHOP-01|internal\.json/,
+    )
+    return out
+  }
+  const pins = ['--revision', revision, '--sha256', fingerprint, '--platform', 'linux/amd64']
+  const args = ['--acceptance', file, '--environment', environment]
+  const explicit = [...pins, ...args, '--require-complete']
+  writeFileSync(file, recordText(book))
+  assert.match(run([...pins, ...args]).stdout, /"pending":16/)
+  assert.match(run(explicit).stderr, /pending or blocked/)
+  assert.match(run(args).stderr, /requires verify/)
+  assert.match(run(explicit, 'pack').stderr, /requires verify/)
+  assert.match(run([...pins, '--environment', environment]).stderr, /requires verify/)
+  assert.match(run([...explicit, '--environment', 'other']).stderr, /Expected pack/)
+  assert.match(run([...pins, ...args.slice(0, -1), 'other']).stderr, /Cannot verify/)
+  const core = { at: '2026-12-14T01:02:03.000Z', reviewer: 'reviewer-88', evidence: 'evidence-14' }
+  book.entries = checks.map((check) => ({ check, result: 'passed', ...core }))
+  book.entries.push({ check: 'coding', result: 'excluded', reason: 'secret-exclusion', ...core })
+  writeFileSync(file, recordText(book))
+  const success = run(explicit)
+  assert.equal(success.status, 0)
+  assert.match(success.stdout, /"passed":15,"blocked":0,"excluded":1/)
+  book.entries.push({
+    check: 'upgrade',
+    result: 'blocked',
+    owner: 'operations',
+    due: '2027-01-12',
+    reason: 'Waiting',
+    ...core,
+  })
+  writeFileSync(file, recordText(book))
+  assert.match(run(explicit).stderr, /pending or blocked/)
+  const check = (path: string) => checkRecord(root, path, revision, fingerprint, environment)
+  const alias = join(temp, 'linked')
+  symlinkSync(file, alias)
+  assert.throws(() => check(alias), /Cannot verify/)
+  assert.throws(() => check(installer), /Cannot verify/)
+  assert.throws(
+    () => checkRecord(root, file, '1'.repeat(40), fingerprint, environment),
+    /Cannot verify/,
+  )
+  assert.equal(check(file).blocked, 1)
+  writeFileSync(
+    file,
+    Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(recordText(book))]),
+  )
+  assert.throws(() => check(file), /Cannot verify/)
+  writeFileSync(file, recordText(book))
+  writeFileSync(installer, html + ' changed')
+  assert.throws(() => check(file), /Cannot verify/)
+  assert.match(run(explicit).stderr, /checksum mismatch/)
+})
+test('legacy kits without a bound installer remain usable but cannot attest to acceptance', async (t) => {
+  const { root, sha256 } = await releaseSample(t)
+  assert.equal(await verifyPackage(root), sha256)
+  const file = join(tmpdir(), 'vo-legacy-' + sha256 + '-' + process.pid)
+  writeFileSync(file, '{}', { flag: 'wx' })
+  t.after(() => rmSync(file))
+  assert.throws(() => checkRecord(root, file, revision, sha256, 'LEGACY'), /Cannot verify/)
+})
