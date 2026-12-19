@@ -60,6 +60,7 @@ with sync_playwright() as browser:
 
     def verify_public_review(tag):
         expect(modal.locator(".fq-target bdi")).to_have_text(target.locator("option:checked").inner_text())
+        expect(public).to_contain_text("群内请同时 @ 本机器人")
         expect(public).not_to_contain_text("oc_")
         expect(public).not_to_contain_text("om_")
         assert modal.locator('.fq-preview').evaluate("""n=>{
