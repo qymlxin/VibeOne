@@ -27,7 +27,7 @@ export interface ProjectRef {
 }
 export interface Session {
   sessionRevision?: string
-  login: { key: boolean; enterprise?: string }
+  login: { key: boolean; enterprise?: string; invitation?: boolean }
   demo: boolean
   user: Actor | null
   projects: ProjectRef[]

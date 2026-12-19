@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Session } from '../../packages/contracts/views.ts'
 import type { Context } from './context.ts'
 import { type Config, digest, getMember, getProject, sameToken, projectKey } from './config.ts'
+import { Directory } from './directory.ts'
 import { enterpriseAccess } from './oidc.ts'
 import { Problem, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
@@ -32,6 +33,7 @@ export function secureAccess(
   origin: string,
   demo: boolean,
 ) {
+  const directory = new Directory(config, store, demo)
   const publicUrl = new URL(origin)
   const secure = publicUrl.protocol === 'https:'
   const cookie = secure ? '__Host-vibeone' : 'vibeone-' + (publicUrl.port || 'local')
@@ -56,7 +58,9 @@ export function secureAccess(
       if (key) machines.set(digest(config.secret(key)), 'machine/' + p.id + '/' + machines.size)
   }
   function owner(token?: string) {
-    return token ? users.get(digest(token)) : undefined
+    if (!token) return
+    const key = digest(token)
+    return users.get(key) ?? (token.startsWith('vo_member_') ? directory.owner(key) : undefined)
   }
   const anonymous = (req: FastifyRequest) => 'address/' + req.ip
   function rateKey(req: FastifyRequest) {
@@ -64,7 +68,7 @@ export function secureAccess(
       const token = bearer(req)
       if (!token) return anonymous(req)
       const key = digest(token),
-        user = users.get(key)
+        user = owner(token)
       return user ? 'member/' + user : (machines.get(key) ?? anonymous(req))
     }
     const uid = browser(req)?.id
@@ -96,7 +100,11 @@ export function secureAccess(
     const user = projects[0]?.members.find((m) => uid === m.id)
     return {
       sessionRevision,
-      login: { key: config.users.some((u) => !!u.key), enterprise: config.oidc?.name },
+      login: {
+        key: directory.supportsInvites || config.users.some((u) => !!u.key),
+        enterprise: config.oidc?.name,
+        invitation: directory.supportsInvites || undefined,
+      },
       demo,
       user: user ? { id: user.id, name: user.name } : null,
       projects: projects.map((p) => ({ id: p.id, name: p.name })),
@@ -178,5 +186,21 @@ export function secureAccess(
     const project = getProject(config, projectId(req))
     return { store, project, member: getMember(project, uid) }
   }
+  const team = '/api/projects/:project/members'
+  app.get(team, async (req) => directory.list(context(req)))
+  app.post(
+    team,
+    { config: { rateLimit: { max: 60, timeWindow: '1 minute', keyGenerator: rateKey } } },
+    async (req) => {
+      const result = directory.change(context(req), req.body)
+      for (const [key, session] of sessions) if (session.id === result.id) sessions.delete(key)
+      return result
+    },
+  )
+  app.post(
+    '/api/invitations/redeem',
+    { config: { rateLimit: { max: 12, timeWindow: '1 minute', keyGenerator: anonymous } } },
+    async (req) => directory.redeem(req.body),
+  )
   return { context, rateKey }
 }
