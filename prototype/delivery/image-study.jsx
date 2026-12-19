@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { ImageDestination, FallbackInput, fallbackIssue } from './image-target.tsx'
+import { ImageDestination, FallbackInput, fallbackIssue } from '../../apps/web/src/image-target.tsx'
 const target = {
   namespace: 'shop',
   uid: '348811a6-b9cf-4ca4-8699-731652a8cbfb',

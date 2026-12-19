@@ -3,6 +3,8 @@ import type { Release, Requirement } from '../../../packages/contracts/model.ts'
 import { useApp } from './api.ts'
 import { Form, value, type Close } from './ui.tsx'
 import { revision } from './forms.tsx'
+import { asArtifact, toDigest } from '../../../packages/contracts/images.ts'
+import { FallbackInput, ImageDestination, fallbackIssue } from './image-target.tsx'
 import { NextEnvironment } from './promotion-view.tsx'
 
 type Item = Close & { item: Requirement }
@@ -46,20 +48,32 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
     fixedTarget ?? (ws.environments.find((env) => !env.occupiedBy) ?? ws.environments[0]!).id,
   )
   const env = ws.environments.find((e) => e.id === id)
+  const [entry, change] = useState('')
+  const image = env?.image
+  const selected = item.build?.artifact ?? ''
+  const digest = image ? toDigest(entry, image) : undefined
+  const inspected =
+    image &&
+    ws.resources.find((r) => r.environment === id && r.latest?.image?.uid === image.uid)?.latest
+  const age = inspected ? Date.now() - Date.parse(inspected.startedAt) : Infinity
+  const recent =
+    inspected?.status === 'healthy' && age >= 0 && age <= 600000
+      ? inspected.image?.digest
+      : undefined
   return (
     <Form
       title={'创建发布计划 · ' + item.id}
       close={close}
       submit="提交审批"
-      disabled={!env}
+      disabled={!env || !!(image && fallbackIssue(image, selected, entry))}
       send={(form, _, key) =>
         apply(
           {
             type: 'release.plan',
             ...revision(item),
             environment: id,
-            artifact: value(form, 'artifact'),
-            fallback: value(form, 'fallback'),
+            artifact: selected || value(form, 'artifact'),
+            fallback: image && digest ? asArtifact(digest, image) : value(form, 'fallback'),
             strategy: value(form, 'strategy'),
           },
           key,
@@ -72,7 +86,10 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
           name="environment"
           value={id}
           disabled={!!fixedTarget}
-          onChange={(e) => choose(e.target.value)}
+          onChange={(e) => {
+            choose(e.target.value)
+            change('')
+          }}
         >
           {ws.environments.map((e) => (
             <option value={e.id} key={e.id}>
@@ -103,23 +120,44 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
           </p>
         </div>
       )}
-      <label>
-        发布制品
-        {item.build ? (
-          <textarea name="artifact" readOnly rows={3} defaultValue={item.build.artifact} />
-        ) : (
-          <input
-            name="artifact"
-            required
-            maxLength={180}
-            placeholder="版本号、镜像摘要或制品标识"
+      {image ? (
+        <>
+          <ImageDestination target={image} artifact={selected} />
+          <FallbackInput
+            target={image}
+            artifact={selected}
+            entry={entry}
+            change={change}
+            recent={recent}
           />
-        )}
-      </label>
-      <label>
-        回退制品
-        <input name="fallback" required maxLength={180} placeholder="上一个可用的稳定版本" />
-      </label>
+        </>
+      ) : (
+        <>
+          <label>
+            发布制品
+            {item.build ? (
+              <textarea name="artifact" readOnly rows={3} defaultValue={item.build.artifact} />
+            ) : (
+              <input
+                name="artifact"
+                required
+                maxLength={180}
+                placeholder="版本号、镜像摘要或制品标识"
+              />
+            )}
+          </label>
+          <label>
+            回退制品
+            <input
+              key={id}
+              name="fallback"
+              required
+              maxLength={180}
+              placeholder="上一个可用的稳定版本"
+            />
+          </label>
+        </>
+      )}
       <label>
         策略与回滚条件
         <textarea
@@ -146,6 +184,9 @@ export function Target({ release: r, rollback = false }: { release: Release; rol
         <span className="grow" />
         <small>{r.delivery === 'manual' ? '人工记录' : '签名流水线'}</small>
       </div>
+      {r.image && (
+        <ImageDestination target={r.image} artifact={rollback ? r.fallback : r.artifact} />
+      )}
       <p>
         <strong>{rollback ? '回滚目标' : '发布制品'} · </strong>
         <code>{rollback ? r.fallback : r.artifact}</code>

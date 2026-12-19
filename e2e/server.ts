@@ -43,6 +43,45 @@ Object.assign(cfg, {
   projects: [
     ...cfg.projects,
     {
+      id: 'IM',
+      name: '镜像核验',
+      quality: { ...quality, key: 'IMAGE_CI' },
+      members: [
+        { id: 'admin', name: 'Image Owner', roles: ['admin'] },
+        { id: 'reviewer', name: 'Image Review', roles: ['reviewer'] },
+      ],
+      environments: [
+        {
+          id: 'live',
+          name: '线上集群',
+          production: true,
+          delivery: 'webhook',
+          url: privateUrl + '/test-sink',
+          signingKey: 'IMAGE_SIGN',
+          receiptKey: 'IMAGE_RECEIPT',
+          checks: ['orders'],
+        },
+      ],
+      resources: [
+        {
+          id: 'orders',
+          name: '订单集群',
+          type: 'kubernetes',
+          environment: 'live',
+          owner: 'Ops',
+          bearer: 'IMAGE_READ',
+          url: privateUrl,
+          namespace: 'shop',
+          deployment: 'orders',
+          image: {
+            uid: '348811a6-b9cf-4ca4-8699-731652a8cbfb',
+            container: 'api',
+            repository: 'registry.example/shop/orders',
+          },
+        },
+      ],
+    },
+    {
       id: 'RD',
       name: '团队试点',
       runnerKey: 'RD_RUNNER',
@@ -93,6 +132,35 @@ const access = await createServer({
   store: secured,
   origin: privateUrl,
   publicDir,
+})
+access.get('/apis/apps/v1/namespaces/shop/deployments/orders', async (req, reply) => {
+  if (req.headers.authorization !== 'Bearer ' + testKey('IMAGE_READ')) return reply.code(403).send()
+  return {
+    kind: 'Deployment',
+    metadata: {
+      uid: '348811a6-b9cf-4ca4-8699-731652a8cbfb',
+      name: 'orders',
+      namespace: 'shop',
+      generation: 7,
+    },
+    spec: {
+      replicas: 2,
+      template: {
+        spec: {
+          containers: [
+            { name: 'api', image: 'registry.example/shop/orders@sha256:' + 'a'.repeat(64) },
+          ],
+        },
+      },
+    },
+    status: {
+      observedGeneration: 7,
+      replicas: 2,
+      updatedReplicas: 2,
+      readyReplicas: 2,
+      availableReplicas: 2,
+    },
+  }
 })
 async function cleanup() {
   await Promise.all([app.close(), access.close()])

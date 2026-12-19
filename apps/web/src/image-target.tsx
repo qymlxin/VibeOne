@@ -2,26 +2,7 @@ import { Box, CornerDownLeft } from 'lucide-react'
 import { useId } from 'react'
 import './image-target.css'
 
-export type ImageTarget = {
-  package: string
-  namespace: string
-  deployment: string
-  container: string
-  repository: string
-  uid: string
-}
-export function toDigest(value: string, target: ImageTarget) {
-  const input = value.trim()
-  const pkg = 'pkg:oci/' + target.package + '@sha256'
-  const prefix = target.repository + '@'
-  const digest =
-    input.startsWith(pkg) && /^%3[aA]/.test(input.slice(pkg.length))
-      ? input.slice(pkg.length).replace(/^%3[aA]/, 'sha256:')
-      : input.startsWith(prefix)
-        ? input.slice(prefix.length)
-        : input
-  return /^sha256:[a-f0-9]{64}$/.test(digest) ? digest : undefined
-}
+import { toDigest, type ImageTarget } from '../../../packages/contracts/images.ts'
 export function fallbackIssue(target: ImageTarget, artifact: string, entry: string) {
   const original = toDigest(artifact, target)
   if (!original) return '当前构建与此镜像目标不符，请核对构建策略。'

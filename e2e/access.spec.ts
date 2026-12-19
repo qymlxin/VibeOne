@@ -1044,3 +1044,73 @@ test('project limits distinguish disconnected and restricted engines, read-only 
   await choose('role', 'reviewer')
   await expect(button('提交执行')).toBeEnabled()
 })
+
+test('Kubernetes image plans bind the reviewed digest and reject a stale or invalid fallback', async ({
+  page,
+  request,
+}, info) => {
+  const { dialog, button, click, fill, submit } = desk(page)
+  const { id, version, issue } = await completedTasks(request, 'IM')
+  const post = (path: string, key: string, data?: object) =>
+    request.post(privateUrl + '/api/' + path, {
+      data,
+      headers: {
+        authorization: 'Bearer ' + testKey(key),
+        ...(data ? { 'content-type': 'application/cloudevents+json' } : {}),
+      },
+    })
+  const report = await post('hooks/IM/builds', 'IMAGE_CI', buildEvent(id, version, 'image-' + id))
+  expect(report.ok(), await report.text()).toBe(true)
+  await issue({ type: 'review.submit', evidence: 'Review digest', build: (await report.json()).id })
+  const approve = { type: 'review.decide', outcome: 'approve', reason: 'Verified' }
+  await issue(approve, 'USER_REVIEWER')
+  for (const criterion of [0, 1])
+    await issue(
+      { type: 'review.check', criterion, verdict: 'passed', evidence: 'Verified' },
+      'USER_REVIEWER',
+    )
+  await issue(approve, 'USER_REVIEWER')
+  await page.goto(privateUrl + '/#/IM/work/' + id + '/delivery')
+  await login(page, 'admin')
+  await click('创建发布计划')
+  await expect(button('使用已检查版本')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(button('创建发布计划')).toBeFocused()
+  const probe = await post('projects/IM/probes/orders', 'USER_ADMIN')
+  expect((await probe.json()).status).toBe('healthy')
+  await page.reload()
+  await click('创建发布计划')
+  await dialog.locator('summary').focus()
+  await page.keyboard.press('Space')
+  await expect(
+    dialog.getByText('registry.example/shop/orders@sha256:' + 'c'.repeat(64)),
+  ).toBeVisible()
+  await expect(dialog.getByText(/UID ·/)).toBeVisible()
+  await fill('fallback', artifact)
+  await expect(button('提交审批')).toBeDisabled()
+  await expect(dialog.getByRole('status')).toContainText('不能与本次发布相同')
+  await fill('fallback', 'latest')
+  await expect(button('提交审批')).toBeDisabled()
+  await click('使用已检查版本')
+  await expect(dialog.getByLabel('回退镜像')).toHaveValue('sha256:' + 'a'.repeat(64))
+  await fill('strategy', '滚动发布，异常时申请回滚。')
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    await page.setViewportSize({ width: 1380, height: 955 })
+    const scan = await new AxeBuilder({ page }).include('[role=dialog]').analyze()
+    expect(scan.violations).toEqual([])
+    for (const width of [1380, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 890 })
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      if (width === (theme === 'light' ? 1380 : 320))
+        await page.screenshot({ path: info.outputPath('image-' + theme + '.png') })
+    }
+  }
+  await submit('提交审批')
+  await page.reload()
+  await click('审批发布')
+  await expect(dialog).toContainText('pkg:oci/orders@sha256%3A' + 'a'.repeat(64))
+  await expect(dialog).toContainText('shop / orders')
+  await expect(dialog).toContainText('容器 · api')
+  await expect(button('批准计划')).toHaveCount(0)
+})
