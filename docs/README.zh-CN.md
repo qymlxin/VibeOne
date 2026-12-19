@@ -12,10 +12,11 @@
 6. [发布应用与控制网关流量](guides/runtimes.zh-CN.md)
 7. [配置、启用和回退项目接入](guides/connections.zh-CN.md)
 8. [制作和核验企业私有交付包](guides/pilot.zh-CN.md)
-9. [核验并创建代码评审草稿](guides/review.zh-CN.md)
+9. [逐项核对评审问题](guides/review-threads.zh-CN.md) · [核验并创建代码评审草稿](guides/review.zh-CN.md)
 
 ## 设计记录
 
+- [评审问题](design/delivery/review-threads.zh-CN.md)
 - [发行、离线管理与组件清单](design/delivery/distribution.zh-CN.md)
 - [离线安装向导](design/delivery/installer.zh-CN.md)
 - [本机支持诊断](design/delivery/support.zh-CN.md)

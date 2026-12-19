@@ -12,10 +12,11 @@
 6. [Deploy services and control gateway traffic](guides/runtimes.md)
 7. [Prepare, activate and revert project connections](guides/connections.md)
 8. [Prepare and verify a private release](guides/pilot.md)
-9. [Prepare a verified review draft](guides/review.md)
+9. [Resolve review findings](guides/review-threads.md) · [Prepare a verified review draft](guides/review.md)
 
 ## Design records
 
+- [Review findings](design/delivery/review-threads.md)
 - [Distribution, offline administration and inventories](design/delivery/distribution.md)
 - [Offline installation planner](design/delivery/installer.md)
 - [Offline diagnostics](design/delivery/support.md)

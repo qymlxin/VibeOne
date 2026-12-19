@@ -37,6 +37,8 @@ Open [我的通知](notifications.md) for assignments, decisions, due dates and 
 
 3. Save a design with a prototype or a testable interaction description, actual validation evidence and risks. Split implementation and validation into tasks with owners and dependencies. Example order: export authorization, server job, download UI, permission tests, monitoring. Submission freezes this plan. The reviewer can approve it or send it back for a new version.
 
+   [Resolve review findings](review-threads.md) against the submitted pages, tasks and change evidence. Returned findings remain open until an eligible reviewer verifies the revision.
+
    When adopting a suggested plan, review the owner of each task before saving. Developers and admins can perform all task roles. A reviewer can also take a QA task and an operator can take an SRE task. In development, a product member or developer can hand over an unfinished task with 改派. Record progress and remaining work. Check the original plan under 方案与评审 and the reason under 动态.
 
 4. Complete prerequisites before starting dependent tasks. For every finished task, provide evidence such as a reviewed commit and test result. Completing an AI run does not close the task. Reopening a prerequisite clears downstream completion evidence. End active AI runs before changing the plan or stage.
