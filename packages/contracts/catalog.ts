@@ -414,6 +414,21 @@ export const catalog: Template[] = [
     undefined,
     true,
   ),
+  entry(
+    ops,
+    'dependency',
+    '资源依赖',
+    '登记使用方与直接依赖，辅助判断发布影响。',
+    [
+      slug('id', '使用方资源编号', 'gateway'),
+      {
+        ...list('dependsOn', '直接依赖的资源编号', 'orders-api, inventory'),
+        hint: '每行一项或用英文逗号分隔，最多 50 项。',
+      },
+    ],
+    undefined,
+    true,
+  ),
   resource('http', 'HTTP', '检查应用健康端点和业务可用性。', [
     url('检查地址', 'https://shop.example/ready'),
     flag('auth', '使用独立的 Bearer 令牌'),
@@ -524,6 +539,7 @@ export const catalog: Template[] = [
 export const templateFor = (kind: string) => catalog.find((t) => t.kind === kind)
 export function keyFor(template: Template, values: Inputs) {
   if (!template.repeat) return template.kind
+  if (template.kind === 'dependency') return 'dependency/' + values.id
   if (template.kind === 'monitor') return 'monitor/' + values.id
   const group =
     template.kind === 'subscription'

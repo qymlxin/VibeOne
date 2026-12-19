@@ -219,3 +219,31 @@ test('activation and rollback protect future promotion checks and disclose the r
   assert.doesNotMatch(JSON.stringify(privatePlan), /chat1|chat2|private_metric_expression/)
   assert.deepEqual(privatePlan.issues, [])
 })
+
+test('resource edges survive preview, host activation and replacement and prevent dangling references', (t) => {
+  const { write, dir, active } = setup(t)
+  const request = write(
+    operation('dependency'),
+    ...['api', 'store', 'redis'].map((id) => operation('http', { id })),
+  )
+  const preview = planChanges(dir, request)
+  const key = 'dependency/api'
+  assert.deepEqual(preview.issues, [])
+  assert.deepEqual(preview.policies.find((row) => row.key === key)?.after, {
+    id: 'api',
+    dependsOn: ['store', 'redis'],
+  })
+  activateChanges(dir, request, preview.approval)
+  const read = () => active().projects[0]!
+  const record = connectionInventory(read()).installed.find((r) => r.key === key)!
+  assert.deepEqual(record.dependsOn, ['store', 'redis'])
+  const remove = { action: 'remove' as const, key: 'resource/store', kind: 'http', values: {} }
+  assert.match(planChanges(dir, write(remove)).issues.join(' '), /资源依赖 api 缺少 store/)
+  const replace = { ...operation('dependency', { dependsOn: 'redis' }), action: 'replace' as const }
+  const fix = write(remove, replace)
+  activateChanges(dir, fix, planChanges(dir, fix).approval)
+  assert.deepEqual(read().dependencies, [{ id: 'api', dependsOn: ['redis'] }])
+  const unlink = write({ action: 'remove', kind: 'dependency', key, values: {} })
+  activateChanges(dir, unlink, planChanges(dir, unlink).approval)
+  assert.deepEqual(read().dependencies, [])
+})

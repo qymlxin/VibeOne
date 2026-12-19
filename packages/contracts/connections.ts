@@ -20,7 +20,7 @@ export const connectionPlan = z.strictObject({
 })
 export type ConnectionPlan = z.infer<typeof connectionPlan>
 export type Draft = z.infer<typeof change>
-export type Installed = { key: string; kind: string; label: string }
+export type Installed = { key: string; kind: string; label: string; dependsOn?: string[] }
 export interface ConnectionInventory {
   project: string
   revision: string
@@ -158,6 +158,11 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     (+values.monthlyStarts < 1 || +values.monthlyStarts > 3100000)
   )
     throw Error('每月启动上限应在 1 至 3100000 之间。')
+  if (template.kind === 'dependency') {
+    const deps = items(values.dependsOn)
+    if (deps.length > 50) throw Error('每项资源最多配置 50 个直接依赖。')
+    if (deps.includes(values.id!)) throw Error('使用方不能依赖自身。')
+  }
   const key = keyFor(template, values)
   if (installed && (installed.key !== key || installed.kind !== template.kind))
     throw Error('替换时不能修改编号或类型。')

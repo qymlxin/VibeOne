@@ -39,6 +39,13 @@ export function connectionInventory(project: Project): ConnectionInventory {
   for (const e of project.environments)
     add(e.delivery, 'environment/' + e.id, e.name + ' · ' + e.id)
   for (const r of project.resources) add(r.type, 'resource/' + r.id, r.name + ' · ' + r.id)
+  for (const rule of project.dependencies ?? [])
+    installed.push({
+      kind: 'dependency',
+      key: 'dependency/' + rule.id,
+      label: rule.id + ' · ' + rule.dependsOn.length + ' 项直接依赖',
+      dependsOn: rule.dependsOn,
+    })
   for (const rule of project.monitors ?? [])
     add('monitor', 'monitor/' + rule.id, rule.id + ' · ' + rule.interval + ' 秒')
   for (const sub of project.subscriptions)
@@ -55,6 +62,9 @@ export function connectionInventory(project: Project): ConnectionInventory {
 function drop(project: Project, row: Draft) {
   const [group, id] = row.key.split('/')
   switch (group) {
+    case 'dependency':
+      project.dependencies = project.dependencies?.filter((r) => r.id !== id)
+      return
     case 'monitor':
       project.monitors = project.monitors?.filter((r) => r.id !== id)
       return
@@ -178,6 +188,10 @@ function write(project: Project, row: Draft, key: Reference) {
   const feedback = v.feedback === 'yes'
   const comment = () => (feedback ? { feedback: { token: key('COMMENT', 'operator') } } : {})
   switch (kind) {
+    case 'dependency': {
+      ;(project.dependencies ??= []).push({ id: v.id!, dependsOn: items(v.dependsOn) })
+      break
+    }
     case 'monitor': {
       const rule = monitorRule.parse({
         id: v.id,
@@ -317,6 +331,14 @@ function write(project: Project, row: Draft, key: Reference) {
 }
 function problems(p: Project) {
   const issues: string[] = []
+  const targets = new Set(p.resources.map((r) => r.id))
+  for (const rule of p.dependencies ?? []) {
+    const missing = [rule.id, ...rule.dependsOn].filter((id) => !targets.has(id))
+    if (missing.length)
+      issues.push(
+        '资源依赖 ' + rule.id + ' 缺少 ' + missing.join('、') + '。请添加资源或同时移除该关系。',
+      )
+  }
   for (const rule of p.monitors ?? [])
     if (!p.resources.some((r) => r.id === rule.id))
       issues.push('定时巡检找不到资源 ' + rule.id + '，请先添加资源或同时移除该规则。')

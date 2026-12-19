@@ -83,6 +83,9 @@ function EditSheet({
   const [values, edit] = useState<Inputs>(() => ({
     ...Object.fromEntries(template.fields.map((f) => [f.id, f.initial ?? ''])),
     ...(installed && template.repeat ? { id: installed.key.split('/')[1]! } : {}),
+    ...(installed?.kind === 'dependency'
+      ? { dependsOn: installed.dependsOn?.join('\n') ?? '' }
+      : {}),
     ...draft?.values,
   }))
   const [error, fail] = useState('')

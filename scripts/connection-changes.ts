@@ -196,6 +196,8 @@ function routeList(project: Project, changes: Change[]) {
 function policy(project: Project, key: string) {
   const [kind, id] = key.split('/')
   switch (kind) {
+    case 'dependency':
+      return project.dependencies?.find((item) => item.id === id)
     case 'monitor':
       return project.monitors?.find((item) => item.id === id)
     case 'environment': {

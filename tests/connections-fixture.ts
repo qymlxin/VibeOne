@@ -50,6 +50,7 @@ export const fields: Record<string, Inputs> = {
   kubernetes: { ...basic('cluster'), namespace: 'shop', deployment: 'orders' },
   promotion: { path: 'stage,live' },
   monitor: { id: 'api' },
+  dependency: { id: 'api', dependsOn: 'store,redis' },
   http: { ...basic('api') },
   node: { ...basic('node') },
   search: { ...basic('search') },

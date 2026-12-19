@@ -37,6 +37,13 @@ test('import cannot add credentials, privileged properties, restricted providers
   }
   assert.throws(() => normalizePlan({ ...original, users: [] }))
   assert.throws(() => normalizePlan({ ...original, changes: [{ ...row, key: 'resource/other' }] }))
+  for (const dependsOn of [
+    'api',
+    'db,db',
+    'db,api',
+    Array.from({ length: 51 }, (_, i) => 'id' + i).join(','),
+  ])
+    assert.throws(() => operation('dependency', { dependsOn }))
   assert.throws(() => operation('runner', { engines: 'acp' }))
   assert.throws(() => operation('runner', { dailyStarts: '0' }))
   for (const monthlyStarts of ['0', '1.25', '3100001'])
