@@ -56,6 +56,16 @@ with sync_playwright() as browser:
         ]:
             state.select_option(key)
             expect(page.locator("#wc-sample")).to_contain_text(phrase)
+        for key,phrase in [("failed","核对飞书、钉钉或企业微信"),("empty","接入飞书、钉钉或企业微信")]:
+            state.select_option(key)
+            expect(page.locator(".readiness-fact")).to_contain_text(phrase)
+            assert page.locator(".readiness-fact").evaluate("n=>n.clientWidth>=220"), width
+            if key=="empty":
+                inspect(f"readiness-{width}","#wc-sample")
+        state.select_option("accepted")
+        picker=page.get_by_label("收件来源")
+        picker.select_option("wecom")
+        expect(picker).to_have_value("wecom")
         inspect(f"inbox-{width}","#wc-sample")
         message = page.locator("#wc-sample .message").last
         message.focus()

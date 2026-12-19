@@ -36,6 +36,7 @@ export function WecomStudy({ Modal }) {
   const [dark, theme] = useState(false)
   const [mode, set] = useState('accepted')
   const [detail, select] = useState()
+  const [channel, pick] = useState('')
   return (
     <main style={{ width: 'min(960px,94vw)', margin: '24px auto' }}>
       <div className="ti-tools">
@@ -79,12 +80,55 @@ export function WecomStudy({ Modal }) {
             <div className="muted">官方智能机器人 · 只读文本</div>
             {mode !== 'empty' && mode !== 'pending' && <WecomNotice check={mode} />}
           </div>
-          <span className={'badge ' + (mode === 'failed' ? 'bad' : 'good')}>
+          <span
+            className={
+              'badge ' +
+              (mode === 'failed' ? 'bad' : mode === 'empty' || mode === 'pending' ? '' : 'good')
+            }
+          >
             <CircleDot size={13} />
-            {mode === 'failed' ? '异常' : '已连接'}
+            {mode === 'failed'
+              ? '异常'
+              : mode === 'empty'
+                ? '未启用'
+                : mode === 'pending'
+                  ? '连接中'
+                  : '已连接'}
           </span>
         </div>
+        {(mode === 'failed' || mode === 'empty') && (
+          <section className="readiness readiness-group">
+            <h2>交付自检</h2>
+            <div className="readiness-row" data-level={mode === 'failed' ? 'blocked' : 'unused'}>
+              <span className="readiness-status">{mode === 'failed' ? '阻塞' : '未启用'}</span>
+              <h3>消息连接</h3>
+              <div className="readiness-fact">
+                {mode === 'failed' ? '0 / 1 个聊天渠道在线' : '尚未连接聊天渠道'}
+                <p>
+                  {mode === 'failed'
+                    ? '核对飞书、钉钉或企业微信的应用权限、连接与会话授权。'
+                    : '按业务需要接入飞书、钉钉或企业微信。'}
+                </p>
+              </div>
+              <button
+                className="link"
+                onClick={() => document.querySelector('[aria-label=添加企业微信]')?.focus()}
+              >
+                配置接入
+              </button>
+            </div>
+          </section>
+        )}
         <h2>收件箱</h2>
+        <select
+          aria-label="收件来源"
+          value={channel}
+          onChange={(e) => pick(e.target.value)}
+          className={'source-select' + (channel ? ' active' : '')}
+        >
+          <option value="">全部来源</option>
+          <option value="wecom">企业微信</option>
+        </select>
         {mode === 'empty' ? (
           <p role="status">待整理收件已清空。</p>
         ) : mode === 'pending' ? (
