@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { DesignComparison } from './design-comparison.tsx'
-import type { Difference, DifferenceSet, RevisionOption } from './compare-types.ts'
+import type { Difference, DifferenceSet, RevisionOption } from '../../apps/web/src/compare-types.ts'
 import { Brand } from '../../apps/web/src/brand.tsx'
 const versions: RevisionOption[] = [
   { revision: 3, submitted: true, author: '陈一然', at: '12/19 16:33' },
