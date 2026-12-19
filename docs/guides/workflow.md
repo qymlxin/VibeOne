@@ -47,6 +47,10 @@ Open [我的通知](notifications.md) for assignments, decisions, due dates and 
 
    With [a promotion path](../design/delivery/promotion.md), each plan locks its environment and reviewed build. At an intermediate target use 通过本环境 to record the outcome, preserve measurements and release the environment. Prepare a new plan and fallback for the next target. Repeat approval, dispatch, receipt and checks. Only the last step permits 确认交付. Review previous steps under 之前的发布记录. A new build after rework or rollback must start again at the first step.
 
+## Review project delivery
+
+Project administrators and product members can open **发布中心 → 交付度量**. Use the [report guide](project-flow.md) to reconcile UTC delivery periods, production receipts, current incident-linked work and resolution intervals with their source records. Download the summary with the selected evidence page.
+
 ## Connect a coding worker
 
 Use a dedicated, isolated machine and OS account for each trusted project repository. A single worker with one persistent checkout root per project keeps all roles on the same workspace. Do not share the platform database, container socket, deployment access, home directories or production secrets. The worker must reach the platform and the chosen vendor. Enforce network and filesystem boundaries outside the SDK. Treat repository instructions and model output as untrusted.
