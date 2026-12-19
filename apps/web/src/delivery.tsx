@@ -17,6 +17,7 @@ import {
   type Release,
   type Requirement,
 } from '../../../packages/contracts/model.ts'
+import { EvidenceBar } from './evidence.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import { releaseText, when } from './labels.ts'
@@ -224,6 +225,7 @@ export function Delivery({ data }: DetailProps) {
       )}
       {r && (
         <>
+          {r.state === 'closed' && <EvidenceBar item={item} available={data.hasEvidence} />}
           <div className="section-title">
             <h3>发布计划 {item.releases.length}</h3>
             <span

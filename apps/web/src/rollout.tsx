@@ -303,7 +303,7 @@ export function CloseForm({ item, release: r, close }: Change) {
       }
     >
       <Target release={r} />
-      <p>确认时会重新检查观察项和未解决事件。</p>
+      <p>确认时会重新检查观察项和未解决事件。通过后保存交付档案，项目成员可下载。</p>
       <label>
         上线观察结论
         <textarea

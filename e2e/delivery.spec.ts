@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import { desk } from './support.ts'
 
@@ -129,6 +132,31 @@ test('merge two channels, revise design, enforce dependencies, accept, deploy an
   await expect(page.locator('.observation-proof')).toContainText('HTTP 200')
   await expect(button('立即检查')).toHaveCount(0)
   await expect(page.locator('.meta .status')).toHaveText('已交付')
+  await click('查看档案')
+  await expect(dialog).toContainText('2 条来源')
+  await expect(dialog).toContainText('1 次恢复')
+  const checksum = await dialog.locator('.file-hash code').innerText()
+  const [download] = await Promise.all([page.waitForEvent('download'), click('下载 JSON')])
+  const bytes = await readFile(await download.path())
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(checksum)
+  const snapshot = JSON.parse(bytes.toString())
+  expect(snapshot.requirement.id).toBe(id)
+  expect(snapshot.format).toBe('io.vibeone.delivery.v1')
+  expect(snapshot.recoveries).toHaveLength(1)
+  expect(snapshot.observations[0].status).toBe('healthy')
+  expect(snapshot.designs).toHaveLength(2)
+  expect(download.suggestedFilename()).toBe(id + '-v' + snapshot.requirement.version + '.json')
+  for (const phrase of [
+    '渠道销售周报',
+    '核对财务账号',
+    '恢复至基线',
+    'PR #23',
+    'reports:1.3.0',
+    '演练事件已处置',
+  ])
+    expect(bytes.toString()).not.toContain(phrase)
+  await page.keyboard.press('Escape')
+  await expect(button('查看档案')).toBeFocused()
   await click('查看跟进收件')
   await expect(page.locator('.intake .message')).toContainText('周报响应过慢')
   await expect(page.locator('.intake .message')).toContainText('恢复至基线并完成复测')
@@ -163,4 +191,39 @@ test('rollback has a separate approval and reopens all completed work', async ({
   await page.goto('/#/VO/work/VO-122/delivery')
   await expect(page.locator('.target-busy')).toHaveCount(0)
   await expect(desk(page).button('审批发布')).toBeVisible()
+})
+
+test('frozen archive rejects damaged bytes and stale versions before download', async ({
+  page,
+}) => {
+  const { click, dialog, button } = desk(page)
+  const api = '**/api/projects/VO/requirements/VO-120/evidence'
+  let failing = 'checksum'
+  await page.route(api, async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    if (failing === 'checksum') json.sha256 = '0'.repeat(64)
+    if (failing === 'version') json.snapshot.requirement.version += 1
+    await route.fulfill({ response, json })
+  })
+  await page.goto('/#/VO/work/VO-120/delivery')
+  await click('查看档案')
+  await expect(dialog.getByRole('alert')).toContainText('校验失败')
+  await expect(button('下载 JSON')).toHaveCount(0)
+  failing = 'version'
+  await click('重新加载')
+  await expect(dialog.getByRole('alert')).toContainText('档案与本次交付不符')
+  await expect(button('下载 JSON')).toHaveCount(0)
+  failing = ''
+  await click('重新加载')
+  await expect(button('下载 JSON')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(button('查看档案')).toBeFocused()
+  await click('切换主题')
+  await page.setViewportSize({ width: 320, height: 690 })
+  await button('查看档案').focus()
+  await page.keyboard.press('Enter')
+  await expect(button('下载 JSON')).toBeVisible()
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
 })

@@ -12,6 +12,7 @@ const routes = [
   'work/VO-123/agents',
   'work/VO-122/delivery',
   'work/VO-121/delivery',
+  'work/VO-120/delivery',
   'work/VO-123/activity',
   'inbox',
   'reviews',

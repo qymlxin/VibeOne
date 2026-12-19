@@ -19,6 +19,7 @@ Open [the workspace](http://127.0.0.1:4317/). The loopback demo signs in automat
 
 - Combine a customer request and a support ticket in [the inbox](http://127.0.0.1:4317/#/VO/inbox).
 - Verify a two-page replenishment prototype in [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design).
+- Record acceptance results in [VO-124](http://127.0.0.1:4317/#/VO/work/VO-124/overview) and verify a downloaded delivery snapshot in [VO-120](http://127.0.0.1:4317/#/VO/work/VO-120/delivery).
 - Inspect [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks) for dependencies and handoffs, then see the observation gate in [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery).
 
 ## Enterprise pilot
