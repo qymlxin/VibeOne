@@ -1707,8 +1707,10 @@ with sync_playwright() as playwright:
         expect(button("调整分流")).to_be_focused()
         page.keyboard.press("Enter")
         upload=dialog.locator('input[type=file]')
-        upload.set_input_files({"name":"other.json","mimeType":"application/json","buffer":b'{}'})
-        expect(dialog.get_by_role('alert')).to_be_focused()
+        for invalid in [b'{}',b'{}',b'0'*65537,b'{',b'{}']:
+            upload.focus()
+            upload.set_input_files({"name":"other.json","mimeType":"application/json","buffer":invalid})
+            expect(dialog.get_by_role('alert')).to_be_focused()
         gateway_fit()
         stale=dict(json.loads(data),digest='sha256:'+'b'*64)
         upload.set_input_files({"name":"stale.json","mimeType":"application/json","buffer":json.dumps(stale).encode()})

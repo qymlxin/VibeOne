@@ -116,10 +116,13 @@ test('per-path policy review and offline template editing never send private det
   await checkDialog(page)
   for (const invalid of [
     Buffer.from('{'),
+    Buffer.from('{'),
     Buffer.alloc(65537),
     Buffer.from(JSON.stringify({ ...source, project: 'OTHER' })),
     Buffer.from(JSON.stringify(config)),
   ]) {
+    await upload.focus()
+    await expect(upload).toBeFocused()
     await upload.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: invalid })
     await expect(dialog.getByRole('alert')).toBeFocused()
     await expect(button('比较变更')).toHaveCount(0)

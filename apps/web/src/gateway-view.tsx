@@ -1,4 +1,12 @@
-import { useId, useRef, useState, type ReactNode, type ComponentType } from 'react'
+import {
+  useId,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+  type ComponentType,
+} from 'react'
 import { ArrowLeft, ArrowRight, Download, FileCheck2, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { engineLabels } from '../../../packages/contracts/catalog.ts'
 import { downloadJson } from './download.ts'
@@ -234,15 +242,17 @@ function TrafficModal({
   const heading = useRef<HTMLHeadingElement>(null)
   const warning = useRef<HTMLDivElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
-  function focus() {
-    requestAnimationFrame(() => {
-      if (scroll.current) scroll.current.scrollTop = 0
-      heading.current?.focus()
-    })
-  }
+  // An identical error on a second upload must request focus again after commit.
+  const [focusRevision, focus] = useReducer((n: number) => n + 1, 0)
+  useLayoutEffect(() => {
+    if (!focusRevision) return
+    if (scroll.current) scroll.current.scrollTop = 0
+    const target = warning.current ?? heading.current
+    target?.focus()
+  }, [focusRevision])
   function alert(message: string) {
     fail(message)
-    requestAnimationFrame(() => warning.current?.focus())
+    focus()
   }
   async function read(file: File) {
     wait(true)
