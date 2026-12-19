@@ -37,7 +37,8 @@
   border-color: var(--blue);
   box-shadow: 0 0 0 2px var(--tint);
 }
-.dialog .ps-field input {
+.dialog .ps-field input,
+.dialog .ps-field input:focus {
   min-width: 0;
   flex: 1;
   width: 0;
