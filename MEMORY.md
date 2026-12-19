@@ -18,3 +18,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - An isolated local Git clone persists per requirement. Opt-in diff sharing uses a private index. Worker heartbeat and cancellation are wired. Twenty-one tests passed, including real local clones and unchanged source staging.
 - Extension SDK 0.2 signs CloudEvents and checks timestamped requests. Subscription deliveries are transactional, filtered and retried with stable ids. Twenty-three tests passed, including real loopback HTTP.
 - Added fixed HTTP, node_exporter, Kubernetes Deployment, PostgreSQL TLS, Prometheus and Loki checks. No user-supplied URL or SQL. Twenty-five tests passed. PostgreSQL still needs live verification.
+- scripts/test-postgres.sh passed with PostgreSQL 16.15 in a private temporary cluster, a trusted test certificate and SCRAM. A valid probe succeeded, invalid credentials returned unknown, and the cluster was removed.

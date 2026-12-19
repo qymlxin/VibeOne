@@ -18,3 +18,4 @@
 - 每个需求独立本地 Git 检出。差异分享需要显式开启并使用独立索引。接通执行器心跳和取消。二十一项测试通过，真实本地检出未改变原仓库和暂存区。
 - 扩展 SDK 0.2 提供 CloudEvents 签名与时间戳校验。订阅按事件过滤、事务入队、固定编号重试。二十三项测试通过，包含真实本地 HTTP 投递。
 - 已接入固定 HTTP、node_exporter、Kubernetes Deployment、PostgreSQL TLS、Prometheus 和 Loki 探测，用户不能自填 URL 或 SQL。二十五项测试通过，PostgreSQL 尚待真实验证。
+- scripts/test-postgres.sh 已在独立 PostgreSQL 16.15 临时实例验证 TLS 和 SCRAM。合法探测通过，错误凭据返回未知，测试实例已清理。
