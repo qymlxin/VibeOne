@@ -99,7 +99,11 @@ export function approveSupplement(
 
 export function observationBusinessIssue(project: Project, release: Release, now: number) {
   const extra = release.supplement
-  if (!extra) return pathBusinessIssue(project, release.environment)
+  if (!extra) {
+    if (legacy(project, release))
+      return '缺少独立业务检查。请先批准补充验收，再重新检查全部观察项。'
+    return pathBusinessIssue(project, release.environment)
+  }
   const source = legacy(project, release)
   if (
     !source ||

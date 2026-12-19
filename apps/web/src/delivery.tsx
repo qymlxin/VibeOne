@@ -13,10 +13,13 @@ import {
 import {
   allowed,
   canRework,
+  observedChecks,
   type Dispatch,
   type Release,
   type Requirement,
 } from '../../../packages/contracts/model.ts'
+import { BusinessApproval } from './business-review.tsx'
+import { businessLabel } from '../../../packages/contracts/catalog.ts'
 import { ReleasePath } from './promotion-view.tsx'
 import { EvidenceBar } from './evidence.tsx'
 import { BuildPanel } from './build.tsx'
@@ -54,6 +57,20 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
         {r.rollbackBy ? ' · ' + r.rollbackBy.name + ' 申请回滚' : ''}
       </div>
       {list.length > 0 && <Decisions entries={list} />}
+      {r.supplement && (
+        <div className="note">
+          <strong>补充业务验收</strong>
+          <p>
+            {r.supplement.approvedBy.name} 已批准 {r.supplement.resource} ·{' '}
+            {businessLabel(r.supplement.kind)} · {when(r.supplement.approvedAt)}
+          </p>
+          <p className="text">{r.supplement.reason}</p>
+          <code>{r.supplement.resourceRevision}</code>
+          {r.state === 'observing' && (
+            <p>请重新检查以下全部观察项。交付后，将响应验证加入该环境的检查清单。</p>
+          )}
+        </div>
+      )}
       {r.attempts.map((a) => (
         <section key={a.id} className="record">
           <div className="clusters">
@@ -146,14 +163,16 @@ export function Delivery({ data }: DetailProps) {
     const args = { ...props, release }
     const { state } = release
     const stopApproval = changed && state === 'requested'
+    const stopDeploy = changed || !!target?.businessIssue
+    const mustReturn = other || stopApproval || (state === 'requested' && target?.businessIssue)
     const next = release.promotion?.path[release.promotion.index + 1]
     if (state === 'requested' || state === 'rollbackRequested')
       return allowed(ws.member, 'reviewer') ? (
         <button
-          className={other || stopApproval ? 'outline' : 'primary'}
+          className={mustReturn ? 'outline' : 'primary'}
           onClick={() => open(<DecideForm {...args} changed={stopApproval} />)}
         >
-          {other || stopApproval ? '退回计划' : state === 'requested' ? '审批发布' : '审批回滚'}
+          {mustReturn ? '退回计划' : state === 'requested' ? '审批发布' : '审批回滚'}
         </button>
       ) : (
         <small>等待评审人员审批</small>
@@ -162,7 +181,7 @@ export function Delivery({ data }: DetailProps) {
       return canOperate ? (
         <button
           className="primary"
-          disabled={!!other || (changed && state === 'approved')}
+          disabled={!!other || (stopDeploy && state === 'approved')}
           onClick={() => open(<DispatchForm {...args} />)}
         >
           <Rocket size={15} />
@@ -286,6 +305,15 @@ export function Delivery({ data }: DetailProps) {
             ].includes(r.state)}
           />
           <Records item={item} release={r} />
+          {observes && data.businessReview && (
+            <BusinessApproval
+              key={r.id + '-' + item.version}
+              item={item}
+              release={r}
+              review={data.businessReview}
+              frozen={frozen}
+            />
+          )}
           {r.state !== 'closed' && r.state !== 'promoted' && r.checks.length > 0 && (
             <h3>上线观察项</h3>
           )}
@@ -304,7 +332,7 @@ export function Delivery({ data }: DetailProps) {
             ))}
           {r.state !== 'closed' &&
             r.state !== 'promoted' &&
-            r.checks.map((id) => {
+            observedChecks(r).map((id) => {
               const resource = ws.resources.find((r) => r.id === id)
               return resource ? (
                 <ResourceRow key={id} resource={resource} compact />

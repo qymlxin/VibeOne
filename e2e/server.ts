@@ -6,6 +6,7 @@ import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
 import { receiveVerified } from '../apps/server/return-address.ts'
+import { addLegacySettings, seedLegacy } from './business-fixture.ts'
 import { setupFlow } from './flow-fixture.ts'
 import { Monitors } from '../apps/server/monitor.ts'
 import { quality } from '../tests/build-fixture.ts'
@@ -402,9 +403,11 @@ Object.assign(cfg, {
 // This fixture never reaches a real provider. The first send loses its receipt.
 let submissions = 0
 setupFlow(cfg, secured)
+addLegacySettings(cfg)
 const privateConfig = loadConfig(cfg, (key) =>
   key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
 )
+seedLegacy(privateConfig, secured)
 secured.atomic(() => {
   for (let i = 0; i < 513; i++)
     secured.event(

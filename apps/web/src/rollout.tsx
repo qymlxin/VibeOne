@@ -70,6 +70,7 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
       submit="提交审批"
       disabled={
         !env ||
+        !!env.businessIssue ||
         !!(image && fallbackIssue(image, selected, entry)) ||
         !!(env.runtime && !checked.preview)
       }
@@ -110,6 +111,7 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
       </label>
       {env && (
         <div className="note">
+          {env.businessIssue && <p className="warn">{env.businessIssue}</p>}
           {env.occupiedBy && env.occupiedBy !== item.id && (
             <p className="warn">环境正由 {env.occupiedBy} 占用。可先拟定计划，释放后再批准。</p>
           )}
@@ -196,6 +198,14 @@ export function Target({ release: r, rollback = false }: { release: Release; rol
         <span className="grow" />
         <small>{r.delivery === 'manual' ? '人工记录' : '签名流水线'}</small>
       </div>
+      {!rollback && env?.businessIssue && ['approved', 'requested', 'failed'].includes(r.state) && (
+        <p className="warn">
+          {env.businessIssue}
+          {r.state === 'failed'
+            ? '请核对流水线结果，必要时申请回滚。'
+            : '请评审员退回开发，调整检查项后重新申请。'}
+        </p>
+      )}
       {r.runtime && r.change && (
         <RuntimeDestination target={r.runtime} change={r.change} rollback={rollback} />
       )}
@@ -225,9 +235,10 @@ export function DecideForm({ item, release: r, close, changed }: Change & { chan
   const rollback = r.state === 'rollbackRequested'
   const applicant = rollback ? r.rollbackBy : r.createdBy
   const own = (r.production || ws.separateReviews) && applicant?.id === ws.member.id
-  const occupied = ws.environments.find((env) => env.id === r.environment)?.occupiedBy
+  const target = ws.environments.find((env) => env.id === r.environment)
+  const occupied = target?.occupiedBy
   const busy = !!occupied && occupied !== item.id
-  const mustReturn = own || busy || changed
+  const mustReturn = own || busy || changed || (!rollback && !!target?.businessIssue)
   const [outcome, choose] = useState<'approve' | 'return'>(mustReturn ? 'return' : 'approve')
   return (
     <Form
@@ -269,7 +280,7 @@ export function DecideForm({ item, release: r, close, changed }: Change & { chan
   )
 }
 export function DispatchForm({ item, release: r, close }: Change) {
-  const { apply } = useApp()
+  const { apply, ws } = useApp()
   const rollback = r.state === 'rollbackApproved'
   const verb = rollback ? '回滚' : '部署'
   return (
@@ -277,6 +288,7 @@ export function DispatchForm({ item, release: r, close }: Change) {
       title={'核对' + verb + '目标 · ' + item.id}
       close={close}
       danger={r.production || rollback}
+      disabled={!rollback && !!ws.environments.find((e) => e.id === r.environment)?.businessIssue}
       submit={'确认下发' + verb}
       send={(_, __, key) => apply({ type: 'release.dispatch', ...revision(item) }, key)}
     >
