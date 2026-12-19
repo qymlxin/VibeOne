@@ -2,6 +2,7 @@ import {
   useState,
   useRef,
   useEffect,
+  useLayoutEffect,
   type ReactNode,
   type ComponentType,
   type FormEvent,
@@ -94,6 +95,9 @@ function EditSheet({
   }))
   const [error, fail] = useState('')
   const issue = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (error) issue.current?.focus()
+  }, [error])
   function set(id: string, value: string) {
     edit((old) => ({ ...old, [id]: value }))
     fail('')
@@ -103,8 +107,9 @@ function EditSheet({
     try {
       finish(prepare(template, values, installed))
     } catch (err) {
-      fail(describe(err))
-      requestAnimationFrame(() => issue.current?.focus())
+      const message = describe(err)
+      if (message === error) issue.current?.focus()
+      fail(message)
     }
   }
   return (

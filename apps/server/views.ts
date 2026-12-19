@@ -26,7 +26,7 @@ import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
 import { supplementReview } from './business-upgrades.ts'
 import { observationBlocks } from './releases.ts'
-import { boundImage, boundRuntime } from './config.ts'
+import { boundImage, boundRuntime, pathBusinessIssue } from './config.ts'
 import { holder } from './environments.ts'
 import { previewRuntime } from './telemetry.ts'
 import { publicTarget } from '../../packages/contracts/merge.ts'
@@ -387,6 +387,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
       image: boundImage(project, id),
       runtime: boundRuntime(project, id)?.target,
       runtimeResource: boundRuntime(project, id)?.id,
+      businessIssue: pathBusinessIssue(project, id),
       id,
       name,
       production,

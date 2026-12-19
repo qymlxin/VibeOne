@@ -72,6 +72,28 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
         driver === 'supervisor'
       )
         await accessible(page)
+      const production = driver === 'docker' || driver === 'kubernetes'
+      if (production) {
+        await dialog.getByLabel('设为生产环境').check()
+        await click('下一步')
+        await expect(dialog.getByRole('alert')).toBeFocused()
+        await expect(dialog.getByRole('alert')).toContainText('生产业务验收')
+        await dialog.getByLabel('响应验证', { exact: true }).selectOption('json')
+        await fill('pointer', '/data/ready')
+        await dialog.getByLabel('预期类型', { exact: true }).selectOption('boolean')
+        await fill('jsonValue', 'UP')
+        await click('下一步')
+        await expect(dialog.getByRole('alert')).toBeFocused()
+        await expect(dialog.getByRole('alert')).toContainText('true')
+        await fill('jsonValue', 'true')
+        if (driver === 'kubernetes') {
+          await dialog.getByLabel('响应验证', { exact: true }).selectOption('text')
+          await expect(dialog.locator('[name=pointer]')).toHaveCount(0)
+          await fill('textValue', 'ready')
+        }
+        await accessible(page)
+        await page.screenshot({ path: info.outputPath('business-wizard-' + driver + '.png') })
+      }
       await click('下一步')
       await fill('receiverPort', String(expected.port))
       await fill('rollout', String(expected.rolloutSeconds))
@@ -125,6 +147,10 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
         await page.screenshot({ path: info.outputPath(driver + '-settings.png') })
       await click('核对配置')
       await expect(button('加入接入方案')).toBeVisible()
+      if (production)
+        await expect(dialog.locator('.receiver-summary')).toContainText(
+          driver === 'docker' ? 'JSON 字段匹配' : '纯文本匹配',
+        )
       if (
         driver === 'nginx' ||
         driver === 'docker' ||
@@ -147,6 +173,21 @@ for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
       const target = plan.changes.find(
         (c) => c.key === 'resource/' + expected.environment + '-deploy',
       )!
+      if (production) {
+        const check = plan.changes.find((c) => c.kind === 'http')!.values
+        expect(plan.changes.find((c) => c.kind === 'webhook')!.values.production).toBe('yes')
+        if (driver === 'docker')
+          expect(check).toMatchObject({
+            assertion: 'json',
+            pointer: '/data/ready',
+            valueType: 'boolean',
+            jsonValue: 'true',
+          })
+        else {
+          expect(check).toMatchObject({ assertion: 'text', textValue: 'ready' })
+          expect(check.pointer).toBeUndefined()
+        }
+      }
       if (driver === 'kubernetes') expect(target.values.uid).toBe(expected.image.uid)
       else expect(target.values.profile).toBe(resolveHost(config).spec.runtime.profile)
       expect(sent).toHaveLength(1)

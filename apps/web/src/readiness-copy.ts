@@ -183,7 +183,16 @@ const unused: Partial<Record<CheckId, [string, string, string?]>> = {
 }
 export function details(row: CheckResult) {
   const [group, title, destination, fact, next] = rules[row.id]
-  const hint = row.status === 'unused' ? unused[row.id] : undefined
+  const hint =
+    row.id === 'production' && row.status === 'blocked'
+      ? [
+          row.count + ' 个生产环境缺少独立业务检查',
+          '在 HTTP 检查中设置 JSON 字段或纯文本匹配，并加入生产环境。已上线的旧计划可从发布页补充验收。',
+          'http',
+        ]
+      : row.status === 'unused'
+        ? unused[row.id]
+        : undefined
   const focus = hint?.[2]
   const target = focus ? 'connections' : destination
   const prior =

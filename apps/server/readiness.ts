@@ -5,7 +5,7 @@ import {
   type CheckResult,
   type CheckState,
 } from '../../packages/contracts/readiness.ts'
-import { authorize, type Project, type Config } from './config.ts'
+import { authorize, businessIssue, type Project, type Config } from './config.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
@@ -155,7 +155,9 @@ export function readiness(
     : []
   const passing = builds.filter((b) => buildPasses(p.quality, b)).length
   add('builds', optional(!!p.quality, passing > 0), passing, builds.length)
-  add('production', optional(production > 0, !!p.quality), production, p.environments.length)
+  const missingBusiness = p.environments.filter((e) => e.production && businessIssue(p, e)).length
+  if (missingBusiness) add('production', 'blocked', missingBusiness, production)
+  else add('production', optional(production > 0, !!p.quality), production, p.environments.length)
   const activeDispatches = dispatches(store, p).filter((row) =>
     ['pending', 'sending', 'waiting', 'uncertain'].includes(String(row.phase)),
   )

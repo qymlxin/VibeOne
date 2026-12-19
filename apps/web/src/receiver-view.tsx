@@ -1,5 +1,12 @@
 import { gatewayKinds, processKinds, isGateway } from '../../../packages/plugin-sdk/src/runtime.ts'
-import { useRef, useState, type ComponentType, type ReactNode, type FormEvent } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type FormEvent,
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,7 +22,13 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react'
-import { engineLabels, type Inputs } from '../../../packages/contracts/catalog.ts'
+import {
+  businessFields,
+  businessLabel,
+  visibleField,
+  engineLabels,
+  type Inputs,
+} from '../../../packages/contracts/catalog.ts'
 import type { Draft } from '../../../packages/contracts/connections.ts'
 import { downloadJson } from './download.ts'
 import './receiver-view.css'
@@ -59,6 +72,8 @@ const defaults: Inputs = {
   prefix: '/',
   entryPoint: 'web',
   required: 'unit, integration',
+  assertion: 'none',
+  valueType: 'string',
 }
 const firstPools: PoolInput[] = [
   { pool: 'blue', host: '', port: '', weight: '100' },
@@ -112,6 +127,15 @@ function ReceiverForm({
   const fields = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const warning = useRef<HTMLDivElement>(null)
+  const moved = useRef(false)
+  useLayoutEffect(() => {
+    if (error) warning.current?.focus()
+  }, [error])
+  useLayoutEffect(() => {
+    if (!moved.current) return
+    if (fields.current) fields.current.scrollTop = 0
+    heading.current?.focus()
+  }, [step])
   const values = { ...defaults, ...base, ...details[driver] }
   const pools = groupsByDriver[driver] ?? firstPools
   const paths = pathsByDriver[driver]
@@ -125,18 +149,15 @@ function ReceiverForm({
   const cluster = driver === 'kubernetes'
   const image = cluster || ['docker', 'podman', 'compose', 'swarm'].includes(driver)
   function move(i: number) {
+    moved.current = true
     go(i)
     fail('')
     tell('')
-    requestAnimationFrame(() => {
-      if (fields.current) fields.current.scrollTop = 0
-      heading.current?.focus()
-    })
   }
   function alert(message: string) {
     fail(message)
     tell('')
-    requestAnimationFrame(() => warning.current?.focus())
+    if (message === error) warning.current?.focus()
   }
   function edit(key: string, value: string) {
     fail('')
@@ -337,6 +358,39 @@ function ReceiverForm({
                 )}
                 {flag('auth', '业务探针使用独立令牌')}
                 {flag('production', '设为生产环境')}
+                {businessFields
+                  .filter((f) => visibleField(f, values))
+                  .map(({ id, title, options, placeholder, limit, hint }) => {
+                    const props = {
+                      name: id,
+                      'aria-label': title,
+                      value: values[id] ?? '',
+                      onChange: (e: { target: { value: string } }) => edit(id, e.target.value),
+                      required: true,
+                    }
+                    return (
+                      <label key={id}>
+                        {title}
+                        {options ? (
+                          <select {...props}>
+                            {options.map(([key, label]) => (
+                              <option key={key} value={key}>
+                                {label}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            {...props}
+                            autoComplete="off"
+                            placeholder={placeholder}
+                            maxLength={limit}
+                          />
+                        )}
+                        {hint && <small>{hint}</small>}
+                      </label>
+                    )
+                  })}
                 {quality === undefined ? (
                   flag('ci', '同时接入持续集成')
                 ) : (
@@ -590,6 +644,10 @@ function ReceiverForm({
                   <div>
                     <dt>健康检查</dt>
                     <dd>{values.health}</dd>
+                  </div>
+                  <div>
+                    <dt>响应验证</dt>
+                    <dd>{businessLabel(values.assertion)}</dd>
                   </div>
                   <div>
                     <dt>{cluster ? '部署 UID' : '策略指纹'}</dt>

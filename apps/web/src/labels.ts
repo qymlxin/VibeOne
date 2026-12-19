@@ -12,6 +12,7 @@ import type {
   AuditEvent,
 } from '../../../packages/contracts/model.ts'
 
+import { businessLabel } from '../../../packages/contracts/catalog.ts'
 import { objectLabels } from '../../../packages/contracts/kube-kinds.ts'
 export const navLabels = {
   work: '需求池',
@@ -128,6 +129,8 @@ export const resourceText: Record<ResourceType, string> = {
   loki: 'Loki',
 }
 export function resourceKind(resource: Resource) {
+  if (resource.type === 'http')
+    return resource.business ? 'HTTP · ' + businessLabel(resource.business) : 'HTTP · 仅连通性'
   return resource.type === 'kubeobject' && resource.objectKind
     ? 'Kubernetes · ' + objectLabels[resource.objectKind]
     : resourceText[resource.type]

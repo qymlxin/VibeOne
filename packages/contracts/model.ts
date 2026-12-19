@@ -430,6 +430,7 @@ export interface Probe extends RecordBase {
   resourceRevision: string
 }
 export interface Environment {
+  businessIssue?: string
   runtime?: RuntimeTarget
   runtimeResource?: string
   image?: ImageTarget

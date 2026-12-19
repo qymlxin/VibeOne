@@ -93,6 +93,10 @@ test('a one-person production team is blocked until independent approvals are po
   assert.equal(read('separation').status, 'blocked')
   assert.equal(read('https').status, 'blocked')
   assert.equal(read('people').count, 0)
+  assert.deepEqual(read('production'), { id: 'production', status: 'blocked', count: 1, total: 1 })
+  const resource = project.resources[0]!
+  assert.ok(resource.type === 'http')
+  resource.acceptance = { kind: 'text', expected: 'ok' }
   assert.equal(read('production').status, 'pending')
   project.members.push({ id: 'second', name: 'member', roles: ['reviewer'] })
   assert.equal(read('separation').status, 'verified')
