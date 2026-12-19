@@ -50,15 +50,18 @@
 执行器上按相同的 VibeOne 版本安装锁定依赖。`VIBEONE_REPOSITORY` 指向干净、可信、已有提交的本地 Git 仓库。`VIBEONE_CHECKOUTS` 与仓库相互独立。将项目 `runnerKey` 的值作为 `VIBEONE_RUNNER_TOKEN`。按需配置一个或两个客户自有 API 密钥。下例仅启用 Codex。
 
 ```sh
-npm ci
+npm ci --workspace=@vibeone/runner --omit=dev --ignore-scripts
 export VIBEONE_ORIGIN=https://delivery.example
 export VIBEONE_PROJECT=SHOP
 export VIBEONE_REPOSITORY=/srv/source/orders
 export VIBEONE_CHECKOUTS=/srv/work/orders
 export VIBEONE_RUNNER_TOKEN_FILE=/run/secrets/shop-runner
 export OPENAI_API_KEY_FILE=/run/secrets/shop-openai
+npm run worker:check
 npm run worker
 ```
+
+在专用机器的仓库根目录执行上述命令。指定工作区即可单独安装执行器。执行器令牌和各厂商密钥应彼此独立，文件挂载在源码及所有检出目录以外。`worker:check` 会在检出根目录进行[离线预演](../design/delivery/worker-check.zh-CN.md)，需要一次本地浅克隆所用的空间，结束后删除临时副本。输出仅包括项目、启用引擎、差异预览设置和本地结果。通过自检仍需核对网络连通性、远端凭据和 SDK 授权。`worker` 启动后在首次轮询前会再次自检。
 
 使用 Claude Code 时配置 `ANTHROPIC_API_KEY_FILE`。也可用 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`VIBEONE_RUNNER_TOKEN` 替代对应的文件路径变量。模型密钥不得写入项目 JSON。编码只使用 [Codex SDK](https://developers.openai.com/codex/sdk/) 或 [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview)及其自带运行时。不支持导入登录账号或其他编码通道。启用项目前核对供应商条款、授权、数据政策和消费上限。执行中断也可能计费。
 

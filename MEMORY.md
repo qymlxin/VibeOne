@@ -160,3 +160,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed a local rehearsal before advertising coding capacity. It uses the existing checkout and review pipeline and must never contact a service or either model during the check.
 - Reused the actual local clone and review index in an isolated scratch directory. Confirmed rejection of an empty repository and overlapping paths before creating nested roots. Existing job files survived. Git transport for workspace operations is local only.
 - Added worker:check and the same startup gate. Nine worker and SDK checks passed. An isolated Linux install of only @vibeone/runner passed with separate Codex, Claude and dual configurations using synthetic credentials, without an SDK session or request to the service.
+- Published the tested Linux worker-only installation and startup commands, local check scope, mounted key separation and operator verification steps.

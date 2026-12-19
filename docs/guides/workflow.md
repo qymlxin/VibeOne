@@ -50,15 +50,18 @@ Use a dedicated, isolated machine and OS account for each trusted project reposi
 On the worker install the locked dependencies from the same VibeOne revision. Point `VIBEONE_REPOSITORY` at a clean, trusted local Git repository with a committed HEAD. Keep `VIBEONE_CHECKOUTS` outside it. Supply the project `runnerKey` as `VIBEONE_RUNNER_TOKEN`. Provide one or both customers’ API keys. The example uses only Codex.
 
 ```sh
-npm ci
+npm ci --workspace=@vibeone/runner --omit=dev --ignore-scripts
 export VIBEONE_ORIGIN=https://delivery.example
 export VIBEONE_PROJECT=SHOP
 export VIBEONE_REPOSITORY=/srv/source/orders
 export VIBEONE_CHECKOUTS=/srv/work/orders
 export VIBEONE_RUNNER_TOKEN_FILE=/run/secrets/shop-runner
 export OPENAI_API_KEY_FILE=/run/secrets/shop-openai
+npm run worker:check
 npm run worker
 ```
+
+Install from the repository root on a dedicated host. The workspace selection installs the worker without the web server. Keep the runner token and each provider key distinct. Mount them outside the source and all checkouts. `worker:check` performs an [offline rehearsal](../design/delivery/worker-check.md) under the checkout root. It requires disk space for one local shallow clone, removes that copy, and prints only the project, engine names, preview setting and result. A successful check does not confirm connectivity, remote credentials or SDK entitlements. `worker` repeats it on startup before the first poll.
 
 For Claude Code use `ANTHROPIC_API_KEY_FILE`. Plain `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and `VIBEONE_RUNNER_TOKEN` also work instead of their corresponding file variables. No model key belongs in project JSON. Calls use the [Codex SDK](https://developers.openai.com/codex/sdk/) or [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview), including their own runtimes. No account import or alternative coding transport is supported. Check vendor terms, access, data policies and spending limits before enabling a project. A job can incur charges even if interrupted.
 
