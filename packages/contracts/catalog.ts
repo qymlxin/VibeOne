@@ -1,3 +1,4 @@
+import { wecomTemplate } from './wecom-template.ts'
 import { runtimeKinds } from '../plugin-sdk/src/runtime.ts'
 export const pluginGroups = [
   'requirement',
@@ -320,6 +321,7 @@ export const catalog: Template[] = [
     ],
     offline,
   ),
+  wecomTemplate,
   entry(
     intake,
     'github',

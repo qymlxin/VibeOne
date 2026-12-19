@@ -16,6 +16,7 @@ import { objectLabels } from '../../packages/contracts/kube-objects.ts'
 import { dnsRecord } from '../../packages/contracts/domain-health.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
+import { wecomFields } from '../../packages/contracts/wecom-scope.ts'
 import type { Project, ResourceConfig } from './config.ts'
 import {
   authorize,
@@ -44,6 +45,7 @@ const single = {
   jira: 'jira',
   feishu: 'feishu',
   dingtalk: 'dingtalk',
+  wecom: 'wecom',
   bot: 'bot',
 } as const
 export function connectionInventory(project: Project): ConnectionInventory {
@@ -281,6 +283,9 @@ function write(project: Project, row: Draft, key: Reference) {
           ? { feedback: { cloudId: v.cloudId!, token: key('COMMENT', 'operator') } }
           : {}),
       }
+      break
+    case 'wecom':
+      project.wecom = { ...wecomFields(v), secret: key('APP', 'operator') }
       break
     case 'feishu':
     case 'dingtalk': {

@@ -161,6 +161,7 @@ export function inventory(config: Config) {
       jira: !!p.jira,
       feishu: !!p.feishu,
       dingtalk: !!p.dingtalk,
+      wecom: !!p.wecom,
       bot: p.bot?.provider ?? 'off',
       alerts: !!p.alertKey,
       metrics: !!p.metricsKey,

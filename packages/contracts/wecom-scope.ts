@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Inputs } from '../../packages/contracts/catalog.ts'
+import type { Inputs } from './catalog.ts'
 
 export const wecomId = z.string().regex(/^[A-Za-z0-9._@-]{1,100}$/)
 const pair = z.strictObject({ chatId: wecomId, userId: wecomId })
@@ -17,6 +17,7 @@ export const wecomScope = z
       scope.groups.map(({ chatId, userId }) => JSON.stringify([chatId, userId])),
     )
     return (
+      scope.corpId !== scope.botId &&
       groups.size + scope.directUsers.length > 0 &&
       groups.size === scope.groups.length &&
       new Set(scope.directUsers).size === scope.directUsers.length &&

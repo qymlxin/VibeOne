@@ -1,5 +1,6 @@
 import { businessRule, businessUrl, type BusinessRule } from './business.ts'
 import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
+import { wecomFields } from './wecom-scope.ts'
 import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
 import { z } from 'zod'
@@ -272,6 +273,7 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     if (deps.includes(values.id!)) throw Error('使用方不能依赖自身。')
   }
   if (template.kind === 'github') githubReplies(values)
+  if (template.kind === 'wecom') wecomFields(values)
   if (template.kind === 'feishu') feishuReplies(values)
   const key = keyFor(template, values)
   if (installed && (installed.key !== key || installed.kind !== template.kind))

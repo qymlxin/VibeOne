@@ -3,6 +3,7 @@ import {
   businessUrl,
   separateBusinessUrl,
 } from '../../packages/contracts/business.ts'
+import { wecomScope } from '../../packages/contracts/wecom-scope.ts'
 import { githubReplyPolicy, feishuReplyPolicy } from '../../packages/contracts/source-replies.ts'
 import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
 import {
@@ -285,6 +286,7 @@ const projectSchema = z.strictObject({
         .optional(),
     })
     .optional(),
+  wecom: wecomScope.safeExtend({ secret: secretRef }).optional(),
   bot: bot.optional(),
   resources: z.array(resource).default([]),
   dependencies: z
@@ -472,6 +474,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   const apps: string[] = []
   const mergeCredentials: string[] = []
   const replyCredentials: string[] = []
+  const wecomCredentials: string[] = []
   const draftCredentials: string[] = []
   for (const project of projects) {
     unique(ids(project.members), 'membership')
@@ -554,6 +557,15 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         register(project[type].secret, false)
         apps.push(type + '/' + project[type].appId)
       }
+    if (project.wecom) {
+      const { botId, secret: key, corpId } = project.wecom
+      register(key, false)
+      const value = secret(key)
+      if (!/^[\x21-\x7e]{8,4096}$/.test(value) || value === botId || value === corpId)
+        throw Error('Invalid WeCom bot secret')
+      apps.push('wecom/' + botId)
+      wecomCredentials.push(value)
+    }
     register(project.bot?.key, false)
     if (project.bot?.provider === 'enterprise') {
       const value = secret(project.bot.key)
@@ -624,6 +636,8 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     throw Error('Draft tokens must be dedicated to one service')
   if (replyCredentials.some((v) => count.get(v) !== 1))
     throw Error('Feedback tokens must be dedicated to one service')
+  if (wecomCredentials.some((v) => count.get(v) !== 1))
+    throw Error('WeCom bot credentials must be dedicated to one service')
   unique(apps, 'chat application')
   unique(restricted, 'authority credential')
   if (restricted.some((value) => upstream.has(value)))

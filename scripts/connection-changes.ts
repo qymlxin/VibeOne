@@ -197,6 +197,7 @@ function routeList(project: Project, changes: Change[]) {
           ? url(project.bot.url)
           : project.bot.provider + '/' + project.bot.model,
       )
+    if (type === 'wecom' && project.wecom) add('wss://openws.work.weixin.qq.com')
     if ((type === 'dingtalk' || type === 'feishu') && project[type]) add(project[type].appId)
     if (type === 'github' && project.github) add(project.github.repository)
     if (type === 'gitlab' && project.gitlab) add(url(project.gitlab.projectUrl))
@@ -314,6 +315,21 @@ function policy(project: Project, key: string) {
           ...(kind === 'jira' && project.jira?.feedback
             ? { cloudId: project.jira.feedback.cloudId }
             : {}),
+        }
+      break
+    }
+    case 'wecom': {
+      const link = project.wecom
+      if (link)
+        return {
+          enterpriseDigest: hashObject(link.corpId),
+          botDigest: hashObject(link.botId),
+          groups: link.groups.length,
+          directUsers: link.directUsers.length,
+          allowlistDigest: hashObject([link.groups, link.directUsers]),
+          allowMissingCorp: link.allowMissingCorp,
+          allowMissingTime: link.allowMissingTime,
+          feedback: false,
         }
       break
     }

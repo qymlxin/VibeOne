@@ -50,6 +50,7 @@ import { ConnectionView } from './connection-view.tsx'
 const icons: Record<string, LucideIcon> = {
   feishu: MessageSquare,
   dingtalk: Inbox,
+  wecom: MessageSquare,
   github: GitBranch,
   gitlab: GitPullRequest,
   jira: ClipboardList,

@@ -16,6 +16,12 @@ const basic = (id: string) => ({
 export const fields: Record<string, Inputs> = {
   feishu: { appId: 'app1', conversations: 'chat1\nchat2' },
   dingtalk: { appId: 'app2', conversations: 'chat1' },
+  wecom: {
+    botId: 'aibot_example',
+    corpId: 'ww_example',
+    groups: 'wr_orders chen',
+    directUsers: 'lin',
+  },
   intake: {},
   github: { repository: 'demo/orders' },
   gitlab: { projectUrl: 'https://code.example/demo/orders', projectId: '42' },

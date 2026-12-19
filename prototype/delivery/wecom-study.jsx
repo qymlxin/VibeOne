@@ -3,8 +3,7 @@ import { useState } from 'react'
 import { Moon, Sun, MessageSquare, CircleDot } from 'lucide-react'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { draft } from '../../packages/contracts/connections.ts'
-import { wecomTemplate } from './wecom-template.ts'
-import { wecomFields } from './wecom-scope.ts'
+import { wecomTemplate } from '../../packages/contracts/wecom-template.ts'
 import { WecomProof, WecomNotice } from './wecom-view.tsx'
 
 const complete = {
@@ -33,11 +32,6 @@ const messages = [
     },
   },
 ]
-function prepare(template, values, installed) {
-  const row = draft(template, values, installed)
-  wecomFields(row.values)
-  return row
-}
 export function WecomStudy({ Modal }) {
   const [dark, theme] = useState(false)
   const [mode, set] = useState('accepted')
@@ -116,7 +110,7 @@ export function WecomStudy({ Modal }) {
         installed={[]}
         project="SHOP"
         commands="请由部署管理员核对方案。"
-        prepare={prepare}
+        prepare={draft}
         restore={() => []}
         save={() => {}}
         review={async () => ({

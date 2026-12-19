@@ -1,4 +1,4 @@
-import type { Template } from '../../packages/contracts/catalog.ts'
+import type { Template } from './catalog.ts'
 
 export const wecomTemplate: Template = {
   section: '业务收集',
