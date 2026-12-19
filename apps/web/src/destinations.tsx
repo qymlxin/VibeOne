@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   ArrowUpRight,
+  Download,
   ChartColumn,
   Activity,
   Box,
@@ -25,6 +26,7 @@ import { allowed, isActive, type Delivery, type Run } from '../../../packages/co
 import type { Detail, Integration, RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint, usePage, request } from './api.ts'
 import type { UsageReport, UsageWindow } from '../../../packages/contracts/usage.ts'
+import { AuditPanel } from './audit-panel.tsx'
 import { Usage } from './usage-view.tsx'
 import { Readiness } from './readiness-view.tsx'
 import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
@@ -587,10 +589,36 @@ function Integrations() {
   )
 }
 function Audit() {
+  const { ws, go, url, sessionRevision } = useApp()
+  const [open, change] = useState(false)
+  const admin = allowed(ws.member, 'admin')
   const [q, search] = useState('')
   const list = usePage('audit', 'all', q)
   return (
-    <PageShell subtitle="按最新事件排序，关联人员、对象、操作标识和证据。">
+    <PageShell
+      subtitle="按最新事件排序，关联人员、对象、操作标识和证据。"
+      action={
+        admin && (
+          <button
+            type="button"
+            aria-expanded={open}
+            className="outline"
+            onClick={() => change(!open)}
+          >
+            <Download size={15} />
+            {open ? '收起导出' : '导出记录'}
+          </button>
+        )
+      }
+    >
+      {open && admin && (
+        <AuditPanel
+          project={ws.project.id}
+          key={url + sessionRevision}
+          load={(params) => request(url + '/audit-export?' + params)}
+          collect={() => go('connections', 'audit')}
+        />
+      )}
       <div className="toolbar">
         <small>{list.data?.total ?? '–'} 条记录</small>
         <span className="grow" />

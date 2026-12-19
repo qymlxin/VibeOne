@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, Moon, Sun } from 'lucide-react'
-import { AuditPanel } from './audit-panel.tsx'
+import { AuditPanel } from '../../apps/web/src/audit-panel.tsx'
 export function AuditStudy() {
   const [open, change] = useState(true),
     [dark, toggle] = useState(false),

@@ -35,6 +35,8 @@ Object.assign(cfg, {
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
     { id: 'watch_admin', key: 'USER_WATCH_ADMIN' },
     { id: 'meter_admin', key: 'USER_METER_ADMIN' },
+    { id: 'audit_admin', key: 'USER_AUDIT_ADMIN' },
+    { id: 'audit_observer', key: 'USER_AUDIT_OBSERVER' },
     { id: 'watch_viewer', key: 'USER_WATCH_VIEWER' },
     { id: 'employee', subject: 'staff-id' },
   ],
@@ -66,6 +68,14 @@ const trafficTarget = {
 Object.assign(cfg, {
   projects: [
     ...cfg.projects,
+    {
+      id: 'TRACE',
+      name: '交接演练',
+      members: [
+        { id: 'audit_admin', name: '内审管理员', roles: ['admin'] },
+        { id: 'audit_observer', name: '内审观察员', roles: ['viewer'] },
+      ],
+    },
     {
       id: 'METER',
       name: '用量测试',
@@ -242,6 +252,12 @@ const privateConfig = loadConfig(cfg, (key) =>
   key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
 )
 secured.atomic(() => {
+  for (let i = 0; i < 513; i++)
+    secured.event(
+      'TRACE',
+      { id: 'audit_admin', name: '内审管理员' },
+      { type: 'probe.checked', subject: 'check-' + (i + 1), note: 'private note ' + i },
+    )
   const at = Date.now() - 1000
   for (const [i, elapsed] of [0, 1, 3, 4, 5, 8, 20, 32, 48, 55, 68, 88].entries()) {
     const startedAt = new Date(at - elapsed * 86400000).toISOString()

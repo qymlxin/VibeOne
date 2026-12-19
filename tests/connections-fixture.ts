@@ -31,6 +31,7 @@ export const fields: Record<string, Inputs> = {
   },
   alerts: {},
   metrics: {},
+  audit: {},
   webhook: {
     id: 'live',
     name: 'Live',

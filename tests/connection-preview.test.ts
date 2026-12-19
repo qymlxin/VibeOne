@@ -21,6 +21,8 @@ test('the catalog maps every template into a fully validated project without cha
   assert.deepEqual(review.issues, [])
   assert.equal(updated.resources.length, 12)
   assert.deepEqual(updated.runnerPolicy?.engines, ['codex', 'claude'])
+  assert.ok(updated.auditKey)
+  assert.notEqual(updated.auditKey, updated.metricsKey)
   assert.equal(updated.runnerKey, project.runnerKey)
   assert.notEqual(updated.github?.secret, project.github?.secret)
   assert.equal(updated.environments[1]?.delivery, 'webhook')

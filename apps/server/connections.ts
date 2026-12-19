@@ -15,7 +15,12 @@ import { authorize, digest, loadConfig, pluginGroups } from './config.ts'
 import type { Context } from './context.ts'
 import { Problem, requireThat } from './errors.ts'
 
-const toggles = { intake: 'intakeKey', alerts: 'alertKey', metrics: 'metricsKey' } as const
+const toggles = {
+  intake: 'intakeKey',
+  alerts: 'alertKey',
+  metrics: 'metricsKey',
+  audit: 'auditKey',
+} as const
 const single = {
   ...toggles,
   runner: 'runnerKey',
@@ -262,6 +267,7 @@ function write(project: Project, row: Draft, key: Reference) {
     }
     case 'intake':
     case 'metrics':
+    case 'audit':
     case 'alerts':
       project[toggles[kind]] = key('ACCESS')
       break

@@ -498,6 +498,7 @@ export const catalog: Template[] = [
     number('maxLines', '允许命中行数', '0'),
   ]),
   entry(hooks, 'alerts', 'Alertmanager', '告警进入事件中心，关联环境与需求。', [], generated),
+  entry(hooks, 'audit', '审计采集', '专用凭据仅可读取本项目的审计事件和关联编号。', [], generated),
   entry(hooks, 'metrics', '指标采集', '为 Prometheus 提供本项目的受保护指标端点。', [], generated),
   entry(
     hooks,

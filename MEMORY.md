@@ -309,3 +309,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Scope audit downloads to administrators and optional read-only collectors, use the minimal plugin event envelope and pin explicit audit intervals.
 - Prototype #audit-export passed keyboard, dark and light layouts at 1440, 390 and 320 pixels, invalid positions, canceled loading, retry and a two-batch download preview.
 - Add protected administrator and dedicated read-only machine endpoints with distinct credentials. Checked 1,003 interleaved events per project, concurrent additions, drift and cross-project position refusal.
+- Admins can review recent or incremental audit batches, retry an unchanged interval and request a read-only collector credential. Verified production UI downloads of 500 plus 13 events, privacy, keyboard and 320px dark layout.

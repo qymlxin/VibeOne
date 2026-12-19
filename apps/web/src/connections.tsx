@@ -73,6 +73,7 @@ const icons: Record<string, LucideIcon> = {
   loki: ScrollText,
   alerts: BellRing,
   metrics: Radio,
+  audit: ScrollText,
   subscription: Webhook,
 }
 const templates = catalog.map((t) => ({ ...t, icon: icons[t.kind] ?? Webhook }))

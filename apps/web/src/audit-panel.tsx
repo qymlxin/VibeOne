@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react'
 import { ArrowRight, Download, Plug, ShieldCheck } from 'lucide-react'
-import type { AuditBatch } from '../../packages/contracts/audit.ts'
+import type { AuditBatch } from '../../../packages/contracts/audit.ts'
 import './audit-panel.css'
 
 const clock = (at: string) => at.replace('T', ' ').slice(0, 19)
