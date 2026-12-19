@@ -25,6 +25,8 @@ In a [fresh demo](http://127.0.0.1:4317/#/VO/notifications), try **待澄清** f
 
 A requirement can have different reasons to notify you. For example, a task assignment and its deadline have separate read states. Use **我负责** for a prioritized list of your current work. If a refresh fails, marking pauses. Choose **重新加载** before retrying. If a notification has changed or disappeared, review the latest list first.
 
+[Withdrawing a requirement](requirement-withdrawal.md) clears its active reminders. Followers can still see that someone withdrew it. Restoration renews reminders for current responsibilities.
+
 ## Connect an internal client
 
 Use a project member credential. Replace `SHOP` in `GET /api/projects/SHOP/notifications?state=unread&kind=review&offset=0` with the current project. The server infers the person from the authenticated request. Use `state=all` for both states. Valid kinds are `all`, `assignment`, `review`, `clarification`, `deadline` and `following`.

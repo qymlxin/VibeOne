@@ -25,6 +25,8 @@
 
 同一需求可能有不同的提醒原因。例如，任务分派和截止日分别记录已读状态。要按优先级查阅当前工作，使用**我负责**。刷新失败会暂停标记，请点击**重新加载**后再试。若通知已变化或消失，请先核对最新列表。
 
+[撤回需求](requirement-withdrawal.zh-CN.md)会移除相关待办提醒。关注者仍可看到他人的撤回动作。恢复后按当前职责重新提醒。
+
 ## 接入内部客户端
 
 使用项目成员凭据，将 `GET /api/projects/SHOP/notifications?state=unread&kind=review&offset=0` 中的 `SHOP` 替换为当前项目编号。服务从请求身份确定成员。用 `state=all` 查看已读和未读。来源可选 `all`、`assignment`、`review`、`clarification`、`deadline`、`following`。

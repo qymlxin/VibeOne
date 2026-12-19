@@ -10,6 +10,8 @@
 
 - An **iteration** groups project requirements under a goal and dates. A **milestone** is a one-day iteration. **Closure** preserves the outcome and records where unfinished requirements went.
 
+- **Withdrawal** preserves a requirement at its current stage and removes it from active work. **Restoration** resumes the same requirement outside all open iterations.
+
 - **Work handover** moves selected requirement or unfinished task responsibilities to an eligible project member. It preserves historical decisions and does not change account permissions.
 
 - **Task** is one dependent piece of work. **Role** describes an assignment. An **agent run** is a single attempt by one SDK in a requirement's **working directory**. The **runner** is the project-authorized process executing it. The role grants no human permission.

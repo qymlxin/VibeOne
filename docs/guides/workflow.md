@@ -19,6 +19,8 @@ Membership grants access to project content, including source messages, audit it
 
 The [personal filter](../design/delivery/ownership.md) 我负责 combines open requirements you own with unfinished tasks assigned to you. Items are ordered by priority, then by earliest due date. Readiness counts tasks in development whose prerequisites have been met. Choosing a row with open assignments goes to its task list.
 
+If the scope needs reconsideration before release, [withdraw the requirement and restore it later](requirement-withdrawal.md). Product members and administrators can remove it from active work with a recorded reason. The original stage and reviews remain available.
+
 For a change of role or a departure, [hand over active responsibilities](ownership-handover.md) before or after access is revoked. Product members and administrators can move coordinators and open tasks together while retaining prior decisions and evidence.
 
 Open [我的通知](notifications.md) for assignments, decisions, due dates and changes on requirements you follow. Marking an item read keeps the underlying work and approvals intact.

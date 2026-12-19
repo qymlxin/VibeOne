@@ -12,6 +12,8 @@ An administrator can disable a local account in **成员与权限** immediately.
 - In **需求池**, choose **工作交接** beside **新建**. The initial **需交接** list includes assignments to missing members and people without the required role. Use **查看范围** to check a specific active member's open responsibilities. A removed configuration identity may appear by ID alone.
 - In a requirement overview, choose **协作成员 → 交接**. This opens that requirement's current responsibilities. A warning here or in [iteration risks](iterations.md) can point to a missing coordinator or an incompatible unfinished task assignment.
 
+[Withdrawn requirements](requirement-withdrawal.md) are outside this list. Once restored, check **需交接** for people who left the team or lost the required permissions.
+
 ## Confirm a change
 
 1. Check the project, requirement IDs and people. The count is in requirements, ten per page. A coordinator and each open task are separate checkboxes. Select up to 30 responsibilities on one page, using Space with the keyboard. Changing page or scope clears the selection. Choose a title to inspect the requirement before proceeding.

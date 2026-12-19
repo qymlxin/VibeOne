@@ -9,9 +9,11 @@ Open **迭代计划** in the project. Every member can read the plans. A product
 ## Schedule the work
 
 1. In **未结项**, select **新建迭代**. Give the plan a distinct name, a measurable goal and dates. A one-day plan is a milestone. Up to 32 open plans may overlap in one project. Each has room for 100 requirements, including those delivered.
-2. Select **排入需求**. Search by key or title. Press Space to select a row. Selections survive searches and page changes. Use **查看已选** to check the combined list before confirming. Only unfinished requirements outside all open plans appear. If someone assigns an item to another plan first, the entire submission fails. Reopen the picker to review the current list.
+2. Select **排入需求**. Search by key or title. Press Space to select a row. Selections survive searches and page changes. Use **查看已选** to check the combined list before confirming. Only active requirements outside all open plans appear. If someone assigns an item to another plan first, the entire submission fails. Reopen the picker to review the current list.
 3. To check a blocker, select the requirement. The link opens its latest details. Use **所在迭代** on the requirement overview to return to its current plan. A requirement can belong to only one open iteration.
 4. For a change in schedule, use **调整迭代**. To move a single unfinished item, choose **调整排期** beside it, select another unexpired plan with room or **退回待排期**, then record a reason. A delivered item stays in its plan. Returning an item keeps the original requirement.
+
+[Withdrawing a requirement](requirement-withdrawal.md) removes it from the open plan and the pool of scheduling candidates. Restoring it returns it to the backlog. Closed snapshots remain unchanged.
 
 ## Read the progress indicators
 
