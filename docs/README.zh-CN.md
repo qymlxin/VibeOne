@@ -20,6 +20,7 @@
 - [身份管理](design/delivery/identity.zh-CN.md)
 - [独立审批](design/delivery/accountability.zh-CN.md)
 - [AI 协作](design/delivery/collaboration.zh-CN.md)
+- [个人负责与改派](design/delivery/ownership.zh-CN.md)
 - [代码评审](design/delivery/code-review.zh-CN.md)
 - [逐条验收与复测](design/delivery/acceptance.zh-CN.md)
 - [构建检查](design/delivery/builds.zh-CN.md)

@@ -20,6 +20,7 @@
 - [Identity](design/delivery/identity.md)
 - [Independent approval](design/delivery/accountability.md)
 - [AI handoffs](design/delivery/collaboration.md)
+- [Assigned work](design/delivery/ownership.md)
 - [Change review](design/delivery/code-review.md)
 - [Acceptance evidence](design/delivery/acceptance.md)
 - [CI checks](design/delivery/builds.md)

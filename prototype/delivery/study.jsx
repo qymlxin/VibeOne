@@ -1,3 +1,4 @@
+import { AssignmentStudy } from './assignment.jsx'
 import { AcceptanceStudy } from './acceptance-study.jsx'
 import { ScreenStudy } from './screen-study.jsx'
 import { ResponsibilityStudy } from './responsibility.jsx'
@@ -306,8 +307,10 @@ function Study() {
     }
   }, [message])
   const shown = list.filter(
-    ([key, title, phase]) =>
-      (filter === 1 || (filter === 0 ? phase < 8 : fav.includes(key))) &&
+    ([key, title, phase, , person]) =>
+      (filter === 3
+        ? phase < 8 && (person === 0 || key === 'VO-127')
+        : filter === 1 || (filter === 0 ? phase < 8 : fav.includes(key))) &&
       (key + ' ' + title).toLowerCase().includes(query.toLowerCase()),
   )
   const row = list.find((r) => r[0] === id)
@@ -432,7 +435,7 @@ function Study() {
                 {query ? <Icon label="清空" icon={X} onClick={() => search('')} /> : <kbd>/</kbd>}
               </div>
               <div className="filters">
-                {['进行中', '全部', '已关注'].map((label, i) => (
+                {['进行中', '全部', '已关注', '我负责'].map((label, i) => (
                   <button
                     key={label}
                     className={i === filter ? 'selected' : ''}
@@ -460,7 +463,7 @@ function Study() {
                   <button
                     key={k}
                     className={'item' + (k === id ? ' chosen' : '')}
-                    onClick={() => openItem(k)}
+                    onClick={() => openItem(k, filter === 3 && k === 'VO-127' ? 2 : 0)}
                   >
                     <div>
                       <code>{k}</code>
@@ -473,6 +476,11 @@ function Study() {
                       <span className="grow" />
                       <Avatar idx={o} />
                     </div>
+                    {filter === 3 && (
+                      <span className="mine-note">
+                        {o === 0 ? '需求负责人' : '任务 2 项 · 待开工'}
+                      </span>
+                    )}
                   </button>
                 ))
               ) : (
@@ -939,7 +947,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#acceptance' ? (
+  location.hash === '#assignment' ? (
+    <AssignmentStudy Modal={Modal} />
+  ) : location.hash === '#acceptance' ? (
     <AcceptanceStudy Modal={Modal} />
   ) : location.hash === '#wireflow' ? (
     <ScreenStudy />
