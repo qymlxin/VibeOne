@@ -34,6 +34,7 @@
     "worker": "node --experimental-strip-types apps/runner/main.ts",
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",
+    "verify:tempo": "node --experimental-strip-types scripts/tempo-lab.ts",
     "verify:databases": "node --experimental-strip-types scripts/database-lab.ts",
     "verify:resources": "node --experimental-strip-types scripts/resource-lab.ts",
     "verify:runtimes": "node --experimental-strip-types scripts/runtime-lab.ts",

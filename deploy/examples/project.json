@@ -193,6 +193,29 @@
           "owner": "Operations"
         },
         {
+          "id": "search",
+          "name": "Search cluster",
+          "type": "search",
+          "url": "https://search.example",
+          "bearer": "SHOP_SEARCH_READ",
+          "minimum": "green",
+          "scheme": "ApiKey",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "trace-errors",
+          "name": "Error traces",
+          "type": "tempo",
+          "url": "https://tempo.example",
+          "bearer": "SHOP_TEMPO_READ",
+          "query": "{ resource.service.name = \"orders\" && status = error }",
+          "windowMinutes": 15,
+          "maxTraces": 0,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
           "id": "availability",
           "type": "prometheus",
           "name": "Prometheus target health",

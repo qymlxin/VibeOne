@@ -435,6 +435,31 @@ export const catalog: Template[] = [
     '验证 PING 响应，无需读取任何键。',
     databaseFields('6379', '使用仅允许 PING 的具名 ACL 账户。'),
   ),
+  resource('search', 'Elasticsearch / OpenSearch', '检查集群分片健康状态。', [
+    url('服务地址', 'https://search.example'),
+    select('scheme', '认证方式', [
+      ['Bearer', 'Bearer'],
+      ['ApiKey', 'ApiKey'],
+    ]),
+    {
+      ...select('minimum', '最低健康状态', [
+        ['green', '绿色'],
+        ['yellow', '黄色及以上'],
+      ]),
+      hint: '黄色表示部分副本尚未分配。',
+    },
+  ]),
+  resource('tempo', 'Grafana Tempo', '通过 TraceQL 检查命中的异常链路数量。', [
+    url('服务地址', 'https://tempo.example'),
+    text('tenant', '租户编号', undefined, { optional: true, hint: '单租户留空。', limit: 80 }),
+    {
+      ...query,
+      placeholder: '{ status = error }',
+      hint: '填写 TraceQL 条件，勿包含密钥或用户信息。',
+    },
+    { ...number('windowMinutes', '时间范围（分钟）', '15'), hint: '1 至 1440 分钟。' },
+    { ...number('maxTraces', '最多允许链路数', '0'), hint: '0 至 99 条，按链路去重。' },
+  ]),
   resource('prometheus', 'Prometheus', '根据 PromQL 结果及阈值判断健康状态。', [
     url('服务地址', 'https://metrics.example'),
     auth,

@@ -356,6 +356,8 @@ export const resourceTypes = [
   'http',
   'kubernetes',
   'runtime',
+  'search',
+  'tempo',
   'prometheus',
   'loki',
   'postgres',

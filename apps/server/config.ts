@@ -58,7 +58,26 @@ const tlsDatabase = base.extend({
   password: secretRef,
 })
 const port = z.number().int().min(1).max(65535)
+const observedService = service.extend({
+  url: endpoint.refine((value) => !new URL(value).search, 'Unexpected query parameters'),
+  bearer: secretRef,
+})
 const resource = z.discriminatedUnion('type', [
+  observedService.extend({
+    type: z.literal('search'),
+    scheme: z.enum(['Bearer', 'ApiKey']).default('Bearer'),
+    minimum: z.enum(['green', 'yellow']).default('green'),
+  }),
+  observedService.extend({
+    type: z.literal('tempo'),
+    query: z.string().trim().min(1).max(1200),
+    tenant: z
+      .string()
+      .regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/)
+      .optional(),
+    windowMinutes: z.int().min(1).max(1440).default(15),
+    maxTraces: z.int().min(0).max(99).default(0),
+  }),
   service.extend({ type: z.literal('http') }),
   service.extend({
     type: z.literal('runtime'),

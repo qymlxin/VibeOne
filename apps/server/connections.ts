@@ -125,6 +125,24 @@ function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
     case 'http':
     case 'node':
       return { ...service, type: kind }
+    case 'search':
+      return {
+        ...service,
+        type: kind,
+        bearer: key('TOKEN', 'operator'),
+        scheme: v.scheme as 'Bearer' | 'ApiKey',
+        minimum: v.minimum as 'green' | 'yellow',
+      }
+    case 'tempo':
+      return {
+        ...service,
+        type: kind,
+        bearer: key('TOKEN', 'operator'),
+        ...(v.tenant ? { tenant: v.tenant } : {}),
+        query: v.query!,
+        windowMinutes: Number(v.windowMinutes),
+        maxTraces: Number(v.maxTraces),
+      }
     case 'prometheus':
       return {
         ...service,

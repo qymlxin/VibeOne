@@ -215,13 +215,22 @@ function policy(project: Project, key: string) {
           deployment: item.deployment,
           image: item.image,
         }
+      if (item.type === 'search') return { ...base, minimum: item.minimum, scheme: item.scheme }
+      if (item.type === 'tempo')
+        return {
+          ...base,
+          tenant: item.tenant,
+          windowMinutes: item.windowMinutes,
+          maxTraces: item.maxTraces,
+          queryDigest: digest(item.query),
+        }
       if (item.type === 'prometheus' || item.type === 'loki')
         return {
           ...base,
           queryDigest: digest(item.query),
           ...('threshold' in item
             ? { operator: item.operator, threshold: item.threshold }
-            : { windowMinutes: item.windowMinutes }),
+            : { windowMinutes: item.windowMinutes, maxLines: item.maxLines }),
         }
       return base
     }

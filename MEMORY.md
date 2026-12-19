@@ -264,3 +264,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Validated four service forms at 320, 390, 760 and 1440 px, including the dark theme, TLS hints, secret-free fields, default ports and focus return.
 - Added MySQL and Redis to connection plans, resources, incident monitoring and release checks. Real isolated MySQL 8.0.42 and Redis 8.10.3 passed minimal-permission, CA, hostname, password, reconnect and outage checks. Fifteen focused tests include stalled socket cleanup.
 - Prototyped resource filters and shorter admin guidance for empty inventories. Validated keyboard selection and the smallest view at both themes.
+- Added Elasticsearch and OpenSearch cluster health plus tenant-scoped Grafana Tempo with bounded reads and redacted evidence. Verified 24 focused tests and real Tempo 3.1.2 OTLP ingestion, tenant separation, thresholds and service loss in a disposable Linux guest.

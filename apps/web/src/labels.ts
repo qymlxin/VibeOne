@@ -108,6 +108,8 @@ export const resourceText: Record<ResourceType, string> = {
   redis: 'Redis',
   kubernetes: 'Kubernetes',
   runtime: '部署目标',
+  search: 'Elasticsearch / OpenSearch',
+  tempo: 'Grafana Tempo',
   prometheus: 'Prometheus',
   loki: 'Loki',
 }

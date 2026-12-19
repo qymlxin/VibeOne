@@ -506,7 +506,7 @@ export function Resources() {
         <Empty>
           {ws.resources.length
             ? '未找到符合条件的资源。'
-            : '此项目尚未配置资源。可通过项目配置连接 HTTP、主机、Kubernetes、PostgreSQL、Prometheus 或 Loki。'}
+            : '项目尚未配置资源。管理员可在「接入配置」中添加检查。'}
         </Empty>
       )}
     </PageShell>

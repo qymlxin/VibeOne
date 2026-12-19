@@ -47,9 +47,7 @@ export function MonitorStudy({ Modal }) {
         ))}
       </select>
       {mode === 'none' ? (
-        <div className="empty">
-          项目尚未配置资源。管理员可在「接入配置」中添加检查。
-        </div>
+        <div className="empty">项目尚未配置资源。管理员可在「接入配置」中添加检查。</div>
       ) : filter && filter !== 'HTTP' ? (
         <div className="empty">未找到符合条件的资源。</div>
       ) : (

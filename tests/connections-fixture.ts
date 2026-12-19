@@ -52,6 +52,8 @@ export const fields: Record<string, Inputs> = {
   monitor: { id: 'api' },
   http: { ...basic('api') },
   node: { ...basic('node') },
+  search: { ...basic('search') },
+  tempo: { ...basic('tempo'), tenant: 'team.one', query: '{ status = error }' },
   prometheus: { ...basic('prometheus'), query: 'up' },
   mysql: {
     id: 'mysql',

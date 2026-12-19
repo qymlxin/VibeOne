@@ -22,6 +22,8 @@ import {
   Server,
   ShieldCheck,
   Webhook,
+  Search,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react'
 import { catalog } from '../../../packages/contracts/catalog.ts'
@@ -63,6 +65,8 @@ const icons: Record<string, LucideIcon> = {
   postgres: Database,
   mysql: Database,
   redis: Layers,
+  search: Search,
+  tempo: Workflow,
   prometheus: ChartSpline,
   loki: ScrollText,
   alerts: BellRing,

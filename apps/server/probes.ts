@@ -21,6 +21,49 @@ const measured = (ok: boolean, summary: string): Sample => ({
   summary,
 })
 const unknown = (summary: string): Sample => ({ status: 'unknown', summary })
+const clusterHealth = z.object({
+  status: z.enum(['green', 'yellow', 'red']),
+  timed_out: z.boolean(),
+  number_of_nodes: z.int().min(1),
+})
+const traces = z.object({
+  traces: z
+    .array(
+      z.object({
+        traceID: z
+          .string()
+          .regex(/^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i)
+          .refine((id) => !/^[0]+$/.test(id)),
+      }),
+    )
+    .max(100),
+  metrics: z.object({
+    completedJobs: z.int().nonnegative().optional(),
+    totalJobs: z.int().nonnegative().optional(),
+    failedJobs: z.literal(0).optional(),
+    skippedBlocks: z.literal(0).optional(),
+  }),
+  partial: z.literal(false).optional(),
+  warnings: z.array(z.never()).optional(),
+  error: z.never().optional(),
+})
+function traceSummary(r: Extract<ResourceConfig, { type: 'tempo' }>, json: unknown) {
+  const data = traces.parse(json)
+  const { totalJobs, completedJobs } = data.metrics
+  const count = new Set(data.traces.map((t) => t.traceID.toLowerCase())).size
+  const over = count > r.maxTraces
+  if (!over && (!totalJobs || completedJobs !== totalJobs || data.traces.length > r.maxTraces))
+    return unknown('链路搜索未完整返回')
+  return measured(
+    !over,
+    r.windowMinutes +
+      ' min · ' +
+      (over ? '至少 ' : '匹配 ') +
+      count +
+      ' 条链路 · 阈值 ≤ ' +
+      r.maxTraces,
+  )
+}
 const sample = z.tuple([z.number(), z.string().trim().min(1)])
 const prometheus = z.object({
   status: z.literal('success'),
@@ -150,6 +193,17 @@ async function sampleResource(
   let url = new URL(r.url)
   if (r.type === 'kubernetes')
     url = path(r.url, '/apis/apps/v1/namespaces/' + r.namespace + '/deployments/' + r.deployment)
+  if (r.type === 'search') url = path(r.url, '/_cluster/health', { timeout: '5s' })
+  if (r.type === 'tempo') {
+    const end = Math.floor(time / 1000)
+    url = path(r.url, '/api/search', {
+      q: r.query,
+      limit: String(r.maxTraces + 1),
+      start: String(end - r.windowMinutes * 60),
+      end: String(end),
+      spss: '1',
+    })
+  }
   if (r.type === 'prometheus') url = path(r.url, '/api/v1/query', { query: r.query, timeout: '5s' })
   if (r.type === 'loki')
     url = path(r.url, '/loki/api/v1/query_range', {
@@ -159,10 +213,25 @@ async function sampleResource(
       end: String(time) + '000000',
     })
   const response = await fetch(url, {
-    headers: r.bearer ? { authorization: 'Bearer ' + config.secret(r.bearer) } : {},
+    headers: {
+      ...(r.bearer
+        ? {
+            authorization:
+              (r.type === 'search' ? r.scheme : 'Bearer') + ' ' + config.secret(r.bearer),
+          }
+        : {}),
+      ...(r.type === 'tempo' && r.tenant ? { 'x-scope-orgid': r.tenant } : {}),
+      ...(r.type === 'search' || r.type === 'tempo'
+        ? { 'cache-control': 'no-cache', accept: 'application/json' }
+        : {}),
+    },
     redirect: 'error',
     signal: AbortSignal.timeout(7000),
   })
+  if ((r.type === 'search' || r.type === 'tempo') && response.status !== 200) {
+    await response.body?.cancel()
+    return unknown('服务未返回完整结果 · HTTP ' + response.status)
+  }
   if (!response.ok || r.type === 'http') {
     await response.body?.cancel()
     return measured(response.ok, 'HTTP ' + response.status)
@@ -170,6 +239,21 @@ async function sampleResource(
   const body = await limitedText(response, 4 * 1024 * 1024)
   if (r.type === 'node') return nodeSummary(body)
   const json: unknown = JSON.parse(body)
+  if (r.type === 'tempo') return traceSummary(r, json)
+  if (r.type === 'search') {
+    const data = clusterHealth.parse(json)
+    if (data.timed_out) return unknown('读取集群状态超时')
+    const colors = { green: '绿色', yellow: '黄色', red: '红色' }
+    return measured(
+      data.status === 'green' || (r.minimum === 'yellow' && data.status === 'yellow'),
+      '集群' +
+        colors[data.status] +
+        ' · ' +
+        data.number_of_nodes +
+        ' 个节点 · 最低要求' +
+        colors[r.minimum],
+    )
+  }
   if (r.type === 'kubernetes') {
     const data = deploymentObject.parse(json)
     const { metadata, spec, status } = data
