@@ -39,3 +39,13 @@ The response panel offers a single read-only SRE request for linked incidents. R
 Check both versions at enqueue and again at handoff to the worker. Reject client-supplied incident data. A new entry or recovery after the lease started must not block the operator’s response. Keep the shared snapshot in execution details. If it is stale, display a warning and a link to the live event. The run cannot change the incident. No new SDK surface or remote command is introduced.
 
 Only the incident fields are minimized here. The ordinary requirement, design, recent review, release context and repository still go through the usual project policy, so they must be safe for the selected provider.
+
+### Personal incident reminders
+
+The [GitLab To-Do List](https://docs.gitlab.com/user/todos/) connects work to a current assignee and the [GitHub inbox](https://docs.github.com/en/account-and-profile/managing-subscriptions-and-notifications-on-github/viewing-and-triaging-notifications/managing-notifications-from-your-inbox) lets people filter by reason. Use the same private [notification center](notifications.md) for incident response, including events with no linked requirement. No chat, e-mail, paging or automatic AI submission.
+
+Unclaimed events, missing reviews after recovery and new owner evidence awaiting verification go to current operators and administrators. A handoff addresses the current operator. An ordinary progress update does not reset their read receipt. One private row groups each active contributor’s open corrective actions per event with the earliest UTC deadline. Changing or reopening an assignment renews the notice. Narrowing it can keep a read receipt if the deadline is unchanged. Completing an action removes it from pending work. Unavailable owners remain visible to operators for manual reassignment in incident response.
+
+Show assignments immediately, then mark them unread on the due day and once more when overdue. Read receipts use the observed UTC phase and never advance past the last delivered topic. Use a distinct subject key for each incident, backfill at startup, update on every incident write, and read titles only for the requested page. Filter recipients and roles before counting, paging and acknowledging. No copies of logs, people or evidence in the notice body.
+
+Add one incident reason to the existing selector. A compact row shows the incident title, optional requirement key, next action, count and due date. Retain the existing separate read button, error, empty, pending and focus states. Opening the row leads to the exact project event. Verify handoff, resolution, narrowing, overdue phases, anonymous source data, private receipts, keyboard, both themes and narrow screens before rollout.
