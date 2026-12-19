@@ -21,6 +21,9 @@ function print(entry?: Entry) {
         state: entry.state,
         updatedAt: entry.updatedAt,
         container: entry.host?.container,
+        compose: entry.host?.compose
+          ? { phase: entry.host.compose.phase, previous: entry.host.previous }
+          : undefined,
         report: entry.report,
       },
       null,

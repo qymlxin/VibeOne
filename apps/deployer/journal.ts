@@ -18,11 +18,16 @@ type ContainerIntent =
   | { phase: 'preparing' }
   | { phase: 'staged'; identity: string; reviews?: Restoration[] }
   | { phase: 'starting'; identity: string }
+type ComposeIntent =
+  | { phase: 'preparing' }
+  | { phase: 'replacing'; baseline: string }
+  | { phase: 'submitting'; baseline: string; override: string }
 export type HostChange = {
   previous: string
   next: string
   identity: string
   container?: ContainerIntent
+  compose?: ComposeIntent
 }
 export interface Entry {
   job: Deployment
@@ -140,7 +145,7 @@ export class Journal {
     current: Entry,
     update:
       | { state: 'applying'; change: Change }
-      | { state: 'applying'; host: Omit<HostChange, 'container'> }
+      | { state: 'applying'; host: Omit<HostChange, 'container' | 'compose'> }
       | { state: 'uncertain' }
       | { state: 'receipt'; report: NonNullable<Entry['report']>; appliedIdentity?: string }
       | { state: 'settled' },
@@ -167,6 +172,7 @@ export class Journal {
       const kind = current.job.runtime?.kind
       if (kind === 'docker' || kind === 'podman')
         next.host = { ...update.host, container: { phase: 'preparing' } }
+      if (kind === 'compose') next.host = { ...update.host, compose: { phase: 'preparing' } }
     }
     return this.save(current, next)
   }
@@ -186,6 +192,32 @@ export class Journal {
     return this.save(current, {
       ...current,
       host: { ...host, container: { phase, identity } },
+      updatedAt: new Date().toISOString(),
+    })
+  }
+  composeCheckpoint(current: Entry, phase: 'replacing' | 'submitting', fingerprint: string) {
+    const host = current.host
+    const previous = host?.compose
+    if (
+      !host ||
+      current.job.runtime?.kind !== 'compose' ||
+      current.state !== 'applying' ||
+      !validDigest(fingerprint)
+    )
+      throw new Conflict('Invalid Compose checkpoint')
+    let compose: ComposeIntent
+    if (phase === 'replacing' && previous?.phase === 'preparing') {
+      compose = { phase, baseline: fingerprint }
+    } else if (
+      phase === 'submitting' &&
+      previous?.phase === 'replacing' &&
+      previous.baseline !== fingerprint
+    ) {
+      compose = { phase, baseline: previous.baseline, override: fingerprint }
+    } else throw new Conflict('Compose checkpoint out of order')
+    return this.save(current, {
+      ...current,
+      host: { ...host, compose },
       updatedAt: new Date().toISOString(),
     })
   }

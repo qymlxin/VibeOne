@@ -52,6 +52,11 @@ export function hostDelivery(
         if (current.digest === intent.next && identity !== intent.identity) {
           // A name and image digest alone cannot distinguish an unstarted or substituted container.
           if (
+            (intent.compose &&
+              (intent.compose.phase !== 'submitting' ||
+                !observed.started ||
+                !observed.compose ||
+                observed.compose.override !== intent.compose.override)) ||
             (intent.container &&
               (intent.container.phase !== 'starting' || intent.container.identity !== identity)) ||
             ((runtime.kind === 'docker' || runtime.kind === 'podman') && !observed.started)
@@ -70,11 +75,32 @@ export function hostDelivery(
           verified &&
           healthy &&
           current.digest === intent.previous &&
-          identity === intent.identity
+          (intent.compose?.phase === 'replacing'
+            ? runtime.kind === 'compose' &&
+              observed.compose !== undefined &&
+              observed.compose.baseline === intent.compose.baseline
+            : identity === intent.identity)
         ) {
           // A human has confirmed no pending manager operation. Also require the absence of staging drift.
           if (!(await driver.candidate(current.digest, signal).catch(() => undefined)))
             return hold(entry)
+          if (intent.compose?.phase === 'replacing') {
+            // A human restored the previous bytes. Re-read after verifying the staged image.
+            const final = await driver.read(signal).catch(() => undefined)
+            if (
+              !final?.healthy ||
+              final.current.digest !== intent.previous ||
+              final.identity !== identity ||
+              final.compose?.baseline !== intent.compose.baseline ||
+              signal.aborted
+            )
+              return hold(entry)
+            return finish(
+              entry,
+              false,
+              'Operator verified the original Compose service and configuration before submission. No activation requested.',
+            )
+          }
           const container = intent.container
           if (container?.phase === 'staged' && container.reviews?.length) {
             if (!(await driver.parked?.(intent.next, container.identity).catch(() => false)))
@@ -140,12 +166,16 @@ export function hostDelivery(
     })
     try {
       await driver.apply(previous, candidate, signal, (phase, identity) => {
-        applying = journal.checkpoint(applying, phase, identity)
+        applying =
+          phase === 'replacing' || phase === 'submitting'
+            ? journal.composeCheckpoint(applying, phase, identity)
+            : journal.checkpoint(applying, phase, identity)
       })
     } catch (error) {
       if (
         error instanceof Unchanged &&
-        (!applying.host?.container || applying.host.container.phase === 'preparing')
+        (!applying.host?.container || applying.host.container.phase === 'preparing') &&
+        (!applying.host?.compose || applying.host.compose.phase === 'preparing')
       )
         return finish(applying, false, 'Precondition failed. No live change submitted.')
       // The manager may have accepted the update before the connection ended.

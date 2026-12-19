@@ -80,7 +80,8 @@ function readContainer(data: string, profile: ImageProfile) {
     !owner ||
     mounts === undefined ||
     extra !== undefined ||
-    (profile.kind === 'compose' ? status !== undefined : !status || !startedAt)
+    !status ||
+    !startedAt
   )
     throw Error('Unexpected container response')
   const digest = imageDigest(profile, image)
@@ -90,14 +91,11 @@ function readContainer(data: string, profile: ImageProfile) {
     /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(since) &&
     Date.parse(since) > 0
   const neverStarted = since === '0001-01-01T00:00:00Z'
-  if (
-    profile.kind !== 'compose' &&
-    !(
-      (status === 'running' && running === 'true' && started) ||
-      ((status === 'exited' || status === 'stopped') && running === 'false' && started) ||
-      (status === 'created' && running === 'false' && neverStarted)
-    )
-  )
+  if (!(
+    (status === 'running' && running === 'true' && started) ||
+    ((status === 'exited' || status === 'stopped') && running === 'false' && started) ||
+    (status === 'created' && running === 'false' && neverStarted)
+  ))
     throw Error('Uncertain container state')
   return {
     status,
@@ -131,7 +129,8 @@ async function container(profile: SingleProfile | Compose, run: Invoke, name: st
     owner,
     health,
     '{{len .Mounts}}',
-    ...(profile.kind === 'compose' ? [] : ['{{.State.Status}}', '{{json .State.StartedAt}}']),
+    '{{.State.Status}}',
+    '{{json .State.StartedAt}}',
   ].join('|')
   return readContainer(
     await run(engine, ['container', 'inspect', '--format', format, name]),
@@ -243,6 +242,7 @@ function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
 }
 function compose(p: Compose, run: Invoke, seconds: number): Driver {
   async function read(): Promise<Snapshot> {
+    const base = await fileIdentity(p.file)
     await checkedText(p.file, p.checksum)
     const before = await fileIdentity(p.override)
     const id = await run('docker', [...composeArgs(p), 'ps', '--all', '--quiet', p.name])
@@ -253,26 +253,57 @@ function compose(p: Compose, run: Invoke, seconds: number): Driver {
     if ((await checkedText(p.override)) !== composeOverride(p, state.digest))
       throw Error('Override drift')
     const status = await probe(p.port, p.probe)
-    if (before !== (await fileIdentity(p.override)))
-      throw Error('Override changed during inspection')
+    if (before !== (await fileIdentity(p.override)) || base !== (await fileIdentity(p.file)))
+      throw Error('Compose inputs changed during inspection')
     return {
       current: { digest: state.digest },
       identity: hash(id + before),
+      started: state.started,
+      compose: {
+        baseline: hash(
+          JSON.stringify([
+            id,
+            state.name,
+            state.startedAt,
+            state.owner,
+            state.digest,
+            base,
+            p.checksum,
+          ]),
+        ),
+        override: before,
+        base,
+      },
       healthy: state.healthy && status.healthy,
     }
   }
   return {
     read,
     candidate: (digest) => staged(p, run, digest),
-    async apply(previous, next, signal) {
+    async apply(previous, next, signal, checkpoint) {
+      if (!checkpoint || !previous.compose)
+        throw new Unchanged('A durable Compose journal is required')
       await staged(p, run, next.digest)
-      assertSnapshot(previous, await read(), signal)
+      const current = await read()
+      assertSnapshot(previous, current, signal)
+      if (current.compose?.baseline !== previous.compose.baseline) throw new Unchanged()
+      checkpoint('replacing', previous.compose.baseline)
+      signal.throwIfAborted()
       await replaceFile(
         p.override,
         composeOverride(p, previous.current.digest),
         composeOverride(p, next.digest),
       )
       await checkedText(p.file, p.checksum)
+      const replacement = await fileIdentity(p.override)
+      if (
+        (await checkedText(p.override)) !== composeOverride(p, next.digest) ||
+        replacement !== (await fileIdentity(p.override)) ||
+        previous.compose.base !== (await fileIdentity(p.file))
+      )
+        throw Error('Compose inputs changed before submission')
+      signal.throwIfAborted()
+      checkpoint('submitting', replacement)
       await run(
         'docker',
         [

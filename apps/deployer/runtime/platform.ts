@@ -13,8 +13,12 @@ export type Snapshot = {
   identity: string
   healthy: boolean
   started?: boolean
+  compose?: { baseline: string; override: string; base: string }
 }
-export type ContainerCheckpoint = (phase: 'staged' | 'starting', identity: string) => void
+export type ContainerCheckpoint = (
+  phase: 'staged' | 'starting' | 'replacing' | 'submitting',
+  identity: string,
+) => void
 export interface Driver {
   read(signal?: AbortSignal): Promise<Snapshot>
   candidate(digest: string, signal?: AbortSignal): Promise<RuntimeVersion>

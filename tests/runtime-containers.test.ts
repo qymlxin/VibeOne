@@ -73,7 +73,17 @@ test('Compose only applies a pinned override to one service and rejects drift in
     assert.equal(program, 'docker')
     if (args[0] === 'image') return JSON.stringify([next])
     if (args[0] === 'container')
-      return [id, 'shop-orders-1', image, 'true', 'shop/orders', 'healthy', 1].join('|')
+      return [
+        id,
+        'shop-orders-1',
+        image,
+        'true',
+        'shop/orders',
+        'healthy',
+        1,
+        'running',
+        JSON.stringify('2026-05-12T10:01:02.000Z'),
+      ].join('|')
     if (args.includes('ps')) return id
     updates.push(args)
     return ''
@@ -81,7 +91,10 @@ test('Compose only applies a pinned override to one service and rejects drift in
   const current = await driver.read(),
     candidate = await driver.candidate(nextDigest)
   assert.equal(current.healthy, true)
-  await driver.apply(current, candidate, signal)
+  await assert.rejects(driver.apply(current, candidate, signal), /durable Compose journal/)
+  const checkpoints: string[] = []
+  await driver.apply(current, candidate, signal, (phase) => checkpoints.push(phase))
+  assert.deepEqual(checkpoints, ['replacing', 'submitting'])
   assert.equal(await readFile(profile.override, 'utf8'), composeOverride(profile, nextDigest))
   assert.deepEqual(updates[0]?.slice(-10), [
     'up',
