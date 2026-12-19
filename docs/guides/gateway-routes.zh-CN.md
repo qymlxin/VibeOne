@@ -18,7 +18,7 @@
 | `/orders/admin/` | `internal` | internal 100% | internal 100% |
 | `/billing/` | `blue`、`green` | green 100% | blue 100% |
 
-对规范 URL，多路径规则区分大小写并按完整路径段匹配。`/orders/admin` 和 `/orders/admin/42` 由 `internal` 处理，`/orders/administer/` 参加订单分流，`/orders-old` 返回 404。转发时保留路径前缀。由入口统一处理 URL 规范化、鉴权、歧义编码及重复分隔符，不能以路径代替授权。每个生效上游都要支持该路径下的健康端点，例如 `/orders/admin/healthz`。避免父路径健康地址被更长的规则匹配。
+对规范 URL，多路径规则区分大小写并按完整路径段匹配。`/orders/admin` 和 `/orders/admin/42` 由 `internal` 处理，`/orders/administer/` 参加订单分流，`/orders-old` 返回 404。默认转发完整路径。若上游从 `/` 提供服务，可[按路由选择移除前缀](gateway-prefix.zh-CN.md)。由入口统一处理 URL 规范化、鉴权、歧义编码及重复分隔符，不能以路径代替授权。每个生效上游都要支持该路径下的健康端点，例如 `/orders/admin/healthz`。避免父路径健康地址被更长的规则匹配。
 
 ## 2. 分开保管主机配置与 CI 文件
 

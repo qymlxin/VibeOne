@@ -70,7 +70,7 @@ For a pre-existing generated NGINX route with a non-root prefix, reconcile pendi
 
 ### Multiple paths on one gateway
 
-[Set up and revise path-specific traffic](gateway-routes.md) on NGINX, Traefik, Caddy and HAProxy. Each multi-path listener uses a static allowlist for each of 2–8 path prefixes. The browser can export candidate weights from a local editing template. CI can package this one route file with `pack-route`. Existing single-prefix profiles and files remain compatible.
+[Set up and revise path-specific traffic](gateway-routes.md) on NGINX, Traefik, Caddy and HAProxy. Each multi-path listener uses a static allowlist for each of 2–8 path prefixes. The browser can export candidate weights from a local editing template. CI can package this one route file with `pack-route`. Existing single-prefix profiles and files remain compatible. For applications that serve the root path under a public prefix, [choose how the gateway forwards each request](gateway-prefix.md).
 
 ## Run and reconcile
 
@@ -98,4 +98,4 @@ Only use a disposable Linux VM. Prepare Docker with Compose, a single-node Swarm
 npm run verify:runtimes -- --disposable 127.0.0.1:5050/vo/orders "$OLD" "$NEW"
 ```
 
-Append one or more engine IDs to run a subset. Each selected gateway runs a single-prefix case and a three-path case. The script creates real resources and temporary listeners. It checks forged and duplicate requests, the active digest and HTTP responses, a 25/75 split over 20 requests for each gateway, rejection of other hosts and paths, rollback and two authenticated receipts per target. The callback service is local. This verifies one Linux host. Multi-node placement, TLS ingress, production load and real provider permissions require separate checks.
+Append one or more engine IDs to run a subset. Each selected gateway runs four cases covering the original single and three-path profiles, single prefix removal and mixed forwarding. The script creates real resources and temporary listeners. It checks forged and duplicate requests, the active digest and HTTP responses, a 25/75 split over 20 requests for each gateway, rejection of other hosts and paths, rollback and two authenticated receipts per target. The callback service is local. This verifies one Linux host. Multi-node placement, TLS ingress, production load and real provider permissions require separate checks.

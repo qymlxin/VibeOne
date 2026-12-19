@@ -18,7 +18,7 @@ For example, the [private Traefik profile](../../deploy/examples/runtime/multi/c
 | `/orders/admin/` | `internal` | internal 100% | internal 100% |
 | `/billing/` | `blue`, `green` | green 100% | blue 100% |
 
-Multi-path rules match case-sensitive complete segments in canonical URLs. `/orders/admin` and `/orders/admin/42` select `internal`, `/orders/administer/` selects the orders split, and `/orders-old` gets 404. The path reaches the upstream without removing its prefix. Keep URI normalization and access policy at the ingress, including rejection of ambiguous encodings or repeated separators. Never rely on a path to authorize requests. Each active upstream must serve its own relative health endpoint, e.g. `/orders/admin/healthz`. Avoid any parent check URL matched by a more specific rule.
+Multi-path rules match case-sensitive complete segments in canonical URLs. `/orders/admin` and `/orders/admin/42` select `internal`, `/orders/administer/` selects the orders split, and `/orders-old` gets 404. The upstream receives the full path by default. If a service expects `/` beneath its public mount, [choose prefix removal per route](gateway-prefix.md). Keep URI normalization and access policy at the ingress, including rejection of ambiguous encodings or repeated separators. Never rely on a path to authorize requests. Each active upstream must serve its own relative health endpoint, e.g. `/orders/admin/healthz`. Avoid any parent check URL matched by a more specific rule.
 
 ## 2. Separate private settings and CI files
 
