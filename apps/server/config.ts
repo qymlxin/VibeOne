@@ -1,0 +1,235 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { z } from 'zod'
+import {
+  permissions,
+  type Member,
+  type Permission,
+  allowed,
+} from '../../packages/contracts/model.ts'
+import { forbidden, notFound } from './errors.ts'
+
+export const slug = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/)
+export const projectKey = z.string().regex(/^[A-Z][A-Z0-9]{1,11}$/)
+const label = z.string().trim().min(1).max(100)
+const secretRef = z.string().regex(/^[A-Z][A-Z0-9_]{2,99}$/)
+export const endpoint = z.url().refine((value) => {
+  const u = new URL(value)
+  return (
+    !u.username &&
+    !u.password &&
+    !u.hash &&
+    (u.protocol === 'https:' ||
+      (u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)))
+  )
+}, 'Use HTTPS, or HTTP on loopback, without embedded credentials or fragments')
+const name = z.strictObject({ id: slug, name: label })
+const chat = z.strictObject({
+  appId: label,
+  secret: secretRef,
+  conversations: z.array(label).min(1),
+})
+const base = name.extend({ environment: slug, owner: label })
+const service = base.extend({ url: endpoint, bearer: secretRef.optional() })
+const resource = z.discriminatedUnion('type', [
+  service.extend({ type: z.literal('http') }),
+  service.extend({ type: z.literal('node') }),
+  service.extend({
+    type: z.literal('kubernetes'),
+    namespace: slug,
+    deployment: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,252}$/),
+  }),
+  service.extend({
+    type: z.literal('prometheus'),
+    query: z.string().min(1).max(1200),
+    operator: z.enum(['gte', 'lte']),
+    threshold: z.number(),
+  }),
+  service.extend({
+    type: z.literal('loki'),
+    query: z.string().min(1).max(1200),
+    windowMinutes: z.number().int().min(1).max(1440).default(15),
+    maxLines: z.number().int().min(0).max(999).default(0),
+  }),
+  base.extend({
+    type: z.literal('postgres'),
+    host: label,
+    port: z.number().int().min(1).max(65535).default(5432),
+    database: label,
+    user: label,
+    password: secretRef,
+  }),
+])
+const target = name.extend({ production: z.boolean(), checks: z.array(slug).min(1).max(20) })
+const environment = z.discriminatedUnion('delivery', [
+  target.extend({ delivery: z.literal('manual') }),
+  target.extend({
+    delivery: z.literal('webhook'),
+    url: endpoint,
+    signingKey: secretRef,
+    receiptKey: secretRef,
+  }),
+])
+const bot = z.discriminatedUnion('provider', [
+  z.strictObject({ provider: z.literal('ark'), key: secretRef, model: label }),
+  z.strictObject({
+    provider: z.literal('bailian'),
+    key: secretRef,
+    model: label,
+    workspace: slug,
+    region: z
+      .enum(['cn-beijing', 'us-east-1', 'ap-southeast-1', 'ap-northeast-1'])
+      .default('cn-beijing'),
+  }),
+])
+export const pluginGroups = [
+  'requirement',
+  'task',
+  'intake',
+  'run',
+  'release',
+  'incident',
+  'probe',
+  'comment',
+] as const
+const subscription = name.extend({
+  url: endpoint,
+  signingKey: secretRef,
+  events: z.array(z.enum(pluginGroups)).min(1),
+})
+const projectSchema = z.strictObject({
+  id: projectKey,
+  name: label,
+  members: z.array(name.extend({ roles: z.array(z.enum(permissions)).min(1) })).min(1),
+  github: z
+    .strictObject({ secret: secretRef, repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/) })
+    .optional(),
+  intakeKey: secretRef.optional(),
+  runnerKey: secretRef.optional(),
+  alertKey: secretRef.optional(),
+  feishu: chat.optional(),
+  dingtalk: chat.optional(),
+  bot: bot.optional(),
+  resources: z.array(resource).default([]),
+  environments: z.array(environment).default([]),
+  subscriptions: z.array(subscription).default([]),
+})
+export type Project = z.infer<typeof projectSchema>
+export type ResourceConfig = z.infer<typeof resource>
+export type Target = z.infer<typeof environment>
+export type Subscription = z.infer<typeof subscription>
+export const configuration = z.strictObject({
+  users: z.array(z.strictObject({ id: slug, key: secretRef })).min(1),
+  projects: z.array(projectSchema).min(1),
+})
+export type SecretReader = (name: string) => string
+export type Config = z.infer<typeof configuration> & { secret: SecretReader }
+export function readSecret(name: string): string {
+  const file = process.env[name + '_FILE']
+  if (file && process.env[name]) throw Error('Ambiguous secret source for ' + name)
+  const value = file ? readFileSync(file, 'utf8').trim() : process.env[name]
+  if (!value?.trim() || /[\r\n]/.test(value)) throw Error('Missing or invalid secret ' + name)
+  return value.trim()
+}
+
+export function digest(value: string | Buffer) {
+  return createHash('sha256').update(value).digest('hex')
+}
+export function sameToken(actual: string | undefined, expected: string) {
+  return (
+    !!actual &&
+    !!expected &&
+    timingSafeEqual(Buffer.from(digest(actual), 'hex'), Buffer.from(digest(expected), 'hex'))
+  )
+}
+function unique(ids: string[], name: string) {
+  if (ids.length !== new Set(ids).size) throw Error('Duplicate ' + name)
+}
+function ids(rows: { id: string }[]) {
+  return rows.map((row) => row.id)
+}
+export function loadConfig(input: unknown, read: SecretReader = readSecret): Config {
+  const result = configuration.safeParse(input)
+  if (!result.success)
+    throw Error(
+      'Invalid config fields: ' +
+        result.error.issues.map((issue) => issue.path.join('.')).join(', '),
+    )
+  const { users, projects } = result.data
+  unique(ids(users), 'user')
+  unique(ids(projects), 'project')
+  // Resolve once. Never put values on the enumerable configuration object.
+  const secrets = new Map<string, string>()
+  const secret = (key: string) => {
+    if (!secrets.has(key)) throw Error('Unknown secret reference ' + key)
+    return secrets.get(key)!
+  }
+  const restricted: string[] = []
+  const upstream = new Set<string>()
+  function register(key: string | undefined, privateKey = true) {
+    if (!key) return
+    const value = read(key)
+    if (!value || /[\r\n]/.test(value) || (privateKey && value.length < 32))
+      throw Error('Invalid secret for ' + key)
+    secrets.set(key, value)
+    if (privateKey) restricted.push(value)
+    else upstream.add(value)
+  }
+  users.forEach((user) => register(user.key))
+  const apps: string[] = []
+  for (const project of projects) {
+    unique(ids(project.members), 'membership')
+    unique(ids(project.resources), 'resource')
+    unique(ids(project.environments), 'environment')
+    unique(ids(project.subscriptions), 'subscription')
+    if (!project.members.every((member) => users.some((user) => user.id === member.id)))
+      throw Error('Unknown project member')
+    if (!project.members.some((member) => allowed(member, 'admin')))
+      throw Error('Project has no administrator')
+    for (const key of [
+      project.runnerKey,
+      project.intakeKey,
+      project.alertKey,
+      project.github?.secret,
+    ])
+      register(key)
+    for (const type of ['feishu', 'dingtalk'] as const)
+      if (project[type]) {
+        register(project[type].secret, false)
+        apps.push(type + '/' + project[type].appId)
+      }
+    register(project.bot?.key, false)
+    for (const r of project.resources)
+      register(r.type === 'postgres' ? r.password : r.bearer, false)
+    for (const target of project.environments) {
+      unique(target.checks, 'health check')
+      if (
+        !target.checks.every((id) =>
+          project.resources.some((r) => r.id === id && r.environment === target.id),
+        )
+      )
+        throw Error('Missing or cross-environment check')
+      if (target.production && target.delivery !== 'webhook')
+        throw Error('Production requires a pipeline receipt')
+      if (target.delivery === 'webhook') {
+        register(target.signingKey)
+        register(target.receiptKey)
+      }
+    }
+    for (const sub of project.subscriptions) register(sub.signingKey)
+  }
+  unique(apps, 'chat application')
+  unique(restricted, 'authority credential')
+  if (restricted.some((value) => upstream.has(value)))
+    throw Error('Authority used as an upstream secret')
+  return { users, projects, secret }
+}
+export function getProject(config: Config, id: string): Project {
+  return config.projects.find((p) => p.id === id) ?? notFound()
+}
+export function getMember(project: Project, id: string): Member {
+  return project.members.find((member) => member.id === id) ?? notFound()
+}
+export function authorize(member: Member, ...roles: Permission[]) {
+  if (!allowed(member, ...roles)) forbidden()
+}
