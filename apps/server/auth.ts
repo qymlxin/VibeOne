@@ -40,9 +40,39 @@ export function secureAccess(
     for (const [token, session] of sessions)
       if (session.expires <= Date.now()) sessions.delete(token)
   }
+  const users = new Map<string, string>(),
+    machines = new Map<string, string>()
+  for (const user of config.users) if (user.key) users.set(digest(config.secret(user.key)), user.id)
+  for (const p of config.projects) {
+    const refs = [
+      p.runnerKey,
+      p.intakeKey,
+      p.alertKey,
+      p.quality?.key,
+      ...p.environments.map((e) => (e.delivery === 'webhook' ? e.receiptKey : undefined)),
+    ]
+    for (const key of refs)
+      if (key) machines.set(digest(config.secret(key)), 'machine/' + p.id + '/' + machines.size)
+  }
   function owner(token?: string) {
-    if (!token) return undefined
-    return config.users.find((user) => user.key && sameToken(token, config.secret(user.key)))?.id
+    return token ? users.get(digest(token)) : undefined
+  }
+  const anonymous = (req: FastifyRequest) => 'address/' + req.ip
+  function rateKey(req: FastifyRequest) {
+    if (req.headers.authorization) {
+      const token = bearer(req)
+      if (!token) return anonymous(req)
+      const key = digest(token),
+        user = users.get(key)
+      return user ? 'member/' + user : (machines.get(key) ?? anonymous(req))
+    }
+    const uid = browser(req)?.id
+    return uid ? 'member/' + uid : anonymous(req)
+  }
+  function loginBucket(req: FastifyRequest) {
+    const body = login.safeParse(req.body)
+    const uid = body.success ? owner(body.data.token) : undefined
+    return uid ? 'login/' + uid : anonymous(req)
   }
   function browser(req: FastifyRequest) {
     const token = req.cookies[cookie]
@@ -119,7 +149,16 @@ export function secureAccess(
   })
   app.post(
     '/api/session',
-    { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } },
+    {
+      config: {
+        rateLimit: {
+          hook: 'preHandler',
+          keyGenerator: loginBucket,
+          max: demo ? 60 : 12,
+          timeWindow: '1 minute',
+        },
+      },
+    },
     async (req, reply) => {
       const { token } = login.parse(req.body)
       const uid = demo && !token ? config.users[0]?.id : owner(token)
@@ -132,10 +171,11 @@ export function secureAccess(
     reply.clearCookie(cookie, { path: '/', httpOnly: true, sameSite: 'strict', secure })
     return describe()
   })
-  return (req: FastifyRequest): Context => {
+  const context = (req: FastifyRequest): Context => {
     const uid = req.headers.authorization ? owner(bearer(req)) : checkBrowser(req)
     if (!uid) throw new Problem(401, 'unauthorized', '请重新登录')
     const project = getProject(config, projectId(req))
     return { store, project, member: getMember(project, uid) }
   }
+  return { context, rateKey }
 }

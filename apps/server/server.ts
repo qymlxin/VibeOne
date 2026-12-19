@@ -1,4 +1,4 @@
-import Fastify from 'fastify'
+import Fastify, { type FastifyRequest } from 'fastify'
 import cookies from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -39,7 +39,12 @@ export async function createServer(options: ServerOptions) {
     connectionTimeout: 65_000,
   })
   await app.register(cookies)
-  await app.register(rateLimit, { max: 600, timeWindow: 60_000 })
+  let bucket: (req: FastifyRequest) => string = (req) => req.ip
+  await app.register(rateLimit, {
+    max: 600,
+    timeWindow: 60_000,
+    keyGenerator: (req) => bucket(req),
+  })
   await app.register(helmet, {
     contentSecurityPolicy: {
       directives: {
@@ -85,14 +90,16 @@ export async function createServer(options: ServerOptions) {
   app.setNotFoundHandler(async (_req, reply) =>
     reply.code(404).send({ code: 'not_found', message: '未找到资源' }),
   )
-  const sessions = secureAccess(app, config, store, origin, demo)
+  const { context: sessions, rateKey } = secureAccess(app, config, store, origin, demo)
+  bucket = rateKey
   const runs = new Runs(store),
     chat = new ChatConnections(),
     plugins = new Plugins(config, store),
     probes = new Probes(),
     pipelines = new Pipelines(config, store)
-  app.get('/healthz', async () => ({ status: 'ok' }))
-  app.get('/readyz', async (_req, reply) => {
+  const probeOptions = { config: { rateLimit: false as const } }
+  app.get('/healthz', probeOptions, async () => ({ status: 'ok' }))
+  app.get('/readyz', probeOptions, async (_req, reply) => {
     reply.header('Cache-Control', 'no-store')
     try {
       store.db.prepare('SELECT seq FROM audit ORDER BY seq DESC LIMIT 1').get()

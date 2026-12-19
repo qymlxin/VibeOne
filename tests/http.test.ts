@@ -192,3 +192,34 @@ test('readiness probes the store, reports no internal errors and is distinct fro
   assert.equal((await read('/healthz')).statusCode, 200)
   assert.equal((await read('/api/session')).statusCode, 403)
 })
+
+test('members and service integrations behind the same proxy receive independent limits', async (t) => {
+  const { app } = await setup(t)
+  const login = (token: string) =>
+    app.inject({ method: 'POST', url: '/api/session', payload: { token }, headers })
+  for (let n = 0; n < 12; n++) assert.equal((await login('invalid-' + n)).statusCode, 401)
+  assert.equal((await login('invalid-13')).statusCode, 429)
+  const first = await login(testKey('USER_PRODUCT'))
+  assert.equal(first.statusCode, 200, first.body)
+  const cookie = String(first.headers['set-cookie']).split(';')[0]!
+  const project = '/api/projects/ONE/workspace'
+  const get = (headers: Record<string, string>) => app.inject({ url: project, headers })
+  const a = await get({ host, cookie, 'x-vibeone-session': first.json().sessionRevision })
+  assert.equal(a.statusCode, 200)
+  assert.equal(a.headers['x-ratelimit-remaining'], '599')
+  const b = await get(auth('USER_PRODUCT'))
+  assert.equal(b.headers['x-ratelimit-remaining'], '598')
+  assert.equal((await get(auth('USER_ADMIN'))).headers['x-ratelimit-remaining'], '599')
+  const runner = await app.inject({
+    method: 'POST',
+    url: '/api/runners/ONE/poll',
+    headers: auth('RUNNER_KEY'),
+    payload: { instance: 'worker', engines: ['codex'] },
+  })
+  assert.equal(runner.statusCode, 200)
+  assert.equal(runner.headers['x-ratelimit-remaining'], '599')
+  assert.equal(
+    (await app.inject({ url: '/readyz', headers: { host } })).headers['x-ratelimit-remaining'],
+    undefined,
+  )
+})
