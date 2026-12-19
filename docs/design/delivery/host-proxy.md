@@ -17,3 +17,7 @@ For Traefik 3.8.3, use a dedicated `websecure` entry point and a watched [file p
 ## Evidence before handoff
 
 Use fixed per-instance TLS paths under `/etc/vibeone/tls/shop/` with `fullchain.pem` and `privkey.pem`. Test exact files, size and naming boundaries, malformed input and command safety. In an opt-in isolated Linux run, substitute only temporary paths and loopback ports. Exercise both binaries with ephemeral TLS, the real in-memory server, anonymous and authenticated requests, origin denial, signed messages at the byte boundary, callback query fidelity, client IP spoofing, normalized probe variants, unknown hosts, cache controls and log sentinels. Leave customer traffic, site files and external systems untouched.
+
+## Acceptance record
+
+The [host proxy guide](../../guides/host-proxy.md) records the commands and boundaries. Local NGINX 1.27.5 passed on macOS using a second loopback listener on `::1`. The Debian 13 run passed all four contract checks and the NGINX 1.26.3 and Traefik 3.8.3 protocol runs, including external-source emulation from `127.0.0.2`. The test confines process files and the diagnostic sink to temporary paths and runs a single NGINX worker. Four further installations exercised 443 against systemd 257 and PM2 7.1.4 with explicit trust in the temporary certificate. All passed, including downtime and recovery. These exercises exclude public DNS changes, live customer authentication and certificate issuance.
