@@ -20,7 +20,7 @@ import type { Draft } from '../../../packages/contracts/connections.ts'
 import { downloadJson } from './download.ts'
 import './receiver-view.css'
 import { PoolLabels } from './gateway-compare.tsx'
-import { TrafficLauncher, PathMatrix } from './gateway-view.tsx'
+import { TrafficLauncher, PathMatrix, type AssessTraffic } from './gateway-view.tsx'
 import type { RouteDraft } from '../../../packages/contracts/gateway-rules.ts'
 
 import type {
@@ -37,6 +37,7 @@ type Props = {
   inspect: (request: ReceiverInput) => void
   prepare: (request: ReceiverInput) => Promise<Prepared>
   insert: (entries: Draft[]) => void
+  assess: AssessTraffic
 }
 const groups: { name: string; items: Driver[]; icon: LucideIcon }[] = [
   { name: '容器', items: ['docker', 'compose', 'podman', 'swarm'], icon: Container },
@@ -79,7 +80,7 @@ export function ReceiverLauncher(props: Props) {
         接入向导
         <ArrowRight size={14} />
       </button>
-      <TrafficLauncher Modal={props.Modal} project={props.project} />
+      <TrafficLauncher Modal={props.Modal} project={props.project} assess={props.assess} />
       {open && <ReceiverForm {...props} close={() => set(false)} />}
     </div>
   )
@@ -608,13 +609,24 @@ function ReceiverForm({
                     <div>
                       <dt>分流</dt>
                       <dd>
-                        {result.route?.routes
-                          ? result.route.routes.map((r) => (
-                              <div key={r.prefix} className="gt-path-line">
-                                <code>{r.prefix}</code>
-                                <PoolLabels route={r} />
-                              </div>
-                            ))
+                        {result.template
+                          ? result.template.paths.map((r) => {
+                              const standby = r.pools.filter(
+                                (p) => !r.traffic.some((t) => t.pool === p),
+                              )
+                              return (
+                                <div key={r.prefix} className="gt-path-line">
+                                  <code>{r.prefix}</code>
+                                  {r.prefix === '/' && (
+                                    <div className="bad">根路径接收此域名下的其他请求。</div>
+                                  )}
+                                  <PoolLabels route={r} />
+                                  {standby.length > 0 && (
+                                    <small>已授权备用 · {standby.join('、')}</small>
+                                  )}
+                                </div>
+                              )
+                            })
                           : pools
                               .filter((p) => +p.weight > 0)
                               .map((p) => p.pool + ' ' + p.weight + '%')

@@ -191,22 +191,35 @@ type ModalType = ComponentType<{
   children: ReactNode
   busy?: boolean
 }>
-export function TrafficLauncher({ Modal, project }: { Modal: ModalType; project: string }) {
+export type AssessTraffic = (source: TrafficTemplate) => { blocked: boolean; message: string }
+export function TrafficLauncher({
+  Modal,
+  project,
+  assess,
+}: {
+  Modal: ModalType
+  project: string
+  assess: AssessTraffic
+}) {
   const [open, set] = useState(false)
   return (
     <>
       <button type="button" className="outline" onClick={() => set(true)}>
         调整分流
       </button>
-      {open && <TrafficModal Modal={Modal} project={project} close={() => set(false)} />}
+      {open && (
+        <TrafficModal Modal={Modal} project={project} assess={assess} close={() => set(false)} />
+      )}
     </>
   )
 }
 function TrafficModal({
   Modal,
   project,
+  assess,
   close,
 }: {
+  assess: AssessTraffic
   Modal: ModalType
   project: string
   close: () => void
@@ -215,6 +228,7 @@ function TrafficModal({
   const [paths, set] = useState<RouteDraft[]>([])
   const [review, show] = useState<ReturnType<typeof proposedRoutes>>()
   const [busy, wait] = useState(false)
+  const verified = source && assess(source)
   const [error, fail] = useState('')
   const [notice, tell] = useState('')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -253,7 +267,7 @@ function TrafficModal({
     }
   }
   function compare() {
-    if (!source || busy) return
+    if (!source || busy || verified?.blocked) return
     try {
       const result = proposedRoutes(source, paths)
       if (!comparison(source.paths, result.rows).some((x) => x.changed))
@@ -326,6 +340,14 @@ function TrafficModal({
                       ? '参照制品 · ' + source.digest.slice(7, 19)
                       : '接入向导草案 · 尚未关联已入库制品'}
                   </small>
+                  {verified &&
+                    (verified.blocked ? (
+                      <div role="alert" className="connection-warning">
+                        {verified.message}
+                      </div>
+                    ) : (
+                      <small role="status">{verified.message}</small>
+                    ))}
                   <details>
                     <summary>核对策略与来源</summary>
                     <div>制品包 · {source.target.package}</div>
@@ -402,7 +424,9 @@ function TrafficModal({
             <button
               type="button"
               className="primary"
+              disabled={verified?.blocked}
               onClick={() => {
+                if (verified?.blocked) return
                 downloadJson(
                   new TextEncoder().encode(JSON.stringify(review.file, null, 2) + '\n'),
                   source.target.name + '.json',
@@ -414,7 +438,7 @@ function TrafficModal({
               下载候选文件
             </button>
           ) : source ? (
-            <button className="primary" type="submit">
+            <button className="primary" disabled={verified?.blocked} type="submit">
               比较变更
               <ArrowRight size={15} />
             </button>

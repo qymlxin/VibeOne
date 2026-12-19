@@ -1473,4 +1473,44 @@ test('runtime approval verifies the live route, handles errors and preserves rev
   await expect(comparison).toContainText('green 25%')
   await expect(button('批准计划')).toHaveCount(0)
   await expect(dialog).not.toContainText('PATHS_READ')
+  await page.keyboard.press('Escape')
+  const result = await request.get(privateUrl + '/api/projects/IM/requirements/' + additional.id, {
+    headers: { authorization: 'Bearer ' + testKey('USER_ADMIN') },
+  })
+  const release = (await result.json()).item.releases.at(-1)
+  const baseline = release.change.current
+  const source = {
+    format: 'io.vibeone.traffic.v1',
+    project: 'IM',
+    environment: 'routes',
+    target: release.runtime,
+    digest: baseline.digest,
+    paths: baseline.routes.map((row: { prefix: string; traffic: { pool: string }[] }) => ({
+      ...row,
+      pools: row.traffic.map((r) => r.pool),
+    })),
+  }
+  await page.goto(privateUrl + '/#/IM/connections')
+  await page.getByRole('button', { name: /^发布与网关/ }).click()
+  await click('调整分流')
+  const load = (data: object) =>
+    dialog
+      .getByLabel('选择模板文件')
+      .setInputFiles({
+        name: 'store.traffic.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(data)),
+      })
+  await load({ ...source, digest: 'sha256:' + 'b'.repeat(64) })
+  await expect(dialog.getByRole('alert')).toContainText('参照版本与近期检查不符')
+  await expect(button('比较变更')).toBeDisabled()
+  expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
+  await click('更换模板')
+  await load({ ...source, target: { ...source.target, name: 'old' } })
+  await expect(dialog.getByRole('alert')).toContainText('目标或策略已变化')
+  await expect(button('比较变更')).toBeDisabled()
+  await click('更换模板')
+  await load(source)
+  await expect(dialog).toContainText('目标和参照分流与近期检查一致')
+  await expect(button('比较变更')).toBeEnabled()
 })

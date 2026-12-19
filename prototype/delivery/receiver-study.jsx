@@ -10,6 +10,11 @@ export function ReceiverStudy({ Modal }) {
         project="SHOP"
         workspace="https://delivery.example"
         Modal={Modal}
+        assess={(value) =>
+          value.digest?.startsWith('sha256:b')
+            ? { blocked: true, message: '参照版本与近期检查不符，请从当前版本重新导出模板。' }
+            : { blocked: false, message: '目标尚未登记，本次仅核对模板。' }
+        }
         inspect={({ values }) => {
           if (!values.endpoint.startsWith('https://')) throw Error('请检查接收器地址。')
         }}

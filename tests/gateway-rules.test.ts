@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { assessTraffic } from '../packages/contracts/gateway-reference.ts'
 import { resolveHost } from '../apps/deployer/runtime/profile.ts'
 import { profileConfig, type GateProfile } from '../packages/contracts/host.ts'
 import { runtimeReading, routeFile } from '../packages/contracts/runtime.ts'
@@ -176,4 +177,47 @@ test('largest legal preview fits the receiver status byte budget', () => {
     healthy: true,
   })
   assert.ok(Buffer.byteLength(JSON.stringify(value)) <= 16384)
+})
+
+test('template lint distinguishes unknown, expired and matching samples while blocking known drift', () => {
+  const source = buildTemplate(spec, gateway, file, active)
+  const environments = [
+    { id: source.environment, runtime: source.target, runtimeResource: 'gateway' },
+  ]
+  const now = Date.now(),
+    time = new Date(now).toISOString()
+  const latest = {
+    id: 'sample',
+    createdAt: time,
+    updatedAt: time,
+    startedAt: time,
+    version: 1,
+    latencyMs: 3,
+    status: 'healthy' as const,
+    resource: 'gateway',
+    summary: 'ready',
+    checkedBy: { id: 'ops', name: 'Ops' },
+    resourceRevision: 'v',
+    runtime: { profile: source.target.profile, current: { digest: active, ...file } },
+  }
+  const resources = [{ id: 'gateway', latest }]
+  assert.match(assessTraffic(source, [], [], now).message, /尚未登记/)
+  assert.equal(
+    assessTraffic(source, [{ ...environments[0]!, runtime: undefined }], resources, now).blocked,
+    true,
+  )
+  assert.match(assessTraffic(source, environments, [], now).message, /暂无/)
+  assert.match(assessTraffic(source, environments, resources, now + 600001).message, /超过十分钟/)
+  assert.match(assessTraffic(source, environments, resources, now).message, /近期检查一致/)
+  assert.equal(
+    assessTraffic({ ...source, digest: next }, environments, resources, now).blocked,
+    true,
+  )
+  assert.equal(
+    assessTraffic({ ...source, digest: undefined }, environments, resources, now).blocked,
+    true,
+  )
+  const changed = structuredClone(source)
+  changed.paths[0]!.traffic[0]!.pool = 'green'
+  assert.equal(assessTraffic(changed, environments, resources, now).blocked, true)
 })

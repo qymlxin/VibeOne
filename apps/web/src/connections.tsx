@@ -40,6 +40,7 @@ import { Modal, Waiting } from './ui.tsx'
 import { downloadJson } from './download.ts'
 import { useState } from 'react'
 import { PlanTarget } from './plan-target.tsx'
+import { assessTraffic } from '../../../packages/contracts/gateway-reference.ts'
 import { ReceiverLauncher } from './receiver-view.tsx'
 import { checkReceiver, prepareReceiver } from '../../../packages/contracts/receiver-plan.ts'
 import { ConnectionView } from './connection-view.tsx'
@@ -78,7 +79,7 @@ const icons: Record<string, LucideIcon> = {
 }
 const templates = catalog.map((t) => ({ ...t, icon: icons[t.kind] ?? Webhook }))
 export function Connections() {
-  const { url, connectionDrafts, current: route } = useApp()
+  const { url, connectionDrafts, current: route, ws } = useApp()
   const result = useEndpoint<ConnectionInventory>('/connections')
   const [project, choose] = useState<string>()
   const current = result.data
@@ -114,6 +115,9 @@ export function Connections() {
               project={source.project}
               workspace={project ? '' : location.origin}
               quality={quality}
+              assess={(template) =>
+                assessTraffic(template, project ? [] : ws.environments, project ? [] : ws.resources)
+              }
               inspect={(data) => {
                 checkReceiver(data, quality)
               }}
