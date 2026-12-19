@@ -4,6 +4,8 @@ import { z } from 'zod'
 import type { Session } from '../../packages/contracts/views.ts'
 import type { Context } from './context.ts'
 import { type Config, digest, getMember, getProject, sameToken, projectKey } from './config.ts'
+import { projectPageSize } from '../../packages/contracts/project-notices.ts'
+import { unreadByProject } from './notifications.ts'
 import { Directory } from './directory.ts'
 import { enterpriseAccess } from './oidc.ts'
 import { Problem, requireThat } from './errors.ts'
@@ -187,6 +189,35 @@ export function secureAccess(
     const project = getProject(config, projectId(req))
     return { store, project, member: getMember(project, uid) }
   }
+  const selection = z.strictObject({
+    ids: z
+      .string()
+      .max(projectPageSize * 13 - 1)
+      .transform((ids) => ids.split(','))
+      .pipe(
+        z
+          .array(projectKey)
+          .min(1)
+          .max(projectPageSize)
+          .refine((ids) => new Set(ids).size === ids.length),
+      ),
+  })
+  app.get(
+    '/api/session/project-notices',
+    { config: { rateLimit: { max: 90, timeWindow: '1 minute', keyGenerator: rateKey } } },
+    async (req) => {
+      requireThat(req.headers.authorization === undefined, '需要当前浏览器会话', 401)
+      const uid = checkBrowser(req)
+      const { ids } = selection.parse(req.query)
+      // Check every membership first. Do not expose partial results or a hidden project name.
+      const contexts = ids.map((id) => {
+        const project = getProject(config, id)
+        return { store, project, member: getMember(project, uid) }
+      })
+      const today = store.now().slice(0, 10)
+      return contexts.map((ctx) => unreadByProject(ctx, today))
+    },
+  )
   const team = '/api/projects/:project/members'
   app.get(team, async (req) => directory.list(context(req)))
   app.post(

@@ -1,3 +1,4 @@
+import type { ProjectTally } from '../../packages/contracts/project-notices.ts'
 import { allowed, coordinator } from '../../packages/contracts/model.ts'
 import {
   notificationLimit,
@@ -51,6 +52,23 @@ function overview(ctx: Context, view: Scope) {
 }
 function revision(view: Scope, totals: ReturnType<typeof overview>) {
   return digest(JSON.stringify([view, totals]))
+}
+export function unreadByProject(ctx: Context, today: string): ProjectTally {
+  const row = ctx.store.db
+    .prepare(
+      `SELECT COUNT(*) n,
+    SUM(t.kind IN ('review','finding')) reviews,
+    SUM(t.kind='incident') incidents,
+    SUM(t.kind='deadline') deadlines ${audience} AND ${unread}`,
+    )
+    .get(scope(ctx, today))!
+  return {
+    id: ctx.project.id,
+    unread: Number(row.n),
+    reviews: Number(row.reviews),
+    incidents: Number(row.incidents),
+    deadlines: Number(row.deadlines),
+  }
 }
 export function notificationSummary(ctx: Context) {
   const view = scope(ctx, ctx.store.now().slice(0, 10))
