@@ -7,6 +7,7 @@ import { Store } from '../apps/server/store.ts'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { snapshot, restore } from '../apps/server/recovery.ts'
 import { releaseCommand } from '../apps/server/releases.ts'
+import { holder } from '../apps/server/environments.ts'
 import { Runs } from '../apps/server/runs.ts'
 import { Plugins } from '../apps/server/plugins.ts'
 
@@ -44,6 +45,20 @@ test('a live snapshot restores without replaying SDK, pipeline or subscription w
       releaseCommand(ctx, {
         type: 'release.decide',
         ...ref(),
+        outcome: 'return',
+        reason: 'Choose the free target',
+      })
+      releaseCommand(ctx, {
+        type: 'release.plan',
+        ...ref(),
+        environment: 'trial',
+        artifact: 'v2',
+        fallback: 'v1',
+        strategy: 'test',
+      })
+      releaseCommand(ctx, {
+        type: 'release.decide',
+        ...ref(),
         outcome: 'approve',
         reason: 'checked',
       })
@@ -71,6 +86,8 @@ test('a live snapshot restores without replaying SDK, pipeline or subscription w
     const copy = new Store(join(to, 'delivery.sqlite'))
     try {
       assert.equal(copy.history(p)[0]?.type, 'instance.restored')
+      assert.equal(holder(copy, p, 'trial')?.requirement, 'VO-122')
+      assert.equal(holder(copy, p, 'preview')?.requirement, 'VO-121')
       assert.equal(copy.get(p, 'run', job.id).status, 'interrupted')
       assert.equal(copy.db.prepare('SELECT * FROM leases').get(), undefined)
       assert.equal(copy.db.prepare('SELECT * FROM run_context').get(), undefined)

@@ -70,3 +70,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Surface the cumulative checkpoint and verified export command in agent results. Checked selectable identifiers, 320px keyboard expansion, accessible controls and proposal adoption with SDK fixtures.
 - Specify per-project target ownership, post-incident observation rules and immutable closure evidence. Keep independent targets and preview environments separate.
 - Inspected #environment at phone and desktop widths. Keyboard navigation, blocked approval, recovered checks and read-only closure passed. Increased contrast for prototype outline controls.
+- Derive target ownership from current committed plans. Competing approvals cannot dispatch or inherit observations. Expose the holder and link to it, with a free demo target for new work. Restore tests verify both reservations survive recovery.

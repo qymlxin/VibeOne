@@ -14,6 +14,7 @@ import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
 import { observationBlocks } from './releases.ts'
+import { holder } from './environments.ts'
 import { latestBuild } from './builds.ts'
 import { resourceRevision } from './probes.ts'
 
@@ -256,6 +257,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
         store.count(p, 'run', 'cancelling'),
     },
     environments: project.environments.map(({ id, name, production, checks, delivery }) => ({
+      occupiedBy: holder(store, p, id)?.requirement,
       id,
       name,
       production,

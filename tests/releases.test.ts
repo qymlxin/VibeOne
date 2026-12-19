@@ -6,6 +6,7 @@ import { Pipelines, releaseCommand, confirm } from '../apps/server/releases.ts'
 import type { Permission } from '../packages/contracts/model.ts'
 import type { ReleaseCommand } from '../packages/contracts/commands.ts'
 import { verifyRequest } from '../packages/plugin-sdk/src/events.ts'
+import { holder } from '../apps/server/environments.ts'
 import { Probes } from '../apps/server/probes.ts'
 
 const plan = {
@@ -219,4 +220,39 @@ test('a fast callback cannot be overwritten by the transport acknowledgment', as
   await pipelines.drain()
   assert.equal(read().stage, 'observation')
   assert.equal(attempt().state, 'succeeded')
+})
+
+test('environment ownership serializes approved plans through observation, recovery or explicit withdrawal', async (t) => {
+  const url = await loopback(t, (_req, res) => res.writeHead(200).end())
+  const { store, act, ctx, read, id, attempt, elapse, probe } = setup(t, url)
+  const other = store.atomic(() => store.insert('ONE', 'requirement', read(), 'ONE-2'))
+  const second = (c: WithoutRef<ReleaseCommand>) =>
+    store.atomic(() =>
+      releaseCommand(ctx(), {
+        ...c,
+        id: other.id,
+        version: store.get('ONE', 'requirement', other.id).version,
+      }),
+    )
+  const owner = () => holder(store, 'ONE', 'stage')?.requirement
+  act(plan)
+  second(plan)
+  assert.equal(owner(), undefined)
+  act(approve)
+  assert.equal(owner(), id)
+  assert.equal(holder(store, 'TWO', 'stage'), undefined)
+  assert.equal(holder(store, 'ONE', 'other'), undefined)
+  assert.throws(() => second(approve), /占用/)
+  act(dispatch)
+  assert.throws(() => second(approve), /占用/)
+  act({ type: 'release.receipt', attempt: attempt().id, success: true, evidence: 'OK' })
+  assert.throws(() => second(approve), /占用/)
+  elapse(50)
+  await probe()
+  act(close)
+  assert.equal(owner(), undefined)
+  second(approve)
+  assert.equal(owner(), other.id)
+  second({ type: 'release.rework', reason: 'correct target' })
+  assert.equal(owner(), undefined)
 })

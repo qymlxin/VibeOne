@@ -1,5 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeftRight, Check, ChevronRight, Plus, Rocket, Undo2 } from 'lucide-react'
+import {
+  ArrowRight,
+  LockKeyhole,
+  ArrowLeftRight,
+  Check,
+  ChevronRight,
+  Plus,
+  Rocket,
+  Undo2,
+} from 'lucide-react'
 import {
   allowed,
   canRework,
@@ -22,6 +31,7 @@ import {
   Target,
 } from './rollout.tsx'
 import { Report, IncidentRow, ResourceRow } from './operations.tsx'
+import './environment.css'
 
 const states: Record<Dispatch['state'], string> = {
   pending: '等待下发',
@@ -76,6 +86,13 @@ export function Delivery({ data }: DetailProps) {
   const { ws, go } = useApp()
   const { item, blocks, incidents } = data
   const r = item.releases.at(-1)
+  const target = ws.environments.find((env) => env.id === r?.environment)
+  const other =
+    target?.occupiedBy &&
+    target.occupiedBy !== item.id &&
+    (r?.state === 'requested' || r?.state === 'approved')
+      ? target.occupiedBy
+      : undefined
   const [modal, open] = useState<ReactNode>()
   const close = () => open(null)
   const canOperate = allowed(ws.member, 'operator')
@@ -91,15 +108,22 @@ export function Delivery({ data }: DetailProps) {
     const { state } = release
     if (state === 'requested' || state === 'rollbackRequested')
       return allowed(ws.member, 'reviewer') ? (
-        <button className="primary" onClick={() => open(<DecideForm {...args} />)}>
-          {state === 'requested' ? '审批发布' : '审批回滚'}
+        <button
+          className={other ? 'outline' : 'primary'}
+          onClick={() => open(<DecideForm {...args} />)}
+        >
+          {other ? '退回计划' : state === 'requested' ? '审批发布' : '审批回滚'}
         </button>
       ) : (
         <small>等待评审人员审批</small>
       )
     if (state === 'approved' || state === 'rollbackApproved')
       return canOperate ? (
-        <button className="primary" onClick={() => open(<DispatchForm {...args} />)}>
+        <button
+          className="primary"
+          disabled={!!other}
+          onClick={() => open(<DispatchForm {...args} />)}
+        >
           <Rocket size={15} />
           {state === 'approved' ? '下发部署' : '下发回滚'}
         </button>
@@ -153,6 +177,18 @@ export function Delivery({ data }: DetailProps) {
           )}
         </div>
       </div>
+      {other && (
+        <section className="target-busy">
+          <div>
+            <LockKeyhole size={16} />
+            <strong>{target?.name}正在使用中</strong>
+          </div>
+          <p>当前需求可退回修改，待环境释放后再批准。</p>
+          <button className="link" onClick={() => go('work', other, 'delivery')}>
+            查看占用需求 {other} <ArrowRight size={14} />
+          </button>
+        </section>
+      )}
       {item.stage === 'release' && <BuildPanel item={item} build={data.build} />}
       {canPlan && !ws.environments.length && (
         <p className="note">此项目还没有发布环境。请管理员在项目配置中添加环境和观察项。</p>

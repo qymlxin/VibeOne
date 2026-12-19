@@ -15,6 +15,7 @@ import { requireThat, conflict } from './errors.ts'
 import { deliver } from './http.ts'
 import type { Store } from './store.ts'
 import { resourceRevision } from './probes.ts'
+import { exclusive, holder } from './environments.ts'
 import { reopen } from './work.ts'
 import { approvedArtifact, requireArtifact } from './builds.ts'
 
@@ -229,6 +230,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       requireThat(back || release.state === 'requested', '没有待审批的计划', 409)
       if (c.outcome === 'approve') {
         validTarget(project, release)
+        exclusive(store, project.id, release.environment, item.id)
         if (!back) requireArtifact(project, item, release.artifact)
         const applicant = back ? release.rollbackBy : release.createdBy
         if (release.production || project.separateReviews)
@@ -252,6 +254,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     case 'release.dispatch': {
       authorize(member, 'operator')
       validTarget(project, release)
+      exclusive(store, project.id, release.environment, item.id)
       const back = release.state === 'rollbackApproved'
       requireThat(back || release.state === 'approved', '尚未批准或已下发，请勿重复执行', 409)
       if (!back) requireArtifact(project, item, release.artifact)
@@ -300,6 +303,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
         '尚未收到成功部署回执',
       )
       validTarget(project, release)
+      exclusive(store, project.id, release.environment, item.id)
       const issues = observationBlocks(store, project, item)
       requireThat(!issues.length, issues.join('，'), 409)
       release.state = 'closed'
@@ -341,6 +345,7 @@ export class Pipelines {
         if (
           !target ||
           target.delivery !== 'webhook' ||
+          holder(store, p, release.environment, item.id) ||
           revision(project, target) !== release.targetRevision ||
           (attempt.action === 'deploy' && !approvedArtifact(project, item, release.artifact)) ||
           attempt.state === 'sending'

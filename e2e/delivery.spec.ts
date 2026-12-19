@@ -125,7 +125,13 @@ test('merge two channels, revise design, enforce dependencies, accept, deploy an
 
 test('rollback has a separate approval and reopens all completed work', async ({ page }) => {
   const { click, fill, choose, submit, approve } = desk(page)
-  await page.goto('/#/VO/work/VO-121/delivery')
+  await page.goto('/#/VO/work/VO-122/delivery')
+  await expect(page.locator('.target-busy')).toContainText('预发演练正在使用中')
+  await click('退回计划')
+  await expect(page.locator('option[value=approve]')).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await click('查看占用需求 VO-121')
+  await expect(page.locator('.crumb code')).toHaveText('VO-121')
   await click('申请回滚')
   await fill('reason', '演练弱网降级')
   await submit('提交回滚审批')
@@ -140,4 +146,7 @@ test('rollback has a separate approval and reopens all completed work', async ({
   await click('查看任务')
   await expect(page.locator('.task-detail').first()).toContainText('待开始')
   await expect(page.locator('.task-detail').filter({ hasText: '已完成' })).toHaveCount(0)
+  await page.goto('/#/VO/work/VO-122/delivery')
+  await expect(page.locator('.target-busy')).toHaveCount(0)
+  await expect(desk(page).button('审批发布')).toBeVisible()
 })

@@ -278,6 +278,7 @@ export interface Probe extends RecordBase {
   resourceRevision: string
 }
 export interface Environment {
+  occupiedBy?: string
   id: string
   name: string
   production: boolean

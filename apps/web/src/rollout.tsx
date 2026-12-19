@@ -41,7 +41,9 @@ export function ReworkForm({ item, close }: Item) {
 }
 export function PlanForm({ item, close }: Item) {
   const { ws, apply } = useApp()
-  const [id, choose] = useState(ws.environments[0]!.id)
+  const [id, choose] = useState(
+    (ws.environments.find((env) => !env.occupiedBy) ?? ws.environments[0]!).id,
+  )
   const env = ws.environments.find((e) => e.id === id)
   return (
     <Form
@@ -75,6 +77,9 @@ export function PlanForm({ item, close }: Item) {
       </label>
       {env && (
         <div className="note">
+          {env.occupiedBy && env.occupiedBy !== item.id && (
+            <p className="warn">环境正由 {env.occupiedBy} 占用。可先拟定计划，释放后再批准。</p>
+          )}
           <p>
             {env.delivery === 'manual'
               ? '手动演练 · 由运维人员录入结果'
@@ -158,10 +163,13 @@ export function DecideForm({ item, release: r, close }: Change) {
   const rollback = r.state === 'rollbackRequested'
   const applicant = rollback ? r.rollbackBy : r.createdBy
   const own = (r.production || ws.separateReviews) && applicant?.id === ws.member.id
-  const [outcome, choose] = useState<'approve' | 'return'>(own ? 'return' : 'approve')
+  const occupied = ws.environments.find((env) => env.id === r.environment)?.occupiedBy
+  const busy = !!occupied && occupied !== item.id
+  const [outcome, choose] = useState<'approve' | 'return'>(own || busy ? 'return' : 'approve')
   return (
     <Form
       title={rollback ? '审批回滚' : '审批发布'}
+      disabled={outcome === 'approve' && (busy || own)}
       close={close}
       submit={outcome === 'approve' ? '批准计划' : '退回计划'}
       danger={outcome === 'return'}
@@ -174,6 +182,7 @@ export function DecideForm({ item, release: r, close }: Change) {
     >
       <Target release={r} rollback={rollback} />
       <p>申请人 · {applicant?.name}</p>
+      {busy && <p className="warn">环境由 {occupied} 占用，释放后才能批准。</p>}
       {own && <p className="warn">当前计划需其他评审成员批准，申请人可退回修改。</p>}
       <label>
         审批决定
@@ -182,7 +191,7 @@ export function DecideForm({ item, release: r, close }: Change) {
           name="outcome"
           onChange={(e) => choose(e.target.value as typeof outcome)}
         >
-          <option value="approve" disabled={own}>
+          <option value="approve" disabled={own || busy}>
             批准
           </option>
           <option value="return">退回</option>

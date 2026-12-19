@@ -33,8 +33,23 @@ export function demoConfig(origin: string) {
               owner: '周衡',
               environment: 'preview',
             },
+            {
+              id: 'trial-http',
+              name: '独立演练健康端点',
+              type: 'http',
+              url: origin + '/healthz',
+              owner: '周衡',
+              environment: 'trial',
+            },
           ],
           environments: [
+            {
+              id: 'trial',
+              name: '独立演练',
+              production: false,
+              delivery: 'manual',
+              checks: ['trial-http'],
+            },
             {
               id: 'preview',
               name: '预发演练',
