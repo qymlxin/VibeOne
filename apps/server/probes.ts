@@ -4,6 +4,7 @@ import type { Probe } from '../../packages/contracts/model.ts'
 import { type Config, type ResourceConfig, authorize, digest } from './config.ts'
 import { actor, type Context } from './context.ts'
 import { requireThat } from './errors.ts'
+import { observing } from './environments.ts'
 import { limitedText } from './http.ts'
 
 type Sample = Pick<Probe, 'status' | 'summary'>
@@ -188,6 +189,7 @@ export class Probes {
     requireThat(!this.live.has(key), '资源正在检查，请稍后再试', 409)
     this.live.add(key)
     try {
+      const link = observing(store, project.id, resource.environment, id)
       const started = performance.now(),
         startedAt = store.now()
       const result = await measure(config, resource)
@@ -195,6 +197,7 @@ export class Probes {
       return store.atomic(() => {
         const probe = store.insert(project.id, 'probe', {
           resource: id,
+          ...link,
           ...result,
           checkedBy: actor(member),
           startedAt,
@@ -204,6 +207,7 @@ export class Probes {
         store.event(project.id, member, {
           type: 'probe.' + probe.status,
           subject: id,
+          requirement: link?.requirement,
           note: probe.summary,
         })
         return probe

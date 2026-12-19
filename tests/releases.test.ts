@@ -105,7 +105,35 @@ test('manual non-production needs evidence, a recent post-release health result 
   store.atomic(() =>
     store.save('ONE', 'incident', { ...issue, status: 'resolved', resolution: 'fixed' }),
   )
+  assert.throws(() => act(close), /恢复后/)
+  elapse(1000)
+  const proof = await probe()
+  assert.equal(proof.requirement, id)
+  assert.equal(proof.attempt, attempt().id)
+  store.atomic(() =>
+    store.insert('ONE', 'probe', {
+      resource: proof.resource,
+      summary: proof.summary,
+      status: proof.status,
+      checkedBy: proof.checkedBy,
+      latencyMs: proof.latencyMs,
+      resourceRevision: proof.resourceRevision,
+      startedAt: proof.startedAt,
+      requirement: id,
+      attempt: randomUUID(),
+    }),
+  )
+  assert.throws(() => act(close), /健康/)
+  elapse(1000)
+  const final = await probe()
   act(close)
+  assert.deepEqual(latest().observations, [{ ...final, resourceName: 'health' }])
+  good = false
+  elapse(6000)
+  const other = await probe()
+  assert.equal(other.attempt, undefined)
+  assert.equal(other.status, 'unhealthy')
+  assert.equal(latest().observations![0]?.status, 'healthy')
   assert.equal(read().stage, 'done')
   assert.throws(() => act(close), /验收/)
 })

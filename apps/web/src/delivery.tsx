@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   LockKeyhole,
+  CheckCircle2,
   ArrowLeftRight,
   Check,
   ChevronRight,
@@ -73,6 +74,27 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
           )}
         </section>
       ))}
+      {r.state === 'closed' && (
+        <section className="observation-proof">
+          <h3>交付时的健康记录</h3>
+          {r.observations?.length ? (
+            r.observations.map((probe) => (
+              <article key={probe.id}>
+                <strong>
+                  <CheckCircle2 size={16} />
+                  {probe.resourceName} · {probe.summary}
+                </strong>
+                <p>
+                  {probe.checkedBy.name} · {when(probe.startedAt)} · {probe.latencyMs} ms
+                </p>
+                <code>{probe.id}</code>
+              </article>
+            ))
+          ) : (
+            <p>早期记录未保留交付时的检查快照。</p>
+          )}
+        </section>
+      )}
       {r.observed && (
         <div className="note">
           <strong className="good">上线观察结论</strong>
@@ -228,7 +250,7 @@ export function Delivery({ data }: DetailProps) {
             ].includes(r.state)}
           />
           <Records item={item} release={r} />
-          {r.checks.length > 0 && <h3>上线观察项</h3>}
+          {r.state !== 'closed' && r.checks.length > 0 && <h3>上线观察项</h3>}
           {observes &&
             (blocks.length ? (
               <div className="note">
@@ -242,14 +264,15 @@ export function Delivery({ data }: DetailProps) {
                 <strong className="good">当前观察项通过，未发现关联的未解决事件。</strong>
               </p>
             ))}
-          {r.checks.map((id) => {
-            const resource = ws.resources.find((r) => r.id === id)
-            return resource ? (
-              <ResourceRow key={id} resource={resource} compact />
-            ) : (
-              <p key={id}>资源 {id} 已下线</p>
-            )
-          })}
+          {r.state !== 'closed' &&
+            r.checks.map((id) => {
+              const resource = ws.resources.find((r) => r.id === id)
+              return resource ? (
+                <ResourceRow key={id} resource={resource} compact />
+              ) : (
+                <p key={id}>资源 {id} 已下线</p>
+              )
+            })}
         </>
       )}
       {item.releases.length > 1 && (

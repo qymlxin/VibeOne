@@ -203,6 +203,7 @@ export interface Release extends ReleasePlan {
   rollbackReason?: string
   rollbackBy?: Actor
   observed?: string
+  observations?: (Probe & { resourceName: string })[]
   targetRevision: string
 }
 export interface Requirement extends RecordBase, Definition {
@@ -250,6 +251,7 @@ export interface Incident extends RecordBase {
   detail: string
   status: 'open' | 'acknowledged' | 'resolved'
   resolution?: string
+  resolvedAt?: string
   intake?: string
 }
 export const resourceTypes = [
@@ -269,6 +271,8 @@ export interface Resource {
   environment: string
 }
 export interface Probe extends RecordBase {
+  requirement?: string
+  attempt?: string
   resource: string
   status: 'healthy' | 'unhealthy' | 'unknown'
   summary: string

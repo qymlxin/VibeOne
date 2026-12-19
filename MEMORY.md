@@ -71,3 +71,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Specify per-project target ownership, post-incident observation rules and immutable closure evidence. Keep independent targets and preview environments separate.
 - Inspected #environment at phone and desktop widths. Keyboard navigation, blocked approval, recovered checks and read-only closure passed. Increased contrast for prototype outline controls.
 - Derive target ownership from current committed plans. Competing approvals cannot dispatch or inherit observations. Expose the holder and link to it, with a free demo target for new work. Restore tests verify both reservations survive recovery.
+- Bind probes at start to the observed deployment and its attempt. Recheck after linked incident recovery and retain exact passing samples at closure. Verified that later unhealthy probes and mismatched attempt IDs cannot change or satisfy the earlier record.

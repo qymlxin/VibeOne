@@ -37,6 +37,7 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
         requireThat(item.status !== 'resolved', '事件已经解决', 409)
         item.status = 'resolved'
         item.resolution = c.resolution
+        item.resolvedAt = store.now()
         break
       case 'incident.link':
         requireThat(!item.requirement, '事件已经关联需求', 409)
@@ -110,7 +111,12 @@ export function acceptAlerts(store: Store, project: Project, body: unknown) {
             : 'warning'
       const resolution = resolved ? 'Alertmanager 报告恢复' : undefined
       const saved = previous
-        ? store.save(p, 'incident', { ...previous, status: 'resolved', resolution })
+        ? store.save(p, 'incident', {
+            ...previous,
+            status: 'resolved',
+            resolution,
+            resolvedAt: store.now(),
+          })
         : store.insert(
             p,
             'incident',
@@ -124,6 +130,7 @@ export function acceptAlerts(store: Store, project: Project, body: unknown) {
               environment,
               resource: resource?.id,
               resolution,
+              resolvedAt: resolved ? store.now() : undefined,
             },
             id,
           )

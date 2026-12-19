@@ -330,6 +330,8 @@ export function seedDemo(file: string, config: Config) {
           cursor += 1000
           store.insert(p, 'probe', {
             resource: 'portal',
+            requirement: id,
+            attempt,
             resourceRevision: resourceRevision(project.resources[0]!),
             status: 'healthy',
             summary: '示例历史检查 · HTTP 200',

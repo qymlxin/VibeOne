@@ -128,11 +128,26 @@ export function confirm(
   })
 }
 
-export function observationBlocks(store: Store, project: Project, item: Requirement) {
+function observationEvidence(store: Store, project: Project, item: Requirement) {
   const p = project.id,
     release = current(item)
-  const since = release.attempts.at(-1)?.receivedAt
+  const attempt = release.attempts.at(-1)
+  const since = attempt?.receivedAt
   const issues: string[] = []
+  const evidence: NonNullable<Release['observations']> = []
+  const related = `WHERE project=? AND kind='incident'
+    AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?)))`
+  const args = [p, item.id, release.environment, JSON.stringify(release.checks)]
+  const lastRecovery = store.db
+    .prepare(
+      `SELECT MAX(COALESCE(json_extract(body,'$.resolvedAt'),updated)) AS at FROM records ${related} AND status='resolved' AND updated>=?`,
+    )
+    .get(...args, since ?? '')?.at
+  const recovered =
+    typeof lastRecovery === 'string' && since && lastRecovery >= since ? lastRecovery : undefined
+  const now = Date.parse(store.now())
+  const other = holder(store, p, release.environment, item.id)
+  if (other) issues.push('环境正由 ' + other.requirement + ' 占用')
   for (const id of release.checks) {
     const r = project.resources.find((row) => row.id === id)
     const probe = store.list(p, 'probe', { resource: id, limit: 1 })[0]
@@ -140,22 +155,31 @@ export function observationBlocks(store: Store, project: Project, item: Requirem
       !r ||
       !probe ||
       !since ||
+      probe.attempt !== attempt.id ||
+      probe.requirement !== item.id ||
       probe.startedAt <= since ||
-      Date.parse(store.now()) - Date.parse(probe.startedAt) > maxAge ||
+      (recovered && probe.startedAt <= recovered) ||
+      Date.parse(probe.startedAt) > now ||
+      now - Date.parse(probe.startedAt) > maxAge ||
       probe.status !== 'healthy' ||
       probe.resourceRevision !== resourceRevision(r)
     ) {
-      issues.push((r?.name ?? id) + ' 需要部署后 10 分钟内有效的健康结果')
-    }
+      issues.push(
+        (r?.name ?? id) +
+          (recovered && (!probe || probe.startedAt <= recovered)
+            ? ' 需要在关联事件恢复后重新检查'
+            : ' 需要部署后取得的健康结果，有效期 10 分钟'),
+      )
+    } else evidence.push({ ...probe, resourceName: r.name })
   }
   const incident = store.db
-    .prepare(
-      `SELECT 1 FROM records WHERE project=? AND kind='incident' AND status IN ('open','acknowledged')
-       AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?))) LIMIT 1`,
-    )
-    .get(p, item.id, release.environment, JSON.stringify(release.checks))
+    .prepare(`SELECT 1 FROM records ${related} AND status IN ('open','acknowledged') LIMIT 1`)
+    .get(...args)
   if (incident) issues.push('存在未解决的关联事件')
-  return issues
+  return { issues, evidence }
+}
+export function observationBlocks(store: Store, project: Project, item: Requirement) {
+  return observationEvidence(store, project, item).issues
 }
 
 export function releaseCommand(ctx: Context, c: ReleaseCommand) {
@@ -304,8 +328,9 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       )
       validTarget(project, release)
       exclusive(store, project.id, release.environment, item.id)
-      const issues = observationBlocks(store, project, item)
+      const { issues, evidence } = observationEvidence(store, project, item)
       requireThat(!issues.length, issues.join('，'), 409)
+      release.observations = evidence
       release.state = 'closed'
       release.observed = c.evidence
       item.stage = 'done'
