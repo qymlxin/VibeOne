@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-导出命令在新目录生成 `openapi.json`、`setup.schema.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 19 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
+导出命令在新目录生成 `openapi.json`、`setup.schema.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 20 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
 
 联调演练用临时凭据启动本机 HTTP 服务，验证收件、角色权限、CI、审批、下发、回执、健康检查、事件恢复及订阅。业务服务与外部流水线由本地模拟，不调用模型或实际部署。
 

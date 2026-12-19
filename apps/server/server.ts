@@ -21,6 +21,7 @@ import { ChatConnections } from './chat.ts'
 import { draftFromIntake } from './bot.ts'
 import { receive } from './intake.ts'
 import { gitlab } from './gitlab.ts'
+import { jira } from './jira.ts'
 import { cloudEvent, github } from './channels.ts'
 import { acceptBuild, parseBuild } from './builds.ts'
 import { metrics } from './metrics.ts'
@@ -215,6 +216,17 @@ export async function createServer(options: ServerOptions) {
     issueApi.addContentTypeParser('application/json', { parseAs: 'buffer' }, (_req, bytes, done) =>
       done(null, bytes),
     )
+    issueApi.post('/api/hooks/:project/jira', async (req) => {
+      const p = getProject(config, projectId(req))
+      requireThat(p.jira && Buffer.isBuffer(req.body), '未配置 Jira 收件或请求格式不正确', 400)
+      const entry = jira(
+        req.body,
+        String(req.headers['x-hub-signature'] ?? ''),
+        p.jira,
+        config.secret(p.jira.secret),
+      )
+      return entry ? store.atomic(() => receive(store, p.id, entry)) : { ignored: true }
+    })
     issueApi.post('/api/hooks/:project/gitlab', async (req) => {
       const p = getProject(config, projectId(req))
       requireThat(p.gitlab && Buffer.isBuffer(req.body), '未配置 GitLab 收件或请求格式不正确', 400)

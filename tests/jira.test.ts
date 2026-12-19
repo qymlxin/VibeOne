@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { jira } from '../apps/server/jira.ts'
+import { Store } from '../apps/server/store.ts'
+import { createServer } from '../apps/server/server.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { settings, testKey } from './fixtures.ts'
 
@@ -135,4 +137,59 @@ test('Jira text extraction omits untrusted metadata, marks, cards, mentions, att
   let nested = paragraph([text('too deep')])
   for (let i = 0; i < 22; i++) nested = paragraph([nested])
   assert.throws(() => parse(body({ description: document([nested]) })), /层级过深/)
+})
+
+test('the Jira endpoint records only the first approved ticket without granting any workflow rights', async (t) => {
+  const store = new Store(':memory:')
+  const host = 'shop.example'
+  const server = await createServer({ store, config: config(), origin: 'https://' + host })
+  t.after(async () => {
+    await server.close()
+    store.close()
+  })
+  function send(input: unknown, alter = false) {
+    const payload = JSON.stringify(input, null, 2)
+    return server.inject({
+      method: 'POST',
+      url: '/api/hooks/ONE/jira',
+      headers: {
+        host,
+        'content-type': 'application/json',
+        'x-hub-signature': signed(Buffer.from(payload)),
+      },
+      payload: payload + (alter ? ' ' : ''),
+    })
+  }
+  assert.equal((await send(event, true)).statusCode, 401)
+  assert.equal((await send(body({}, { key: 'OTHER-1' }))).statusCode, 403)
+  for (const data of [
+    body({ security: { level: 'hidden' } }),
+    body({ labels: [] }),
+    { webhookEvent: 'jira:issue_deleted' },
+  ])
+    assert.deepEqual((await send(data)).json(), { ignored: true })
+  assert.equal(store.count('ONE', 'intake'), 0)
+  const response = await send(event)
+  assert.equal(response.statusCode, 200)
+  const { id, duplicate } = response.json()
+  assert.equal(duplicate, false)
+  for (const next of [event, body({ summary: 'changed' }, { key: 'SHOP-9999' })])
+    assert.deepEqual((await send(next)).json(), { id, duplicate: true })
+  assert.equal(store.history('ONE').length, 1)
+  assert.equal(store.count('ONE', 'intake'), 1)
+  const ticket = store.get('ONE', 'intake', id)
+  assert.equal(ticket.state, 'pending')
+  assert.equal(ticket.origin, 'SHOP-217')
+  assert.equal(store.count('ONE', 'requirement'), 0)
+  assert.equal(store.count('ONE', 'run'), 0)
+  const view = await server.inject({
+    url: '/api/projects/ONE/workspace',
+    headers: { host, authorization: 'Bearer ' + testKey('USER_VIEWER') },
+  })
+  assert.equal(view.statusCode, 200)
+  const integration = view.json().integrations.find((i: { id: string }) => i.id === 'jira')
+  assert.equal(integration.status, 'configured')
+  assert.ok(integration.description.includes('SHOP'))
+  for (const sensitive of [key, binding.secret, binding.site])
+    assert.ok(!view.body.includes(sensitive))
 })

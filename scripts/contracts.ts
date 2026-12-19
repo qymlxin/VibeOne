@@ -4,6 +4,7 @@ import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
+import { jiraIssue } from '../apps/server/jira.ts'
 import { gitlabIssue, messageId, messageTime } from '../apps/server/gitlab.ts'
 import { eventInput, issue } from '../apps/server/channels.ts'
 import { configuration, projectKey } from '../apps/server/config.ts'
@@ -29,6 +30,7 @@ const shapes = {
   Ticket: eventInput,
   GitHubIssues: issue,
   GitLabIssues: gitlabIssue,
+  JiraCreated: jiraIssue,
   StructuredBuild: envelope,
   BinaryBuild: report,
   AlertGroup: alertPayload,
@@ -66,6 +68,13 @@ const securitySchemes = {
   build: bearer('Project quality.key'),
   receipt: bearer('Environment receiptKey'),
   metrics: bearer('Project metricsKey'),
+  jira: {
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-Hub-Signature',
+    description:
+      'sha256= followed by HMAC-SHA256 of the raw JSON body using the Jira Cloud webhook secret.',
+  },
   gitlab: {
     type: 'apiKey',
     in: 'header',
@@ -225,6 +234,15 @@ function api(version: string) {
     auth: 'github',
     body: { [json]: 'GitHubIssues' },
     parameters: [header('X-GitHub-Event', z.literal('issues'))],
+    result: 'IssueResult',
+  })
+  add('post', h + 'jira', {
+    operationId: 'acceptJiraCreated',
+    summary: 'Receive labeled Jira Cloud issues on creation',
+    description:
+      'Signed project, key and site must match. Events outside the creation subscription, without the configured label or with an issue security level are ignored.',
+    auth: 'jira',
+    body: { [json]: 'JiraCreated' },
     result: 'IssueResult',
   })
   add('post', h + 'gitlab', {

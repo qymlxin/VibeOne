@@ -230,6 +230,15 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
       description: project.github?.repository ?? 'Webhook',
     },
     {
+      id: 'jira',
+      name: 'Jira Cloud',
+      kind: 'issue',
+      status: project.jira ? 'configured' : 'disabled',
+      description: project.jira
+        ? '项目 ' + project.jira.projectKey + ' · 工单创建'
+        : '签名 Webhook',
+    },
+    {
       id: 'gitlab',
       name: 'GitLab Issues',
       kind: 'issue',

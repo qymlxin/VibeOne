@@ -74,6 +74,13 @@
       "intakeKey": "SHOP_TICKETS",
       "alertKey": "SHOP_ALERTS",
       "metricsKey": "SHOP_METRICS",
+      "jira": {
+        "site": "https://example.atlassian.net",
+        "projectId": "10007",
+        "projectKey": "SHOP",
+        "label": "delivery",
+        "secret": "SHOP_JIRA"
+      },
       "gitlab": {
         "projectId": 42,
         "projectUrl": "https://gitlab.example/orders/team/shop",
