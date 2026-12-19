@@ -1,6 +1,6 @@
 # Deliver a requirement
 
-[简体中文](workflow.zh-CN.md) · [Setup](install.md) · [Integrations](integration.md) · [Operations](operations.md)
+[简体中文](workflow.zh-CN.md) · [Setup](install.md) · [Iteration planning](iterations.md) · [Integrations](integration.md) · [Operations](operations.md)
 
 Follow the order export example in the [demo](http://127.0.0.1:4317/#/VO/work/VO-128/overview). The demo contains examples at all nine stages. To walk through the entire process, create a new requirement in `VO` and use one of the non-production demonstration environments. The sample HTTP check measures this local service only. An empty project needs its own environment and resource before release.
 
@@ -8,7 +8,7 @@ Follow the order export example in the [demo](http://127.0.0.1:4317/#/VO/work/VO
 
 | Project role | What the person does |
 | --- | --- |
-| `product` | Triage, draft, confirm scope and take part in design. |
+| `product` | Triage, draft, confirm scope, plan and close iterations and take part in design. |
 | `developer` | Design, plan, implement, submit changes and propose releases. |
 | `reviewer` | Review designs and code, sign off acceptance, approve releases and return work. |
 | `operator` | Dispatch approved releases, run checks, reconcile incidents and confirm delivery. |

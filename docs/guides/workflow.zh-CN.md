@@ -1,6 +1,6 @@
 # 完成一次需求交付
 
-[English](workflow.md) · [安装](install.zh-CN.md) · [接入](integration.zh-CN.md) · [运维](operations.zh-CN.md)
+[English](workflow.md) · [安装](install.zh-CN.md) · [迭代计划](iterations.zh-CN.md) · [接入](integration.zh-CN.md) · [运维](operations.zh-CN.md)
 
 在[演示工作台](http://127.0.0.1:4317/#/VO/work/VO-128/overview)查看订单批量导出的例子。演示项目中九个阶段都有样例。想完整走一遍，可以在 `VO` 新建需求并选择非生产演示环境。示例 HTTP 检查只反映本机服务。空白项目需要先配置环境与资源才能发布。
 
@@ -8,7 +8,7 @@
 
 | 项目角色 | 负责事项 |
 | --- | --- |
-| `product` 产品 | 收件分拣、整理草稿、确认范围、参与方案设计。 |
+| `product` 产品 | 收件分拣、整理草稿、确认范围、安排迭代与结项、参与方案设计。 |
 | `developer` 开发 | 设计、拆解、实施、送审、提出发布计划。 |
 | `reviewer` 评审 | 评审方案与代码、验收、审批发布与退回。 |
 | `operator` 运维 | 下发获批计划、检查资源、处置事件、确认交付。 |
