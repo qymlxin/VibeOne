@@ -1,3 +1,4 @@
+import { ReviewFindings, focusFindings } from './review-findings.tsx'
 import { ReplyEntry } from './replies.tsx'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
@@ -75,7 +76,7 @@ export interface DetailProps {
 }
 export const blocked = (data: Detail) => data.runs.some(isActive)
 
-export function NextStep({ data }: { data: Detail }) {
+export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: () => void }) {
   const { current, ws, go } = useApp()
   const [dialog, set] = useState<ReactNode>()
   const { item } = data,
@@ -122,7 +123,7 @@ export function NextStep({ data }: { data: Detail }) {
         return primary('逐条验收', () => visit('overview'))
       return primary(
         stage === 'review' ? '评审方案' : stage === 'codeReview' ? '评审代码' : '记录验收',
-        () => set(<ReviewForm {...props} />),
+        () => set(<ReviewForm {...props} viewFindings={viewFindings} />),
       )
     }
     if (stage === 'development') {
@@ -528,13 +529,29 @@ export function Decisions({ entries }: { entries: Decision[] }) {
     </>
   )
 }
-export function Planning({ data }: DetailProps) {
+export function Planning({
+  data,
+  showFindings,
+  viewed,
+  assist,
+}: DetailProps & {
+  showFindings: boolean
+  viewed: (shown: boolean) => void
+  assist: (instruction: string) => void
+}) {
   const { item } = data,
     { ws, go } = useApp()
   const [pick, set] = useState(0),
     [dialog, open] = useState<ReactNode>()
   const active = item.designs.at(-1)
-  const design = item.designs.find((d) => d.revision === pick) ?? active
+  const picker = useRef<HTMLSelectElement>(null)
+  const design = showFindings ? active : (item.designs.find((d) => d.revision === pick) ?? active)
+  useEffect(() => {
+    if (!showFindings) return
+    set(0)
+    viewed(false)
+    focusFindings()
+  }, [showFindings, viewed])
   const decisions = item.decisions.filter(
     (d) => !d.releaseId && (!d.designRevision || d.designRevision === design?.revision),
   )
@@ -546,6 +563,7 @@ export function Planning({ data }: DetailProps) {
           {active && (
             <select
               className="picker"
+              ref={picker}
               aria-label="选择方案版本"
               value={design?.revision}
               onChange={(e) => set(Number(e.target.value))}
@@ -620,6 +638,16 @@ export function Planning({ data }: DetailProps) {
             </details>
           )}
           {design === active && item.build && <BuildPanel item={item} build={item.build} />}
+          <ReviewFindings
+            item={item}
+            version={design.revision}
+            locked={blocked(data)}
+            assist={assist}
+            select={(n) => {
+              set(n)
+              picker.current?.focus()
+            }}
+          />
           <h3>评审记录</h3>
           {decisions.length ? (
             <Decisions entries={decisions} />

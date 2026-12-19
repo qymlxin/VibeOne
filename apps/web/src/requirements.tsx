@@ -88,10 +88,19 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
   const { item } = data,
     tab = current.tab,
     followed = ws.favorites.includes(item.id)
+  const [showFindings, requestFindings] = useState(false)
   const tabs = useVisibleTab(tab)
   const visit = (tab: Tab) => go('work', item.id, tab)
-  function queue(task?: Task) {
-    open(<QueueRun item={item} task={task} runtime={data.runtime} close={() => open(null)} />)
+  function queue(task?: Task, instruction?: string) {
+    open(
+      <QueueRun
+        item={item}
+        instruction={instruction}
+        task={task}
+        runtime={data.runtime}
+        close={() => open(null)}
+      />,
+    )
   }
   async function copy() {
     try {
@@ -140,7 +149,13 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
         <div className="content">
           <div className="heading">
             <h1>{item.title}</h1>
-            <NextStep data={data} />
+            <NextStep
+              data={data}
+              viewFindings={() => {
+                requestFindings(true)
+                visit('design')
+              }}
+            />
           </div>
           <div className="meta">
             <Status stage={item.stage} />
@@ -179,7 +194,12 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
           {tab === 'overview' ? (
             <Overview data={data} handover={handover} />
           ) : tab === 'design' ? (
-            <Planning data={data} />
+            <Planning
+              data={data}
+              showFindings={showFindings}
+              viewed={requestFindings}
+              assist={(instruction) => queue(undefined, instruction)}
+            />
           ) : tab === 'tasks' ? (
             <Tasks data={data} collaborate={queue} />
           ) : tab === 'agents' ? (

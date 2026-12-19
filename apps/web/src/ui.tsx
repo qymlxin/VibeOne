@@ -307,7 +307,14 @@ export function Modal({
   children,
   busy = false,
   wide = false,
-}: Close & { title: string; children: ReactNode; busy?: boolean; wide?: boolean }) {
+  focusAfterClose,
+}: Close & {
+  title: string
+  children: ReactNode
+  busy?: boolean
+  wide?: boolean
+  focusAfterClose?: () => HTMLElement | null | undefined
+}) {
   const origin = useRef(
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
   )
@@ -325,7 +332,8 @@ export function Modal({
           className={'dialog' + (wide ? ' dialog-wide' : '')}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
-            origin.current?.focus()
+            const target = focusAfterClose?.() ?? origin.current
+            target?.focus()
           }}
         >
           <div className="row">
@@ -345,6 +353,7 @@ export const lines = (form: FormData, key: string) =>
     .map((v) => v.trim())
     .filter(Boolean)
 interface FormProps extends Close {
+  focusAfterClose?: () => HTMLElement | null | undefined
   title: string
   submit: string
   children: ReactNode
@@ -366,6 +375,7 @@ export function Form({
   disabled,
   wide,
   success,
+  focusAfterClose,
 }: FormProps) {
   const { notify } = useApp()
   const [busy, setBusy] = useState(false),
@@ -396,7 +406,7 @@ export function Form({
     }
   }
   return (
-    <Modal title={title} close={close} busy={busy} wide={wide}>
+    <Modal title={title} close={close} busy={busy} wide={wide} focusAfterClose={focusAfterClose}>
       <form
         className="form-frame"
         onSubmit={save}

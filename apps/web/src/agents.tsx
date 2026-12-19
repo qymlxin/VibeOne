@@ -62,7 +62,8 @@ export function QueueRun({
   task,
   close,
   runtime,
-}: Close & { item: Requirement; task?: Task; runtime?: Detail['runtime'] }) {
+  instruction,
+}: Close & { item: Requirement; task?: Task; runtime?: Detail['runtime']; instruction?: string }) {
   const [reloading, loading] = useState(false)
   const { ws, apply, go } = useApp()
   const roles = stageRoles[item.stage].filter((role) => permits(ws.member, role))
@@ -243,6 +244,7 @@ export function QueueRun({
             补充要求（可选）
             <textarea
               name="instruction"
+              defaultValue={instruction}
               rows={3}
               placeholder="说明约束、关注点或希望重点检查的内容"
               maxLength={2400}

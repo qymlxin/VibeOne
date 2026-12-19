@@ -66,6 +66,9 @@ Object.assign(cfg, {
     { id: 'import_admin', key: 'USER_IMPORT_ADMIN' },
     { id: 'import_product', key: 'USER_IMPORT_PRODUCT' },
     { id: 'import_viewer', key: 'USER_IMPORT_VIEWER' },
+    { id: 'finding_admin', key: 'USER_FINDING_ADMIN' },
+    { id: 'finding_qa', key: 'USER_FINDING_QA' },
+    { id: 'finding_read', key: 'USER_FINDING_READ' },
     { id: 'reply_admin', key: 'USER_REPLY_ADMIN' },
     { id: 'reply_product', key: 'USER_REPLY_PRODUCT' },
     { id: 'reply_viewer', key: 'USER_REPLY_VIEWER' },
@@ -171,6 +174,16 @@ Object.assign(cfg, {
         key: 'IMPORT_DRAFT',
         url: 'https://migration.team.example/v1/intake',
       },
+    },
+    {
+      id: 'FIND',
+      name: '评审问题演练',
+      separateReviews: true,
+      members: [
+        { id: 'finding_admin', name: '方案提交人', roles: ['admin'] },
+        { id: 'finding_qa', name: '独立评审', roles: ['reviewer'] },
+        { id: 'finding_read', name: '评审观察', roles: ['viewer'] },
+      ],
     },
     {
       id: 'REPLY',

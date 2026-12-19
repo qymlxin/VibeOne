@@ -1,6 +1,6 @@
 import type { OpenDraft } from '../../../packages/contracts/intake-drafts.ts'
 import { DraftEvidence } from './draft-dialogs.tsx'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   allowed,
   acceptanceProgress,
@@ -22,6 +22,8 @@ import { QuestionField } from './clarify-view.tsx'
 import { clarifyingMax } from '../../../packages/contracts/clarifications.ts'
 import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { TaskOwner, candidates } from './assignment.tsx'
+import { ReviewWarning } from './review-threads-view.tsx'
+import { pendingFindings } from '../../../packages/contracts/review-threads.ts'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import { priorityText, roleText, stagesText } from './labels.ts'
@@ -441,11 +443,13 @@ export function SubmitForm({ item, close, build }: Edit & { build?: Build }) {
     </Form>
   )
 }
-export function ReviewForm({ item, close }: Edit) {
+export function ReviewForm({ item, close, viewFindings }: Edit & { viewFindings: () => void }) {
   const { apply, go, ws } = useApp()
   const conflict = ws.separateReviews ? reviewConflict(item, ws.member.id) : undefined
   const progress = item.stage === 'acceptance' ? acceptanceProgress(item) : undefined
-  const incomplete = progress && !progress.complete
+  const toFindings = useRef(false)
+  const pending = pendingFindings(item).length
+  const incomplete = !!(progress && !progress.complete) || pending > 0
   const own = !!conflict
   const eligible = own
     ? ws.members.filter((m) => allowed(m, 'reviewer') && !reviewConflict(item, m.id))
@@ -459,6 +463,9 @@ export function ReviewForm({ item, close }: Edit) {
   const change = outcome === 'return' && item.stage !== 'review'
   return (
     <Form
+      focusAfterClose={() =>
+        toFindings.current ? document.querySelector<HTMLElement>('.finding-board') : undefined
+      }
       title={stagesText[item.stage] + ' · ' + item.id}
       submit={outcome === 'approve' ? '确认通过' : '确认退回'}
       danger={outcome === 'return'}
@@ -499,6 +506,16 @@ export function ReviewForm({ item, close }: Edit) {
         {item.evidence && <p className="text">{item.evidence}</p>}
       </div>
       {item.build && <BuildPanel item={item} build={item.build} />}
+      {pending > 0 && (
+        <ReviewWarning
+          count={pending}
+          view={() => {
+            toFindings.current = true
+            close()
+            viewFindings()
+          }}
+        />
+      )}
       {progress && (
         <div className={incomplete ? 'warn' : 'note'} role="status">
           已通过 {progress.passed} / {progress.total} 条验收标准。
