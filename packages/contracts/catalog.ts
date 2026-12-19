@@ -1,5 +1,6 @@
 import { businessLabel, engineLabels } from './resource-labels.ts'
 export { businessLabel, engineLabels } from './resource-labels.ts'
+import { gitlabReplyFields } from './gitlab-reply-fields.ts'
 import { wecomTemplate } from './wecom-template.ts'
 import { runtimeKinds } from '../plugin-sdk/src/runtime.ts'
 export const pluginGroups = [
@@ -343,6 +344,7 @@ export const catalog: Template[] = [
         hint: '填写 HTTPS 项目主页地址，省略末尾的 / 或 .git。',
       },
       comments,
+      ...gitlabReplyFields,
     ],
     '签名密钥由主机生成。启用回复或回告时，请在主机另配各自的令牌。',
   ),

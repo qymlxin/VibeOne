@@ -1,4 +1,4 @@
-import type { Field } from '../../packages/contracts/catalog.ts'
+import type { Field } from './catalog.ts'
 
 const when: NonNullable<Field['when']> = ['receiveReplies', 'yes']
 export const gitlabReplyFields: Field[] = [
@@ -6,7 +6,8 @@ export const gitlabReplyFields: Field[] = [
     id: 'receiveReplies',
     title: '接收业务回复',
     type: 'check',
-    initial: 'no',
+    // Omit the disabled default to keep previous connection plan fingerprints stable.
+    optional: true,
     hint: '仅核对新收工单的评论。每条候选回复会向同一 GitLab 站点查询一次状态，由产品人员决定是否采纳。',
   },
   {

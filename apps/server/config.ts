@@ -3,6 +3,11 @@ import {
   businessUrl,
   separateBusinessUrl,
 } from '../../packages/contracts/business.ts'
+import {
+  gitlabGraphqlInt,
+  gitlabProjectUrl,
+  gitlabReplyPolicy,
+} from '../../packages/contracts/gitlab-replies.ts'
 import { wecomScope } from '../../packages/contracts/wecom-scope.ts'
 import { githubReplyPolicy, feishuReplyPolicy } from '../../packages/contracts/source-replies.ts'
 import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
@@ -218,22 +223,16 @@ const projectSchema = z.strictObject({
       secret: secretRef,
       feedback: comment.optional(),
       projectId: z.int().positive(),
-      projectUrl: z
-        .url({ protocol: /^https$/ })
-        .max(1000)
-        .refine((value) => {
-          const url = new URL(value)
-          return (
-            url.href === value &&
-            url.origin.length <= 360 &&
-            !url.search &&
-            !url.hash &&
-            !url.username &&
-            !url.password &&
-            /^\/[\w.-]+(?:\/[\w.-]+)+$/.test(url.pathname)
-          )
-        }),
+      projectUrl: gitlabProjectUrl,
+      replies: gitlabReplyPolicy.safeExtend({ token: secretRef }).optional(),
     })
+    .refine(
+      (link) =>
+        !link.replies ||
+        (gitlabGraphqlInt.safeParse(link.projectId).success &&
+          !!link.feedback === !!link.replies.serviceId),
+      'GitLab reply verification requires a supported project and distinct reader and feedback accounts',
+    )
     .optional(),
   github: z
     .strictObject({
@@ -481,6 +480,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   const apps: string[] = []
   const mergeCredentials: string[] = []
   const replyCredentials: string[] = []
+  const gitlabReaders: string[] = []
   const wecomCredentials: string[] = []
   const draftCredentials: string[] = []
   for (const project of projects) {
@@ -531,6 +531,14 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       const token = secret(project.gitlab.secret)
       if (!token.startsWith('whsec_') || !z.base64().safeParse(token.slice(6)).success)
         throw Error('Invalid GitLab signing token for ' + project.gitlab.secret)
+      if (project.gitlab.replies) {
+        const { token: key } = project.gitlab.replies
+        register(key, false)
+        const value = secret(key)
+        if (value.length > 8192 || !/^[A-Za-z0-9._~+/-]{8,}={0,2}$/.test(value))
+          throw Error('Invalid read token for GitLab replies')
+        gitlabReaders.push(value)
+      }
     }
     if (project.runnerPolicy) unique(project.runnerPolicy.engines, 'official SDK engine')
     if (project.quality?.merge) {
@@ -641,6 +649,8 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     throw Error('Merge read tokens must be dedicated to one project')
   if (draftCredentials.some((v) => count.get(v) !== 1))
     throw Error('Draft tokens must be dedicated to one service')
+  if (gitlabReaders.some((v) => count.get(v) !== 1))
+    throw Error('GitLab read tokens must be dedicated to one project and purpose')
   if (replyCredentials.some((v) => count.get(v) !== 1))
     throw Error('Feedback tokens must be dedicated to one service')
   if (wecomCredentials.some((v) => count.get(v) !== 1))

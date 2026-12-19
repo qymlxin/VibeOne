@@ -3,6 +3,7 @@ import {
   capacityFromPlan,
   items,
   githubReplies,
+  gitlabReplies,
   feishuReplies,
   normalizePlan,
   targetFromPlan,
@@ -272,14 +273,17 @@ function write(project: Project, row: Draft, key: Reference) {
         ...githubReplies(v),
       }
       break
-    case 'gitlab':
+    case 'gitlab': {
+      const policy = gitlabReplies(v)
       project.gitlab = {
         projectId: Number(v.projectId),
         projectUrl: v.projectUrl!,
         secret: key('GITLAB'),
         ...comment(),
+        ...(policy ? { replies: { ...policy, token: key('VERIFY', 'operator') } } : {}),
       }
       break
+    }
     case 'jira':
       project.jira = {
         projectId: v.projectId!,

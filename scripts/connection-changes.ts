@@ -13,6 +13,7 @@ import {
 } from '../apps/server/config.ts'
 import { files } from '../apps/server/instance.ts'
 import { objectRoute } from '../packages/contracts/kube-objects.ts'
+import { gitlabGraphql } from '../packages/contracts/gitlab-replies.ts'
 import { normalizePlan, type Credential } from '../packages/contracts/connections.ts'
 import {
   flushDir,
@@ -200,7 +201,10 @@ function routeList(project: Project, changes: Change[]) {
     if (type === 'wecom' && project.wecom) add('wss://openws.work.weixin.qq.com')
     if ((type === 'dingtalk' || type === 'feishu') && project[type]) add(project[type].appId)
     if (type === 'github' && project.github) add(project.github.repository)
-    if (type === 'gitlab' && project.gitlab) add(url(project.gitlab.projectUrl))
+    if (type === 'gitlab' && project.gitlab) {
+      add(url(project.gitlab.projectUrl))
+      if (project.gitlab.replies) add(gitlabGraphql(project.gitlab.projectUrl))
+    }
     if (type === 'jira' && project.jira) add(project.jira.site + '/' + project.jira.projectKey)
   }
   return list
@@ -312,6 +316,13 @@ function policy(project: Project, key: string) {
                 replyRepository: project.github.replies.repositoryId,
                 replyAuthors: project.github.replies.authors.length,
                 inboundReplyDigest: hashObject(project.github.replies),
+              }
+            : {}),
+          ...(kind === 'gitlab' && project.gitlab?.replies
+            ? {
+                audienceApproved: project.gitlab.replies.audienceApproved,
+                replyAuthors: project.gitlab.replies.authors.length,
+                inboundReplyDigest: hashObject(project.gitlab.replies),
               }
             : {}),
           ...(kind === 'jira' && project.jira?.feedback

@@ -1,6 +1,7 @@
 import { mountpoint, nodeCapacity, nodeCapacityUrl } from './node-capacity.ts'
 import { businessRule, businessUrl, type BusinessRule } from './business.ts'
 import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
+import { gitlabGraphqlInt, gitlabProjectUrl, gitlabReplyPolicy } from './gitlab-replies.ts'
 import { wecomFields } from './wecom-scope.ts'
 import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
@@ -74,6 +75,26 @@ export function githubReplies(values: Inputs) {
   if (values.feedback === 'yes' && !result.data.serviceId)
     throw Error('同时启用回告时，请填写回告服务账号 ID。')
   return { replies: result.data }
+}
+export function gitlabReplies(values: Inputs) {
+  if (!gitlabProjectUrl.safeParse(values.projectUrl).success)
+    throw Error('请填写完整的 HTTPS 项目主页地址。')
+  if (values.receiveReplies !== 'yes') return
+  if (!gitlabGraphqlInt.safeParse(Number(values.projectId)).success)
+    throw Error('启用评论核对时，项目 ID 须在 1 至 2147483647 之间。')
+  const authors = items(values.replyAuthors)
+  const result = gitlabReplyPolicy.safeParse({
+    readerId: Number(values.replyReader),
+    authors: authors.map(Number),
+    ...(values.replyService ? { serviceId: Number(values.replyService) } : {}),
+    audienceApproved: true,
+  })
+  if (!authors.every((id) => /^[1-9]\d*$/.test(id)) || !result.success)
+    throw Error('请核对数字 ID，读取、回复和回告须使用不同账号。')
+  if ((values.feedback === 'yes') !== !!result.data.serviceId)
+    throw Error('同时启用回告时，请填写回告服务账号 ID。')
+  if (values.replyAudience !== 'yes') throw Error('请先确认项目全体成员均有权阅读来源评论。')
+  return result.data
 }
 export function feishuReplies(values: Inputs) {
   if (values.receiveReplies !== 'yes') return {}
@@ -306,6 +327,7 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     if (deps.includes(values.id!)) throw Error('使用方不能依赖自身。')
   }
   if (template.kind === 'github') githubReplies(values)
+  if (template.kind === 'gitlab') gitlabReplies(values)
   if (template.kind === 'wecom') wecomFields(values)
   if (template.kind === 'feishu') feishuReplies(values)
   const key = keyFor(template, values)

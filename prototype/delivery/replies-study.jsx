@@ -6,32 +6,12 @@ import {
   ReplyEvidence,
   ReplyReference,
 } from '../../apps/web/src/replies-view.tsx'
-import { gitlabReplyFields } from './gitlab-reply-fields.ts'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
 import { OriginField } from '../../apps/web/src/follow-view.tsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
-import { draft, items } from '../../packages/contracts/connections.ts'
+import { draft } from '../../packages/contracts/connections.ts'
 
-const gl = templateFor('gitlab')
-const gltemplate = { ...gl, fields: [...gl.fields, ...gitlabReplyFields] }
-function prepare(template, raw, installed) {
-  const next = draft(template, raw, installed)
-  const { values } = next
-  if (next.kind === 'gitlab' && values.receiveReplies === 'yes') {
-    const accounts = [values.replyReader, ...items(values.replyAuthors)]
-    if (values.replyService) accounts.push(values.replyService)
-    if (
-      !accounts.every((x) => /^[1-9]\d*$/.test(x) && Number.isSafeInteger(Number(x))) ||
-      new Set(accounts).size !== accounts.length
-    )
-      throw Error('请核对数字 ID，读取、回复和回告须使用不同账号。')
-    if (values.feedback === 'yes' && !values.replyService)
-      throw Error('同时启用回告时，请填写回告服务账号 ID。')
-    if (values.replyAudience !== 'yes') throw Error('请先确认项目全体成员均有权阅读来源评论。')
-  }
-  return next
-}
-
+const gltemplate = templateFor('gitlab')
 const templates = ['github', 'feishu'].map(templateFor)
 const github = {
   id: 'b182209fc377',
@@ -216,7 +196,7 @@ export function RepliesStudy({ Modal, gitlab = false }) {
           Modal={Modal}
           templates={gitlab ? [gltemplate] : templates}
           installed={[]}
-          prepare={prepare}
+          prepare={draft}
           project="SHOP"
           commands="在主机核对并应用"
           review={async () => ({ issues: [], credentials: [] })}
