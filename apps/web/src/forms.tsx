@@ -159,6 +159,12 @@ export function DesignForm({ item, initial, close }: Edit & { initial?: DesignIn
           placeholder="范围、用户流程、接口、数据与关键技术选择"
         />
       </label>
+      {initial && (
+        <details className="foldout">
+          <summary>查看建议验证步骤</summary>
+          <p className="text">{initial.validation}</p>
+        </details>
+      )}
       <label>
         原型与验证记录
         <textarea
@@ -166,7 +172,7 @@ export function DesignForm({ item, initial, close }: Edit & { initial?: DesignIn
           rows={4}
           required
           maxLength={12000}
-          defaultValue={draft?.validation}
+          defaultValue={initial ? undefined : draft?.validation}
           placeholder="附上原型地址，记录页面状态走查和技术验证结果"
         />
       </label>

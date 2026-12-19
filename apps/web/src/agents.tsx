@@ -1,3 +1,11 @@
+import {
+  AdoptProposal,
+  SequenceView,
+  suggested,
+  sequenceRoles,
+  trackNames,
+  rolesInfo,
+} from './sequence.tsx'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { Bot, ChevronRight, Check, Sparkles, Square, Network } from 'lucide-react'
 import {
@@ -22,18 +30,6 @@ import { blocked, DesignBody, readyTask, type DetailProps } from './work.tsx'
 import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
 
 const Summary = lazy(() => import('./summary.tsx'))
-const rolesInfo: Record<Role, string> = {
-  analyst: '梳理业务边界，提出需求草稿和可测的验收标准。',
-  architect: '提出系统设计、接口影响、验证步骤与回退建议。',
-  designer: '梳理页面层级、交互状态与原型验证步骤。',
-  planner: '依据已有方案提出带前置关系的开发任务清单。',
-  frontend: '在需求专属检出中修改前端代码。',
-  backend: '在需求专属检出中修改后端代码。',
-  developer: '在需求专属检出中完成开发任务。',
-  reviewer: '复核设计或变更，列出问题和依据，供人工评审。',
-  qa: '核对验收证据，提出测试用例，指出尚未验证的场景。',
-  sre: '复核发布、观察与回滚计划，提出运维建议。',
-}
 function permits(me: Member, role: Role) {
   if (canEditCode(role)) return allowed(me, 'developer')
   if (role === 'sre') return allowed(me, 'operator')
@@ -42,6 +38,7 @@ function permits(me: Member, role: Role) {
 }
 const problems: Record<string, string> = {
   sdk_error: '请核对官方 SDK 的授权、额度、网络和服务状态。',
+  assignment_changed: '权限、依赖或需求版本已变化，请核对后重新发起。',
   invalid_output: '结果未通过结构验证，未采纳任何建议。',
   workspace_error: '请管理员检查执行器的检出目录、Git 仓库和权限。',
   timeout: '执行超时，请核查工作区后再发起新任务。',
@@ -52,13 +49,29 @@ const problems: Record<string, string> = {
 export function QueueRun({ item, task, close }: Close & { item: Requirement; task?: Task }) {
   const { ws, apply, go } = useApp()
   const roles = stageRoles[item.stage].filter((role) => permits(ws.member, role))
-  const [role, setRole] = useState<Role | undefined>(task?.role ?? roles[0])
-  const [selected, choose] = useState<Engine>()
-  const engine = selected ?? ws.available[0]
-  const online = !!engine && ws.available.includes(engine)
-  const tasks = item.tasks.filter(
-    (t) => t.role === role && t.status !== 'done' && readyTask(item, t),
+  const [single, setRole] = useState<Role | undefined>(
+    task?.role ??
+      roles.find(
+        (role) =>
+          !canEditCode(role) ||
+          item.tasks.some((t) => t.role === role && t.status !== 'done' && readyTask(item, t)),
+      ) ??
+      roles[0],
   )
+  const [multiple, setMultiple] = useState(false)
+  const [selectedTask, pickTask] = useState(task?.id)
+  const track = suggested(item, ws.member)
+  const options = item.tasks.filter(
+    (t) => canEditCode(t.role) && t.status !== 'done' && readyTask(item, t),
+  )
+  const target = options.find((t) => t.id === selectedTask) ?? options[0]
+  const sequence = multiple && track ? sequenceRoles(track, target?.role) : undefined
+  const role = sequence?.[0] ?? single
+  const [engine, choose] = useState<Engine | undefined>(ws.available[0])
+  const online = !!engine && ws.available.includes(engine)
+  const tasks = sequence
+    ? options
+    : item.tasks.filter((t) => t.role === role && t.status !== 'done' && readyTask(item, t))
   const write = role && canEditCode(role)
   const why = !role
     ? '当前身份在此阶段没有可用角色。'
@@ -70,20 +83,21 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
   return (
     <Form
       title="发起 AI 协作"
-      submit="提交执行"
+      submit={sequence ? '开始 ' + sequence.length + ' 步协作' : '提交执行'}
       close={close}
       disabled={!!why || !online}
       send={async (form, _, key) => {
         if (!role || !engine || !online) throw Error('所选执行器不可用')
+        const command = {
+          ...revision(item),
+          engine,
+          taskId: value(form, 'taskId') || undefined,
+          instruction: value(form, 'instruction') || undefined,
+        }
         await apply(
-          {
-            type: 'run.queue',
-            ...revision(item),
-            role,
-            engine,
-            taskId: value(form, 'taskId') || undefined,
-            instruction: value(form, 'instruction') || undefined,
-          },
+          sequence && track
+            ? { type: 'run.sequence', track, ...command }
+            : { type: 'run.queue', role, ...command },
           key,
         )
         go('work', item.id, 'agents')
@@ -99,24 +113,52 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
       </div>
       {role && (
         <>
-          <label>
-            协作角色
-            <select value={role} name="role" onChange={(e) => setRole(e.target.value as Role)}>
-              {roles.map((r) => (
-                <option value={r} key={r}>
-                  {roleText[r]}
+          {track && (
+            <label>
+              协作方式
+              <select
+                name="mode"
+                value={sequence ? 'sequence' : 'single'}
+                onChange={(e) => setMultiple(e.target.value === 'sequence')}
+              >
+                <option value="single">单角色</option>
+                <option value="sequence">
+                  {trackNames[track]} · {sequenceRoles(track).length} 步
                 </option>
-              ))}
-            </select>
-          </label>
-          <p className="muted">{rolesInfo[role]}</p>
+              </select>
+            </label>
+          )}
+          {sequence ? (
+            <>
+              <SequenceView roles={sequence} />
+              <div className="sequence-note">
+                使用同一引擎依次执行 {sequence.length}{' '}
+                次，前一步的结果交给下一角色。每步可能产生费用，失败或取消后停止。
+              </div>
+            </>
+          ) : (
+            <>
+              <label>
+                协作角色
+                <select value={role} name="role" onChange={(e) => setRole(e.target.value as Role)}>
+                  {roles.map((r) => (
+                    <option value={r} key={r}>
+                      {roleText[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="muted">{rolesInfo[role]}</p>
+            </>
+          )}
           {item.stage === 'development' && tasks.length > 0 && (
             <label>
               关联任务
               <select
-                key={role}
+                key={sequence ? 'track' : role}
                 name="taskId"
-                defaultValue={task?.role === role ? task.id : undefined}
+                defaultValue={sequence ? target?.id : task?.role === role ? task.id : undefined}
+                onChange={(e) => pickTask(e.target.value)}
                 required={write}
               >
                 {!write && <option value="">整个需求</option>}
@@ -135,7 +177,11 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
               value={engine ?? ''}
               onChange={(e) => choose(e.target.value as Engine)}
             >
-              {!engine && <option value="">暂无可用执行器</option>}
+              {!engine && (
+                <option value="" disabled>
+                  {ws.available.length ? '请选择引擎' : '暂无可用执行器'}
+                </option>
+              )}
               {engines.map((e) => (
                 <option key={e} value={e} disabled={!ws.available.includes(e)}>
                   {engineText[e]} · {ws.available.includes(e) ? '可用' : '未连接'}
@@ -143,7 +189,7 @@ export function QueueRun({ item, task, close }: Close & { item: Requirement; tas
               ))}
             </select>
           </label>
-          {!online && (
+          {!online && !ws.available.length && (
             <div className="note">
               <p>需要为该项目启动带有官方 SDK 凭据的执行器。</p>
               <button
@@ -214,6 +260,18 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
       <div className="muted">
         {run.requester.name} 发起 · 需求版本 {run.revision} · {when(run.createdAt)}
       </div>
+      {run.sequence && (
+        <>
+          <h3>
+            {trackNames[run.sequence.track]} · 第 {run.sequence.previous.length + 1} 步
+          </h3>
+          <SequenceView roles={run.sequence.roles} run={run} />
+          {run.sequence.stopped && <p className="warn">后续协作已停止 · {run.sequence.stopped}</p>}
+          {!isActive(run) && run.status !== 'succeeded' && (
+            <p className="muted">本次协作已停止，已完成步骤的结果仍可回查。</p>
+          )}
+        </>
+      )}
       {run.instruction && <p className="text">{run.instruction}</p>}
       {run.error && (
         <p className="error">
@@ -270,7 +328,7 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
           {result.design && (
             <>
               <DesignBody design={result.design} />
-              {canPlan && (
+              {canPlan && !run.sequence && (
                 <button
                   className="outline"
                   onClick={() =>
@@ -286,7 +344,16 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
             <>
               <h3>计划建议</h3>
               <Suggestions plan={plan} />
-              {canPlan && (
+              {canPlan && run.sequence?.track === 'proposal' && (
+                <button
+                  className="outline"
+                  onClick={() => set(<AdoptProposal item={item} close={close} run={run} />)}
+                >
+                  <Check size={15} />
+                  核对方案和任务
+                </button>
+              )}
+              {canPlan && !run.sequence && (
                 <button
                   className="outline"
                   onClick={() =>
@@ -346,13 +413,16 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
             onClick={() =>
               set(
                 <Form
-                  title="取消执行"
+                  title={run.sequence ? '取消协作流程' : '取消执行'}
                   close={close}
                   submit="确认取消"
                   danger
                   send={(_, __, key) => apply({ type: 'run.cancel', id: run.id }, key)}
                 >
-                  <p>已写入检出的改动会保留，请核对后再继续。</p>
+                  <p>
+                    {run.sequence ? '后续角色将停止接手。' : ''}
+                    已写入检出的改动会保留，请核对后再继续。
+                  </p>
                 </Form>,
               )
             }
@@ -370,6 +440,12 @@ export function RunLine({ run }: { run: RunSummary }) {
     <>
       <Bot size={18} />
       <strong>{roleText[run.role]}</strong>
+      {run.sequence && (
+        <small>
+          {trackNames[run.sequence.track]} · {run.sequence.previous.length + 1}/
+          {run.sequence.roles.length}
+        </small>
+      )}
       <small>
         {engineText[run.engine]}
         {run.taskId ? ' · ' + run.taskId : ''}

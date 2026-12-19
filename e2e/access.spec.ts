@@ -137,3 +137,76 @@ test('stale edits never overwrite the current requirement and failed input remai
   await page.reload()
   await expect(page.locator('h1')).toHaveText('另一位成员的修改')
 })
+
+test('a three-role handoff yields one editable, evidence-gated design and linked tasks', async ({
+  page,
+  request,
+}) => {
+  const { dialog, click, fill, choose, submit } = desk(page)
+  const post = async (
+    path: string,
+    data: unknown,
+    type: 'USER_ADMIN' | 'RUNNER_KEY' = 'RUNNER_KEY',
+  ) => {
+    const response = await request.post(privateUrl + path, {
+      data,
+      headers: { authorization: 'Bearer ' + testKey(type), 'Idempotency-Key': crypto.randomUUID() },
+    })
+    expect(response.ok()).toBe(true)
+    return response
+  }
+  const issue = async (data: unknown) =>
+    (await post('/api/projects/ONE/commands', data, 'USER_ADMIN')).json()
+  const created = await issue({
+    type: 'requirement.create',
+    value: { ...sampleBrief, title: '协作演练' },
+    items: [],
+  })
+  await issue({ type: 'requirement.confirm', id: created.id, version: created.version })
+  const poll = () =>
+    post('/api/runners/ONE/poll', { instance: 'e2e', engines: ['claude', 'codex'] })
+  await poll()
+  await page.goto(privateUrl + '/#/ONE/work/' + created.id + '/agents')
+  await login(page, 'admin')
+  await click('发起 AI 协作')
+  await choose('mode', 'sequence')
+  await choose('engine', 'codex')
+  await expect(dialog.locator('.sequence li')).toHaveCount(3)
+  await submit('开始 3 步协作')
+  await expect(page.locator('.subpage')).toContainText('排队中')
+  const design = { solution: '交互原型', validation: '建议执行窄屏走查', risks: '长文本可能溢出' }
+  for (const role of ['designer', 'architect', 'planner']) {
+    const job = (await (await poll()).json()) as WorkOrder
+    expect(job.role).toBe(role)
+    expect(job.engine).toBe('codex')
+    if (role !== 'designer') expect(job.prompt).toContain('交互原型')
+    const result =
+      role === 'planner'
+        ? {
+            plan: [
+              { title: '后端接口', role: 'backend', after: [] },
+              { title: '前端对接', role: 'frontend', after: [0] },
+            ],
+          }
+        : { design: role === 'designer' ? design : { ...design, solution: '服务端设计' } }
+    await post('/api/runners/ONE/finish', {
+      id: job.id,
+      lease: job.lease,
+      steps: [],
+      completion: { status: 'succeeded', result: { summary: role, ...result } },
+    })
+  }
+  await page.reload()
+  await click('核对方案和任务')
+  await expect(dialog.locator('[name=solution]')).toHaveValue('交互原型\n\n服务端设计')
+  await expect(dialog.locator('[name=validation]')).toHaveValue('')
+  await dialog.getByRole('button', { name: '保存方案与任务' }).click()
+  await expect(dialog.locator('[name=validation]')).toBeFocused()
+  await fill('validation', '人工复查交互与接口')
+  await submit()
+  await expect(page.locator('.subpage')).toContainText('人工复查交互与接口')
+  await expect(page.locator('.meta')).toContainText('方案设计')
+  await click('查看当前任务')
+  await expect(page.locator('.task-detail')).toHaveCount(2)
+  await expect(page.locator('.task-detail').last()).toContainText('前置 T-1')
+})

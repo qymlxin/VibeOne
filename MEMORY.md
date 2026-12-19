@@ -43,3 +43,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Prototype #team passed at four widths with both themes, keyboard focus, cancellation and required evidence. Verified the ordered role preview visually.
 - Added opt-in design, implementation and inspection sequences. Each step uses one chosen engine and a fresh lease. Cancellation, failure, scope drift and revocation stop handoff. Eleven focused tests passed.
 - Added a single revision-checked command to save a proposal, link its originating run, append tasks and preserve dependencies. Subscriptions can also filter proposal, design and review events. Focused workflow and plugin tests passed.
+- Enabled explicit sequence selection, progress, stopping and paired adoption. A live browser test drove the full three-step design handoff with local responses. Pre-filled AI verification suggestions are separate from actual evidence.
