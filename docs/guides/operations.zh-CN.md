@@ -122,3 +122,19 @@ npm run restore -- --from .vibeone/snapshots/first --to .vibeone/recovered/data
 在「接入配置 → 基础设施」添加资源依赖，填写已登记的使用方资源编号和它的直接依赖。例如网关 `gateway` 使用 `orders-api`，后者依赖 `db` 与 `cache`，添加两条关系后在主机核对启用。等效的可选项目属性为 `"dependencies":[{"id":"gateway","dependsOn":["orders-api"]},{"id":"orders-api","dependsOn":["db","cache"]}]`。无需填写凭据或端点。删除资源时一并更新或移除引用。每个使用方最多有 50 项直接依赖，每个项目最多登记 500 个使用方。
 
 打开「资源目录 → 资源依赖」。选择 `db` 即可查看直接使用方和可能受影响的发布环境。沿路径回溯必需检查，查看所有直接与间接使用方及负责人，跳转至占用环境的需求、巡检事件或手动检查。浏览器后退可返回上个资源。只沿已配置的依赖追溯，支持跨环境共享设施，遇到环路只访问一次。每个环境展示一条最短路径。不能据此确认根因或批准发布。必需的检查仍须属于发布环境。见[设计](../design/delivery/topology.zh-CN.md)。
+
+## 备份签名与恢复演练
+
+在可信主机准备独立的加密存储目录，为私有副本、迁移和日志留足空间。给备份进程准备独立的 Ed25519 私钥 PEM（PKCS#8、无口令、仅属主可读写 0600），放在受控存储中。为恢复人员独立预置公钥 PEM（SPKI）。两者都放在快照目录之外，网页服务不需要持有。将返回的 `sha256`、创建时间、预期签名公钥及最后审计序号另存到受保护清单。将 `SAVED_HASH` 换为已留存的 64 位小写十六进制摘要。
+
+```sh
+npm run backup -- --from /srv/team/data --to /vault/team-001 --sign-key /private/snapshot.pem
+npm run backup:verify -- --from /vault/team-001 --verify-key /trusted/snapshot.pub --sha256 SAVED_HASH --scratch /private/staging
+npm run backup:drill -- --from /vault/team-001 --verify-key /trusted/snapshot.pub --sha256 SAVED_HASH --scratch /private/staging
+# Only for an authorized recovery
+npm run restore -- --from /vault/team-001 --to /srv/recovered --verify-key /trusted/snapshot.pub --sha256 SAVED_HASH
+```
+
+快照目录只放 `delivery.sqlite`、`manifest.json` 和分离签名 `manifest.sig` 三个独立普通文件。校验检查签名、摘要、SQLite 完整性、外键、结构版本和审计位置。演练还会执行正式迁移与暂停检查，不启动服务、不联系外部系统。两条命令都使用新临时副本，正常退出时清理。默认使用系统临时目录，可通过 `--scratch` 指定。异常中止或磁盘故障后检查私有残留文件。历史无签名备份需要先独立确认来源，再省略 `--verify-key`。新签名备份务必显式提供公钥，防止签名被删除。签名不提供加密或时效保障。
+
+在 `recovered.held` 中，`deliveries` 包含中断的渠道反馈次数，另以 `feedback` 单列。`credentials` 统计撤销登录密钥或邀请码的项目邀请账号数量。恢复前先核对外部变更、发布尝试、暂停的巡检和投递结果。按需重发邀请。单独记录实际恢复时长、最终审计位置与数据缺失区间。`elapsedMs` 只表示本次本机检查耗时。参见[恢复检查](../design/delivery/backup-check.zh-CN.md)。

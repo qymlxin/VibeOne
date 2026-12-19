@@ -5,12 +5,17 @@ import {
   chmodSync,
   copyFileSync,
   mkdirSync,
-  readFileSync,
-  writeFileSync,
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  realpathSync,
+  existsSync,
   renameSync,
   lstatSync,
 } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, relative, sep, isAbsolute } from 'node:path'
+import { tmpdir } from 'node:os'
+import { manifestWriter, verifiedManifest } from './snapshot-auth.ts'
 import { backup, DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { Store } from './store.ts'
@@ -42,6 +47,7 @@ function inspect(path: string) {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA journal_mode=DELETE; PRAGMA query_only=ON')
     if (db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok')
       throw Error('SQLite integrity check failed')
+    if (db.prepare('PRAGMA foreign_key_check').get()) throw Error('SQLite foreign key check failed')
     const schema = Number(db.prepare('PRAGMA user_version').get()?.user_version)
     const lastEvent = Number(db.prepare('SELECT coalesce(max(seq),0) seq FROM audit').get()?.seq)
     return { schema, lastEvent }
@@ -49,7 +55,12 @@ function inspect(path: string) {
     db.close()
   }
 }
-export async function snapshot(dataDir: string, destination: string) {
+export async function snapshot(
+  dataDir: string,
+  destination: string,
+  options: { signKey?: string } = {},
+) {
+  const publish = manifestWriter(options.signKey)
   const source = join(dataDir, filename)
   if (!lstatSync(source).isFile()) throw Error('Expected a regular database file')
   const dir = fresh(destination),
@@ -67,22 +78,23 @@ export async function snapshot(dataDir: string, destination: string) {
     ...inspect(path),
     sha256: await checksum(path),
   })
-  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(result, null, 2) + '\n', {
-    flag: 'wx',
-    mode: 0o600,
-  })
+  publish(dir, result)
   return result
 }
 function hold(store: Store, lastEvent: number) {
   const actor = { id: 'recovery', name: '恢复工具' }
-  const counts = { runs: 0, deliveries: 0, releases: 0, monitors: 0 }
+  const counts = { runs: 0, deliveries: 0, releases: 0, monitors: 0, credentials: 0, feedback: 0 }
   const projects = store.db
     .prepare('SELECT DISTINCT project FROM records UNION SELECT DISTINCT project FROM audit')
     .all()
   store.db.exec('DELETE FROM leases; DELETE FROM run_context')
   // Restoring an old snapshot must never revive an old login or enrollment code.
-  store.db.exec(
-    'UPDATE project_members SET credential=NULL,invite=NULL,deadline=NULL,version=version+1 WHERE credential IS NOT NULL OR invite IS NOT NULL',
+  counts.credentials = Number(
+    store.db
+      .prepare(
+        'UPDATE project_members SET credential=NULL,invite=NULL,deadline=NULL,version=version+1 WHERE credential IS NOT NULL OR invite IS NOT NULL',
+      )
+      .run().changes,
   )
   for (const row of projects) {
     const project = String(row.project)
@@ -133,6 +145,7 @@ function hold(store: Store, lastEvent: number) {
         note: '数据库恢复后暂停',
       })
       counts.deliveries++
+      counts.feedback++
     }
     for (const status of ['queued', 'sending']) {
       for (const job of store.list(project, 'delivery', { status })) {
@@ -163,10 +176,33 @@ function hold(store: Store, lastEvent: number) {
   }
   return counts
 }
-export async function restore(directory: string, destination: string) {
+type Trust = { verifyKey?: string; sha256?: string }
+function separate(source: string, destination: string) {
+  let ancestor = resolve(destination)
+  while (!existsSync(ancestor)) {
+    const parent = dirname(ancestor)
+    if (parent === ancestor) throw Error('Expected a local destination')
+    ancestor = parent
+  }
+  const rel = relative(realpathSync(source), realpathSync(ancestor))
+  if (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep))
+    throw Error('Expected a directory outside the snapshot')
+}
+async function stage(directory: string, destination: string, trust: Trust) {
+  separate(directory, destination)
   const source = join(directory, filename)
-  const meta = manifest.parse(JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8')))
-  if (!lstatSync(source).isFile() || (await checksum(source)) !== meta.sha256)
+  const { body, signed } = verifiedManifest(directory, trust.verifyKey)
+  if (
+    readdirSync(directory).some(
+      (name) => ![filename, 'manifest.json', 'manifest.sig'].includes(name),
+    )
+  )
+    throw Error('Unexpected file in snapshot directory')
+  const meta = manifest.parse(JSON.parse(body))
+  if (trust.sha256 !== undefined && trust.sha256 !== meta.sha256)
+    throw Error('Snapshot does not match the expected checksum')
+  const info = lstatSync(source)
+  if (!info.isFile() || info.nlink !== 1 || (await checksum(source)) !== meta.sha256)
     throw Error('Snapshot checksum mismatch')
   const dir = fresh(destination),
     staged = join(dir, 'restoring.sqlite')
@@ -176,10 +212,34 @@ export async function restore(directory: string, destination: string) {
   const facts = inspect(staged)
   if (facts.lastEvent !== meta.lastEvent || facts.schema !== meta.schema)
     throw Error('Snapshot metadata mismatch')
+  return { meta, signed, bytes: info.size, staged, dir }
+}
+
+function assertFrozen(store: Store) {
+  const db = store.db
+  const checks = [
+    'SELECT 1 FROM leases',
+    'SELECT 1 FROM run_context',
+    'SELECT 1 FROM project_members WHERE invite IS NOT NULL OR credential IS NOT NULL OR deadline IS NOT NULL',
+    "SELECT 1 FROM records WHERE kind='run' AND status IN ('queued','running','cancelling')",
+    "SELECT 1 FROM records WHERE kind='delivery' AND status IN ('queued','sending')",
+    "SELECT 1 FROM records WHERE kind='feedback' AND status='sending'",
+    "SELECT 1 FROM records WHERE kind='monitor' AND json_extract(body,'$.hold') IS NOT 1",
+    "SELECT 1 FROM records WHERE kind='requirement' AND status IN ('release','observation') AND json_extract(body,'$.releases[#-1].attempts[#-1].state') IN ('pending','sending','waiting')",
+  ]
+  for (const sql of checks)
+    if (db.prepare(sql + ' LIMIT 1').get()) throw Error('Recovery hold verification failed')
+}
+
+function finishRecovery({ staged, meta, dir }: Awaited<ReturnType<typeof stage>>) {
   const store = new Store(staged)
   let held: ReturnType<typeof hold>
   try {
-    held = store.atomic(() => hold(store, meta.lastEvent))
+    held = store.atomic(() => {
+      const result = hold(store, meta.lastEvent)
+      assertFrozen(store)
+      return result
+    })
     if (Number(store.db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get()?.busy) !== 0)
       throw Error('Failed to checkpoint recovered database')
   } finally {
@@ -188,4 +248,36 @@ export async function restore(directory: string, destination: string) {
   const restored = inspect(staged)
   renameSync(staged, join(dir, filename))
   return { ...restored, held }
+}
+
+export async function restore(directory: string, destination: string, trust: Trust = {}) {
+  return finishRecovery(await stage(directory, destination, trust))
+}
+
+export async function checkSnapshot(
+  directory: string,
+  action: 'verify' | 'drill',
+  options: Trust & { scratch?: string } = {},
+) {
+  const start = performance.now()
+  const scratch = options.scratch ?? tmpdir()
+  if (options.scratch !== undefined && !lstatSync(scratch).isDirectory())
+    throw Error('Expected a local scratch directory')
+  separate(directory, scratch)
+  const root = mkdtempSync(join(scratch, 'vibeone-recovery-'))
+  try {
+    const copy = await stage(directory, join(root, 'copy'), options)
+    const recovered = action === 'drill' ? finishRecovery(copy) : undefined
+    return {
+      action,
+      ...copy.meta,
+      signed: copy.signed,
+      pinned: options.sha256 !== undefined,
+      bytes: copy.bytes,
+      recovered,
+      elapsedMs: Math.ceil(performance.now() - start),
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 }

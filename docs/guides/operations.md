@@ -122,3 +122,19 @@ Operators can pause for 15, 30, 60, 120 or 480 minutes with a reason. Pauses ret
 Under connection settings → infrastructure, add a resource dependency with an existing consumer and the IDs of its direct dependencies. For example, `gateway` uses `orders-api`, which uses `db` and `cache`. Register two rows and activate the reviewed plan on the host. The equivalent optional project property is `"dependencies":[{"id":"gateway","dependsOn":["orders-api"]},{"id":"orders-api","dependsOn":["db","cache"]}]`. No credentials or endpoint details belong in this list. Remove or update references when removing resources. Each consumer has up to 50 direct dependencies. A project can declare up to 500 consumers.
 
 Open Resources → Resource dependencies. Select `db` to see its direct users and possibly affected release environments. Follow a path back to a required check, see all direct and indirect consumers with owners, jump to an active requirement or monitor incident, or return to manual checks. Browser history preserves the selected resource. Paths follow explicit links, including cross-environment shared services. Cycles terminate at the first visit. Each environment appears once with one shortest path. This view cannot approve a release or diagnose a cause. Keep actual required checks in the correct deployment environment. See [design](../design/delivery/topology.md).
+
+## Signed backups and rehearsal
+
+Use a trusted host and a separate directory on an encrypted volume with enough capacity for a private database copy, migration and journal. Prepare an unencrypted Ed25519 private PEM (PKCS#8, owner-only 0600) in controlled storage for the backup process. Give the recovery operator the independently pinned public PEM (SPKI). Keep both outside the backup directory. Neither key is required by the running web service. Record the returned `sha256`, creation time, expected signing key and last event in a separate protected inventory. Use the saved 64 lowercase hex characters in place of `SAVED_HASH`.
+
+```sh
+npm run backup -- --from /srv/team/data --to /vault/team-001 --sign-key /private/snapshot.pem
+npm run backup:verify -- --from /vault/team-001 --verify-key /trusted/snapshot.pub --sha256 SAVED_HASH --scratch /private/staging
+npm run backup:drill -- --from /vault/team-001 --verify-key /trusted/snapshot.pub --sha256 SAVED_HASH --scratch /private/staging
+# Only for an authorized recovery
+npm run restore -- --from /vault/team-001 --to /srv/recovered --verify-key /trusted/snapshot.pub --sha256 SAVED_HASH
+```
+
+Keep only `delivery.sqlite`, `manifest.json` and the detached `manifest.sig` as independent regular files in the snapshot. Verification checks the signature, hashes, SQLite integrity, foreign keys, schema and audit position. A drill also runs the normal migration and hold checks, without starting the web service or contacting external systems. Both use a new temporary copy and remove it when the command exits normally. Without `--scratch` they use the OS temporary directory. Inspect private leftovers after a process or disk failure. For an older unsigned backup, first establish provenance separately, then omit `--verify-key`. Always supply it for new signed backups to reject signature removal. A signature does not encrypt the backup or establish freshness.
+
+In `recovered.held`, `deliveries` includes interrupted feedback attempts, also shown as `feedback`. `credentials` counts project invitation accounts whose login or invitation was revoked. Reconcile external changes, release attempts, monitor holds and delivery results before resuming. Reissue invitations deliberately. Record the actual restore duration, last event and data loss window separately. `elapsedMs` covers the local check only. See [recovery checks](../design/delivery/backup-check.md).

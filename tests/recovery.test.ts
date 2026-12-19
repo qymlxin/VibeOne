@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Store } from '../apps/server/store.ts'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
-import { snapshot, restore } from '../apps/server/recovery.ts'
+import { snapshot, restore, checkSnapshot } from '../apps/server/recovery.ts'
 import { releaseCommand } from '../apps/server/releases.ts'
 import { holder } from '../apps/server/environments.ts'
 import { Runs } from '../apps/server/runs.ts'
@@ -88,7 +88,10 @@ test('a live snapshot restores without replaying SDK, pipeline or subscription w
     assert.equal(meta.lastEvent, before)
     assert.deepEqual(readdirSync(from).sort(), ['delivery.sqlite', 'manifest.json'])
     await assert.rejects(snapshot(data, from), /EEXIST/)
+    const trial = await checkSnapshot(from, 'drill', { scratch: root })
     const restored = await restore(from, to)
+    assert.deepEqual(restored, trial.recovered)
+    assert.equal(restored.held.feedback, 1)
     assert.equal(restored.held.runs, 1)
     assert.equal(restored.held.releases, 1)
     assert.equal(restored.held.deliveries, 3)
