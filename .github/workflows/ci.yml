@@ -24,3 +24,4 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
       - run: bash scripts/test-container.sh
+      - run: bash scripts/test-compose.sh

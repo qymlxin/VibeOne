@@ -23,6 +23,8 @@ curl -fsS http://127.0.0.1:4318/readyz
 
 先替换实际对外地址。本机访问可不设 `VIBEONE_ORIGIN`。`VIBEONE_HOST_PORT` 可调整主机端口。同机部署多个企业时使用独立的 Compose 项目名、端口、域名和目录。不得向此容器挂载模型密钥或 Docker 套接字。
 
+在 `npm ci` 完成后，可用具有本地 Linux 容器引擎权限的非 root 账号运行 `bash scripts/test-container.sh` 和 `bash scripts/test-compose.sh`，需要 Docker Compose v2 或更高版本。后一个脚本构建独立临时服务，通过回环地址创建测试需求，替换容器后再读取原需求。退出时清理测试项目、临时镜像标签与凭据。
+
 ## Kubernetes 部署
 
 准备独立命名空间、有权管理这些资源的身份、支持 `ReadWriteOncePod` 的 CSI 驱动和私有镜像仓库。核对 [Kustomize 基础清单](../../deploy/kubernetes)，包含 20 GiB 数据卷、单副本、`Recreate`、80 端口内部服务、禁用自动挂载服务账号令牌及只读根文件系统。通过已批准的流水线构建并发布不可变镜像。应用前替换占位镜像。以下示例在本地生成清单，从私有实例目录读取配置。妥善保管生成的凭据，禁止提交。

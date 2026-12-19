@@ -23,6 +23,8 @@ curl -fsS http://127.0.0.1:4318/readyz
 
 Replace the public origin first, or unset it for loopback access. `VIBEONE_HOST_PORT` changes the host port. Use a separate Compose project name and distinct port, origin and directory for each instance on a shared host. Never mount an SDK key or the Docker socket in this container.
 
+For an isolated installation test after `npm ci`, run `bash scripts/test-container.sh` and `bash scripts/test-compose.sh` as a non-root user with a local Linux container engine and Docker Compose v2 or newer. The latter builds a temporary service, creates a test requirement over loopback, replaces the container and reads the same requirement. It removes its test project, image tag and temporary credentials at exit.
+
 ## Kubernetes
 
 Prepare an isolated namespace, an identity authorized to manage these resources, a CSI driver supporting `ReadWriteOncePod` and a private registry. Review the [Kustomize base](../../deploy/kubernetes). It requests a 20 GiB volume, one replica, `Recreate`, an internal Service on port 80, no service-account token and a read-only root filesystem. Build and publish an immutable image through your approved pipeline. Replace the placeholder image before applying. The following creates local manifests and reads from the private instance directory. Protect any rendered secrets and never commit them.
