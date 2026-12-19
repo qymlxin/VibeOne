@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { TicketDialog, ImportButton, BatchFilter, Provenance } from './ticket-view.tsx'
-import { compareTickets, ticketKey, historyLimit } from './ticket-imports.ts'
+import { compareTickets, ticketKey, historyLimit } from '../../packages/contracts/ticket-imports.ts'
 const previous = { line: 2, system: '原工单', ticket: 'T-2', title: '退款' }
 export function TicketStudy({ Modal }) {
   const [opened, show] = useState(false)

@@ -6,14 +6,14 @@ export const recordLimit = 200
 export const columnLimit = 40
 export const historyLimit = 20
 
-const number = z.int().min(2).max(fileLimit)
+const lineNumber = z.int().min(2).max(fileLimit)
 const plain = (max: number) =>
   z
     .string()
+    .regex(/^[^\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\ud800-\udfff]+$/u)
     .trim()
     .min(1)
     .max(max)
-    .regex(/^[^\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\ud800-\udfff]+$/u)
 const body = z
   .string()
   .min(1)
@@ -25,7 +25,7 @@ const opened = z
   .refine((s) => s.length <= 40)
 export const ticketRow = z
   .strictObject({
-    line: number,
+    line: lineNumber,
     system: plain(64),
     ticket: plain(96),
     title: plain(180).optional(),
@@ -57,9 +57,9 @@ export type PreviousTicket = {
   requirement?: string
 }
 const decision = z.strictObject({
-  line: number,
+  line: lineNumber,
   status: z.enum(['add', 'skip', 'conflict']),
-  otherLine: number.optional(),
+  otherLine: lineNumber.optional(),
   existing: z
     .strictObject({ version: z.int().positive(), state, requirement: z.string().optional() })
     .optional(),

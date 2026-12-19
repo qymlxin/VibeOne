@@ -5,7 +5,7 @@ import {
   ticketRow,
   ticketRows,
   type TicketRow,
-} from './ticket-imports.ts'
+} from '../../../packages/contracts/ticket-imports.ts'
 
 export const fields = {
   system: '来源系统',
@@ -104,7 +104,11 @@ export function parseCsv(bytes: ArrayBuffer): TicketFile {
   start = first.line
   const headers = first.values.map((name) => name.trim())
   if (headers.length < 2) throw problem('请使用英文逗号分隔工单编号与内容。')
-  if (headers.some((h) => !h || h.length > 120 || /[\r\n]/.test(h)))
+  if (
+    headers.some(
+      (h) => !h || h.length > 120 || /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(h),
+    )
+  )
     throw problem('表头应为 1–120 字的单行名称。')
   if (new Set(headers.map((h) => h.toLowerCase())).size !== headers.length)
     throw problem('表头名称重复，请改为不同名称。')
@@ -135,12 +139,14 @@ const guidance: Record<Field, string> = {
   title: '标题需为 1–180 字的单行文本，标题和正文至少填写一项',
   body: '标题与正文合计最多 24,000 字，不可含无效控制字符',
   author: '提交人最多 180 字且不可换行',
-  opened: '原创建时间需为有效日期或带时区的时间戳',
+  opened: '原创建时间需为有效日期或带时区的时间戳，如 2025-04-04T11:15:00+08:00',
 }
 export function mapTickets(file: TicketFile, map: Mapping, system: string): Parsed {
   const assigned = order.map((field) => map[field]).filter((col) => col >= 0)
   const ignored = file.headers.length - new Set(assigned).size
   const fail = (message: string) => ({ rows: [], errors: [{ line: 0, message }], ignored })
+  if (order.some((k) => !Number.isInteger(map[k]) || map[k] < -1 || map[k] >= file.headers.length))
+    return fail('映射列不存在，请重新选择。')
   if (new Set(assigned).size !== assigned.length) return fail('每列只能使用一次，请调整重复映射。')
   if (map.system < 0 && !system.trim()) return fail('请填写统一来源或选择来源系统列。')
   if (map.ticket < 0) return fail('请选择稳定的工单编号列。')

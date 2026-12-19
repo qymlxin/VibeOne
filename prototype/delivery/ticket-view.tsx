@@ -21,14 +21,14 @@ import {
   type TicketFile,
   type Mapping,
   type Parsed,
-} from './ticket-csv.ts'
+} from '../../apps/web/src/ticket-csv.ts'
 import {
   historyLimit,
   type TicketPreview,
   type TicketRow,
   type TicketHistory,
   type Decision,
-} from './ticket-imports.ts'
+} from '../../packages/contracts/ticket-imports.ts'
 import './ticket-view.css'
 
 export function ImportButton({ open }: { open: () => void }) {
