@@ -65,6 +65,7 @@ export const profileConfig = z
     image.extend({
       kind: z.literal('compose'),
       project: runtimeName,
+      override: path.refine((p) => /\.ya?ml$/.test(p)),
       file: path,
       checksum: sha256,
     }),
@@ -84,6 +85,7 @@ export const profileConfig = z
     }),
   ])
   .refine((p) => p.kind !== 'nginx' || p.config !== p.file)
+  .refine((p) => p.kind !== 'compose' || p.file !== p.override)
 export type Profile = z.infer<typeof profileConfig>
 export type GateProfile = Extract<Profile, { kind: 'nginx' | 'traefik' }>
 export type ProcessProfile = Extract<Profile, { kind: 'pm2' | 'systemd' }>
