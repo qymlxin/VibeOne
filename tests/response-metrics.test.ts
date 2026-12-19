@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { scenario } from './fixtures.ts'
+import { scenario, settings, testKey } from './fixtures.ts'
+import { loadConfig } from '../apps/server/config.ts'
+import { createServer } from '../apps/server/server.ts'
 import { Store } from '../apps/server/store.ts'
 import { Runs } from '../apps/server/runs.ts'
 import { executeCommand } from '../apps/server/commands.ts'
@@ -234,8 +236,8 @@ test('opening a pre-index database preserves its version and excludes completed 
     .all({ project: 'ONE', today: '2027-02-28' })
     .map((row) => String(row.detail))
     .join('\n')
-  assert.match(plan, /SEARCH records USING INDEX incident_response_work \(project=\?/)
-  assert.match(plan, /SEARCH b USING INDEX .*project=\? AND kind=\? AND id=\?/)
+  assert.match(plan, /SEARCH records USING (?:COVERING )?INDEX incident_response_work \(project=\?/)
+  assert.match(plan, /SEARCH b USING (?:COVERING )?INDEX .*project=\? AND kind=\? AND id=\?/)
   assert.doesNotMatch(plan, /SCAN (records|b)\b/)
   const before = store.db.prepare('SELECT total_changes() AS n').get()?.n
   for (let n = 0; n < 2; n++) {
@@ -253,4 +255,113 @@ test('opening a pre-index database preserves its version and excludes completed 
   store = new Store(file, now)
   assert.equal(version(), original)
   assert.equal(store.count('ONE', 'incident'), 402)
+})
+
+const gauges = [
+  'unresolved_incidents',
+  'unacknowledged_incidents',
+  'oldest_unacknowledged_incident_age_seconds',
+  'oldest_unresolved_incident_age_seconds',
+  'handed_over_incidents',
+  'incidents_awaiting_review',
+  'open_corrective_actions',
+  'overdue_corrective_actions',
+] as const
+
+test('the project-only scrape has exactly three fixed severity series per family, independent of case volume', async (t) => {
+  const { store, report, advance } = setup(t)
+  const {
+    users,
+    projects: [base],
+  } = settings()
+  const members = base!.members
+  const config = loadConfig(
+    {
+      users,
+      projects: [
+        { ...base, metricsKey: 'PROM_READ' },
+        { id: 'TWO', name: 'Other', members, metricsKey: 'OTHER_READ' },
+        { id: 'OFF', name: 'Disabled', members },
+      ],
+    },
+    testKey,
+  )
+  const host = 'test.example'
+  const app = await createServer({ store, config, origin: 'https://' + host })
+  t.after(() => app.close())
+  const scrape = (p = 'ONE', key = 'PROM_READ') =>
+    app.inject({
+      url: '/api/metrics/' + p,
+      headers: { host, authorization: 'Bearer ' + testKey(key) },
+    })
+  for (const [p, key] of [
+    ['TWO', 'PROM_READ'],
+    ['OFF', 'PROM_READ'],
+    ['ONE', 'OTHER_READ'],
+    ['ONE', 'ALERT_KEY'],
+    ['ONE', 'USER_ADMIN'],
+  ] as const) {
+    const response = await scrape(p, key)
+    assert.equal(response.statusCode, 401)
+    assert.ok(!response.body.includes('vibeone_'))
+  }
+  const levels = ['critical', 'warning', 'info']
+  function counts(body: string) {
+    assert.equal(body.match(/^vibeone_\w+\{severity=/gm)?.length, 24)
+    assert.doesNotMatch(
+      body,
+      /private|test-only|https:|PROM_READ|ONE|TWO|operator|developer|2027|[0-9a-f]{8}-[0-9a-f]{4}/,
+    )
+    return gauges.map((name) => {
+      const lines = body.split('\n').filter((line) => line.startsWith('vibeone_' + name + '{'))
+      assert.equal(lines.length, 3)
+      assert.match(body, new RegExp('^# TYPE vibeone_' + name + ' gauge$', 'm'))
+      return lines.map((line, i) => {
+        const prefix = 'vibeone_' + name + '{severity="' + levels[i] + '"} '
+        assert.ok(line.startsWith(prefix))
+        const value = line.slice(prefix.length)
+        assert.match(value, /^\d+$/)
+        return +value
+      })
+    })
+  }
+  const baseline = await scrape()
+  assert.equal(baseline.statusCode, 200)
+  assert.deepEqual(
+    counts(baseline.body),
+    gauges.map(() => [0, 0, 0]),
+  )
+  const first = report()
+  first.send(claim)
+  first.send({ type: 'incident.handover', to: 'admin', note: 'private shift' })
+  const resolved = report('info')
+  resolved.send(resolve)
+  const correction = report('warning')
+  correction.send(resolve)
+  correction.send({ ...review, actions: [task, { ...task, due: '2027-03-01' }] })
+  advance(10100)
+  for (let i = 0; i < 72; i++) report()
+  advance(50100)
+  const before = store.db.prepare('SELECT total_changes() AS n').get()?.n
+  const result = await scrape()
+  assert.equal(result.headers['cache-control'], 'no-store')
+  assert.deepEqual(counts(result.body), [
+    [73, 0, 0],
+    [72, 0, 0],
+    [50, 0, 0],
+    [60, 0, 0],
+    [1, 0, 0],
+    [0, 0, 1],
+    [0, 2, 0],
+    [0, 1, 0],
+  ])
+  assert.equal(
+    (await scrape('TWO', 'OTHER_READ')).body.includes(
+      'vibeone_unacknowledged_incidents{severity="critical"} 0\n',
+    ),
+    true,
+  )
+  assert.equal(store.db.prepare('SELECT total_changes() AS n').get()?.n, before)
+  assert.equal(store.count('ONE', 'probe'), 0)
+  assert.equal(store.count('ONE', 'run'), 0)
 })

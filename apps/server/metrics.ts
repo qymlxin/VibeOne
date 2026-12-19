@@ -5,6 +5,34 @@ import type { Project } from './config.ts'
 import type { Runs } from './runs.ts'
 import type { Store } from './store.ts'
 import { resourceRevision } from './probes.ts'
+import { incidentSeverities, responseMetrics } from './response-metrics.ts'
+
+const incidentGauges = [
+  ['unresolved_incidents', 'Open or acknowledged incidents by severity.', 'unresolved'],
+  ['unacknowledged_incidents', 'Open incidents awaiting the first acknowledgment.', 'waiting'],
+  [
+    'oldest_unacknowledged_incident_age_seconds',
+    'Age of the oldest unacknowledged incident since workspace registration, or zero.',
+    'waitingSeconds',
+  ],
+  [
+    'oldest_unresolved_incident_age_seconds',
+    'Age of the oldest open or acknowledged incident since workspace registration, or zero.',
+    'unresolvedSeconds',
+  ],
+  [
+    'handed_over_incidents',
+    'Acknowledged incidents that have changed hands at least once.',
+    'handedOver',
+  ],
+  ['incidents_awaiting_review', 'Resolved incidents without a published review.', 'awaitingReview'],
+  ['open_corrective_actions', 'Open corrective actions on reviewed incidents.', 'corrective'],
+  [
+    'overdue_corrective_actions',
+    'Open corrective actions due before the current UTC date.',
+    'overdue',
+  ],
+] as const
 
 // Only fixed enum labels are emitted. Stored customer text never enters the exposition.
 export function metrics(store: Store, project: Project, runs: Runs) {
@@ -58,14 +86,15 @@ export function metrics(store: Store, project: Project, runs: Runs) {
     ['queued', 'sending', 'delivered', 'failed'],
     (s) => store.count(p, 'delivery', s),
   )
-  const incidents = openIncidents(store, project)
-  gauge(
-    'unresolved_incidents',
-    'Open or acknowledged incidents by severity.',
-    'severity',
-    ['critical', 'warning', 'info'],
-    (s) => Number(incidents.find((row) => row.severity === s)?.n ?? 0),
-  )
+  const incidents = responseMetrics(store, p)
+  for (const [name, description, key] of incidentGauges)
+    gauge(
+      name,
+      description,
+      'severity',
+      incidentSeverities,
+      (s) => incidents.find((r) => r.severity === s)![key],
+    )
   const pending = dispatches(store, project)
   gauge(
     'pending_dispatches',

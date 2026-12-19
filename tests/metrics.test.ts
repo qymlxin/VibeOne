@@ -35,7 +35,7 @@ test('scrapes require the configured machine scope and expose only fixed labels'
   assert.equal(response.headers['cache-control'], 'no-store')
   assert.match(String(response.headers['content-type']), /^text\/plain; version=0.0.4/)
   assert.equal(response.body.endsWith('\n'), true)
-  assert.equal(response.body.match(/^# TYPE .+ gauge$/gm)?.length, 10)
+  assert.equal(response.body.match(/^# TYPE .+ gauge$/gm)?.length, 17)
   assert.match(response.body, /vibeone_withdrawn_requirements 0\n/)
   assert.match(response.body, /vibeone_resource_monitors\{state="waiting"\} 0\n/)
   assert.match(response.body, /vibeone_unresolved_incidents\{severity="critical"\} 1\n/)
