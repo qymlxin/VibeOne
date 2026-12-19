@@ -1,0 +1,233 @@
+.readiness {
+  --active-check: var(--blue);
+  container-type: inline-size;
+  color: var(--text);
+  line-height: 1.6;
+  font-size: 13px;
+  padding-bottom: 32px;
+  min-width: 0;
+}
+.readiness-head,
+.readiness-ref,
+.readiness-actions,
+.readiness footer,
+.readiness-status,
+.readiness .link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.readiness-head,
+.readiness-ref,
+.readiness-actions {
+  flex-wrap: wrap;
+}
+.readiness-head {
+  justify-content: space-between;
+  margin: 0 0 14px;
+}
+.readiness-ref strong {
+  color: var(--ink);
+}
+.readiness-ref time {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.readiness-ref > span {
+  background: var(--tint);
+  color: var(--blue);
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 1px 6px;
+}
+.readiness-actions .outline.small {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 10px;
+}
+.readiness-note,
+.readiness footer {
+  padding: 12px 14px;
+  border-radius: 7px;
+  background: var(--soft);
+  margin: 12px 0;
+  color: var(--dim);
+}
+.readiness-note[role='alert'] {
+  color: var(--bad);
+}
+.readiness-filter {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+}
+.readiness-filter button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+.readiness-filter strong {
+  font-feature-settings: 'tnum';
+  font-size: 17px;
+  color: var(--ink);
+  margin-left: auto;
+}
+.readiness-filter button:hover {
+  border-color: var(--stroke);
+  background: var(--soft);
+}
+.readiness-filter button[aria-pressed='true'] {
+  background: var(--tint);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.readiness [data-level='blocked'] {
+  --active-check: var(--bad);
+}
+.readiness [data-level='pending'] {
+  --active-check: var(--warn);
+}
+.readiness [data-level='verified'] {
+  --active-check: var(--ok);
+}
+.readiness [data-level='unused'] {
+  --active-check: var(--dim);
+}
+.readiness [data-level] > svg,
+.readiness-status {
+  color: var(--active-check);
+}
+.readiness-group {
+  margin: 22px 0 0;
+}
+.readiness-group h2 {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.6;
+  color: var(--ink);
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.readiness-group small {
+  font-size: 12px;
+  font-weight: 500;
+  margin-left: 3px;
+  color: var(--dim);
+}
+.readiness-row {
+  display: grid;
+  grid-template-columns: 78px minmax(98px, 145px) minmax(0, 1fr) 92px;
+  gap: 10px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+}
+.readiness-status {
+  font-size: 12px;
+  gap: 5px;
+  font-weight: 550;
+  white-space: nowrap;
+  line-height: 21px;
+}
+.readiness h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 21px;
+  margin: 0;
+}
+.readiness-fact {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.readiness-fact p {
+  font-size: 13px;
+  color: var(--dim);
+  margin: 3px 0 0;
+  line-height: 1.65;
+}
+.readiness .link {
+  font-size: 13px;
+  line-height: 21px;
+  justify-self: end;
+  gap: 3px;
+}
+.readiness-clear {
+  color: var(--dim);
+  padding: 40px 0;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.readiness footer {
+  margin-top: 26px;
+  align-items: flex-start;
+}
+.readiness footer svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+@container (max-width:650px) {
+  .readiness-filter {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .readiness-filter button:first-child {
+    grid-column: 1/-1;
+  }
+  .readiness-filter button {
+    padding: 6px 9px;
+    gap: 5px;
+    min-height: 35px;
+  }
+  .readiness-row {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    gap: 7px 10px;
+  }
+  .readiness-fact {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .readiness-status {
+    grid-column: 2;
+  }
+  .readiness h3 {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .readiness-row .link {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}
+@container (max-width:468px) {
+  .readiness-filter {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .readiness-filter strong {
+    font-size: 15px;
+  }
+  .readiness-row {
+    gap: 8px 7px;
+  }
+  .readiness-ref {
+    gap: 7px;
+  }
+  .readiness-actions .outline.small {
+    min-height: 36px;
+  }
+}
