@@ -21,6 +21,7 @@ import { notifications } from './notifications.ts'
 import { iterationQuery, backlogQuery } from '../../packages/contracts/iterations.ts'
 import { dependencyQuery, dependencyPage } from './dependency-views.ts'
 import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
+import { workloadPage, workloadQuery } from './workload-views.ts'
 import { sourceReplies } from './source-replies.ts'
 import { feedbackDesk, performFeedback } from './feedback.ts'
 import { poster } from './feedback-post.ts'
@@ -200,6 +201,9 @@ export async function createServer(options: ServerOptions) {
     availableWork(sessions(req), backlogQuery.parse(req.query)),
   )
   app.get(base + '/iterations/:id', async (req) => iterationDetails(sessions(req), parameter(req)))
+  app.get(base + '/iterations/:id/workload', async (req) =>
+    workloadPage(sessions(req), parameter(req), workloadQuery.parse(req.query)),
+  )
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/incidents/:id/review', async (req) =>
