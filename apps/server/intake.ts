@@ -8,6 +8,8 @@ import type { Store } from './store.ts'
 import { randomUUID } from 'node:crypto'
 
 export interface Incoming {
+  ticket?: { number: string; objectId: string }
+  chat?: { address: string; group?: boolean; robotCode?: string }
   source: Source
   externalId: string
   author: string
@@ -33,7 +35,10 @@ export function receive(
     project,
     'intake',
     {
-      ...source,
+      source: source.source,
+      externalId: source.externalId,
+      text: source.text,
+      ...(source.url ? { url: source.url } : {}),
       author: source.author.slice(0, 180),
       origin: source.origin.slice(0, 180),
       state: 'pending',

@@ -23,6 +23,7 @@ export const gitlabIssue = identity.extend({
   user: z.object({ username: z.string().trim().min(1).max(180) }),
   object_attributes: z.object({
     project_id: z.int().positive(),
+    id: z.int().positive().optional(),
     title: z.string().trim().min(1).max(500),
     description: z.string().nullable().optional(),
     confidential: z.literal(false),
@@ -61,6 +62,7 @@ export function gitlab(
   const url = new URL(link.projectUrl)
   return {
     source: 'gitlab',
+    ...(item.id ? { ticket: { number: String(item.iid), objectId: String(item.id) } } : {}),
     externalId: JSON.stringify([url.origin, link.projectId, item.iid]),
     author: user.username,
     origin: url.pathname.split('/').at(-1) + ' #' + item.iid,

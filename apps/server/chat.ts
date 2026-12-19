@@ -1,7 +1,8 @@
 import { Scope, Registry } from '../../packages/plugin-sdk/src/index.ts'
 import { type Config, type Project } from './config.ts'
 import type { Store } from './store.ts'
-import { receive, type Incoming } from './intake.ts'
+import { receiveVerified } from './return-address.ts'
+import type { Incoming } from './intake.ts'
 import { feishu, dingtalk } from './channels.ts'
 
 export type Connection = 'disabled' | 'starting' | 'connected' | 'disconnected' | 'failed'
@@ -26,7 +27,7 @@ export class ChatConnections {
           this.clients.register(key, { instanceId: key, generation: 1 }, () => status()),
         )
         const ingest = (entry: Incoming | null) => {
-          if (!this.closed && entry) store.atomic(() => receive(store, project.id, entry))
+          if (!this.closed && entry) store.atomic(() => receiveVerified(store, project, entry))
         }
         try {
           status =

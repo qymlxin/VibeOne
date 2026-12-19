@@ -113,6 +113,7 @@ export function jira(
   const text = [summary, detail].filter(Boolean).join('\n\n')
   return {
     source: 'jira',
+    ticket: { number: item.id, objectId: item.id },
     externalId: JSON.stringify([link.site, link.projectId, item.id]),
     author: user?.displayName?.trim().slice(0, 180) || 'Jira',
     origin: item.key,

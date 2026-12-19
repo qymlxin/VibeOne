@@ -20,6 +20,7 @@ import { installedConnections, previewConnections } from './connections.ts'
 import { Probes } from './probes.ts'
 import { ChatConnections } from './chat.ts'
 import { draftFromIntake } from './bot.ts'
+import { receiveVerified } from './return-address.ts'
 import { receive } from './intake.ts'
 import { gitlab } from './gitlab.ts'
 import { jira } from './jira.ts'
@@ -237,13 +238,13 @@ export async function createServer(options: ServerOptions) {
         p.jira,
         config.secret(p.jira.secret),
       )
-      return entry ? store.atomic(() => receive(store, p.id, entry)) : { ignored: true }
+      return entry ? store.atomic(() => receiveVerified(store, p, entry)) : { ignored: true }
     })
     issueApi.post('/api/hooks/:project/gitlab', async (req) => {
       const p = getProject(config, projectId(req))
       requireThat(p.gitlab && Buffer.isBuffer(req.body), '未配置 GitLab 收件或请求格式不正确', 400)
       const entry = gitlab(req.body, req.headers, p.gitlab, config.secret(p.gitlab.secret))
-      return entry ? store.atomic(() => receive(store, p.id, entry)) : { ignored: true }
+      return entry ? store.atomic(() => receiveVerified(store, p, entry)) : { ignored: true }
     })
     issueApi.post('/api/hooks/:project/github', async (req) => {
       const p = getProject(config, projectId(req))
@@ -255,7 +256,7 @@ export async function createServer(options: ServerOptions) {
         String(req.headers['x-github-event'] ?? ''),
         p.github.repository,
       )
-      return entry ? store.atomic(() => receive(store, p.id, entry)) : { ignored: true }
+      return entry ? store.atomic(() => receiveVerified(store, p, entry)) : { ignored: true }
     })
   })
   if (publicDir)

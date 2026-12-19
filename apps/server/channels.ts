@@ -37,6 +37,7 @@ export const issue = z.object({
   repository: z.object({ full_name: short }),
   issue: z.object({
     number: z.number().int().positive(),
+    id: z.int().positive().optional(),
     title: z.string().min(1).max(500),
     body: z.string().max(65536).nullable(),
     user: z.object({ login: short }),
@@ -65,6 +66,7 @@ export function github(
   const text = [item.title, item.body].filter(Boolean).join('\n\n')
   return {
     source: 'github',
+    ...(item.id ? { ticket: { number: String(item.number), objectId: String(item.id) } } : {}),
     externalId: repository.toLowerCase() + '#' + item.number,
     author: item.user.login,
     origin: repository + ' #' + item.number,
@@ -89,6 +91,7 @@ export function feishu(data: unknown, chats: string[]): Incoming | null {
     const { text } = z.object({ text: content }).parse(JSON.parse(message.content))
     return {
       source: 'feishu',
+      chat: { address: message.chat_id },
       externalId: message.message_id,
       origin: message.chat_id,
       author: sender.sender_id.open_id,
@@ -101,6 +104,8 @@ export function feishu(data: unknown, chats: string[]): Incoming | null {
 const dingMessage = z.object({
   msgId: short,
   conversationId: short,
+  conversationType: z.unknown().optional(),
+  robotCode: z.unknown().optional(),
   conversationTitle: z.string().max(180).optional(),
   senderNick: short,
   msgtype: z.literal('text'),
@@ -112,6 +117,11 @@ export function dingtalk(data: unknown, chats: string[]): Incoming | null {
   const msg = parsed.data
   return {
     source: 'dingtalk',
+    chat: {
+      address: msg.conversationId,
+      group: msg.conversationType === '2',
+      robotCode: typeof msg.robotCode === 'string' ? msg.robotCode : undefined,
+    },
     externalId: msg.msgId,
     author: msg.senderNick,
     origin: msg.conversationTitle || msg.conversationId,
