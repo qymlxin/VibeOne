@@ -123,3 +123,15 @@ The distributor can prepare a separate verifier for both 0.3.1 archives. Use a t
 The program reads regular files directly from the specified commits. It checks the shared source and both architecture records against the bilingual reports. It creates a single new archive, prints its SHA-256 and refuses to overwrite. Rebuild in a different directory with the same toolchain and compare bytes before distribution. Keep the approved digest on an authenticated independent channel. The archive contains no installer, signing key, Node runtime or installed dependencies. A successful build does not sign either artifact.
 
 Recipients should follow the [offline verification steps](../../deploy/verification/README.md) and compare the [verification report](release-0.3-verification.md) with the independent approval. Keep the verified supplement separate from the installer and from customer evidence. Release and acceptance signers have separate trust policies.
+
+### Verified 0.3.1 supplement
+
+The following values identify the unsigned local build. On the same host two independent builds matched byte for byte. The extracted verifier received and checked both installation archives on macOS and in an isolated Debian 13 network namespace. The Python step ran without Node on its path. The Node step used only built-in modules. A synthetic browser handoff exercised all 16 entries and rejected expired or revoked reviewers, a different environment and the other architecture’s record. Customer authorization and production sign-off are still pending.
+
+```text
+VibeOne-0.3.1-verification.tar.gz
+bytes            39090
+download SHA-256 7c004c94056b30b573cc8cadd397ee7d08f0b0368fd2d4d6b4be8561418dc0bf
+APPROVED_COMMIT  9e6d190a280d79cc30179e3733d76f4d839d325b
+TOOLS_COMMIT     1787b39958df7a5342b31c2aa4afed23b294059f
+```

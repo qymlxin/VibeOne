@@ -123,3 +123,15 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 --image-
 程序直接从指定提交读取普通文件，将共用源码及两种架构记录与双语报告逐项核对。只新建一份归档并输出其 SHA-256，已有同名文件时拒绝覆盖。分发前用同一工具链在另一个目录重建并逐字节比对。通过独立且可认证的渠道保留批准摘要。附件不含安装包、签发密钥、Node 运行时或已安装依赖。制作成功后，安装包和附件均仍待签发。
 
 接收方按[离线核验步骤](../../deploy/verification/README.zh-CN.md)操作，与独立批准记录比对[验证报告](release-0.3-verification.zh-CN.md)。将已核验附件、安装包及客户凭证分开存放。发行签名与验收签名分别核准。
+
+### 已实测的 0.3.1 核验附件
+
+下列数据标识本地制作的未签名附件。同一主机上两次独立制作的归档逐字节相同。解出的附件在 macOS 与 Debian 13 隔离网络环境中均成功接收并核对两份安装包。Python 步骤在找不到 Node 的环境执行，Node 步骤仅用内置模块。浏览器模拟交接覆盖 16 个条目，拒绝已过期或已撤销的验收人、错误环境和另一架构的记录。仍待客户授权与生产签收。
+
+```text
+VibeOne-0.3.1-verification.tar.gz
+bytes            39090
+download SHA-256 7c004c94056b30b573cc8cadd397ee7d08f0b0368fd2d4d6b4be8561418dc0bf
+APPROVED_COMMIT  9e6d190a280d79cc30179e3733d76f4d839d325b
+TOOLS_COMMIT     1787b39958df7a5342b31c2aa4afed23b294059f
+```
