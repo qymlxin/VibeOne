@@ -16,6 +16,7 @@ import { FlowStudy } from './flow-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
+import { CriteriaStudy } from './criteria-study.jsx'
 import { ReworkStudy } from './rework-study.jsx'
 import { ReviewerStudy } from './reviewer-study.jsx'
 import { WorkloadStudy } from './workload-study.jsx'
@@ -1095,6 +1096,8 @@ createRoot(document.getElementById('root')).render(
     <HostStudy />
   ) : location.hash === '#installer' ? (
     <Installer />
+  ) : location.hash === '#coverage' ? (
+    <CriteriaStudy Modal={Modal} />
   ) : location.hash === '#rework' ? (
     <ReworkStudy Modal={Modal} />
   ) : location.hash === '#reviewers' ? (
