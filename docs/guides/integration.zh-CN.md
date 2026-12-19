@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-导出命令在新目录生成 `openapi.json`、`setup.schema.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 20 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
+导出命令在新目录生成 `openapi.json`、`setup.schema.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖公开路由和可选的企业整理 Webhook。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
 
 联调演练用临时凭据启动本机 HTTP 服务，验证收件、角色权限、CI、审批、下发、回执、健康检查、事件恢复及订阅。业务服务与外部流水线由本地模拟，不调用模型或实际部署。
 
@@ -56,9 +56,9 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 - **飞书**。企业应用使用官方[长连接事件 SDK](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/server-side-sdk/nodejs-sdk/handling-events)。按需开通消息权限，订阅 `im.message.receive_v1`，把允许接收的 `chat_id` 写入 `feishu.conversations`。只接收指定会话的用户文本消息。
 
-- **钉钉**。为机器人启用 [Stream](https://github.com/open-dingtalk/dingtalk-tutorial-nodejs)，`dingtalk.appId` 填客户端 ID，将 `conversationId` 准确写入 `conversations`。按 `msgId` 去重文本回调。一个应用只能绑定一个项目。两个渠道均主动建立出站连接，仅用于收件，不主动回复。
+- **钉钉**。为机器人启用 [Stream](https://github.com/open-dingtalk/dingtalk-tutorial-nodejs)，`dingtalk.appId` 填客户端 ID，将 `conversationId` 准确写入 `conversations`。按 `msgId` 去重文本回调。一个应用只能绑定一个项目。两个渠道均主动建立出站连接。新接收且已核实的消息可按「同会话」筛选。收件与分组不会触发回告，人工回告需另行配置。
 
-- **整理机器人**。可选的 `bot.provider` 支持 `ark`（[火山方舟](https://docs.volcengine.com/docs/ark/chat-api?lang=zh)模型或推理接入点）和 `bailian`（[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)工作空间、地域及模型）。单独配置供应商凭据。产品人员显式选择 1 至 30 条待处理消息，序列化后最多 32,000 字符。仅向供应商发送所选正文与整理指令。人工核对返回的 JSON 后再保存。机器人没有工具、仓库权限、执行权或自动批准能力。
+- **整理机器人**。每个项目可选一个 `bot.provider`，支持 `enterprise`（[企业自有 HTTPS 服务](intake-drafts.zh-CN.md)）、`ark`（[火山方舟](https://docs.volcengine.com/docs/ark/chat-api?lang=zh)模型或推理接入点）和 `bailian`（[阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)工作空间、地域及模型）。单独配置供应商凭据。产品人员核对接收方及 1 至 30 条待处理消息，序列化后最多 32,000 个 UTF-16 码元。云服务收到所选正文与整理指令。企业服务仅收到这些正文、协议版本和请求编号。人工核对草稿后再保存。机器人没有工具、仓库权限、执行权或自动批准能力。
 
 ```json
 {"provider":"bailian","key":"BAILIAN_KEY","model":"replace-with-your-model","workspace":"replace-with-workspace","region":"cn-beijing"}

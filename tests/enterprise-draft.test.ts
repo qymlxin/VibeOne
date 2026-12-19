@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import {
   draftEndpoint,
   intakeDraftRequest,
@@ -24,6 +25,29 @@ const draft = {
   questions: [],
 }
 const reply = { format: intakeFormat, request: input.request, draft, references: [[1], [1, 2]] }
+
+test('both operator guides ship a matching request and accepted response', async () => {
+  const read = (language: string) => {
+    const guide = readFileSync(
+      new URL(`../docs/guides/intake-drafts${language}.md`, import.meta.url),
+      'utf8',
+    )
+    const examples = Array.from(guide.matchAll(/```json\n([\s\S]+?)\n```/g), ([, json]) =>
+      JSON.parse(json!),
+    )
+    assert.equal(examples.length, 2)
+    return {
+      body: intakeDraftRequest.parse(examples[0]),
+      reply: intakeDraftResponse.parse(examples[1]),
+    }
+  }
+  const examples = read('')
+  assert.deepEqual(read('.zh-CN'), examples)
+  const got = await enterpriseDraft(endpoint, 'fixture', examples.body, async () =>
+    Response.json(examples.reply),
+  )
+  assert.deepEqual(got, examples.reply)
+})
 
 test('only canonical HTTPS intake endpoints with a path are allowed', () => {
   for (const valid of [
