@@ -51,3 +51,11 @@
 为现有 0.2.0 和 0.3.0 交付包补充独立可选的 Python 标准库核验工具，保留原包字节。清单摘要、完整源码提交及 Linux 平台须独立提供。工具补充整包和发行方核对。加载前直接检查归档，不解包，只选择一个可运行清单并逐层验证顺序与内容。附带来源证明既不可作为运行平台，也不代表已核实发行签名。
 
 加载后可从管道读取刚执行的 [Docker inspect](https://docs.docker.com/reference/cli/docker/image/inspect/) 结果。两个 ID 都必须属于同一条已核验链。再核对本地标签、发行标签、非特权用户、系统、架构和全部文件层顺序。重复项、链接、平台不唯一、指纹不符、漂移和证据不足均须拒绝，错误不暴露输入内容。工具不改引擎、不执行命令、不下载、不读客户业务数据或密钥。验证配置和索引两类存储、误匹配、篡改及旧镜像真实导入和升级。
+
+## 0.3.1 服务镜像不携带开发用包管理工具
+
+0.3.0 的应用锁文件检查通过。另行检查两份归档镜像时发现 12 个不同的公共包名命中公告，位置全部在 `/usr/local/lib/node_modules/npm/`。检查用公开包名和版本查询 [npm 公告服务](https://docs.npmjs.com/cli/v10/commands/npm-audit/#bulk-advisory-endpoint)，再比对受影响版本范围和清单路径。命中公告无法说明服务中存在可利用路径。暂停将这两份镜像用于生产分发，保留原始字节用于比对。
+
+参考 [Node 镜像建议](https://github.com/nodejs/docker-node/blob/main/docs/BestPractices.md)、[官方 Node Bookworm 构建](https://github.com/nodejs/docker-node/blob/main/22/bookworm-slim/Dockerfile)和 [Docker 多阶段构建](https://docs.docker.com/build/building/multi-stage/)。构建依赖仍使用锁定摘要的 Node 平台索引。最终阶段从锁定摘要的 [Debian Bookworm slim](https://hub.docker.com/_/debian) 平台索引开始。逐架构核对与官方 Node 镜像的基础层相同。仅明确复制 Node 二进制文件与兼容入口，重新建立非特权 node 账号和数据目录，保留启动参数、健康检查及管理脚本。避免把已删除 npm 目录的下层文件带入归档。
+
+使用独立的 0.3.1 提交构建两种架构。数据库结构、接口、离线验收格式及网页交互保持兼容。新增核验参数按需使用，安装页不变。逐层检查归档与最终可见文件系统，确认未携带开发包管理工具、编码 SDK 或凭据。核对最终清单，复测依赖、管理、安装、升级和恢复，使用独立的本地制品文件名。旧包的 SHA-256、批准状态和验收记录不能套用到重建制品。
