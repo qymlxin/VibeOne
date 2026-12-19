@@ -11,6 +11,7 @@ import { addNodeFixtures } from './node-capacity-fixture.ts'
 import { addLegacySettings, seedLegacy } from './business-fixture.ts'
 import { setupGitlabReplies, gitlabReadHttp } from './gitlab-reply-fixture.ts'
 import { labKey, labLink } from '../tests/gitlab-replies-fixture.ts'
+import { setupExcerpts, draftLabUrl, reviewExcerpts } from './excerpt-fixture.ts'
 import { setupWecom } from './wecom-fixture.ts'
 import { setupFlow } from './flow-fixture.ts'
 import { Monitors } from '../apps/server/monitor.ts'
@@ -559,6 +560,7 @@ addNodeFixtures(cfg, originalApp, secured)
 addWindowFixtures(cfg, originalApp, secured)
 addLegacySettings(cfg)
 setupWecom(cfg, secured)
+setupExcerpts(cfg, secured)
 setupGitlabReplies(cfg)
 const privateConfig = loadConfig(cfg, (key) =>
   key === 'GITLAB_KEY'
@@ -620,6 +622,7 @@ await monitors.drain()
 const access = await createServer({
   gitlabReadHttp,
   draftHttp: async (url, init) => {
+    if (String(url) === draftLabUrl) return reviewExcerpts(init)
     const raw = JSON.parse(String(init?.body))
     if (
       String(url) !== 'https://draft.team.example/v1/intake' ||
