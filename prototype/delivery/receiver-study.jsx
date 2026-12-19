@@ -1,5 +1,6 @@
+import { collectPaths } from './gateway-rules.ts'
 import { useState } from 'react'
-import { ReceiverLauncher } from '../../apps/web/src/receiver-view.tsx'
+import { ReceiverLauncher } from './receiver-view.tsx'
 export function ReceiverStudy({ Modal }) {
   const [count, set] = useState(0)
   return (
@@ -12,9 +13,38 @@ export function ReceiverStudy({ Modal }) {
         inspect={({ values }) => {
           if (!values.endpoint.startsWith('https://')) throw Error('请检查接收器地址。')
         }}
-        prepare={async ({ driver, pools, values }) => {
+        prepare={async ({ driver, pools, values, paths }) => {
           await new Promise((r) => setTimeout(r, 150))
           const identity = values.uid ?? 'sha256:' + '2d'.repeat(32)
+          if (paths?.length) {
+            const rows = collectPaths(
+              paths,
+              pools.map((p) => p.pool),
+            )
+            const target = {
+              kind: driver,
+              name: values.name,
+              scope: values.host + ' /',
+              profile: identity,
+              package: values.package,
+            }
+            return {
+              config: {
+                environment: values.environment,
+                profile: { paths: rows.map(({ prefix, pools }) => ({ prefix, pools })) },
+              },
+              identity,
+              route: { routes: rows.map(({ prefix, traffic }) => ({ prefix, traffic })) },
+              template: {
+                format: 'io.vibeone.traffic.v1',
+                target,
+                project: 'SHOP',
+                environment: values.environment,
+                paths: rows,
+              },
+              entries: [{ key: 'environment/preview' }],
+            }
+          }
           const route = ['nginx', 'traefik', 'caddy', 'haproxy'].includes(driver)
             ? {
                 traffic: pools

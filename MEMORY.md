@@ -321,3 +321,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Design separate Linux x86-64 and ARM64 archives with offline administration, pinned verification inputs and explicit operator acceptance.
 - Package a strict list of disconnected administration commands and fix missing gateway SDK types in the frontend build. Both native ARM64 and emulated AMD64 images passed fresh installation, admin lease, signed recovery and original record checks.
 - Defined per-path gateway policies, immutable traffic bundles, local templates and release comparisons with explicit compatibility and verification checks.
+- Before product wiring, verified local-only gateway editing, permission selection, errors, exact downloads and rollback comparisons with keyboard focus and light/dark layouts at 320, 390 and 1380 px. Existing receiver/runtime studies also passed.

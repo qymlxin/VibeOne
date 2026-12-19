@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { RuntimeDestination, engineLabels } from '../../apps/web/src/runtime-target.tsx'
+import { RuntimeDestination, engineLabels } from './runtime-target.tsx'
 const digest = (c) => 'sha256:' + c.repeat(64)
 export function RuntimeStudy({ Modal }) {
   const [kind, choose] = useState('traefik'),
     [dark, theme] = useState(false),
     [open, toggle] = useState(false),
     [result, show] = useState('idle'),
+    [many, setMany] = useState(false),
     [rollback, back] = useState(false)
   const gateway = ['nginx', 'traefik', 'caddy', 'haproxy'].includes(kind)
   const target = {
@@ -35,7 +36,25 @@ export function RuntimeStudy({ Modal }) {
           ]
         : undefined,
     }
-  const change = { current, candidate }
+  const change =
+    many && gateway
+      ? {
+          current: {
+            digest: current.digest,
+            routes: [
+              { prefix: '/orders/', traffic: current.traffic },
+              { prefix: '/orders/admin/', traffic: [{ pool: 'ops', weight: 100 }] },
+            ],
+          },
+          candidate: {
+            digest: candidate.digest,
+            routes: [
+              { prefix: '/orders/', traffic: candidate.traffic },
+              { prefix: '/orders/admin/', traffic: [{ pool: 'ops', weight: 100 }] },
+            ],
+          },
+        }
+      : { current, candidate }
   const props = { target, selected: candidate.digest }
   const box = (
     <select
@@ -69,6 +88,9 @@ export function RuntimeStudy({ Modal }) {
         </button>
       </header>
       <p>SHOP-45 · 订单批量导出</p>
+      <button className="outline" onClick={() => setMany(!many)}>
+        多路径分流
+      </button>
       <RuntimeDestination {...props} change={change} rollback={rollback} />
       <div className="tools-study">
         <button
