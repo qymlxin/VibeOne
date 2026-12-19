@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { imageInventoryFile, scanImage } from './service-inventory.ts'
 import { scopes, workspaceInventory } from './inventory.ts'
 import {
   acceptanceFiles,
@@ -20,6 +21,7 @@ import {
   platformArch,
   productPaths,
   releaseFormat,
+  scannedFormat,
   trackedFiles,
   verifyPackage,
 } from './pilot-files.ts'
@@ -81,7 +83,7 @@ function imageFor(
   return { tag, id: image.Id, os: image.Os, architecture: image.Architecture }
 }
 
-async function prepare(work: string, withImage: boolean, platform?: string) {
+async function prepare(work: string, withImage: boolean, imageSbom: boolean, platform?: string) {
   if (text('git', ['rev-parse', '--show-toplevel']) !== process.cwd())
     throw Error('Run from the Git root')
   const revision = text('git', ['rev-parse', '--verify', 'HEAD^{commit}'])
@@ -131,6 +133,10 @@ async function prepare(work: string, withImage: boolean, platform?: string) {
     copyFileSync(join(study, name), join(output, name), constants.COPYFILE_EXCL)
   copyFileSync(join(source, 'compose.yaml'), join(output, 'compose.yaml'))
   const image = withImage ? imageFor(source, output, version, revision, platform) : undefined
+  if (imageSbom) {
+    if (!image) throw Error('Image inventory requires --with-image')
+    json(join(output, imageInventoryFile), await scanImage(output, { revision, version, image }))
+  }
   for (const name of [...acceptanceFiles, ...(image ? ['manage.sh'] : [])])
     copyFileSync(join(source, 'deploy/pilot', name), join(output, name), constants.COPYFILE_EXCL)
   for (const file of ['README.md', 'README.zh-CN.md']) {
@@ -141,7 +147,7 @@ async function prepare(work: string, withImage: boolean, platform?: string) {
     writeFileSync(join(output, file), body.trimEnd() + '\n', { flag: 'wx' })
   }
   json(join(output, 'manifest.json'), {
-    format: releaseFormat,
+    format: imageSbom ? scannedFormat : releaseFormat,
     version,
     revision,
     sourceFiles: count,
@@ -151,12 +157,12 @@ async function prepare(work: string, withImage: boolean, platform?: string) {
   return output
 }
 
-async function pack(target: string, withImage: boolean, platform?: string) {
+async function pack(target: string, withImage: boolean, imageSbom: boolean, platform?: string) {
   if (lstatSync(target, { throwIfNoEntry: false }))
     throw Error('Destination exists. Choose a new --dir.')
   const work = mkdtempSync(join(tmpdir(), 'vibeone-release-'))
   try {
-    const output = await prepare(work, withImage, platform)
+    const output = await prepare(work, withImage, imageSbom, platform)
     // Reserve the new directory only after a successful build. Publish the checksum list last.
     mkdirSync(target, { mode: 0o700 })
     for (const name of ['contracts', 'sbom']) mkdirSync(join(target, name), { mode: 0o700 })
@@ -167,7 +173,7 @@ async function pack(target: string, withImage: boolean, platform?: string) {
       if (lstatSync(join(output, path)).isFile())
         copyFileSync(join(output, path), join(target, path), constants.COPYFILE_EXCL)
     }
-    return await verifyPackage(target, { platform })
+    return await verifyPackage(target, { platform, imageSbom })
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -180,6 +186,7 @@ try {
     options: {
       dir: { type: 'string' },
       'with-image': { type: 'boolean' },
+      'image-sbom': { type: 'boolean' },
       platform: { type: 'string' },
       revision: { type: 'string' },
       sha256: { type: 'string' },
@@ -193,19 +200,20 @@ try {
     (positionals[0] === 'pack' &&
       (values.revision !== undefined ||
         values.sha256 !== undefined ||
-        (values.platform !== undefined && !values['with-image']))) ||
+        ((values.platform !== undefined || values['image-sbom']) && !values['with-image']))) ||
     tokens.filter((t) => t.kind === 'option').length !== Object.keys(values).length
   )
     throw Error(
-      'Expected pack --dir NEW_DIRECTORY [--with-image [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM]',
+      'Expected pack --dir NEW_DIRECTORY [--with-image [--image-sbom] [--platform linux/amd64|linux/arm64]] or verify --dir DIRECTORY [--revision FULL_COMMIT] [--sha256 DIGEST] [--platform PLATFORM] [--image-sbom]',
     )
   const { revision, sha256, platform } = values
+  const imageSbom = values['image-sbom'] ?? false
   platformArch(platform)
   const target = resolve(values.dir)
   const digest =
     positionals[0] === 'pack'
-      ? await pack(target, values['with-image'] ?? false, platform)
-      : await verifyPackage(target, { revision, sha256, platform })
+      ? await pack(target, values['with-image'] ?? false, imageSbom, platform)
+      : await verifyPackage(target, { revision, sha256, platform, imageSbom })
   console.info('Verified release directory', target)
   console.info('SHA256SUMS SHA256', digest)
 } catch (error) {

@@ -17,10 +17,13 @@ import {
   acceptanceFiles,
   checksumList,
   releaseFormat,
+  scannedFormat,
   trackedFiles,
   verifyPackage,
 } from '../scripts/pilot-files.ts'
 import { scopes } from '../scripts/inventory.ts'
+import { inventoryExample } from './image-sample.ts'
+import { imageInventoryFile, fileDigest } from '../scripts/service-inventory.ts'
 
 const revision = 'a'.repeat(40)
 test('only regular product files in the selected revision are eligible for archiving', () => {
@@ -187,4 +190,38 @@ test('a release cannot omit offline tooling, alias files with hard links or grow
   await assert.rejects(verifyPackage(root), /regular file/)
   writeFileSync(join(root, 'SHA256SUMS'), ' '.repeat(8193))
   await assert.rejects(verifyPackage(root), /oversized/)
+})
+
+test('a customer can require an image inventory without widening the prior release format', async (t) => {
+  for (const arch of ['amd64', 'arm64']) {
+    const { root, file, manifest } = await releaseSample(t, arch)
+    await assert.rejects(verifyPackage(root, { imageSbom: true }), /inventory/)
+    const archive = join(root, 'service.tar')
+    const reportFile = join(root, imageInventoryFile)
+    const { report } = inventoryExample(revision, await fileDigest(archive), arch)
+    writeFileSync(reportFile, JSON.stringify(report))
+    await assert.rejects(verifyPackage(root), /unexpected/)
+    manifest.format = scannedFormat
+    writeFileSync(file, JSON.stringify(manifest))
+    const checks = await checksumList(root)
+    assert.ok(checks.includes(imageInventoryFile))
+    writeFileSync(join(root, 'SHA256SUMS'), checks)
+    await verifyPackage(root, { imageSbom: true, platform: 'linux/' + arch })
+    await verifyPackage(root)
+    writeFileSync(archive, 'new service archive')
+    await assert.rejects(checksumList(root), /identity/)
+    writeFileSync(archive, 'image')
+    writeFileSync(reportFile, JSON.stringify({ ...report, bomFormat: 'other' }))
+    await assert.rejects(checksumList(root), /Invalid service image/)
+    rmSync(reportFile)
+    await assert.rejects(verifyPackage(root), /Incomplete/)
+    symlinkSync('../README.md', reportFile)
+    await assert.rejects(verifyPackage(root), /regular file/)
+  }
+})
+test('an image-less package can never claim an image inventory', async (t) => {
+  const { root, file, manifest } = await releaseSample(t)
+  manifest.format = scannedFormat
+  writeFileSync(file, JSON.stringify(manifest))
+  await assert.rejects(checksumList(root), /inventory/)
 })

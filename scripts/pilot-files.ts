@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto'
-import { createReadStream, lstatSync, readFileSync, readdirSync } from 'node:fs'
+import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { scopes } from './inventory.ts'
+import {
+  fileDigest,
+  imageInventoryFile,
+  inventoryLimit,
+  verifyImageInventory,
+} from './service-inventory.ts'
 
 export const productPaths = [
   '.dockerignore',
@@ -96,7 +102,7 @@ const standard = [
   'contracts/setup.schema.json',
   ...scopes.map((scope) => 'sbom/' + scope + '.cdx.json'),
 ]
-export type Pins = { revision?: string; sha256?: string; platform?: string }
+export type Pins = { revision?: string; sha256?: string; platform?: string; imageSbom?: boolean }
 export function platformArch(platform?: string) {
   if (platform === undefined) return undefined
   if (platform !== 'linux/arm64' && platform !== 'linux/amd64')
@@ -105,6 +111,7 @@ export function platformArch(platform?: string) {
 }
 const previousRelease = 'io.vibeone.release.v1'
 export const releaseFormat = 'io.vibeone.release.v2'
+export const scannedFormat = 'io.vibeone.release.v3'
 export const acceptanceFiles = ['ACCEPTANCE.md', 'ACCEPTANCE.zh-CN.md']
 function regular(path: string, limit = Number.MAX_SAFE_INTEGER) {
   const file = lstatSync(path)
@@ -129,7 +136,11 @@ function payload(root: string, pins: Pins) {
   }
   regular(join(root, 'manifest.json'), 8192)
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'))
-  const release = manifest?.format === previousRelease || manifest?.format === releaseFormat
+  const scanned = manifest?.format === scannedFormat
+  const release =
+    manifest?.format === previousRelease || manifest?.format === releaseFormat || scanned
+  if ((pins.imageSbom && !scanned) || (scanned && !manifest.image))
+    throw Error('Expected a release with a service image inventory')
   if (
     (manifest?.format !== 'io.vibeone.pilot.v1' && !release) ||
     (release &&
@@ -148,7 +159,8 @@ function payload(root: string, pins: Pins) {
     throw Error('Release revision mismatch')
   if (arch && manifest.image?.architecture !== arch) throw Error('Release platform mismatch')
   const expected = [...standard, ...(release ? acceptanceFiles : [])]
-  if (manifest.format === releaseFormat) expected.push('install.html')
+  if (manifest.format === releaseFormat || scanned) expected.push('install.html')
+  if (scanned) expected.push(imageInventoryFile)
   if (manifest.image !== undefined) {
     const tag = 'vibeone:' + manifest.version + '-' + manifest.revision.slice(0, 12)
     if (
@@ -171,17 +183,29 @@ function payload(root: string, pins: Pins) {
   }
   if (paths.length !== expected.length || paths.some((p) => !expected.includes(p)))
     throw Error('Incomplete or unexpected package contents')
-  return paths.sort()
+  return { paths: paths.sort(), scanned, manifest }
 }
 
 export async function checksumList(root: string, pins: Pins = {}) {
   const lines: string[] = []
-  for (const file of payload(root, pins)) {
+  const { paths, scanned, manifest } = payload(root, pins)
+  let report: Parameters<typeof verifyImageInventory>[0] | undefined
+  let imageDigest: string | undefined
+  for (const file of paths) {
     const path = join(root, file)
-    regular(path)
-    const hash = createHash('sha256')
-    for await (const chunk of createReadStream(path)) hash.update(chunk)
-    lines.push(hash.digest('hex') + '  ' + file)
+    regular(path, file === imageInventoryFile ? inventoryLimit : undefined)
+    let digest: string
+    if (file === imageInventoryFile) {
+      const raw = readFileSync(path)
+      report = JSON.parse(raw.toString('utf8'))
+      digest = createHash('sha256').update(raw).digest('hex')
+    } else digest = await fileDigest(path)
+    if (file === 'service.tar') imageDigest = digest
+    lines.push(digest + '  ' + file)
+  }
+  if (scanned) {
+    if (!report || !imageDigest) throw Error('Missing service image inventory')
+    verifyImageInventory(report, manifest, imageDigest)
   }
   return lines.join('\n') + '\n'
 }
