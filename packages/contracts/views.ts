@@ -1,0 +1,76 @@
+import type {
+  Actor,
+  Member,
+  Requirement,
+  Intake,
+  Incident,
+  AuditEvent,
+  Engine,
+  Environment,
+  Resource,
+  Probe,
+  Run,
+  Delivery,
+  Comment,
+  Release,
+} from './model.ts'
+
+export interface ProjectRef {
+  id: string
+  name: string
+}
+export interface Session {
+  demo: boolean
+  user: Actor | null
+  projects: ProjectRef[]
+}
+export interface Integration {
+  id: string
+  name: string
+  kind: 'issue' | 'chat' | 'draft' | 'alert' | 'plugin' | 'engine' | 'event'
+  status: 'disabled' | 'configured' | 'starting' | 'connected' | 'disconnected' | 'failed'
+  description: string
+}
+export interface Workspace {
+  project: ProjectRef
+  member: Member
+  members: Member[]
+  separateReviews: boolean
+  favorites: string[]
+  available: Engine[]
+  draftBot?: 'ark' | 'bailian'
+  environments: Environment[]
+  resources: (Resource & { latest?: Probe })[]
+  integrations: Integration[]
+  counts: { pending: number; reviews: number; incidents: number; runs: number }
+  latest: number
+}
+export type Head = Pick<
+  Requirement,
+  'id' | 'updatedAt' | 'title' | 'stage' | 'priority' | 'owner' | 'due' | 'version'
+> & { release?: Pick<Release, 'state' | 'environment' | 'artifact'> }
+export type RunSummary = Omit<Run, 'steps' | 'result'>
+export interface Detail {
+  item: Requirement
+  sources: Intake[]
+  runs: RunSummary[]
+  events: AuditEvent[]
+  comments: Comment[]
+  incidents: Incident[]
+  blocks: string[]
+}
+export interface QueueMap {
+  requirement: Head
+  intake: Intake
+  incident: Incident
+  run: RunSummary
+  delivery: Delivery
+  audit: AuditEvent
+  probe: Probe
+}
+export type QueueName = keyof QueueMap
+export interface Page<T> {
+  total: number
+  offset: number
+  items: T[]
+}

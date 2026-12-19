@@ -1,0 +1,282 @@
+import { z } from 'zod'
+import type { SQLInputValue } from 'node:sqlite'
+import type {
+  Workspace,
+  Detail,
+  Head,
+  Integration,
+  Page,
+  QueueMap,
+  QueueName,
+} from '../../packages/contracts/views.ts'
+import { allowed, type Requirement, type Run } from '../../packages/contracts/model.ts'
+import type { Context } from './context.ts'
+import type { ChatConnections } from './chat.ts'
+import type { Runs } from './runs.ts'
+import { observationBlocks } from './releases.ts'
+import { resourceRevision } from './probes.ts'
+
+export const pageQuery = z.strictObject({
+  kind: z.enum(['requirement', 'intake', 'incident', 'run', 'delivery', 'audit', 'probe']),
+  scope: z
+    .enum([
+      'all',
+      'active',
+      'following',
+      'reviews',
+      'releases',
+      'pending',
+      'linked',
+      'dismissed',
+      'resolved',
+      'failed',
+    ])
+    .default('all'),
+  q: z.string().trim().max(180).default(''),
+  resource: z.string().max(64).optional(),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(40),
+})
+type Query = z.infer<typeof pageQuery>
+function header(row: Requirement): Head {
+  const { id, stage, title, owner, updatedAt, priority, due, version } = row
+  const last = row.releases.at(-1)
+  return {
+    id,
+    stage,
+    title,
+    owner,
+    updatedAt,
+    priority,
+    due,
+    version,
+    release: last && { state: last.state, environment: last.environment, artifact: last.artifact },
+  }
+}
+function summary({ steps: _steps, result: _result, ...rest }: Run) {
+  return rest
+}
+const auditFilter = " AND instr(lower(actor||' '||subject||' '||type||' '||note),lower(?))>0"
+function buildFilter({ project, member }: Context, query: Query) {
+  const { kind, q, scope, resource } = query
+  let where = 'project=?'
+  const values: SQLInputValue[] = [project.id]
+  if (kind === 'audit') {
+    if (q) {
+      where += auditFilter
+      values.push(q)
+    }
+    return { values, where, table: 'audit', sort: 'seq DESC' }
+  }
+  where += ' AND kind=?'
+  values.push(kind)
+  if (kind === 'requirement') {
+    if (scope === 'active') where += " AND status<>'done'"
+    if (scope === 'following') {
+      where += ' AND id IN (SELECT requirement FROM favorites WHERE project=? AND member=?)'
+      values.push(project.id, member.id)
+    }
+    if (scope === 'reviews') {
+      if (!allowed(member, 'reviewer')) where += ' AND 0'
+      where += ` AND (status IN ('review','codeReview','acceptance') OR json_extract(body,'$.releases[#-1].state') IN ('requested','rollbackRequested'))`
+      where += ` AND NOT (coalesce(json_extract(body,'$.releases[#-1].state'),'') IN ('requested','rollbackRequested') AND (json_extract(body,'$.releases[#-1].production')=1 OR ?=1) AND
+        (CASE WHEN json_extract(body,'$.releases[#-1].state')='rollbackRequested' THEN json_extract(body,'$.releases[#-1].rollbackBy.id') ELSE json_extract(body,'$.releases[#-1].createdBy.id') END)=?)`
+      values.push(Number(project.separateReviews), member.id)
+      if (project.separateReviews) {
+        where +=
+          " AND (status NOT IN ('review','codeReview','acceptance') OR json_extract(body,'$.submittedBy.id')<>?)"
+        values.push(member.id)
+      }
+    }
+    if (scope === 'releases')
+      where +=
+        " AND (status IN ('release','observation','done') OR json_array_length(body,'$.releases')>0)"
+  } else if (scope === 'active' && kind === 'incident')
+    where += " AND status IN ('open','acknowledged')"
+  else if (scope === 'active' && kind === 'run')
+    where += " AND status IN ('queued','running','cancelling')"
+  else if (scope !== 'all') {
+    where += ' AND status=?'
+    values.push(scope)
+  }
+  if (resource) {
+    where += ' AND resource=?'
+    values.push(resource)
+  }
+  if (q) {
+    const text =
+      kind === 'requirement'
+        ? "id||' '||json_extract(body,'$.title')"
+        : kind === 'run'
+          ? "requirement||' '||json_extract(body,'$.role')||' '||json_extract(body,'$.engine')"
+          : 'body'
+    where += ' AND instr(lower(' + text + '),lower(?))>0'
+    values.push(q)
+  }
+  return { where, values, table: 'records', sort: 'updated DESC,rowid DESC' }
+}
+function count(ctx: Context, query: Query) {
+  const { where, values, table } = buildFilter(ctx, query)
+  return Number(
+    ctx.store.db.prepare('SELECT COUNT(*) n FROM ' + table + ' WHERE ' + where).get(...values)?.n,
+  )
+}
+export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
+  const { where, values, table, sort } = buildFilter(ctx, query)
+  const fields = table === 'records' ? 'body' : '*'
+  const rows = ctx.store.db
+    .prepare(
+      'SELECT ' +
+        fields +
+        ' FROM ' +
+        table +
+        ' WHERE ' +
+        where +
+        ' ORDER BY ' +
+        sort +
+        ' LIMIT ? OFFSET ?',
+    )
+    .all(...values, query.limit, query.offset)
+  const items = rows.map((row) => {
+    if (table === 'audit')
+      return {
+        ...row,
+        actor: JSON.parse(String(row.actor)),
+        requirement: row.requirement ?? undefined,
+      }
+    const record = JSON.parse(String(row.body))
+    if (query.kind === 'requirement') return header(record)
+    if (query.kind === 'run') return summary(record)
+    return record
+  })
+  return { items, offset: query.offset, total: count(ctx, query) }
+}
+
+export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Workspace {
+  const { store, project, member } = ctx,
+    p = project.id
+  const available = runs.available(p)
+  const favorites = store.db
+    .prepare('SELECT requirement FROM favorites WHERE project=? AND member=?')
+    .all(p, member.id)
+    .map((row) => String(row.requirement))
+  const integrations: Integration[] = [
+    ...(['codex', 'claude'] as const).map((id) => ({
+      id,
+      name: id === 'codex' ? 'Codex' : 'Claude Code',
+      kind: 'engine' as const,
+      status: available.includes(id)
+        ? ('connected' as const)
+        : project.runnerKey
+          ? ('disconnected' as const)
+          : ('disabled' as const),
+      description: id === 'codex' ? 'Codex SDK' : 'Claude Agent SDK',
+    })),
+    {
+      id: 'feishu',
+      name: '飞书',
+      kind: 'chat',
+      status: chat.status(p, 'feishu'),
+      description: 'im.message.receive_v1',
+    },
+    {
+      id: 'dingtalk',
+      name: '钉钉',
+      kind: 'chat',
+      status: chat.status(p, 'dingtalk'),
+      description: 'DingTalk Stream',
+    },
+    {
+      id: 'github',
+      name: 'GitHub Issues',
+      kind: 'issue',
+      status: project.github ? 'configured' : 'disabled',
+      description: project.github?.repository ?? 'Webhook',
+    },
+    {
+      id: 'intake',
+      name: 'CloudEvents',
+      kind: 'event',
+      status: project.intakeKey ? 'configured' : 'disabled',
+      description: 'io.vibeone.intake.requested',
+    },
+    {
+      id: 'bot',
+      name: '需求整理机器人',
+      kind: 'draft',
+      status: project.bot ? 'configured' : 'disabled',
+      description: project.bot
+        ? (project.bot.provider === 'ark' ? '火山方舟' : '阿里云百炼') + ' · ' + project.bot.model
+        : '火山方舟 / 阿里云百炼',
+    },
+    {
+      id: 'alerts',
+      name: 'Alertmanager',
+      kind: 'alert',
+      status: project.alertKey ? 'configured' : 'disabled',
+      description: 'Webhook v4',
+    },
+    ...project.subscriptions.map((s) => ({
+      id: 'plugin-' + s.id,
+      name: s.name,
+      kind: 'plugin' as const,
+      status: 'configured' as const,
+      description: s.events.join(' · '),
+    })),
+  ]
+  return {
+    project: { id: p, name: project.name },
+    member,
+    members: project.members,
+    separateReviews: project.separateReviews,
+    favorites,
+    available,
+    draftBot: project.bot?.provider,
+    integrations,
+    counts: {
+      pending: store.count(p, 'intake', 'pending'),
+      reviews: count(ctx, pageQuery.parse({ kind: 'requirement', scope: 'reviews' })),
+      incidents: store.count(p, 'incident', 'open') + store.count(p, 'incident', 'acknowledged'),
+      runs:
+        store.count(p, 'run', 'queued') +
+        store.count(p, 'run', 'running') +
+        store.count(p, 'run', 'cancelling'),
+    },
+    environments: project.environments.map(({ id, name, production, checks, delivery }) => ({
+      id,
+      name,
+      production,
+      checks,
+      delivery,
+    })),
+    resources: project.resources.map((r) => {
+      const { id, name, owner, environment, type } = r
+      const latest = store.list(p, 'probe', { resource: id, limit: 1 })[0]
+      return {
+        id,
+        name,
+        owner,
+        environment,
+        type,
+        latest: latest?.resourceRevision === resourceRevision(r) ? latest : undefined,
+      }
+    }),
+    latest: store.history(p, { limit: 1 })[0]?.seq ?? 0,
+  }
+}
+export function detail(ctx: Context, id: string): Detail {
+  const { store, project } = ctx,
+    p = project.id
+  const item = store.get(p, 'requirement', id)
+  const filter = { requirement: id }
+  const release = item.releases.at(-1)
+  return {
+    item,
+    sources: store.list(p, 'intake', filter),
+    runs: store.list(p, 'run', { ...filter, limit: 100 }).map(summary),
+    events: store.history(p, filter),
+    comments: store.list(p, 'comment', { ...filter, limit: 100 }),
+    incidents: store.list(p, 'incident', filter),
+    blocks: release?.state === 'observing' ? observationBlocks(store, project, item) : [],
+  }
+}

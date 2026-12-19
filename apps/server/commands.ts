@@ -1,0 +1,79 @@
+import { command, type Command, type Applied } from '../../packages/contracts/commands.ts'
+import { actor, type Context } from './context.ts'
+import { conflict } from './errors.ts'
+import { authorize, digest } from './config.ts'
+import { triage } from './intake.ts'
+import { work } from './work.ts'
+import type { Runs } from './runs.ts'
+import { releaseCommand } from './releases.ts'
+import { incidentCommand } from './incidents.ts'
+
+function apply(ctx: Context, runs: Runs, c: Command): Applied {
+  const { store, project, member } = ctx,
+    p = project.id
+  switch (c.type) {
+    case 'intake.add':
+    case 'intake.link':
+    case 'intake.dismiss':
+    case 'intake.restore':
+    case 'requirement.create':
+      return triage(ctx, c)
+    case 'run.queue':
+    case 'run.cancel':
+      return runs.command(ctx, c)
+    case 'release.plan':
+    case 'release.decide':
+    case 'release.dispatch':
+    case 'release.receipt':
+    case 'release.rollback':
+    case 'release.close':
+      return releaseCommand(ctx, c)
+    case 'incident.report':
+    case 'incident.acknowledge':
+    case 'incident.resolve':
+    case 'incident.link':
+    case 'incident.followUp':
+      return incidentCommand(ctx, c)
+    case 'favorite.set': {
+      store.get(p, 'requirement', c.id)
+      const sql = c.active
+        ? 'INSERT OR IGNORE INTO favorites(project,member,requirement) VALUES(?,?,?)'
+        : 'DELETE FROM favorites WHERE project=? AND member=? AND requirement=?'
+      store.db.prepare(sql).run(p, member.id, c.id)
+      return { id: c.id, requirement: c.id }
+    }
+    case 'comment.add': {
+      authorize(member, 'developer', 'product', 'reviewer', 'operator')
+      store.get(p, 'requirement', c.id)
+      const comment = store.insert(p, 'comment', {
+        requirement: c.id,
+        actor: actor(member),
+        text: c.text,
+      })
+      store.event(p, member, { type: c.type, subject: comment.id, requirement: c.id, note: c.text })
+      return { id: comment.id, requirement: c.id }
+    }
+    default:
+      return work(ctx, c)
+  }
+}
+export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unknown): Applied {
+  const { store, project, member } = ctx
+  const input = command.parse(raw)
+  const hash = digest(JSON.stringify(input))
+  return store.atomic(() => {
+    const args = [project.id, member.id, key]
+    const prior = store.db
+      .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
+      .get(...args)
+    if (prior) {
+      if (prior.digest !== hash) conflict('请求编号已用于不同的操作')
+      return JSON.parse(String(prior.result)) as Applied
+    }
+    const result = apply(ctx, runs, input)
+    store.db
+      .prepare('INSERT INTO requests VALUES(?,?,?,?,?,?)')
+      .run(...args, hash, JSON.stringify(result), store.now())
+    return result
+  })
+}

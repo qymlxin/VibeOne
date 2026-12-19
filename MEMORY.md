@@ -22,3 +22,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Release plans bind immutable environments and artifacts. Production uses independent sign-off and authenticated receipts. Dispatch never blind-retries. Rollback reopens work, closure requires fresh health and no open incident. Twenty-nine tests passed including callback races.
 - Alertmanager groups alert occurrences by fingerprint and start time. Operators can acknowledge, link, resolve and create one traceable follow-up. Thirty-one tests passed.
 - Integrated GitHub Issues, CloudEvents, Feishu WSClient, DingTalk Stream and an independent Ark or Bailian draft bot. Thirty-four tests passed with signed payloads, vendor message fixtures and stubbed draft HTTP. No external credentials used.
+- Added member-specific queues, favorites, comments, audit search, detail projections and transactional idempotency keys. Thirty-six tests passed, including redaction of private configuration.
