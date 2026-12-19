@@ -20,6 +20,7 @@ import { DependencyStudy } from './dependency-study.jsx'
 import { WithdrawalStudy } from './withdrawal-study.jsx'
 import { OwnershipStudy } from './ownership-study.jsx'
 import { TicketStudy } from './ticket-study.jsx'
+import { ExcerptStudy } from './excerpt-study.jsx'
 import { IntakeStudy } from './intake-study.jsx'
 import { WecomStudy } from './wecom-study.jsx'
 import { RepliesStudy } from './replies-study.jsx'
@@ -1119,6 +1120,8 @@ createRoot(document.getElementById('root')).render(
     <ReadinessStudy />
   ) : location.hash === '#monitor' ? (
     <MonitorStudy Modal={Modal} />
+  ) : location.hash === '#draft-excerpts' ? (
+    <ExcerptStudy Modal={Modal} />
   ) : location.hash === '#intake-drafts' ? (
     <IntakeStudy Modal={Modal} />
   ) : location.hash === '#wecom' ? (

@@ -621,3 +621,4 @@
 - 设计按权限核验的项目切换器，每页六项，支持本地搜索与个人通知只读计数。见 docs/design/delivery/project-switcher.zh-CN.md。
 - #project-switcher 离线原型已在 Chrome 以 320、390、925、1440 像素验证。覆盖 axe、旧请求、失败、长编号、键盘翻页和焦点归还。尚未接入真实数据。
 - 已设计企业接口、方舟和百炼的[整理片段核对](docs/design/delivery/draft-excerpts.zh-CN.md)。由人选取范围，服务端重建并核对发送副本，本地原件保留。先验证独立交互再接入业务。
+- 独立原型 #draft-excerpts 已验证 320、390、930、1440 像素和明暗主题。修正接收方标签对比度。Chrome 截图目检、焦点、CRLF 选区、失败及超长状态、重新确认、本地依据与 WCAG A/AA 规则检查通过。未调用整理服务。
