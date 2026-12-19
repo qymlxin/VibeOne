@@ -25,6 +25,8 @@ Open [我的通知](notifications.md) for assignments, decisions, due dates and 
 
 1. In 收件箱 select related messages, for example a customer asking for exports and an operator asking to mask phone numbers. Combine them into one requirement. Attach later context to the existing item. Record why irrelevant input was dismissed. A product member can optionally ask a [draft bot](integration.md) to extract a title, scope, criteria and questions. Review suggestions before saving. The editable questions field accepts one per line. Remove unwanted suggestions.
 
+   For a previous help desk, [import a reviewed CSV](ticket-imports.md). Select the new rows in the batch to continue with the same manual steps.
+
    Filter by source, search by the ticket key, then press Space on a checkbox. Change source to collect more context, for example from Feishu. Search, source and pagination preserve selections within the same state. Use 已选 to review the entire set before merging up to 30 messages. Changing the triage state clears that set. Integrations can request `queue?kind=intake&scope=pending&source=jira`.
 
    See [VO-123](http://127.0.0.1:4317/#/VO/work/VO-123/overview) for the clarification step. Members other than viewers can raise issues before scope confirmation. Keep up to 15 per requirement, each up to 480 characters. Product members and administrators consult the requester and record answers or explicit exclusions. Reopening requires a reason and retains the prior decision. Settle every question before confirmation. Keep sensitive data out of questions and answers. Subsequent SDK collaborators receive current questions and effective answers.

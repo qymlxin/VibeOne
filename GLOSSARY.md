@@ -4,6 +4,8 @@
 
 - **Intake item** preserves one external message or issue. **Triage** links one or more items to a requirement, or records why they were dismissed.
 
+- An **import batch** contains the historical tickets added to a project inbox in one transaction. Each ticket keeps the declared source system, original key and file line. A historical source grants no return address.
+
 - **Requirement** is the unit of delivery. Its **revision** prevents stale writes. A **design** describes the solution and validation at a specific version. A **review** records a human decision against the proposed work.
 
 - An **iteration** groups project requirements under a goal and dates. A **milestone** is a one-day iteration. **Closure** preserves the outcome and records where unfinished requirements went.

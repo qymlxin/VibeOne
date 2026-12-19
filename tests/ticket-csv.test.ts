@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   example,
   template,
@@ -9,6 +10,7 @@ import {
   mapTickets,
 } from '../apps/web/src/ticket-csv.ts'
 import {
+  ticketInput,
   ticketRows,
   ticketText,
   ticketKey,
@@ -220,4 +222,19 @@ test('matching prior content keeps triage state and exposes only changed field n
       { line: 7, status: 'conflict', existing, changes: ['title', 'body', 'author', 'opened'] },
     ],
   })
+})
+
+test('both operator guides preserve the downloadable sample and the matching API input', () => {
+  const expected = mapped(example)
+  for (const language of ['', '.zh-CN']) {
+    const guide = readFileSync(
+      new URL('../docs/guides/ticket-imports' + language + '.md', import.meta.url),
+      'utf8',
+    ).replaceAll('\r\n', '\n')
+    const sample = guide.split('```csv\n')[1]!.split('\n```')[0]!
+    assert.equal(sample, example.slice(1).replaceAll('\r\n', '\n').trimEnd())
+    assert.deepEqual(mapped(sample), expected)
+    const json = guide.split('```json\n')[1]!.split('\n```')[0]!
+    assert.deepEqual(ticketInput.parse(JSON.parse(json)), { rows: expected.rows.slice(0, 1) })
+  }
 })
