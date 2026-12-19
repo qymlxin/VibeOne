@@ -194,3 +194,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Promoted the tested directory and sign-in study. Seven browser tests passed, including separate contexts, permissions, keyboard, 21 responsive destinations, theme contrast and the unchanged four-bar mark.
 - Documented invitation limits, identity authority, loss, rotation, revocation, role changes and recovery in both languages.
 - Designed native host and gateway targets, verified releases, independent observation and failure recovery in docs/design/delivery/runtimes.
+- Validated the #runtimes prototype for eight engines, gateway splits, keyboard operation, failures and rollback at 320, 390 and 1440 px in both themes.

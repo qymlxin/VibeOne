@@ -1,3 +1,4 @@
+import { RuntimeStudy } from './runtime-study.jsx'
 import { MembersStudy } from './members-study.jsx'
 import { ImageStudy } from './image-study.jsx'
 import { RunnerStudy } from './runner-study.jsx'
@@ -1013,7 +1014,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#members' ? (
+  location.hash === '#runtimes' ? (
+    <RuntimeStudy Modal={Modal} />
+  ) : location.hash === '#members' ? (
     <MembersStudy Modal={Modal} />
   ) : location.hash === '#image-delivery' ? (
     <ImageStudy Modal={Modal} />
