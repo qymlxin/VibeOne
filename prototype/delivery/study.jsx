@@ -1,3 +1,4 @@
+import { LoadingStudy } from './loading-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
@@ -1021,7 +1022,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#usage' ? (
+  location.hash === '#loading' ? (
+    <LoadingStudy />
+  ) : location.hash === '#usage' ? (
     <UsageStudy />
   ) : location.hash === '#readiness' ? (
     <ReadinessStudy />

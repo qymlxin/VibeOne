@@ -1295,6 +1295,21 @@ with sync_playwright() as playwright:
         picker.select_option('policy')
         expect(page.get_by_role('progressbar')).to_have_attribute("value","118")
         usage_fit()
+    # loading
+    for width in [1280,390,320]:
+        page.set_viewport_size({'width':width,'height':680})
+        visit('#loading')
+        page.emulate_media(reduced_motion='reduce')
+        if width==320:button('切换主题').click()
+        expect(page.get_by_role('status')).to_contain_text('正在加载页面')
+        expect(page.locator('.spin')).to_have_css('animation-name','none')
+        button('模拟离线').click()
+        expect(page.get_by_role('alert')).to_contain_text('未保存的草稿')
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        button('重新加载页面').focus()
+        page.keyboard.press('Enter')
+        expect(page.get_by_role('status')).to_be_visible()
+    page.emulate_media(reduced_motion='no-preference')
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

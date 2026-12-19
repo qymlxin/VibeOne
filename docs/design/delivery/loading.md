@@ -1,0 +1,7 @@
+# Workspace loading and upgrades
+
+The 7069835 production build sends a 619642 byte application script to the unauthenticated login page, even without a session. Preserve the four-bar brand, stable navigation, URL, copy and colors. Fetch the requirement screen or other project destinations after sign-in alongside the workspace request, and leave optional connection and setup modules on demand. Reuse the existing [TanStack Query](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults) loader pattern with stable public module keys separate from private query state.
+
+Follow [Vite load-error guidance](https://vite.dev/guide/build#load-error-handling) and [Fastify static](https://github.com/fastify/fastify-static) for revalidating HTML and caching only versioned static files. Keep APIs private. When a script cannot load, preserve the app shell and navigation. Give an explicit manual reload action that preserves the hash and warns about local drafts. Never auto-reload or echo module URLs to users. Exercise loading and error previews under slow or offline conditions before wiring. Verify small screens, both themes, keyboard and low-motion settings.
+
+Production checks must exercise an unauthenticated login, deep links for both code paths, switching screens, a failed dynamic fetch on an upgrade, explicit recovery, and cache headers. Compare the initial resource set and actual entry size without raising the bundler warning threshold.
