@@ -31,3 +31,5 @@
 集群验证采用一次性 [K3s](https://docs.k3s.io/cli/server)，不挂载主机目录、不读取已有集群上下文、不开放外部端口。[导入本地镜像](https://docs.k3s.io/add-ons/import-images)，先对基础清单做服务端预演。若缺少 [ReadWriteOncePod](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) 所需的存储，则仅在演练中替换卷。通过[最小权限示例](../../../deploy/examples/monitoring/role.yaml)为短期凭据开放指定 Deployment 的读取权限。分别验证就绪、副本数降为零和读取其他对象被拒绝。生产基础清单保持独立。
 
 K3s 演练中已复现先建 Service 时的启动冲突。[Kubernetes 服务发现](https://kubernetes.io/docs/tutorials/services/connect-applications-service/)可能注入 `VIBEONE_PORT=tcp://…`，覆盖镜像中的数字端口。Pod 禁用服务环境变量注入，并将应用端口显式设置为声明的端口。保留服务端数字校验。先保留 Service 验证启动，再通过 Service 写入，替换 Pod 后读取。
+
+第二轮仅在一次性虚拟机内安装 [Kubernetes CSI 测试驱动](https://github.com/kubernetes-csi/csi-driver-host-path)。新命名空间使用原始 PVC、Deployment、Service 清单，验证动态绑定、就绪、替换后数据保留和第二个 Pod 被拒。测试驱动仅限演练，客户存储类型、备份和故障转移仍需单独验收。
