@@ -1,6 +1,6 @@
 # 发布指定版本的 Kubernetes 应用镜像
 
-[English](kubernetes.md) · [流水线协议](integration.zh-CN.md) · [设计](../design/delivery/kubernetes.zh-CN.md) · [部署 VibeOne 本身](operations.zh-CN.md)
+[English](kubernetes.md) · [流水线协议](integration.zh-CN.md) · [设计](../design/delivery/kubernetes.zh-CN.md) · [部署 VibeOne 本身](operations.zh-CN.md) · [隔离 K3s 演练](k3s-deployment-lab.zh-CN.md)
 
 可选接收端通过 Kubernetes API 更新一个已有的 Deployment。适用于没有其他控制器管理镜像的应用。已由 GitOps 管理的服务继续使用已有流水线。通用 Webhook 可移除示例资源的 `image`，也可以在自有流水线实现[镜像绑定核对](../../packages/plugin-sdk/README.zh-CN.md)。
 

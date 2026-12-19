@@ -436,3 +436,4 @@
 - 已设计独立的 [K3s Deployment 演练](docs/design/delivery/k3s-deployment-lab.zh-CN.md)，使用现有接收器验证签名重复请求、策略拒绝、观测代次、真实流量与显式回滚。复用既有发布页面及原型。
 - 离线 K3s 样例生成单个按摘要锁定的 Deployment、集群内 Service、具名读者和独立接收器。已通过 kubectl label --local 解析全部八项资源，类型检查与十三项专项测试通过。
 - 新增可选 K3s Deployment 演练脚本，复用既有签名监听器、条件补丁驱动和执行日志。本地可控 API 验证两次写入、五种策略拦截、重复下发去重、三份回执和二十次独立业务读取。类型检查与十六项专项测试通过，待隔离 K3s 执行。
+- 已发布双语 [K3s Deployment 演练指南](docs/guides/k3s-deployment-lab.zh-CN.md)。真实 arm64 K3s v1.36.1+k3s1 输出四行 PASS，核实五类策略拒绝、二十次符合预期的 HTTP 响应、两次条件变更以及三份回执，含错误回退版本的失败回执。本地链接与双语命令块已核对。
