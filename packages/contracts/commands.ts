@@ -218,6 +218,13 @@ const operations = [
     outcome: z.enum(['approve', 'return']),
     reason: note,
   }),
+  revision.extend({
+    type: z.literal('release.supplement'),
+    attempt: z.uuid(),
+    resource: id,
+    resourceRevision: monitorKey,
+    reason: note,
+  }),
   revision.extend({ type: z.literal('release.rework'), reason: note }),
   revision.extend({ type: z.literal('release.dispatch') }),
   revision.extend({ type: z.literal('release.rollback'), reason: note }),

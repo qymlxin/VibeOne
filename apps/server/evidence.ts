@@ -1,5 +1,11 @@
 import { deliveryEvidence, deliverySnapshot } from '../../packages/contracts/evidence.ts'
-import type { AuditEvent, Requirement, Task, Build } from '../../packages/contracts/model.ts'
+import {
+  observedChecks,
+  type AuditEvent,
+  type Requirement,
+  type Task,
+  type Build,
+} from '../../packages/contracts/model.ts'
 import { digest } from './config.ts'
 import type { Context } from './context.ts'
 import { requireThat } from './errors.ts'
@@ -21,7 +27,7 @@ export function recoveries(store: Store, p: string, item: Requirement) {
    FROM records ${relatedIncidents} AND status='resolved' AND coalesce(body->>'$.resolvedAt',updated)>=?
    ORDER BY resolvedAt,id`,
     )
-    .all(p, item.id, release.environment, JSON.stringify(release.checks), since)
+    .all(p, item.id, release.environment, JSON.stringify(observedChecks(release)), since)
     .map((row) => ({
       ...row,
       id: String(row.id),
@@ -171,6 +177,15 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
       at: r.at,
       applicant: r.createdBy.id,
       rollbackApplicant: r.rollbackBy?.id,
+      supplement: r.supplement && {
+        attempt: r.supplement.attempt,
+        resource: r.supplement.resource,
+        resourceRevision: r.supplement.resourceRevision,
+        kind: r.supplement.kind,
+        approvedAt: r.supplement.approvedAt,
+        approvedBy: r.supplement.approvedBy.id,
+        reasonSha256: digest(r.supplement.reason),
+      },
       state: r.state,
       promotion: r.promotion && {
         ...r.promotion,

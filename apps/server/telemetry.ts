@@ -1,5 +1,5 @@
 import type { Requirement, RuntimeSummary, Release } from '../../packages/contracts/model.ts'
-import { allowed } from '../../packages/contracts/model.ts'
+import { allowed, observedChecks } from '../../packages/contracts/model.ts'
 import { digest } from './config.ts'
 import type { Context } from './context.ts'
 import { manualState } from '../../packages/contracts/topology.ts'
@@ -24,12 +24,12 @@ export function previewRuntime({ member, project, store }: Context, item: Requir
  WHERE project=? AND kind='incident' AND status IN ('open','acknowledged')
  AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?))) GROUP BY level`,
     )
-    .all(p, item.id, release.environment, JSON.stringify(release.checks))
+    .all(p, item.id, release.environment, JSON.stringify(observedChecks(release)))
   const count = (severity: string) => Number(rows.find((row) => row.level === severity)?.n ?? 0)
   const summary: RuntimeSummary = {
     environment: release.environment,
     unresolved: { critical: count('critical'), warning: count('warning'), info: count('info') },
-    checks: release.checks.map((resource) => {
+    checks: observedChecks(release).map((resource) => {
       const config = project.resources.find(
         (r) => r.id === resource && r.environment === release.environment,
       )

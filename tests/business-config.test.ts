@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fromFile, initialize } from '../apps/server/instance.ts'
+import { resourceRevision } from '../apps/server/probes.ts'
+import { Store } from '../apps/server/store.ts'
 import { businessIssue } from '../apps/server/config.ts'
 import { compileConnections, connectionInventory } from '../apps/server/connections.ts'
 import { templateFor, type Inputs } from '../packages/contracts/catalog.ts'
@@ -182,6 +184,7 @@ test('offline review pins the selected rule while hiding its pointer and expecte
   activateChanges(dir, request, second.approval)
   const current = active()
   const resource = current.resources.find((r) => r.type === 'http')
+  assert.ok(resource && JSON.stringify(second.policies).includes(resourceRevision(resource)))
   assert.deepEqual(resource?.acceptance, { kind: 'json', pointer: json.pointer, expected: false })
   assert.equal(businessIssue(current, current.environments[0]!), undefined)
   const config = JSON.parse(readFileSync(paths.config, 'utf8'))
@@ -200,4 +203,66 @@ test('offline review pins the selected rule while hiding its pointer and expecte
   assert.deepEqual(next.issues, [])
   activateChanges(dir, request, next.approval)
   assert.equal(businessIssue(active(), active().environments[0]!), undefined)
+})
+
+test('offline changes allow a new candidate while protecting the original checks and any approved supplement', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vo-gateways-extra-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const dir = join(root, 'instance')
+  const paths = initialize({ directory: dir, project: 'ONE', name: 'Orders', owner: 'Owner' })
+  const file = join(root, 'plan.json')
+  const request = { from: file }
+  const active = () => fromFile(paths.config, paths.secrets).projects[0]!
+  const write = (...rows: ReturnType<typeof operation>[]) =>
+    writeFileSync(file, JSON.stringify(makePlan(connectionInventory(active()), rows)))
+  write(operation('webhook', { checks: 'api' }), draft(http, json))
+  activateChanges(dir, request, planChanges(dir, request).approval)
+  const config = JSON.parse(readFileSync(paths.config, 'utf8'))
+  delete config.projects[0].resources[0].acceptance
+  writeFileSync(paths.config, JSON.stringify(config))
+  const db = join(paths.data, 'delivery.sqlite')
+  function save(approved = false) {
+    const store = new Store(db)
+    try {
+      const release = {
+        state: 'observing',
+        environment: 'live',
+        checks: ['api'],
+        supplement: approved ? { resource: 'extra' } : undefined,
+      }
+      store.db
+        .prepare(
+          "INSERT OR REPLACE INTO records(project,kind,id,version,updated,body) VALUES('ONE','requirement','ONE-11',1,'2026',?)",
+        )
+        .run(JSON.stringify({ stage: 'observation', releases: [release] }))
+    } finally {
+      store.close()
+    }
+  }
+  save()
+  write(
+    draft(
+      http,
+      json,
+      connectionInventory(active()).installed.find((i) => i.key === 'resource/api')!,
+    ),
+  )
+  assert.match(planChanges(dir, request).issues.join(' '), /Resolve release ONE-11/)
+  write(draft(http, { ...json, id: 'extra' }))
+  const add = planChanges(dir, request)
+  assert.deepEqual(add.issues, [])
+  const installed = activateChanges(dir, request, add.approval)
+  save(true)
+  write(
+    draft(
+      http,
+      { ...json, id: 'extra', jsonValue: 'false' },
+      connectionInventory(active()).installed.find((i) => i.key === 'resource/extra')!,
+    ),
+  )
+  assert.match(planChanges(dir, request).issues.join(' '), /Resolve release ONE-11/)
+  assert.match(
+    planChanges(dir, { revision: installed.history }).issues.join(' '),
+    /Resolve release ONE-11/,
+  )
 })

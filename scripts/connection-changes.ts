@@ -122,6 +122,8 @@ function blockActive(data: string, current: Project, changes: Change[]) {
         // Promotion approval binds *every* destination and check in the path.
         const protectedKeys = new Set<string>(['environment/' + release.environment])
         for (const id of release.checks ?? []) protectedKeys.add('resource/' + id)
+        if (release.supplement?.resource)
+          protectedKeys.add('resource/' + release.supplement.resource)
         for (const env of release.promotion?.path ?? []) {
           protectedKeys.add('environment/' + env)
           const target = current.environments.find((t) => t.id === env)
@@ -223,6 +225,7 @@ function policy(project: Project, key: string) {
           ...base,
           acceptance: item.acceptance.kind,
           ruleDigest: hashObject(item.acceptance),
+          resourceRevision: hashObject(item),
         }
       if (item.type === 'kubeobject') return { ...base, target: item.target }
       if (item.type === 'runtime') return { ...base, target: item.target }

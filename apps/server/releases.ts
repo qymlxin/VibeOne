@@ -4,11 +4,13 @@ import { event } from '../../packages/plugin-sdk/src/events.ts'
 import { id as key, line, note, type ReleaseCommand } from '../../packages/contracts/commands.ts'
 import {
   canRework,
+  observedChecks,
   type Actor,
   type Dispatch,
   type Release,
   type Requirement,
 } from '../../packages/contracts/model.ts'
+import { approveSupplement, observationBusinessIssue } from './business-upgrades.ts'
 import { businessProof } from '../../packages/contracts/business.ts'
 import { artifactDigest } from '../../packages/contracts/images.ts'
 import {
@@ -165,7 +167,8 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
   const issues: string[] = []
   const evidence: NonNullable<Release['observations']> = []
   const related = relatedIncidents
-  const args = [p, item.id, release.environment, JSON.stringify(release.checks)]
+  const checks = observedChecks(release)
+  const args = [p, item.id, release.environment, JSON.stringify(checks)]
   const lastRecovery = store.db
     .prepare(
       `SELECT MAX(COALESCE(json_extract(body,'$.resolvedAt'),updated)) AS at FROM records ${related} AND status='resolved' AND updated>=?`,
@@ -175,10 +178,10 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
     typeof lastRecovery === 'string' && since && lastRecovery >= since ? lastRecovery : undefined
   const now = Date.parse(store.now())
   const other = holder(store, p, release.environment, item.id)
-  const business = pathBusinessIssue(project, release.environment)
+  const business = observationBusinessIssue(project, release, now)
   if (business) issues.push(business)
   if (other) issues.push('环境正由 ' + other.requirement + ' 占用')
-  for (const id of release.checks) {
+  for (const id of checks) {
     const r = project.resources.find((row) => row.id === id)
     const probe = store.list(p, 'probe', { resource: id, limit: 1 })[0]
     if (
@@ -213,6 +216,7 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
       probe.attempt !== attempt.id ||
       probe.requirement !== item.id ||
       probe.startedAt <= since ||
+      (release.supplement && probe.startedAt <= release.supplement.approvedAt) ||
       (recovered && probe.startedAt <= recovered) ||
       manualState(probe, now) !== 'healthy' ||
       (r.type === 'http' &&
@@ -317,6 +321,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       )
     }
     item.releases.push({
+      ...(target.production ? { businessPolicy: 'http-v1' as const } : {}),
       runtime,
       change,
       image,
@@ -368,6 +373,20 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
   }
   const release = current(item)
   switch (c.type) {
+    case 'release.supplement': {
+      authorize(member, 'reviewer')
+      requireThat(
+        item.stage === 'observation' && release.state === 'observing',
+        '仅限正在观察的历史生产计划',
+        409,
+      )
+      validTarget(project, release)
+      requirePath(project, release)
+      exclusive(store, project.id, release.environment, item.id)
+      release.supplement = approveSupplement(ctx, release, c)
+      message = release.supplement.resource + ' · ' + release.supplement.resourceRevision
+      break
+    }
     case 'release.decide': {
       authorize(member, 'reviewer')
       const back = release.state === 'rollbackRequested'

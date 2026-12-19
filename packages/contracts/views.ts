@@ -72,7 +72,13 @@ export type Head = Pick<
   assignment?: { owner: boolean; open: number; ready: number }
 }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
+export interface BusinessReview {
+  canApprove: boolean
+  configured: boolean
+  choices: { resource: string; resourceRevision: string; kind: 'json' | 'text' }[]
+}
 export interface Detail {
+  businessReview?: BusinessReview
   iteration?: { id: string; name: string; end: string }
   intakeDraft?: string
   promotion?: { path: string[]; index: number; changed: boolean }

@@ -1,4 +1,4 @@
-import type { Release } from '../../packages/contracts/model.ts'
+import { observedChecks, type Release } from '../../packages/contracts/model.ts'
 import { requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 
@@ -29,7 +29,12 @@ export function exclusive(store: Store, project: string, environment: string, re
 
 export function observing(store: Store, project: string, environment: string, resource: string) {
   const owning = holder(store, project, environment)
-  if (!owning || owning.plan.state !== 'observing' || !owning.plan.checks.includes(resource)) return
+  if (
+    !owning ||
+    owning.plan.state !== 'observing' ||
+    !observedChecks(owning.plan).includes(resource)
+  )
+    return
   const latest = owning.plan.attempts.at(-1)
   if (latest?.action !== 'deploy' || latest.state !== 'succeeded') return
   return {

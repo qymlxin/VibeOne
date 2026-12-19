@@ -3,7 +3,10 @@ import test, { type TestContext } from 'node:test'
 import { flow } from '../apps/server/flow.ts'
 import { Pipelines, confirm, observationBlocks } from '../apps/server/releases.ts'
 import { targetRevision } from '../apps/server/promotions.ts'
-import { Probes } from '../apps/server/probes.ts'
+import { detail } from '../apps/server/views.ts'
+import { command } from '../packages/contracts/commands.ts'
+import { digest } from '../apps/server/config.ts'
+import { Probes, resourceRevision } from '../apps/server/probes.ts'
 import { readEvidence } from '../apps/server/evidence.ts'
 import { deliverySnapshot } from '../packages/contracts/evidence.ts'
 import { quality, artifact } from './build-fixture.ts'
@@ -69,6 +72,7 @@ async function scenario(t: TestContext) {
     const item = s.read()
     const prior = item.releases.at(-1)
     if (!prior) return
+    delete prior.businessPolicy
     prior.targetRevision = targetRevision(project, project.environments[0]!)
     if (sending) {
       const queued = prior.attempts.at(-1)!
@@ -195,4 +199,113 @@ test('possibly sent, failed and accepted legacy deliveries retain authenticated 
     assert.equal(s.latest().state, 'rolledBack')
     assert.equal(s.read().stage, 'development')
   }
+})
+
+async function observing(t: TestContext) {
+  const s = await scenario(t)
+  s.act(plan)
+  s.dispatch()
+  await s.pipelines.drain()
+  s.legacy()
+  s.receipt()
+  const review = (role: 'reviewer' | 'operator' | 'viewer' = 'reviewer') =>
+    detail(s.ctx(role), s.id).businessReview
+  assert.deepEqual(review(), { canApprove: true, configured: false, choices: [] })
+  const old = s.project.resources[0]!
+  assert.ok(old.type === 'http')
+  const extra = { ...old, acceptance: { kind: 'text' as const, expected: 'ok' }, id: 'extra' }
+  s.project.resources.push(
+    extra,
+    { ...extra, id: 'other', environment: 'other' },
+    { ...old, id: 'plain' },
+  )
+  const request = {
+    type: 'release.supplement',
+    attempt: s.attempt().id,
+    resource: extra.id,
+    resourceRevision: resourceRevision(extra),
+    reason: 'Checked privately with an operator',
+  } as const
+  const check = () => new Probes().run(s.ctx('operator'), s.config, 'extra')
+  return { ...s, review, extra, request, check }
+}
+
+test('legacy observation approval binds an independent reviewer, original target, attempt and exact extra resource', async (t) => {
+  const s = await observing(t)
+  assert.deepEqual(s.review('viewer'), { canApprove: false, configured: true, choices: [] })
+  const choice = { kind: 'text', resource: 'extra', resourceRevision: s.request.resourceRevision }
+  assert.deepEqual(s.review()?.choices, [choice])
+  const full = { ...s.request, id: s.id, version: s.read().version }
+  assert.ok(command.safeParse(full).success)
+  assert.equal(command.safeParse({ ...full, url: 'https://other.example' }).success, false)
+  assert.throws(() => s.act(s.request, 'operator'))
+  s.ctx('operator').member.roles.push('reviewer')
+  assert.equal(s.review('operator')?.canApprove, false)
+  assert.throws(() => s.act(s.request, 'operator'), /原申请人/)
+  for (const patch of [
+    { resource: 'plain' },
+    { resource: 'probe' },
+    { resource: 'other' },
+    { resourceRevision: '0'.repeat(64) },
+    { attempt: s.latest().id },
+  ]) {
+    assert.throws(() => s.act({ ...s.request, ...patch }, 'reviewer'))
+  }
+  s.project.environments[0]!.name = 'New destination'
+  assert.equal(s.review(), undefined)
+  assert.throws(() => s.act(s.request, 'reviewer'), /已变更/)
+  s.project.environments[0]!.name = 'Production'
+  const target = s.latest().targetRevision
+  s.tick()
+  await s.probe()
+  assert.equal((await s.check()).attempt, undefined)
+  s.tick()
+  s.act(s.request, 'reviewer')
+  assert.equal(s.review(), undefined)
+  assert.deepEqual(s.latest().checks, ['probe'])
+  assert.equal(s.latest().targetRevision, target)
+  assert.equal(s.latest().supplement?.approvedBy.id, 'reviewer')
+  assert.throws(() => s.act(s.request, 'reviewer'), /尚未补充/)
+  assert.throws(() => s.act(close), /健康结果/)
+  s.tick()
+  assert.equal((await s.check()).attempt, s.attempt().id)
+  assert.throws(() => s.act(close), /Order API/)
+  await s.probe()
+  s.extra.acceptance.expected = 'changed'
+  assert.throws(() => s.act(close), /补充检查/)
+  s.extra.acceptance.expected = 'ok'
+  s.act(close)
+  const { snapshot } = readEvidence(s.ctx('viewer'), s.id)
+  assert.equal(snapshot.observations.length, 2)
+  assert.equal(snapshot.observations[1]!.resource, 'extra')
+  assert.equal(snapshot.observations[1]!.business?.resourceRevision, choice.resourceRevision)
+  assert.deepEqual(snapshot.releases[0]!.supplement, {
+    ...choice,
+    approvedBy: 'reviewer',
+    approvedAt: s.latest().supplement!.approvedAt,
+    attempt: s.request.attempt,
+    reasonSha256: digest(s.request.reason),
+  })
+  assert.doesNotMatch(JSON.stringify(snapshot), /Checked privately|127\.0\.0\.1/)
+  assert.equal(s.calls.length, 1)
+})
+test('explicit production releases cannot use supplements, while a lost legacy supplement never blocks approved rollback', async (t) => {
+  const current = await scenario(t)
+  current.act(plan)
+  current.dispatch()
+  await current.pipelines.drain()
+  current.receipt()
+  assert.equal(current.latest().businessPolicy, 'http-v1')
+  assert.equal(detail(current.ctx('reviewer'), current.id).businessReview, undefined)
+  const s = await observing(t)
+  assert.throws(() => current.act({ ...s.request, attempt: current.attempt().id }, 'reviewer'))
+  s.act(s.request, 'reviewer')
+  s.project.resources = s.project.resources.filter((r) => r.id !== 'extra')
+  assert.throws(() => s.act(close), /补充检查/)
+  s.act({ type: 'release.rollback', reason: 'Fallback after service failure' })
+  s.dispatch()
+  await s.pipelines.drain()
+  s.receipt()
+  assert.equal(s.latest().state, 'rolledBack')
+  assert.equal(s.read().stage, 'development')
 })

@@ -267,6 +267,16 @@ export interface Promotion {
   verification?: { actor: Actor; at: string; recoveries: string[] }
 }
 export interface Release extends ReleasePlan {
+  businessPolicy?: 'http-v1'
+  supplement?: {
+    attempt: string
+    resource: string
+    resourceRevision: string
+    kind: BusinessProof['kind']
+    approvedBy: Actor
+    approvedAt: string
+    reason: string
+  }
   runtime?: RuntimeTarget
   change?: RuntimeChange
   image?: ImageTarget
@@ -333,6 +343,9 @@ export function reviewConflict(item: Requirement, member: string) {
   )
     return 'finisher'
   return undefined
+}
+export function observedChecks(release: Release) {
+  return release.supplement ? [...release.checks, release.supplement.resource] : release.checks
 }
 export function canRework(item: Requirement) {
   const prior = item.releases.at(-1)

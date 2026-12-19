@@ -24,6 +24,7 @@ import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
+import { supplementReview } from './business-upgrades.ts'
 import { observationBlocks } from './releases.ts'
 import { boundImage, boundRuntime } from './config.ts'
 import { holder } from './environments.ts'
@@ -494,6 +495,7 @@ export function detail(ctx: Context, id: string): Detail {
     events: store.history(p, filter),
     comments: store.list(p, 'comment', { ...filter, limit: 100 }),
     incidents: store.list(p, 'incident', filter),
+    businessReview: release?.state === 'observing' ? supplementReview(ctx, release) : undefined,
     blocks: release?.state === 'observing' ? observationBlocks(store, project, item) : [],
   }
 }
