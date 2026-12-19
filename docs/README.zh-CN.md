@@ -8,6 +8,7 @@
 2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md)
 3. [对接聊天、工单、构建、发布回执和订阅](guides/integration.zh-CN.md)
 4. [部署、监控、备份与恢复](guides/operations.zh-CN.md)
+5. [发布已批准的 Kubernetes 应用镜像](guides/kubernetes.zh-CN.md)
 
 ## 设计记录
 

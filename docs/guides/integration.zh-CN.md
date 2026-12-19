@@ -74,6 +74,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 5. 结果不确定的下发不会自动重发。用尝试编号核查流水线和目标环境的真实状态，并使用匹配且通过鉴权的回执进行核对。不能为了释放环境伪造成功回执。按审计事件扩展时，给 `subscriptions` 配置专用签名密钥和事件组。订阅方仅收到编号及事件元数据，不包含业务正文或代码。参见[接收示例](../../packages/plugin-sdk/README.zh-CN.md)和[本地模拟流水线](../../scripts/partner-lab.ts)。
 
+示例 `live` 环境启用 [Kubernetes 镜像核对](kubernetes.zh-CN.md)。请指定真实目标及接收端，通用流水线可移除 `resources[].image`。接收端的签名、回执和集群凭据必须分开。启用时，档案增加实测摘要、UID 和代次。
+
 指标、Alertmanager 与各类资源的接入见[运维手册](operations.zh-CN.md)。
 
 ## 读取交付档案

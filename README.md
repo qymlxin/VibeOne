@@ -32,6 +32,7 @@ Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integra
 | [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |
 | [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
 | [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub and GitLab Issues, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
+| [Kubernetes releases](docs/guides/kubernetes.md) | Optional isolated receiver, approved digests, live verification and independently approved rollback. |
 | [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, six resource types, Prometheus, incidents, recovery and rollback. |
 | [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
 

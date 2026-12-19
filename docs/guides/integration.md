@@ -74,6 +74,8 @@ The command endpoint requires `Idempotency-Key` matching `[A-Za-z0-9_-]{8,128}` 
 
 5. An uncertain attempt is never automatically resent. Look up the attempt in the pipeline, confirm the actual target state and reconcile via the matching authenticated receipt. Do not fabricate a success to release the environment. For audit-driven extensions configure `subscriptions` with a dedicated signature key and event groups. Subscribers receive identifiers and event metadata, without customer body text or code. See the [receiver example](../../packages/plugin-sdk/README.md) and [local pipeline fixture](../../scripts/partner-lab.ts).
 
+The sample `live` environment includes [Kubernetes image verification](kubernetes.md). Configure the actual workload and receiver or remove `resources[].image` for a generic pipeline. Keep the receiver's signing, receipt and cluster keys separate. When enabled, the evidence includes the observed digest, UID and generation.
+
 For metrics, Alertmanager and resource-specific details see the [operations guide](operations.md).
 
 ## Read a delivery snapshot

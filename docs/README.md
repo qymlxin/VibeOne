@@ -8,6 +8,7 @@
 2. [Deliver a requirement and run official SDK workers](guides/workflow.md)
 3. [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
 4. [Deploy, monitor, back up and restore](guides/operations.md)
+5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
 
 ## Design records
 
