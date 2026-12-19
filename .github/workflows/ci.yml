@@ -22,6 +22,7 @@ jobs:
       - run: npm run check
       - run: npm run verify:integrations
       - run: npm run verify:kubernetes
+      - run: npm run verify:helm
       - name: Verify the private pilot handoff without publishing
         run: |
           npm run pilot:pack -- --dir "$RUNNER_TEMP/VibeOne-pilot"

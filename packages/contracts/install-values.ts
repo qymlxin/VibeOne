@@ -1,4 +1,4 @@
-import { dnsName, validDigest, validRepository } from '../../packages/contracts/images.ts'
+import { dnsName, validDigest, validRepository } from './images.ts'
 export const blankInstall = {
   method: 'compose',
   release: 'vibeone',
