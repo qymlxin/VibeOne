@@ -41,6 +41,7 @@ async function setup(t: TestContext) {
         {
           id: 'ONE',
           name: 'One',
+          intakeKey: 'JIRA_ROUTED_INPUT',
           members,
           subscriptions: [
             {
@@ -112,7 +113,7 @@ async function setup(t: TestContext) {
     }
     assert.equal(attempts, 0)
   }
-  return { store, send, untouched, attempts: () => attempts }
+  return { server, store, send, untouched, attempts: () => attempts }
 }
 
 test('a missing security field is actionable only after signature, site, immutable identity and label checks', async (t) => {
@@ -221,4 +222,63 @@ test('sample classification returns no text or identity and the published creati
   assert.equal(fields.properties.security.type, 'null')
   const route = Object.keys(api.paths).find((key) => key.endsWith('/jira'))!
   assert.match(JSON.stringify(api.paths[route]), /jira_security_missing/)
+})
+
+test('separately authorized CloudEvents and human intake can restore approved excerpts without acquiring the Jira binding', async (t) => {
+  const { server, store, send, attempts } = await setup(t)
+  assert.equal((await send(sample(undefined))).statusCode, 422)
+  const event = {
+    specversion: '1.0',
+    type: 'io.vibeone.intake.requested',
+    source: 'urn:helpdesk:approved',
+    id: 'export-219',
+    data: {
+      author: 'Support',
+      origin: 'Review 219',
+      text: 'Approved refund fields',
+      url: link.site + '/browse/SHOP-217',
+    },
+  }
+  const submit = (credential: string) =>
+    server.inject({
+      method: 'POST',
+      url: '/api/hooks/ONE/intake',
+      headers: {
+        host: 'work.example',
+        authorization: 'Bearer ' + testKey(credential),
+        'content-type': 'application/cloudevents+json',
+      },
+      payload: JSON.stringify(event),
+    })
+  for (const invalid of [link.secret, 'JIRA_FEEDBACK', 'USER_PRODUCT']) {
+    assert.equal((await submit(invalid)).statusCode, 401)
+  }
+  const routed = await submit('JIRA_ROUTED_INPUT')
+  assert.equal(routed.statusCode, 200)
+  const first = routed.json()
+  assert.equal(first.duplicate, false)
+  assert.deepEqual((await submit('JIRA_ROUTED_INPUT')).json(), { id: first.id, duplicate: true })
+  const capture = () =>
+    server.inject({
+      method: 'POST',
+      url: '/api/projects/ONE/commands',
+      headers: {
+        host: 'work.example',
+        authorization: 'Bearer ' + testKey('USER_PRODUCT'),
+        'idempotency-key': 'manual-approval-220',
+      },
+      payload: { type: 'intake.add', text: 'Approved separate request', origin: 'Review 220' },
+    })
+  const manual = await capture()
+  assert.equal(manual.statusCode, 200)
+  assert.deepEqual((await capture()).json(), manual.json())
+  const items = store.list('ONE', 'intake')
+  assert.deepEqual(items.map((e) => e.source).sort(), ['cloudevents', 'manual'])
+  assert.doesNotMatch(JSON.stringify(items), /sensitive-3206|JIRA_ROUTED_INPUT|JIRA_HOOK_ONE/)
+  assert.equal(store.count('ONE', 'replyAddress'), 0)
+  assert.equal(store.count('ONE', 'replyThread'), 0)
+  assert.equal(store.count('ONE', 'feedback'), 0)
+  assert.equal(store.count('ONE', 'requirement'), 0)
+  assert.equal(store.count('ONE', 'run'), 0)
+  assert.equal(attempts(), 0)
 })

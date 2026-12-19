@@ -60,6 +60,7 @@
     "verify:kubernetes": "node --experimental-strip-types scripts/check-kubernetes.ts",
     "verify:monitoring": "node --experimental-strip-types scripts/monitoring-lab.ts",
     "verify:intake": "node --experimental-strip-types scripts/intake-lab.ts",
+    "verify:jira": "node --experimental-strip-types --test tests/jira.test.ts tests/jira-visibility.test.ts tests/jira-check.test.ts tests/jira-target.test.ts",
     "jira:check": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/jira-check.ts",
     "verify:feishu-questions": "node --experimental-strip-types --test tests/feishu-questions.test.ts tests/feishu-questions-send.test.ts tests/feishu-questions-direct.test.ts tests/feedback.test.ts tests/feedback-post.test.ts tests/replies-feishu.test.ts",
     "verify:gitlab-replies": "node --experimental-strip-types --test tests/gitlab-replies-config.test.ts tests/gitlab-replies-hook.test.ts tests/gitlab-replies-verify.test.ts tests/gitlab-replies-limits.test.ts tests/gitlab-replies-api.test.ts",
