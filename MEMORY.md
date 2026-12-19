@@ -311,3 +311,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Add protected administrator and dedicated read-only machine endpoints with distinct credentials. Checked 1,003 interleaved events per project, concurrent additions, drift and cross-project position refusal.
 - Admins can review recent or incremental audit batches, retry an unchanged interval and request a read-only collector credential. Verified production UI downloads of 500 plus 13 events, privacy, keyboard and 320px dark layout.
 - Define a bounded operator-run JSONL collector with private credentials, verifiable local segments and explicit resume semantics.
+- A private CLI now writes JSONL and checkpoint metadata, validates the previous segment, freezes unfinished ranges and fails on changed anchors, wrong origins or invalid files. Tested with a local HTTP collector and 1,092 events.
