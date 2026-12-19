@@ -10,6 +10,8 @@
 
 - An **iteration** groups project requirements under a goal and dates. A **milestone** is a one-day iteration. **Closure** preserves the outcome and records where unfinished requirements went.
 
+- **Work handover** moves selected requirement or unfinished task responsibilities to an eligible project member. It preserves historical decisions and does not change account permissions.
+
 - **Task** is one dependent piece of work. **Role** describes an assignment. An **agent run** is a single attempt by one SDK in a requirement's **working directory**. The **runner** is the project-authorized process executing it. The role grants no human permission.
 
 - **Release** ties an artifact, target environment and fallback to a requirement. **Receipt** describes what an external pipeline observed. A **probe** checks a registered operational **resource**. An **incident** records impact and recovery.
