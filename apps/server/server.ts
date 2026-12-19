@@ -35,7 +35,8 @@ import { receive } from './intake.ts'
 import { previewTickets, ticketImports } from './ticket-imports.ts'
 import { gitlab } from './gitlab.ts'
 import { jira } from './jira.ts'
-import { cloudEvent, github } from './channels.ts'
+import { receiveReply } from './reply-thread.ts'
+import { cloudEvent, github, githubComment } from './channels.ts'
 import { receiveBuild, parseBuild } from './builds.ts'
 import { readiness } from './readiness.ts'
 import { flow } from './flow.ts'
@@ -384,12 +385,20 @@ export async function createServer(options: ServerOptions) {
     issueApi.post('/api/hooks/:project/github', async (req) => {
       const p = getProject(config, projectId(req))
       requireThat(p.github && Buffer.isBuffer(req.body), '未配置 GitHub 收件或请求格式不正确', 400)
+      const secret = config.secret(p.github.secret)
+      const event = String(req.headers['x-github-event'] ?? '')
+      const signature = String(req.headers['x-hub-signature-256'] ?? '')
+      if (event === 'issue_comment') {
+        const reply = githubComment(req.body, secret, signature, p.github)
+        return (reply && store.atomic(() => receiveReply(store, p, reply))) ?? { ignored: true }
+      }
       const entry = github(
         req.body,
-        config.secret(p.github.secret),
-        String(req.headers['x-hub-signature-256'] ?? ''),
-        String(req.headers['x-github-event'] ?? ''),
+        secret,
+        signature,
+        event,
         p.github.repository,
+        p.github.replies?.repositoryId,
       )
       return entry ? store.atomic(() => receiveVerified(store, p, entry)) : { ignored: true }
     })

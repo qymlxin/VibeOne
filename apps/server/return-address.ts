@@ -1,6 +1,7 @@
 import { digest, type Project } from './config.ts'
 import type { Intake, RecordBase } from '../../packages/contracts/model.ts'
 import type { ReplyAddress, FeedbackProvider } from '../../packages/contracts/feedback.ts'
+import { rememberThread } from './reply-thread.ts'
 import { receive, type Incoming } from './intake.ts'
 import type { Store } from './store.ts'
 
@@ -64,6 +65,7 @@ function threadKey(project: Project, entry: Incoming) {
 export function receiveVerified(store: Store, project: Project, entry: Incoming) {
   const result = receive(store, project.id, entry, undefined, threadKey(project, entry))
   if (!result.duplicate) {
+    rememberThread(store, project, entry, result.id)
     const binding = verified(project, entry)
     if (binding) store.insert(project.id, 'replyAddress', binding, result.id)
   }

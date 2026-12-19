@@ -9,7 +9,7 @@ import type { Store } from './store.ts'
 import { randomUUID } from 'node:crypto'
 
 export interface Incoming {
-  ticket?: { number: string; objectId: string }
+  ticket?: { number: string; objectId: string; repositoryId?: number }
   chat?: { address: string; group?: boolean; robotCode?: string }
   source: (typeof channelSources)[number]
   externalId: string
@@ -19,6 +19,10 @@ export interface Incoming {
   url?: string
 }
 
+export function intakeId(project: string, source: Incoming['source'], externalId: string) {
+  return digest(JSON.stringify([project, source, externalId]))
+}
+
 export function receive(
   store: Store,
   project: string,
@@ -26,7 +30,7 @@ export function receive(
   by: Actor = { id: 'channel-' + source.source, name: source.source },
   conversation?: string,
 ) {
-  const id = digest(JSON.stringify([project, source.source, source.externalId]))
+  const id = intakeId(project, source.source, source.externalId)
   const previous = store.find(project, 'intake', id)
   if (previous) return { id, duplicate: true }
   requireThat(
