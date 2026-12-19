@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { iterationDefinition, iterationNote } from './iterations.ts'
+import { maxIterationScope } from './iteration-limits.ts'
 import { clarifyingMax } from './clarifications.ts'
 import { modes, widths } from './screens.ts'
 import { taskRoles, roles, engines, tracks } from './model.ts'
@@ -235,14 +237,41 @@ const operations = [
   revision.extend({ type: z.literal('incident.followUp') }),
   revision.extend({ type: z.literal('incident.link'), requirement: id }),
 ] as const
+const target = z.union([z.literal('backlog'), revision])
+const iterations = [
+  z.strictObject({ type: z.literal('iteration.create'), value: iterationDefinition }),
+  revision.extend({ type: z.literal('iteration.update'), value: iterationDefinition }),
+  revision.extend({
+    type: z.literal('iteration.add'),
+    items: z
+      .array(revision)
+      .min(1)
+      .max(maxIterationScope)
+      .refine((items) => unique(items.map((item) => item.id))),
+  }),
+  revision.extend({
+    type: z.literal('iteration.move'),
+    item: revision,
+    destination: target,
+    reason: iterationNote,
+  }),
+  revision.extend({
+    type: z.literal('iteration.close'),
+    snapshot: z.string().regex(/^[a-f0-9]{64}$/),
+    destination: target.optional(),
+    reason: iterationNote,
+  }),
+] as const
 export const command = z.discriminatedUnion('type', [
   create,
   ...intake,
   ...work,
   ...collaboration,
   ...operations,
+  ...iterations,
 ])
 export type Command = z.infer<typeof command>
+export type IterationCommand = z.infer<(typeof iterations)[number]>
 export type IntakeCommand = z.infer<(typeof intake)[number]> | z.infer<typeof create>
 export type WorkCommand = z.infer<(typeof work)[number]>
 export type RunCommand = Extract<Command, { type: 'run.queue' | 'run.sequence' | 'run.cancel' }>

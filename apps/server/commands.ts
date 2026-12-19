@@ -7,6 +7,7 @@ import { work } from './work.ts'
 import type { Runs } from './runs.ts'
 import { releaseCommand } from './releases.ts'
 import { controlMonitor } from './monitor.ts'
+import { iterationCommand } from './iterations.ts'
 import { incidentCommand } from './incidents.ts'
 
 function apply(ctx: Context, runs: Runs, c: Command): Applied {
@@ -19,6 +20,12 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'intake.restore':
     case 'requirement.create':
       return triage(ctx, c)
+    case 'iteration.create':
+    case 'iteration.update':
+    case 'iteration.add':
+    case 'iteration.move':
+    case 'iteration.close':
+      return iterationCommand(ctx, c)
     case 'run.sequence':
     case 'run.queue':
     case 'run.cancel':
