@@ -104,3 +104,25 @@ npm run instance:check -- --dir "$D"
 优先处理「阻塞」。替换保留的示例域名，确认能安排未参与交付的独立评审人。CI 要求核对执行器目录树时，保持授权的可写执行器在线。对结果不明的下发、近期失败或未知的探测，先与运维核实再操作。「待验证」需补充配置或近期观察。「未启用」标识可选能力。「已核对」仅表示所列的本地事实成立。
 
 渠道、整理草稿、已结束的执行和构建证据覆盖最近七天。构建最多抽查 12 条，与当前策略比对。历史记录可能来自之前的连接或账号，变更后需重新联调。[定时巡检](operations.zh-CN.md)和手动检查分别判断，发布所需的手动探测十分钟后过期。下载前刷新，并单独留存真实业务验收和恢复记录。详见[自检设计](../design/delivery/readiness.zh-CN.md)。
+
+## 将已有账号切换到企业登录
+
+在「成员与权限」下载当前项目的企业登录方案。在企业 OpenID Connect（OIDC）身份源登记精确的 HTTPS 回调地址。为每个实例账号核对该签发方和客户端对应的稳定标识 `sub`。不要按邮箱或显示名推断，项目邀请账号无法转换。切换期间保留已验证可用的本地管理员与主机访问权限。共享账号的变动影响它参与的全部项目。
+
+首次接入在部署主机准备两个属于操作人的独立文件（0600）。`subjects` 中每行写一条 `账号编号=sub`，`client` 中仅写一行客户端密钥。两者放在仓库外。只检查已核准的签发方地址。发现检查只验证声明的兼容性，不会登录。退出码 2 表示能力声明不兼容。核对每个受影响角色、邀请策略和 `localAdminRemains`，备份实例并停服。重新试算，复核后代入本次完整的 `approval`。
+
+```sh
+npm run identity -- check --from TEAM.identity.json
+npm run identity -- plan --dir /srv/team --from TEAM.identity.json --subjects /private/subjects --client-secret /private/client
+npm run identity -- apply --dir /srv/team --from TEAM.identity.json --subjects /private/subjects --client-secret /private/client --confirm REVIEWED_DIGEST
+npm run identity -- check --dir /srv/team
+```
+
+追加绑定只传 `--subjects`，轮换只传 `--client-secret`。恢复所选账号的独立新密钥时省略这两个参数。禁止直接替换绑定。最后一个绑定解除后会移除身份源。原有项目角色与邀请策略保留。保护 `identity-history/`，核实安装版本，重启后用第二个浏览器验证登录、项目范围与撤销结果。私下交接新密钥，并按企业策略处理不再使用的旧凭据文件。
+
+[隔离演练](../design/delivery/identity-setup.zh-CN.md)已在 Debian 13 ARM64、Node 22.22、Chromium 156 和 Dex 2.46.1 上通过。使用可丢弃的 Linux 测试主机，以可访问 Docker 的非 root 账号操作。安装 OpenSSL、带 bcrypt 的 Python 3 和 Chromium（可通过 `VIBEONE_CHROMIUM` 指定路径）。执行 `npm ci`、`npm run build`，拉取下方固定镜像后运行演练。使用主机网络，服务只监听回环地址，验证临时口令、经过签名确认的身份、真实浏览器登录和重启后会话撤销。未连接客户身份系统。
+
+```sh
+docker pull ghcr.io/dexidp/dex@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+npm run verify:identity
+```

@@ -104,3 +104,25 @@ Open **集成与插件 → 交付自检** as a project administrator. Or call `G
 Address **阻塞** first. Replace reserved example domains and confirm that an independent reviewer can approve without participating in delivery. If CI requires an exact runner tree, keep an approved editing runner online. Check uncertain releases and fresh failed or unknown probes with operations before retrying. **待验证** means a setting or recent observation requires attention. **未启用** marks unused options. **已核对** confirms only the stated local fact.
 
 Channel, draft, completed run and build evidence covers the previous seven days. Build checks sample up to 12 recent builds and compare them to the current policy. Older evidence can refer to a previous connection or account. Re-test after a configuration change. Scheduled [monitoring](operations.md) and manual checks are distinct. Fresh required manual probes expire after 10 minutes. Refresh before downloading and retain real business acceptance and recovery records alongside the report. See [check design](../design/delivery/readiness.md).
+
+## Switch existing accounts to enterprise login
+
+In Members and permissions, download the identity plan for the project. Register the exact HTTPS callback with the enterprise OpenID Connect (OIDC) provider. Match every selected instance account to the exact stable subject (`sub`) for this issuer and client. Email, a display name or a project invitation is insufficient. Keep a tested local administrator and private host access during rollout. Changing a shared account affects all its projects.
+
+For first setup, prepare two separate owner-only files (0600) on the deployment host. Use one `account=sub` line per account in `subjects` and one line containing the client secret in `client`. Keep both outside the repository. Only check a reviewed issuer URL. Discovery checks compatibility without logging in. Exit 2 means an advertised capability is incompatible. Review every affected role, invitation policy and `localAdminRemains`, back up the instance and stop the service. Re-run plan, review again and substitute the full `approval` value.
+
+```sh
+npm run identity -- check --from TEAM.identity.json
+npm run identity -- plan --dir /srv/team --from TEAM.identity.json --subjects /private/subjects --client-secret /private/client
+npm run identity -- apply --dir /srv/team --from TEAM.identity.json --subjects /private/subjects --client-secret /private/client --confirm REVIEWED_DIGEST
+npm run identity -- check --dir /srv/team
+```
+
+For more bindings supply only `--subjects`. For rotation supply only `--client-secret`. To return selected users to new independent keys, omit both flags. Direct reassignment is blocked. Removing the last binding removes the provider. These changes preserve explicit project roles and existing invitation policy. Protect `identity-history/`, check the installed revision, restart and verify sign-in, project access and revocation in a second browser. Deliver replacement keys privately and retire unused files according to your policy.
+
+The [isolated exercise](../design/delivery/identity-setup.md) passed on Debian 13 ARM64, Node 22.22, Chromium 156 and Dex 2.46.1. On a disposable Linux host as a non-root user with Docker access, install OpenSSL, Python 3 with bcrypt, and Chromium (`VIBEONE_CHROMIUM` overrides the path). Run `npm ci`, `npm run build`, pull the pinned image below and run the exercise. It uses host networking with only loopback listeners, a throwaway password, a signed subject, a real browser, and checks revocation after restart. No customer identity provider is tested.
+
+```sh
+docker pull ghcr.io/dexidp/dex@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+npm run verify:identity
+```
