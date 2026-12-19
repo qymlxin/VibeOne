@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react'
 import { Scissors } from 'lucide-react'
 import type { Original } from '../../apps/web/src/draft-review.tsx'
-import { whole, isWhole, excerpt, excerptLimit, type Span } from './excerpt-text.ts'
+import {
+  whole,
+  isWhole,
+  excerpt,
+  excerptLimit,
+  originalOffset,
+  restrict,
+  type Span,
+} from '../../packages/contracts/draft-excerpts.ts'
 import './excerpt-view.css'
 
 type Copy = Original & { version: number }
@@ -21,16 +29,6 @@ export function prepareCopies(entries: Copy[], choices: Choices) {
   const invalid =
     messages.some((m) => !m || m.length > 24000) || JSON.stringify(messages).length > 32000
   return { entries, ranges, messages, invalid, shortened }
-}
-
-// A textarea normalizes CRLF and lone CR to LF. Map its UTF-16 offsets to the source.
-export function originalOffset(text: string, n: number) {
-  let offset = 0
-  for (let i = 0; i < n; i++) {
-    if (text[offset] === '\r' && text[offset + 1] === '\n') offset++
-    offset++
-  }
-  return offset
 }
 
 type Editor = {
@@ -56,16 +54,7 @@ function Picker({
     const el = input.current!
     const start = originalOffset(entry.text, el.selectionStart)
     const end = originalOffset(entry.text, el.selectionEnd)
-    const next = ranges
-      .flatMap((r) =>
-        keep
-          ? [{ start: Math.max(start, r.start), end: Math.min(end, r.end) }]
-          : [
-              { start: r.start, end: Math.min(start, r.end) },
-              { start: Math.max(end, r.start), end: r.end },
-            ],
-      )
-      .filter((r) => r.start < r.end)
+    const next = restrict(ranges, { start, end }, keep)
     const value = excerpt(entry.text, next)
     if (start === end) report('请先在本地原文中选中文字。')
     else if (next.length > excerptLimit) report('每条最多保留 20 个片段，请缩小范围。')

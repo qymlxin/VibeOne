@@ -40,3 +40,27 @@ export function excerpt(text: string, ranges: Span[]) {
   if (!visible) return
   return previous < text.length ? value + marker : value
 }
+
+// A textarea normalizes CRLF and lone CR to LF. Map its UTF-16 offsets to the source.
+export function originalOffset(text: string, n: number) {
+  let offset = 0
+  for (let i = 0; i < n; i++) {
+    if (text[offset] === '\r' && text[offset + 1] === '\n') offset++
+    offset++
+  }
+  return offset
+}
+
+// Restrict the existing selection without reintroducing any previously excluded text.
+export function restrict(ranges: Span[], { start, end }: Span, keep: boolean) {
+  return ranges
+    .flatMap((r) =>
+      keep
+        ? [{ start: Math.max(start, r.start), end: Math.min(end, r.end) }]
+        : [
+            { start: r.start, end: Math.min(start, r.end) },
+            { start: Math.max(end, r.start), end: r.end },
+          ],
+    )
+    .filter((r) => r.start < r.end)
+}
