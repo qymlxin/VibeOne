@@ -9,7 +9,13 @@ import type {
   QueueMap,
   QueueName,
 } from '../../packages/contracts/views.ts'
-import { allowed, readyTask, type Requirement, type Run } from '../../packages/contracts/model.ts'
+import {
+  allowed,
+  readyTask,
+  sources,
+  type Requirement,
+  type Run,
+} from '../../packages/contracts/model.ts'
 import { allowedEngine, capacity } from './capacity.ts'
 import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
@@ -23,28 +29,31 @@ import { latestBuild } from './builds.ts'
 import { resourceRevision } from './probes.ts'
 import { promotionView } from './promotions.ts'
 
-export const pageQuery = z.strictObject({
-  kind: z.enum(['requirement', 'intake', 'incident', 'run', 'delivery', 'audit', 'probe']),
-  scope: z
-    .enum([
-      'all',
-      'active',
-      'following',
-      'mine',
-      'reviews',
-      'releases',
-      'pending',
-      'linked',
-      'dismissed',
-      'resolved',
-      'failed',
-    ])
-    .default('all'),
-  q: z.string().trim().max(180).default(''),
-  resource: z.string().max(64).optional(),
-  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(40),
-})
+export const pageQuery = z
+  .strictObject({
+    kind: z.enum(['requirement', 'intake', 'incident', 'run', 'delivery', 'audit', 'probe']),
+    scope: z
+      .enum([
+        'all',
+        'active',
+        'following',
+        'mine',
+        'reviews',
+        'releases',
+        'pending',
+        'linked',
+        'dismissed',
+        'resolved',
+        'failed',
+      ])
+      .default('all'),
+    q: z.string().trim().max(180).default(''),
+    resource: z.string().max(64).optional(),
+    source: z.enum(sources).describe('Intake channel. Only applies to kind=intake.').optional(),
+    offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    limit: z.coerce.number().int().min(1).max(100).default(40),
+  })
+  .refine((q) => q.source === undefined || q.kind === 'intake')
 type Query = z.infer<typeof pageQuery>
 function header(row: Requirement, member?: string): Head {
   const { id, stage, title, owner, updatedAt, priority, due, version } = row
@@ -131,6 +140,10 @@ function buildFilter({ project, member }: Context, query: Query) {
   else if (scope !== 'all') {
     where += ' AND status=?'
     values.push(scope)
+  }
+  if (kind === 'intake' && query.source) {
+    where += " AND json_extract(body,'$.source')=?"
+    values.push(query.source)
   }
   if (resource) {
     where += ' AND resource=?'

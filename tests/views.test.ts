@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { scenario, sampleBrief, sampleDesign, planTasks, testKey } from './fixtures.ts'
+import { receive, triage } from '../apps/server/intake.ts'
 import { Runs } from '../apps/server/runs.ts'
 import { ChatConnections } from '../apps/server/chat.ts'
 import { executeCommand } from '../apps/server/commands.ts'
@@ -145,4 +146,49 @@ test('personal queue derives identity, paginates after deduplication and tracks 
   )
   assert.deepEqual(mine('product', { limit: 1, offset: 1 }).items, [all.items[1]])
   assert.equal(mine('product', { q: id }).total, 0)
+})
+
+test('source, triage state and text apply before counting and paging, including disconnected sources', (t) => {
+  const { ctx, store } = scenario(t)
+  function add(source: 'jira' | 'manual', id: number, p = 'ONE') {
+    return receive(store, p, {
+      source,
+      author: 'Jira migration',
+      text: '共同标题 ' + id,
+      origin: 'SHOP-' + id,
+      externalId: String(id),
+    }).id
+  }
+  store.atomic(() => {
+    for (let i = 1; i <= 44; i++) {
+      add('jira', i)
+      add('manual', i)
+    }
+    add('jira', 100, 'TWO')
+    const hidden = add('jira', 45)
+    triage(ctx('product'), { type: 'intake.dismiss', reason: 'duplicate', items: [hidden] })
+  })
+  const select = (extra: object = {}) =>
+    page(
+      ctx('viewer'),
+      pageQuery.parse({
+        kind: 'intake',
+        scope: 'pending',
+        source: 'jira',
+        q: '共同标题',
+        ...extra,
+      }),
+    )
+  assert.equal(select().total, 44)
+  assert.equal(select().items.length, 40)
+  assert.equal(select({ offset: 40 }).items.length, 4)
+  assert.ok(select().items.every((row) => 'source' in row && row.source === 'jira'))
+  assert.equal(select({ scope: 'dismissed' }).total, 1)
+  assert.equal(select({ scope: 'all' }).total, 45)
+  assert.equal(select({ source: 'feishu' }).total, 0)
+  assert.equal(select({ source: undefined }).total, 88)
+  assert.equal(select({ source: 'manual', q: 'SHOP-44' }).total, 1)
+  assert.equal(select({ q: 'SHOP-44' }).total, 1)
+  assert.throws(() => select({ source: 'unknown' }))
+  assert.throws(() => select({ kind: 'audit' }))
 })
