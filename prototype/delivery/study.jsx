@@ -1,3 +1,4 @@
+import { ScreenStudy } from './screen-study.jsx'
 import { ResponsibilityStudy } from './responsibility.jsx'
 import { TelemetryStudy } from './telemetry.jsx'
 import { EnvironmentStudy } from './environment.jsx'
@@ -937,7 +938,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#accountability' || location.hash === '#recovery' ? (
+  location.hash === '#wireflow' ? (
+    <ScreenStudy />
+  ) : location.hash === '#accountability' || location.hash === '#recovery' ? (
     <ResponsibilityStudy incident={location.hash === '#recovery'} />
   ) : location.hash === '#telemetry' ? (
     <TelemetryStudy />

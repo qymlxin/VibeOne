@@ -94,3 +94,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Ran npm run verify:monitoring with official Prometheus 3.17.0 and Alertmanager 0.35.1 binaries. Confirmed real scrape auth, outage notification, a failed probe, same-incident recovery and a green follow-up probe.
 - Included deployment, six resource checks, routing, health and recovery procedures. Verified local kubectl rendering and strict schema checks for settings, credentials, Service, PVC and Deployment.
 - Updated the plugin SDK guides with executable ESM examples, signature semantics and retry behavior. Checked both language examples against the built workspace.
+- Studied Penpot and Storybook. Verified #wireflow across 320-1440px, including eight render checks per page, flow completion, retry, draft editing and text isolation. Corrected a 25px preview-grid overflow.
