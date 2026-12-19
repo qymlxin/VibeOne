@@ -33,3 +33,7 @@ Use the official SDK event dispatcher with synthetic events and a fake Feishu HT
 ## Destination check at confirmation
 
 The first 320 px production screenshot placed the recipient selector above the scroll viewport once the confirmation checkbox had focus. Repeat the exact selected destination as a local label between the public text box and audience warning. Keep this label outside the transmitted message, let long identifiers wrap, and scroll the public text, destination, warning and consent into view together. Exercise long synthetic identifiers, verify that the label matches the selected target and that the public box contains no room or source IDs, then repeat the offline browser send.
+
+## Group mention permissions
+
+The [Feishu permissions FAQ](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/guide/faq) describes group events limited to messages mentioning the application bot. Tell the original sender to use the actual reply action and mention this bot when replying in a group. In one-to-one chats, the direct reply alone is sufficient for this instruction. The service posts only plain text. It does not construct a mention, change permissions, poll history or infer relationships from mention text. Check the approved wording and long destination in the standalone study, then compare the production preview to the captured fake request and deliver an event with an actual mention placeholder.
