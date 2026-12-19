@@ -63,6 +63,7 @@ export const canEditCode = (role: Role) =>
 export const sources = [
   'manual',
   'github',
+  'gitlab',
   'feishu',
   'dingtalk',
   'cloudevents',

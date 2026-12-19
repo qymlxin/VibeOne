@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-导出命令在新目录生成 `openapi.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 16 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
+导出命令在新目录生成 `openapi.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 17 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
 
 联调演练用临时凭据启动本机 HTTP 服务，验证收件、角色权限、CI、审批、下发、回执、健康检查、事件恢复及订阅。业务服务与外部流水线由本地模拟，不调用模型或实际部署。
 
@@ -45,6 +45,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 操作接口要求 `Idempotency-Key` 匹配 `[A-Za-z0-9_-]{8,128}`，按项目和人员隔离。带版本的命令从 `GET /api/projects/SHOP/requirements/SHOP-1` 的 `item.version` 读取最新需求版本，或取相应实体上次写入返回的版本。遇到 409 重新读取并核对差异，不能修改内容后沿用旧编号。请求体限制 512 KiB。格式错误通常返回 400，凭据错误 401，无权访问 403 或 404，业务约束 422，限流 429。
 
 ## 连接现有业务渠道
+
+- **GitLab 工单**。为工作项事件配置 `/api/hooks/SHOP/gitlab`，生成[签名令牌](https://docs.gitlab.com/user/project/integrations/webhooks/#signing-tokens)（19.1 起普遍可用）。将含 `whsec_` 前缀的完整值存入 `gitlab.secret` 引用的凭据。填写数字 `projectId` 和准确的 HTTPS 项目主页 `projectUrl`，末尾不带斜杠。保留 Standard Webhooks 三个头和原始 JSON 字节，时钟偏差应小于 5 分钟。仅接收已签名、明确标明非机密的打开和重开事件。见[消息样例](../../deploy/examples/gitlab.json)。重试和重开保留首次收件，显示事件操作者。参阅[接入边界](../design/delivery/gitlab.zh-CN.md)。
 
 - **GitHub**。`github.repository` 使用 `owner/repo`，`github.secret` 使用专用凭据引用。为 Issues 配置 JSON Webhook `/api/hooks/SHOP/github`，保留原始字节用于 [HMAC 验签](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)。已签名的 ping 会获确认。`opened` 和 `reopened` 按仓库与工单编号去重。
 

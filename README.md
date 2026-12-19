@@ -27,7 +27,7 @@ Open [the workspace](http://127.0.0.1:4317/). The loopback demo signs in automat
 | --- | --- |
 | [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |
 | [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
-| [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub Issues, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
+| [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub and GitLab Issues, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
 | [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, six resource types, Prometheus, incidents, recovery and rollback. |
 | [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
 

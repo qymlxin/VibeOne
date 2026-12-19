@@ -224,6 +224,15 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
       description: project.github?.repository ?? 'Webhook',
     },
     {
+      id: 'gitlab',
+      name: 'GitLab Issues',
+      kind: 'issue',
+      status: project.gitlab ? 'configured' : 'disabled',
+      description: project.gitlab
+        ? '项目 ' + project.gitlab.projectId + ' · Standard Webhooks'
+        : 'Standard Webhooks',
+    },
+    {
       id: 'intake',
       name: 'CloudEvents',
       kind: 'event',

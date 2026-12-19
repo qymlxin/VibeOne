@@ -92,6 +92,7 @@ export function inventory(config: Config) {
       quality: !!p.quality,
       cloudEvents: !!p.intakeKey,
       gitHub: !!p.github,
+      gitLab: !!p.gitlab,
       feishu: !!p.feishu,
       dingtalk: !!p.dingtalk,
       bot: p.bot?.provider ?? 'off',

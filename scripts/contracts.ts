@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
+import { gitlabIssue, messageId, messageTime } from '../apps/server/gitlab.ts'
 import { eventInput, issue } from '../apps/server/channels.ts'
 import { configuration, projectKey } from '../apps/server/config.ts'
 import { alertPayload } from '../apps/server/incidents.ts'
@@ -22,6 +23,7 @@ const shapes = {
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
+  GitLabIssues: gitlabIssue,
   StructuredBuild: envelope,
   BinaryBuild: report,
   AlertGroup: alertPayload,
@@ -32,7 +34,7 @@ const shapes = {
   Page: z.object({ items: z.array(generic), offset: z.int(), total: z.int() }),
   Applied: applied,
   IntakeResult: accepted,
-  GitHubResult: z.union([accepted, z.object({ ignored: z.literal(true) })]),
+  IssueResult: z.union([accepted, z.object({ ignored: z.literal(true) })]),
   BuildResult: accepted.extend({ status: z.string() }),
   AlertResults: z.array(accepted),
   ReceiptResult: z.object({
@@ -59,6 +61,13 @@ const securitySchemes = {
   build: bearer('Project quality.key'),
   receipt: bearer('Environment receiptKey'),
   metrics: bearer('Project metricsKey'),
+  gitlab: {
+    type: 'apiKey',
+    in: 'header',
+    name: 'webhook-signature',
+    description:
+      'Standard Webhooks v1 with the GitLab signing token, webhook ID, timestamp and raw payload.',
+  },
   github: {
     type: 'apiKey',
     in: 'header',
@@ -194,7 +203,16 @@ function api(version: string) {
     auth: 'github',
     body: { [json]: 'GitHubIssues' },
     parameters: [header('X-GitHub-Event', z.literal('issues'))],
-    result: 'GitHubResult',
+    result: 'IssueResult',
+  })
+  add('post', h + 'gitlab', {
+    operationId: 'acceptGitLabIssues',
+    summary: 'Receive non-confidential GitLab issues for one configured project',
+    description: 'Open and reopen are accepted. Other signed work items are ignored.',
+    auth: 'gitlab',
+    body: { [json]: 'GitLabIssues' },
+    parameters: [header('webhook-id', messageId), header('webhook-timestamp', messageTime)],
+    result: 'IssueResult',
   })
   add('post', h + 'builds', {
     operationId: 'acceptBuild',

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { Webhook } from 'standardwebhooks'
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import {
   checkpoint,
@@ -812,4 +814,46 @@ test('hand over an open task, keep the approved owner and find it from a differe
   await submit()
   await expect(button('改派 T-1')).toHaveCount(0)
   await expect(row).toHaveCount(0)
+})
+
+test('a signed GitLab issue appears once with its trusted project link and no signing configuration', async ({
+  page,
+  request,
+}) => {
+  const body = readFileSync('deploy/examples/gitlab.json', 'utf8')
+  const id = crypto.randomUUID(),
+    now = new Date()
+  const sender = new Webhook('whsec_' + Buffer.alloc(32, 7).toString('base64'))
+  const headers = {
+    'content-type': 'application/json',
+    'webhook-id': id,
+    'webhook-timestamp': String(Math.floor(now.getTime() / 1000)),
+    'webhook-signature': sender.sign(id, now, body),
+  }
+  for (const duplicate of [false, true]) {
+    const response = await request.post(privateUrl + '/api/hooks/ONE/gitlab', {
+      data: body,
+      headers,
+    })
+    expect(response.ok()).toBe(true)
+    expect((await response.json()).duplicate).toBe(duplicate)
+  }
+  await page.goto(privateUrl + '/#/ONE/integrations')
+  await login(page, 'product')
+  const row = page.locator('.integration .wide-row').filter({ hasText: 'GitLab Issues' })
+  await expect(row).toContainText('项目 42')
+  await expect(row).not.toContainText('GITLAB_KEY')
+  await page.goto(privateUrl + '/#/ONE/inbox')
+  const entry = page.locator('.intake').filter({ hasText: 'GitLab' })
+  await expect(entry).toHaveCount(1)
+  await expect(entry).toContainText('shop #17')
+  await entry.locator('.message').click()
+  await expect(page.getByRole('dialog').getByRole('link')).toHaveAttribute(
+    'href',
+    'https://gitlab.example/orders/team/shop/-/issues/17',
+  )
+  await page.keyboard.press('Escape')
+  await entry.getByRole('checkbox').focus()
+  await page.keyboard.press('Space')
+  await expect(entry.getByRole('checkbox')).toBeChecked()
 })

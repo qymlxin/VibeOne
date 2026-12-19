@@ -107,3 +107,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added the authenticated mine filter with priority and due-date order, live dependency counts, search and pagination. Tested identity, duplicate ownership, completed work and mobile navigation.
 - Validated project roles for bulk and manual planning, kept the shared-owner API, and added explicit handovers for unfinished tasks. Chrome exercised two identities, preserved a reviewed plan and checked dark mobile forms.
 - Reviewed GitLab signing and event documentation. Verified the integration and multi-source inbox prototype with a phone-sized dark view before implementation.
+- Bound GitLab project intake to Standard Webhooks, checked time, signature, project, confidentiality and duplicates, and added examples. The three-source HTTP lab, Chrome intake, schemas and npm audit passed.

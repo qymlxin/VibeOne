@@ -66,6 +66,7 @@ export const roleText: Record<Role, string> = {
 export const sourceText: Record<Source, string> = {
   manual: '手动',
   github: 'GitHub',
+  gitlab: 'GitLab',
   cloudevents: '工单',
   incident: '运维反馈',
   feishu: '飞书',

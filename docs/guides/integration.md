@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-Export creates `openapi.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 16 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
+Export creates `openapi.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 17 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
 
 The integration exercise starts local HTTP services with new temporary credentials. It tests intake, role permissions, CI, approval, deployment dispatch, receipt, health, incident recovery and subscriptions. The business workload and external pipeline are simulated. No model request or real deployment occurs.
 
@@ -45,6 +45,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 The command endpoint requires `Idempotency-Key` matching `[A-Za-z0-9_-]{8,128}` per project and member. For versioned commands, read `item.version` from `GET /api/projects/SHOP/requirements/SHOP-1` or use the entity version returned by the previous write. On 409 re-read the record and resolve the difference. Do not retry a changed request with the same key. Input limit is 512 KiB. Typical errors include 400 for malformed input, 401 for credentials, 403 or 404 for inaccessible resources, 422 for a business rule and 429 for rate limiting.
 
 ## Connect an existing work channel
+
+- **GitLab Issues**. Register `/api/hooks/SHOP/gitlab` for work item events and generate a [signing token](https://docs.gitlab.com/user/project/integrations/webhooks/#signing-tokens) (generally available in 19.1). Store the full `whsec_` value under the key referenced by `gitlab.secret`. Use the numeric `projectId` and exact HTTPS `projectUrl` without a trailing slash. Preserve all three Standard Webhooks headers and raw JSON, and keep clocks synchronized within five minutes. This endpoint accepts only signed open and reopen events explicitly marked non-confidential. The [example](../../deploy/examples/gitlab.json) shows a payload. Retries and reopens preserve the first intake. The displayed name is the event actor. See [boundaries](../design/delivery/gitlab.md).
 
 - **GitHub**. Set `github.repository` to `owner/repo` and `github.secret` to a dedicated key reference. Register the JSON webhook at `/api/hooks/SHOP/github` for Issues. Preserve raw bytes for [HMAC verification](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). A signed ping is acknowledged. `opened` and `reopened` enter the same inbox once per issue number and repository.
 

@@ -73,6 +73,11 @@
       "intakeKey": "SHOP_TICKETS",
       "alertKey": "SHOP_ALERTS",
       "metricsKey": "SHOP_METRICS",
+      "gitlab": {
+        "projectId": 42,
+        "projectUrl": "https://gitlab.example/orders/team/shop",
+        "secret": "SHOP_GITLAB"
+      },
       "github": {
         "repository": "example/orders",
         "secret": "SHOP_GITHUB"

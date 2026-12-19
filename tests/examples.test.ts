@@ -15,10 +15,13 @@ test('the example instance has isolated authority credentials and all sample inp
   const refs = new Set<string>()
   const config = loadConfig(example('project'), (name) => {
     refs.add(name)
-    return testKey(name)
+    return name === 'SHOP_GITLAB'
+      ? 'whsec_' + Buffer.alloc(32, 1).toString('base64')
+      : testKey(name)
   })
   const summary = inventory(config)
   assert.equal(summary.oidc, true)
+  assert.equal(summary.projects[0]?.gitLab, true)
   assert.ok(refs.size >= 18)
   assert.equal(JSON.stringify(config).includes('test-only'), false)
   const p = config.projects[0]!

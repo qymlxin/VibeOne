@@ -31,6 +31,11 @@ Object.assign(cfg, {
   users: [...cfg.users, { id: 'employee', subject: 'staff-id' }],
 })
 Object.assign(cfg.projects[0]!, {
+  gitlab: {
+    projectId: 42,
+    projectUrl: 'https://gitlab.example/orders/team/shop',
+    secret: 'GITLAB_KEY',
+  },
   separateReviews: true,
   members: [...cfg.projects[0]!.members, { id: 'employee', name: '单点用户', roles: ['viewer'] }],
 })
@@ -47,6 +52,7 @@ Object.assign(cfg, {
       intakeKey: undefined,
       alertKey: undefined,
       github: undefined,
+      gitlab: undefined,
       members: [
         { id: 'admin', name: 'CI Owner', roles: ['admin'] },
         { id: 'reviewer', name: 'CI Review', roles: ['reviewer'] },
@@ -55,7 +61,9 @@ Object.assign(cfg, {
   ],
 })
 const access = await createServer({
-  config: loadConfig(cfg, testKey),
+  config: loadConfig(cfg, (key) =>
+    key === 'GITLAB_KEY' ? 'whsec_' + Buffer.alloc(32, 7).toString('base64') : testKey(key),
+  ),
   store: secured,
   origin: privateUrl,
   publicDir,

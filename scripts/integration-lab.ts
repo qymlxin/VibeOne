@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { Webhook } from 'standardwebhooks'
+import { readFileSync } from 'node:fs'
 import { createHmac, randomBytes, randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,7 +24,7 @@ const project = 'SHOP',
 const source = 'urn:lab:orders-ci'
 const roles = ['admin', 'product', 'developer', 'reviewer', 'tester', 'operator', 'viewer'] as const
 type Role = (typeof roles)[number]
-const keys = new Map<string, string>()
+const keys = new Map<string, string>([['GITLAB', 'whsec_' + randomBytes(32).toString('base64')]])
 const secret = (name: string) => {
   if (!keys.has(name)) keys.set(name, randomBytes(32).toString('base64url'))
   return keys.get(name)!
@@ -60,6 +62,11 @@ async function start() {
           intakeKey: 'TICKETS',
           alertKey: 'ALERTS',
           github: { secret: 'ISSUES', repository: 'sample/orders' },
+          gitlab: {
+            secret: 'GITLAB',
+            projectId: 42,
+            projectUrl: 'https://gitlab.example/orders/team/shop',
+          },
           quality: { key: 'BUILDS', source, package: 'orders', required: ['unit', 'smoke'] },
           environments: [
             {
@@ -141,10 +148,29 @@ async function exercise(call: ReturnType<typeof client>) {
   const second = await call<{ id: string }>(hook + '/github', '', issue, {
     headers: { 'x-github-event': 'issues', 'x-hub-signature-256': signature },
   })
-  console.info('1/6  GitHub signature and CloudEvents ticket accepted. Duplicate ignored.')
+  const workItem = JSON.parse(
+    readFileSync(new URL('../deploy/examples/gitlab.json', import.meta.url), 'utf8'),
+  )
+  const deliveryId = randomUUID(),
+    at = new Date()
+  const glHeaders = {
+    'webhook-id': deliveryId,
+    'webhook-timestamp': String(Math.floor(at.getTime() / 1000)),
+    'webhook-signature': new Webhook(secret('GITLAB')).sign(
+      deliveryId,
+      at,
+      JSON.stringify(workItem),
+    ),
+  }
+  const sendIssue = () =>
+    call<{ id: string; duplicate: boolean }>(hook + '/gitlab', '', workItem, { headers: glHeaders })
+  const third = await sendIssue()
+  assert.equal(third.duplicate, false)
+  assert.deepEqual(await sendIssue(), { ...third, duplicate: true })
+  console.info('1/6  GitLab, GitHub and CloudEvents tickets accepted. Duplicates ignored.')
   const created = await command('product', {
     type: 'requirement.create',
-    items: [first.id, second.id],
+    items: [first.id, second.id, third.id],
     value: {
       title: 'Filtered orders',
       description: 'Export current selection.',
@@ -160,7 +186,11 @@ async function exercise(call: ReturnType<typeof client>) {
     const response = await command(role, { id, version, ...action }, expected)
     if (expected === 200) version = response.version!
   }
-  assert.equal((await detail()).sources.length, 2)
+  assert.deepEqual((await detail()).sources.map((s) => s.source).sort(), [
+    'cloudevents',
+    'github',
+    'gitlab',
+  ])
   await change('viewer', { type: 'requirement.confirm' }, 403)
   await change('product', { type: 'requirement.confirm' })
   await change('developer', {
@@ -203,7 +233,7 @@ async function exercise(call: ReturnType<typeof client>) {
     status: 'done',
     evidence: 'Lab test 52',
   })
-  console.info('2/6  Merged both sources. Checked roles, review and task dependencies.')
+  console.info('2/6  Merged three sources. Checked roles, review and task dependencies.')
   const artifact = 'pkg:oci/orders@sha256%3A' + 'f'.repeat(64)
   const build = buildFinished(context, artifact, {
     requirement: id,

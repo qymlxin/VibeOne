@@ -108,6 +108,27 @@ const projectSchema = z.strictObject({
   separateReviews: z.boolean().default(false),
   requirePrototype: z.boolean().default(false),
   members: z.array(name.extend({ roles: z.array(z.enum(permissions)).min(1) })).min(1),
+  gitlab: z
+    .strictObject({
+      secret: secretRef,
+      projectId: z.int().positive(),
+      projectUrl: z
+        .url({ protocol: /^https$/ })
+        .max(1000)
+        .refine((value) => {
+          const url = new URL(value)
+          return (
+            url.href === value &&
+            url.origin.length <= 360 &&
+            !url.search &&
+            !url.hash &&
+            !url.username &&
+            !url.password &&
+            /^\/[\w.-]+(?:\/[\w.-]+)+$/.test(url.pathname)
+          )
+        }),
+    })
+    .optional(),
   github: z
     .strictObject({ secret: secretRef, repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/) })
     .optional(),
@@ -244,8 +265,14 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       project.metricsKey,
       project.quality?.key,
       project.github?.secret,
+      project.gitlab?.secret,
     ])
       register(key)
+    if (project.gitlab) {
+      const token = secret(project.gitlab.secret)
+      if (!token.startsWith('whsec_') || !z.base64().safeParse(token.slice(6)).success)
+        throw Error('Invalid GitLab signing token for ' + project.gitlab.secret)
+    }
     if (project.quality) unique(project.quality.required, 'build check')
     for (const type of ['feishu', 'dingtalk'] as const)
       if (project[type]) {
