@@ -2,7 +2,7 @@
 
 [简体中文](image-verification.zh-CN.md)
 
-Use this extra check for a VibeOne private delivery containing `service.tar`. It applies to the original 0.2.0 ARM64 pilot and both 0.3.0 packages. They were issued before this check was added. The verifier is available separately as `scripts/verify_release_image.py` in the verification supplement or a trusted source checkout.
+Use this extra check for a VibeOne private delivery containing `service.tar`. Use `scripts/verify_release_image.py` from an independently trusted 0.3.1 checkout or verification supplement. The check also supports historical inspection of the original 0.2.0 ARM64 pilot and both 0.3.0 archives. An inventory match does not override a distribution hold.
 
 ## Before the import
 

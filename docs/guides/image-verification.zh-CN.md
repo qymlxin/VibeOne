@@ -2,7 +2,7 @@
 
 [English](image-verification.md)
 
-本检查适用于含有 `service.tar` 的 VibeOne 私有交付包，已验证原 0.2.0 ARM64 试用包和 0.3.0 的两种架构。三份交付包早于核验工具发布。请从独立核验附件或可信源码目录取得 `scripts/verify_release_image.py`。
+本检查适用于含有 `service.tar` 的 VibeOne 私有交付包，请从独立可信的 0.3.1 源码或核验附件取得 `scripts/verify_release_image.py`。工具也支持对原 0.2.0 ARM64 试用包及 0.3.0 双架构归档进行历史核对。清单匹配不能解除暂停分发的决定。
 
 ## 导入前
 

@@ -1,8 +1,14 @@
-# VibeOne 0.3.0 · Release scope and open acceptance work
+# VibeOne 0.3.1 · Release scope and open acceptance work
 
 [简体中文](release-0.3.zh-CN.md) · [Package verification](pilot.md) · [Installation](install.md) · [Site acceptance](offline-acceptance.md) · [Support diagnostics](support.md)
 
 Use this version for an independently hosted company workspace. Each company has a separate service, database, credentials and storage. Members can switch between authorized projects within their company. One process writes to the local SQLite database. The interface is in Simplified Chinese. The offline installer and interactive study are separate from the live, authenticated application.
+
+## Changes in 0.3.1
+
+Choose 0.3.1 for a new evaluation. Keep 0.3.0 images out of production distribution. Their global npm installation included dependencies matching published advisories. Both the application dependencies and the contents of the final image need review. See the [runtime change](../design/delivery/distribution.md). The new service stage takes the official Node executable and entrypoint without npm, npx, Corepack or Yarn. Package installation belongs on the builder. The independent coding worker still uses approved SDK packages.
+
+The database remains at schema 6. Rehearse replacement using a verified backup and the exact new image, including in installations already on 0.3.0. Keep only one writer. Verify the revision, both file digests and [the imported image](image-verification.md) separately for each platform. Reconcile the acceptance evidence with the customer. The new verifier can bind the [exact record and agreed exclusions](offline-acceptance.md) and independently check an authorized reviewer signature. Never reuse the earlier release fingerprint or imply the customer signed this build.
 
 ## Test a representative delivery
 

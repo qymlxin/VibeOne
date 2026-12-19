@@ -1,6 +1,6 @@
 # VibeOne · 需求交付平台
 
-[English](README.md) · [0.3.0 交付范围与未结事项](docs/guides/release-0.3.zh-CN.md) · [产品设计](docs/design/delivery/product.zh-CN.md) · [架构决策](docs/adr/0002-delivery-platform.zh-CN.md) · [项目记忆](MEMORY.zh-CN.md)
+[English](README.md) · [0.3.1 交付范围与未结事项](docs/guides/release-0.3.zh-CN.md) · [产品设计](docs/design/delivery/product.zh-CN.md) · [架构决策](docs/adr/0002-delivery-platform.zh-CN.md) · [项目记忆](MEMORY.zh-CN.md)
 
 将聊天消息与工单整理为共同维护的需求，评审设计、拆解开发、验证发布，再把生产事件关联回原始业务问题。企业独立部署，使用自有凭据。编码执行仅通过官方 Codex SDK 与 Claude Agent SDK。
 
