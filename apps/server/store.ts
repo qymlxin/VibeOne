@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { NotificationIndex } from './notification-index.ts'
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, chmodSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -78,6 +79,7 @@ export class Store {
   readonly db: DatabaseSync
   readonly now: () => string
   onEvent?: (event: AuditEvent) => void
+  private readonly notifications: NotificationIndex
   private writing = false
   constructor(file: string, now = () => new Date().toISOString()) {
     this.now = now
@@ -96,12 +98,13 @@ export class Store {
       this.db.exec(
         'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA cache_size=-16384',
       )
-      this.atomic(() => {
+      this.notifications = this.atomic(() => {
         // Re-check after acquiring the write lock.
         for (let i = version(); i < schema.length; i++) {
           this.db.exec(schema[i]!)
           this.db.exec('PRAGMA user_version=' + (i + 1))
         }
+        return new NotificationIndex(this.db)
       })
     } catch (error) {
       this.db.close()
@@ -152,6 +155,8 @@ export class Store {
     this.db
       .prepare('INSERT INTO records(project,kind,id,version,updated,body) VALUES(?,?,?,1,?,?)')
       .run(project, kind, id, at, JSON.stringify(record))
+    if (kind === 'requirement')
+      this.notifications.update(project, record as EntityMap['requirement'])
     return record
   }
   save<K extends Kind>(project: string, kind: K, data: EntityMap[K]): EntityMap[K] {
@@ -163,6 +168,7 @@ export class Store {
       )
       .run(JSON.stringify(next), next.version, next.updatedAt, project, kind, data.id, data.version)
     if (!result.changes) conflict()
+    if (kind === 'requirement') this.notifications.update(project, next as EntityMap['requirement'])
     return next
   }
   find<K extends Kind>(project: string, kind: K, id: string): EntityMap[K] | undefined {

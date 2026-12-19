@@ -1,0 +1,190 @@
+import type { DatabaseSync, StatementSync } from 'node:sqlite'
+import type { Requirement } from '../../packages/contracts/model.ts'
+import { reviewConflict } from '../../packages/contracts/model.ts'
+import { openQuestions } from '../../packages/contracts/clarifications.ts'
+import type { NotificationSource } from '../../packages/contracts/notifications.ts'
+
+// Role audiences cannot collide with configured slug IDs or locally issued tm- IDs.
+export const reviewers = '@reviewer'
+export const products = '@product'
+type Topic = {
+  recipient: string
+  source: Exclude<NotificationSource, { kind: 'following' }>
+  causes: string[]
+  restricted?: string[]
+  production?: boolean
+}
+function topics(item: Requirement): Topic[] {
+  if (item.stage === 'done') return []
+  const result: Topic[] = []
+  const byPerson = new Map<string, string[]>([[item.owner, []]])
+  for (const task of item.tasks) {
+    if (task.status === 'done') continue
+    const list = byPerson.get(task.owner) ?? []
+    list.push(task.id)
+    byPerson.set(task.owner, list)
+  }
+  for (const [recipient, assigned] of byPerson) {
+    const owner = recipient === item.owner
+    const tasks = assigned.length
+    result.push({
+      recipient,
+      source: { kind: 'assignment', owner, tasks },
+      causes: owner ? ['owner', ...assigned] : assigned,
+    })
+    if (item.due)
+      result.push({
+        recipient,
+        source: { kind: 'deadline', due: item.due, tasks },
+        causes: [item.due],
+      })
+  }
+  const { stage } = item
+  if (stage === 'definition') {
+    const unresolved = openQuestions(item.clarifications)
+    if (unresolved.length)
+      result.push({
+        recipient: products,
+        source: { kind: 'clarification', count: unresolved.length },
+        causes: unresolved.map((q) => q.id + '-' + (q.decisions.at(-1)?.revision ?? q.revision)),
+      })
+  }
+  if (stage === 'review' || stage === 'codeReview' || stage === 'acceptance') {
+    const people = [
+      item.submittedBy,
+      item.designs.at(-1)?.author,
+      ...item.tasks.map((t) => t.completedBy),
+    ]
+    const ids = new Set(people.flatMap((actor) => (actor ? [actor.id] : [])))
+    result.push({
+      recipient: reviewers,
+      source: { kind: 'review', stage, actor: item.submittedBy?.name },
+      restricted: [...ids].filter((id) => reviewConflict(item, id)),
+      causes: [stage + '-' + item.submittedRevision],
+    })
+  }
+  const release = item.releases.at(-1)
+  if (release && (release.state === 'requested' || release.state === 'rollbackRequested')) {
+    const back = release.state === 'rollbackRequested'
+    const actor = back ? release.rollbackBy : release.createdBy
+    result.push({
+      recipient: reviewers,
+      source: { kind: 'review', stage: back ? 'rollback' : 'release', actor: actor?.name },
+      restricted: actor ? [actor.id] : [],
+      production: release.production,
+      causes: [release.id + '-' + release.state],
+    })
+  }
+  return result
+}
+
+// Retain only live signals. An ID is never reused, even when the last topic is replaced.
+const install = `
+CREATE TABLE IF NOT EXISTS notification_versions (
+ project TEXT NOT NULL, requirement TEXT NOT NULL, version INTEGER NOT NULL,
+ PRIMARY KEY(project,requirement)
+);
+CREATE TABLE IF NOT EXISTS notification_topics (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, requirement TEXT NOT NULL,
+ recipient TEXT NOT NULL, kind TEXT NOT NULL, at TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+ causes TEXT NOT NULL DEFAULT '[]', restricted TEXT NOT NULL DEFAULT '[]',
+ production INTEGER NOT NULL DEFAULT 0, source TEXT NOT NULL,
+ UNIQUE(project,requirement,recipient,kind)
+);
+CREATE INDEX IF NOT EXISTS notification_audience ON notification_topics(project,recipient,due);
+CREATE TABLE IF NOT EXISTS notification_reads (
+ topic INTEGER NOT NULL REFERENCES notification_topics(id) ON DELETE CASCADE,
+ project TEXT NOT NULL, member TEXT NOT NULL, phase INTEGER NOT NULL,
+ PRIMARY KEY(topic,project,member)
+);
+CREATE INDEX IF NOT EXISTS favorite_watchers ON favorites(project,requirement,member);
+CREATE TRIGGER IF NOT EXISTS notification_unfollow AFTER DELETE ON favorites
+BEGIN
+ DELETE FROM notification_topics WHERE project=OLD.project AND requirement=OLD.requirement
+   AND recipient=OLD.member AND kind='following';
+END;
+CREATE TRIGGER IF NOT EXISTS notification_follow AFTER INSERT ON audit
+WHEN NEW.requirement IS NOT NULL AND EXISTS (
+ SELECT 1 FROM favorites WHERE project=NEW.project AND requirement=NEW.requirement
+)
+BEGIN
+ DELETE FROM notification_topics WHERE project=NEW.project AND requirement=NEW.requirement
+   AND kind='following' AND recipient<>json_extract(NEW.actor,'$.id');
+ INSERT INTO notification_topics(project,requirement,recipient,kind,at,source)
+ SELECT NEW.project, NEW.requirement, member, 'following', NEW.at,
+   json_object('kind','following','event',NEW.type,'actor',json_extract(NEW.actor,'$.name'),'sequence',NEW.seq)
+ FROM favorites WHERE project=NEW.project AND requirement=NEW.requirement
+   AND member<>json_extract(NEW.actor,'$.id');
+END;
+`
+
+// The caller owns the same transaction as the corresponding requirement change.
+export class NotificationIndex {
+  private readonly existing: StatementSync
+  private readonly remove: StatementSync
+  private readonly add: StatementSync
+  private readonly narrow: StatementSync
+  private readonly record: StatementSync
+  constructor(db: DatabaseSync) {
+    db.exec(install)
+    this.existing = db.prepare(
+      "SELECT id,recipient,kind,causes,source,restricted,production FROM notification_topics WHERE project=? AND requirement=? AND kind<>'following'",
+    )
+    this.remove = db.prepare('DELETE FROM notification_topics WHERE id=?')
+    this.add =
+      db.prepare(`INSERT INTO notification_topics(project,requirement,recipient,kind,at,due,causes,restricted,production,source)
+     VALUES(?,?,?,?,?,?,?,?,?,?)`)
+    this.narrow = db.prepare('UPDATE notification_topics SET causes=?, source=? WHERE id=?')
+    this.record = db.prepare('INSERT OR REPLACE INTO notification_versions VALUES(?,?,?)')
+    // A database may include requirements written before this projection was installed.
+    const stale =
+      db.prepare(`SELECT r.project,r.body FROM records r LEFT JOIN notification_versions v
+     ON v.project=r.project AND v.requirement=r.id
+     WHERE r.kind='requirement' AND (v.version IS NULL OR v.version<>r.version)`)
+    for (const row of stale.iterate()) {
+      const item = JSON.parse(String(row.body)) as Requirement
+      if (item.id && item.owner && item.updatedAt) this.update(String(row.project), item)
+    }
+  }
+  update(project: string, item: Requirement) {
+    const old = new Map(
+      this.existing.all(project, item.id).map((row) => [row.recipient + '/' + row.kind, row]),
+    )
+    for (const { recipient, source, causes, restricted = [], production = false } of topics(item)) {
+      const key = recipient + '/' + source.kind
+      const prior = old.get(key)
+      const detail = JSON.stringify(source)
+      const encoded = JSON.stringify(causes)
+      const exclusions = JSON.stringify(restricted)
+      if (prior) {
+        old.delete(key)
+        const before = new Set<string>(JSON.parse(String(prior.causes)))
+        // A shrinking assignment or question list does not erase a personal read receipt.
+        if (
+          prior.restricted === exclusions &&
+          prior.production === Number(production) &&
+          causes.every((c) => before.has(c))
+        ) {
+          if (prior.causes !== encoded || prior.source !== detail)
+            this.narrow.run(encoded, detail, prior.id!)
+          continue
+        }
+        this.remove.run(prior.id!)
+      }
+      this.add.run(
+        project,
+        item.id,
+        recipient,
+        source.kind,
+        item.updatedAt,
+        source.kind === 'deadline' ? source.due : '',
+        encoded,
+        exclusions,
+        Number(production),
+        detail,
+      )
+    }
+    for (const row of old.values()) this.remove.run(row.id!)
+    this.record.run(project, item.id, item.version)
+  }
+}
