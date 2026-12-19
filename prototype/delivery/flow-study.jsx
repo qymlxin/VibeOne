@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun, ChartColumn } from 'lucide-react'
 import { usageDates } from '../../packages/contracts/usage.ts'
 import { stages } from '../../packages/contracts/model.ts'
 import { ProjectFlow } from './flow-view.tsx'
@@ -87,13 +87,14 @@ function dataFor(query, mode) {
 }
 export function FlowStudy() {
   const [dark, toggle] = useState(false),
+    [open, enter] = useState(true),
     [mode, set] = useState('normal'),
     [query, change] = useState(base),
     [visit, show] = useState('')
   return (
     <main style={{ maxWidth: 980, margin: '24px auto', padding: '0 18px' }}>
       <header className="section-title">
-        <h1>交付度量</h1>
+        <h1>{open ? '交付度量' : '发布中心'}</h1>
         <button
           className="icon"
           aria-label="切换主题"
@@ -105,48 +106,62 @@ export function FlowStudy() {
           {dark ? <Sun size={17} /> : <Moon size={17} />}
         </button>
       </header>
-      <select
-        className="source-select"
-        aria-label="模拟状态"
-        value={mode}
-        onChange={(e) => {
-          set(e.target.value)
-          change(base)
-          show('')
-        }}
-      >
-        {Object.entries({
-          normal: '正常',
-          empty: '无数据',
-          missing: '缺失时长',
-          loading: '加载',
-          failed: '版本已变更',
-          denied: '权限不足',
-        }).map(([id, label]) => (
-          <option key={id} value={id}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <div style={{ marginTop: 18 }}>
-        {visit && <output>{visit}</output>}
-        {mode === 'denied' ? (
-          <p>仅项目管理员和产品人员可以查看交付度量。</p>
-        ) : (
-          <ProjectFlow
-            data={mode === 'loading' ? undefined : dataFor(query, mode)}
-            selection={query}
-            change={change}
-            loading={mode === 'loading'}
-            failed={mode === 'failed'}
-            reload={() => {
-              set('normal')
+      {!open ? (
+        <button className="outline" onClick={() => enter(true)}>
+          <ChartColumn size={16} />
+          交付度量
+        </button>
+      ) : (
+        <>
+          <button className="outline" onClick={() => enter(false)}>
+            返回发布中心
+          </button>{' '}
+          <select
+            className="source-select"
+            aria-label="模拟状态"
+            value={mode}
+            onChange={(e) => {
+              set(e.target.value)
               change(base)
+              show('')
             }}
-            visit={(target, id) => show(target + '/' + id)}
-          />
-        )}
-      </div>
+          >
+            {Object.entries({
+              normal: '正常',
+              empty: '无数据',
+              missing: '缺失时长',
+              loading: '加载',
+              failed: '版本已变更',
+              denied: '权限不足',
+            }).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <div style={{ marginTop: 18 }}>
+            {visit && <output>{visit}</output>}
+            {mode === 'denied' ? (
+              <p>仅项目管理员和产品人员可以查看交付度量。</p>
+            ) : (
+              <ProjectFlow
+                data={mode === 'loading' ? undefined : dataFor(query, mode)}
+                selection={query}
+                change={change}
+                loading={mode === 'loading'}
+                failed={mode === 'failed'}
+                reload={() => {
+                  set('normal')
+                  change(base)
+                }}
+                visit={(target, id, delivery) =>
+                  show(target + '/' + id + (delivery ? '/delivery' : ''))
+                }
+              />
+            )}
+          </div>
+        </>
+      )}
     </main>
   )
 }

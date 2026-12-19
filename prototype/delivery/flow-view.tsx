@@ -131,7 +131,11 @@ function Matrix({
     return (
       <button
         className={'flow-number ' + scope}
-        aria-label={name + ' · ' + captions[scope] + ' ' + row[scope]}
+        aria-label={
+          scope === 'backlog'
+            ? name + ' ' + row[scope] + ' · 当前积压'
+            : name + ' · ' + captions[scope] + ' ' + row[scope]
+        }
         aria-pressed={selected}
         disabled={disabled || !row[scope]}
         onClick={() => review(scope, stage)}
@@ -189,7 +193,17 @@ function Matrix({
 }
 
 type Visit = (target: 'work' | 'incidents', id: string, delivery: boolean) => void
-function Line({ row, scope, visit }: { row: FlowRow; scope: FlowScope; visit: Visit }) {
+function Line({
+  row,
+  scope,
+  visit,
+  disabled,
+}: {
+  row: FlowRow
+  scope: FlowScope
+  visit: Visit
+  disabled: boolean
+}) {
   const incident = scope === 'active' || scope === 'recovery'
   const receipt = scope === 'deploy' || scope === 'rollback'
   const state = [outcomes[row.state], row.overdue ? '逾期' : '', row.blocked ? '关联事件' : '']
@@ -211,7 +225,8 @@ function Line({ row, scope, visit }: { row: FlowRow; scope: FlowScope; visit: Vi
     <li>
       <button
         className="flow-link"
-        onClick={() => visit(incident ? 'incidents' : 'work', row.id, receipt)}
+        disabled={disabled}
+        onClick={() => visit(incident ? 'incidents' : 'work', row.id, receipt || !!row.blocked)}
       >
         <span>
           <strong>
@@ -378,24 +393,22 @@ export function ProjectFlow({
           <div className="flow-tiles">
             {measurements.map((key) => {
               const [headline, caption, sub] = figures(current, key)
+              const title = captions[key] + (key === 'deploy' || key === 'rollback' ? '成功率' : '')
               return (
                 <button
                   key={key}
                   disabled={stale}
-                  aria-label={'核对' + captions[key]}
-                  aria-describedby={['value', 'counts', 'detail']
-                    .map((label) => 'flow-' + key + '-' + label)
-                    .join(' ')}
+                  aria-label={['核对' + title, headline, caption, sub].join(' ')}
                   aria-pressed={scope === key}
                   onClick={() => review(key)}
                 >
                   <span>
-                    {captions[key]}
+                    {title}
                     <ChevronRight size={14} />
                   </span>
-                  <strong id={'flow-' + key + '-value'}>{headline}</strong>
-                  <small id={'flow-' + key + '-counts'}>{caption}</small>
-                  <small id={'flow-' + key + '-detail'}>{sub}</small>
+                  <strong>{headline}</strong>
+                  <small>{caption}</small>
+                  <small>{sub}</small>
                 </button>
               )
             })}
@@ -413,7 +426,13 @@ export function ProjectFlow({
             {page.items.length > 0 ? (
               <ul>
                 {page.items.map((row) => (
-                  <Line row={row} scope={scope} key={row.attempt ?? row.id} visit={visit} />
+                  <Line
+                    disabled={stale}
+                    row={row}
+                    scope={scope}
+                    key={row.attempt ?? row.id}
+                    visit={visit}
+                  />
                 ))}
               </ul>
             ) : (
