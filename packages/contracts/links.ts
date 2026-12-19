@@ -9,6 +9,7 @@ const relation = z.strictObject({
   id,
   title: z.string(),
   stage: z.enum(stages),
+  status: z.literal('withdrawn').optional(),
   direction: z.enum(['origin', 'followUp']),
   via: z.enum(['scope', 'incident']),
   subject: id,

@@ -74,7 +74,8 @@ export function ownedWork(ctx: Context, raw: unknown): OwnershipPage {
   const { offset, ...filter } = ownershipQuery.parse(raw)
   const { clause, params } = filterWork(project, filter)
   const where =
-    "FROM requirement_queue q WHERE q.project=:project AND q.status<>'done' AND " + clause
+    "FROM requirement_queue q WHERE q.project=:project AND q.status NOT IN ('done','withdrawn') AND " +
+    clause
   const args = { project: project.id, ...params }
   const rows = store.db
     .prepare(

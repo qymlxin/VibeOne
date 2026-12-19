@@ -38,20 +38,25 @@ const openMembership =
 export function activeIteration({ store, project }: Context, id: string) {
   const result = store.db
     .prepare(
-      "SELECT plan.id,json_extract(plan.body,'$.name') name,json_extract(plan.body,'$.end') finish " +
+      "SELECT plan.id,plan.version,json_extract(plan.body,'$.name') name,json_extract(plan.body,'$.end') finish " +
         openMembership +
         ' AND item.value=? LIMIT 1',
     )
     .get(project.id, id)
   return result
-    ? { id: String(result.id), name: String(result.name), end: String(result.finish) }
+    ? {
+        id: String(result.id),
+        version: Number(result.version),
+        name: String(result.name),
+        end: String(result.finish),
+      }
     : undefined
 }
 
 export function availableWork(ctx: Context, { q, offset }: z.infer<typeof backlogQuery>): Backlog {
   const { project, store } = ctx
   const where =
-    "FROM requirement_queue WHERE project=? AND status<>'done' AND id NOT IN (SELECT item.value " +
+    "FROM requirement_queue WHERE project=? AND status NOT IN ('done','withdrawn') AND id NOT IN (SELECT item.value " +
     openMembership +
     ')' +
     (q ? " AND instr(lower(id||' '||title),lower(?))>0" : '')

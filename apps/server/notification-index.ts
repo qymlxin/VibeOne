@@ -15,7 +15,7 @@ type Topic = {
   production?: boolean
 }
 function topics(item: Requirement): Topic[] {
-  if (item.stage === 'done') return []
+  if (item.stage === 'done' || item.status === 'withdrawn') return []
   const result: Topic[] = []
   const byPerson = new Map<string, string[]>([[item.owner, []]])
   for (const task of item.tasks) {
@@ -106,7 +106,9 @@ END;
 CREATE TRIGGER IF NOT EXISTS notification_follow AFTER INSERT ON audit
 WHEN NEW.requirement IS NOT NULL AND EXISTS (
  SELECT 1 FROM favorites WHERE project=NEW.project AND requirement=NEW.requirement
-)
+) AND (NEW.type='requirement.withdraw' OR NOT EXISTS (
+ SELECT 1 FROM requirement_queue WHERE project=NEW.project AND id=NEW.requirement AND status='withdrawn'
+))
 BEGIN
  DELETE FROM notification_topics WHERE project=NEW.project AND requirement=NEW.requirement
    AND kind='following' AND recipient<>json_extract(NEW.actor,'$.id');
@@ -126,6 +128,15 @@ export class NotificationIndex {
   private readonly narrow: StatementSync
   private readonly record: StatementSync
   constructor(db: DatabaseSync) {
+    // Replace the pre-withdrawal trigger once, within Store's bootstrap transaction.
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE type='trigger' AND name='notification_follow' AND instr(sql,'withdrawn')=0",
+        )
+        .get()
+    )
+      db.exec('DROP TRIGGER notification_follow')
     db.exec(install)
     this.existing = db.prepare(
       "SELECT id,recipient,kind,causes,source,restricted,production FROM notification_topics WHERE project=? AND requirement=? AND kind<>'following'",

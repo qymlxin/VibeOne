@@ -63,6 +63,7 @@ export function needsHandover(members: Member[], item: Requirement) {
   const eligible = (id: string, role?: TaskRole) =>
     members.some((m) => m.id === id && canTake(m, role))
   return (
+    item.status !== 'withdrawn' &&
     item.stage !== 'done' &&
     (!eligible(item.owner) ||
       item.tasks.some((t) => t.status !== 'done' && !eligible(t.owner, t.role)))
@@ -310,6 +311,12 @@ export interface Release extends ReleasePlan {
   observations?: (Probe & { resourceName: string })[]
   targetRevision: string
 }
+export interface Withdrawal {
+  actor: Actor
+  at: string
+  reason: string
+  iteration?: { id: string; name: string }
+}
 export interface Requirement extends RecordBase, Definition {
   follows?: {
     id: string
@@ -317,6 +324,8 @@ export interface Requirement extends RecordBase, Definition {
     reason: string
     reply?: import('./source-replies.ts').ReplyProof
   }
+  status?: 'withdrawn'
+  withdrawal?: Withdrawal
   clarifications?: Clarification[]
   findings?: import('./review-threads.ts').Finding[]
   createdBy: Actor

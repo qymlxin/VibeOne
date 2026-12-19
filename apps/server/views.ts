@@ -44,6 +44,8 @@ export const pageQuery = z
       .enum([
         'all',
         'active',
+        'withdrawn',
+        'linkable',
         'following',
         'mine',
         'reviews',
@@ -72,6 +74,7 @@ export const pageQuery = z
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
     limit: z.coerce.number().int().min(1).max(100).default(40),
   })
+  .refine((q) => !['withdrawn', 'linkable'].includes(q.scope) || q.kind === 'requirement')
   .refine((q) => (q.source === undefined && q.conversation === undefined) || q.kind === 'intake')
   .refine(
     (q) =>
@@ -85,6 +88,7 @@ function header(row: Requirement, member?: string): Head {
   return {
     id,
     stage,
+    ...(row.status && { status: row.status }),
     title,
     owner,
     updatedAt,
@@ -119,9 +123,11 @@ function buildFilter({ project, member }: Context, query: Query) {
   }
   if (kind === 'requirement') {
     sort = 'updated DESC,ordinal DESC'
-    if (scope === 'active') where += " AND status<>'done'"
+    if (scope === 'withdrawn') where += " AND status='withdrawn'"
+    if (scope === 'linkable') where += " AND status<>'withdrawn'"
+    if (scope === 'active') where += " AND status NOT IN ('done','withdrawn')"
     if (scope === 'mine') {
-      where += ` AND status<>'done' AND id IN (
+      where += ` AND status NOT IN ('done','withdrawn') AND id IN (
         SELECT id FROM requirement_queue WHERE project=? AND owner=?
         UNION ALL SELECT id FROM requirement_people WHERE project=? AND person=? AND relation='open'
       )`
@@ -136,7 +142,7 @@ function buildFilter({ project, member }: Context, query: Query) {
       if (!allowed(member, 'reviewer')) where += ' AND 0'
       // Match reviewConflict and release approvals before counting or paging.
       where +=
-        ' AND needs_review=1 AND NOT (approving=1 AND (production=1 OR ?=1) AND proposed_by=?)'
+        " AND needs_review=1 AND status<>'withdrawn' AND NOT (approving=1 AND (production=1 OR ?=1) AND proposed_by=?)"
       values.push(Number(project.separateReviews), member.id)
       if (project.separateReviews) {
         where += ` AND (status NOT IN ('review','codeReview','acceptance') OR (
@@ -148,7 +154,7 @@ function buildFilter({ project, member }: Context, query: Query) {
         values.push(member.id, member.id, project.id, member.id)
       }
     }
-    if (scope === 'releases') where += ' AND released=1'
+    if (scope === 'releases') where += " AND released=1 AND status<>'withdrawn'"
     if (resource) {
       where += ' AND resource=?'
       values.push(resource)
@@ -442,7 +448,7 @@ export function links(ctx: Context, id: string, offset = 0, limit = 40) {
     SELECT 'followUp',target,via,subject,reason,originVersion,linked
       FROM requirement_links WHERE project=? AND origin=?
  ), matched AS (
-    SELECT direction,via,subject,reason,originVersion,linked,r.id, r.status AS stage,json_extract(r.body,'$.title') AS title
+    SELECT direction,via,subject,reason,originVersion,linked,r.id, r.status AS state,json_extract(r.body,'$.stage') AS stage,json_extract(r.body,'$.title') AS title
     FROM related JOIN records r ON r.project=? AND r.kind='requirement' AND r.id=related.ref
  )`
   const values = [project.id, id, project.id, id, project.id]
@@ -450,7 +456,7 @@ export function links(ctx: Context, id: string, offset = 0, limit = 40) {
     .prepare(
       sql +
         `
-    SELECT direction,via,subject,reason,originVersion,id,stage,title,count(*) OVER() AS total
+    SELECT direction,via,subject,reason,originVersion,id,state,stage,title,count(*) OVER() AS total
     FROM matched ORDER BY direction DESC,linked DESC,via,subject LIMIT ? OFFSET ?`,
     )
     .all(...values, limit, offset)
@@ -462,8 +468,9 @@ export function links(ctx: Context, id: string, offset = 0, limit = 40) {
   return linkedRequirements.parse({
     offset,
     total,
-    items: rows.map(({ total: _total, ...row }) => ({
+    items: rows.map(({ total: _total, state, ...row }) => ({
       ...row,
+      ...(state === 'withdrawn' && { status: state }),
       originVersion: row.originVersion ?? undefined,
     })),
   })

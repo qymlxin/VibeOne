@@ -25,6 +25,11 @@ export function metrics(store: Store, project: Project, runs: Runs) {
   gauge('requirements', 'Requirements by current delivery stage.', 'stage', stages, (s) =>
     store.count(p, 'requirement', s),
   )
+  lines.push(
+    '# HELP vibeone_withdrawn_requirements Requirements temporarily removed from delivery.',
+    '# TYPE vibeone_withdrawn_requirements gauge',
+    'vibeone_withdrawn_requirements ' + store.count(p, 'requirement', 'withdrawn'),
+  )
   gauge(
     'intake',
     'Incoming items by triage state.',

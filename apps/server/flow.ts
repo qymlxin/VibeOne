@@ -26,7 +26,7 @@ export const openQueue = `
         WHERE ${unresolved} AND requirement IS NOT NULL
       ) AS blocked
     FROM requirement_queue q
-    WHERE q.project=:project AND q.status<>'done'
+    WHERE q.project=:project AND q.status NOT IN ('done','withdrawn')
   )`
 
 function currentWork(db: DatabaseSync, project: string, today: string, selection: FlowSelection) {

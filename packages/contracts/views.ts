@@ -67,7 +67,7 @@ export interface Workspace {
 }
 export type Head = Pick<
   Requirement,
-  'id' | 'updatedAt' | 'title' | 'stage' | 'priority' | 'owner' | 'due' | 'version'
+  'id' | 'updatedAt' | 'title' | 'stage' | 'status' | 'priority' | 'owner' | 'due' | 'version'
 > & {
   release?: Pick<Release, 'state' | 'environment' | 'artifact'>
   assignment?: { owner: boolean; open: number; ready: number }
@@ -80,8 +80,8 @@ export interface BusinessReview {
 }
 export interface Detail {
   businessReview?: BusinessReview
-  iteration?: { id: string; name: string; end: string }
   replySource?: boolean
+  iteration?: { id: string; version: number; name: string; end: string }
   intakeDraft?: string
   promotion?: { path: string[]; index: number; changed: boolean }
   links: Page<Relation>
