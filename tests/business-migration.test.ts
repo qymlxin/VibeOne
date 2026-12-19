@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
 import test, { type TestContext } from 'node:test'
+import { changeDependency } from '../apps/server/dependencies.ts'
+import { dependencyPage } from '../apps/server/dependency-views.ts'
+import { triage } from '../apps/server/intake.ts'
+import { sampleBrief } from './fixtures.ts'
 import { changeWithdrawal, withdrawalLock } from '../apps/server/withdrawal.ts'
 import { flow } from '../apps/server/flow.ts'
 import { Pipelines, confirm, observationBlocks } from '../apps/server/releases.ts'
@@ -189,6 +193,23 @@ test('only an audited, never-sent cancellation permits withdrawal after a review
       }),
     )
   const lock = () => detail(ctx, s.id).withdrawalLock
+  const upstream = s.store.atomic(() =>
+    triage(ctx, { type: 'requirement.create', items: [], value: sampleBrief }),
+  )
+  const add = () =>
+    s.store.atomic(() =>
+      changeDependency(ctx, {
+        type: 'requirement.dependencyAdd',
+        ...ref(),
+        upstream: { id: upstream.id, version: 1 },
+        revision: 0,
+        reason: 'Scope changes',
+      }),
+    )
+  const eligible = () => detail(ctx, s.id).dependencyEditable
+  const choices = () => dependencyPage(ctx, s.id, { view: 'candidates', offset: 0, q: '' })
+  assert.equal(eligible(), false)
+  assert.throws(choices, /调整前置/)
   assert.equal(lock(), 'dispatch')
   await s.pipelines.drain()
   assert.equal(lock(), 'release')
@@ -196,13 +217,21 @@ test('only an audited, never-sent cancellation permits withdrawal after a review
   assert.throws(() => s.act(rework, 'product'), /权限/)
   s.act(rework, 'reviewer')
   assert.equal(lock(), undefined)
+  assert.equal(eligible(), true)
+  assert.equal(detail(s.ctx('viewer'), s.id).dependencyEditable, false)
+  assert.equal(choices().total, 1)
   const original = s.read()
   withdraw()
+  assert.equal(eligible(), false)
+  assert.throws(choices, /调整前置/)
   assert.equal(s.read().status, 'withdrawn')
   s.store.atomic(() =>
     changeWithdrawal(ctx, { type: 'requirement.restore', ...ref(), reason: 'Scope confirmed' }),
   )
   assert.deepEqual(s.read(), { ...original, version: original.version + 2 })
+  assert.equal(eligible(), true)
+  assert.ok(add().id)
+  assert.equal(detail(ctx, s.id).dependencies.waiting[0]?.peer.id, upstream.id)
   const cancelled = s.attempt()
   for (const patch of [
     { action: 'rollback' },
@@ -238,6 +267,9 @@ test('only an audited, never-sent cancellation permits withdrawal after a review
     .run(s.id)
   assert.equal(lock(), 'dispatch')
   assert.throws(withdraw, /下发记录/)
+  assert.equal(eligible(), false)
+  assert.throws(choices, /调整前置/)
+  assert.throws(add, /发布计划/)
   await s.pipelines.drain()
   assert.deepEqual(s.calls, [])
 })

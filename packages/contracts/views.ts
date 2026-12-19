@@ -85,6 +85,7 @@ export interface BusinessReview {
 export interface Detail {
   businessReview?: BusinessReview
   replySource?: boolean
+  dependencyEditable: boolean
   dependencies: DependencyGroup
   withdrawalLock?: WithdrawalLock
   iteration?: { id: string; version: number; name: string; end: string }

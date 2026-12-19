@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react'
 import { allowed } from '../../../packages/contracts/model.ts'
-import { canEditDependencies } from '../../../packages/contracts/dependencies.ts'
 import type { Detail } from '../../../packages/contracts/views.ts'
 import { request, useApp } from './api.ts'
 import { Modal } from './ui.tsx'
@@ -42,7 +41,7 @@ export function Dependencies({ data, stale, release }: Props) {
   const [intent, open] = useState<Intent>()
   const { item, dependencies } = data
   const writable = allowed(ws.member, 'product')
-  const edit = writable && canEditDependencies(item)
+  const edit = writable && data.dependencyEditable
   const outdated = !!stale || workspaceStale
   const path = url + '/requirements/' + item.id + '/dependencies?'
   const history = useCallback(

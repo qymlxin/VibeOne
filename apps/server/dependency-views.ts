@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import {
-  canEditDependencies,
   dependencyPageSize,
   maxDependencyGroup,
   maxDependencyLinks,
@@ -12,7 +11,7 @@ import {
 import type { Page } from '../../packages/contracts/views.ts'
 import { authorize } from './config.ts'
 import type { Context } from './context.ts'
-import { dependencyRevision } from './dependencies.ts'
+import { dependencyRevision, canEditDependencies } from './dependencies.ts'
 import { pendingDependencies, pendingDownstream, pendingQueue } from './dependency-index.ts'
 import { requireThat } from './errors.ts'
 
@@ -181,7 +180,7 @@ export function dependencyPage(ctx: Context, id: string, query: z.infer<typeof d
   const item = store.get(project.id, 'requirement', id)
   const { offset } = query
   if (query.view === 'history') return past(ctx, id, offset)
-  requireThat(canEditDependencies(item), '当前需求不能调整前置', 409)
+  requireThat(canEditDependencies(ctx, item), '当前需求不能调整前置', 409)
   requireThat(
     (dependencySummary(ctx, [id]).get(id)?.waiting.length ?? 0) < maxDependencyLinks,
     '已达前置上限',

@@ -1,19 +1,9 @@
-import type { Actor, RecordBase, Requirement, Stage } from './model.ts'
+import type { Actor, RecordBase, Stage } from './model.ts'
 
 export const maxDependencyLinks = 16
 export const maxDependencyGroup = 256
 export const dependencyPageSize = 12
 export const dependencyReasonLimit = 240
-
-// An existing deployment must remain operable even after returning to development.
-export function canEditDependencies(item: Pick<Requirement, 'status' | 'stage' | 'releases'>) {
-  return (
-    item.status !== 'withdrawn' &&
-    item.stage !== 'done' &&
-    item.stage !== 'observation' &&
-    item.releases.every((plan) => plan.state === 'rejected' && plan.attempts.length === 0)
-  )
-}
 
 type Decision = {
   actor: Actor

@@ -19,6 +19,7 @@ import {
 import { hasReplySource, pendingReplies } from './source-replies.ts'
 import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
+import { canEditDependencies } from './dependencies.ts'
 import { dependencyGroup, dependencyScope, dependencySummary } from './dependency-views.ts'
 import { notificationSummary } from './notifications.ts'
 import { withdrawalLock } from './withdrawal.ts'
@@ -517,6 +518,7 @@ export function detail(ctx: Context, id: string): Detail {
   return {
     item,
     dependencies: dependencyGroup(ctx, id),
+    dependencyEditable: canEditDependencies(ctx, item),
     links: links(ctx, id, 0, 2),
     withdrawalLock:
       allowed(ctx.member, 'product') && item.stage !== 'done' && item.status !== 'withdrawn'

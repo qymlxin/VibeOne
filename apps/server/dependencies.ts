@@ -1,13 +1,23 @@
+import { allowed, type Requirement } from '../../packages/contracts/model.ts'
+import { hasDispatch } from './dispatch-history.ts'
 import type { DependencyCommand } from '../../packages/contracts/commands.ts'
-import {
-  canEditDependencies,
-  maxDependencyGroup,
-  maxDependencyLinks,
-} from '../../packages/contracts/dependencies.ts'
+import { maxDependencyGroup, maxDependencyLinks } from '../../packages/contracts/dependencies.ts'
 import { authorize } from './config.ts'
 import { actor, requireNotWithdrawn, type Context } from './context.ts'
 import { conflict, requireThat } from './errors.ts'
 import { lastDependencyChange, pendingDependencies, pendingDownstream } from './dependency-index.ts'
+
+// An existing deployment must remain operable even after returning to development.
+export function canEditDependencies(ctx: Context, item: Requirement) {
+  return (
+    allowed(ctx.member, 'product') &&
+    item.status !== 'withdrawn' &&
+    item.stage !== 'done' &&
+    item.stage !== 'observation' &&
+    item.releases.every((plan) => plan.state === 'rejected') &&
+    !hasDispatch(ctx, item)
+  )
+}
 
 export function dependencyRevision({ project, store }: Context, id: string) {
   const latest = store.db.prepare(lastDependencyChange).get(project.id, id)
@@ -68,7 +78,11 @@ export function changeDependency(ctx: Context, input: DependencyCommand) {
   authorize(member, 'product')
   const p = project.id
   const downstream = requireNotWithdrawn(store.get(p, 'requirement', input.id, input.version))
-  requireThat(canEditDependencies(downstream), '该需求已有发布计划或下发记录，不能调整前置', 409)
+  requireThat(
+    canEditDependencies(ctx, downstream),
+    '该需求已有发布计划或下发记录，不能调整前置',
+    409,
+  )
   const upstream = store.get(p, 'requirement', input.upstream.id, input.upstream.version)
   requireThat(downstream.id !== upstream.id, '需求不能依赖自身')
   requireThat(upstream.stage !== 'done', '前置已交付，请查阅依赖历史', 409)
