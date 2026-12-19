@@ -75,6 +75,8 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 
 - For a local integration test, install `prometheus`, `promtool`, `alertmanager` and `amtool` on PATH. `npm run verify:monitoring` starts temporary loopback services with private test credentials, simulates an outage and verifies recovery. It uses the same example configuration with temporary local targets. To test the fixed PostgreSQL probe use `bash scripts/test-postgres.sh` with PostgreSQL tools and OpenSSL as an unprivileged account.
 
+- To run `npm run verify:resources` on Linux, put [node_exporter](https://github.com/prometheus/node_exporter) and [Loki](https://grafana.com/docs/loki/latest/reference/loki-http-api/) on PATH. Tested on ARM64 with versions 1.11.1 and 3.7.2. The exercise launches temporary loopback services, reads memory metrics, writes a synthetic error to the temporary log store and checks two thresholds. It verifies that raw lines stay out of responses, probe records and audit notes, and both stopped services produce unknown results. No company configuration is used.
+
 ## Back up and recover
 
 Use the SQLite backup API through the commands below on the volume-owning host. Use a unique destination each time. Protect snapshot directories with encryption, access control and your retention policy. The manifest and SHA-256 checksum help detect damage. Keep and authenticate the trusted manifest separately. The snapshot includes private messages and code evidence. Back up secrets, configuration, source repositories and worker checkouts separately.

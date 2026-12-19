@@ -39,12 +39,13 @@ export function localLab() {
       },
     }
   }
-  async function launch(name: string, args: string[]) {
+  async function launch(name: string, args: string[], onErrorOutput?: (part: string) => void) {
     const child = spawn(name, args, {
       env,
       cwd: scratch,
-      stdio: ['ignore', 'ignore', 'inherit'],
+      stdio: ['ignore', 'ignore', onErrorOutput ? 'pipe' : 'inherit'],
     })
+    if (onErrorOutput) child.stderr?.setEncoding('utf8').on('data', onErrorOutput)
     children.push(child)
     await once(child, 'spawn')
     return child

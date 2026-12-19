@@ -75,6 +75,8 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 - 需要本机联调时，将 `prometheus`、`promtool`、`alertmanager` 和 `amtool` 安装到 PATH。`npm run verify:monitoring` 使用临时凭据和本机服务，在样例配置副本中替换为本机目标，模拟故障并验证恢复。使用无特权账号配合 PostgreSQL 工具与 OpenSSL 运行 `bash scripts/test-postgres.sh`，可验证固定数据库探测。
 
+- 在 Linux 上将 [node_exporter](https://github.com/prometheus/node_exporter) 和 [Loki](https://grafana.com/docs/loki/latest/reference/loki-http-api/) 加入 PATH 后运行 `npm run verify:resources`。已在 ARM64 上用 1.11.1 和 3.7.2 版本验证。演练在回环地址启动临时服务，读取内存指标、向临时日志库写入一条模拟错误并检查两个阈值。还会检查响应、探测记录和审计备注不含日志原文，停掉两个服务后均返回未知。演练不使用企业配置。
+
 ## 备份与恢复
 
 在持有数据卷的主机上运行以下命令，使用 SQLite 在线备份接口。每次使用新的目标目录。对快照执行加密、访问控制和保留策略。清单与 SHA-256 校验值可检测损坏，可信清单需要独立保存并验证来源。快照包含私密消息和代码证据。密钥、配置、源仓库与执行器检出需分别备份。

@@ -140,3 +140,4 @@
 - 设计一次性 CSI 样例驱动下的原始清单实测和第二 Pod 排他校验。
 - 抽出运维演练共用的临时进程、回环端口、环境隔离和清理逻辑。真实 Prometheus 与 Alertmanager 鉴权、故障和恢复再次通过。
 - K3s 与 Kubernetes 样例 CSI 驱动通过原始清单实测，20 GiB RWOP 卷声明绑定，第二个空载 Pod 被拒，替换后保留 SHOP-1。实际容量和灾备需在目标上验证。
+- 新增 verify:resources，Linux ARM64 上 node_exporter 1.11.1 和 Loki 3.7.2 两次通过。核对内存、日志阈值、响应和探测审计不留原文、断连未知。
