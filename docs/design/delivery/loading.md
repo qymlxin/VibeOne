@@ -13,3 +13,7 @@ The 65-case browser run hit a 429 on the administrator inventory while entering 
 ## Combined installer and Kubernetes regression
 
 A validation module imported from a shared resource label expanded the unauthenticated script to 441,243 bytes. Keep the existing 430,000-byte gate. Import only inert labels from the shell and defer validation to the loaded feature. No visual change. In the installer row retain the same visible hierarchy and let the [accessible name](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) contain its title and description. Verify it in light and dark mode. The [dialog](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) returns focus to its launcher on Escape. Check that return, Tab to the next control and press Enter. Avoid forcing focus while the previous popup is still closing.
+
+## Isolate display text from connection templates
+
+In the 462fce4 build the sign-in script was 365,870 bytes. A resource label reached into the full integration catalog. Keep wording, state and appearance identical. Import shared label constants from a small dependency-free module. Reserve template schemas and setup examples for their on-demand pages. Compare built script size, test the existing sign-in, business checks and runtime screens and check for template-only strings before authentication.
