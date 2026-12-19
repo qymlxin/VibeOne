@@ -214,7 +214,7 @@ export function IncidentFields({
         <h3>项目收件箱将收到以下正文</h3>
         <p className="case-snippet">{actionText(snapshot.actions)}</p>
         <p>
-          只复制待整改的标题与期限。请确认标题中没有敏感信息。沿用当前身份和事件来源，每个事件仅可生成一次收件，后续变更不会同步。
+          只复制待整改的标题与期限。请确认标题中没有敏感信息。使用“运维复盘”署名，保留内部事件关联，每个事件仅可生成一次收件，后续变更不会同步。
         </p>
       </div>
     )

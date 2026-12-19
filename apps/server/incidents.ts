@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { IncidentCommand } from '../../packages/contracts/commands.ts'
+import { actionText } from '../../packages/contracts/incident-review.ts'
 import type { Incident } from '../../packages/contracts/model.ts'
 import { actor, type Context, requireNotWithdrawn } from './context.ts'
 import { authorize, digest, type Project } from './config.ts'
@@ -57,21 +58,35 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
         requireThat(!item.requirement, '事件已经关联需求', 409)
         item.requirement = requireNotWithdrawn(store.get(p, 'requirement', c.requirement)).id
         break
-      case 'incident.followUp':
+      case 'incident.followUp': {
         requireThat(!item.intake, '已生成跟进收件', 409)
-        item.intake = receive(
+        const corrective = c.content === 'actions'
+        let text = [item.title, item.detail, item.resolution].filter(Boolean).join('\n')
+        if (corrective) {
+          const book = store.find(p, 'incidentBook', item.id)
+          requireThat(
+            item.status === 'resolved' && book && book.actions.some((a) => a.status === 'open'),
+            '当前没有待整改事项',
+            409,
+          )
+          text = actionText(book.actions)
+        }
+        const receipt = receive(
           store,
           p,
           {
             source: 'incident',
             externalId: item.id,
-            origin: item.requirement ?? item.resource ?? '运维反馈',
-            author: member.name,
-            text: [item.title, item.detail, item.resolution].filter(Boolean).join('\n'),
+            origin: item.requirement ?? (corrective ? '运维整改' : (item.resource ?? '运维反馈')),
+            author: corrective ? '运维复盘' : member.name,
+            text,
           },
           member,
-        ).id
+        )
+        requireThat(!receipt.duplicate, '该事件已有跟进收件，请核对收件箱', 409)
+        item.intake = receipt.id
         break
+      }
     }
     if (item.status === 'resolved') item.resolvedAt ??= item.updatedAt
     item = store.save(p, 'incident', item)

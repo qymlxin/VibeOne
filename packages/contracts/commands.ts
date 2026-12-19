@@ -344,7 +344,10 @@ const operations = [
       z.strictObject({ kind: z.enum(['report', 'verify', 'waive', 'reopen']) }),
     ]),
   }),
-  revision.extend({ type: z.literal('incident.followUp') }),
+  revision.extend({
+    type: z.literal('incident.followUp'),
+    content: z.literal('actions').optional(),
+  }),
   revision.extend({ type: z.literal('incident.link'), requirement: id }),
 ] as const
 const target = z.union([z.literal('backlog'), revision])

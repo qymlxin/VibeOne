@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import type { Permission } from '../packages/contracts/model.ts'
 import { incidentResponse } from '../packages/contracts/incident-response.ts'
 import {
+  actionText,
   updateLimit,
   historyLimit,
   actionLimit,
@@ -13,10 +14,10 @@ import { executeCommand } from '../apps/server/commands.ts'
 import { Runs } from '../apps/server/runs.ts'
 import { createServer } from '../apps/server/server.ts'
 import { Plugins } from '../apps/server/plugins.ts'
-import { page, pageQuery } from '../apps/server/views.ts'
+import { page, pageQuery, links } from '../apps/server/views.ts'
 import { incidentSnapshot } from '../apps/server/incident-review.ts'
 import { acceptAlerts } from '../apps/server/incidents.ts'
-import { scenario, loopback, testKey } from './fixtures.ts'
+import { scenario, loopback, testKey, sampleBrief } from './fixtures.ts'
 function setup(t: TestContext, patch: Record<string, unknown> = {}) {
   const s = scenario(t, patch, () => new Date('2026-12-01T00:00:00Z').toISOString())
   const { store, ctx } = s
@@ -326,4 +327,52 @@ test('history and review limits reserve a path to close the incident follow-up',
   send({ ...action, change: { kind: 'verify' } })
   assert.throws(() => send({ ...action, change: { kind: 'reopen' } }), /上限/)
   assert.equal(read().actions[0]?.history.length, historyLimit)
+})
+
+const follow = { type: 'incident.followUp', content: 'actions' }
+test('a corrective inbox snapshot contains only the reviewed, still open titles and dates, with a traceable product link', (t) => {
+  const { send, resolve, ref, act, read, store, req, ctx, id } = setup(t)
+  assert.throws(() => send(follow), /待整改/)
+  send(log)
+  resolve()
+  assert.throws(() => send(follow), /待整改/)
+  send({ ...review, actions: [improvement, { ...improvement, title: 'Add workload test' }] })
+  const stale = { ...follow, ...ref() }
+  send({ ...action, change: { kind: 'verify' } })
+  assert.throws(() => act(stale), { statusCode: 409 })
+  assert.throws(() => send(follow, 'developer'), { statusCode: 403 })
+  const preview = actionText(read().actions)
+  assert.equal(preview, '事件整改跟进\nA-2 · Add workload test（截止 2026-12-11 UTC）')
+  const key = randomUUID(),
+    body = { ...follow, ...ref() }
+  const receipt = act(body, 'operator', key)
+  assert.deepEqual(act(body, 'operator', key), receipt)
+  const entry = store.get('ONE', 'intake', read().incident.intake!)
+  assert.equal(entry.text, preview)
+  assert.equal(entry.source, 'incident')
+  assert.equal(entry.externalId, id)
+  assert.ok(!/private|operator|developer|Paginate|DB throughput/.test(JSON.stringify(entry)))
+  assert.throws(() => send({ type: 'incident.followUp' }), /已生成/)
+  const { id: child } = act(
+    {
+      type: 'requirement.create',
+      value: sampleBrief,
+      items: [entry.id],
+    },
+    'product',
+  )
+  assert.equal(links(ctx(), req).items[0]?.id, child)
+  assert.equal(links(ctx(), child).items[0]?.subject, id)
+  send({ ...action, action: 'A-2', change: { kind: 'waive' } })
+  assert.equal(store.get('ONE', 'intake', entry.id).text, preview)
+  assert.equal(store.count('ONE', 'intake'), 1)
+})
+test('no existing incident follow-up is ever replaced by a later action snapshot', (t) => {
+  const { send, resolve, read, store } = setup(t)
+  send({ type: 'incident.followUp' })
+  const previous = store.get('ONE', 'intake', read().incident.intake!)
+  resolve()
+  send(review)
+  assert.throws(() => send(follow), /已生成/)
+  assert.deepEqual(store.get('ONE', 'intake', previous.id), previous)
 })
