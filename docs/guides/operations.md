@@ -48,6 +48,10 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 Check the rendered resources before applying the settings, credentials and server to the intended namespace. Prefer a secret manager over keeping the credentials manifest. Configure the ingress and TLS separately. Ensure UID/GID 1000 can access mounts. Provision egress and private CAs for approved systems. Restart after secret rotation. Do not install [the optional probe Role](../../deploy/examples/monitoring/role.yaml) on the workspace by default.
 
+Before accepting a storage class, use an isolated staging namespace. Check that the claim binds as `RWOP`, the server becomes ready and a test record survives a Pod replacement. A second test Pod requesting the same claim must remain unschedulable while the first is active. Delete that Pod before testing replacement. Do this only on disposable data.
+
+The ARM64 K3s 1.36.1 trial used the [CSI hostpath sample](https://github.com/kubernetes-csi/csi-driver-host-path) and the unmodified base. The request for 20 GiB bound with `ReadWriteOncePod`. Scheduling the second Pod failed as expected, and a newly created Pod read the same requirement through the Service. This checks locking and restart behavior in the lab. Measure actual capacity, durability and recovery separately on the target storage.
+
 ## Connect operational resources
 
 Use `resources` in the [example project](../../deploy/examples/project.json). Choose stable IDs, owners and environments. Set `environments[].checks` to resources from that environment. Assign one project/environment identity per physical target and let the external pipeline serialize any changes originating outside VibeOne. Checks run on demand. Users cannot enter arbitrary commands, SQL or request URLs. A service probe that cannot parse a trustworthy result cannot pass observation.

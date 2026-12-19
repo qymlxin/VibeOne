@@ -48,6 +48,10 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 审查渲染结果后将配置、凭据和服务部署到指定命名空间。建议通过密钥管理服务提供凭据，避免保留凭据清单。另行配置入口与 TLS。确保 UID/GID 1000 可访问挂载目录。放行批准的出站目标并按需配置信任根，轮换凭据后重启。[可选的探测角色](../../deploy/examples/monitoring/role.yaml)不应默认授予工作台。
 
+验收存储类型前，在隔离的预发布命名空间检查卷声明是否以 `RWOP` 绑定、服务能否就绪和替换 Pod 后测试记录是否保留。首个 Pod 正常运行时，请求同一卷的第二个测试 Pod 应无法调度。请在测试替换前删除第二个 Pod。这项演练仅使用可丢弃的测试数据。
+
+在 ARM64 K3s 1.36.1 上用 [CSI 样例驱动](https://github.com/kubernetes-csi/csi-driver-host-path) 实测原始清单。20 GiB 卷声明按 `ReadWriteOncePod` 绑定，调度器拒绝了第二个 Pod。替换后，通过 Service 从新 Pod 读取了原需求。这项测试覆盖演练环境中的挂载排他性和重启行为。实际容量、持久性和灾难恢复需在目标存储上另行验收。
+
 ## 接入运维资源
 
 参考[项目示例](../../deploy/examples/project.json)的 `resources`，为每项资源配置稳定编号、归属人和环境。`environments[].checks` 必须引用同环境资源。同一个物理发布目标只用一个项目及环境组合，平台外的发布并发由流水线控制。检查按需执行，用户不能输入任意命令、SQL 或目标地址。无法解析出可信结果时，不能通过上线观察。
