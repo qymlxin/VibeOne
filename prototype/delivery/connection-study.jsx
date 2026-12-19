@@ -1,3 +1,4 @@
+import { assertions, businessInput } from './business-study.jsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
 import { useState } from 'react'
 import {
@@ -422,7 +423,15 @@ const catalog = [
     fields,
     true,
   ),
-  card('基础设施', 'http', 'HTTP', '检查服务状态与依赖可用性。', Activity, fields, true),
+  card(
+    '基础设施',
+    'http',
+    'HTTP',
+    '检查服务连通性，或验证业务响应。',
+    Activity,
+    [...dataFields, fields[2], { id: 'auth', type: 'check', title: '使用独立令牌' }, ...assertions],
+    true,
+  ),
   card('基础设施', 'kubernetes', 'Kubernetes', '验证工作负载副本与镜像摘要。', Cloud, fields, true),
   card(
     '通知与插件',
@@ -475,6 +484,10 @@ export function ConnectionStudy({ Modal }) {
               ]
         }
         prepare={(template, values, installed) => {
+          if (template.kind === 'http') {
+            const { assertion, pointer, jsonValue, textValue, valueType, ...base } = values
+            values = { ...base, ...businessInput(values) }
+          }
           if (template.kind === 'bot') return draft(template, values, installed)
           if (template.kind === 'kubeobject') {
             if (!/^https:\/\/[^/?#]+$/.test(values.url))
