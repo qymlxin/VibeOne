@@ -148,3 +148,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Observation and closure now verify selected container, UID, generation, replicas and approved image. Archive only the identity and digest. 29 focused tests and a scoped real K3s read passed, including a 2/2 workload on the wrong digest.
 - Reused the verified image study in the release form and target summary. Chrome passed digest validation, explicit selection of a fresh read, signing details, ordinary multi-stage plans and accessibility in both themes. A narrow screenshot exposed the sticky footer partially covering the focused strategy field.
 - Documented the observed action bar overlap and the keyboard, resize and submission failure checks for a form-only layout.
+- The image study now has separate scrollable fields and persistent actions. Tab and reverse Tab, 1280×960 to 320×620 and 720×340, focused errors and corrected input passed in both themes.

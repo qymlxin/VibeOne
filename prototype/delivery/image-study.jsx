@@ -1,3 +1,5 @@
+import './form-frame.css'
+import { useFormFocus } from './form-focus.ts'
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { ImageDestination, FallbackInput, fallbackIssue } from '../../apps/web/src/image-target.tsx'
@@ -14,6 +16,7 @@ const fallback = 'sha256:' + 'a'.repeat(64)
 export function ImageStudy({ Modal }) {
   const [dark, theme] = useState(false)
   const [open, toggle] = useState(false)
+  const [error, fail] = useState('')
   const [ready, inspect] = useState(true)
   const [entry, change] = useState('')
   const [pending, submit] = useState(false)
@@ -45,6 +48,7 @@ export function ImageStudy({ Modal }) {
         <button
           className="primary"
           onClick={() => {
+            fail('')
             change('')
             toggle(true)
           }}
@@ -63,36 +67,68 @@ export function ImageStudy({ Modal }) {
       </div>
       {open && (
         <Modal title="创建发布计划 · SHOP-45" close={() => toggle(false)}>
-          <label>
-            目标环境
-            <select disabled>
-              <option>线上集群 · 生产</option>
-            </select>
-          </label>
-          <ImageDestination target={target} artifact={artifact} />
-          <FallbackInput
-            target={target}
-            artifact={artifact}
-            entry={entry}
-            change={change}
-            recent={ready ? fallback : undefined}
-          />
-          <label>
-            策略与回滚条件
-            <textarea rows={3} defaultValue="滚动发布，连续 5 分钟错误率超过 1% 申请回滚。" />
-          </label>
-          <button
-            className="primary"
+          <Frame
+            error={error}
+            fail={fail}
             disabled={!!fallbackIssue(target, artifact, entry)}
-            onClick={() => {
+            save={() => {
               submit(true)
               toggle(false)
             }}
           >
-            模拟提交
-          </button>
+            <label>
+              目标环境
+              <select disabled>
+                <option>线上集群 · 生产</option>
+              </select>
+            </label>
+            <ImageDestination target={target} artifact={artifact} />
+            <FallbackInput
+              target={target}
+              artifact={artifact}
+              entry={entry}
+              change={change}
+              recent={ready ? fallback : undefined}
+            />
+            <label>
+              策略与回滚条件
+              <textarea rows={3} defaultValue="滚动发布，连续 5 分钟错误率超过 1% 申请回滚。" />
+            </label>
+          </Frame>
         </Modal>
       )}
     </main>
+  )
+}
+
+function Frame({ children, error, fail, disabled, save }) {
+  const ref = useFormFocus(error)
+  return (
+    <form
+      className="form-frame"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+      onChange={() => fail('')}
+    >
+      <div className="form-fields" ref={ref}>
+        <fieldset>{children}</fieldset>
+        {error && (
+          <p data-submit-error role="alert" tabIndex={-1}>
+            {error}
+          </p>
+        )}
+      </div>
+      <footer className="actions">
+        <button type="button" onClick={() => fail('版本已更新，请刷新后重试')}>
+          模拟失败
+        </button>
+        <span className="grow" />
+        <button className="primary" type="submit" disabled={disabled}>
+          模拟提交
+        </button>
+      </footer>
+    </form>
   )
 }
