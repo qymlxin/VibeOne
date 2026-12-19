@@ -60,6 +60,7 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | --- | --- |
 | `http` | GET the exact endpoint. 2xx is healthy. Redirects are disabled. |
 | `node` | Linux node exporter metrics. Available memory must be at least 5% of total. |
+| `runtime` | [Authenticated release status](runtimes.md). Check the active policy fingerprint, digest, traffic allocation and service health. |
 | `kubernetes` | GET one named Deployment. Generation, desired, total, updated, ready and available replica counts must agree, with a positive desired count. |
 | `postgres` | Verified TLS connection, read-only session and fixed `SELECT 1 AS health`. Provide a restricted database login. |
 | `prometheus` | Instant query returning a nonempty vector or scalar of finite samples within five minutes. Apply `gte` to the minimum or `lte` to the maximum. |

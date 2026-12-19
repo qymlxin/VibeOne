@@ -59,3 +59,5 @@ Accept a subscription with HTTP 2xx after durable storage. Failed deliveries ret
 `Scope` supports reverse-order cleanup. `Registry` checks ownership generations when contributions are replaced. The delivery service does not load external executable plugins or coding provider extensions. [Previous desktop SDK](https://github.com/qymlxin/VibeOne/tree/2820a8a/packages/plugin-sdk).
 
 For [image-bound Kubernetes delivery](../../docs/design/delivery/kubernetes.md), pass a trusted `image` object in the destination with `namespace`, `deployment`, `uid`, `container`, `repository` and `package`. `readDeployment` compares these six fields exactly. A missing, unexpected or changed binding fails even with a valid signature. Keep this configuration independent of incoming events.
+
+For [host and gateway deployments](../../docs/guides/runtimes.md), use the trusted `runtime` binding emitted by the receiver. `readDeployment` checks `kind`, `name`, `scope`, `package` and `profile`. A request cannot carry both `image` and `runtime`. Never derive the binding from the incoming CloudEvent.

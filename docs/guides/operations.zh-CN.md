@@ -60,6 +60,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | --- | --- |
 | `http` | GET 指定端点，仅 2xx 通过，禁止重定向。 |
 | `node` | Linux node exporter 指标，可用内存至少为总内存的 5%。 |
+| `runtime` | [鉴权发布状态](runtimes.zh-CN.md)。核对策略指纹、当前版本摘要、流量分配和服务健康。 |
 | `kubernetes` | GET 单个指定 Deployment。代次一致，期望副本数大于零，总数、更新、就绪、可用副本数都等于期望值。 |
 | `postgres` | 校验证书的 TLS 连接，只读会话下固定执行 `SELECT 1 AS health`。使用受限数据库账号。 |
 | `prometheus` | 即时查询，要求非空向量或标量，样本在五分钟内且为有限值。`gte` 检查最小值，`lte` 检查最大值。 |

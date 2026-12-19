@@ -1,0 +1,77 @@
+# 发布应用与调整流量
+
+[English](runtimes.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md)
+
+## 准备独立目标
+
+每个受管环境选择一个独立的 Linux 控制端。现有 GitOps 或发布流水线可继续使用[签名 Webhook](integration.zh-CN.md)。使用专用、可信的系统账户和主机运行接收器。Docker 守护进程控制权限按根权限管理。隔离工作台、AI 执行器与业务应用的凭据。禁止在 AI 检出目录运行接收器。避免应用接触签名密钥、执行日志、已入库文件和服务管理器。共用系统用户的 PM2 或用户服务只适合相互信任的工作负载。对强隔离场景使用容器或独立受信控制端。
+
+```sh
+npm ci --workspace=@vibeone/deployer --omit=dev --ignore-scripts
+umask 077
+R="$PWD/.vibeone/orders-canary"
+mkdir -p "$R/secrets"
+cp -n deploy/examples/runtime/docker.json "$R/config.json"
+npm run -s runtime -- target "$R"
+```
+
+选择对应的 JSON 示例，按现场设置路径、服务名、端口、项目、环境、CI 包名和工作台 HTTPS 源地址。服务状态检查通过固定的本地 HTTP 端口进行。使用可信 PATH。导出 `target` 前先确定主机目录及输入文件。该命令只输出可登记的策略绑定，不读取密钥。策略修改后先完成旧操作，备份原日志，再用新的专属日志重新绑定并审批。同一服务只能有一个写入控制端。
+
+在 `$R` 内挂载不同的 `secrets/DEPLOY_SIGN`、`secrets/DEPLOY_RECEIPT` 和 `secrets/RUNTIME_READ` 文件。各用至少 32 位可打印非空格 ASCII 高熵独立值。分别对应环境签名密钥、回执密钥和资源只读凭据。工作台采用 Webhook 环境及 `runtime` 资源，原样登记 `target` 的输出。[示例](../../deploy/examples/project.json)还要求独立 HTTP 业务探针。密钥保存在文件内。对 `/deploy` 和 `/status` 使用受信 HTTPS 代理，保留请求原文、查询参数和鉴权，禁用缓存并限制访问源。不要公开 `/readyz` 或守护进程套接字。
+
+## 容器目标
+
+使用受信镜像供应链预置仓库中两个版本的摘要。沿用 [Kubernetes](kubernetes.zh-CN.md) 的 CI 制品约定，例如 `pkg:oci/orders@sha256%3A` 后接 64 个十六进制字符。将 `OLD`、`NEW` 设置成完整的 `sha256:…` 摘要。审批证据禁止使用可变标签。
+
+- **Docker 或无特权 Podman**。运行 `npm run -s runtime -- render "$R" "$OLD"` 获取专用容器的 JSON 参数列表。审阅后在本机按参数创建，再启动具名容器。接收器核对标记、端口、摘要和无挂载条件。预留短暂停机窗口。先创建候选容器，停用原实例并更名为 `<name>-vo-previous`，再启动新实例。下次切换仅可移除之前已停止的受管备用容器。预留后缀 `-vo-next` 与 `-vo-previous`。禁止用于持久化数据。
+
+- **Docker Compose**。将审核过的独立基础文件 SHA-256 写入 `checksum`，摘要包含结尾换行。目标服务使用单个既有副本。其他文件、路径、网络和环境由运维人员控制。按下面命令生成首个受管覆盖文件，选择新路径。后续始终使用两个文件、相同项目名称和 `--env-file /dev/null`。发布仅设置选定镜像，禁用构建、拉取和依赖变更。
+
+```sh
+npm run -s runtime -- render "$R" "$OLD" > /srv/shop/orders.version.yaml
+docker compose --env-file /dev/null --project-name shop \
+  -f /srv/shop/compose.yaml -f /srv/shop/orders.version.yaml \
+  up -d --no-deps --no-build --pull never --wait orders
+```
+
+- **Docker Swarm**。预先创建副本服务并添加服务标记 `io.vibeone.managed=orders`，将 `orders` 换成实际名称，绑定 25 位服务 ID。在管理节点配置滚动策略，确保所有可调度节点可获取批准的摘要。接收器检查本地镜像，更新后等待所有期望副本均运行该摘要且本地探针通过。
+
+## 进程与网关制品包
+
+在 CI 构建干净、独立的产物目录。使用 [OCI 镜像布局](https://github.com/opencontainers/image-spec/blob/main/image-layout.md) 存储 VibeOne 发布制品，每个文件一个描述符。上限为 8192 个文件、共 1 GiB。打包编译后的分发目录，排除软硬链接、特殊文件、密钥文件及凭据。通过可信制品通道传递目录。CI 要报告 `pack` 输出的**清单摘要**。在目标主机执行 `stage`，传入独立核对的摘要。旧版与候选版本都需提前入库。
+
+```sh
+npm run -s runtime -- pack ./release-output ./orders.oci
+npm run -s runtime -- stage ./orders.oci /srv/shop "$NEW"
+npm run -s runtime -- check "$R"
+```
+
+- **PM2 和 systemd**。在 `profile.home` 下将初始相对符号链接 `current` 指向 `releases/<旧版摘要的64位十六进制字符>`。可信的固定启动程序在启动时加载 `current`。从启动时解析的目录获取摘要，在健康端点返回 `X-VibeOne-Release: sha256:…`。不要在每次请求时重新读取链接。先用精确名称注册 PM2 应用，或配置用户服务 `<name>.service`。接收器原子切换链接并调用 `pm2 reload <name>` 或 `systemctl --user restart <name>.service`。
+
+- **NGINX 和 Traefik**。在每个版本中按 `routes/<name>.json` 放置[分流文件](../../deploy/examples/runtime/routes/orders.json)。选择 1 至 8 个不同的本地已授权上游，正整数百分比总和须为 100。`host`、`prefix` 和上游地址由本机绑定。启动前用 `render` 输出首个配置文件。[NGINX 示例](../../deploy/examples/runtime/nginx.conf) 包含一个生成文件，固定实际主配置摘要。[Traefik 示例](../../deploy/examples/runtime/traefik.yaml) 监听整个目录，原子替换时保证父目录可见。使用独立可写目录，并在 TLS 入口后方接入受信 HTTP 服务。放行前缀下的健康路径，例如 `/orders/healthz`。接收器核对文件、各启用上游、携带指定 Host 的真实路由及响应标记。小样本的实际请求比例可能偏离权重。
+
+## 运行及核对
+
+```sh
+npm run -s runtime -- inspect "$R" "$NEW"
+npm run runtime -- serve "$R"
+```
+
+接收器仅监听回环地址。在工作台创建发布计划，选择环境并核验变更。最近一次通过的结果绑定申请人及需求修订，有效期十分钟。核对前后版本、权重和策略指纹。经独立审批后下发一次。202 仅表示已持久化接收。检查后续回执，重新执行运行版本和业务探针，处理关联事件后再收口。回滚有独立审批。回滚窗口内保留旧版。
+
+```sh
+npm run runtime -- status "$R"
+npm run runtime -- recover "$R" "$ATTEMPT"
+```
+
+恢复前停止接收器，使用发布记录中的尝试编号。`recover` 核对实际身份或重发已记录的回执，不会重复操作业务服务。已确认的激活失败可核对回执并申请回滚。切换中断时先对照日志、引擎、端口、文件、标记及在运行的进程。只有原版本和身份均完整且确认没有在途操作时，才能加 `--verified-unchanged` 记录失败。未能判断的状态交由运维人员处理。禁止删除日志解锁。
+
+## 复现 Linux 验收
+
+仅使用一次性 Linux 虚拟机。准备带 Compose 的 Docker、单节点 Swarm、无特权 Podman、PM2、systemd 用户会话，并将 NGINX 与 Traefik 加入 PATH。在隔离网络的 `127.0.0.1:5050` 启动临时镜像仓库。安装带 `httpd` 的静态 BusyBox。使用干净目录中的 [lab.Dockerfile](../../deploy/examples/runtime/lab.Dockerfile)、名为 `busybox` 的静态程序和 `index.html` 构建镜像，第一版内容为 `old`，第二版为 `new`。推送到回环仓库，并在两种引擎中提前拉取两个摘要。不要外发测试镜像。
+
+```sh
+npm run verify:runtimes -- --disposable 127.0.0.1:5050/vo/orders "$OLD" "$NEW"
+```
+
+可追加一种或多种引擎编号进行定向检查。脚本会创建真实资源和临时监听器，验证伪造及重复请求、线上摘要与 HTTP 响应、各网关 20 次请求的 25/75 分流、错误域名拒绝、回滚及每个目标两份鉴权回执。回调服务为本地测试端。验证范围为单台 Linux 主机，多节点调度、TLS 入口、生产负载和供应商权限需单独验收。

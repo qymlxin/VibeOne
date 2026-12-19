@@ -9,10 +9,14 @@
 3. [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
 4. [Deploy, monitor, back up and restore](guides/operations.md)
 5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
-6. [Prepare and verify a private pilot package](guides/pilot.md)
+6. [Deploy services and control gateway traffic](guides/runtimes.md)
+7. [Prepare and verify a private pilot package](guides/pilot.md)
 
 ## Design records
 
+- [Company acceptance](design/delivery/company.md)
+- [Project membership](design/delivery/directory.md)
+- [Host and gateway targets](design/delivery/runtimes.md)
 - [Research](design/delivery/research.md)
 - [Product and roles](design/delivery/product.md)
 - [Workspace](design/delivery/interface.md)

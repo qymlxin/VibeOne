@@ -34,7 +34,8 @@ Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integra
 | [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
 | [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub, GitLab Issues and Jira Cloud, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
 | [Kubernetes releases](docs/guides/kubernetes.md) | Optional isolated receiver, approved digests, live verification and independently approved rollback. |
-| [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, six resource types, Prometheus, incidents, recovery and rollback. |
+| [Host and gateway releases](docs/guides/runtimes.md) | Docker, Podman, Compose, Swarm, PM2, systemd and weighted traffic through NGINX or Traefik. |
+| [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, seven resource types, Prometheus, incidents, recovery and rollback. |
 | [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
 
 Use one instance per company with a single SQLite writer. Keep workers, vendor credentials and production deployment authority separate. The service delegates deployment to the customer’s own pipeline. A human approves each gate. Operators need a verified result and fresh observations to close a delivery. The current UI is in Simplified Chinese.

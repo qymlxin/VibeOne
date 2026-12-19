@@ -59,3 +59,5 @@ export function receiptFor(job, verifiedResult) {
 `Scope` 支持逆序清理，`Registry` 在替换扩展时检查归属代次。交付服务不加载外部可执行插件或编码供应商扩展。[原桌面 SDK](https://github.com/qymlxin/VibeOne/tree/2820a8a/packages/plugin-sdk)。
 
 对于[绑定镜像的 Kubernetes 发布](../../docs/design/delivery/kubernetes.zh-CN.md)，在接收端配置中指定可信 `image` 对象，包含 `namespace`、`deployment`、`uid`、`container`、`repository`、`package`。`readDeployment` 会逐项核对。即使签名有效，也会拒绝缺失、多余或不一致的映射。配置需独立维护，不得从来件推导。
+
+[主机与网关发布](../../docs/guides/runtimes.zh-CN.md)使用接收器生成的可信 `runtime` 绑定。`readDeployment` 核对 `kind`、`name`、`scope`、`package` 和 `profile`。同一请求不能同时指定 `image` 和 `runtime`。禁止从收到的 CloudEvent 推导绑定。
