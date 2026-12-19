@@ -6,9 +6,9 @@ import {
   WithdrawalDialog,
   WithdrawalNotice,
   workFilters,
-} from './withdrawal-view.tsx'
+} from '../../apps/web/src/withdrawal-view.tsx'
 import '../../apps/web/src/form-frame.css'
-import '../../apps/web/src/feedback-view.css'
+import { FeedbackView } from '../../apps/web/src/feedback-view.tsx'
 
 const seed = {
   id: 'VO-127',
@@ -215,29 +215,29 @@ export function WithdrawalStudy({ Modal }) {
         </article>
       </div>
       {receipts && (
-        <Modal title="回告记录" close={() => showReceipts(false)}>
-          <div className="form-frame feedback-form">
-            <div className="form-fields">
-              <p>需求已撤回，仅供查看历史回告。</p>
-              <div className="feedback-history">
-                <h3>发送记录</h3>
-                <article className="feedback-receipt">
-                  <div>
-                    <strong>进度回告</strong>
-                    <small>平台已受理</small>
-                  </div>
-                  <span>订单服务 · 工单 #239</span>
-                  <small>林知夏 · 2026/12/08 10:12:00 · 第 1 次</small>
-                </article>
-              </div>
-            </div>
-            <footer className="actions">
-              <button type="button" className="outline" onClick={() => showReceipts(false)}>
-                完成
-              </button>
-            </footer>
-          </div>
-        </Modal>
+        <FeedbackView
+          Modal={Modal}
+          close={() => showReceipts(false)}
+          historyOnly
+          load={async () => ({
+            targets: [],
+            history: [
+              {
+                id: 'history',
+                version: 1,
+                title: '进度回告',
+                state: 'accepted',
+                at: '2026-12-08T02:12:00.000Z',
+                actor: '林知夏',
+                attempts: 1,
+                target: '订单服务 · 工单 #239',
+              },
+            ],
+          })}
+          act={async () => {
+            throw Error('回告记录只读')
+          }}
+        />
       )}
       {visible && (
         <WithdrawalDialog

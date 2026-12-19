@@ -69,7 +69,7 @@ export function RequirementPicker({
   optional?: boolean
 }) {
   const [text, search] = useState('')
-  const list = usePage('requirement', onlyActive ? 'active' : 'all', text)
+  const list = usePage('requirement', onlyActive ? 'active' : 'linkable', text)
   return (
     <div className="lookup">
       <label>

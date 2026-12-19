@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useVisibleTab } from './visible-tab.ts'
 import {
   CalendarDays,
@@ -20,12 +20,20 @@ import {
   Icon,
   MemberName,
   MenuButton,
+  Modal,
   Pager,
   Priority,
   SearchBox,
   Status,
   Waiting,
 } from './ui.tsx'
+import {
+  WithdrawalDialog,
+  WithdrawalNotice,
+  WithdrawnStatus,
+  workFilters,
+  type Intent,
+} from './withdrawal-view.tsx'
 import { useHandover, WorkHandoverButton } from './ownership.tsx'
 import { DefinitionForm } from './forms.tsx'
 import {
@@ -80,8 +88,13 @@ function Back() {
     </span>
   )
 }
-type HandoverAction = { handover?: () => void }
-function Document({ data, handover }: DetailProps & HandoverAction) {
+type Actions = {
+  handover?: () => void
+  change?: (target: Intent) => void
+  sync: (withdrawn: boolean) => void
+  focus?: () => void
+}
+function Document({ data, handover, change, sync, focus }: DetailProps & Actions) {
   const { current, ws, go, apply, notify } = useApp()
   const [modal, open] = useState<ReactNode>(),
     [saving, save] = useState(false)
@@ -89,6 +102,33 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
     tab = current.tab,
     followed = ws.favorites.includes(item.id)
   const [showFindings, requestFindings] = useState(false)
+  const withdrawn = item.status === 'withdrawn'
+  const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (current.id === item.id) sync(withdrawn)
+  }, [current.id, item.id, withdrawn, sync])
+  useEffect(() => {
+    if (!focus) return
+    const frame = requestAnimationFrame(() => {
+      title.current?.focus()
+      focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focus])
+  const edit =
+    change && item.stage !== 'done'
+      ? () =>
+          change({
+            id: item.id,
+            title: item.title,
+            stage: item.stage,
+            version: item.version,
+            pending: item.tasks.filter((task) => task.status !== 'done').length,
+            iteration: data.iteration,
+            withdrawal: item.withdrawal,
+            recheck: item.stage === 'development' && !!ws.quality,
+          })
+      : undefined
   const tabs = useVisibleTab(tab)
   const visit = (tab: Tab) => go('work', item.id, tab)
   function queue(task?: Task, instruction?: string) {
@@ -137,28 +177,34 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
           disabled={saving}
           onClick={toggle}
         />
-        <button
-          className="outline small"
-          onClick={() => (blocked(data) || item.stage === 'done' ? visit('agents') : queue())}
-        >
-          <Sparkles size={15} />
-          AI 协作
-        </button>
+        {!withdrawn && (
+          <button
+            className="outline small"
+            onClick={() => (blocked(data) || item.stage === 'done' ? visit('agents') : queue())}
+          >
+            <Sparkles size={15} />
+            AI 协作
+          </button>
+        )}
       </div>
       <div className="scroll paper">
         <div className="content">
           <div className="heading">
-            <h1>{item.title}</h1>
-            <NextStep
-              data={data}
-              viewFindings={() => {
-                requestFindings(true)
-                visit('design')
-              }}
-            />
+            <h1 ref={title} tabIndex={-1}>
+              {item.title}
+            </h1>
+            {!withdrawn && (
+              <NextStep
+                data={data}
+                viewFindings={() => {
+                  requestFindings(true)
+                  visit('design')
+                }}
+              />
+            )}
           </div>
           <div className="meta">
-            <Status stage={item.stage} />
+            {withdrawn ? <WithdrawnStatus /> : <Status stage={item.stage} />}
             <Priority level={item.priority} />
             <MemberName id={item.owner} />
             {item.due && (
@@ -168,7 +214,18 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
               </span>
             )}
           </div>
-          <Rail stage={item.stage} visit={visit} />
+          {withdrawn ? (
+            item.withdrawal && (
+              <WithdrawalNotice
+                stage={item.stage}
+                record={item.withdrawal}
+                restore={edit}
+                visit={(id) => go('iterations', id)}
+              />
+            )
+          ) : (
+            <Rail stage={item.stage} visit={visit} />
+          )}
           <div className="tabs" ref={tabs}>
             {(Object.keys(tabLabels) as Tab[]).map((t) => (
               <button
@@ -182,7 +239,7 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
               </button>
             ))}
           </div>
-          {blocked(data) && tab !== 'agents' && (
+          {!withdrawn && blocked(data) && tab !== 'agents' && (
             <div className="note info list-actions">
               AI 执行期间暂停需求变更。
               <button className="link" onClick={() => visit('agents')}>
@@ -192,7 +249,7 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
             </div>
           )}
           {tab === 'overview' ? (
-            <Overview data={data} handover={handover} />
+            <Overview data={data} handover={handover} withdraw={edit} />
           ) : tab === 'design' ? (
             <Planning
               data={data}
@@ -215,7 +272,7 @@ function Document({ data, handover }: DetailProps & HandoverAction) {
     </>
   )
 }
-function Body({ id, handover }: { id: string } & HandoverAction) {
+function Body({ id, ...actions }: { id: string } & Actions) {
   const { current } = useApp()
   const { data, error, refetch } = useEndpoint<Detail>(
     '/requirements/' + id,
@@ -233,7 +290,7 @@ function Body({ id, handover }: { id: string } & HandoverAction) {
     )
   return (
     <>
-      <Document data={data} handover={handover} />
+      <Document key={data.item.status ?? 'active'} data={data} {...actions} />
       {error && (
         <div className="error" role="alert">
           {failure(error)} <button onClick={() => void refetch()}>重试</button>
@@ -242,12 +299,24 @@ function Body({ id, handover }: { id: string } & HandoverAction) {
     </>
   )
 }
-type Filter = 'active' | 'all' | 'following' | 'mine'
+type Filter = keyof typeof workFilters
 export function Requirements() {
-  const { go, current, ws } = useApp()
+  const { go, current, ws, notify, apply, refresh, workspaceStale } = useApp()
+  const [target, choose] = useState<Intent>()
+  const [focusAfter, focus] = useState<string>()
+  const focused = useCallback(() => focus(undefined), [])
   const [q, search] = useState(''),
     [scope, set] = useState<Filter>('active'),
     [adding, show] = useState(false)
+  const sync = useCallback((withdrawn: boolean) => {
+    set((filter) =>
+      filter === 'active' && withdrawn
+        ? 'withdrawn'
+        : filter === 'withdrawn' && !withdrawn
+          ? 'active'
+          : filter,
+    )
+  }, [])
   const page = usePage('requirement', scope, q)
   const rows = useRef<HTMLDivElement>(null)
   const canCreate = allowed(ws.member, 'product')
@@ -291,14 +360,24 @@ export function Requirements() {
             )}
           </div>
           <SearchBox value={q} change={search} />
-          <Filters
-            options={{ active: '进行中', all: '全部', following: '已关注', mine: '我负责' }}
-            value={scope}
-            change={(next) => {
-              if (next !== scope && (next === 'mine' || scope === 'mine') && current.id) go('work')
-              set(next)
-            }}
-          />
+          <div className="rw-filter">
+            <Filters
+              options={workFilters}
+              value={scope}
+              change={(next) => {
+                if (
+                  next !== scope &&
+                  (next === 'mine' ||
+                    scope === 'mine' ||
+                    next === 'withdrawn' ||
+                    scope === 'withdrawn') &&
+                  current.id
+                )
+                  go('work')
+                set(next)
+              }}
+            />
+          </div>
         </div>
         <div className="scroll rows" ref={rows}>
           {page.error || !page.data ? (
@@ -317,7 +396,7 @@ export function Requirements() {
                 </div>
                 <strong>{i.title}</strong>
                 <div>
-                  <Status stage={i.stage} />
+                  {i.status === 'withdrawn' ? <WithdrawnStatus /> : <Status stage={i.stage} />}
                   <Priority level={i.priority} />
                   <span className="grow" />
                   <MemberName id={i.owner} avatarOnly />
@@ -345,7 +424,9 @@ export function Requirements() {
                   ? '还没有关注的需求'
                   : scope === 'mine'
                     ? '暂无我负责的工作'
-                    : '这里暂时没有需求'}
+                    : scope === 'withdrawn'
+                      ? '暂无已撤回的需求'
+                      : '这里暂时没有需求'}
             </Empty>
           )}
         </div>
@@ -356,6 +437,9 @@ export function Requirements() {
           <Body
             key={id}
             id={id}
+            sync={sync}
+            focus={focusAfter === id ? focused : undefined}
+            change={canCreate ? choose : undefined}
             handover={canCreate ? () => handover.open({ requirement: id }) : undefined}
           />
         ) : page.isPending ? (
@@ -371,12 +455,36 @@ export function Requirements() {
               )
             }
           >
-            {q || scope === 'following' || scope === 'mine'
+            {q || scope === 'following' || scope === 'mine' || scope === 'withdrawn'
               ? '切换筛选条件或清空搜索。'
               : '从左边选择需求，或去收件箱整理新反馈。'}
           </Empty>
         )}
       </main>
+      {target && canCreate && (
+        <WithdrawalDialog
+          Modal={Modal}
+          target={target}
+          project={ws.project.name + ' · ' + ws.project.id}
+          stale={workspaceStale}
+          close={() => choose(undefined)}
+          reload={() => {
+            choose(undefined)
+            go('work', target.id, 'overview')
+            void refresh()
+          }}
+          save={async (input, key) => {
+            await apply(input, key)
+            const withdrawn = input.type === 'requirement.withdraw'
+            choose(undefined)
+            set(withdrawn ? 'withdrawn' : 'active')
+            page.jump(0)
+            go('work', input.id, 'overview')
+            focus(input.id)
+            notify(withdrawn ? '已记录撤回，保留原需求和历史' : '已记录恢复，需求回到待排期')
+          }}
+        />
+      )}
       {handover.dialog}
       {adding && <DefinitionForm close={() => show(false)} />}
     </>

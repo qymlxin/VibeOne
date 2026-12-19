@@ -12,7 +12,11 @@ import './build.css'
 
 export function BuildPanel({ item, build }: { item: Requirement; build?: Build }) {
   const { ws } = useApp()
-  if (!build && (!ws.quality || !['development', 'release'].includes(item.stage))) return null
+  if (
+    !build &&
+    (item.status === 'withdrawn' || !ws.quality || !['development', 'release'].includes(item.stage))
+  )
+    return null
   const frozen = !!item.build
   const required = ws.quality?.required ?? build?.required ?? []
   const checks = new Set([...required, ...(build?.checks.map((c) => c.name) ?? [])])
@@ -84,7 +88,7 @@ export function BuildPanel({ item, build }: { item: Requirement; build?: Build }
         />
       )}
       <MergeCheck requirement={item.id} policy={ws.quality?.merge} evidence={build?.merge} />
-      {stale ? (
+      {item.status === 'withdrawn' ? null : stale ? (
         <p className="warn">
           构建证据与当前策略不符。
           {frozen || item.stage === 'release' ? '请退回开发。' : '请 CI 重新上报。'}

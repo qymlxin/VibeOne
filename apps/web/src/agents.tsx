@@ -572,31 +572,33 @@ export function Agents({ data, queue }: DetailProps & { queue: () => void }) {
           </button>
         )}
       </div>
-      <div className="note">
-        <div className="clusters">
-          <Network size={16} />
-          {engines.map((e) => (
-            <span key={e} className={ws.available.includes(e) ? 'good' : 'muted'}>
-              {engineText[e]} ·{' '}
-              {ws.capacity && !ws.capacity.engines.includes(e)
-                ? '项目未开放'
-                : ws.available.includes(e)
-                  ? '在线'
-                  : '未连接'}
-            </span>
-          ))}
-          <span className="grow" />
-          <button className="link" onClick={() => go('integrations')}>
-            集成状态
-            <ChevronRight size={14} />
-          </button>
+      {data.item.status !== 'withdrawn' && (
+        <div className="note">
+          <div className="clusters">
+            <Network size={16} />
+            {engines.map((e) => (
+              <span key={e} className={ws.available.includes(e) ? 'good' : 'muted'}>
+                {engineText[e]} ·{' '}
+                {ws.capacity && !ws.capacity.engines.includes(e)
+                  ? '项目未开放'
+                  : ws.available.includes(e)
+                    ? '在线'
+                    : '未连接'}
+              </span>
+            ))}
+            <span className="grow" />
+            <button className="link" onClick={() => go('integrations')}>
+              集成状态
+              <ChevronRight size={14} />
+            </button>
+          </div>
+          <p>
+            {!ws.available.length
+              ? '请管理员启动项目执行器。当前可以手工推进需求。'
+              : '创建执行后会冻结上下文，运行期间暂停工作流变更。'}
+          </p>
         </div>
-        <p>
-          {!ws.available.length
-            ? '请管理员启动项目执行器。当前可以手工推进需求。'
-            : '创建执行后会冻结上下文，运行期间暂停工作流变更。'}
-        </p>
-      </div>
+      )}
       {!data.runs.length && <Empty>此需求尚无执行记录。</Empty>}
       {data.runs.map((r) => (
         <section key={r.id}>

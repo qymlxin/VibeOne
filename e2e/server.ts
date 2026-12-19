@@ -60,6 +60,10 @@ Object.assign(cfg, {
     { id: 'handoff_dev', key: 'USER_HANDOFF_DEV' },
     { id: 'handoff_qa', key: 'USER_HANDOFF_QA' },
     { id: 'handoff_viewer', key: 'USER_HANDOFF_VIEWER' },
+    { id: 'withdraw_admin', key: 'USER_WITHDRAW_ADMIN' },
+    { id: 'withdraw_product', key: 'USER_WITHDRAW_PRODUCT' },
+    { id: 'withdraw_reviewer', key: 'USER_WITHDRAW_REVIEWER' },
+    { id: 'withdraw_viewer', key: 'USER_WITHDRAW_VIEWER' },
     { id: 'plan_admin', key: 'USER_PLAN_ADMIN' },
     { id: 'plan_product', key: 'USER_PLAN_PRODUCT' },
     { id: 'plan_viewer', key: 'USER_PLAN_VIEWER' },
@@ -150,6 +154,21 @@ Object.assign(cfg, {
         { id: 'handoff_dev', name: '陆工', roles: ['developer'] },
         { id: 'handoff_qa', name: '陆评审', roles: ['reviewer'] },
         { id: 'handoff_viewer', name: '交接观察者', roles: ['viewer'] },
+      ],
+    },
+    {
+      id: 'WITHDRAW',
+      name: '撤回验证',
+      github: {
+        repository: 'Review/Orders',
+        secret: 'WITHDRAW_INGRESS',
+        feedback: { token: 'WITHDRAW_COMMENT' },
+      },
+      members: [
+        { id: 'withdraw_admin', name: '撤回管理员', roles: ['admin'] },
+        { id: 'withdraw_product', name: '景经理', roles: ['product'] },
+        { id: 'withdraw_reviewer', name: '杜评审', roles: ['reviewer'] },
+        { id: 'withdraw_viewer', name: '撤回观察', roles: ['viewer'] },
       ],
     },
     {
@@ -542,6 +561,25 @@ const access = await createServer({
     })
   },
   feedbackHttp: async (input, init) => {
+    if (
+      new Headers(init?.headers).get('Authorization') ===
+      'Bearer ' + testKey('WITHDRAW_COMMENT')
+    ) {
+      const issue = 'https://api.github.com/repos/Review/Orders/issues/451'
+      if (String(input) === issue)
+        return Response.json({
+          id: 704,
+          number: 451,
+          html_url: 'https://github.com/Review/Orders/issues/451',
+          locked: false,
+        })
+      if (
+        String(input) === issue + '/comments' &&
+        JSON.parse(String(init?.body)).body.startsWith('【VibeOne · WITHDRAW-')
+      )
+        return Response.json({ id: 774, issue_url: issue }, { status: 201 })
+      throw Error('Unexpected local reply')
+    }
     const url = 'https://api.github.com/repos/Example/Desk/issues/12'
     if (new Headers(init?.headers).get('Authorization') !== 'Bearer ' + testKey('DESK_COMMENT'))
       throw Error()

@@ -72,7 +72,8 @@ export function ScopeQuestions({ data }: { data: Detail }) {
     { item } = data
   const [dialog, show] = useState<ReactNode>()
   const close = () => show(null)
-  const editing = item.stage === 'definition' && !data.runs.some(isActive)
+  const editing =
+    item.status !== 'withdrawn' && item.stage === 'definition' && !data.runs.some(isActive)
   const ask = editing && allowed(ws.member, 'product', 'developer', 'operator', 'reviewer')
   const answer = editing && allowed(ws.member, 'product')
   return (

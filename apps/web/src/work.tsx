@@ -44,6 +44,7 @@ import { Answer, ScopeQuestions } from './clarifications.tsx'
 import { openQuestions } from '../../../packages/contracts/clarifications.ts'
 import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
+import { WithdrawAction } from './withdrawal-view.tsx'
 import { FeedbackView } from './feedback-view.tsx'
 import {
   feedbackProviders,
@@ -74,7 +75,8 @@ import { MemberName, Icon, Empty, Modal, Form, value, Pager, Waiting, type Close
 export interface DetailProps {
   data: Detail
 }
-export const blocked = (data: Detail) => data.runs.some(isActive)
+export const blocked = (data: Detail) =>
+  data.item.status === 'withdrawn' || data.runs.some(isActive)
 
 export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: () => void }) {
   const { current, ws, go } = useApp()
@@ -156,11 +158,20 @@ export function NextStep({ data, viewFindings }: { data: Detail; viewFindings: (
   )
 }
 
-function Feedback({ id, close }: { id: string; close: () => void }) {
+function Feedback({
+  id,
+  close,
+  historyOnly,
+}: {
+  id: string
+  close: () => void
+  historyOnly?: boolean
+}) {
   const { url, refresh } = useApp()
   const endpoint = url + '/requirements/' + id + '/feedback'
   return (
     <FeedbackView
+      historyOnly={historyOnly}
       Modal={Modal}
       close={close}
       load={() => request<FeedbackReport>(endpoint)}
@@ -209,7 +220,7 @@ function Acceptance({ data }: DetailProps) {
   const { ws, apply } = useApp()
   const [dialog, set] = useState<ReactNode>()
   const conflict = ws.separateReviews && reviewConflict(item, ws.member.id)
-  const reviewer = allowed(ws.member, 'reviewer')
+  const reviewer = item.status !== 'withdrawn' && allowed(ws.member, 'reviewer')
   function open(criterion: number) {
     const cases = testPlan?.cases.filter((c) => c.criterion === criterion) ?? []
     set(
@@ -306,8 +317,13 @@ function RelatedList({ id, close }: Close & { id: string }) {
     </Modal>
   )
 }
-export function Overview({ data, handover }: DetailProps & { handover?: () => void }) {
+export function Overview({
+  data,
+  handover,
+  withdraw,
+}: DetailProps & { handover?: () => void; withdraw?: () => void }) {
   const { item, events, sources } = data
+  const withdrawn = item.status === 'withdrawn'
   const { go, ws } = useApp()
   const [dialog, set] = useState<ReactNode>()
   const close = () => set(null)
@@ -373,13 +389,17 @@ export function Overview({ data, handover }: DetailProps & { handover?: () => vo
             ))}
           </div>
         ) : (
-          <p className="note">在方案设计阶段添加任务与依赖，评审通过后开始开发。</p>
+          <p className="note">
+            {withdrawn ? '没有开发任务。' : '在方案设计阶段添加任务与依赖，评审通过后开始开发。'}
+          </p>
         )}
       </article>
       <aside>
         <div className="section-title">
           <h4>协作成员</h4>
-          {handover && item.stage !== 'done' && <WorkHandoverButton label="交接" open={handover} />}
+          {!withdrawn && handover && item.stage !== 'done' && (
+            <WorkHandoverButton label="交接" open={handover} />
+          )}
         </div>
         {[...people].map(([id, role]) => (
           <div key={id} className="fact">
@@ -398,8 +418,11 @@ export function Overview({ data, handover }: DetailProps & { handover?: () => vo
           <h4>需求来源</h4>
           {allowed(ws.member, 'product') &&
             sources.some((e) => feedbackProviders.some((p) => p === e.source)) && (
-              <button className="link" onClick={() => set(<Feedback id={item.id} close={close} />)}>
-                业务反馈
+              <button
+                className="link"
+                onClick={() => set(<Feedback id={item.id} historyOnly={withdrawn} close={close} />)}
+              >
+                {withdrawn ? '回告记录' : '业务反馈'}
               </button>
             )}
         </div>
@@ -443,7 +466,7 @@ export function Overview({ data, handover }: DetailProps & { handover?: () => vo
           total={data.links.total}
           visit={(target) => go('work', target, 'overview')}
           create={
-            item.stage !== 'definition' && allowed(ws.member, 'product')
+            !withdrawn && item.stage !== 'definition' && allowed(ws.member, 'product')
               ? () => set(<DefinitionForm origin={item} close={close} />)
               : undefined
           }
@@ -459,6 +482,17 @@ export function Overview({ data, handover }: DetailProps & { handover?: () => vo
             </button>
           ))}
         </div>
+        {withdraw && !withdrawn && (
+          <WithdrawAction
+            lock={data.withdrawalLock}
+            open={withdraw}
+            visit={(lock) =>
+              lock === 'feedback'
+                ? set(<Feedback id={item.id} close={close} />)
+                : visit(lock === 'run' ? 'agents' : 'delivery')
+            }
+          />
+        )}
       </aside>
       {dialog}
     </div>
@@ -657,9 +691,11 @@ export function Planning({
         </>
       ) : (
         <Empty>
-          {item.stage === 'definition'
-            ? '确认需求后可以编写方案。'
-            : '尚未保存设计，提交时需附验证记录与风险说明。'}
+          {item.status === 'withdrawn'
+            ? '没有设计记录。'
+            : item.stage === 'definition'
+              ? '确认需求后可以编写方案。'
+              : '尚未保存设计，提交时需附验证记录与风险说明。'}
         </Empty>
       )}
       {dialog}
@@ -694,7 +730,11 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
       <BuildPanel item={item} build={data.build} />
       {!item.tasks.length ? (
         <Empty>
-          {canPlan ? '为每项任务指派角色、成员和前置任务。' : '在方案设计阶段拆解任务。'}
+          {item.status === 'withdrawn'
+            ? '没有任务记录。'
+            : canPlan
+              ? '为每项任务指派角色、成员和前置任务。'
+              : '在方案设计阶段拆解任务。'}
         </Empty>
       ) : (
         item.tasks.map((t) => {
@@ -844,12 +884,13 @@ export function Activity({ data }: DetailProps) {
     <article className="subpage">
       <div className="section-title">
         <h2>讨论与动态</h2>
-        {allowed(ws.member, 'product', 'developer', 'reviewer', 'operator') && (
-          <button className="outline small" onClick={() => set(true)}>
-            <MessageSquarePlus size={15} />
-            添加评论
-          </button>
-        )}
+        {data.item.status !== 'withdrawn' &&
+          allowed(ws.member, 'product', 'developer', 'reviewer', 'operator') && (
+            <button className="outline small" onClick={() => set(true)}>
+              <MessageSquarePlus size={15} />
+              添加评论
+            </button>
+          )}
       </div>
       {data.comments.length > 0 && (
         <div className="note">

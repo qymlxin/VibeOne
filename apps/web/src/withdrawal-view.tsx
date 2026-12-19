@@ -1,9 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { ArchiveRestore, CircleSlash2, Undo2 } from 'lucide-react'
-import type { Actor, Stage } from '../../packages/contracts/model.ts'
-import { stagesText, when } from '../../apps/web/src/labels.ts'
-import type { Modal as Dialog } from '../../apps/web/src/ui.tsx'
-import { useFormFocus } from '../../apps/web/src/form-focus.ts'
+import type { Withdrawal, Stage } from '../../../packages/contracts/model.ts'
+import type { WithdrawalCommand as Submission } from '../../../packages/contracts/commands.ts'
+import type { WithdrawalLock } from '../../../packages/contracts/views.ts'
+import { stagesText, when } from './labels.ts'
+import type { Modal as Dialog } from './ui.tsx'
+import { useFormFocus } from './form-focus.ts'
 import './withdrawal-view.css'
 
 export const workFilters = {
@@ -12,12 +14,6 @@ export const workFilters = {
   following: '已关注',
   mine: '我负责',
   withdrawn: '已撤回',
-}
-export type Withdrawal = {
-  actor: Actor
-  reason: string
-  at: string
-  iteration?: { id: string; name: string }
 }
 type Ref = { id: string; version: number }
 export type Intent = Ref & {
@@ -28,16 +24,12 @@ export type Intent = Ref & {
   withdrawal?: Withdrawal
   recheck: boolean
 }
-type Submission = Ref & { reason: string } & (
-    { type: 'requirement.withdraw'; iteration: Ref | null } | { type: 'requirement.restore' }
-  )
-const blocked = {
+const blocked: Record<WithdrawalLock, [string, string]> = {
   run: ['请先结束或取消 AI 执行。', '查看执行'],
   feedback: ['业务反馈正在发送或结果未明。', '核对回告'],
   release: ['待发布需求须由评审人先退回开发。', '查看发布'],
   dispatch: ['已有下发记录，请按发布流程核对回执或回滚。', '查看发布'],
 }
-export type WithdrawalLock = keyof typeof blocked
 export function WithdrawAction({
   lock,
   visit,
@@ -55,9 +47,9 @@ export function WithdrawAction({
       </button>
       {lock && (
         <p>
-          {blocked[lock]![0]}{' '}
+          {blocked[lock][0]}{' '}
           <button type="button" className="link" onClick={() => visit(lock)}>
-            {blocked[lock]![1]}
+            {blocked[lock][1]}
           </button>
         </p>
       )}

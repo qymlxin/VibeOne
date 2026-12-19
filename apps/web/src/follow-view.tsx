@@ -17,7 +17,8 @@ export function LinkRows({ items, visit }: { items: Relation[]; visit: (id: stri
           >
             <small>
               <Icon size={13} aria-hidden />
-              {origin ? '原需求' : '跟进项'} · {link.id} · {stagesText[link.stage]}
+              {origin ? '原需求' : '跟进项'} · {link.id} ·{' '}
+              {link.status === 'withdrawn' ? '已撤回' : stagesText[link.stage]}
             </small>
             <span>
               {link.title}

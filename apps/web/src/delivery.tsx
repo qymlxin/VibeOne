@@ -269,9 +269,11 @@ export function Delivery({ data }: DetailProps) {
       )}
       {!r && (
         <p className="note">
-          {item.stage === 'release'
-            ? '验收已通过，等待提交制品、回退版本和发布策略。'
-            : '通过代码评审和测试验收后可提交发布计划。'}
+          {item.status === 'withdrawn'
+            ? '没有发布记录。'
+            : item.stage === 'release'
+              ? '验收已通过，等待提交制品、回退版本和发布策略。'
+              : '通过代码评审和测试验收后可提交发布计划。'}
         </p>
       )}
       {r && (
@@ -362,15 +364,16 @@ export function Delivery({ data }: DetailProps) {
         <h3>
           关联事件 <small>{incidents.length}</small>
         </h3>
-        {allowed(ws.member, 'operator', 'reviewer', 'developer', 'product') && (
-          <button
-            className="outline small"
-            onClick={() => open(<Report close={close} requirement={item.id} />)}
-          >
-            <Plus size={14} />
-            上报事件
-          </button>
-        )}
+        {item.status !== 'withdrawn' &&
+          allowed(ws.member, 'operator', 'reviewer', 'developer', 'product') && (
+            <button
+              className="outline small"
+              onClick={() => open(<Report close={close} requirement={item.id} />)}
+            >
+              <Plus size={14} />
+              上报事件
+            </button>
+          )}
       </div>
       {incidents.map((i) => (
         <IncidentRow key={i.id} incident={i} compact />

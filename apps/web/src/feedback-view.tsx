@@ -10,6 +10,7 @@ import { ArrowLeft, CheckCircle2, RefreshCw, Send, ShieldCheck } from 'lucide-re
 import './feedback-view.css'
 import type { Action, State, Receipt, Report } from '../../../packages/contracts/feedback.ts'
 type Props = {
+  historyOnly?: boolean
   close: () => void
   Modal: ComponentType<{ title: string; close: () => void; busy?: boolean; children: ReactNode }>
   load: () => Promise<Report>
@@ -50,7 +51,7 @@ function ReceiptRow({ receipt: r, select }: { receipt: Receipt; select?: (r: Rec
     </article>
   )
 }
-export function FeedbackView({ Modal, load, act, close }: Props) {
+export function FeedbackView({ Modal, load, act, close, historyOnly }: Props) {
   const [data, set] = useState<Report>()
   const [source, pick] = useState('')
   const [topic, choose] = useState('')
@@ -63,9 +64,12 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
   const [resolution, resolve] = useState<'confirmed' | 'missing'>('confirmed')
   const [reference, write] = useState('')
   const feedback = useRef<HTMLDivElement>(null)
-  const target = data?.targets.find((t) => t.source === source) ?? data?.targets[0]
+  const target = historyOnly
+    ? undefined
+    : (data?.targets.find((t) => t.source === source) ?? data?.targets[0])
   const option = target?.options.find((o) => o.topic === topic) ?? target?.options[0]
-  const valid = !busy && !loading && consent && (receipt ? !!reference.trim() : option?.canSend)
+  const valid =
+    !historyOnly && !busy && !loading && consent && (receipt ? !!reference.trim() : option?.canSend)
   const alive = useRef(true)
   function locate() {
     requestAnimationFrame(() => feedback.current?.focus())
@@ -131,7 +135,7 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
     }
   }
   return (
-    <Modal title="业务反馈" busy={busy} close={close}>
+    <Modal title={historyOnly ? '回告记录' : '业务反馈'} busy={busy} close={close}>
       <form className="form-frame feedback-form" onSubmit={submit}>
         <div className="form-fields">
           <fieldset disabled={busy || loading}>
@@ -264,7 +268,11 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
                     )}
                   </>
                 ) : (
-                  <p>暂无可回告的工单或会话。请先在接入配置中启用业务回告，再关联新的渠道消息。</p>
+                  <p>
+                    {historyOnly
+                      ? '需求已撤回，仅供查看历史回告。'
+                      : '暂无可回告的工单或会话。请先在接入配置中启用业务回告，再关联新的渠道消息。'}
+                  </p>
                 )}
                 <div className="feedback-history">
                   <div>
@@ -286,7 +294,7 @@ export function FeedbackView({ Modal, load, act, close }: Props) {
                       <ReceiptRow
                         key={row.id + '/' + row.version}
                         receipt={row}
-                        select={reconcile}
+                        select={historyOnly ? undefined : reconcile}
                       />
                     ))
                   ) : (
