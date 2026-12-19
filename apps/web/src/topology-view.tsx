@@ -13,7 +13,7 @@ import {
   HardDrive,
   Search,
 } from 'lucide-react'
-import { resourceText } from './labels.ts'
+import { resourceKind } from './labels.ts'
 import { engineLabels } from '../../../packages/contracts/catalog.ts'
 import type { Environment } from '../../../packages/contracts/model.ts'
 import { impact, type Asset } from '../../../packages/contracts/topology.ts'
@@ -42,7 +42,7 @@ function scheduled(r: Asset) {
 }
 function Symbol({ r }: { r: Asset }) {
   const Icon =
-    r.type === 'runtime' || r.type === 'kubernetes'
+    r.type === 'runtime' || r.type === 'kubernetes' || r.type === 'kubeobject'
       ? Boxes
       : r.type === 'postgres' || r.type === 'mysql' || r.type === 'redis'
         ? Database
@@ -65,7 +65,7 @@ function Info({ r, kind }: { r: Asset; kind?: string }) {
         <b>{r.name}</b>
       </div>
       <div>
-        {kind ?? resourceText[r.type]} · {r.environment}
+        {kind ?? resourceKind(r)} · {r.environment}
       </div>
       <div>
         <code>{r.id}</code> · {r.owner}

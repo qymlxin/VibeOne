@@ -62,6 +62,7 @@ const icons: Record<string, LucideIcon> = {
   manual: Boxes,
   runtime: Server,
   kubernetes: Container,
+  kubeobject: Boxes,
   promotion: GitBranch,
   http: Activity,
   tls: FileBadge,

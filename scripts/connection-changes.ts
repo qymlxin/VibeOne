@@ -12,6 +12,7 @@ import {
   type Project,
 } from '../apps/server/config.ts'
 import { files } from '../apps/server/instance.ts'
+import { objectRoute } from '../packages/contracts/kube-objects.ts'
 import { normalizePlan, type Credential } from '../packages/contracts/connections.ts'
 import {
   flushDir,
@@ -170,7 +171,8 @@ function routeList(project: Project, changes: Change[]) {
     }
     if (type === 'resource') {
       const r = project.resources.find((r) => r.id === id)
-      if (r?.type === 'tls') add('TLS ' + r.host + ':443')
+      if (r?.type === 'kubeobject') add(r.url + objectRoute(r.target).path)
+      else if (r?.type === 'tls') add('TLS ' + r.host + ':443')
       else if (r?.type === 'dns') add('DNS ' + r.record + ' ' + r.host)
       else if (r)
         add(
@@ -216,6 +218,7 @@ function policy(project: Project, key: string) {
       const item = project.resources.find((i) => i.id === id)
       if (!item) return
       const base = { type: item.type, environment: item.environment }
+      if (item.type === 'kubeobject') return { ...base, target: item.target }
       if (item.type === 'runtime') return { ...base, target: item.target }
       if (item.type === 'kubernetes')
         return {

@@ -496,6 +496,36 @@ export const catalog: Template[] = [
     ],
     '使用主机配置的 DNS 服务器，解析结果须与预期完全一致。',
   ),
+  resource(
+    'kubeobject',
+    'Kubernetes 对象',
+    '只读检查 StatefulSet、DaemonSet、Job 和持久卷声明（PVC）。',
+    [
+      select('objectKind', '对象类型', [
+        ['StatefulSet', 'StatefulSet · 有状态服务'],
+        ['DaemonSet', 'DaemonSet · 节点守护'],
+        ['Job', 'Job · 批处理任务'],
+        ['PersistentVolumeClaim', 'PVC · 持久卷声明'],
+      ]),
+      text('url', '集群 API 源站', 'https://cluster.example:6443', {
+        format: 'url',
+        limit: 512,
+        hint: '仅填 HTTPS 源站，可含端口，不带路径或查询参数。',
+      }),
+      slug('namespace', '命名空间', 'shop'),
+      text('objectName', '对象名称', 'orders', { format: 'host', limit: 253 }),
+      text('uid', '对象 UID', 'cf379db1-f332-4ba8-b3f6-ad581a25630f', {
+        format: 'uuid',
+        hint: '复制现有对象的 metadata.uid，同名重建后须重新绑定。',
+      }),
+      {
+        ...number('maxAgeMinutes', '完成结果有效期（分钟）', '60'),
+        when: ['objectKind', 'Job'],
+        hint: '1 至 10080 分钟。用于发布时，Job 须在本次下发后启动。',
+      },
+    ],
+    '在部署主机配置专用令牌，仅授予该对象的 get 权限。',
+  ),
   resource('node', 'Node Exporter', '读取 Linux 主机可用内存比例。', [
     url('指标地址', 'https://node.example/metrics'),
     auth,

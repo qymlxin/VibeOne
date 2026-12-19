@@ -13,7 +13,15 @@ import {
 import { allowed, type Incident, type Probe } from '../../../packages/contracts/model.ts'
 import type { Workspace } from '../../../packages/contracts/views.ts'
 import { useApp, usePage, request, failure } from './api.ts'
-import { when, age, severityText, incidentText, probeText, resourceText } from './labels.ts'
+import {
+  when,
+  age,
+  severityText,
+  incidentText,
+  probeText,
+  resourceText,
+  resourceKind,
+} from './labels.ts'
 import { MonitorView, MonitorNote } from './monitor-view.tsx'
 import { engineLabels } from './runtime-target.tsx'
 import { revision } from './forms.tsx'
@@ -398,9 +406,7 @@ export function ResourceRow({
         )}
       </div>
       <div className="clusters muted">
-        <span>
-          {target ? engineLabels[target.kind] + ' · ' + target.name : resourceText[r.type]}
-        </span>
+        <span>{target ? engineLabels[target.kind] + ' · ' + target.name : resourceKind(r)}</span>
         <span>{r.environment}</span>
         <span>{r.owner}</span>
         <code>{r.id}</code>
@@ -485,6 +491,8 @@ export function Resources() {
         r.id,
         r.environment,
         resourceText[r.type],
+        r.objectKind,
+        resourceKind(r),
         ...ws.environments
           .filter((e) => e.runtimeResource === r.id && e.runtime)
           .map((e) => engineLabels[e.runtime!.kind] + ' ' + e.runtime!.name),

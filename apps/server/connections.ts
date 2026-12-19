@@ -1,6 +1,7 @@
 import {
   items,
   normalizePlan,
+  targetFromPlan,
   type ConnectionInventory,
   type Credential,
   type Draft,
@@ -8,6 +9,7 @@ import {
   type PlanReview,
 } from '../../packages/contracts/connections.ts'
 import { templateFor, type Inputs } from '../../packages/contracts/catalog.ts'
+import { objectLabels } from '../../packages/contracts/kube-objects.ts'
 import { dnsRecord } from '../../packages/contracts/domain-health.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
@@ -44,7 +46,12 @@ export function connectionInventory(project: Project): ConnectionInventory {
   }
   for (const e of project.environments)
     add(e.delivery, 'environment/' + e.id, e.name + ' · ' + e.id)
-  for (const r of project.resources) add(r.type, 'resource/' + r.id, r.name + ' · ' + r.id)
+  for (const r of project.resources)
+    add(
+      r.type,
+      'resource/' + r.id,
+      r.name + ' · ' + r.id + (r.type === 'kubeobject' ? ' · ' + objectLabels[r.target.kind] : ''),
+    )
   for (const rule of project.dependencies ?? [])
     installed.push({
       kind: 'dependency',
@@ -99,6 +106,14 @@ function drop(project: Project, row: Draft) {
 type Reference = (purpose: string, source?: Credential['source'], previous?: string) => string
 function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
   const base = { id: v.id!, name: v.name!, environment: v.environment!, owner: v.owner! }
+  if (kind === 'kubeobject')
+    return {
+      ...base,
+      type: kind,
+      url: v.url!,
+      target: targetFromPlan(v),
+      bearer: key('READ', 'operator'),
+    }
   if (kind === 'tls') return { ...base, type: kind, host: v.host!, minDays: Number(v.minDays) }
   if (kind === 'dns')
     return {

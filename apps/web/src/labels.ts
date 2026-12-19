@@ -7,10 +7,12 @@ import type {
   RunState,
   Release,
   ResourceType,
+  Resource,
   Incident,
   AuditEvent,
 } from '../../../packages/contracts/model.ts'
 
+import { objectLabels } from '../../../packages/contracts/kube-objects.ts'
 export const navLabels = {
   work: '需求池',
   notifications: '我的通知',
@@ -124,6 +126,11 @@ export const resourceText: Record<ResourceType, string> = {
   tempo: 'Grafana Tempo',
   prometheus: 'Prometheus',
   loki: 'Loki',
+}
+export function resourceKind(resource: Resource) {
+  return resource.type === 'kubeobject' && resource.objectKind
+    ? 'Kubernetes · ' + objectLabels[resource.objectKind]
+    : resourceText[resource.type]
 }
 export const severityText: Record<Incident['severity'], string> = {
   info: '提示',

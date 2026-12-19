@@ -1,3 +1,4 @@
+import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
 import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
 import { z } from 'zod'
@@ -122,6 +123,15 @@ function valid(f: Field, s: string) {
       return s.length <= (f.type === 'memo' ? 1200 : 100)
   }
 }
+export function targetFromPlan(values: Inputs) {
+  return objectTarget.parse({
+    kind: values.objectKind,
+    namespace: values.namespace,
+    name: values.objectName,
+    uid: values.uid,
+    ...(values.objectKind === 'Job' ? { maxAgeMinutes: Number(values.maxAgeMinutes) } : {}),
+  })
+}
 export function draft(template: Template, raw: Inputs, installed?: Installed): Draft {
   const values: Inputs = {}
   for (const f of template.fields) {
@@ -154,6 +164,16 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     [values.failures, values.recoveries].some((v) => Number(v) < 1 || Number(v) > 10)
   )
     throw Error('巡检触发和恢复次数须为 1 至 10。')
+  if (template.kind === 'kubeobject') {
+    const origin = clusterOrigin.safeParse(values.url)
+    if (!origin.success) throw Error('仅填 HTTPS 源站，可含端口，不带路径或查询参数。')
+    values.url = origin.data
+    if (!kubeNamespace.safeParse(values.namespace).success)
+      throw Error('命名空间须使用小写字母、数字和连字符，最多 63 个字符。')
+    if (values.objectKind === 'Job' && !jobWindow.safeParse(Number(values.maxAgeMinutes)).success)
+      throw Error('1 至 10080 分钟。用于发布时，Job 须在本次下发后启动。')
+    targetFromPlan(values)
+  }
   if (template.kind === 'tls' || template.kind === 'dns') {
     values.host = domainName.parse(values.host)
     if (template.kind === 'tls') {

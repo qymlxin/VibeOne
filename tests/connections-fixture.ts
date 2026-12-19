@@ -48,6 +48,13 @@ export const fields: Record<string, Inputs> = {
     engine: host.kind,
     package: host.package,
   },
+  kubeobject: {
+    ...basic('orders-state'),
+    objectKind: 'StatefulSet',
+    namespace: 'shop',
+    objectName: 'orders-db',
+    uid: 'cf379db1-f332-4ba8-b3f6-ad581a25630f',
+  },
   kubernetes: { ...basic('cluster'), namespace: 'shop', deployment: 'orders' },
   promotion: { path: 'stage,live' },
   monitor: { id: 'api' },
