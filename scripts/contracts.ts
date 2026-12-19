@@ -1,0 +1,254 @@
+import { z } from 'zod'
+import { draftInput } from '../apps/server/bot.ts'
+import { envelope, report } from '../apps/server/builds.ts'
+import { eventInput, issue } from '../apps/server/channels.ts'
+import { configuration, projectKey } from '../apps/server/config.ts'
+import { alertPayload } from '../apps/server/incidents.ts'
+import { receipt } from '../apps/server/releases.ts'
+import { pageQuery } from '../apps/server/views.ts'
+import { command, id, idempotencyKey } from '../packages/contracts/commands.ts'
+
+const json = 'application/json'
+const structured = 'application/cloudevents+json'
+function schema(input: z.ZodType) {
+  const { $schema: _dialect, ...document } = z.toJSONSchema(input, { io: 'input' })
+  return document
+}
+const generic = z.looseObject({})
+const accepted = z.object({ id, duplicate: z.boolean() })
+const applied = z.object({ id, version: z.int().positive().optional(), requirement: id.optional() })
+const shapes = {
+  Command: command,
+  DraftRequest: draftInput,
+  Ticket: eventInput,
+  GitHubIssues: issue,
+  StructuredBuild: envelope,
+  BinaryBuild: report,
+  AlertGroup: alertPayload,
+  Receipt: receipt,
+  Error: z.object({ code: z.string(), message: z.string(), request: z.string().optional() }),
+  Status: z.object({ status: z.string() }),
+  ProjectView: generic,
+  Page: z.object({ items: z.array(generic), offset: z.int(), total: z.int() }),
+  Applied: applied,
+  IntakeResult: accepted,
+  GitHubResult: z.union([accepted, z.object({ ignored: z.literal(true) })]),
+  BuildResult: accepted.extend({ status: z.string() }),
+  AlertResults: z.array(accepted),
+  ReceiptResult: z.object({
+    id,
+    version: z.int().optional(),
+    requirement: id.optional(),
+    duplicate: z.boolean().optional(),
+  }),
+}
+type Shape = keyof typeof shapes
+function content(entries: Record<string, Shape>) {
+  return Object.fromEntries(
+    Object.entries(entries).map(([mime, name]) => [
+      mime,
+      { schema: { $ref: '#/components/schemas/' + name } },
+    ]),
+  )
+}
+const bearer = (description: string) => ({ type: 'http', scheme: 'bearer', description })
+const securitySchemes = {
+  member: bearer('Personal project member key. Permissions depend on project membership.'),
+  intake: bearer('Project intakeKey'),
+  alerts: bearer('Project alertKey'),
+  build: bearer('Project quality.key'),
+  receipt: bearer('Environment receiptKey'),
+  metrics: bearer('Project metricsKey'),
+  github: {
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-Hub-Signature-256',
+    description: 'sha256= followed by HMAC-SHA256 of the raw body using the GitHub webhook secret.',
+  },
+}
+const header = (name: string, value: z.ZodType, required = true) => ({
+  in: 'header',
+  name,
+  required,
+  schema: schema(value),
+})
+function query() {
+  const obj = schema(pageQuery)
+  return Object.entries(obj.properties ?? {}).map(([name, part]) => ({
+    in: 'query',
+    name,
+    required: obj.required?.includes(name) ?? false,
+    schema: part,
+  }))
+}
+interface Operation {
+  operationId: string
+  summary: string
+  description?: string
+  auth: keyof typeof securitySchemes | null
+  body?: Record<string, Shape>
+  result: Shape | 'metrics'
+  parameters?: object[]
+}
+function api(version: string) {
+  const paths: Record<string, Record<string, object>> = {}
+  function add(method: 'get' | 'post', path: string, options: Operation) {
+    const { auth, body, result, parameters = [], ...metadata } = options
+    const params = [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+      name,
+      in: 'path',
+      required: true,
+      schema: schema(name === 'project' ? projectKey : id),
+    }))
+    const output =
+      result === 'metrics'
+        ? { 'text/plain': { schema: { type: 'string' } } }
+        : content({ [json]: result })
+    const failure =
+      auth === null
+        ? { description: 'Not ready', content: content({ [json]: 'Status' }) }
+        : { description: 'Request rejected or unsuccessful', content: content({ [json]: 'Error' }) }
+    paths[path] ??= {}
+    paths[path][method] = {
+      ...metadata,
+      parameters: [...params, ...parameters],
+      security: auth ? [{ [auth]: [] }] : [],
+      ...(body ? { requestBody: { required: true, content: content(body) } } : {}),
+      responses: { '200': { description: 'Success', content: output }, default: failure },
+    }
+  }
+  for (const name of ['healthz', 'readyz'])
+    add('get', '/' + name, {
+      operationId: name,
+      summary: name === 'healthz' ? 'Check liveness' : 'Check storage readiness',
+      auth: null,
+      result: 'Status',
+    })
+  const p = '/api/projects/{project}/'
+  const h = '/api/hooks/{project}/'
+  add('get', p + 'workspace', {
+    operationId: 'workspace',
+    summary: 'Read project summary, capabilities and navigation counts',
+    auth: 'member',
+    result: 'ProjectView',
+  })
+  add('get', p + 'queue', {
+    operationId: 'queue',
+    summary: 'Read a page from a project queue',
+    auth: 'member',
+    parameters: query(),
+    result: 'Page',
+  })
+  add('get', p + 'requirements/{id}', {
+    operationId: 'requirement',
+    summary: 'Read a requirement with linked delivery evidence',
+    auth: 'member',
+    result: 'ProjectView',
+  })
+  add('get', p + 'runs/{id}', {
+    operationId: 'run',
+    summary: 'Read an agent run with its result',
+    auth: 'member',
+    result: 'ProjectView',
+  })
+  add('post', p + 'commands', {
+    operationId: 'executeCommand',
+    summary: 'Apply one project command',
+    description:
+      'Replay the same payload and key after an ambiguous network failure. A stale version or a reused key with a different payload conflicts.',
+    auth: 'member',
+    parameters: [header('Idempotency-Key', idempotencyKey)],
+    body: { [json]: 'Command' },
+    result: 'Applied',
+  })
+  add('post', p + 'draft', {
+    operationId: 'draft',
+    summary: 'Send selected pending items to the configured intake bot for a draft',
+    auth: 'member',
+    body: { [json]: 'DraftRequest' },
+    result: 'ProjectView',
+  })
+  add('post', p + 'probes/{id}', {
+    operationId: 'probe',
+    summary: 'Run a preconfigured resource check',
+    auth: 'member',
+    result: 'ProjectView',
+  })
+  add('post', p + 'deliveries/{id}/retry', {
+    operationId: 'retrySubscription',
+    summary: 'Retry a failed or held subscriber delivery as administrator',
+    auth: 'member',
+    result: 'Applied',
+  })
+  add('post', h + 'intake', {
+    operationId: 'acceptTicket',
+    summary: 'Receive a structured CloudEvent from a ticket source',
+    auth: 'intake',
+    body: { [structured]: 'Ticket', [json]: 'Ticket' },
+    result: 'IntakeResult',
+  })
+  add('post', h + 'github', {
+    operationId: 'acceptGitHubIssues',
+    summary: 'Receive signed Issues events for the configured repository',
+    description: 'Use opened or reopened. Signed ping requests are also acknowledged.',
+    auth: 'github',
+    body: { [json]: 'GitHubIssues' },
+    parameters: [header('X-GitHub-Event', z.literal('issues'))],
+    result: 'GitHubResult',
+  })
+  add('post', h + 'builds', {
+    operationId: 'acceptBuild',
+    summary: 'Record CDEvents 0.5.0 build.finished for the exact development version',
+    description:
+      'For application/json supply all six ce-* headers. Both modes require matching CloudEvents and CDEvents metadata.',
+    auth: 'build',
+    body: { [structured]: 'StructuredBuild', [json]: 'BinaryBuild' },
+    parameters: ['id', 'specversion', 'type', 'source', 'time', 'subject'].map((n) =>
+      header('ce-' + n, z.string(), false),
+    ),
+    result: 'BuildResult',
+  })
+  add('post', h + 'alerts', {
+    operationId: 'acceptAlerts',
+    summary: 'Receive an Alertmanager v4 group',
+    auth: 'alerts',
+    body: { [json]: 'AlertGroup' },
+    result: 'AlertResults',
+  })
+  add('post', h + 'receipts/{id}', {
+    operationId: 'acceptReceipt',
+    summary: 'Confirm deployment or rollback in environment {id}',
+    auth: 'receipt',
+    body: { [json]: 'Receipt' },
+    result: 'ReceiptResult',
+  })
+  add('get', '/api/metrics/{project}', {
+    operationId: 'metrics',
+    summary: 'Scrape project gauges in Prometheus text format 0.0.4',
+    auth: 'metrics',
+    result: 'metrics',
+  })
+  return {
+    openapi: '3.1.1',
+    info: {
+      title: 'VibeOne delivery API',
+      version,
+      description:
+        'Member keys and dedicated integration credentials. The request schemas describe input structure. Runtime checks also apply. Projection responses are summarized. Browser sessions and worker leases are private.',
+    },
+    paths,
+    components: {
+      securitySchemes,
+      schemas: Object.fromEntries(
+        Object.entries(shapes).map(([name, value]) => [name, schema(value)]),
+      ),
+    },
+  }
+}
+export function contracts(version: string) {
+  return {
+    'project.schema.json': z.toJSONSchema(configuration, { io: 'input' }),
+    'command.schema.json': z.toJSONSchema(command, { io: 'input' }),
+    'openapi.json': api(version),
+  }
+}

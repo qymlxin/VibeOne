@@ -14,7 +14,7 @@ const metadata = z.object({
   timestamp: z.iso.datetime({ offset: true }),
   specversion: z.literal('0.5.0'),
 })
-const report = z.object({
+export const report = z.object({
   context: metadata,
   subject: z.object({
     id: line,
@@ -44,7 +44,7 @@ const report = z.object({
       .optional(),
   }),
 })
-const envelope = z.object({
+export const envelope = z.object({
   specversion: z.literal('1.0'),
   id: line,
   source: line,

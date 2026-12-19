@@ -32,7 +32,7 @@ export function cloudEvent(body: unknown): Incoming {
     url: data.url,
   }
 }
-const issue = z.object({
+export const issue = z.object({
   action: z.string(),
   repository: z.object({ full_name: short }),
   issue: z.object({

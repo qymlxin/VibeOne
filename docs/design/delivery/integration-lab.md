@@ -11,3 +11,7 @@ Start an empty throwaway instance and a local partner endpoint on ephemeral loop
 ## Customer handoff
 
 Include an inert reference configuration with secret names and reserved example domains. Export machine-readable request and configuration schemas from runtime validators. Explain custom checks which JSON Schema cannot represent. Verify startup, wire examples, schema output and the full isolated exercise in CI.
+
+## Portable API bundle
+
+Use [Zod input schemas](https://zod.dev/json-schema) for JSON Schema 2020-12 and embed them in [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html). Include user bearer requests, partner webhooks, metrics and health. Omit private browser sessions and worker leases. Make external inputs precise and describe summary responses. Secret names in the configuration schema have no default values. Export to a fresh local directory without reading a project, starting a listener or making network calls. Check unique operations, authentication per route, parameter coverage, local references and example payloads. Runtime authorization, URL rules, normalization, cross-field validation, idempotency and workflow gates always apply.

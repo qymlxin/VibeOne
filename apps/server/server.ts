@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import staticFiles from '@fastify/static'
 import { z } from 'zod'
+import { idempotencyKey } from '../../packages/contracts/commands.ts'
 import { beat, finish, poll } from '../../packages/contracts/runner.ts'
 import { type Config, getProject, authorize } from './config.ts'
 import { secureAccess, machine, parameter, projectId } from './auth.ts'
@@ -119,10 +120,7 @@ export async function createServer(options: ServerOptions) {
   })
   app.post(base + '/commands', async (req) => {
     const ctx = sessions(req)
-    const key = z
-      .string()
-      .regex(/^[A-Za-z0-9_-]{8,128}$/)
-      .parse(req.headers['idempotency-key'])
+    const key = idempotencyKey.parse(req.headers['idempotency-key'])
     return executeCommand(ctx, runs, key, req.body)
   })
   app.post(

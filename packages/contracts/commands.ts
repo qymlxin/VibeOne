@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { taskRoles, roles, engines, tracks } from './model.ts'
 
+export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/)
 export const id = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
 export const line = z
   .string()
