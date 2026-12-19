@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { checkReview } from '../scripts/review-local.ts'
+import { mkdirSync, mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir, devNull } from 'node:os'
 import { prepare, snapshot } from '../apps/runner/workspace.ts'
@@ -118,6 +119,26 @@ for (const format of ['sha1', 'sha256']) {
       const tree = git(review, 'rev-parse', '--verify', commit + '^{tree}')
       assert.notEqual(commit, manifest.base)
       assert.equal(tree, manifest.tree)
+      const source = 'review/' + id + '-' + tree.slice(0, 12)
+      git(review, 'branch', source, commit)
+      const ticket = join(dir, 'web.json')
+      const target = {
+        provider: 'github',
+        projectId: 12,
+        projectUrl: 'https://github.com/Example/orders',
+        branch: 'main',
+      }
+      writeFileSync(ticket, JSON.stringify({ format: 1, requirement: id, target, checkpoint }))
+      const index = join(review, '.git', 'index')
+      const before = readFileSync(index)
+      assert.deepEqual(checkReview({ repo: review, ticket, from: to, source }), {
+        ticket: { format: 1, requirement: id, target, checkpoint },
+        source,
+        commit,
+        patch: manifest.sha256,
+      })
+      assert.deepEqual(readFileSync(index), before)
+      assert.equal(git(review, 'status', '--porcelain'), '')
       for (const task of read().tasks)
         change(
           { type: 'task.move', taskId: task.id, status: 'done', evidence: 'Reviewed changes' },

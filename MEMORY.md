@@ -270,3 +270,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented internal certificate trust, monitor privileges, query bounds and disposable integration checks. Linked data services, periodic monitoring, merge and channel feedback designs.
 - Defined a secret-free ticket, offline replay, independent review host, approved draft creation and read-only recovery. Kept publishing permissions out of AI execution.
 - Verified GitHub and GitLab downloads, retry after browser errors, absence for empty or invalid handoffs and stacked mobile metadata. Verified 320–1440 px and keyboard access.
+- Implemented offline ticket, manifest, binary patch and single-parent commit verification. Real SHA-1 and SHA-256 Git fixtures preserved refs, objects, working files and the staged index. Eight focused tests passed.
