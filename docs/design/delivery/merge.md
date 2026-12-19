@@ -13,3 +13,5 @@ Record the event before outbound reads, defaulting to incomplete. Each lookup fi
 ## UI verification
 
 Place a compact merge row under the build checks. Display the provider, expected destination, status and next action. Only show a link and short merge commit for verified results. Show pending, missing, lookup failure, mismatch and frozen states. Warn on policy change. Check keyboard, light and dark themes at desktop and narrow widths. Exercise missing and late evidence, replays, switching targets, CI and release gates using test doubles.
+
+On narrow displays let a short branch wrap as one unit. Long branch paths can wrap within the evidence panel to preserve the full value and focus outline.

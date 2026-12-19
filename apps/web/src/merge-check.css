@@ -42,3 +42,14 @@
 .merge-check code {
   user-select: all;
 }
+
+.build-panel .merge-check div span {
+  min-width: 0;
+}
+.build-panel .merge-check div code {
+  display: inline-block;
+  max-width: 100%;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
