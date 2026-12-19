@@ -7,3 +7,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - ADR 0002 replaces desktop ADR 0001. Product stages, review rights, deployment receipts and failure cases are designed. UI prototype and verification precede production code.
 - UI contract defined for workspace, inbox, reviews, runs, releases and resource views. Check both themes and mobile before promotion.
 - Prototype gate passed. Run prototype/delivery/verify.py after building the study. Reuse the layout, concise mobile labels, next-action routing and dialog focus rules.
+- Retired the old desktop, ACP dependencies, launch scripts and desktop packaging in this branch. Desktop source and tests remain at 2820a8a. Archived historical docs. Kept lifecycle helpers. npm install, SDK build and prototype build passed.

@@ -1,44 +1,36 @@
 {
   "name": "vibeone",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.2.0",
   "type": "module",
   "workspaces": [
     "apps/*",
-    "packages/*",
-    "examples/plugins/*"
+    "packages/*"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.18.0"
   },
   "scripts": {
-    "daemon": "cargo run -p vibeone-daemon",
-    "cli": "cargo run -p vibeone-cli --",
-    "typecheck": "npm run typecheck -w @vibeone/desktop",
-    "build": "npm run build:web -w @vibeone/desktop",
-    "desktop:web": "npm run web -w @vibeone/desktop",
-    "desktop:dev": "node --experimental-strip-types scripts/dev-electron.ts",
-    "desktop:tauri:dev": "tauri dev",
-    "desktop:bundle": "tauri build",
-    "test:rust": "cargo test -p vibeone-protocol -p vibeone-plugins-builtin -p vibeone-core -p vibeone-daemon -p vibeone-cli",
-    "check": "npm run typecheck && npm run build && npm run test:rust && cargo check -p vibeone-desktop-tauri"
-  },
-  "dependencies": {
-    "lucide-react": "^0.468.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "build:sdk": "npm run build -w @vibeone/plugin-sdk",
+    "typecheck": "tsc -p tsconfig.json",
+    "build": "npm run build:sdk && npm run build -w @vibeone/web",
+    "start": "node --experimental-strip-types apps/server/main.ts",
+    "demo": "npm run build && npm start -- --demo",
+    "worker": "node --experimental-strip-types apps/runner/main.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
+    "check": "npm run typecheck && npm run build && npm test",
+    "test:ui": "playwright test",
+    "prototype:build": "npm run build --prefix prototype/delivery"
   },
   "devDependencies": {
-    "@agentclientprotocol/claude-agent-acp": "^0.101.0",
-    "@agentclientprotocol/codex-acp": "^2.5.0",
-    "@playwright/test": "^1.56.0",
-    "@types/node": "22.19.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^4.7.0",
-    "typescript": "5.9.3",
-    "vite": "^6.0.0"
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.27.4",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
   }
 }
