@@ -21,6 +21,7 @@ const routes = [
   'releases',
   'resources',
   'incidents',
+  'members',
   'integrations',
   'audit',
 ]

@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import { Check, Copy, KeyRound, Search, ShieldCheck, UserPlus, UsersRound } from 'lucide-react'
-import { Brand } from '../../apps/web/src/brand.tsx'
+import { Brand } from './brand.tsx'
 import './members.css'
 
 const roleNames = {
@@ -24,7 +24,7 @@ type Person = {
 }
 type Result = { code?: string; expires?: string }
 type Action = 'invite' | 'roles' | 'reset' | 'disable'
-type Intent = { action: Action; name: string; roles: Role[]; member?: Person }
+type Intent = { request: string; action: Action; name: string; roles: Role[]; member?: Person }
 type Dialog = ComponentType<{
   title: string
   close: () => void
@@ -187,7 +187,13 @@ export function DirectoryView({
     }
   }
   const edit = (action: Action, member?: Person) =>
-    open({ action, name: member?.name ?? '', roles: member?.roles ?? ['viewer'], member })
+    open({
+      request: crypto.randomUUID(),
+      action,
+      name: member?.name ?? '',
+      roles: member?.roles ?? ['viewer'],
+      member,
+    })
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!intent || lock.current) return

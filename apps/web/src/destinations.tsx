@@ -21,6 +21,8 @@ import {
 import { allowed, isActive, type Delivery, type Run } from '../../../packages/contracts/model.ts'
 import type { Detail, Integration, RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint, usePage, request } from './api.ts'
+import { DirectoryView } from './members.tsx'
+import type { DirectoryList, Issued } from '../../../packages/contracts/members.ts'
 import { RunCapacity } from './runner-policy.tsx'
 import { actionText, age, releaseText, roleText, when } from './labels.ts'
 import {
@@ -285,6 +287,52 @@ function SetupEntry() {
   )
 }
 
+function Members() {
+  const { ws, url, demo, refresh, notify } = useApp()
+  const allowedHere = allowed(ws.member, 'admin')
+  const list = useEndpoint<DirectoryList>(allowedHere ? '/members' : '', 15000)
+  return (
+    <PageShell subtitle="管理本项目的邀请和权限。企业账号由身份管理员维护。">
+      {!allowedHere ? (
+        <Empty>仅管理员可以管理项目成员。</Empty>
+      ) : !list.data ? (
+        <Waiting retry={list.refetch} error={list.error} />
+      ) : (
+        <DirectoryView
+          {...list.data}
+          Modal={Modal}
+          hint={
+            demo
+              ? '演示项目只读。请在独立实例中邀请团队成员。'
+              : !list.data.enabled
+                ? '本项目未开放本地邀请。由部署人员维护登录策略。'
+                : list.error
+                  ? '刷新失败，当前为上一次读取的成员。'
+                  : undefined
+          }
+          submit={async ({ action, member, request: nonce, roles, name }) => {
+            const payload =
+              action === 'invite'
+                ? { action, request: nonce, roles, name }
+                : {
+                    action,
+                    id: member?.id,
+                    version: member?.version,
+                    roles: action === 'disable' ? undefined : roles,
+                  }
+            try {
+              const result = await request<Issued>(url + '/members', payload)
+              if (!result.code) notify(action === 'disable' ? '成员已停用' : '权限已更新')
+              return result
+            } finally {
+              void refresh()
+            }
+          }}
+        />
+      )}
+    </PageShell>
+  )
+}
 function Integrations() {
   const { ws, demo } = useApp()
   const sections: [string, Integration['kind'][]][] = [
@@ -390,6 +438,8 @@ export function Destination() {
       return <Resources />
     case 'incidents':
       return <Incidents />
+    case 'members':
+      return <Members />
     case 'integrations':
       return <Integrations />
     case 'audit':

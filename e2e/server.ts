@@ -31,6 +31,7 @@ Object.assign(cfg, {
   users: [...cfg.users, { id: 'employee', subject: 'staff-id' }],
 })
 Object.assign(cfg.projects[0]!, {
+  localInvitations: true,
   jira: {
     site: 'https://example.atlassian.net',
     projectId: '10007',

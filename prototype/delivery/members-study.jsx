@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { DirectoryView, Redeem } from './members.tsx'
+import { DirectoryView, Redeem } from '../../apps/web/src/members.tsx'
 export function MembersStudy({ Modal }) {
   const [mode, set] = useState(''),
     [dark, toggle] = useState(false),

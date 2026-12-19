@@ -16,6 +16,7 @@ import {
   ScrollText,
   ArrowRight,
   Plug,
+  UsersRound,
   Check,
   LogOut,
   LoaderCircle,
@@ -24,6 +25,7 @@ import {
 import type { Session, Workspace } from '../../../packages/contracts/views.ts'
 import type { Applied, Command } from '../../../packages/contracts/commands.ts'
 import { Brand } from './brand.tsx'
+import { Redeem } from './members.tsx'
 import { AppContext, client, request, failure } from './api.ts'
 import { navLabels, permissionText, route, type View, type Tab } from './labels.ts'
 import { Icon, Modal, Waiting, MemberName } from './ui.tsx'
@@ -53,6 +55,7 @@ const groups: [string, [View, LucideIcon, (keyof Workspace['counts'])?][]][] = [
   [
     '项目管理',
     [
+      ['members', UsersRound],
       ['integrations', Plug],
       ['audit', ScrollText],
     ],
@@ -66,11 +69,29 @@ function notifySessions() {
 }
 function Login({ methods }: { methods: Session['login'] }) {
   const [key, chooseKey] = useState(!methods.enterprise)
+  const [invite, redeem] = useState(false)
   const [error, setError] = useState(
       location.hash === '#auth-error' ? '企业登录未完成，请重试或联系管理员。' : '',
     ),
     [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
+  async function enter(token?: string) {
+    const info = await request<Session>('/api/session', { token })
+    client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+    client.setQueryData(['session'], info)
+  }
+  if (invite && methods.invitation)
+    return (
+      <main className="access">
+        <Redeem
+          claim={async (code) =>
+            (await request<{ token: string }>('/api/invitations/redeem', { code })).token
+          }
+          enter={enter}
+          back={() => redeem(false)}
+        />
+      </main>
+    )
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (busy) return
@@ -83,9 +104,7 @@ function Login({ methods }: { methods: Session['login'] }) {
         location.assign(redirect.url)
         return
       }
-      const info = await request<Session>('/api/session', { token: field.current?.value })
-      client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
-      client.setQueryData(['session'], info)
+      await enter(field.current?.value)
     } catch (err) {
       setError(failure(err))
       field.current?.select()
@@ -129,6 +148,19 @@ function Login({ methods }: { methods: Session['login'] }) {
           )}{' '}
           <ArrowRight size={16} />
         </button>
+        {methods.invitation && (
+          <button
+            type="button"
+            disabled={busy}
+            className="link"
+            onClick={() => {
+              setError('')
+              redeem(true)
+            }}
+          >
+            使用邀请码
+          </button>
+        )}
         {methods.enterprise && methods.key && (
           <button
             type="button"
@@ -282,6 +314,7 @@ function Shell({
             <div key={group} className="nav-group">
               <small>{group}</small>
               {links.map(([name, I, field]) => {
+                if (name === 'members' && !ws.member.roles.includes('admin')) return null
                 const count = field ? ws.counts[field] : 0
                 return (
                   <button
@@ -345,7 +378,7 @@ function Shell({
             <p>
               {session.demo
                 ? '这是独立的本机演示环境。示例数据不会触发真实模型或外部发布。'
-                : '成员权限由企业管理员在项目配置中管理。'}
+                : '可联系项目管理员更新成员权限。'}
             </p>
             {ws.members.map((m) => (
               <div key={m.id} className="wide-row">
