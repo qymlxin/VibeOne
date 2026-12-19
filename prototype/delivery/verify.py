@@ -2271,7 +2271,7 @@ with sync_playwright() as playwright:
         expect(dialog.locator("li")).to_have_count(2)
         page.keyboard.press("Escape")
         expect(button("已选 2 条")).to_be_focused()
-        for action,error in [("模拟超长","超出"),("模拟地址变化","服务已变更")]:
+        for action,error in [("模拟超长","请缩短发送副本"),("模拟地址变化","服务已变更")]:
             button(action).click()
             button("AI 整理").click()
             expect(dialog.get_by_role("alert")).to_contain_text(error)
