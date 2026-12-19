@@ -15,6 +15,7 @@ import './source-filter.css'
 import { sourceText, when } from './labels.ts'
 import { Icon, Form, Modal, PageShell, value } from './ui.tsx'
 import { DefinitionForm, type Draft } from './forms.tsx'
+import { ConversationBar, OriginalList } from './draft-review.tsx'
 import { SourceDetails } from './work.tsx'
 import { Entries, RequirementPicker, Toolbar } from './collection.tsx'
 
@@ -28,8 +29,11 @@ const channels: Source[] = [
   'manual',
   'incident',
 ]
-type Mode = 'add' | 'link' | 'dismiss' | 'restore' | 'bot' | 'preview'
+type Mode = 'add' | 'link' | 'dismiss' | 'restore' | 'bot' | 'preview' | 'selected'
 type Scope = Intake['state'] | 'all'
+function original(entry: Intake) {
+  return { ...entry, channel: sourceText[entry.source], when: when(entry.createdAt) }
+}
 function manual(entries: Intake[]): Draft {
   const description = entries.map((i) => i.text).join('\n\n')
   return {
@@ -48,7 +52,17 @@ export function Inbox() {
   const items = picked.map((i) => i.id)
   const [source, setSource] = useState<Source | ''>('')
   const picker = useRef<HTMLSelectElement>(null)
-  const page = usePage('intake', scope, q, { source })
+  const [conversation, group] = useState<{ name: string; id: string }>()
+  const selectedList = useRef<HTMLDivElement>(null)
+  const page = usePage('intake', scope, q, { source, conversation: conversation?.id })
+  const available =
+    conversation && page.settled
+      ? (page.data?.items ?? [])
+          .filter((i) => i.state === 'pending' && !items.includes(i.id))
+          .reverse()
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          .slice(0, Math.max(0, 30 - items.length))
+      : []
   const canSort = allowed(ws.member, 'product')
   const canPick = canSort && (scope === 'pending' || scope === 'dismissed')
   const bot = ws.draftBot === 'ark' ? '火山方舟' : '阿里云百炼'
@@ -61,6 +75,20 @@ export function Inbox() {
     if (items.includes(entry.id)) select(picked.filter((i) => i.id !== entry.id))
     else if (items.length < 30) select([...picked, entry])
     else notify('一次最多处理 30 条，请分批整理')
+  }
+  function remove(id: string) {
+    const index = picked.findIndex((i) => i.id === id)
+    if (index < 0) return
+    const rest = picked.filter((i) => i.id !== id)
+    select(rest)
+    if (!rest.length) close()
+    requestAnimationFrame(() => {
+      const focus =
+        selectedList.current?.querySelectorAll<HTMLButtonElement>('.original-row button')[
+          Math.min(rest.length - 1, index)
+        ] ?? picker.current
+      focus?.focus()
+    })
   }
   function read(entries: Intake[]) {
     show(entries)
@@ -91,7 +119,10 @@ export function Inbox() {
           className={'source-select' + (source ? ' active' : '')}
           ref={picker}
           value={source}
-          onChange={(e) => setSource(channels.find((k) => k === e.target.value) ?? '')}
+          onChange={(e) => {
+            group(undefined)
+            setSource(channels.find((k) => k === e.target.value) ?? '')
+          }}
         >
           <option value="">全部来源</option>
           {channels.map((channel) => (
@@ -101,9 +132,20 @@ export function Inbox() {
           ))}
         </select>
       </Toolbar>
+      <ConversationBar
+        name={conversation?.name}
+        clear={() => {
+          group(undefined)
+          picker.current?.focus()
+        }}
+        collect={
+          canSort && scope === 'pending' ? () => select([...picked, ...available]) : undefined
+        }
+        count={available.length}
+      />
       {canPick && !!picked.length && (
         <div className="selection">
-          <button className="link" onClick={() => read(picked)}>
+          <button className="link" onClick={() => open('selected')}>
             已选 {picked.length} 条<ChevronRight size={14} />
           </button>
           <span className="grow" />
@@ -140,17 +182,18 @@ export function Inbox() {
       <Entries
         query={page}
         empty={
-          source || q.trim()
+          conversation || source || q.trim()
             ? '没有匹配的收件。'
             : scope === 'pending'
               ? '待整理收件已清空。'
               : '此分类没有消息。'
         }
         emptyAction={
-          source || q.trim() ? (
+          conversation || source || q.trim() ? (
             <button
               className="link"
               onClick={() => {
+                group(undefined)
                 setSource('')
                 search('')
                 picker.current?.focus()
@@ -185,6 +228,20 @@ export function Inbox() {
                 {i.text}
               </button>
               <div className="clusters muted">
+                {i.conversation && !conversation && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      group({ id: i.conversation!, name: sourceText[i.source] + ' · ' + i.origin })
+                      requestAnimationFrame(() =>
+                        document.querySelector<HTMLButtonElement>('.conversation-pill')?.focus(),
+                      )
+                    }}
+                  >
+                    同会话 <ChevronRight size={13} />
+                  </button>
+                )}
                 {i.requirement && (
                   <button className="link" onClick={() => go('work', i.requirement)}>
                     已关联 {i.requirement}
@@ -235,6 +292,7 @@ export function Inbox() {
               key,
             )
             search('')
+            group(undefined)
             setSource('')
             change('pending')
             page.jump(0)
@@ -261,6 +319,13 @@ export function Inbox() {
             </label>
           </div>
         </Form>
+      )}
+      {mode === 'selected' && (
+        <Modal title={'已选消息 · ' + picked.length} close={close}>
+          <div ref={selectedList}>
+            <OriginalList entries={picked.map(original)} remove={remove} />
+          </div>
+        </Modal>
       )}
       {mode === 'preview' && (
         <Modal close={close} title={'原始消息 · ' + preview.length}>

@@ -80,7 +80,11 @@ export function usePage<K extends QueueName>(
   kind: K,
   scope = 'all',
   search = '',
-  { resource, source }: { resource?: string; source?: Source | '' } = {},
+  {
+    resource,
+    source,
+    conversation,
+  }: { resource?: string; source?: Source | ''; conversation?: string } = {},
 ) {
   const [from, setFrom] = useState({ query: '', offset: 0 })
   const [q, set] = useState(search)
@@ -91,6 +95,7 @@ export function usePage<K extends QueueName>(
   const params = new URLSearchParams({ kind, scope, q, limit: '40' })
   if (resource) params.set('resource', resource)
   if (source) params.set('source', source)
+  if (conversation) params.set('conversation', conversation)
   const query = params.toString()
   const offset = from.query === query ? from.offset : 0
   const result = useEndpoint<Page<QueueMap[K]>>('/queue?' + query + '&offset=' + offset)
@@ -100,5 +105,5 @@ export function usePage<K extends QueueName>(
   useEffect(() => {
     if (offset && result.data && !result.data.items.length) setFrom({ query, offset: 0 })
   }, [result.data, offset, query])
-  return { ...result, jump }
+  return { ...result, jump, settled: q === search.trim() && !result.isFetching && !result.error }
 }

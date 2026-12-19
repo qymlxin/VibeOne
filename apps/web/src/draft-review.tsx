@@ -41,7 +41,7 @@ export function ConversationBar({
             type="button"
             className="conversation-pill"
             onClick={clear}
-            aria-label="清除会话筛选"
+            aria-label={'清除会话筛选 · ' + name}
           >
             <MessagesSquare size={15} />
             <span>{name}</span>

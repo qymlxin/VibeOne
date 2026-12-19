@@ -5,6 +5,7 @@ import { createServer } from '../apps/server/server.ts'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
+import { receiveVerified } from '../apps/server/return-address.ts'
 import { Monitors } from '../apps/server/monitor.ts'
 import { quality } from '../tests/build-fixture.ts'
 import { settings, testKey } from '../tests/fixtures.ts'
@@ -35,6 +36,8 @@ Object.assign(cfg, {
     { id: 'plan_admin', key: 'USER_PLAN_ADMIN' },
     { id: 'plan_product', key: 'USER_PLAN_PRODUCT' },
     { id: 'plan_viewer', key: 'USER_PLAN_VIEWER' },
+    { id: 'intake_admin', key: 'USER_INTAKE_ADMIN' },
+    { id: 'intake_viewer', key: 'USER_INTAKE_VIEWER' },
     { id: 'directory_admin', key: 'USER_DIRECTORY_ADMIN' },
     { id: 'watch_admin', key: 'USER_WATCH_ADMIN' },
     { id: 'meter_admin', key: 'USER_METER_ADMIN' },
@@ -93,6 +96,15 @@ Object.assign(cfg, {
         { id: 'plan_product', name: '顾经理', roles: ['product'] },
         { id: 'plan_viewer', name: '周观察', roles: ['viewer'] },
       ],
+    },
+    {
+      id: 'INTAKE',
+      name: '收件验证',
+      members: [
+        { id: 'intake_admin', name: '整理员', roles: ['admin'] },
+        { id: 'intake_viewer', name: '观察员', roles: ['viewer'] },
+      ],
+      dingtalk: { appId: 'private-app', secret: 'PRIVATE_DING', conversations: ['a', 'b'] },
     },
     {
       id: 'METER',
@@ -304,6 +316,23 @@ secured.atomic(() => {
       { id: 'audit_admin', name: '内审管理员' },
       { type: 'probe.checked', subject: 'check-' + (i + 1), note: 'private note ' + i },
     )
+  const project = privateConfig.projects.find((p) => p.id === 'INTAKE')!
+  for (const [i, text] of [
+    '门店经理能导出账单',
+    '另一会话的内部讨论',
+    '退款行需要保留并显示负数',
+  ].entries()) {
+    receiveVerified(secured, project, {
+      source: 'dingtalk',
+      externalId: 'm-' + i,
+      author: ['方雪', '何钰', '程经理'][i]!,
+      text,
+      origin: '采购与仓库',
+      chat: { address: i === 1 ? 'b' : 'a' },
+    })
+  }
+})
+secured.atomic(() => {
   const at = Date.now() - 1000
   for (const [i, elapsed] of [0, 1, 3, 4, 5, 8, 20, 32, 48, 55, 68, 88].entries()) {
     const startedAt = new Date(at - elapsed * 86400000).toISOString()

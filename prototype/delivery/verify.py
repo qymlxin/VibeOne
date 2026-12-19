@@ -1740,7 +1740,7 @@ with sync_playwright() as playwright:
         page.keyboard.press("Enter")
         expect(page.get_by_text("同名群消息不能合并。")).to_have_count(0)
         button("选择本页 2 条").click()
-        button("清除会话筛选").click()
+        button("清除会话筛选 · 钉钉 · 采购与仓库").click()
         page.get_by_label("选择 刘泽").check()
         button("已选 3 条").click()
         expect(dialog.locator("li").first).to_contain_text("方雪")

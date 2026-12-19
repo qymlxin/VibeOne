@@ -5,7 +5,7 @@ import {
   DraftConsent,
   OriginalList,
   ConversationBar,
-} from './draft-review.tsx'
+} from '../../apps/web/src/draft-review.tsx'
 import './intake-study.css'
 const samples = [
   {
