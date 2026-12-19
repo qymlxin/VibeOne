@@ -89,3 +89,34 @@ export function signedLab(
   }
   return { payload, headers }
 }
+
+export function labProof(note: ReturnType<typeof labEvents>['note']) {
+  const attrs = note.object_attributes
+  const stamp = attrs.created_at.replace(/\.\d+Z$/, 'Z')
+  return {
+    currentUser: { id: 'gid://gitlab/User/' + labLink.replies.readerId, active: true },
+    issue: {
+      id: 'gid://gitlab/Issue/' + note.issue.id,
+      iid: String(note.issue.iid),
+      projectId: note.project.id,
+      confidential: false,
+    },
+    note: {
+      id: 'gid://gitlab/Note/' + attrs.id,
+      noteableType: 'Issue',
+      noteableId: note.issue.id,
+      internal: false,
+      system: false,
+      imported: false,
+      createdAt: stamp,
+      updatedAt: stamp,
+      lastEditedAt: stamp,
+      lastEditedBy: null,
+      author: { id: 'gid://gitlab/User/' + note.user.id, active: true, bot: false, human: true },
+      project: {
+        id: 'gid://gitlab/Project/' + note.project.id,
+        fullPath: note.project.path_with_namespace,
+      },
+    },
+  }
+}
