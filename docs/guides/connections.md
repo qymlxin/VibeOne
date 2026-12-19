@@ -22,6 +22,8 @@ For a gateway with several paths, use **添加路径** to set the authorized poo
 
 For a Linux host, choose **基础设施 → Node Exporter**. Follow the [host capacity guide](node-capacity.md) to select a writable mount, set minima for available memory, storage and inodes, and link the resource to a schedule and environment.
 
+For a service metric, choose **基础设施 → Prometheus**. The [continuous verification guide](prometheus-window.md) covers exact labels, sample gaps, private activation and the post-deployment observation period.
+
 For a public or internal gateway, add **基础设施 → TLS 证书** and **DNS 记录**. The [domain health guide](domain-health.md) includes an importable example, local activation and renewal checks. Expected DNS addresses belong in the private plan and are sent to the workspace for validation.
 
 Open **核对方案**. Check each old ID, new destination, action and credential purpose. Verification posts connection fields to this workspace. The receiver's private paths, local file bytes and upstream addresses are excluded. Never put secrets into any field, URL or expression. Treat the plan, downloads and terminal output as internal data. After confirming, download `SHOP.connections.json`. In-memory drafts expire on a project switch or refresh. Only import files from trusted administrators. An existing-project plan stops working after a configuration revision change.

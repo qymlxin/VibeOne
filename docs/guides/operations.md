@@ -70,7 +70,7 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | `redis` | Verified TLS, port 6379 by default. Named ACL identity with only `+ping`. No keys or client metadata needed. |
 | `search` | Elasticsearch or OpenSearch `/_cluster/health` with a monitoring credential. Require green by default. Set `minimum` to `yellow` only if missing replicas are acceptable. |
 | `tempo` | Tempo TraceQL `/api/search` with optional tenant. Default to zero error traces in 15 minutes. A passing result requires a positive job count and all search jobs complete. |
-| `prometheus` | Instant query returning a nonempty vector or scalar of finite samples within five minutes. Apply `gte` to the minimum or `lte` to the maximum. |
+| `prometheus` | Instant query on recent scalars or vectors, or [continuous verification](prometheus-window.md) of raw samples, coverage and series count after deployment. Apply `gte` to the minimum or `lte` to the maximum. |
 | `loki` | Count matches from a stream query in a configured window, up to `maxLines + 1`. No raw log lines are saved. |
 
 In **Connections**, choose infrastructure. For resources that require credentials, assign a separate one on the deployment host. TLS and DNS checks require none. Use named MySQL and Redis users, DNS matching the certificate and TLS 1.2 or newer. Install the internal CA as a trusted root or mount its public PEM file read-only and set `NODE_EXTRA_CA_CERTS` before starting the service. Do not supply a private key or disable certificate verification. The database read has a five-second deadline.

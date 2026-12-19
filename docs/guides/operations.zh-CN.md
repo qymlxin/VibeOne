@@ -70,7 +70,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | `redis` | 验证 TLS，默认 6379 端口。具名 ACL 用户仅需 `+ping`，不读键、不发送客户端元数据。 |
 | `search` | 使用监控凭据查询 Elasticsearch 或 OpenSearch 的 `/_cluster/health`，默认要求绿色。仅在允许缺少副本时将 `minimum` 设为 `yellow`。 |
 | `tempo` | 通过 Tempo TraceQL 的 `/api/search` 查询，可指定租户。默认 15 分钟内允许 0 条异常。通过时要求查询任务数大于零且全部完成。 |
-| `prometheus` | 即时查询，要求非空向量或标量，样本在五分钟内且为有限值。`gte` 检查最小值，`lte` 检查最大值。 |
+| `prometheus` | 瞬时查询近期的标量或向量，或对部署后的原始样本、窗口覆盖和序列数进行[连续验收](prometheus-window.zh-CN.md)。`gte` 检查最小值，`lte` 检查最大值。 |
 | `loki` | 在配置的窗口内统计流查询命中数，最多取 `maxLines + 1` 条，不保存日志原文。 |
 
 在「接入配置」中选择基础设施。需要凭据的资源在部署主机单独提供，TLS 和 DNS 检查无需凭据。MySQL 和 Redis 使用独立账号、与证书匹配的域名和 TLS 1.2 以上版本。将内部 CA 加入受信任根证书，或以只读形式挂载其公开 PEM 文件，启动服务前设置 `NODE_EXTRA_CA_CERTS`。不要提供私钥或关闭证书校验。数据库检查期限为 5 秒。

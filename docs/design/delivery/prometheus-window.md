@@ -25,3 +25,9 @@ The [Prometheus query model](https://prometheus.io/docs/prometheus/2.55/querying
 Reuse the infrastructure editor and its sticky action footer. Default to the current PromQL field. **连续窗口验收** switches to a metric, exact label rows, duration, maximum gap and expected series count. Default to 300 seconds, 45 seconds and one series. Explain seconds, coverage and recording rules next to the inputs. Show the comparison and threshold in either mode. Focus errors and preserve corrections through retry. Explicitly drop hidden mode fields from the plan. Keep window mode selected on replacement, with private fields empty.
 
 Use the resource row for unchecked, loading, incomplete, breached, expired and healthy states with a mode label. Use the existing release blocker for incomplete time coverage. Validate an independent study at 1440, 1280, 390 and 320 px in both themes, keyboard, Escape, failure and retry. Inspect screenshots before coding. Exercise real local HTTP, plans, monitoring, closure evidence, browser downloads and a disposable Prometheus server.
+
+## Verification record
+
+Five prototype combinations covered both themes, desktop and mobile, keyboard input and retry. The application passed typecheck, build, 102 focused tests and 17 Chrome scenarios. Tests include manual and scheduled readings, stale data, access, warning and partial responses, release timing, incident recovery, tampered proofs, legacy plans and business checks. The WATCH activation exercise restored the previous inventory after rollback.
+
+The [live lab](../../guides/prometheus-window.md) passed five groups on isolated Debian 13 ARM64 with Node 22.22.0 and Prometheus 2.53.3. It used two series and 30 real samples over 15 seconds. It exercised a transient dip, a gap, a stopped series, unexpected cardinality, scheduling and a stopped service. Only local fixtures were used.
