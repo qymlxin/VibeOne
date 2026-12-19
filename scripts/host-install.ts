@@ -10,11 +10,12 @@ import {
 } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { prepareHostProxy } from '../packages/contracts/host-proxy.ts'
 import { hostService, invalidHost, type HostInput } from '../packages/contracts/host-values.ts'
 import type { Output } from '../packages/contracts/install-values.ts'
 
 const usage =
-  'Use host:install (prepare|check) --dir DIRECTORY --name NAME --hostname FQDN --port PORT --service systemd|pm2 --node local|system'
+  'Use host:install (prepare|check) --dir DIRECTORY --name NAME --hostname FQDN --port PORT --service systemd|pm2 --node local|system [--proxy nginx|traefik]'
 function selection() {
   const {
     values: v,
@@ -30,6 +31,7 @@ function selection() {
       port: { type: 'string' },
       service: { type: 'string' },
       node: { type: 'string' },
+      proxy: { type: 'string' },
     },
   })
   const mode = positionals[0]
@@ -42,6 +44,7 @@ function selection() {
     !v.name ||
     !v.port ||
     (v.service !== 'systemd' && v.service !== 'pm2') ||
+    (v.proxy !== undefined && v.proxy !== 'nginx' && v.proxy !== 'traefik') ||
     (v.node !== 'local' && v.node !== 'system')
   )
     throw Error()
@@ -54,6 +57,10 @@ function selection() {
   }
   if (invalidHost(data)) throw Error()
   const outputs: Output[] = [hostService(data)]
+  if (v.proxy)
+    outputs.push(
+      prepareHostProxy({ proxy: v.proxy, release: v.name, hostname: v.hostname, port: v.port }),
+    )
   return { mode, dir: resolve(v.dir), outputs }
 }
 

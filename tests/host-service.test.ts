@@ -16,6 +16,7 @@ import {
   blankHost,
   hostService,
   invalidHost,
+  prepareHost,
   type HostInput,
 } from '../packages/contracts/host-values.ts'
 
@@ -146,4 +147,55 @@ test('host preparation never overwrites a directory and comparison never sources
   rmSync(path)
   linkSync(src, path)
   assert.equal(run('check').status, 1)
+})
+
+test('a single reviewed endpoint generates matching PM2 or systemd and proxy settings', (t) => {
+  const temp = mkdtempSync(join(tmpdir(), 'vo-host-edge-'))
+  t.after(() => rmSync(temp, { recursive: true, force: true }))
+  for (const [service, proxy] of [
+    ['pm2', 'nginx'],
+    ['systemd', 'traefik'],
+  ] as const) {
+    const dir = join(temp, service)
+    const args = [
+      '--dir',
+      dir,
+      '--name',
+      sample.release,
+      '--hostname',
+      sample.hostname,
+      '--port',
+      sample.port,
+      '--service',
+      service,
+      '--node',
+      'local',
+      '--proxy',
+      proxy,
+    ]
+    const run = (mode: string, opts = args) =>
+      spawnSync(
+        process.execPath,
+        ['--experimental-strip-types', 'scripts/host-install.ts', mode, ...opts],
+        { encoding: 'utf8' },
+      )
+    assert.equal(
+      run(
+        'prepare',
+        args.map((a) => (a === proxy ? 'other' : a)),
+      ).status,
+      1,
+    )
+    assert.equal(run('prepare').status, 0)
+    assert.equal(run('check').status, 0)
+    for (const kind of [service, proxy]) {
+      const output = prepareHost({ ...sample, kind })
+      assert.ok('file' in output)
+      assert.equal(readFileSync(join(dir, output.file), 'utf8'), output.content)
+      assert.match(output.content, /desk\.corp\.test/)
+      if (kind === proxy)
+        writeFileSync(join(dir, output.file), output.content.replace('4318', '4001'))
+    }
+    assert.equal(run('check').status, 1)
+  }
 })

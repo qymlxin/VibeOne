@@ -1,3 +1,4 @@
+import { prepareHostProxy } from './host-proxy.ts'
 import { validHostPort, validInstallSite, type Output } from './install-values.ts'
 
 export type HostInput = {
@@ -129,4 +130,13 @@ export function hostService(input: HostInput): Output {
     '',
   ].join('\n')
   return { file, content, check: check + ' && systemd-analyze verify ./handoff/' + file }
+}
+
+export function prepareHost(input: HostInput): Output | HostFailure {
+  const error = invalidHost(input)
+  if (error) return error
+  const { kind, release, hostname, port } = input
+  return kind === 'nginx' || kind === 'traefik'
+    ? prepareHostProxy({ proxy: kind, release, hostname, port })
+    : hostService(input)
 }
