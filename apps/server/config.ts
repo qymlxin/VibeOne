@@ -206,6 +206,7 @@ const projectSchema = z.strictObject({
         .default([...engines]),
       readOnly: z.boolean().default(false),
       dailyStarts: z.int().min(1).max(100_000).optional(),
+      monthlyStarts: z.int().min(1).max(3_100_000).optional(),
     })
     .optional(),
   alertKey: secretRef.optional(),

@@ -69,6 +69,9 @@ test('validates project policy, narrows runner availability, and blocks writes a
     { dailyStarts: 0 },
     { dailyStarts: 1.5 },
     { dailyStarts: 100001 },
+    { monthlyStarts: 0 },
+    { monthlyStarts: 1.5 },
+    { monthlyStarts: 3100001 },
     { tools: ['write'] },
   ])
     assert.throws(() => fixture(t, { runnerPolicy }))
@@ -235,4 +238,68 @@ test('direct HTTP commands cannot skip policy checks or use a second engine at c
   assert.equal(over.statusCode, 429)
   assert.equal(over.json().code, 'runner_policy')
   assert.equal((await post(url, { ...data, engine: 'codex' })).statusCode, 403)
+})
+test('a secondary monthly ceiling reserves the full sequence, rechecks claim and rolls over after leap day', (t) => {
+  const {
+    project,
+    advance,
+    sequence,
+    status,
+    poll,
+    cancel,
+    setTime,
+    reference,
+    issue,
+    finish,
+    store,
+  } = limited(t)
+  const policy = project.runnerPolicy!
+  policy.monthlyStarts = 3
+  advance('design')
+  setTime('2028-02-28T23:59:58.200Z')
+  assert.equal(poll(), null)
+  const queued = sequence()
+  assert.equal(status().monthStarted, 0)
+  assert.equal(status().reserved, 3)
+  cancel(queued.id)
+  sequence()
+  const one = poll()!
+  finish(one)
+  assert.equal(status().monthStarted, 1)
+  assert.equal(status().reserved, 0)
+  setTime('2028-02-29T00:00:00.000Z')
+  assert.equal(status().started, 0)
+  assert.equal(status().monthStarted, 1)
+  assert.throws(sequence, /本月仅剩 2/)
+  const run = () => issue({ ...reference(), type: 'run.queue', role: 'designer' })
+  const queued2 = run()
+  policy.monthlyStarts = 1
+  assert.equal(poll(), null)
+  assert.equal(store.get('ONE', 'run', queued2.id).error, 'policy_changed')
+  assert.throws(run, /本月仅剩 0/)
+  setTime('2028-03-01T00:00:00.000Z')
+  assert.equal(poll(), null)
+  assert.equal(status().monthStarted, 0)
+  run()
+  finish(poll()!)
+  assert.throws(run, /本月仅剩 0/)
+  assert.equal(capacity(store, { ...project, id: 'TWO' })!.monthStarted, 0)
+})
+test('monthly limits work independently of daily limits through the UTC year boundary', (t) => {
+  const { project, status, poll, issue, setTime, finish, reference } = limited(t)
+  delete project.runnerPolicy!.dailyStarts
+  project.runnerPolicy!.monthlyStarts = 1
+  const start = () => issue({ ...reference(), type: 'run.queue', role: 'analyst' })
+  setTime('2026-12-01T00:00:00.000Z')
+  assert.equal(poll(), null)
+  start()
+  finish(poll()!)
+  setTime('2026-12-31T23:59:59.999Z')
+  assert.equal(poll(), null)
+  assert.equal(status().started, 0)
+  assert.throws(start, /本月仅剩 0/)
+  setTime('2027-01-01T00:00:00.000Z')
+  start()
+  assert.equal(status().reserved, 1)
+  assert.equal(status().monthStarted, 0)
 })
