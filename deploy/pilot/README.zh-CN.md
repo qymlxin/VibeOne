@@ -51,7 +51,7 @@ docker image load --input service.tar
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$VIBEONE_IMAGE"
 ```
 
-核对输出的镜像 ID 和平台与 `manifest.json` 一致，继续使用同一个终端。
+核对平台与镜像后再在同一终端继续操作。经典 Docker 存储可能显示配置摘要，containerd 可能显示索引或镜像清单摘要。出现无法解释的差异时暂停。使用独立可信的核验工具，按 `docs/guides/image-verification.zh-CN.md` 比对所选镜像引用链上的全部文件层和 ID。禁止仅凭标签相同放行。
 
 ```sh
 docker run --rm --pull never --network none --read-only --cap-drop ALL \

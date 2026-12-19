@@ -8,6 +8,7 @@ Start with the scenario below. Each section pairs operating instructions with de
 
 - [VibeOne 0.3.0 · Release scope and open acceptance work](guides/release-0.3.md)
 - [Prepare a private release](guides/pilot.md)
+- [Verify the loaded service image](guides/image-verification.md)
 - [Record a private installation review](guides/offline-acceptance.md)
 - [Prepare a company deployment with Compose, Helm or a Linux service](guides/installer.md)
 - [Run the private workspace on Linux](guides/host-install.md)

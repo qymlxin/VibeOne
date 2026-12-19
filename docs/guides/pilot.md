@@ -25,7 +25,7 @@ npm run release:pack -- --dir ../VibeOne-with-image --with-image
 npm run release:verify -- --dir ../VibeOne-with-image
 ```
 
-`service.tar` includes the web application and API. The image excludes coding agents and the privileged deployment receiver. Match `manifest.json` to the local image ID, OS, architecture and revision label. The supplied Compose recipe initializes a single owner in a separate directory. Use the installation guide for a company template and separate reviewers.
+`service.tar` includes the web application and API. The image excludes coding agents and the privileged deployment receiver. [Verify the loaded image](image-verification.md) against the approved archive, OS, architecture, revision label and full layer list. The supplied Compose recipe initializes a single owner in a separate directory. Use the installation guide for a company template and separate reviewers.
 
 ## Review and receive
 
@@ -47,7 +47,7 @@ npm run release:pack -- --with-image --platform linux/amd64 --dir ../VibeOne-amd
 npm run release:pack -- --with-image --platform linux/arm64 --dir ../VibeOne-arm64
 ```
 
-On receipt use trusted verification code and the **full** approved Git commit and SHA-256 of the exact `SHA256SUMS` file supplied separately. Replace the two shell variables with independent lowercase hexadecimal values. Select the expected architecture or omit `--platform` for source-only handoffs. Repeat the check before importing a verified image. Compare the imported ID and Linux architecture to the manifest.
+On receipt use trusted verification code and the **full** approved Git commit and SHA-256 of the exact `SHA256SUMS` file supplied separately. Replace the two shell variables with independent lowercase hexadecimal values. Select the expected architecture or omit `--platform` for source-only handoffs. Repeat the check before importing a verified image. Follow the [image verification guide](image-verification.md) to check the imported ID, Linux architecture and the selected OCI chain.
 
 ```sh
 npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \

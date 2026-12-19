@@ -8,6 +8,7 @@
 
 - [VibeOne 0.3.0 · 交付范围与未结事项](guides/release-0.3.zh-CN.md)
 - [制作企业私有交付包](guides/pilot.zh-CN.md)
+- [核验导入后的服务镜像](guides/image-verification.zh-CN.md)
 - [私有部署现场验收](guides/offline-acceptance.zh-CN.md)
 - [用 Compose、Helm 或 Linux 服务准备企业部署](guides/installer.zh-CN.md)
 - [在 Linux 主机上运行私有工作台](guides/host-install.zh-CN.md)

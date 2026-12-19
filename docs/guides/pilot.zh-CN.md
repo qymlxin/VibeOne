@@ -25,7 +25,7 @@ npm run release:pack -- --dir ../VibeOne-with-image --with-image
 npm run release:verify -- --dir ../VibeOne-with-image
 ```
 
-`service.tar` 包含网页和 API。镜像排除了编码执行器与具备部署权限的接收端。核对 `manifest.json` 中的镜像标识、系统、架构和提交号与本地镜像一致。随包的 Compose 步骤在独立目录初始化一个管理员。完整团队模板和独立评审配置见安装指南。
+`service.tar` 包含网页和 API。镜像排除了编码执行器与具备部署权限的接收端。按[镜像核验指南](image-verification.zh-CN.md)核对归档、操作系统、架构、提交号及全部文件层。随包的 Compose 步骤在独立目录初始化一个管理员。完整团队模板和独立评审配置见安装指南。
 
 ## 核验与接收
 
@@ -47,7 +47,7 @@ npm run release:pack -- --with-image --platform linux/amd64 --dir ../VibeOne-amd
 npm run release:pack -- --with-image --platform linux/arm64 --dir ../VibeOne-arm64
 ```
 
-接收时使用可信的核验程序和独立取得的**完整**批准提交号、`SHA256SUMS` 文件本身的 SHA-256。下面两个变量使用独立渠道取得的小写十六进制值。选择预期架构，纯源码交接省略 `--platform`。导入前再核验一遍，对照清单检查导入后的镜像 ID 和 Linux 架构。
+接收时使用可信的核验程序和独立取得的**完整**批准提交号、`SHA256SUMS` 文件本身的 SHA-256。下面两个变量使用独立渠道取得的小写十六进制值。选择预期架构，纯源码交接省略 `--platform`。导入前再核验一遍，按[镜像核验指南](image-verification.zh-CN.md)检查导入后的镜像 ID、Linux 架构及所选 OCI 引用链。
 
 ```sh
 npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 \

@@ -51,7 +51,7 @@ docker image load --input service.tar
 docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$VIBEONE_IMAGE"
 ```
 
-Compare the printed ID and platform with `manifest.json` before continuing in the same shell.
+Verify the platform and image before continuing in the same shell. The classic Docker store may display a configuration digest while containerd displays an index or manifest digest. Stop on any unexplained difference. Use the separately trusted checker and `docs/guides/image-verification.md` to compare all layers and IDs in the selected image chain. Never accept a tag alone.
 
 ```sh
 docker run --rm --pull never --network none --read-only --cap-drop ALL \
