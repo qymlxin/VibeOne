@@ -13,7 +13,7 @@ npm run verify:intake
 npm run contracts -- --dir .vibeone/intake-contracts
 ```
 
-[The rehearsal](../../scripts/intake-lab.ts) starts a throwaway instance and a loopback HTTPS receiver, tests an untrusted certificate, activates an approved destination, then imports two synthetic tickets. Expect `PASS` after redirect rejection, mismatched response rejection, restart, recovery, human editing and adoption with zero coding runs. It removes its temporary instance. No vendor account is used. In `openapi.json`, `webhooks.intakeDraft` describes the outbound service. Implement `IntakeDraftRequest` and `IntakeDraftResponse`. Also enforce the cross-field limits below.
+[The rehearsal](../../scripts/intake-lab.ts) starts a throwaway instance and a loopback HTTPS receiver, tests an untrusted certificate, activates an approved destination, then imports two synthetic tickets. The receiver compares the exact copies and checks that synthetic private markers at the start, middle and end stayed on the host. Expect `PASS` after redirect rejection, mismatched response rejection, restart, recovery, human editing and adoption with zero coding runs. It removes its temporary instance. No vendor account is used. In `openapi.json`, `webhooks.intakeDraft` describes the outbound service. Implement `IntakeDraftRequest` and `IntakeDraftResponse`. Also enforce the cross-field limits below.
 
 ## Prepare a company service
 
@@ -78,11 +78,21 @@ npm run instance:check -- --dir "$D"
 
 1. In **收件箱**, filter by channel and text. For new, authenticated Feishu, DingTalk and [WeCom](wecom-intake.md) messages, **同会话** matches the exact project, app, channel and chat. Identically named groups stay separate. Earlier records without verified conversation data remain searchable. This grouping never authorizes a reply.
 
-2. Collect the current page of pending messages, oldest first up to the remaining capacity of 30. Add tickets from other search results. Changing state clears the selection. Inspect **已选** to remove individual messages. Choose **AI 整理**, review the destination origin and all bodies, then explicitly authorize and send. For sensitive data, close and use manual creation instead.
+2. Collect the current page of pending messages, oldest first up to the remaining capacity of 30. Add tickets from other search results. Changing state clears the selection. Inspect **已选** to remove individual messages. Choose **AI 整理**. Review the destination and the exact outgoing copies. If necessary, reduce them as described below. Authorize each transmission explicitly. Manual creation stays available.
 
 3. Compare suggestions with numbered originals. Review questions, choose the owner and edit the definition. Closing the form preserves the original suggestion in **我的草稿**. Unsaved manual edits are lost. If the sources change, select them again. After creation, project members can use **查看建单草稿** to compare the original with the saved requirement. The bot output is never automatically passed to a coding agent.
 
 4. Check **我的草稿** if the response is lost. A request interrupted for more than 60 seconds shows **待核实**. Before another paid submission, ask the operator to check service records. Expand **企业请求编号** and focus the full ID to select it for copying. The company service receives this ID. Cloud providers do not receive it. Discard clears the stored suggestion and preserves the original messages and the request reservation. It does not cancel remote work or erase backups. Protect the SQLite database and backups as business records, including after a service is removed.
+
+### Keep private details out of this transmission
+
+For example, a DingTalk message begins with a staff number and a Feishu message contains a telephone number. Both describe the same refund report.
+
+1. Open **选择片段** on each affected message. Select text in the read-only original by touch, mouse or Shift and arrow keys. **仅保留选区** keeps only the current copy inside that selection. **排除选区** hides that part. Repeat to limit the copy further. **恢复全文** explicitly restores the entire message.
+2. Read the outgoing text. Each omitted stretch becomes **〔已省略〕**. Keep some meaningful text in every message. To exclude an entire message, remove it in **已选**. Choose **完成** and review all copies again. Editing clears consent. Closing and reopening the dialog keeps choices only for revisions still selected in the current inbox. Refreshing the page, leaving the inbox or deselecting a message clears its choice.
+3. Confirm and send. The same selection works for company endpoints, Ark and Bailian. Reopen **整理依据** to compare each outgoing copy against its numbered original. The service's references identify exactly those message positions. A conflict on target, source or preview requires fresh review.
+
+Selection is manual. Check names, keys and details that remain in the retained text, including other messages about the same incident. This operation only limits what the draft service receives. Local intake, links to the original and the final requirement keep their own visibility. Protect backups separately.
 
 ## Workspace API
 
@@ -93,3 +103,24 @@ Paths below are relative to `/api/projects/{project}`. Use project member authen
 - `GET /drafts?offset=0` lists 20 of the current user's unused drafts. `GET /drafts/{request}` returns `draft` and ordered `entries` to the requester with product rights. Once adopted, the project can access that record via `intakeDraft` in `GET /requirements/{id}`.
 
 - Send `POST /commands` with an `Idempotency-Key` per action. To adopt, use `requirement.create` with `draft` set to the request ID, the same ordered `items`, edited `value` and reviewed `questions`. To discard, use `intake.discardDraft` with `id` and the latest `version` from the list. A stale action fails without linking any sources.
+
+
+### Include excerpts in the reviewed request
+
+Omitting `excerpts` sends whole bodies. To send excerpts, merge the object below into the reviewed `POST /draft` payload. It uses the two exact originals `内线42，导出账单` and `保留退款，电话44，显示负数`, in that order. The reviewed copies are `["〔已省略〕导出账单","保留退款〔已省略〕显示负数"]`.
+
+```json
+{
+  "excerpts": {
+    "ranges": [
+      [{"start": 5, "end": 9}],
+      [{"start": 0, "end": 4}, {"start": 10, "end": 14}]
+    ],
+    "sha256": "68083acb682d325edd81dc0311b8af2e1e498392a40ee3a0e904c5e0f2d2d7df"
+  }
+}
+```
+
+Use one range list per original in `items` order. A whole message inside this selection uses a single range from zero to the length of its original. Keep 1–20 nonempty spans per item. Each `start` is inclusive, `end` exclusive, both in UTF-16 code units from zero on the unchanged original. Order spans strictly and merge adjacent ones. Avoid cutting a surrogate pair or CRLF. Insert the fixed marker once per omitted stretch, including at either end. Check the limits after inserting markers. Set `sha256` to lowercase SHA-256 of the UTF-8 bytes of `JSON.stringify(messages)` for these copies.
+
+The workspace reconstructs the copies, checks their digest and records the ranges in `draft.receipt.excerpts` on readback. No offsets or digest are sent to the provider. If the request fails, do not drop `excerpts` or retry with whole messages. An altered range requires fresh review and a new UUID. See the [selection design](../design/delivery/draft-excerpts.md).

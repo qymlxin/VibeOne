@@ -4,6 +4,8 @@ One optional draft service per project. Product staff review each transmission. 
 
 [Chatwoot](https://www.chatwoot.com/features/conversation-filters) informed combining channel and state. [Plane](https://docs.plane.so/intake/overview) separates triage from committed scope. [n8n Webhook](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) and [Dify](https://github.com/langgenius/dify) illustrate independently operated workflows. Use [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.1.html) for a single adapter contract independent of any model protocol.
 
+See [reviewed excerpts](draft-excerpts.md) to limit the transmitted copy of a message. Evidence keeps the local original and the ordered outgoing ranges.
+
 ## Service boundary
 
 Add a company HTTPS option beside Ark and Bailian. Show only a fixed canonical endpoint with a path, no credentials, ambiguous escapes, query or fragment. Host operators approve the complete URL and supply a unique [bearer token](https://www.rfc-editor.org/rfc/rfc6750.html). Require trusted DNS, egress policy, no redirects and bounded responses per [OWASP guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html). The browser cannot choose an endpoint in a draft request.

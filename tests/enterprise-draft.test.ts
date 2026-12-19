@@ -35,10 +35,12 @@ test('both operator guides ship a matching request and accepted response', async
     const examples = Array.from(guide.matchAll(/```json\n([\s\S]+?)\n```/g), ([, json]) =>
       JSON.parse(json!),
     )
-    assert.equal(examples.length, 2)
+    assert.equal(examples.length, 3)
+    assert.deepEqual(Object.keys(examples[2]), ['excerpts'])
     return {
       body: intakeDraftRequest.parse(examples[0]),
       reply: intakeDraftResponse.parse(examples[1]),
+      excerpts: examples[2].excerpts,
     }
   }
   const examples = read('')
@@ -86,7 +88,10 @@ test('the outgoing operation exports its own bearer scheme and strict request an
   for (const key of ['IntakeDraftRequest', 'IntakeDraftResponse']) {
     const shape = api.components.schemas[key] as { additionalProperties?: boolean }
     assert.equal(shape.additionalProperties, false)
+    assert.doesNotMatch(JSON.stringify(shape), /excerpts|sha256|ranges/)
   }
+  for (const key of ['DraftRequest', 'DraftResult', 'DraftRecord'])
+    assert.match(JSON.stringify(api.components.schemas[key]), /excerpts/)
   assert.match(JSON.stringify(target.requestBody), /IntakeDraftRequest/)
   assert.match(JSON.stringify(target.responses), /IntakeDraftResponse/)
 })

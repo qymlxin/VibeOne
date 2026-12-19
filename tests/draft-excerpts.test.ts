@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { reviewedInput } from '../packages/contracts/intake-drafts.ts'
 import assert from 'node:assert/strict'
 import {
   excerpt,
@@ -78,4 +81,27 @@ test('an additional exclusion or intersection can never add back a hidden unit',
         )
       }
     }
+})
+
+test('both integration guides reconstruct the documented copies and digest', () => {
+  const entries = ['内线42，导出账单', '保留退款，电话44，显示负数']
+  for (const suffix of ['', '.zh-CN']) {
+    const guide = readFileSync(
+      new URL('../docs/guides/intake-drafts' + suffix + '.md', import.meta.url),
+      'utf8',
+    )
+    const example = JSON.parse(guide.split('```json').at(-1)!.split('```')[0]!)
+    const { excerpts } = reviewedInput.parse({
+      ...example,
+      request: '98a0fdf2-85fc-4cdf-9591-4950fbd5c179',
+      target: 'a'.repeat(64),
+      items: ['b'.repeat(64), 'c'.repeat(64)],
+      versions: [1, 1],
+    })
+    assert.ok(excerpts)
+    const sent = entries.map((entry, i) => excerpt(entry, excerpts.ranges[i]!))
+    const wire = JSON.stringify(sent)
+    assert.ok(guide.includes(wire))
+    assert.equal(excerpts.sha256, createHash('sha256').update(wire).digest('hex'))
+  }
 })

@@ -4,6 +4,8 @@
 
 参考 [Chatwoot](https://www.chatwoot.com/features/conversation-filters) 组合筛选渠道、状态，参考 [Plane](https://docs.plane.so/intake/overview) 分离分拣与正式需求。参考 [n8n Webhook](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/) 和 [Dify](https://github.com/langgenius/dify) 支持独立运营的工作流。用 [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.1.html) 定义一组与模型协议无关的接口。
 
+限制逐条发送范围见[整理片段核对](draft-excerpts.zh-CN.md)。依据保留本地原文和按顺序发送的区间。
+
 ## 服务边界
 
 在方舟和百炼旁增加企业 HTTPS 服务选项。只填写路径明确的规范地址，拒绝内嵌凭据、歧义转义、查询和片段。部署人员核准完整地址，独立提供专属 [Bearer 令牌](https://www.rfc-editor.org/rfc/rfc6750.html)。按 [OWASP 建议](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html)限制 DNS 与出站、拒绝重定向并限制响应体积。草稿请求无法自选目标。
