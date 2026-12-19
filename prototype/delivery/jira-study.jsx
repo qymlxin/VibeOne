@@ -3,7 +3,7 @@ import { CircleDot, Inbox, ClipboardList, Sun, Moon } from 'lucide-react'
 import { draft } from '../../packages/contracts/connections.ts'
 import { templateFor } from '../../packages/contracts/catalog.ts'
 import { ConnectionView } from '../../apps/web/src/connection-view.tsx'
-import { JiraCheck } from './jira-check.tsx'
+import { JiraCheck } from '../../apps/web/src/jira-check.tsx'
 import '../../apps/web/src/form-frame.css'
 
 const template = { ...templateFor('jira'), icon: ClipboardList }

@@ -29,6 +29,7 @@ import type { UsageReport, UsageWindow } from '../../../packages/contracts/usage
 import { AuditPanel } from './audit-panel.tsx'
 import { FlowPage } from './flow-page.tsx'
 import { Usage } from './usage-view.tsx'
+import { JiraCheck } from './jira-check.tsx'
 import { WecomNotice } from './wecom-view.tsx'
 import { Readiness } from './readiness-view.tsx'
 import type { ReadinessReport } from '../../../packages/contracts/readiness.ts'
@@ -678,6 +679,9 @@ function Integrations() {
                     <CircleDot size={13} />
                     {statusText[i.status]}
                   </span>
+                  {i.id === 'jira' && i.status === 'configured' && allowed(ws.member, 'admin') && (
+                    <JiraCheck project={ws.project.id} />
+                  )}
                 </div>
               )
             })}

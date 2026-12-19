@@ -9,6 +9,7 @@ import { receiveVerified } from '../apps/server/return-address.ts'
 import { addWindowFixtures } from './prometheus-window-fixture.ts'
 import { addNodeFixtures } from './node-capacity-fixture.ts'
 import { addLegacySettings, seedLegacy } from './business-fixture.ts'
+import { setupJiraCheck } from './jira-check-fixture.ts'
 import { setupGitlabReplies, gitlabReadHttp } from './gitlab-reply-fixture.ts'
 import { labKey, labLink } from '../tests/gitlab-replies-fixture.ts'
 import { setupFeishuQuestions } from './feishu-question-fixture.ts'
@@ -600,6 +601,7 @@ setupWecom(cfg, secured)
 setupExcerpts(cfg, secured)
 const askLab = await setupFeishuQuestions(cfg, secured)
 setupGitlabReplies(cfg)
+setupJiraCheck(cfg)
 const privateConfig = loadConfig(cfg, (key) =>
   key === 'GITLAB_KEY'
     ? 'whsec_' + Buffer.alloc(32, 7).toString('base64')
