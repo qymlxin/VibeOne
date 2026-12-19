@@ -100,3 +100,26 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 --image-
 ```
 
 Use ordinary files. The optional revocation file can contain revoked public keys, one per line, or an OpenSSH key revocation list. If the local policy has no revocation file, omit the full `--revoked-keys` pair. For earlier formats omit only `--image-sbom` and any inapplicable platform argument. Require exit status zero and `Verified OpenSSH signature` when a signature is agreed. `No distributor signature checked` only indicates an unsigned verification. A valid signature can be old. Pin the approved revision independently.
+
+## Assemble the independent verification kit
+
+The distributor can prepare a separate verifier for both 0.3.1 archives. Use a trusted local Git clone, POSIX and Python 3.9 or later. Approve two full 40-character commit IDs independently. `APPROVED_COMMIT` identifies the product used to build the images. `TOOLS_COMMIT` supplies the receiver, approved subjects, reports and instructions. Run the packaging script from the reviewed tools revision in a clean checkout. Choose a new private output directory outside the repository. The two commits and their trees must already be available locally.
+
+```sh
+(
+  set -eu
+  umask 077
+  : "${APPROVED_COMMIT:?approved product revision}"
+  : "${TOOLS_COMMIT:?approved verifier revision}"
+  : "${OUTPUT:?new directory outside the checkout}"
+  test "$(git rev-parse HEAD)" = "$TOOLS_COMMIT"
+  test -z "$(git status --porcelain)"
+  mkdir "$OUTPUT"
+  python3 -I scripts/package_verification.py \
+    --release "$APPROVED_COMMIT" --tools "$TOOLS_COMMIT" --parent "$OUTPUT"
+)
+```
+
+The program reads regular files directly from the specified commits. It checks the shared source and both architecture records against the bilingual reports. It creates a single new archive, prints its SHA-256 and refuses to overwrite. Rebuild in a different directory with the same toolchain and compare bytes before distribution. Keep the approved digest on an authenticated independent channel. The archive contains no installer, signing key, Node runtime or installed dependencies. A successful build does not sign either artifact.
+
+Recipients should follow the [offline verification steps](../../deploy/verification/README.md) and compare the [verification report](release-0.3-verification.md) with the independent approval. Keep the verified supplement separate from the installer and from customer evidence. Release and acceptance signers have separate trust policies.

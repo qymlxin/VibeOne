@@ -100,3 +100,26 @@ npm run release:verify -- --dir ../VibeOne-amd64 --platform linux/amd64 --image-
 ```
 
 使用普通文件。可选吊销文件支持每行一个已吊销公钥，或 OpenSSH 密钥吊销列表。若本地策略未配置吊销文件，省略 `--revoked-keys` 及其值。早期格式省略 `--image-sbom`，无镜像时去掉平台参数。约定需签名时，必须同时确认退出码为零并出现 `Verified OpenSSH signature`。`No distributor signature checked` 表示本次没核验签名。旧版本也可能持有有效签名，请独立固定获批提交。
+
+## 制作独立核验附件
+
+发行方可为两份 0.3.1 安装包制作同一个独立核验附件。使用可信本地 Git 克隆、POSIX 环境和 Python 3.9 或以上版本。分别核准两个 40 位完整提交号，`APPROVED_COMMIT` 对应制作服务镜像的产品源码，`TOOLS_COMMIT` 提供接收程序、获批制品记录、报告与说明。从已审查工具版本的干净工作区运行制作程序，在仓库外新建私有输出目录。本机应事先备齐两个提交及所需文件。
+
+```sh
+(
+  set -eu
+  umask 077
+  : "${APPROVED_COMMIT:?approved product revision}"
+  : "${TOOLS_COMMIT:?approved verifier revision}"
+  : "${OUTPUT:?new directory outside the checkout}"
+  test "$(git rev-parse HEAD)" = "$TOOLS_COMMIT"
+  test -z "$(git status --porcelain)"
+  mkdir "$OUTPUT"
+  python3 -I scripts/package_verification.py \
+    --release "$APPROVED_COMMIT" --tools "$TOOLS_COMMIT" --parent "$OUTPUT"
+)
+```
+
+程序直接从指定提交读取普通文件，将共用源码及两种架构记录与双语报告逐项核对。只新建一份归档并输出其 SHA-256，已有同名文件时拒绝覆盖。分发前用同一工具链在另一个目录重建并逐字节比对。通过独立且可认证的渠道保留批准摘要。附件不含安装包、签发密钥、Node 运行时或已安装依赖。制作成功后，安装包和附件均仍待签发。
+
+接收方按[离线核验步骤](../../deploy/verification/README.zh-CN.md)操作，与独立批准记录比对[验证报告](release-0.3-verification.zh-CN.md)。将已核验附件、安装包及客户凭证分开存放。发行签名与验收签名分别核准。
