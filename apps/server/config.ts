@@ -1,3 +1,4 @@
+import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { pluginGroups } from '../../packages/contracts/catalog.ts'
 export { pluginGroups } from '../../packages/contracts/catalog.ts'
 import { createHash, timingSafeEqual } from 'node:crypto'
@@ -188,6 +189,7 @@ const projectSchema = z.strictObject({
     .optional(),
   bot: bot.optional(),
   resources: z.array(resource).default([]),
+  monitors: z.array(monitorRule).max(200).optional(),
   environments: z.array(environment).default([]),
   promotionPath: z.array(slug).min(2).max(6).optional(),
   subscriptions: z.array(subscription).default([]),
@@ -218,6 +220,7 @@ const machineActors = new Set([
   'alertmanager',
   'system-runner',
   'system-ci',
+  'system-monitor',
   'pipeline',
   'recovery',
   ...sources.map((source) => 'channel-' + source),
@@ -315,6 +318,11 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   for (const project of projects) {
     unique(ids(project.members), 'membership')
     unique(ids(project.resources), 'resource')
+    unique(ids(project.monitors ?? []), 'monitor')
+    for (const rule of project.monitors ?? []) {
+      if (!project.resources.some((r) => r.id === rule.id))
+        throw Error('Monitor requires a registered resource')
+    }
     unique(ids(project.environments), 'environment')
     unique(ids(project.subscriptions), 'subscription')
     if (!project.members.every((member) => users.some((user) => user.id === member.id)))

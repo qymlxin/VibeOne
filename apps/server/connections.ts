@@ -8,6 +8,7 @@ import {
   type PlanReview,
 } from '../../packages/contracts/connections.ts'
 import { templateFor, type Inputs } from '../../packages/contracts/catalog.ts'
+import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
 import type { Project, ResourceConfig } from './config.ts'
 import { authorize, digest, loadConfig, pluginGroups } from './config.ts'
@@ -38,6 +39,8 @@ export function connectionInventory(project: Project): ConnectionInventory {
   for (const e of project.environments)
     add(e.delivery, 'environment/' + e.id, e.name + ' · ' + e.id)
   for (const r of project.resources) add(r.type, 'resource/' + r.id, r.name + ' · ' + r.id)
+  for (const rule of project.monitors ?? [])
+    add('monitor', 'monitor/' + rule.id, rule.id + ' · ' + rule.interval + ' 秒')
   for (const sub of project.subscriptions)
     add('subscription', 'subscription/' + sub.id, sub.name + ' · ' + sub.id)
   // Dynamic invitations never change the credential trust policy or appear in this inventory.
@@ -52,6 +55,9 @@ export function connectionInventory(project: Project): ConnectionInventory {
 function drop(project: Project, row: Draft) {
   const [group, id] = row.key.split('/')
   switch (group) {
+    case 'monitor':
+      project.monitors = project.monitors?.filter((r) => r.id !== id)
+      return
     case 'resource':
       project.resources = project.resources.filter((r) => r.id !== id)
       return
@@ -145,6 +151,17 @@ function write(project: Project, row: Draft, key: Reference) {
   const feedback = v.feedback === 'yes'
   const comment = () => (feedback ? { feedback: { token: key('COMMENT', 'operator') } } : {})
   switch (kind) {
+    case 'monitor': {
+      const rule = monitorRule.parse({
+        id: v.id,
+        interval: Number(v.interval),
+        failures: Number(v.failures),
+        recoveries: Number(v.recoveries),
+        severity: v.severity,
+      })
+      ;(project.monitors ??= []).push(rule)
+      break
+    }
     case 'security':
       project.requirePrototype = v.requirePrototype === 'yes'
       project.separateReviews = v.separateReviews === 'yes'
@@ -272,6 +289,9 @@ function write(project: Project, row: Draft, key: Reference) {
 }
 function problems(p: Project) {
   const issues: string[] = []
+  for (const rule of p.monitors ?? [])
+    if (!p.resources.some((r) => r.id === rule.id))
+      issues.push('定时巡检找不到资源 ' + rule.id + '，请先添加资源或同时移除该规则。')
   if (p.quality?.requireRunnerTree && (!p.runnerKey || p.runnerPolicy?.readOnly))
     issues.push('核对源码树需要开启可写的编码执行器。')
   if (p.promotionPath) {

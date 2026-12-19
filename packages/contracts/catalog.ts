@@ -372,6 +372,35 @@ export const catalog: Template[] = [
   entry(deploy, 'promotion', '环境晋级', '让同一制品逐环境通过验证，生产环境排在最后。', [
     list('path', '按顺序填写环境编号', 'preview, canary, live'),
   ]),
+  entry(
+    ops,
+    'monitor',
+    '定时巡检',
+    '连续未通过时创建事件，健康后自动恢复。',
+    [
+      slug('id', '资源编号', 'orders-api'),
+      select(
+        'interval',
+        '检查间隔',
+        [
+          ['30', '30 秒'],
+          ['60', '1 分钟'],
+          ['300', '5 分钟'],
+          ['900', '15 分钟'],
+          ['3600', '1 小时'],
+        ],
+        '60',
+      ),
+      { ...number('failures', '触发次数', '3'), hint: '连续未通过次数，含未知，1 至 10 次。' },
+      { ...number('recoveries', '恢复次数', '2'), hint: '连续健康次数，1 至 10 次。' },
+      select('severity', '事件级别', [
+        ['warning', '警告'],
+        ['critical', '严重'],
+      ]),
+    ],
+    undefined,
+    true,
+  ),
   resource('http', 'HTTP', '检查应用健康端点和业务可用性。', [
     url('检查地址', 'https://shop.example/ready'),
     flag('auth', '使用独立的 Bearer 令牌'),
@@ -445,6 +474,7 @@ export const catalog: Template[] = [
 export const templateFor = (kind: string) => catalog.find((t) => t.kind === kind)
 export function keyFor(template: Template, values: Inputs) {
   if (!template.repeat) return template.kind
+  if (template.kind === 'monitor') return 'monitor/' + values.id
   const group =
     template.kind === 'subscription'
       ? 'subscription'

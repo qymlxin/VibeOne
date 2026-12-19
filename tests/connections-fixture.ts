@@ -49,6 +49,7 @@ export const fields: Record<string, Inputs> = {
   },
   kubernetes: { ...basic('cluster'), namespace: 'shop', deployment: 'orders' },
   promotion: { path: 'stage,live' },
+  monitor: { id: 'api' },
   http: { ...basic('api') },
   node: { ...basic('node') },
   prometheus: { ...basic('prometheus'), query: 'up' },

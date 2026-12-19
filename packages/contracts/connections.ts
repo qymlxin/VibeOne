@@ -135,6 +135,11 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     }).success
   )
     throw Error('请核对代码平台、HTTPS 仓库地址、数字编号和目标分支。')
+  if (
+    template.kind === 'monitor' &&
+    [values.failures, values.recoveries].some((v) => Number(v) < 1 || Number(v) > 10)
+  )
+    throw Error('巡检触发和恢复次数须为 1 至 10。')
   if (values.robot && !/^[A-Za-z0-9_-]{1,128}$/.test(values.robot))
     throw Error('请核对机器人编码。')
   if (template.kind === 'kubernetes' && values.pinned === 'yes' && values.auth !== 'yes')
