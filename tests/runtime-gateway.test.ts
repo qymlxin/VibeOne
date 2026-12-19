@@ -156,6 +156,10 @@ for (const kind of ['nginx', 'traefik', 'caddy', 'haproxy'] as const)
         assert.equal(s.commands.at(-1), 'systemctl --user reload orders.service')
       } else {
         assert.match(actual, /weight=20;/)
+        assert.ok(actual.includes('location / { return 404; }'))
+        const root = await renderRoute({ ...s.profile, prefix: '/' }, s.next)
+        assert.ok(!root.includes('location / { return 404; }'))
+        assert.ok(root.includes('location ^~ / {'))
         assert.deepEqual(s.commands, ['nginx -t -c ' + s.config, 'nginx -s reload -c ' + s.config])
       }
       assert.equal((await s.driver.read()).healthy, false)

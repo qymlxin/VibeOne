@@ -218,12 +218,16 @@ export async function laboratory(
         })
         if (kind === 'nginx') {
           const config = join(root, 'nginx.conf')
+          const docroot = join(root, 'www')
+          await mkdir(join(docroot, 'not-orders'), { recursive: true })
+          await writeFile(join(docroot, 'not-orders', 'index.html'), 'not a managed location')
           const text = [
             'daemon off;',
             'error_log stderr;',
             'pid ' + root + '/nginx.pid;',
             'events {}',
             'http {',
+            'root ' + docroot + ';',
             'access_log off;',
             ...['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi'].map(
               (part) => part + '_temp_path ' + root + '/' + part + ';',

@@ -50,6 +50,7 @@ function render(profile: GateProfile, version: RuntimeVersion) {
         '    listen 127.0.0.1:' + port + ';',
         '    server_name ' + host + ';',
         '    if ($host != "' + host + '") { return 404; }',
+        ...(prefix === '/' ? [] : ['    location / { return 404; }']),
         '    location ^~ ' + prefix + ' {',
         '        proxy_set_header Host $host;',
         '        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;',
