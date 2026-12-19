@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import { Problem } from '../apps/server/errors.ts'
 import { gitlabNote } from '../apps/server/gitlab-note.ts'
 import { verifyGitlabNote } from '../apps/server/gitlab-verify.ts'
@@ -34,6 +35,14 @@ test('the GitLab check reads only current object metadata at the pinned HTTPS or
   const raw = await request.text()
   const body = JSON.parse(raw)
   assert.deepEqual(Object.keys(body).sort(), ['query', 'variables'])
+  for (const suffix of ['', '.zh-CN']) {
+    const guide = readFileSync(
+      new URL('../docs/guides/gitlab-replies' + suffix + '.md', import.meta.url),
+      'utf8',
+    )
+    const query = guide.split('```graphql\n')[1]!.split('```')[0]!
+    assert.equal(query.replace(/[,\s]/g, ''), body.query.replace(/[,\s]/g, ''))
+  }
   assert.deepEqual(body.variables, { issue: proof.issue.id, note: proof.note.id })
   assert.match(body.query, /^query VibeOneVerifyIssueNote\(\$issue: IssueID!, \$note: NoteID!\)/)
   assert.doesNotMatch(

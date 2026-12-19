@@ -50,7 +50,7 @@ The command endpoint requires `Idempotency-Key` matching `[A-Za-z0-9_-]{8,128}` 
 
   Create a [test issue](../../deploy/examples/jira.json) with the configured `delivery` label already applied. Check **Inbox → Jira**, then open the message and verify its `/browse/` link. Updates, events without the label and issues carrying a security level are skipped. Only the first creation is retained. The connector extracts text or supported ADF nodes without fetching attachments or comments. See [scope and limits](../design/delivery/jira.md).
 
-- **GitLab Issues**. Register `/api/hooks/SHOP/gitlab` for work item events and generate a [signing token](https://docs.gitlab.com/user/project/integrations/webhooks/#signing-tokens) (generally available in 19.1). Store the full `whsec_` value under the key referenced by `gitlab.secret`. Use the numeric `projectId` and exact HTTPS `projectUrl` without a trailing slash. Preserve all three Standard Webhooks headers and raw JSON, and keep clocks synchronized within five minutes. This endpoint accepts only signed open and reopen events explicitly marked non-confidential. The [example](../../deploy/examples/gitlab.json) shows a payload. Retries and reopens preserve the first intake. The displayed name is the event actor. See [boundaries](../design/delivery/gitlab.md).
+- **GitLab Issues**. Register `/api/hooks/SHOP/gitlab` for work item events and generate a [signing token](https://docs.gitlab.com/user/project/integrations/webhooks/#signing-tokens) (generally available in 19.1). Store the full `whsec_` value under the key referenced by `gitlab.secret`. Use the numeric `projectId` and exact HTTPS `projectUrl` without a trailing slash. Preserve all three Standard Webhooks headers and raw JSON, and keep clocks synchronized within five minutes. Issue intake accepts signed open and reopen events explicitly marked non-confidential. For comment receipt, follow [the separate GitLab verification steps](gitlab-replies.md) before creating the issue. The [example](../../deploy/examples/gitlab.json) shows a payload. Retries and reopens preserve the first intake. The displayed name is the event actor. See [boundaries](../design/delivery/gitlab.md).
 
 - **GitHub**. Set `github.repository` to `owner/repo` and `github.secret` to a dedicated key reference. Register the JSON webhook at `/api/hooks/SHOP/github` for Issues. Preserve raw bytes for [HMAC verification](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries). A signed ping is acknowledged. `opened` and `reopened` enter the same inbox once per issue number and repository.
 
@@ -112,7 +112,7 @@ A product member creating a change can add `"follows":{"id":"SHOP-1","version":1
 
 ## Incoming business replies
 
-[Business replies](source-replies.md) opt selected GitHub issue comments and Feishu threads into human review. Set the inbound scope independently from the outgoing feedback policy. A reply can remain pending until its verified original has been linked.
+[Business replies](source-replies.md) opt selected GitHub and [GitLab](gitlab-replies.md) issue comments and Feishu threads into human review. Set the inbound scope independently from the outgoing feedback policy. A reply can remain pending until its verified original has been linked.
 
 ## Reply to a verified source
 

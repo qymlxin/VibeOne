@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import test from 'node:test'
@@ -183,4 +183,25 @@ test('direct configuration rejects reused GitLab readers, ambiguous roles and mi
     'injected\r\n',
   ])
     assert.throws(() => parse(replies, read))
+})
+
+test('both GitLab guides load the same receive-only project fragment and only the declared reader', () => {
+  let previous: unknown
+  for (const suffix of ['', '.zh-CN']) {
+    const guide = readFileSync(
+      new URL('../docs/guides/gitlab-replies' + suffix + '.md', import.meta.url),
+      'utf8',
+    )
+    const fragment = JSON.parse(guide.split('```json\n')[1]!.split('```')[0]!)
+    if (previous) assert.deepEqual(fragment, previous)
+    previous = fragment
+    const input = settings()
+    Object.assign(input.projects[0]!, fragment)
+    const project = loadConfig(input, (key) =>
+      key === 'SHOP_GITLAB_SIGN' ? 'whsec_' + Buffer.alloc(32, 4).toString('base64') : testKey(key),
+    ).projects[0]!
+    assert.equal(project.gitlab?.replies?.token, 'SHOP_GITLAB_READ')
+    assert.equal(project.gitlab?.replies?.readerId, 61)
+    assert.equal(project.gitlab?.feedback, undefined)
+  }
 })

@@ -46,17 +46,21 @@ Use an approved test project first. An administrator can open **集成与插件 
 
 3. Start with a new signed `issues` event for `opened` or `reopened`. Each subsequent `issue_comment` with `action=created` must match the original issue number, immutable ID and API address. Sender and author must match. Pull requests, edits, deletions, application-mediated comments, bots, service authors and VibeOne feedback text do not enter the queue. Changing a displayed issue number or reusing an old URL never transfers a binding.
 
+### GitLab Issues
+
+Follow [verified GitLab replies](gitlab-replies.md). Require a confirmed audience, a dedicated read-only account and a supported GraphQL schema. Only eligible signed new issues and new top-level text comments qualify. Verify the exact target release before enabling receipt.
+
 ### Feishu
 
 Use the existing [official SDK long connection](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/server-side-sdk/nodejs-sdk/handling-events) for `im.message.receive_v1`. Allow a subset of 1–100 incoming `chat_id` values in **接收回复的会话**. Check the app permissions with the customer in an isolated conversation. The current app ID, conversation, [root and parent IDs](https://open.feishu.cn/document/server-docs/im-v1/message/intro), text type and original human sender's Open ID must match the policy. A nested reply may reference a different parent within the same root. A new message sent without the platform reply action remains ordinary intake.
 
-In a selected conversation, unmatched or malformed replies are skipped. Other allowed conversations keep ordinary intake behavior. GitLab, Jira Cloud and DingTalk have no verified inbound reply binding in this version. Their existing intake and independently authorized posting flows continue. Do not use copied links, names or text matches to connect replies.
+In a selected conversation, unmatched or malformed replies are skipped. Other allowed conversations keep ordinary intake behavior. Jira Cloud and DingTalk have no verified inbound reply binding in this version. Their existing intake and independently authorized posting flows continue. Do not use copied links, names or text matches to connect replies.
 
 [WeCom](wecom-intake.md) accepts only new text for independent review in the inbox. A quoted message grants no reply binding or outbound permission.
 
 ## Check decisions and evidence
 
-1. Only new verified originals received while this option is active can acquire a binding. CSV imports, pasted tickets and originals already stored before activation cannot. A reply arriving before its original is ignored. Verify the original first, then use an authorized redelivery if available. Re-deliveries preserve the first text and decision. The duplicate key includes the project plus GitHub repository and comment IDs, or the Feishu app, conversation and message IDs. Original messages already dismissed do not take new replies.
+1. Only new verified originals received while this option is active can acquire a binding. CSV imports, pasted tickets and originals already stored before activation cannot. A reply arriving before its original is ignored. Verify the original first, then use an authorized redelivery if available. Re-deliveries preserve the first text and decision. Each key includes the VibeOne project. Add the repository and comment IDs for GitHub, the GitLab origin, project and note IDs for GitLab, or the app, conversation and message IDs for Feishu. Original messages already dismissed do not take new replies.
 
 2. Open **收件箱 → 业务回复**. Review the external text as untrusted input of up to 12,000 UTF-16 code units. If the original is pending, link it to the correct requirement first. Its replies follow that link. The requirement overview has a scoped **业务回复** action beneath the original. Do not copy customer secrets or unverified instructions into internal answers.
 

@@ -2,7 +2,7 @@
 
 [GitLab Webhooks](https://docs.gitlab.com/user/project/integrations/webhooks/#signing-tokens) 从 19.0 起支持基于 [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks) 的签名令牌，19.1 普遍可用。[工作项事件](https://docs.gitlab.com/user/project/integrations/webhook_events/) 区分工单和其他工作类型。普通工单进入和 GitHub 一致的人工分拣流程，旧安装可通过可信 CloudEvents 网关接入。
 
-绑定 GitLab 数字项目标识、准确的 HTTPS 仓库主页与独立签名令牌。通过 Standard Webhooks 官方库验证原始 JSON 字节、投递标识和时间戳，限定前后五分钟。拒绝仅提供静态令牌的请求。核对已签名正文中的项目身份。确认其他事件种类和动作但不入库。忽略机密工单，仅显式标记为非机密才收取。
+绑定 GitLab 数字项目标识、准确的 HTTPS 仓库主页与独立签名令牌。通过 Standard Webhooks 官方库验证原始 JSON 字节、投递标识和时间戳，限定前后五分钟。拒绝仅提供静态令牌的请求。核对已签名正文中的项目身份。可单独开启 [GitLab 评论核实](gitlab-replies.zh-CN.md)，核对新增顶层工单评论。确认其他事件种类和动作但不入库。忽略机密工单，仅显式标记为非机密才收取。
 
 仅接收打开或重开。按已配置实例、GitLab 项目标识与项目内工单编号去重，保留首次收件。仅保存仓库标识、工单编号、事件操作者用户名、标题和限长说明。从可信配置生成原文链接。正文不能发起编码或授权操作。若普通工单也可能包含当前 VibeOne 成员无权查看的材料，请勿启用。
 
