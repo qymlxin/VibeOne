@@ -268,3 +268,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified OpenSearch Core 3.10.1 using its signed ARM64 release, a temporary single node and an empty synthetic index. Yellow fails by default, passes only when allowed, green recovers and outage yields unknown.
 - Verified four connection forms, accessible dialogs, focus navigation, plan preview, download without tokens, and resource filters at 320 px in a real browser.
 - Documented internal certificate trust, monitor privileges, query bounds and disposable integration checks. Linked data services, periodic monitoring, merge and channel feedback designs.
+- Defined a secret-free ticket, offline replay, independent review host, approved draft creation and read-only recovery. Kept publishing permissions out of AI execution.
