@@ -24,6 +24,8 @@ Open [the workspace](http://127.0.0.1:4317/). The loopback demo signs in automat
 
 ## Enterprise pilot
 
+Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integrations) to choose roles, review policies and service options for a new company. Preview the downloaded credential-free file on the installation machine. A [six-person example](deploy/examples/company.setup.json) is also available.
+
 | Guide | What to set up |
 | --- | --- |
 | [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |

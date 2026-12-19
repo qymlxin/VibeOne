@@ -29,7 +29,9 @@ Visit [127.0.0.1:4318](http://127.0.0.1:4318/) as `owner` with `.vibeone/company
 
 ## Create a team pilot from a template
 
-Start with the [sample template](../../deploy/examples/company.setup.json) or a private copy. Keep the file outside Git. The example has six accounts, independent reviews, required prototypes and optional connectors. Review every member and destination. Replace or remove the sample GitHub project and HTTPS health address before connecting anything. Run the preview first. Use a new directory only after confirming the planned roles, service switches and credential filenames.
+Administrators can open the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integrations). Fill in the project, team and connections, review the summary and choose Download template. Copy the file into the repository root on the installation machine and follow the displayed commands. Drafts stay in the browser. Your current project is unchanged.
+
+Alternatively start with the [sample template](../../deploy/examples/company.setup.json) or a private copy. Keep the file outside Git. The example has six accounts, independent reviews, required prototypes and optional connectors. Review every member and destination. Replace or remove the sample GitHub project and HTTPS health address before connecting anything. Run the preview first. Use a new directory only after confirming the planned roles, service switches and credential filenames.
 
 ```sh
 npm run instance:plan -- --from deploy/examples/company.setup.json

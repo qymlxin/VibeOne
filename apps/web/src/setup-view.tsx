@@ -15,7 +15,8 @@ import {
   setupCommands,
   fileName,
   type SetupTemplate,
-} from '../../packages/contracts/setup.ts'
+} from '../../../packages/contracts/setup.ts'
+import { downloadJson } from './download.ts'
 import './setup.css'
 
 type Member = SetupTemplate['members'][number]
@@ -109,6 +110,19 @@ function Selection({ plan }: { plan: SetupTemplate }) {
   )
 }
 type Problem = { path: string; message: string }
+export function InstanceSetup() {
+  return (
+    <SetupWizard
+      save={(value) =>
+        downloadJson(
+          new TextEncoder().encode(JSON.stringify(value, null, 2) + '\n'),
+          fileName(value),
+        )
+      }
+    />
+  )
+}
+
 export function SetupWizard({ save }: { save: (value: SetupTemplate) => void }) {
   const [page, go] = useState(0),
     [plan, setPlan] = useState<SetupTemplate>(baseline)

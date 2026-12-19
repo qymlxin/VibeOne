@@ -29,7 +29,9 @@ npm run instance:start -- .vibeone/company
 
 ## 从模板建立团队试点
 
-使用[示例模板](../../deploy/examples/company.setup.json)或私有副本，实际模板不要提交到 Git。示例包含六个账号、独立评审、强制原型和可选接入。逐一核对人员与地址，接入前替换或移除示例 GitHub 仓库和预发 HTTPS 地址。先执行预演，确认角色、开关和凭据文件名后，才使用新目录初始化。
+管理员可在[集成与插件](http://127.0.0.1:4317/#/VO/integrations)打开「新实例向导」。依次填写项目、团队、接入，核对摘要后点击「下载模板」。把下载文件放在部署机仓库根目录，按向导中的命令执行。向导只在本地生成模板，不会改动当前项目。
+
+也可使用[示例模板](../../deploy/examples/company.setup.json)或私有副本，实际模板不要提交到 Git。示例包含六个账号、独立评审、强制原型和可选接入。逐一核对人员与地址，接入前替换或移除示例 GitHub 仓库和预发 HTTPS 地址。先执行预演，确认角色、开关和凭据文件名后，才使用新目录初始化。
 
 ```sh
 npm run instance:plan -- --from deploy/examples/company.setup.json

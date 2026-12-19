@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Moon, Sun, FolderPlus } from 'lucide-react'
-import { SetupWizard } from './setup-view.tsx'
+import { SetupWizard } from '../../apps/web/src/setup-view.tsx'
 import { fileName } from '../../packages/contracts/setup.ts'
-import { downloadJson } from '../../apps/web/src/evidence-view.tsx'
+import { downloadJson } from '../../apps/web/src/download.ts'
 export function SetupStudy({ Modal }) {
   const [visible, open] = useState(false),
     [dark, toggle] = useState(false),

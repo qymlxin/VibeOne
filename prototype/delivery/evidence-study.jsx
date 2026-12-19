@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Sun, Moon } from 'lucide-react'
-import { ExportDetails, downloadJson, verifiedBytes } from '../../apps/web/src/evidence-view.tsx'
+import { downloadJson } from '../../apps/web/src/download.ts'
+import { ExportDetails, verifiedBytes } from '../../apps/web/src/evidence-view.tsx'
 const mock = {
   id: 'VO-120',
   version: 29,

@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -7,6 +8,7 @@ import {
   ChevronRight,
   CircleDot,
   GitPullRequest,
+  FolderPlus,
   Inbox as Mail,
   MessageSquare,
   Plug,
@@ -246,6 +248,40 @@ function Outbox() {
     </>
   )
 }
+function SetupContent() {
+  const ui = useQuery({
+    queryKey: ['setup-view'],
+    queryFn: async () => await import('./setup-view.tsx'),
+    staleTime: Infinity,
+  })
+  if (!ui.data)
+    return (
+      <Waiting
+        error={ui.error ? new Error('向导加载失败，请重新加载页面。') : undefined}
+        retry={() => location.reload()}
+      />
+    )
+  const { InstanceSetup } = ui.data
+  return <InstanceSetup />
+}
+
+function SetupEntry() {
+  const [visible, open] = useState(false)
+  return (
+    <>
+      <button type="button" className="outline" onClick={() => open(true)}>
+        <FolderPlus size={15} />
+        新实例向导
+      </button>
+      {visible && (
+        <Modal title="新实例向导" wide close={() => open(false)}>
+          <SetupContent />
+        </Modal>
+      )}
+    </>
+  )
+}
+
 function Integrations() {
   const { ws, demo } = useApp()
   const sections: [string, Integration['kind'][]][] = [
@@ -255,7 +291,10 @@ function Integrations() {
   ]
   const hasPlugins = ws.integrations.some((i) => i.kind === 'plugin')
   return (
-    <PageShell subtitle="连接由企业管理员在实例配置中维护。此页展示当前项目的状态，不显示访问凭据。">
+    <PageShell
+      action={allowed(ws.member, 'admin') && <SetupEntry />}
+      subtitle="连接由企业管理员在实例配置中维护。此页展示当前项目的状态，不显示访问凭据。"
+    >
       {demo && (
         <p className="note info">
           本机演示仅连接本服务的健康端点。消息样例、人员和发布演练均使用独立的演示数据。

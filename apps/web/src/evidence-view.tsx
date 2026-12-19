@@ -71,11 +71,3 @@ export async function verifiedBytes(snapshot: unknown, expected?: string) {
   if (expected !== undefined && hash !== expected) throw new Error('档案校验失败')
   return { data, hash }
 }
-export function downloadJson(data: Uint8Array<ArrayBuffer>, filename: string) {
-  const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}

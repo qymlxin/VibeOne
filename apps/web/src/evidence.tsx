@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { DeliveryEvidence } from '../../../packages/contracts/evidence.ts'
 import type { Requirement } from '../../../packages/contracts/model.ts'
 import { useApp, request } from './api.ts'
-import { ExportDetails, verifiedBytes, downloadJson } from './evidence-view.tsx'
+import { downloadJson } from './download.ts'
+import { ExportDetails, verifiedBytes } from './evidence-view.tsx'
 import { Modal, Waiting } from './ui.tsx'
 
 function Archive({ item }: { item: Requirement }) {

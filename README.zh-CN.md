@@ -24,6 +24,8 @@ npm run demo
 
 ## 企业试点
 
+在[集成与插件](http://127.0.0.1:4317/#/VO/integrations)打开「新实例向导」，为新公司配置角色、评审策略和可选服务。下载的模板不含凭据，交给部署人员先预演。也可以直接使用[六人团队示例](deploy/examples/company.setup.json)。
+
 | 指南 | 涵盖内容 |
 | --- | --- |
 | [安装与登录](docs/guides/install.zh-CN.md) | 独立企业实例、项目权限、六类人员角色、OIDC 与个人密钥。 |
