@@ -1,0 +1,302 @@
+export const permissions = [
+  'admin',
+  'product',
+  'developer',
+  'reviewer',
+  'operator',
+  'viewer',
+] as const
+export type Permission = (typeof permissions)[number]
+export type Member = { id: string; name: string; roles: Permission[] }
+export type Actor = Pick<Member, 'id' | 'name'>
+export const allowed = (member: Member, ...anyOf: Permission[]) =>
+  member.roles.includes('admin') || anyOf.some((role) => member.roles.includes(role))
+
+export const stages = [
+  'definition',
+  'design',
+  'review',
+  'development',
+  'codeReview',
+  'acceptance',
+  'release',
+  'observation',
+  'done',
+] as const
+export type Stage = (typeof stages)[number]
+export const engines = ['codex', 'claude'] as const
+export type Engine = (typeof engines)[number]
+export const roles = [
+  'analyst',
+  'architect',
+  'designer',
+  'planner',
+  'frontend',
+  'backend',
+  'developer',
+  'reviewer',
+  'qa',
+  'sre',
+] as const
+export type Role = (typeof roles)[number]
+export const taskRoles = ['frontend', 'backend', 'developer', 'qa', 'sre'] as const
+export type TaskRole = (typeof taskRoles)[number]
+export const stageRoles: Record<Stage, readonly Role[]> = {
+  definition: ['analyst'],
+  design: ['architect', 'designer', 'planner'],
+  review: ['reviewer', 'architect'],
+  development: ['frontend', 'backend', 'developer', 'qa', 'sre', 'reviewer'],
+  codeReview: ['reviewer'],
+  acceptance: ['qa'],
+  release: ['sre'],
+  observation: ['sre'],
+  done: [],
+}
+export const canEditCode = (role: Role) =>
+  role === 'frontend' || role === 'backend' || role === 'developer'
+export const sources = [
+  'manual',
+  'github',
+  'feishu',
+  'dingtalk',
+  'cloudevents',
+  'incident',
+] as const
+export type Source = (typeof sources)[number]
+export interface RecordBase {
+  id: string
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+export interface Intake extends RecordBase {
+  source: Source
+  externalId: string
+  author: string
+  origin: string
+  url?: string
+  text: string
+  state: 'pending' | 'linked' | 'dismissed'
+  requirement?: string
+  reason?: string
+}
+export interface Brief {
+  title: string
+  description: string
+  criteria: string[]
+}
+export interface Definition extends Brief {
+  owner: string
+  priority: 0 | 1 | 2 | 3
+  due?: string
+}
+export interface DesignInput {
+  solution: string
+  validation: string
+  risks: string
+}
+export interface Design extends DesignInput {
+  revision: number
+  author: Actor
+  at: string
+}
+export interface TaskInput {
+  title: string
+  role: TaskRole
+  owner: string
+  dependencies: string[]
+}
+export interface Task extends TaskInput {
+  id: string
+  status: 'todo' | 'doing' | 'done'
+  evidence?: string
+  completedBy?: Actor
+}
+export interface Decision {
+  stage: 'review' | 'codeReview' | 'acceptance' | 'release' | 'rollback'
+  actor: Actor
+  at: string
+  outcome: 'approve' | 'return'
+  reason: string
+  revision: number
+  releaseId?: string
+  reopened?: string[]
+}
+export interface ReleasePlan {
+  environment: string
+  artifact: string
+  fallback: string
+  strategy: string
+}
+export type DispatchState = 'sending' | 'waiting' | 'uncertain' | 'succeeded' | 'failed'
+export interface Dispatch {
+  id: string
+  action: 'deploy' | 'rollback'
+  state: DispatchState
+  at: string
+  actor: Actor
+  evidence?: string
+  receivedAt?: string
+}
+export interface Release extends ReleasePlan {
+  id: string
+  createdBy: Actor
+  at: string
+  state:
+    | 'requested'
+    | 'rejected'
+    | 'approved'
+    | 'deploying'
+    | 'failed'
+    | 'observing'
+    | 'rollbackRequested'
+    | 'rollbackApproved'
+    | 'rollingBack'
+    | 'rollbackFailed'
+    | 'rolledBack'
+    | 'closed'
+  production: boolean
+  delivery: 'manual' | 'webhook'
+  checks: string[]
+  attempts: Dispatch[]
+  rollbackReason?: string
+  rollbackBy?: Actor
+  observed?: string
+  targetRevision: string
+}
+export interface Requirement extends RecordBase, Definition {
+  createdBy: Actor
+  stage: Stage
+  designs: Design[]
+  tasks: Task[]
+  decisions: Decision[]
+  releases: Release[]
+  evidence?: string
+  taskSequence: number
+}
+export interface AuditEvent {
+  seq: number
+  project: string
+  actor: Actor
+  type: string
+  subject: string
+  requirement?: string
+  note: string
+  at: string
+}
+export interface Comment extends RecordBase {
+  requirement: string
+  actor: Actor
+  text: string
+}
+export interface Incident extends RecordBase {
+  requirement?: string
+  resource?: string
+  environment?: string
+  origin: 'manual' | 'alertmanager'
+  severity: 'critical' | 'warning' | 'info'
+  title: string
+  detail: string
+  status: 'open' | 'acknowledged' | 'resolved'
+  resolution?: string
+  intake?: string
+}
+export const resourceTypes = [
+  'http',
+  'kubernetes',
+  'prometheus',
+  'loki',
+  'postgres',
+  'node',
+] as const
+export type ResourceType = (typeof resourceTypes)[number]
+export interface Resource {
+  id: string
+  type: ResourceType
+  name: string
+  owner: string
+  environment: string
+}
+export interface Probe extends RecordBase {
+  resource: string
+  status: 'healthy' | 'unhealthy' | 'unknown'
+  summary: string
+  latencyMs: number
+  checkedBy: Actor
+  startedAt: string
+  resourceRevision: string
+}
+export interface Environment {
+  id: string
+  name: string
+  production: boolean
+  delivery: 'manual' | 'webhook'
+  checks: string[]
+}
+export interface TaskSuggestion {
+  title: string
+  role: TaskRole
+  after: number[]
+}
+export interface Result {
+  summary: string
+  design?: DesignInput
+  plan?: TaskSuggestion[]
+  brief?: Brief
+  changes?: string[]
+  diff?: string
+  usage?: { input: number; output: number }
+}
+export const activeStates = ['queued', 'running', 'cancelling'] as const
+export type RunState =
+  (typeof activeStates)[number] | 'cancelled' | 'interrupted' | 'failed' | 'succeeded'
+export type RunStep = {
+  at: string
+  tag: 'start' | 'read' | 'edit' | 'command' | 'message' | 'other'
+  text: string
+}
+export interface Run extends RecordBase {
+  requirement: string
+  revision: number
+  engine: Engine
+  role: Role
+  taskId?: string
+  instruction: string
+  requester: Actor
+  status: RunState
+  steps: RunStep[]
+  result?: Result
+  error?: string
+  startedAt?: string
+  finishedAt?: string
+}
+export const isActive = (run: Pick<Run, 'status'>) =>
+  activeStates.some((state) => state === run.status)
+export interface WorkOrder {
+  project: string
+  id: string
+  requirement: string
+  role: Role
+  engine: Engine
+  prompt: string
+  lease: string
+}
+export interface Delivery extends RecordBase {
+  event: AuditEvent
+  subscription: string
+  endpointRevision: string
+  status: 'queued' | 'sending' | 'delivered' | 'failed'
+  attempts: number
+  nextAt: string
+  message?: string
+}
+export interface EntityMap {
+  requirement: Requirement
+  intake: Intake
+  incident: Incident
+  run: Run
+  comment: Comment
+  probe: Probe
+  delivery: Delivery
+}
+export type Kind = keyof EntityMap
