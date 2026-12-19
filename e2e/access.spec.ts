@@ -14,6 +14,7 @@ import { quality, artifact, buildEvent } from '../tests/build-fixture.ts'
 import AxeBuilder from '@axe-core/playwright'
 import { desk } from './support.ts'
 import { privateUrl } from './urls.ts'
+import { reviewTicket } from '../packages/contracts/review.ts'
 import type { WorkOrder } from '../packages/contracts/model.ts'
 
 const project = privateUrl + '/api/projects/ONE'
@@ -107,6 +108,7 @@ test('choose an official engine, receive an isolated fixture and review a draft 
   await expect(page.locator('.summary img,.summary script')).toHaveCount(0)
   const review = page.locator('.checkpoint')
   await expect(review).toContainText('需求累计改动')
+  await expect(review.locator('.review-ticket')).toHaveCount(0)
   await review.locator('summary').focus()
   await page.keyboard.press('Enter')
   await expect(review.locator('.export')).toContainText(
@@ -1278,6 +1280,34 @@ test('a tree or merge mismatch blocks review until a fresh CI event matches the 
   }
   await page.goto(privateUrl + '/#/GT/work/' + id + '/tasks')
   await login(page, 'admin')
+  const work = privateUrl + '/#/GT/work/' + id
+  await page.goto(work + '/agents')
+  const ticket = page.locator('.review-ticket')
+  await ticket.locator('summary').focus()
+  await page.keyboard.press('Enter')
+  await expect(ticket).toContainText('GitHub · #88')
+  await page.setViewportSize({ width: 320, height: 780 })
+  expect(await ticket.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBeTruthy()
+  const file = page.waitForEvent('download')
+  await button('下载评审单').click()
+  const downloaded = await file
+  const payload = reviewTicket.parse(JSON.parse(readFileSync(await downloaded.path(), 'utf8')))
+  expect(payload).toEqual({
+    format: 1,
+    requirement: id,
+    checkpoint: { ...checkpoint, files: 3 },
+    target: {
+      provider: 'github',
+      projectId: 88,
+      projectUrl: 'https://github.com/Example/orders',
+      branch: 'main',
+    },
+  })
+  await downloaded.delete()
+  await expect(ticket.getByRole('status')).toBeVisible()
+  expect((await new AxeBuilder({ page }).include('.checkpoint').analyze()).violations).toEqual([])
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto(work + '/tasks')
   const section = page.locator('.subpage .tree-check')
   const summary = section.locator('summary')
   await expect(summary).toHaveText('等待 Git 树核对')

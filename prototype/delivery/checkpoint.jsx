@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Copy, GitCommitHorizontal, Moon, Sun } from 'lucide-react'
-import './checkpoint.css'
-import { ReviewTicket } from './review-ticket.tsx'
+import '../../apps/web/src/checkpoint.css'
+import { ReviewTicket } from '../../apps/web/src/review-ticket.tsx'
 export function CheckpointStudy() {
   const [mode, set] = useState('present'),
     [dark, theme] = useState(false),

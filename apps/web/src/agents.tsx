@@ -459,6 +459,7 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
               key={run.id}
               requirement={run.requirement}
               record={result.checkpoint}
+              target={ws.quality?.merge}
               listed={result.changes?.length ?? 0}
             />
           )}

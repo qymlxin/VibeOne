@@ -55,3 +55,15 @@
   margin: 12px 0;
   line-height: 1.8;
 }
+
+.review-ticket {
+  container-type: inline-size;
+}
+@container (max-width: 370px) {
+  .review-ticket dl {
+    display: block;
+  }
+  .review-ticket dd {
+    margin-bottom: 6px;
+  }
+}

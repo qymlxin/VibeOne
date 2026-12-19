@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import type { MergeTarget } from '../../packages/contracts/merge.ts'
-import type { Checkpoint } from '../../packages/contracts/model.ts'
-import { downloadJson } from '../../apps/web/src/download.ts'
+import type { MergeTarget } from '../../../packages/contracts/merge.ts'
+import type { Checkpoint } from '../../../packages/contracts/model.ts'
+import type { ReviewTicketData } from '../../../packages/contracts/review.ts'
+import { downloadJson } from './download.ts'
 
 export function ReviewTicket({
   target,
@@ -20,7 +21,7 @@ export function ReviewTicket({
   const file = requirement + '-' + tree.slice(0, 10) + '.review.json'
   function download() {
     try {
-      const ticket = {
+      const ticket: ReviewTicketData = {
         format: 1,
         requirement,
         target: { provider, projectId, projectUrl, branch },

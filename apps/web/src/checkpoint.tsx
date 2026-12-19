@@ -2,20 +2,25 @@ import { useState } from 'react'
 import { Copy, GitCommitHorizontal } from 'lucide-react'
 import type { Checkpoint } from '../../../packages/contracts/model.ts'
 import './checkpoint.css'
+import type { MergeTarget } from '../../../packages/contracts/merge.ts'
+import { ReviewTicket } from './review-ticket.tsx'
 
 export function CheckoutReview({
   requirement,
   record,
   listed,
+  target,
 }: {
   requirement: string
   record: Checkpoint
   listed: number
+  target?: MergeTarget
 }) {
   const { base, tree, files } = record
   const [info, notify] = useState('')
   const valid =
     /^[A-Z][A-Z0-9]{1,11}-[1-9][0-9]*$/.test(requirement) &&
+    base.length === tree.length &&
     [base, tree].every((id) => /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(id))
   const command =
     'npm run runner:export -- --requirement ' +
@@ -73,6 +78,9 @@ export function CheckoutReview({
                 <span role="status">{info}</span>
               </div>
             </details>
+          )}
+          {valid && target && (
+            <ReviewTicket target={target} record={record} requirement={requirement} />
           )}
         </>
       )}
