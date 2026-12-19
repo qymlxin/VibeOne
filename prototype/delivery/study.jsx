@@ -1,3 +1,4 @@
+import { ImageStudy } from './image-study.jsx'
 import { RunnerStudy } from './runner-study.jsx'
 import { useVisibleTab } from '../../apps/web/src/visible-tab.ts'
 import { PromotionStudy } from './promotion-study.jsx'
@@ -957,7 +958,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#runner-policy' ? (
+  location.hash === '#image-delivery' ? (
+    <ImageStudy Modal={Modal} />
+  ) : location.hash === '#runner-policy' ? (
     <RunnerStudy Modal={Modal} />
   ) : location.hash === '#promotion' ? (
     <PromotionStudy Modal={Modal} />

@@ -142,3 +142,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Unmodified base passed on K3s with the Kubernetes sample CSI driver. A 20 GiB RWOP claim bound, an inert second Pod was unschedulable and SHOP-1 survived replacement. Capacity and disaster recovery require target verification.
 - Added verify:resources. Linux ARM64 node_exporter 1.11.1 and Loki 3.7.2 passed twice. Verified memory, log thresholds, redaction in the response, stored sample and audit, and unknown results after shutdown.
 - Designed signed image-bound plans, independent read-only rollout checks, an isolated deployment receiver and recovery rules after reviewing Flux, Argo Rollouts and the Kubernetes API. Verify the image-delivery study first.
+- The #image-delivery prototype passed keyboard and narrow-to-wide checks in both themes. Verified missing and recent evidence, exact target UID, full references, tags, mismatched packages and identical digests.

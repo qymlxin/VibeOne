@@ -142,3 +142,4 @@
 - K3s 与 Kubernetes 样例 CSI 驱动通过原始清单实测，20 GiB RWOP 卷声明绑定，第二个空载 Pod 被拒，替换后保留 SHOP-1。实际容量和灾备需在目标上验证。
 - 新增 verify:resources，Linux ARM64 上 node_exporter 1.11.1 和 Loki 3.7.2 两次通过。核对内存、日志阈值、响应和探测审计不留原文、断连未知。
 - 调研 Flux、Argo Rollouts 与 Kubernetes 接口，设计绑定镜像的签名计划、独立只读核对、隔离发布接收端与故障恢复规则。先验证 image-delivery 原型。
+- #image-delivery 原型通过双主题、键盘和窄屏到桌面检查。核对检查缺失与可用、目标 UID、完整引用、错误仓库、标签、相同摘要和包名。
