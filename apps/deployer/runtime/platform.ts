@@ -7,11 +7,22 @@ import { dirname, join } from 'node:path'
 import type { RuntimeVersion } from '../../../packages/contracts/runtime.ts'
 import { hash } from './bundles.ts'
 
-export type Snapshot = { current: RuntimeVersion; identity: string; healthy: boolean }
+export type Snapshot = {
+  current: RuntimeVersion
+  identity: string
+  healthy: boolean
+  started?: boolean
+}
+export type ContainerCheckpoint = (phase: 'staged' | 'starting', identity: string) => void
 export interface Driver {
   read(): Promise<Snapshot>
   candidate(digest: string): Promise<RuntimeVersion>
-  apply(previous: Snapshot, next: RuntimeVersion, signal: AbortSignal): Promise<void>
+  apply(
+    previous: Snapshot,
+    next: RuntimeVersion,
+    signal: AbortSignal,
+    checkpoint?: ContainerCheckpoint,
+  ): Promise<void>
 }
 // Only throw after establishing that this attempt did not mutate the live target.
 export class Unchanged extends Error {}

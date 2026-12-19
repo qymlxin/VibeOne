@@ -44,6 +44,13 @@ export function hostDelivery(
       if (observed) {
         const { current, healthy, identity } = observed
         if (current.digest === intent.next && identity !== intent.identity) {
+          // A name and image digest alone cannot distinguish an unstarted or substituted container.
+          if (
+            (intent.container &&
+              (intent.container.phase !== 'starting' || intent.container.identity !== identity)) ||
+            ((runtime.kind === 'docker' || runtime.kind === 'podman') && !observed.started)
+          )
+            return hold(entry)
           if (healthy)
             return finish(entry, true, 'Verified active release ' + current.digest, identity)
           if (Date.now() >= until)
@@ -108,14 +115,19 @@ export function hostDelivery(
       return finish(entry, false, 'Target or staged release unavailable. No mutation submitted.')
     }
     if (signal.aborted) return finish(entry, false, 'Stopped before change')
-    const applying = journal.move(entry, {
+    let applying = journal.move(entry, {
       state: 'applying',
       host: { previous: previous.current.digest, identity: previous.identity, next },
     })
     try {
-      await driver.apply(previous, candidate, signal)
+      await driver.apply(previous, candidate, signal, (phase, identity) => {
+        applying = journal.checkpoint(applying, phase, identity)
+      })
     } catch (error) {
-      if (error instanceof Unchanged)
+      if (
+        error instanceof Unchanged &&
+        (!applying.host?.container || applying.host.container.phase === 'preparing')
+      )
         return finish(applying, false, 'Precondition failed. No live change submitted.')
       // The manager may have accepted the update before the connection ended.
       return hold(applying)

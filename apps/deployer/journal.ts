@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import type { Deployment, deploymentReceipt } from '../../packages/plugin-sdk/src/delivery.ts'
-import { artifactDigest } from '../../packages/contracts/images.ts'
+import { artifactDigest, validDigest } from '../../packages/contracts/images.ts'
 import { matchesRuntime, type RuntimeTarget } from '../../packages/plugin-sdk/src/runtime.ts'
 import type { Destination } from './settings.ts'
 
@@ -13,7 +13,13 @@ export type Change = {
 type RuntimeSpec = Pick<Destination, 'project' | 'environment' | 'workspace'> & {
   runtime: RuntimeTarget
 }
-export type HostChange = { previous: string; next: string; identity: string }
+type ContainerIntent = { phase: 'preparing' } | { phase: 'staged' | 'starting'; identity: string }
+export type HostChange = {
+  previous: string
+  next: string
+  identity: string
+  container?: ContainerIntent
+}
 export interface Entry {
   job: Deployment
   at: string
@@ -130,7 +136,7 @@ export class Journal {
     current: Entry,
     update:
       | { state: 'applying'; change: Change }
-      | { state: 'applying'; host: HostChange }
+      | { state: 'applying'; host: Omit<HostChange, 'container'> }
       | { state: 'uncertain' }
       | { state: 'receipt'; report: NonNullable<Entry['report']>; appliedIdentity?: string }
       | { state: 'settled' },
@@ -153,6 +159,33 @@ export class Journal {
     )
       throw new Conflict('Receipt mismatch')
     const next: Entry = { ...current, ...update, updatedAt: new Date().toISOString() }
+    if (update.state === 'applying' && 'host' in update) {
+      const kind = current.job.runtime?.kind
+      if (kind === 'docker' || kind === 'podman')
+        next.host = { ...update.host, container: { phase: 'preparing' } }
+    }
+    return this.save(current, next)
+  }
+  checkpoint(current: Entry, phase: 'staged' | 'starting', identity: string) {
+    const host = current.host
+    const previous = host?.container
+    if (
+      !host ||
+      current.state !== 'applying' ||
+      !validDigest(identity) ||
+      identity === host.identity ||
+      (phase === 'staged'
+        ? previous?.phase !== 'preparing'
+        : previous?.phase !== 'staged' || previous.identity !== identity)
+    )
+      throw new Conflict('Invalid container checkpoint')
+    return this.save(current, {
+      ...current,
+      host: { ...host, container: { phase, identity } },
+      updatedAt: new Date().toISOString(),
+    })
+  }
+  private save(current: Entry, next: Entry) {
     const result = this.db
       .prepare('UPDATE attempts SET state=?,body=? WHERE attempt=? AND body=?')
       .run(next.state, JSON.stringify(next), current.job.attempt, JSON.stringify(current))

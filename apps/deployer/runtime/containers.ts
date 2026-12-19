@@ -3,6 +3,7 @@ import { hash } from './bundles.ts'
 import type { ImageProfile, SingleProfile } from './profile.ts'
 import {
   assertSnapshot,
+  Unchanged,
   checkedText,
   fileIdentity,
   invoke,
@@ -68,7 +69,8 @@ function composeArgs(p: Compose) {
   ]
 }
 function readContainer(data: string, profile: ImageProfile) {
-  const [id, name, image, running, owner, health, mounts, extra] = data.split('|')
+  const [id, name, image, running, owner, health, mounts, status, startedAt, extra] =
+    data.split('|')
   if (
     !id ||
     !containerId.test(id) ||
@@ -77,11 +79,30 @@ function readContainer(data: string, profile: ImageProfile) {
     !['true', 'false'].includes(running ?? '') ||
     !owner ||
     mounts === undefined ||
-    extra !== undefined
+    extra !== undefined ||
+    (profile.kind === 'compose' ? status !== undefined : !status || !startedAt)
   )
     throw Error('Unexpected container response')
   const digest = imageDigest(profile, image)
+  const since: unknown = startedAt && JSON.parse(startedAt)
+  const started =
+    typeof since === 'string' &&
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:\d\d)$/.test(since) &&
+    Date.parse(since) > 0
+  const neverStarted = since === '0001-01-01T00:00:00Z'
+  if (
+    profile.kind !== 'compose' &&
+    !(
+      (status === 'running' && running === 'true' && started) ||
+      ((status === 'exited' || status === 'stopped') && running === 'false' && started) ||
+      (status === 'created' && running === 'false' && neverStarted)
+    )
+  )
+    throw Error('Uncertain container state')
   return {
+    status,
+    started,
+    neverStarted,
     id,
     name: name.replace(/^\//, ''),
     digest,
@@ -109,6 +130,7 @@ async function container(profile: SingleProfile | Compose, run: Invoke, name: st
     owner,
     health,
     '{{len .Mounts}}',
+    ...(profile.kind === 'compose' ? [] : ['{{.State.Status}}', '{{json .State.StartedAt}}']),
   ].join('|')
   return readContainer(
     await run(engine, ['container', 'inspect', '--format', format, name]),
@@ -129,31 +151,19 @@ async function staged(p: ImageProfile, run: Invoke, digest: string) {
   if (!Array.isArray(matches) || !matches.includes(image)) throw Error('Version not staged locally')
   return { digest }
 }
-function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
+export function containerSlots(p: SingleProfile, binding: string, run: Invoke) {
   const standby = p.name + '-vo-previous',
     stage = p.name + '-vo-next'
   const send = (args: string[], signal?: AbortSignal) =>
     run(p.kind, ['container', ...args], { signal, seconds: 30 })
-  async function managed(name: string) {
-    const info = await container(p, run, name)
+  async function managed(name: string, ref = name) {
+    const info = await container(p, run, ref)
     if (info.owner !== binding || info.name !== name || info.mounts !== '0')
       throw Error('Unmanaged or stateful container')
     return info
   }
-  async function read(): Promise<Snapshot> {
-    const state = await managed(p.name)
-    if (state.running) {
-      const port = await run(p.kind, ['port', state.id, p.containerPort + '/tcp'])
-      if (port !== '127.0.0.1:' + p.port) throw Error('Port mapping changed')
-    }
-    const { healthy } = await probe(p.port, p.probe)
-    return {
-      current: { digest: state.digest },
-      identity: hash(state.id),
-      healthy: state.healthy && healthy,
-    }
-  }
-  async function optional(name: string) {
+  async function locate(name: string) {
+    if (name !== p.name && name !== stage && name !== standby) throw Error('Unknown slot')
     const id = await send([
       'ls',
       '--all',
@@ -164,8 +174,32 @@ function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
       '{{.ID}}',
     ])
     if (!id) return
-    const row = await managed(name)
-    if (id !== row.id || row.running) throw Error('Standby slot unavailable')
+    if (!containerId.test(id)) throw Error('Ambiguous container identity')
+    const row = await managed(name, id)
+    if (id !== row.id) throw Error('Slot changed during inspection')
+    return row
+  }
+  return { stage, standby, managed, locate, send }
+}
+function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
+  const { stage, standby, managed, locate, send } = containerSlots(p, binding, run)
+  async function read(): Promise<Snapshot> {
+    const state = await managed(p.name)
+    if (state.running) {
+      const port = await run(p.kind, ['port', state.id, p.containerPort + '/tcp'])
+      if (port !== '127.0.0.1:' + p.port) throw Error('Port mapping changed')
+    }
+    const { healthy } = await probe(p.port, p.probe)
+    return {
+      current: { digest: state.digest },
+      identity: hash(state.id),
+      started: state.started,
+      healthy: state.started && state.status === 'running' && state.healthy && healthy,
+    }
+  }
+  async function optional(name: string) {
+    const row = await locate(name)
+    if (row?.running) throw Error('Standby slot unavailable')
     return row
   }
   return {
@@ -175,7 +209,8 @@ function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
       await optional(standby)
       return staged(p, run, digest)
     },
-    async apply(previous, next, signal) {
+    async apply(previous, next, signal, checkpoint) {
+      if (!checkpoint) throw new Unchanged('A durable journal is required')
       await staged(p, run, next.digest)
       const old = await optional(standby)
       const prior = await managed(p.name)
@@ -186,12 +221,17 @@ function standalone(p: SingleProfile, binding: string, run: Invoke): Driver {
         seconds: 30,
       })
       const created = await managed(stage)
-      if (id !== created.id || created.running || created.digest !== next.digest)
+      if (id !== created.id || !created.neverStarted || created.digest !== next.digest)
         throw Error('Staging failed')
+      const identity = hash(id)
+      checkpoint('staged', identity)
+      signal.throwIfAborted()
       if (old) await send(['rm', old.id], signal)
       if (prior.running) await send(['stop', '--time', '6', prior.id], signal)
       await send(['rename', prior.id, standby], signal)
       await send(['rename', id, p.name], signal)
+      signal.throwIfAborted()
+      checkpoint('starting', identity)
       await send(['start', id], signal)
     },
   }
