@@ -123,7 +123,29 @@ export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
 export type Subscription = z.infer<typeof subscription>
 export const configuration = z.strictObject({
-  users: z.array(z.strictObject({ id: slug, key: secretRef })).min(1),
+  users: z
+    .array(
+      z
+        .strictObject({
+          id: slug,
+          key: secretRef.optional(),
+          subject: z.string().min(1).max(255).optional(),
+        })
+        .refine((user) => Boolean(user.key) !== Boolean(user.subject)),
+    )
+    .min(1),
+  oidc: z
+    .strictObject({
+      name: z.string().trim().min(1).max(48),
+      issuer: endpoint.refine((value) => {
+        const url = new URL(value)
+        return url.protocol === 'https:' && !url.search && !url.pathname.includes('/.well-known/')
+      }),
+      clientId: z.string().trim().min(1).max(512),
+      secret: secretRef,
+      method: z.enum(['client_secret_basic', 'client_secret_post']).default('client_secret_basic'),
+    })
+    .optional(),
   projects: z.array(projectSchema).min(1),
 })
 export type SecretReader = (name: string) => string
@@ -159,7 +181,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       'Invalid config fields: ' +
         result.error.issues.map((issue) => issue.path.join('.')).join(', '),
     )
-  const { users, projects } = result.data
+  const { users, projects, oidc } = result.data
   unique(ids(users), 'user')
   unique(ids(projects), 'project')
   // Resolve once. Never put values on the enumerable configuration object.
@@ -179,6 +201,11 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     if (privateKey) restricted.push(value)
     else upstream.add(value)
   }
+  const subjects = users.flatMap((user) => (user.subject ? [user.subject] : []))
+  unique(subjects, 'OIDC subject')
+  if (Boolean(subjects.length) !== Boolean(oidc))
+    throw Error('OIDC requires one issuer and at least one mapped subject')
+  register(oidc?.secret, false)
   users.forEach((user) => register(user.key))
   const apps: string[] = []
   for (const project of projects) {
@@ -226,7 +253,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   unique(restricted, 'authority credential')
   if (restricted.some((value) => upstream.has(value)))
     throw Error('Authority used as an upstream secret')
-  return { users, projects, secret }
+  return { users, projects, secret, oidc }
 }
 export function getProject(config: Config, id: string): Project {
   return config.projects.find((p) => p.id === id) ?? notFound()

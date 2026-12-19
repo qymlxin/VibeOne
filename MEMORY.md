@@ -46,3 +46,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Enabled explicit sequence selection, progress, stopping and paired adoption. A live browser test drove the full three-step design handoff with local responses. Pre-filled AI verification suggestions are separate from actual evidence.
 - Designed enterprise sign-in with a single issuer, preassigned subjects, browser-bound code flow and isolated local sessions. The next gate is the access study.
 - The #enterprise study passed desktop keyboard navigation, error recovery, access-path switching and a 320 px dark layout inspection.
+- Optional enterprise login uses openid-client, single-use browser-bound code flow, checked ID token signatures and exact preassigned subjects. Local issuer responses passed including expiry, wrong state, nonce, subject and replay.

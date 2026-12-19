@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import type { Session } from '../../packages/contracts/views.ts'
 import type { Context } from './context.ts'
 import { type Config, digest, getMember, getProject, sameToken, projectKey } from './config.ts'
+import { enterpriseAccess } from './oidc.ts'
 import { Problem, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
 import { id } from '../../packages/contracts/commands.ts'
@@ -41,7 +42,7 @@ export function secureAccess(
   }
   function owner(token?: string) {
     if (!token) return undefined
-    return config.users.find((user) => sameToken(token, config.secret(user.key)))?.id
+    return config.users.find((user) => user.key && sameToken(token, config.secret(user.key)))?.id
   }
   function active(req: FastifyRequest) {
     if (req.headers.authorization) return owner(bearer(req))
@@ -54,6 +55,7 @@ export function secureAccess(
     const projects = config.projects.filter((p) => p.members.some((m) => uid === m.id))
     const user = projects[0]?.members.find((m) => uid === m.id)
     return {
+      login: { key: config.users.some((u) => !!u.key), enterprise: config.oidc?.name },
       demo,
       user: user ? { id: user.id, name: user.name } : null,
       projects: projects.map((p) => ({ id: p.id, name: p.name })),
@@ -82,6 +84,23 @@ export function secureAccess(
       )
     }
   })
+  function issue(req: FastifyRequest, reply: FastifyReply, uid?: string) {
+    requireThat(uid && describe(uid).user, '用户访问密钥无效或未分配项目', 401, 'unauthorized')
+    clean()
+    if (req.cookies[cookie]) sessions.delete(digest(req.cookies[cookie]))
+    requireThat(sessions.size < 10_000, '会话已满，请稍后重试', 503)
+    const value = randomBytes(32).toString('base64url')
+    sessions.set(digest(value), { id: uid, expires: Date.now() + maxAge * 1000 })
+    reply.setCookie(cookie, value, {
+      path: '/',
+      sameSite: 'strict',
+      httpOnly: true,
+      secure,
+      maxAge,
+    })
+    return describe(uid)
+  }
+  if (!demo) enterpriseAccess(app, config, origin, issue)
   app.get('/api/session', async (req) => describe(active(req)))
   app.post(
     '/api/session',
@@ -89,20 +108,7 @@ export function secureAccess(
     async (req, reply) => {
       const { token } = login.parse(req.body)
       const uid = demo && !token ? config.users[0]?.id : owner(token)
-      requireThat(uid && describe(uid).user, '用户访问密钥无效或未分配项目', 401, 'unauthorized')
-      clean()
-      if (req.cookies[cookie]) sessions.delete(digest(req.cookies[cookie]))
-      requireThat(sessions.size < 10_000, '会话已满，请稍后重试', 503)
-      const value = randomBytes(32).toString('base64url')
-      sessions.set(digest(value), { id: uid, expires: Date.now() + maxAge * 1000 })
-      reply.setCookie(cookie, value, {
-        path: '/',
-        sameSite: 'strict',
-        httpOnly: true,
-        secure,
-        maxAge,
-      })
-      return describe(uid)
+      return issue(req, reply, uid)
     },
   )
   app.delete('/api/session', async (req, reply) => {
