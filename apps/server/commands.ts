@@ -2,6 +2,7 @@ import { command, type Command, type Applied } from '../../packages/contracts/co
 import { actor, requireNotWithdrawn, type Context } from './context.ts'
 import { conflict } from './errors.ts'
 import { authorize, digest } from './config.ts'
+import { changeWithdrawal } from './withdrawal.ts'
 import { handoverWork } from './ownership.ts'
 import { triage } from './intake.ts'
 import { commitTickets } from './ticket-imports.ts'
@@ -25,6 +26,9 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
   const { store, project, member } = ctx,
     p = project.id
   switch (c.type) {
+    case 'requirement.withdraw':
+    case 'requirement.restore':
+      return changeWithdrawal(ctx, c)
     case 'requirement.handover':
       return handoverWork(ctx, c)
     case 'import.tickets':
@@ -101,7 +105,9 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
         input.type === 'requirement.handover' ||
         input.type === 'intake.dismissReply' ||
         (input.type === 'requirement.answer' && input.reply) ||
-        (input.type === 'requirement.create' && input.follows?.reply)
+        (input.type === 'requirement.create' && input.follows?.reply) ||
+        input.type === 'requirement.withdraw' ||
+        input.type === 'requirement.restore'
       )
         authorize(member, 'product')
       if (prior.digest !== hash) conflict('请求编号已用于不同的操作')

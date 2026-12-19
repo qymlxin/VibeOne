@@ -20,6 +20,7 @@ import { hasReplySource, pendingReplies } from './source-replies.ts'
 import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
 import { notificationSummary } from './notifications.ts'
+import { withdrawalLock } from './withdrawal.ts'
 import { activeIteration } from './iteration-views.ts'
 import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
@@ -485,6 +486,10 @@ export function detail(ctx: Context, id: string): Detail {
   return {
     item,
     links: links(ctx, id, 0, 2),
+    withdrawalLock:
+      allowed(ctx.member, 'product') && item.stage !== 'done' && item.status !== 'withdrawn'
+        ? withdrawalLock(ctx, item)
+        : undefined,
     iteration: activeIteration(ctx, id),
     replySource: hasReplySource(ctx, id),
     intakeDraft: store.db

@@ -70,6 +70,21 @@ export const design = narrative.extend({ screens: screenList.optional() })
 const unique = (values: string[]) => values.length === new Set(values).size
 export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
+const withdrawalReason = z
+  .string()
+  .trim()
+  .min(1)
+  .max(480)
+  .regex(/^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/u)
+const withdrawal = [
+  revision.extend({
+    type: z.literal('requirement.withdraw'),
+    iteration: revision.nullable(),
+    reason: withdrawalReason,
+  }),
+  revision.extend({ type: z.literal('requirement.restore'), reason: withdrawalReason }),
+] as const
+export type WithdrawalCommand = z.infer<(typeof withdrawal)[number]>
 const create = z.strictObject({
   type: z.literal('requirement.create'),
   draft: z.uuidv4().optional(),
@@ -306,6 +321,7 @@ export const command = z.discriminatedUnion('type', [
   create,
   ticketCommit,
   handover,
+  ...withdrawal,
   ...intake,
   ...work,
   ...collaboration,

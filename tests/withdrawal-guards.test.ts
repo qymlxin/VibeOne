@@ -21,7 +21,7 @@ const ding = {
 
 function setup(t: TestContext) {
   const s = scenario(t, { quality, dingtalk: ding })
-  const { ctx, store, id, read, project, member } = s
+  const { ctx, store, id, read, project } = s
   const runs = new Runs(store)
   const post = (input: unknown) => executeCommand(ctx(), runs, randomUUID(), input)
   const receive = (externalId: string) =>
@@ -35,15 +35,16 @@ function setup(t: TestContext) {
         chat: { group: true, address: 'channel', robotCode: 'robot' },
       }),
     )
-  const withdraw = () =>
-    store.atomic(() =>
-      store.save('ONE', 'requirement', {
-        ...read(),
-        status: 'withdrawn',
-        withdrawal: { at: store.now(), actor: member('product'), reason: 'Revisit after review' },
-      }),
-    )
   const ref = () => ({ id, version: read().version })
+  const withdraw = () => {
+    post({
+      type: 'requirement.withdraw',
+      ...ref(),
+      reason: 'Revisit after review',
+      iteration: null,
+    })
+    return read()
+  }
   return { ...s, post, receive, withdraw, ref }
 }
 
@@ -173,4 +174,55 @@ test('operational incidents remain actionable without creating a new link to wit
   assert.equal(store.get('ONE', 'incident', result.id).requirement, undefined)
   assert.equal(store.get('ONE', 'incident', result.id).resource, 'probe')
   assert.deepEqual(read(), frozen)
+})
+
+test('in-flight and ambiguous replies block withdrawal and restoring invalidates old previews', async (t) => {
+  const { ctx, id, withdraw, receive, ref, post } = setup(t)
+  const source = receive('confirmed-authority')
+  post({ type: 'intake.link', ...ref(), items: [source.id] })
+  const target = feedbackDesk(ctx(), id).targets[0]!
+  const [first, second] = target.options.map((option) => ({
+    action: 'send',
+    topic: option.topic,
+    source: target.source,
+    review: option.review,
+  }))
+  let count = 0
+  const pending = performFeedback(ctx(), id, first, async () => {
+    count++
+    throw Error('No result')
+  })
+  assert.equal(detail(ctx(), id).withdrawalLock, 'feedback')
+  assert.throws(withdraw, /反馈/)
+  const receipt = await pending
+  assert.equal(receipt.state, 'unknown')
+  assert.throws(withdraw, /反馈/)
+  await performFeedback(
+    ctx(),
+    id,
+    {
+      action: 'reconcile',
+      id: receipt.id,
+      version: receipt.version,
+      resolution: 'missing',
+      reference: 'Check-result',
+    },
+    async () => {
+      count++
+      throw Error('Unexpected send')
+    },
+  )
+  assert.equal(detail(ctx(), id).withdrawalLock, undefined)
+  withdraw()
+  assert.equal(feedbackDesk(ctx(), id).targets.length, 0)
+  post({ type: 'requirement.restore', ...ref(), reason: 'Approved' })
+  assert.equal(feedbackDesk(ctx(), id).history[0]?.state, 'missing')
+  await assert.rejects(
+    performFeedback(ctx(), id, second, async () => {
+      count++
+      return { state: 'accepted', reference: 'Unexpected send' }
+    }),
+    /变化/,
+  )
+  assert.equal(count, 1)
 })

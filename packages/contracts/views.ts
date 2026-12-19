@@ -73,6 +73,7 @@ export type Head = Pick<
   assignment?: { owner: boolean; open: number; ready: number }
 }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
+export type WithdrawalLock = 'run' | 'release' | 'dispatch' | 'feedback'
 export interface BusinessReview {
   canApprove: boolean
   configured: boolean
@@ -81,6 +82,7 @@ export interface BusinessReview {
 export interface Detail {
   businessReview?: BusinessReview
   replySource?: boolean
+  withdrawalLock?: WithdrawalLock
   iteration?: { id: string; version: number; name: string; end: string }
   intakeDraft?: string
   promotion?: { path: string[]; index: number; changed: boolean }
