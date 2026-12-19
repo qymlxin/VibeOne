@@ -266,3 +266,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Prototyped resource filters and shorter admin guidance for empty inventories. Validated keyboard selection and the smallest view at both themes.
 - Added Elasticsearch and OpenSearch cluster health plus tenant-scoped Grafana Tempo with bounded reads and redacted evidence. Verified 24 focused tests and real Tempo 3.1.2 OTLP ingestion, tenant separation, thresholds and service loss in a disposable Linux guest.
 - Verified OpenSearch Core 3.10.1 using its signed ARM64 release, a temporary single node and an empty synthetic index. Yellow fails by default, passes only when allowed, green recovers and outage yields unknown.
+- Verified four connection forms, accessible dialogs, focus navigation, plan preview, download without tokens, and resource filters at 320 px in a real browser.

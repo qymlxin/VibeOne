@@ -198,3 +198,85 @@ test('host selector is searchable by every new engine at 320px', async ({ page }
   await page.keyboard.press('Enter')
   await expect(dialog.getByLabel('部署方式').locator('option')).toHaveCount(11)
 })
+
+test('a secret-free data service plan includes database, cache, search and tenant-scoped traces', async ({
+  page,
+}, info) => {
+  const { button, click, fill, submit, choose, dialog } = desk(page)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/#/VO/connections')
+  const targets = [
+    ['mysql', 'MySQL', '3306'],
+    ['redis', 'Redis', '6379'],
+    ['search', 'Elasticsearch / OpenSearch', ''],
+    ['tempo', 'Grafana Tempo', ''],
+  ] as const
+  const fits = async () => {
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    ).toBeTruthy()
+    expect(
+      await page.locator('main').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+    ).toBeTruthy()
+  }
+  for (const [code, title, port] of targets) {
+    if (code === 'search') {
+      await click('导航菜单')
+      await click('切换主题')
+      await page.keyboard.press('Escape')
+      await expect(button('关闭导航')).toHaveCount(0)
+    }
+    await page.getByLabel('搜索接入项').fill(title)
+    await button('添加' + title).focus()
+    await page.keyboard.press('Enter')
+    await expect(dialog.locator('input[type=password]')).toHaveCount(0)
+    await fill('name', title + ' · 业务组')
+    await fill('id', 'test-' + code)
+    await fill('environment', 'preview')
+    await fill('owner', '运维组')
+    if (port) {
+      await expect(dialog.locator('[name=port]')).toHaveValue(port)
+      await expect(dialog).toContainText('TLS')
+      await fill('host', code + '.example')
+      await fill('user', 'monitor')
+    } else {
+      await fill('url', 'https://' + code + '.example')
+      if (code === 'search') {
+        await choose('scheme', 'ApiKey')
+        await choose('minimum', 'yellow')
+      } else {
+        await fill('tenant', 'tenant.01')
+        await fill('query', '{ status = error }')
+        await fill('maxTraces', '2')
+      }
+    }
+    await fits()
+    if (code === 'redis' || code === 'search') {
+      await inspect(page, '[role=dialog]')
+      await page.screenshot({ path: info.outputPath(code + '-source.png') })
+    }
+    await submit('加入方案')
+  }
+  await click('核对方案 4')
+  await expect(page.getByText('4 份', { exact: true })).toBeVisible()
+  await fits()
+  await page.getByLabel('我已核对变更范围与目标').check()
+  const file = page.waitForEvent('download')
+  await click('下载接入方案')
+  const dl = await file
+  const raw = readFileSync(await dl.path(), 'utf8')
+  const plan = normalizePlan(JSON.parse(raw))
+  expect(raw).not.toMatch(/"password"|"token"|"bearer"|"secret"/i)
+  expect(plan.changes.map((r) => r.kind)).toEqual(targets.map((r) => r[0]))
+  expect(plan.changes[2]?.values).toMatchObject({ scheme: 'ApiKey', minimum: 'yellow' })
+  expect(plan.changes[3]?.values).toMatchObject({ tenant: 'tenant.01', maxTraces: '2' })
+  await dl.delete()
+  await page.goto('/#/VO/resources')
+  const filter = page.getByLabel('资源类型')
+  for (const [code, title] of targets) {
+    await filter.selectOption(code)
+    await expect(filter.locator('option:checked')).toHaveText(title)
+    await expect(page.getByText('未找到符合条件的资源。')).toBeVisible()
+    await fits()
+  }
+})
