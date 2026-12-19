@@ -237,3 +237,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Open replies beside verified sources. Require fresh consent on each send, show pending checks and retain per-attempt receipts after reload. Browser tests exercise failed delivery, reconciliation, retry and historical source restrictions.
 - Document per-channel reply grants, new source requirements, manual approval and lost receipt handling for the operator.
 - Designed opt-in GitHub and GitLab merge verification inside CI, keeping read credentials outside the worker and independent reviews intact.
+- Checked merge result states, link visibility, submission, keyboard and optional provider fields in both themes at 320, 390 and 1440 CSS pixels.

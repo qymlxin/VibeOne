@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Box, CircleCheckBig, CircleDashed, CircleX, Moon, Sun } from 'lucide-react'
 import './build.css'
+import { MergeCheck } from './merge-check.tsx'
 import { TreeCheck } from '../../apps/web/src/tree-check.tsx'
 const artifact = 'pkg:oci/order@sha256%3A' + '4ba3c801'.repeat(8)
 export function BuildStudy() {
@@ -8,7 +9,14 @@ export function BuildStudy() {
   const [dark, theme] = useState(false)
   const [check, select] = useState('matched')
   const ready = ['passed', 'frozen'].includes(state)
-  const good = ready && check === 'matched'
+  const [merge, inspect] = useState('matched')
+  const target = {
+    provider: 'github',
+    projectUrl: 'https://github.com/example/orders',
+    projectId: 312,
+    branch: 'release/orders-next',
+  }
+  const good = ready && check === 'matched' && merge === 'matched'
   const loaded = state !== 'empty'
   const tree = '95e3dfa8'.repeat(8)
   return (
@@ -48,6 +56,19 @@ export function BuildStudy() {
             <option value="different">另一个提交树</option>
             <option value="missing">未上报根树</option>
             <option value="noCheckpoint">没有编码检查点</option>
+          </select>
+        </label>
+      )}
+      {loaded && state !== 'frozen' && (
+        <label style={{ display: 'block', marginTop: 8 }}>
+          合并状态　
+          <select className="source-select" value={merge} onChange={(e) => inspect(e.target.value)}>
+            <option value="matched">一致</option>
+            <option value="missing">未上报</option>
+            <option value="checking">查询中</option>
+            <option value="skipped">暂未核对</option>
+            <option value="unavailable">读取失败</option>
+            <option value="mismatch">提交不符</option>
           </select>
         </label>
       )}
@@ -91,6 +112,21 @@ export function BuildStudy() {
               ? check === 'different'
                 ? 'af4c928e'.repeat(8)
                 : tree
+              : undefined
+          }
+        />
+        <MergeCheck
+          policy={target}
+          requirement="VO-128"
+          evidence={
+            loaded
+              ? {
+                  ...target,
+                  state: merge,
+                  number: merge === 'missing' ? undefined : 126,
+                  commit: '95e3dfa8'.repeat(5),
+                  url: 'https://github.com/example/orders/pull/126',
+                }
               : undefined
           }
         />

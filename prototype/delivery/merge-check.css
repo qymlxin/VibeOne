@@ -1,0 +1,44 @@
+.merge-check {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+.merge-check summary {
+  cursor: pointer;
+  color: var(--warn);
+  font-weight: 650;
+  line-height: 1.6;
+}
+.merge-check.matched summary {
+  color: var(--ok);
+}
+.merge-check.mismatch summary {
+  color: var(--bad);
+}
+.merge-check:is(.pending, .checking, .skipped) summary {
+  color: var(--dim);
+}
+.merge-check div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.merge-check svg {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.merge-check a {
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}
+.merge-check small {
+  font-size: 12px;
+  color: var(--dim);
+}
+.merge-check code {
+  user-select: all;
+}

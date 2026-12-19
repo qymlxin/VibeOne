@@ -5,6 +5,7 @@ import {
   MessageSquare,
   Webhook,
   GitBranch,
+  GitMerge,
   Cloud,
   Server,
   Activity,
@@ -82,6 +83,33 @@ const catalog = [
     },
     { id: 'readOnly', title: '只读运行', type: 'check' },
     { id: 'budget', title: '每日执行上限', optional: true },
+  ]),
+  card('开发与评审', 'quality', '持续集成', '核对构建制品、源码和合并记录。', GitMerge, [
+    { id: 'source', title: '构建来源' },
+    { id: 'package', title: '制品包名' },
+    { id: 'required', title: '必需检查', type: 'memo' },
+    {
+      id: 'requireMerge',
+      title: '核对仓库合并记录',
+      type: 'check',
+      initial: 'no',
+      hint: '需要独立的只读令牌，CI 需上报合并编号。',
+    },
+    ...[
+      {
+        id: 'forge',
+        title: '代码平台',
+        type: 'select',
+        options: [
+          ['github', 'GitHub'],
+          ['gitlab', 'GitLab'],
+        ],
+        initial: 'github',
+      },
+      { id: 'repositoryUrl', title: '代码仓库地址', placeholder: 'https://github.com/org/orders' },
+      { id: 'repositoryId', title: '仓库数字编号', type: 'number' },
+      { id: 'branch', title: '目标分支', placeholder: 'main' },
+    ].map((f) => ({ ...f, when: ['requireMerge', 'yes'] })),
   ]),
   card(
     '发布与网关',
