@@ -13,6 +13,7 @@ import { releaseCommand } from './releases.ts'
 import { controlMonitor } from './monitor.ts'
 import { acknowledge } from './notifications.ts'
 import { iterationCommand } from './iterations.ts'
+import { authorizeAction } from './incident-review.ts'
 import { incidentCommand } from './incidents.ts'
 
 export function setFavorite({ store, project, member }: Context, id: string, active: boolean) {
@@ -69,6 +70,8 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'monitor.resume':
       return controlMonitor(ctx, c)
     case 'incident.report':
+    case 'incident.review':
+    case 'incident.action':
     case 'incident.log':
     case 'incident.handover':
     case 'incident.acknowledge':
@@ -106,7 +109,9 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
       .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
       .get(...args)
     if (prior) {
+      if (input.type === 'incident.action') authorizeAction(ctx, input)
       if (
+        input.type === 'incident.review' ||
         input.type === 'incident.log' ||
         input.type === 'incident.handover' ||
         input.type === 'incident.followUp'

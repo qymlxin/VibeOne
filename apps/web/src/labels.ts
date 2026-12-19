@@ -204,6 +204,8 @@ const actions: Record<string, string> = {
   'release.rollback.succeeded': '已确认回滚',
   'release.rollback.failed': '回滚失败',
   'incident.report': '上报事件',
+  'incident.review': '发布或修订复盘',
+  'incident.action': '更新整改事项',
   'incident.log': '记录事件进展',
   'incident.handover': '交接事件',
   'incident.acknowledge': '认领事件',

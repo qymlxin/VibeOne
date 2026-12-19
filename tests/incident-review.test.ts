@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import type { Permission } from '../packages/contracts/model.ts'
 import { incidentResponse } from '../packages/contracts/incident-response.ts'
-import { updateLimit } from '../packages/contracts/incident-review.ts'
+import {
+  updateLimit,
+  historyLimit,
+  actionLimit,
+  reviewLimit,
+} from '../packages/contracts/incident-review.ts'
 import { executeCommand } from '../apps/server/commands.ts'
 import { Runs } from '../apps/server/runs.ts'
 import { createServer } from '../apps/server/server.ts'
@@ -166,4 +171,159 @@ test('a delayed Alertmanager recovery preserves response notes and refuses stale
   assert.equal(result.incident.status, 'resolved')
   assert.equal(result.incident.coordinator?.id, 'admin')
   assert.equal(result.updates[0]!.note, log.note)
+})
+
+const improvement = { title: 'Paginate downloads', owner: 'developer', due: '2026-12-11' }
+const review = {
+  type: 'incident.review',
+  impact: 'five shops',
+  causeStatus: 'confirmed',
+  cause: 'private review',
+  recovery: 'test passed',
+  actions: [improvement],
+}
+const action = {
+  type: 'incident.action',
+  action: 'A-1',
+  note: 'evidence',
+  change: { kind: 'report' },
+}
+test('only resolved incidents have a review, revisions retain prior facts and cannot silently remove corrective actions', (t) => {
+  const { send, list, read, resolve, ref, act, newCase } = setup(t)
+  assert.throws(() => send(review), /先确认/)
+  resolve()
+  for (let i = 0; i < 3; i++) newCase()
+  assert.equal(list('awaitingReview').items.length, 1)
+  assert.equal(list('corrective').total, 0)
+  assert.throws(() => pageQuery.parse({ kind: 'requirement', scope: 'corrective' }))
+  assert.throws(() => send(review, 'developer'), { statusCode: 403 })
+  for (const input of [
+    { impact: ' ' },
+    { cause: ' ' },
+    { recovery: '' },
+    { reason: 'first' },
+    { actions: [] },
+    { noAction: 'no' },
+    { actions: [{ ...improvement, owner: 'viewer' }] },
+    { actions: [{ ...improvement, due: '2026-11-30' }] },
+    { actions: [{ ...improvement, due: '2026-12-32' }] },
+    { actions: [{ ...improvement, title: 'x\ny' }] },
+    { causeStatus: 'investigating', actions: [], noAction: 'none' },
+  ])
+    assert.throws(() => send({ ...review, ...input }))
+  const start = { ...ref(), ...review }
+  const key = randomUUID()
+  const first = act(start, 'operator', key)
+  assert.deepEqual(act(start, 'operator', key), first)
+  assert.equal(list('awaitingReview').total, 0)
+  assert.equal(list('corrective').total, 1)
+  assert.equal(list('mine', 'developer').total, 1)
+  assert.equal(list('mine', 'operator').total, 0)
+  assert.ok(!JSON.stringify(list('resolved')).includes(review.cause))
+  const original = read()
+  assert.deepEqual(original.incident.review, {
+    revision: 1,
+    pending: 1,
+    actions: 1,
+    due: improvement.due,
+    owners: ['developer'],
+  })
+  assert.throws(() => send(review), /修订理由/)
+  assert.throws(
+    () => send({ ...review, reason: 'change', actions: [], noAction: 'deleted' }),
+    /理由/,
+  )
+  assert.deepEqual(read(), original)
+  send({
+    ...review,
+    cause: 'new evidence',
+    reason: 'logs verified',
+    actions: [{ ...improvement, title: 'Throttle', owner: 'product', due: '2026-12-01' }],
+  })
+  const current = read()
+  assert.deepEqual(current.reviews[0], original.reviews[0])
+  assert.deepEqual(current.reviews[1]?.added, ['A-2'])
+  assert.deepEqual(current.actions[0], original.actions[0])
+  assert.equal(current.incident.review?.due, '2026-12-01')
+  assert.equal(list('mine', 'product').total, 1)
+})
+test('review with no corrective work requires a justification, and a new investigation must have an open action', (t) => {
+  const { send, read, resolve } = setup(t)
+  resolve()
+  send({ ...review, actions: [], noAction: 'upstream service retired' })
+  assert.equal(read().incident.review?.pending, 0)
+  const fix = { ...review, causeStatus: 'investigating', reason: 'reopened upstream' }
+  send(fix)
+  for (const kind of ['waive', 'verify'])
+    assert.throws(() => send({ ...action, change: { kind } }), /待查/)
+  send({ ...review, reason: 'reproduced', actions: [] })
+  send({ ...action, change: { kind: 'verify' } })
+  assert.throws(() => send({ ...fix, actions: [] }), /排查任务/)
+  assert.equal(read().reviews.length, 3)
+})
+test('assignee evidence needs current ownership, decision history survives reassignment, waiver, reopening and verification', (t) => {
+  const { send, read, resolve, ref, act, member, list } = setup(t)
+  resolve()
+  send(review)
+  const input = { ...ref(), ...action },
+    key = randomUUID()
+  for (const who of ['operator', 'admin', 'product', 'viewer'] as const)
+    assert.throws(() => act(input, who), { statusCode: 403 })
+  const result = act(input, 'developer', key)
+  assert.deepEqual(act(input, 'developer', key), result)
+  const verify = { ...action, change: { kind: 'verify' } }
+  assert.throws(() => send(verify, 'developer'), { statusCode: 403 })
+  assert.throws(() => send({ ...verify, note: '' }))
+  member('developer').roles = ['viewer']
+  assert.throws(() => act(input, 'developer', key), { statusCode: 403 })
+  assert.throws(() => send(action, 'developer'), { statusCode: 403 })
+  const assign = { ...action, change: { kind: 'assign', owner: 'product', due: '2026-12-12' } }
+  assert.throws(() => send({ ...assign, change: { ...assign.change, owner: 'viewer' } }))
+  send(assign)
+  assert.throws(() => send(assign), /更改/)
+  member('developer').roles = ['developer']
+  assert.throws(() => act(input, 'developer', key), { statusCode: 403 })
+  assert.equal(list('mine', 'developer').total, 0)
+  assert.equal(list('mine', 'product').total, 1)
+  send(action, 'product')
+  send({ ...action, change: { kind: 'waive' } })
+  assert.equal(read().actions[0]?.status, 'waived')
+  assert.throws(() => send(verify), { statusCode: 409 })
+  assert.throws(() => send(action, 'product'), { statusCode: 409 })
+  assert.equal(list('mine', 'product').total, 0)
+  send({ ...action, change: { kind: 'reopen' } })
+  assert.equal(list('mine', 'product').total, 1)
+  send(verify)
+  const done = read()
+  assert.equal(list('corrective').total, 0)
+  assert.equal(done.actions[0]?.status, 'verified')
+  assert.equal(done.actions[0]?.initial.owner.id, 'developer')
+  assert.equal(done.actions[0]?.owner.id, 'product')
+  assert.deepEqual(
+    done.actions[0]?.history.map((x) => x.kind),
+    ['report', 'assign', 'report', 'waive', 'reopen', 'verify'],
+  )
+  assert.deepEqual(done.incident.review, { revision: 1, pending: 0, actions: 1, owners: [] })
+})
+test('history and review limits reserve a path to close the incident follow-up', (t) => {
+  const { send, resolve, read } = setup(t)
+  resolve()
+  send({
+    ...review,
+    actions: Array.from({ length: actionLimit }, (_, i) => ({
+      ...improvement,
+      title: 'Action ' + i,
+    })),
+  })
+  assert.throws(() => send({ ...review, reason: 'add' }), /上限/)
+  const update = { ...review, actions: [], reason: 'edit' }
+  for (let i = 1; i < reviewLimit - 1; i++) send(update)
+  assert.throws(() => send({ ...update, causeStatus: 'investigating' }), /最后/)
+  send(update)
+  assert.throws(() => send(update), /上限/)
+  for (let i = 1; i < historyLimit; i++) send(action, 'developer')
+  assert.throws(() => send(action, 'developer'), /上限/)
+  send({ ...action, change: { kind: 'verify' } })
+  assert.throws(() => send({ ...action, change: { kind: 'reopen' } }), /上限/)
+  assert.equal(read().actions[0]?.history.length, historyLimit)
 })

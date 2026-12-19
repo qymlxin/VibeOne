@@ -10,7 +10,12 @@ import { incidentRecord } from './incident-review.ts'
 import type { Store } from './store.ts'
 
 export function incidentCommand({ store, project, member }: Context, c: IncidentCommand) {
-  if (c.type === 'incident.log' || c.type === 'incident.handover')
+  if (
+    c.type === 'incident.action' ||
+    c.type === 'incident.review' ||
+    c.type === 'incident.log' ||
+    c.type === 'incident.handover'
+  )
     return incidentRecord({ store, project, member }, c)
   const p = project.id
   let item: Incident
@@ -68,6 +73,7 @@ export function incidentCommand({ store, project, member }: Context, c: Incident
         ).id
         break
     }
+    if (item.status === 'resolved') item.resolvedAt ??= item.updatedAt
     item = store.save(p, 'incident', item)
   }
   store.event(p, member, {

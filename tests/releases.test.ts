@@ -2,6 +2,7 @@ import { acceptingProbe } from './release-fixture.ts'
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { incidentCommand } from '../apps/server/incidents.ts'
 import { readEvidence } from '../apps/server/evidence.ts'
 import { createServer } from '../apps/server/server.ts'
 import { detail } from '../apps/server/views.ts'
@@ -140,6 +141,21 @@ test('manual non-production needs evidence, a recent post-release health result 
   assert.throws(() => act(close), /健康/)
   elapse(1000)
   const final = await probe()
+  const resolved = store.get('ONE', 'incident', issue.id)
+  elapse(1000)
+  store.atomic(() =>
+    incidentCommand(ctx('operator'), {
+      type: 'incident.review',
+      id: issue.id,
+      version: resolved.version,
+      impact: 'delay',
+      causeStatus: 'confirmed',
+      cause: 'overloaded',
+      recovery: 'checked',
+      actions: [{ title: 'Follow-up', owner: 'developer', due: '2099-12-31' }],
+    }),
+  )
+  assert.equal(store.get('ONE', 'incident', issue.id).resolvedAt, resolved.updatedAt)
   act(close)
   const frozen = readEvidence(ctx('viewer'), id)
   assert.equal(frozen.snapshot.recoveries[0]?.id, issue.id)

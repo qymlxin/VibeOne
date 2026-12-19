@@ -58,6 +58,8 @@ export const pageQuery = z
         'linked',
         'dismissed',
         'resolved',
+        'corrective',
+        'awaitingReview',
         'failed',
       ])
       .default('all'),
@@ -81,6 +83,7 @@ export const pageQuery = z
   .refine(
     (q) => !['withdrawn', 'linkable', 'dependencies'].includes(q.scope) || q.kind === 'requirement',
   )
+  .refine((q) => !['corrective', 'awaitingReview'].includes(q.scope) || q.kind === 'incident')
   .refine((q) => (q.source === undefined && q.conversation === undefined) || q.kind === 'intake')
   .refine(
     (q) =>
@@ -178,10 +181,16 @@ function buildFilter({ project, member }: Context, query: Query) {
   where += ' AND kind=?'
   values.push(kind)
   if (scope === 'active' && kind === 'incident') where += " AND status IN ('open','acknowledged')"
+  else if (scope === 'awaitingReview' && kind === 'incident')
+    where += " AND status='resolved' AND json_extract(body,'$.review.revision') IS NULL"
+  else if (scope === 'corrective' && kind === 'incident')
+    where += " AND status='resolved' AND json_extract(body,'$.review.pending')>0"
   else if (scope === 'mine' && kind === 'incident') {
-    where +=
-      " AND status='acknowledged' AND coalesce(json_extract(body,'$.coordinator.id'),json_extract(body,'$.acknowledgedBy.id'))=?"
-    values.push(member.id)
+    where += ` AND (
+      (status='acknowledged' AND coalesce(json_extract(body,'$.coordinator.id'),json_extract(body,'$.acknowledgedBy.id'))=?)
+      OR (status='resolved' AND EXISTS(SELECT 1 FROM json_each(body,'$.review.owners') WHERE value=?))
+    )`
+    values.push(member.id, member.id)
   } else if (scope === 'active' && kind === 'run')
     where += " AND status IN ('queued','running','cancelling')"
   else if (scope !== 'all') {
