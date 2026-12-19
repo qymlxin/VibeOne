@@ -93,6 +93,8 @@ export function IntakeStudy({ Modal }) {
     [conversation, filter] = useState(''),
     [mode, open] = useState(),
     [rows, change] = useState(summary),
+    [offset, page] = useState(0),
+    [loading, load] = useState(false),
     [agreed, accept] = useState(false),
     [broken, fail] = useState(false),
     [changed, stale] = useState(false),
@@ -141,6 +143,23 @@ export function IntakeStudy({ Modal }) {
         </button>
         <button className="link" onClick={() => grow(!long)}>
           模拟超长
+        </button>
+        <button
+          className="link"
+          onClick={() => {
+            change([
+              ...Array.from({ length: 20 }, (_, i) => ({
+                ...summary[0],
+                id: 't-' + i,
+                title: '核对记录 ' + (i + 1),
+              })),
+              { ...summary[1], title: '上游回执未返回', state: 'requested' },
+            ])
+            page(0)
+            open('list')
+          }}
+        >
+          模拟多页
         </button>
         <button className="link" onClick={() => open('history')}>
           查看建单草稿
@@ -229,7 +248,7 @@ export function IntakeStudy({ Modal }) {
               <button
                 type="submit"
                 className="primary"
-                disabled={!agreed || long || changed || busy}
+                disabled={!agreed || long || changed || busy || !!error}
               >
                 {busy ? '正在整理' : '发送至企业接口'}
               </button>
@@ -247,15 +266,58 @@ export function IntakeStudy({ Modal }) {
       )}
       {mode === 'list' && (
         <Modal title="我的草稿" close={close}>
-          <DraftShelf
-            rows={rows}
-            disabled={false}
-            select={() => {
-              select([samples[2], samples[0]])
-              open('draft')
-            }}
-            drop={(row) => change(rows.filter((r) => r.id !== row.id))}
-          />
+          {broken ? (
+            <>
+              <p role="alert">加载失败</p>
+              <button
+                className="outline"
+                onClick={() => {
+                  fail(false)
+                  load(true)
+                  setTimeout(() => load(false), 220)
+                }}
+              >
+                重新加载
+              </button>
+            </>
+          ) : loading ? (
+            <p role="status">正在加载…</p>
+          ) : (
+            <>
+              <DraftShelf
+                rows={rows.slice(offset, offset + 20)}
+                disabled={false}
+                select={() => {
+                  select([samples[2], samples[0]])
+                  open('draft')
+                }}
+                drop={(row) => change(rows.filter((r) => r.id !== row.id))}
+              />
+              {rows.length > 20 && (
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="outline small"
+                    disabled={!offset}
+                    onClick={() => page(0)}
+                  >
+                    上一页
+                  </button>
+                  <small>
+                    {offset + 1}–{Math.min(offset + 20, rows.length)} / {rows.length}
+                  </small>
+                  <button
+                    type="button"
+                    className="outline small"
+                    disabled={!!offset}
+                    onClick={() => page(20)}
+                  >
+                    下一页
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </Modal>
       )}
     </main>
