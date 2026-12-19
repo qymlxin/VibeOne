@@ -32,3 +32,5 @@ npm run --silent support:verify -- --from /transfer/support.json --sha256 "$EXPE
 ## 容器交付
 
 无 Node 的主机也能使用已核验的服务镜像执行相同命令。采用 Docker [只读绑定挂载](https://docs.docker.com/engine/storage/bind-mounts/#use-a-read-only-bind-mount)与固定子命令。采集允许实例根目录下配置不全，实例目录只读，另设可写传递目录，目标为 `/transfer` 下的新文件。核验只挂只读传递目录。两者均禁止联网和拉取，不挂载 Docker 套接字。本功能沿用系统主机管理流程，不增加项目页面。覆盖运行、停机、残缺实例、重复写入、改目录、联网、摘要不符及原始目录权限。
+
+`coverage.chat` 按项目统计已配置飞书、钉钉或[企业微信](wecom-intake.zh-CN.md)的项目数，同一项目只计一次。离线配置检查仅汇报数量，不判断连接存活。验证单独使用企业微信的项目不会泄露帐号标识或凭据名。
