@@ -247,3 +247,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Defined Supervisor, Caddy and HAProxy bindings, narrow control surfaces, UI flow and Linux verification matrix.
 - Receiver and runtime studies passed for Supervisor, HAProxy and Caddy at three widths, including validation failure and keyboard recovery.
 - Supervisor supports exact-program status and restart through a checksum-bound client file and private socket. Tests reject other programs, groups, untrusted options and drift.
+- Generated loopback-only weighted sites with exact host and path rules. Validated native syntax in Caddy 2.11.9 and HAProxy 3.0.11 and verified a private Unix Caddy reload.

@@ -15,7 +15,8 @@ export interface Driver {
 }
 // Only throw after establishing that this attempt did not mutate the live target.
 export class Unchanged extends Error {}
-export type Program = 'docker' | 'podman' | 'pm2' | 'systemctl' | 'nginx' | 'supervisorctl'
+export type Program =
+  'docker' | 'podman' | 'pm2' | 'systemctl' | 'nginx' | 'supervisorctl' | 'haproxy' | 'caddy'
 export type Invoke = (
   program: Program,
   args: string[],
