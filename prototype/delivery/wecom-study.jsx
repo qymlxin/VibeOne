@@ -16,7 +16,7 @@ const complete = {
 const messages = [
   {
     author: 'chen',
-    origin: '群聊 · wr_orders',
+    origin: '群聊 · #95bf0136',
     content: '门店需要在退款报表中按品类筛选订单。',
     evidence: complete,
   },
@@ -57,6 +57,9 @@ export function WecomStudy({ Modal }) {
             missingTime: '缺少时间',
             missingBoth: '同时缺项',
             expired: '历史消息',
+            identity: '未授权',
+            invalid: '格式不符',
+            duplicate: '重复投递',
             failed: '连接异常',
             pending: '读取中',
             empty: '无收件',

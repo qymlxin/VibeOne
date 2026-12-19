@@ -14,7 +14,7 @@
 
 - 仅通过 SDK 的 [WSClient](https://github.com/WecomTeam/aibot-node-sdk/blob/main/src/client.ts) 连接默认 `wss://openws.work.weixin.qq.com`。保持 TLS 校验，限制消息大小和重试，关闭 SDK 日志。只有 `authenticated` 后且策略仍有效才受理 `message.text`。断连、出错、被其他连接替代、吊销或停机后停止收件。认证失败后不使用被拒凭据继续尝试。认证和心跳仅用于传输，不调用业务发送、回复、下载、上传或解密接口。
 
-- 按 [SDK 消息字段](https://github.com/WecomTeam/aibot-node-sdk/blob/main/src/types/message.ts)校验消息和机器人身份。跳过自身、机器人标记、VibeOne 回告回音及非文本，忽略引用内容和临时回复地址。仅保留用户本次输入的文本。复用已有收件索引和同会话筛选。按项目、机器人和 `msgid` 去重，会话按项目、企业、机器人、会话类型及目标隔离。重复消息不能改写首份依据或转移会话。
+- 按 [SDK 消息字段](https://github.com/WecomTeam/aibot-node-sdk/blob/main/src/types/message.ts)校验消息和机器人身份。跳过自身、机器人标记、VibeOne 回告回音及非文本，忽略引用内容和临时回复地址。仅保留用户本次输入的文本。复用已有收件索引和同会话筛选。按项目、机器人和 `msgid` 去重，会话按项目、企业、机器人、会话类型及目标隔离。重复消息不能改写首份依据或转移会话。诊断区分重复投递与新收件。群聊标签使用会话摘要前缀，收件记录和审计说明均不写入路由所用的原始群 ID。
 
 - [官方消息解析器](https://github.com/WecomTeam/wecom-openclaw-plugin/blob/main/src/message-parser.ts)把 `from.corpid` 作为可选字段，SDK 也允许文本缺少 `create_time`。默认拒收缺少这些字段的消息。管理员在受控租户验证后，可分别允许确实缺失的字段。始终拦截空值、空字符串、身份冲突和格式不正确的消息。时间戳早于认证时刻、超过五分钟或超前主机一分钟时拒收。缺企业 ID 时只剩专用机器人和精确会话及用户范围可作依据。缺时间戳时无法证明新鲜度。收件界面展示这两类限制。不用显示名称推断发言人类型或企业归属。
 

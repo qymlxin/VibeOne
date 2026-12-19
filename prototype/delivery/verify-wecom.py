@@ -51,7 +51,8 @@ with sync_playwright() as browser:
             ("failed","收件中断"),("ready","已认证"),
             ("missingCorp","缺少企业 ID"),("missingTime","缺少发送时间"),
             ("missingBoth","企业 ID 和发送时间"),("expired","接收时段"),
-            ("limited","兼容设置"),("accepted","已收件"),
+            ("limited","兼容设置"),("identity","授权范围"),("invalid","格式不符合"),
+            ("duplicate","保留首次收件"),("accepted","已收件"),
         ]:
             state.select_option(key)
             expect(page.locator("#wc-sample")).to_contain_text(phrase)

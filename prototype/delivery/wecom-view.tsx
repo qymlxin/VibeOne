@@ -11,6 +11,7 @@ export interface WecomEvidence {
 export const wecomChecks = {
   ready: '已认证，等待授权文本。',
   accepted: '最近一条授权文本已收件。',
+  duplicate: '消息已收过，保留首次收件。',
   limited: '已按兼容设置收件，缺项见原消息。',
   missingCorp: '最近一条授权文本缺少企业 ID，已跳过。',
   missingTime: '最近一条授权文本缺少发送时间，已跳过。',
