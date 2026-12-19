@@ -16,6 +16,8 @@ spec:
     spec:
       terminationGracePeriodSeconds: 60
       automountServiceAccountToken: false
+      # A Service named vibeone otherwise injects a conflicting tcp:// VIBEONE_PORT.
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -28,6 +30,8 @@ spec:
           image: vibeone:local
           imagePullPolicy: IfNotPresent
           env:
+            - name: VIBEONE_PORT
+              value: "4318"
             - name: VIBEONE_ORIGIN
               valueFrom:
                 configMapKeyRef:

@@ -27,6 +27,8 @@ For an isolated installation test after `npm ci`, run `bash scripts/test-contain
 
 ## Kubernetes
 
+With `kubectl` installed, run `npm run verify:kubernetes` to render the base and check it offline. Keep `enableServiceLinks: false` and the explicit numeric `VIBEONE_PORT`. The [Service environment](https://kubernetes.io/docs/tutorials/services/connect-applications-service/) can otherwise override the application port with a URL. Forward the external Host on application requests, including when testing the internal Service.
+
 Prepare an isolated namespace, an identity authorized to manage these resources, a CSI driver supporting `ReadWriteOncePod` and a private registry. Review the [Kustomize base](../../deploy/kubernetes). It requests a 20 GiB volume, one replica, `Recreate`, an internal Service on port 80, no service-account token and a read-only root filesystem. Build and publish an immutable image through your approved pipeline. Replace the placeholder image before applying. The following creates local manifests and reads from the private instance directory. Protect any rendered secrets and never commit them.
 
 ```sh

@@ -27,6 +27,8 @@ curl -fsS http://127.0.0.1:4318/readyz
 
 ## Kubernetes 部署
 
+安装 `kubectl` 后运行 `npm run verify:kubernetes`，在本机离线渲染并检查基础清单。保留 `enableServiceLinks: false` 和显式数字端口 `VIBEONE_PORT`，避免[服务环境变量](https://kubernetes.io/docs/tutorials/services/connect-applications-service/)将端口覆盖成 URL。应用请求需携带外部 Host，测试内部 Service 时也要保留。
+
 准备独立命名空间、有权管理这些资源的身份、支持 `ReadWriteOncePod` 的 CSI 驱动和私有镜像仓库。核对 [Kustomize 基础清单](../../deploy/kubernetes)，包含 20 GiB 数据卷、单副本、`Recreate`、80 端口内部服务、禁用自动挂载服务账号令牌及只读根文件系统。通过已批准的流水线构建并发布不可变镜像。应用前替换占位镜像。以下示例在本地生成清单，从私有实例目录读取配置。妥善保管生成的凭据，禁止提交。
 
 ```sh
