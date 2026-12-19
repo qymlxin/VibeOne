@@ -1,0 +1,251 @@
+import { useState, type ReactNode } from 'react'
+import { ArrowLeftRight, Check, ChevronRight, Plus, Rocket, Undo2 } from 'lucide-react'
+import {
+  allowed,
+  type Dispatch,
+  type Release,
+  type Requirement,
+} from '../../../packages/contracts/model.ts'
+import { useApp } from './api.ts'
+import { releaseText, when } from './labels.ts'
+import { blocked, Decisions, type DetailProps } from './work.tsx'
+import {
+  CloseForm,
+  DecideForm,
+  DispatchForm,
+  PlanForm,
+  ReceiptForm,
+  RollbackForm,
+  Target,
+} from './rollout.tsx'
+import { Report, IncidentRow, ResourceRow } from './operations.tsx'
+
+const states: Record<Dispatch['state'], string> = {
+  pending: '等待下发',
+  sending: '下发中',
+  waiting: '等待回执',
+  uncertain: '需核对流水线',
+  succeeded: '成功',
+  failed: '失败',
+}
+function Records({ item, release: r }: { item: Requirement; release: Release }) {
+  const list = item.decisions.filter((d) => d.releaseId === r.id)
+  return (
+    <>
+      <div className="muted">
+        {r.createdBy.name} 申请 · {when(r.at)}
+        {r.rollbackBy ? ' · ' + r.rollbackBy.name + ' 申请回滚' : ''}
+      </div>
+      {list.length > 0 && <Decisions entries={list} />}
+      {r.attempts.map((a) => (
+        <section key={a.id} className="record">
+          <div className="clusters">
+            <ArrowLeftRight size={15} />
+            <strong>
+              {a.action === 'deploy' ? '部署' : '回滚'} · {states[a.state]}
+            </strong>
+            <small>{a.actor.name} 下发</small>
+            <time>{when(a.at)}</time>
+          </div>
+          <code>{a.id}</code>
+          {a.evidence && (
+            <p className="text">
+              {a.receivedBy?.name} · {a.evidence}
+            </p>
+          )}
+          {a.state === 'uncertain' && (
+            <p className="warn">
+              下发结果不明确，请用上方请求编号核对部署平台，并由已授权流水线补送回执。系统不会自动重发。
+            </p>
+          )}
+        </section>
+      ))}
+      {r.observed && (
+        <div className="note">
+          <strong className="good">上线观察结论</strong>
+          <p className="text">{r.observed}</p>
+        </div>
+      )}
+    </>
+  )
+}
+export function Delivery({ data }: DetailProps) {
+  const { ws, go } = useApp()
+  const { item, blocks, incidents } = data
+  const r = item.releases.at(-1)
+  const [modal, open] = useState<ReactNode>()
+  const close = () => open(null)
+  const canOperate = allowed(ws.member, 'operator')
+  const canPlan =
+    item.stage === 'release' &&
+    allowed(ws.member, 'operator', 'developer') &&
+    (!r || ['failed', 'rejected', 'rolledBack'].includes(r.state))
+  const frozen = blocked(data)
+  const observes = r?.state === 'observing'
+  const props = { item, close }
+  function controls(release: Release) {
+    const args = { ...props, release }
+    const { state } = release
+    if (state === 'requested' || state === 'rollbackRequested')
+      return allowed(ws.member, 'reviewer') ? (
+        <button className="primary" onClick={() => open(<DecideForm {...args} />)}>
+          {state === 'requested' ? '审批发布' : '审批回滚'}
+        </button>
+      ) : (
+        <small>等待评审人员审批</small>
+      )
+    if (state === 'approved' || state === 'rollbackApproved')
+      return canOperate ? (
+        <button className="primary" onClick={() => open(<DispatchForm {...args} />)}>
+          <Rocket size={15} />
+          {state === 'approved' ? '下发部署' : '下发回滚'}
+        </button>
+      ) : (
+        <small>等待运维人员下发</small>
+      )
+    if (state === 'deploying' || state === 'rollingBack')
+      return release.delivery === 'manual' && !release.production && canOperate ? (
+        <button className="primary" onClick={() => open(<ReceiptForm {...args} />)}>
+          记录回执
+        </button>
+      ) : (
+        <small>等待{release.delivery === 'manual' ? '运行人员' : '已授权流水线'}回执</small>
+      )
+    if (canOperate && ['observing', 'failed', 'rollbackFailed'].includes(state))
+      return (
+        <>
+          <button className="outline" onClick={() => open(<RollbackForm {...args} />)}>
+            <Undo2 size={15} />
+            申请回滚
+          </button>
+          {observes && (
+            <button
+              className="primary"
+              disabled={blocks.length > 0}
+              onClick={() => open(<CloseForm {...args} />)}
+            >
+              <Check size={15} />
+              确认交付
+            </button>
+          )}
+        </>
+      )
+  }
+  return (
+    <article className="subpage">
+      <div className="section-title">
+        <h2>发布与运维</h2>
+        <div className="tools">
+          {r && !frozen && controls(r)}
+          {canPlan && !frozen && !!ws.environments.length && (
+            <button className="primary" onClick={() => open(<PlanForm {...props} />)}>
+              <Plus size={15} />
+              创建发布计划
+            </button>
+          )}
+        </div>
+      </div>
+      {canPlan && !ws.environments.length && (
+        <p className="note">此项目还没有发布环境。请管理员在项目配置中添加环境和观察项。</p>
+      )}
+      {!r && (
+        <p className="note">
+          {item.stage === 'release'
+            ? '验收已通过，等待提交制品、回退版本和发布策略。'
+            : '通过代码评审和测试验收后可提交发布计划。'}
+        </p>
+      )}
+      {r && (
+        <>
+          <div className="section-title">
+            <h3>发布计划 {item.releases.length}</h3>
+            <span
+              className={
+                'badge ' +
+                (['closed', 'observing'].includes(r.state)
+                  ? 'good'
+                  : ['failed', 'rollbackFailed'].includes(r.state)
+                    ? 'bad'
+                    : 'blue')
+              }
+            >
+              {releaseText[r.state]}
+            </span>
+          </div>
+          <Target
+            release={r}
+            rollback={[
+              'rollbackRequested',
+              'rollbackApproved',
+              'rollingBack',
+              'rolledBack',
+              'rollbackFailed',
+            ].includes(r.state)}
+          />
+          <Records item={item} release={r} />
+          {r.checks.length > 0 && <h3>上线观察项</h3>}
+          {observes &&
+            (blocks.length ? (
+              <div className="note">
+                <strong className="warn">交付前还需处理</strong>
+                {blocks.map((block, i) => (
+                  <p key={i}>{block}</p>
+                ))}
+              </div>
+            ) : (
+              <p className="note">
+                <strong className="good">当前观察项通过，未发现关联的未解决事件。</strong>
+              </p>
+            ))}
+          {r.checks.map((id) => {
+            const resource = ws.resources.find((r) => r.id === id)
+            return resource ? (
+              <ResourceRow key={id} resource={resource} compact />
+            ) : (
+              <p key={id}>资源 {id} 已下线</p>
+            )
+          })}
+        </>
+      )}
+      {item.releases.length > 1 && (
+        <details className="foldout">
+          <summary>之前的发布记录 · {item.releases.length - 1}</summary>
+          {item.releases
+            .slice(0, -1)
+            .reverse()
+            .map((previous) => (
+              <section className="record" key={previous.id}>
+                <strong>{releaseText[previous.state]}</strong>
+                <Target release={previous} />
+                <Records item={item} release={previous} />
+              </section>
+            ))}
+        </details>
+      )}
+      <div className="separator" />
+      <div className="section-title">
+        <h3>
+          关联事件 <small>{incidents.length}</small>
+        </h3>
+        {allowed(ws.member, 'operator', 'reviewer', 'developer', 'product') && (
+          <button
+            className="outline small"
+            onClick={() => open(<Report close={close} requirement={item.id} />)}
+          >
+            <Plus size={14} />
+            上报事件
+          </button>
+        )}
+      </div>
+      {incidents.map((i) => (
+        <IncidentRow key={i.id} incident={i} compact />
+      ))}
+      {!incidents.length && <p className="muted">该需求没有直接关联的事件。</p>}
+      <button className="link" onClick={() => go('incidents')}>
+        查看环境与其他事件
+        <ChevronRight size={14} />
+      </button>
+      {modal}
+    </article>
+  )
+}

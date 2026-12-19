@@ -1,0 +1,263 @@
+import { useState } from 'react'
+import type { Release, Requirement } from '../../../packages/contracts/model.ts'
+import { useApp } from './api.ts'
+import { Form, value, type Close } from './ui.tsx'
+import { revision } from './forms.tsx'
+
+type Item = Close & { item: Requirement }
+type Change = Item & { release: Release }
+export function PlanForm({ item, close }: Item) {
+  const { ws, apply } = useApp()
+  const [id, choose] = useState(ws.environments[0]!.id)
+  const env = ws.environments.find((e) => e.id === id)
+  return (
+    <Form
+      title={'创建发布计划 · ' + item.id}
+      close={close}
+      submit="提交审批"
+      disabled={!env}
+      send={(form, _, key) =>
+        apply(
+          {
+            type: 'release.plan',
+            ...revision(item),
+            environment: id,
+            artifact: value(form, 'artifact'),
+            fallback: value(form, 'fallback'),
+            strategy: value(form, 'strategy'),
+          },
+          key,
+        )
+      }
+    >
+      <label>
+        目标环境
+        <select name="environment" value={id} onChange={(e) => choose(e.target.value)}>
+          {ws.environments.map((e) => (
+            <option value={e.id} key={e.id}>
+              {e.name} · {e.production ? '生产' : '非生产'}
+            </option>
+          ))}
+        </select>
+      </label>
+      {env && (
+        <div className="note">
+          <p>
+            {env.delivery === 'manual'
+              ? '手动演练 · 由运维人员录入结果'
+              : '签名流水线 · 仅接受已鉴权回执'}
+          </p>
+          <p>
+            观察项 ·{' '}
+            {env.checks.map((id) => ws.resources.find((r) => r.id === id)?.name ?? id).join('、') ||
+              '未配置'}
+          </p>
+          <p>
+            {env.production || ws.separateReviews
+              ? '需由申请人之外的评审成员批准。'
+              : '需由有评审权限的成员批准。'}
+          </p>
+        </div>
+      )}
+      <label>
+        发布制品
+        <input name="artifact" required maxLength={180} placeholder="版本号、镜像摘要或制品标识" />
+      </label>
+      <label>
+        回退制品
+        <input name="fallback" required maxLength={180} placeholder="上一个可用的稳定版本" />
+      </label>
+      <label>
+        策略与回滚条件
+        <textarea
+          name="strategy"
+          rows={4}
+          maxLength={2400}
+          placeholder="发布步骤、观察窗口、停止阈值与回退条件"
+          required
+        />
+      </label>
+    </Form>
+  )
+}
+export function Target({ release: r, rollback = false }: { release: Release; rollback?: boolean }) {
+  const { ws } = useApp()
+  const env = ws.environments.find((e) => e.id === r.environment)
+  return (
+    <div className="note">
+      <div className="clusters">
+        <strong>{env?.name ?? r.environment}</strong>
+        <span className={r.production ? 'bad' : 'muted'}>
+          {r.production ? '生产环境' : '非生产环境'}
+        </span>
+        <span className="grow" />
+        <small>{r.delivery === 'manual' ? '人工记录' : '签名流水线'}</small>
+      </div>
+      <p>
+        <strong>{rollback ? '回滚目标' : '发布制品'} · </strong>
+        <code>{rollback ? r.fallback : r.artifact}</code>
+      </p>
+      <p>
+        <strong>{rollback ? '原发布制品' : '回退制品'} · </strong>
+        <code>{rollback ? r.artifact : r.fallback}</code>
+      </p>
+      <p className="text">{r.strategy}</p>
+      {r.rollbackReason && <p className="text">回滚原因 · {r.rollbackReason}</p>}
+    </div>
+  )
+}
+export function DecideForm({ item, release: r, close }: Change) {
+  const { ws, apply } = useApp()
+  const rollback = r.state === 'rollbackRequested'
+  const applicant = rollback ? r.rollbackBy : r.createdBy
+  const own = (r.production || ws.separateReviews) && applicant?.id === ws.member.id
+  const [outcome, choose] = useState<'approve' | 'return'>(own ? 'return' : 'approve')
+  return (
+    <Form
+      title={rollback ? '审批回滚' : '审批发布'}
+      close={close}
+      submit={outcome === 'approve' ? '批准计划' : '退回计划'}
+      danger={outcome === 'return'}
+      send={(form, _, key) =>
+        apply(
+          { type: 'release.decide', ...revision(item), outcome, reason: value(form, 'reason') },
+          key,
+        )
+      }
+    >
+      <Target release={r} rollback={rollback} />
+      <p>申请人 · {applicant?.name}</p>
+      {own && <p className="warn">当前计划需其他评审成员批准，申请人可退回修改。</p>}
+      <label>
+        审批决定
+        <select
+          value={outcome}
+          name="outcome"
+          onChange={(e) => choose(e.target.value as typeof outcome)}
+        >
+          <option value="approve" disabled={own}>
+            批准
+          </option>
+          <option value="return">退回</option>
+        </select>
+      </label>
+      <label>
+        审批意见
+        <textarea required rows={4} name="reason" maxLength={2400} />
+      </label>
+    </Form>
+  )
+}
+export function DispatchForm({ item, release: r, close }: Change) {
+  const { apply } = useApp()
+  const rollback = r.state === 'rollbackApproved'
+  const verb = rollback ? '回滚' : '部署'
+  return (
+    <Form
+      title={'核对' + verb + '目标 · ' + item.id}
+      close={close}
+      danger={r.production || rollback}
+      submit={'确认下发' + verb}
+      send={(_, __, key) => apply({ type: 'release.dispatch', ...revision(item) }, key)}
+    >
+      <Target release={r} rollback={rollback} />
+      <p>
+        {r.delivery === 'manual'
+          ? '这是非生产演练。确认后进入等待人工回执状态，不会向外部系统发送指令。'
+          : '确认后将向环境绑定的流水线发送一次签名指令。下发结果不确定时请核对流水线，系统不会自动重复部署。'}
+      </p>
+    </Form>
+  )
+}
+export function ReceiptForm({ item, release: r, close }: Change) {
+  const { apply } = useApp()
+  const attempt = r.attempts.at(-1)!
+  return (
+    <Form
+      title="记录非生产回执"
+      close={close}
+      submit="保存回执"
+      send={(form, _, key) =>
+        apply(
+          {
+            type: 'release.receipt',
+            ...revision(item),
+            attempt: attempt.id,
+            success: value(form, 'result') === 'success',
+            evidence: value(form, 'evidence'),
+          },
+          key,
+        )
+      }
+    >
+      <Target release={r} rollback={attempt.action === 'rollback'} />
+      <label>
+        执行结果
+        <select required name="result" defaultValue="">
+          <option value="" disabled>
+            请选择实际结果
+          </option>
+          <option value="success">成功</option>
+          <option value="failed">失败</option>
+        </select>
+      </label>
+      <label>
+        执行证据
+        <textarea
+          required
+          name="evidence"
+          rows={4}
+          maxLength={2400}
+          placeholder="演练记录、流水线地址或失败详情"
+        />
+      </label>
+    </Form>
+  )
+}
+export function RollbackForm({ item, release: r, close }: Change) {
+  const { apply } = useApp()
+  return (
+    <Form
+      title="申请回滚"
+      submit="提交回滚审批"
+      danger
+      close={close}
+      send={(form, _, key) =>
+        apply({ type: 'release.rollback', ...revision(item), reason: value(form, 'reason') }, key)
+      }
+    >
+      <Target release={r} rollback />
+      <p>回滚需要重新审批。收到成功回执后，需求会返回开发阶段并重开全部任务。</p>
+      <label>
+        回滚原因
+        <textarea required name="reason" rows={4} maxLength={2400} />
+      </label>
+    </Form>
+  )
+}
+export function CloseForm({ item, release: r, close }: Change) {
+  const { apply } = useApp()
+  return (
+    <Form
+      title={'确认交付 · ' + item.id}
+      submit="完成交付"
+      close={close}
+      send={(form, _, key) =>
+        apply({ type: 'release.close', ...revision(item), evidence: value(form, 'evidence') }, key)
+      }
+    >
+      <Target release={r} />
+      <p>确认时会重新检查观察项和未解决事件。</p>
+      <label>
+        上线观察结论
+        <textarea
+          required
+          name="evidence"
+          rows={4}
+          maxLength={2400}
+          placeholder="实际观察时长、关键指标和业务验证结果"
+        />
+      </label>
+    </Form>
+  )
+}

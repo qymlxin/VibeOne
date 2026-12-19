@@ -31,3 +31,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Built overview, planning, tasks, human actions, source records and activity. Task controls reflect dependencies and member roles. Typecheck passed.
 - Connected role selection, online engines, cancellation, step history and human adoption of suggestions against a fixed revision. Remote content is disabled in Markdown. SDK, runner and queue tests passed locally.
 - Added paged selectors, check history, incident reporting, linking, resolution and a single traceable follow-up intake. Typecheck and focused service tests passed.
+- Wired target previews, independent approval, explicit dispatch, manual non-production receipts, health gates, rollback and release history. Release service tests passed.
