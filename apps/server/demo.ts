@@ -351,7 +351,7 @@ export function seedDemo(file: string, config: Config) {
           evidence: '演示项目的人工回执',
         })
         if (stage === 'done') {
-          cursor += 1000
+          cursor = latest
           store.insert(p, 'probe', {
             resource: 'portal',
             requirement: id,
@@ -364,6 +364,7 @@ export function seedDemo(file: string, config: Config) {
             latencyMs: 12,
           })
           releaseCommand(ctx(4), { ...ref(), type: 'release.close', evidence: '演示记录已结案' })
+          return
         }
         finish()
       })

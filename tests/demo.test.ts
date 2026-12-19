@@ -25,6 +25,10 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
       .sort(),
     [...stages].sort(),
   )
+  const closed = store.get('VO', 'requirement', 'VO-120')
+  const archive = store.get('VO', 'evidence', closed.id)
+  assert.equal(closed.version, archive.snapshot.requirement.version)
+  assert.equal(closed.updatedAt, archive.snapshot.closure.at)
   const signed = store.get('VO', 'requirement', 'VO-128').designs[0]!
   assert.equal(signed.screens?.length, 3)
   assert.equal(signed.verification?.report.checked, 24)
