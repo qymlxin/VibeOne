@@ -1,5 +1,6 @@
 import type {
   Actor,
+  Build,
   Member,
   Requirement,
   Intake,
@@ -37,6 +38,7 @@ export interface Workspace {
   member: Member
   members: Member[]
   separateReviews: boolean
+  quality?: { required: string[]; package: string; source: string }
   favorites: string[]
   available: Engine[]
   draftBot?: 'ark' | 'bailian'
@@ -52,6 +54,7 @@ export type Head = Pick<
 > & { release?: Pick<Release, 'state' | 'environment' | 'artifact'> }
 export type RunSummary = Omit<Run, 'steps' | 'result'>
 export interface Detail {
+  build?: Build
   item: Requirement
   sources: Intake[]
   runs: RunSummary[]

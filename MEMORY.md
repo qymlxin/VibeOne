@@ -56,3 +56,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Kustomize rendered a PVC, Recreate Deployment and internal Service. All three passed strict Kubernetes 1.34 schema checks. Verified /readyz returns a generic 503 on a database outage while /healthz remains available.
 - Designed an opt-in CDEvents 0.5 profile and evidence panel. A versioned final CI report links tests, commit and an immutable OCI artifact through human review to deployment.
 - The #build prototype passed missing, failed, ready, frozen and rework states. Checked the long package URL at four widths and reviewed dark-mode status indicators.
+- Projects can require authenticated CDEvents 0.5 build reports for the completed task revision. Freeze the latest passing OCI digest through deployment, hold policy drift, and keep the original evidence when a reviewer reopens work before dispatch or a rollback succeeds.

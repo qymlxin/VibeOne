@@ -14,6 +14,7 @@ import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
 import { observationBlocks } from './releases.ts'
+import { latestBuild } from './builds.ts'
 import { resourceRevision } from './probes.ts'
 
 export const pageQuery = z.strictObject({
@@ -210,6 +211,13 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
         : '火山方舟 / 阿里云百炼',
     },
     {
+      id: 'builds',
+      name: '构建检查',
+      kind: 'event',
+      status: project.quality ? 'configured' : 'disabled',
+      description: 'CDEvents 0.5 · build.finished',
+    },
+    {
       id: 'alerts',
       name: 'Alertmanager',
       kind: 'alert',
@@ -229,6 +237,11 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     member,
     members: project.members,
     separateReviews: project.separateReviews,
+    quality: project.quality && {
+      required: project.quality.required,
+      source: project.quality.source,
+      package: project.quality.package,
+    },
     favorites,
     available,
     draftBot: project.bot?.provider,
@@ -272,6 +285,7 @@ export function detail(ctx: Context, id: string): Detail {
   const release = item.releases.at(-1)
   return {
     item,
+    build: latestBuild(store, project, item),
     sources: store.list(p, 'intake', filter),
     runs: store.list(p, 'run', { ...filter, limit: 100 }).map(summary),
     events: store.history(p, filter),

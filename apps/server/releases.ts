@@ -10,6 +10,7 @@ import { deliver } from './http.ts'
 import type { Store } from './store.ts'
 import { resourceRevision } from './probes.ts'
 import { reopen } from './work.ts'
+import { approvedArtifact, requireArtifact } from './builds.ts'
 
 const pipeline: Actor = { id: 'pipeline', name: '部署流水线' }
 const maxAge = 10 * 60_000
@@ -69,6 +70,7 @@ function saveReceipt(
         item.tasks.map((t) => t.id),
       )
       delete item.evidence
+      delete item.build
     }
   } else {
     release.state = success ? 'observing' : 'failed'
@@ -171,7 +173,9 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     )
     requireThat(c.artifact !== c.fallback, '发布版本和回退版本必须不同')
     const target = targetFor(project, c.environment)
+    requireArtifact(project, item, c.artifact)
     item.releases.push({
+      build: item.build,
       id: randomUUID(),
       at: store.now(),
       createdBy: by,
@@ -188,6 +192,39 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     })
     return update(ctx, item, c.type, target.name + ' · ' + c.artifact)
   }
+  if (c.type === 'release.rework') {
+    authorize(member, 'reviewer')
+    const prior = item.releases.at(-1)
+    requireThat(
+      item.stage === 'release' &&
+        (!prior || ['requested', 'approved', 'rejected', 'rolledBack'].includes(prior.state)),
+      '仅限下发前退回开发，已下发请核对回执或申请回滚',
+      409,
+    )
+    const plan =
+      prior && (prior.state === 'requested' || prior.state === 'approved') ? prior : undefined
+    if (plan) plan.state = 'rejected'
+    const reopened = reopen(
+      item,
+      item.tasks.map((t) => t.id),
+    )
+    item.decisions.push({
+      actor: by,
+      at: store.now(),
+      outcome: 'return',
+      stage: 'release',
+      reason: c.reason,
+      releaseId: plan?.id,
+      revision: item.version,
+      build: item.build,
+      evidence: item.evidence,
+      reopened,
+    })
+    delete item.evidence
+    delete item.build
+    item.stage = 'development'
+    return update(ctx, item, c.type, c.reason)
+  }
   const release = current(item)
   switch (c.type) {
     case 'release.decide': {
@@ -196,6 +233,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       requireThat(back || release.state === 'requested', '没有待审批的计划', 409)
       if (c.outcome === 'approve') {
         validTarget(project, release)
+        if (!back) requireArtifact(project, item, release.artifact)
         const applicant = back ? release.rollbackBy : release.createdBy
         if (release.production || project.separateReviews)
           requireThat(applicant?.id !== by.id, '需要由申请人之外的成员审批', 403)
@@ -208,6 +246,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
         revision: item.version,
         stage: back ? 'rollback' : 'release',
         releaseId: release.id,
+        build: back ? undefined : release.build,
       })
       if (back) release.state = c.outcome === 'approve' ? 'rollbackApproved' : release.previous!
       else release.state = c.outcome === 'approve' ? 'approved' : 'rejected'
@@ -219,6 +258,7 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       validTarget(project, release)
       const back = release.state === 'rollbackApproved'
       requireThat(back || release.state === 'approved', '尚未批准或已下发，请勿重复执行', 409)
+      if (!back) requireArtifact(project, item, release.artifact)
       const attempt: Dispatch = {
         id: randomUUID(),
         actor: by,
@@ -306,6 +346,7 @@ export class Pipelines {
           !target ||
           target.delivery !== 'webhook' ||
           revision(project, target) !== release.targetRevision ||
+          (attempt.action === 'deploy' && !approvedArtifact(project, item, release.artifact)) ||
           attempt.state === 'sending'
         ) {
           if (

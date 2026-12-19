@@ -23,7 +23,7 @@ export function loadRequirement(
   authorize(ctx.member, ...roles)
   return ctx.store.get(ctx.project.id, 'requirement', ref.id, ref.version)
 }
-export function noActiveRun(ctx: Context, id: string) {
+export function noActiveRun(ctx: Pick<Context, 'project' | 'store'>, id: string) {
   const row = ctx.store.db
     .prepare(
       "SELECT 1 FROM records WHERE project=? AND kind='run' AND requirement=? AND status IN ('running','queued','cancelling')",

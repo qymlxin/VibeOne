@@ -85,6 +85,7 @@ const bot = z.discriminatedUnion('provider', [
 export const pluginGroups = [
   'requirement',
   'proposal',
+  'build',
   'design',
   'review',
   'task',
@@ -111,6 +112,14 @@ const projectSchema = z.strictObject({
   intakeKey: secretRef.optional(),
   runnerKey: secretRef.optional(),
   alertKey: secretRef.optional(),
+  quality: z
+    .strictObject({
+      key: secretRef,
+      source: z.string().regex(/^(?:https:\/\/|\/|urn:)[^\s?#]{1,168}$/),
+      package: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/),
+      required: z.array(slug).min(1).max(30),
+    })
+    .optional(),
   feishu: chat.optional(),
   dingtalk: chat.optional(),
   bot: bot.optional(),
@@ -221,9 +230,11 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       project.runnerKey,
       project.intakeKey,
       project.alertKey,
+      project.quality?.key,
       project.github?.secret,
     ])
       register(key)
+    if (project.quality) unique(project.quality.required, 'build check')
     for (const type of ['feishu', 'dingtalk'] as const)
       if (project[type]) {
         register(project[type].secret, false)

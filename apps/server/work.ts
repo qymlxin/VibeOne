@@ -1,5 +1,6 @@
 import type { WorkCommand } from '../../packages/contracts/commands.ts'
 import type { Requirement, Stage, Task } from '../../packages/contracts/model.ts'
+import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
 import {
   type Context,
@@ -201,6 +202,7 @@ export function work(ctx: Context, c: WorkCommand) {
       at(item, 'design', 'development')
       if (item.stage === 'design') {
         authorize(member, 'product', 'developer')
+        requireThat(!c.build, '方案评审无需构建记录')
         const latest = item.designs.at(-1)
         requireThat(latest, '请先保存方案和验证记录')
         requireThat(!latest.submittedPlan, '方案已被退回，请保存修订版本')
@@ -217,6 +219,7 @@ export function work(ctx: Context, c: WorkCommand) {
           '仍有未完成或缺少证据的任务',
         )
         requireThat(c.evidence, '请提供变更、提交或合并请求的证据')
+        bindBuild(store, project, item, c.build)
         item.evidence = c.evidence
         item.stage = 'codeReview'
         note = c.evidence
@@ -251,11 +254,13 @@ export function work(ctx: Context, c: WorkCommand) {
         revision: item.submittedRevision ?? item.version,
         designRevision: item.designs.length,
         evidence: item.evidence,
+        build: item.build,
         reopened,
       })
       if (c.outcome === 'return') {
         item.stage = stage === 'review' ? 'design' : 'development'
         delete item.evidence
+        delete item.build
       } else
         item.stage =
           stage === 'review' ? 'development' : stage === 'codeReview' ? 'acceptance' : 'release'

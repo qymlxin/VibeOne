@@ -114,7 +114,23 @@ export interface Task extends TaskInput {
   evidence?: string
   completedBy?: Actor
 }
+export interface Build extends RecordBase {
+  requirement: string
+  revision: number
+  source: string
+  externalId: string
+  name: string
+  commit: string
+  artifact: string
+  checks: { name: string; status: 'passed' | 'failed' | 'skipped' }[]
+  required: string[]
+  status: 'passed' | 'failed' | 'incomplete'
+  url?: string
+  timestamp: string
+  digest: string
+}
 export interface Decision {
+  build?: Build
   designRevision?: number
   evidence?: string
   stage: 'review' | 'codeReview' | 'acceptance' | 'release' | 'rollback'
@@ -145,6 +161,7 @@ export interface Dispatch {
   dispatchedAt?: string
 }
 export interface Release extends ReleasePlan {
+  build?: Build
   id: string
   createdBy: Actor
   at: string
@@ -181,6 +198,7 @@ export interface Requirement extends RecordBase, Definition {
   evidence?: string
   submittedBy?: Actor
   submittedRevision?: number
+  build?: Build
   taskSequence: number
 }
 export interface AuditEvent {
@@ -310,6 +328,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
+  build: Build
   requirement: Requirement
   intake: Intake
   incident: Incident

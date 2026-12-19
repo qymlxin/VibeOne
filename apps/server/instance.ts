@@ -84,6 +84,7 @@ export function inventory(config: Config) {
       members: p.members.length,
       separateReviews: p.separateReviews,
       runner: !!p.runnerKey,
+      quality: !!p.quality,
       cloudEvents: !!p.intakeKey,
       gitHub: !!p.github,
       feishu: !!p.feishu,

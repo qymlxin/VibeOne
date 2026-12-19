@@ -22,6 +22,7 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'run.queue':
     case 'run.cancel':
       return runs.command(ctx, c)
+    case 'release.rework':
     case 'release.plan':
     case 'release.decide':
     case 'release.dispatch':

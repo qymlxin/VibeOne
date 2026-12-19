@@ -18,6 +18,7 @@ import { ChatConnections } from './chat.ts'
 import { draftFromIntake } from './bot.ts'
 import { receive } from './intake.ts'
 import { cloudEvent, github } from './channels.ts'
+import { acceptBuild, parseBuild } from './builds.ts'
 import { acceptAlerts } from './incidents.ts'
 import { detail, pageQuery, page, workspace } from './views.ts'
 
@@ -150,6 +151,11 @@ export async function createServer(options: ServerOptions) {
       const p = getProject(config, projectId(req))
       machine(req, config, p.intakeKey)
       return store.atomic(() => receive(store, p.id, cloudEvent(req.body)))
+    })
+    machineApi.post('/api/hooks/:project/builds', async (req) => {
+      const p = getProject(config, projectId(req))
+      machine(req, config, p.quality?.key)
+      return acceptBuild(store, p, parseBuild(req.body, req.headers))
     })
     machineApi.post('/api/hooks/:project/alerts', async (req) => {
       const p = getProject(config, projectId(req))

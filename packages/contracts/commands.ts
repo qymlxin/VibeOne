@@ -79,7 +79,11 @@ const work = [
     status: z.enum(['todo', 'doing', 'done']),
     evidence: note.optional(),
   }),
-  revision.extend({ type: z.literal('review.submit'), evidence: note.optional() }),
+  revision.extend({
+    type: z.literal('review.submit'),
+    evidence: note.optional(),
+    build: id.optional(),
+  }),
   revision.extend({
     type: z.literal('review.decide'),
     outcome: z.enum(['approve', 'return']),
@@ -119,6 +123,7 @@ const operations = [
     outcome: z.enum(['approve', 'return']),
     reason: note,
   }),
+  revision.extend({ type: z.literal('release.rework'), reason: note }),
   revision.extend({ type: z.literal('release.dispatch') }),
   revision.extend({ type: z.literal('release.rollback'), reason: note }),
   revision.extend({
