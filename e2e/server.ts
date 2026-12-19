@@ -6,6 +6,7 @@ import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
 import { receiveVerified } from '../apps/server/return-address.ts'
+import { addWindowFixtures } from './prometheus-window-fixture.ts'
 import { addNodeFixtures } from './node-capacity-fixture.ts'
 import { addLegacySettings, seedLegacy } from './business-fixture.ts'
 import { setupGitlabReplies, gitlabReadHttp } from './gitlab-reply-fixture.ts'
@@ -525,6 +526,7 @@ Object.assign(cfg, {
 let submissions = 0
 setupFlow(cfg, secured)
 addNodeFixtures(cfg, originalApp, secured)
+addWindowFixtures(cfg, originalApp, secured)
 addLegacySettings(cfg)
 setupWecom(cfg, secured)
 setupGitlabReplies(cfg)

@@ -467,6 +467,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
         type,
         ...(r.type === 'http' && r.acceptance ? { business: r.acceptance.kind } : {}),
         ...(r.type === 'kubeobject' ? { objectKind: r.target.kind } : {}),
+        ...(r.type === 'prometheus' && r.window ? { windowSeconds: r.window.seconds } : {}),
         ...(r.type === 'node' && r.capacity ? { checksMount: true as const } : {}),
         monitor: monitorView(store, project, id),
         latest,

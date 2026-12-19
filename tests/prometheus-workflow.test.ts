@@ -134,6 +134,7 @@ test('manual Prometheus probes enforce access and reject expression, time, crede
   assert.equal(remote.count(), 3)
   const view = await app.inject({ url: '/api/projects/ONE/workspace', headers: headers('VIEWER') })
   assert.equal(view.statusCode, 200)
+  assert.equal(view.json().resources[0].windowSeconds, windowPolicy.seconds)
   assert.ok(!view.body.includes(remote.url))
   assert.doesNotMatch(view.body, privateProm)
 })

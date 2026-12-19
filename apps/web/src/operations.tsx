@@ -380,7 +380,7 @@ export function ResourceRow({
   const { ws, url, refresh, notify, apply, go } = useApp()
   const monitor = r.monitor
   const expired =
-    (r.type === 'kubeobject' || r.type === 'node') &&
+    (r.type === 'kubeobject' || r.type === 'node' || r.type === 'prometheus') &&
     r.latest?.status === 'healthy' &&
     r.manual === 'stale'
   const target =

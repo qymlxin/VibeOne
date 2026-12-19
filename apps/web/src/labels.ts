@@ -132,6 +132,11 @@ export const resourceText: Record<ResourceType, string> = {
 export function resourceKind(resource: Resource) {
   if (resource.type === 'node')
     return resourceText.node + (resource.checksMount ? ' · 内存和挂载点' : ' · 仅内存')
+  if (resource.type === 'prometheus')
+    return (
+      resourceText.prometheus +
+      (resource.windowSeconds ? ' · 连续 ' + resource.windowSeconds + ' 秒' : ' · 瞬时')
+    )
   if (resource.type === 'http')
     return resource.business ? 'HTTP · ' + businessLabel(resource.business) : 'HTTP · 仅连通性'
   return resource.type === 'kubeobject' && resource.objectKind

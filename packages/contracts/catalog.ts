@@ -707,7 +707,7 @@ export const catalog: Template[] = [
   resource(
     'prometheus',
     'Prometheus',
-    '检查当前 PromQL 结果，或要求指定指标在整个观察窗口内达标。',
+    '检查当前 PromQL 结果，或用连续窗口验收指定指标的每个样本。',
     [
       url('服务地址', 'https://metrics.example'),
       auth,

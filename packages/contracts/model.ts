@@ -430,6 +430,7 @@ export interface Resource {
   business?: BusinessProof['kind']
   objectKind?: ObjectKind
   checksMount?: true
+  windowSeconds?: number
   name: string
   owner: string
   environment: string
