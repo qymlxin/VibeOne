@@ -1,3 +1,4 @@
+import type { ScreenSpec, LayoutReport } from './screens.ts'
 export const permissions = [
   'admin',
   'product',
@@ -91,11 +92,19 @@ export interface Definition extends Brief {
   due?: string
 }
 export interface DesignInput {
+  screens?: ScreenSpec[]
   solution: string
   validation: string
   risks: string
 }
 export interface Design extends DesignInput {
+  verification?: {
+    actor: Actor
+    at: string
+    verdict: 'pass' | 'changes'
+    notes: string
+    report: LayoutReport
+  }
   sourceRun?: string
   submittedPlan?: Task[]
   revision: number

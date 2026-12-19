@@ -5,6 +5,7 @@ import {
   type Stage,
   type Task,
 } from '../../packages/contracts/model.ts'
+import { numberOfChecks, completeWalkthrough } from '../../packages/contracts/screens.ts'
 import { bindBuild } from './builds.ts'
 import { authorize } from './config.ts'
 import {
@@ -129,6 +130,35 @@ export function work(ctx: Context, c: WorkCommand) {
       item.stage = 'design'
       note = '确认范围与验收标准'
       break
+    case 'design.verify': {
+      authorize(member, 'product', 'developer', 'reviewer')
+      at(item, 'design')
+      const design = item.designs.at(-1)
+      requireThat(
+        design && design.revision === c.designRevision && !design.submittedPlan,
+        '请打开尚未送审的最新方案',
+        409,
+      )
+      requireThat(!design.verification, '当前版本已有验证记录，请修订后重新验证', 409)
+      const pages = design.screens?.length ?? 0
+      requireThat(pages, '本版方案没有页面原型')
+      const { report, verdict, notes } = c
+      const keys = new Set(report.issues.map((i) => [i.index, i.width, i.mode].join('-')))
+      requireThat(
+        report.checked === numberOfChecks(pages) &&
+          report.issues.every((i) => i.index < pages) &&
+          report.issues.length === keys.size,
+        '布局报告与原型页面不匹配',
+      )
+      requireThat(
+        verdict === 'changes' || completeWalkthrough(pages, report),
+        '通过前请完成布局检查、主流程和错误重试',
+      )
+      design.verification = { actor: by, at: store.now(), verdict, report, notes }
+      note =
+        'v' + design.revision + (verdict === 'pass' ? ' 原型验证通过 · ' : ' 原型需修改 · ') + notes
+      break
+    }
     case 'proposal.adopt':
     case 'design.save': {
       authorize(member, 'product', 'developer')
@@ -211,6 +241,12 @@ export function work(ctx: Context, c: WorkCommand) {
         const latest = item.designs.at(-1)
         requireThat(latest, '请先保存方案和验证记录')
         requireThat(!latest.submittedPlan, '方案已被退回，请保存修订版本')
+        requireThat(!project.requirePrototype || latest.screens?.length, '此项目要求附上页面原型')
+        requireThat(
+          !latest.screens?.length || latest.verification?.verdict === 'pass',
+          '请先完成本版原型验证',
+          409,
+        )
         requireThat(item.tasks.length > 0, '请先拆解任务')
         validateGraph(item)
         for (const task of item.tasks) existingMember(project, task.owner)

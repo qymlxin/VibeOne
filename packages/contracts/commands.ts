@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { modes, widths } from './screens.ts'
 import { taskRoles, roles, engines, tracks } from './model.ts'
 
 export const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,128}$/)
@@ -21,7 +22,36 @@ export const definition = brief.extend({
   owner: id,
   due: z.iso.date().optional(),
 })
-export const design = z.strictObject({ solution: text, validation: text, risks: text })
+const copy = (max: number) => line.max(max)
+export const screenSpec = z.strictObject({
+  title: copy(64),
+  caption: copy(160),
+  kind: z.enum(['list', 'form', 'summary']),
+  fields: z
+    .array(z.strictObject({ label: copy(48), value: copy(120) }))
+    .min(1)
+    .max(8),
+  action: copy(32),
+  empty: copy(120),
+  error: copy(120),
+})
+export const screenList = z.array(screenSpec).max(6)
+const report = z.strictObject({
+  checked: z.int().min(1).max(48),
+  navigated: z.boolean(),
+  retried: z.boolean(),
+  issues: z
+    .array(
+      z.strictObject({
+        index: z.int().min(0).max(5),
+        width: z.literal(widths),
+        mode: z.enum(modes),
+      }),
+    )
+    .max(48),
+})
+export const narrative = z.strictObject({ solution: text, validation: text, risks: text })
+export const design = narrative.extend({ screens: screenList.optional() })
 const unique = (values: string[]) => values.length === new Set(values).size
 export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
@@ -70,6 +100,13 @@ const work = [
   revision.extend({ type: z.literal('requirement.update'), value: definition }),
   revision.extend({ type: z.literal('requirement.confirm') }),
   revision.extend({ type: z.literal('design.save'), value: design }),
+  revision.extend({
+    type: z.literal('design.verify'),
+    designRevision: z.int().positive(),
+    report,
+    verdict: z.enum(['pass', 'changes']),
+    notes: note,
+  }),
   revision.extend({ type: z.literal('proposal.adopt'), run: id, value: design, owner: id }),
   revision.extend({ type: z.literal('task.save'), taskId: id.optional(), value: taskInput }),
   revision.extend({ type: z.literal('task.remove'), taskId: id }),

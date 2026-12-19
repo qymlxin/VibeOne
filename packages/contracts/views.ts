@@ -41,6 +41,7 @@ export interface Workspace {
   member: Member
   members: Member[]
   separateReviews: boolean
+  requirePrototype: boolean
   quality?: QualityPolicy
   favorites: string[]
   available: Engine[]

@@ -95,3 +95,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Included deployment, six resource checks, routing, health and recovery procedures. Verified local kubectl rendering and strict schema checks for settings, credentials, Service, PVC and Deployment.
 - Updated the plugin SDK guides with executable ESM examples, signature semantics and retry behavior. Checked both language examples against the built workspace.
 - Studied Penpot and Storybook. Verified #wireflow across 320-1440px, including eight render checks per page, flow completion, retry, draft editing and text isolation. Corrected a 25px preview-grid overflow.
+- Projects can require prototypes via requirePrototype or --prototype. Bounded screen declarations and one human verification record per revision gate design submission. Missing steps, stale reports and overflow cannot be marked passed.

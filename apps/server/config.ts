@@ -106,6 +106,7 @@ const projectSchema = z.strictObject({
   id: projectKey,
   name: label,
   separateReviews: z.boolean().default(false),
+  requirePrototype: z.boolean().default(false),
   members: z.array(name.extend({ roles: z.array(z.enum(permissions)).min(1) })).min(1),
   github: z
     .strictObject({ secret: secretRef, repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/) })

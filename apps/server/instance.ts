@@ -12,6 +12,7 @@ export interface Initialize {
   alerts?: boolean
   metrics?: boolean
   runner?: boolean
+  prototype?: boolean
 }
 
 export function files(directory: string) {
@@ -55,6 +56,7 @@ export function initialize(options: Initialize) {
       {
         id: options.project,
         name: options.name,
+        requirePrototype: options.prototype || undefined,
         members: [{ id: 'owner', name: options.owner, roles: ['admin'] }],
         intakeKey: options.intake ? generate('VIBEONE_INTAKE_KEY') : undefined,
         alertKey: options.alerts ? generate('VIBEONE_ALERT_KEY') : undefined,
@@ -85,6 +87,7 @@ export function inventory(config: Config) {
       id: p.id,
       members: p.members.length,
       separateReviews: p.separateReviews,
+      requirePrototype: p.requirePrototype,
       runner: !!p.runnerKey,
       quality: !!p.quality,
       cloudEvents: !!p.intakeKey,

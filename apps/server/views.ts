@@ -252,6 +252,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     member,
     members: project.members,
     separateReviews: project.separateReviews,
+    requirePrototype: project.requirePrototype,
     quality: project.quality && {
       required: project.quality.required,
       source: project.quality.source,

@@ -11,6 +11,7 @@ const { positionals, values } = parseArgs({
     alerts: { type: 'boolean' },
     metrics: { type: 'boolean' },
     runner: { type: 'boolean' },
+    prototype: { type: 'boolean' },
     config: { type: 'string' },
     secrets: { type: 'string' },
   },
