@@ -32,7 +32,8 @@ import {
 import type { Draft } from '../../../packages/contracts/connections.ts'
 import { downloadJson } from './download.ts'
 import './receiver-view.css'
-import { PoolLabels } from './gateway-compare.tsx'
+import { PrefixChoice } from './gateway-prefix.tsx'
+import { PoolLabels, forwardingLabel } from './gateway-compare.tsx'
 import { TrafficLauncher, PathMatrix, type AssessTraffic } from './gateway-view.tsx'
 import type { RouteDraft } from '../../../packages/contracts/gateway-rules.ts'
 
@@ -139,6 +140,16 @@ function ReceiverForm({
   const values = { ...defaults, ...base, ...details[driver] }
   const pools = groupsByDriver[driver] ?? firstPools
   const paths = pathsByDriver[driver]
+  const changeScope = useRef<'single' | 'multiple' | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (!changeScope.current) return
+    fields.current
+      ?.querySelector<HTMLInputElement>(
+        changeScope.current === 'single' ? '[name="prefix"]' : '.gt-matrix input',
+      )
+      ?.focus()
+    changeScope.current = undefined
+  }, [paths])
   function setPaths(next?: RouteDraft[]) {
     fail('')
     savePaths((old) => ({ ...old, [driver]: next }))
@@ -430,7 +441,9 @@ function ReceiverForm({
                       'probe',
                       '本机健康路径',
                       '/healthz',
-                      gateway ? '相对于路由前缀，需返回版本标识。' : undefined,
+                      gateway
+                        ? '相对于路由前缀。接收器核对网关返回的版本标识和上游健康状态。'
+                        : undefined,
                     )}
                   </>
                 )}
@@ -481,6 +494,14 @@ function ReceiverForm({
                           values.prefix === '/' ? '根路径会接收此域名的所有请求。' : undefined,
                         )}
                     </div>
+                    {!paths && (
+                      <PrefixChoice
+                        prefix={values.prefix ?? '/'}
+                        probe={values.probe}
+                        enabled={values.stripPrefix === 'yes'}
+                        onChange={(active) => edit('stripPrefix', active ? 'yes' : 'no')}
+                      />
+                    )}
                     {field(
                       'file',
                       '路由文件路径',
@@ -590,14 +611,11 @@ function ReceiverForm({
                         probe={values.probe}
                         adjust={setPaths}
                         collapse={(r) => {
+                          changeScope.current = 'single'
                           setPaths()
                           edit('prefix', r.prefix)
+                          edit('stripPrefix', r.stripPrefix ? 'yes' : 'no')
                           update(pools.map((p, i) => ({ ...p, weight: r.weights[i] ?? '0' })))
-                          requestAnimationFrame(() =>
-                            fields.current
-                              ?.querySelector<HTMLInputElement>('[name="prefix"]')
-                              ?.focus(),
-                          )
                         }}
                       />
                     ) : (
@@ -607,15 +625,16 @@ function ReceiverForm({
                           type="button"
                           className="link"
                           onClick={() => {
+                            changeScope.current = 'multiple'
                             setPaths([
-                              { prefix: values.prefix ?? '/', weights: pools.map((p) => p.weight) },
+                              {
+                                prefix: values.prefix ?? '/',
+                                stripPrefix: values.stripPrefix === 'yes',
+                                weights: pools.map((p) => p.weight),
+                              },
                               { prefix: '', weights: pools.map(() => null) },
                             ])
-                            requestAnimationFrame(() =>
-                              fields.current
-                                ?.querySelector<HTMLInputElement>('.gt-matrix input')
-                                ?.focus(),
-                            )
+                            edit('stripPrefix', 'no')
                           }}
                         >
                           <Plus size={14} />
@@ -674,7 +693,7 @@ function ReceiverForm({
                               )
                               return (
                                 <div key={r.prefix} className="gt-path-line">
-                                  <code>{r.prefix}</code>
+                                  <code>{r.prefix}</code> · {forwardingLabel(r.stripPrefix)}
                                   {r.prefix === '/' && (
                                     <div className="bad">根路径接收此域名下的其他请求。</div>
                                   )}
@@ -689,6 +708,9 @@ function ReceiverForm({
                               .filter((p) => +p.weight > 0)
                               .map((p) => p.pool + ' ' + p.weight + '%')
                               .join(' · ')}
+                        {result.template && (
+                          <small className="gt-rebind">修改转发方式需要重新绑定接收器策略。</small>
+                        )}
                       </dd>
                     </div>
                   )}

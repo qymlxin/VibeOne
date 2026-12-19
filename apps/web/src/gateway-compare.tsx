@@ -1,6 +1,9 @@
 import { comparison } from '../../../packages/contracts/gateway-diff.ts'
 import type { TrafficPath } from '../../../packages/contracts/runtime.ts'
 import './gateway-view.css'
+export function forwardingLabel(enabled?: boolean) {
+  return enabled ? '移除前缀' : '保留前缀'
+}
 export function PoolLabels({ route }: { route: TrafficPath }) {
   return (
     <span className="gt-pools">
@@ -17,11 +20,13 @@ export function RouteChanges({
   proposed,
   rollback = false,
   local = false,
+  stripPrefixes,
 }: {
   previous: TrafficPath[]
   proposed: TrafficPath[]
   rollback?: boolean
   local?: boolean
+  stripPrefixes?: string[]
 }) {
   const changes = comparison(previous, proposed)
   return (
@@ -36,7 +41,10 @@ export function RouteChanges({
         <div key={row.prefix} className="gt-change">
           <div>
             <code>{row.prefix}</code>
-            <span className={changed ? 'gt-accent' : ''}>{changed ? '调整' : '保持'}</span>
+            <span className={changed ? 'gt-accent' : ''}>
+              {changed ? '调整权重' : '保持权重'} ·{' '}
+              {forwardingLabel(stripPrefixes?.includes(row.prefix))}
+            </span>
           </div>
           {before && changed && (
             <div>

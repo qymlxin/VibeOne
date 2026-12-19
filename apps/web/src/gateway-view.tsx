@@ -18,7 +18,8 @@ import {
   type RouteDraft,
   type TrafficTemplate,
 } from '../../../packages/contracts/gateway-rules.ts'
-import { comparison } from '../../../packages/contracts/gateway-diff.ts'
+import { PrefixChoice } from './gateway-prefix.tsx'
+import { comparison, selectedPrefixes } from '../../../packages/contracts/gateway-diff.ts'
 import { RouteChanges } from './gateway-compare.tsx'
 import './gateway-view.css'
 
@@ -99,7 +100,8 @@ export function PathMatrix({
         <select ref={nav} aria-label="编辑路径" value={i} onChange={(e) => select(+e.target.value)}>
           {paths.map((r, n) => (
             <option key={n} value={n}>
-              {n + 1}. {r.prefix || '待填写'} · {total(r)}%{acceptable(r) ? '' : ' · 待核对'}
+              {n + 1}. {r.prefix || '待填写'} · {total(r)}%{r.stripPrefix ? ' · 移除前缀' : ''}
+              {acceptable(r) ? '' : ' · 待核对'}
             </option>
           ))}
         </select>
@@ -133,11 +135,14 @@ export function PathMatrix({
               ? '根路径会接收此域名的其他请求。'
               : '以斜线开头和结尾，优先匹配最长的完整路径段。'}
           </small>
-          {probe && row.prefix.endsWith('/') && (
-            <small>健康检查 · {row.prefix + probe.slice(1)}</small>
-          )}
         </label>
       )}
+      <PrefixChoice
+        prefix={row.prefix}
+        enabled={row.stripPrefix}
+        probe={probe}
+        onChange={editable ? (enabled) => change({ stripPrefix: enabled }) : undefined}
+      />
       <div className="receiver-label">
         <strong>{editable ? '允许的上游' : '上游权重'}</strong>
         <span className="grow" />
@@ -367,7 +372,12 @@ function TrafficModal({
                 </div>
                 {review ? (
                   <>
-                    <RouteChanges previous={source.paths} proposed={review.rows} local />
+                    <RouteChanges
+                      previous={source.paths}
+                      proposed={review.rows}
+                      stripPrefixes={selectedPrefixes(source.paths)}
+                      local
+                    />
                     <p>
                       供 CI 核对并打包到 <code>routes/{source.target.name}.json</code>
                       。下载不会发布，当前线上版本仍需在发布前重新核验。

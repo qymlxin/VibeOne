@@ -1,4 +1,4 @@
-import { collectPaths } from '../../packages/contracts/gateway-rules.ts'
+import { collectPaths, scopeFor, toRouteFile } from '../../packages/contracts/gateway-rules.ts'
 import { useState } from 'react'
 import { ReceiverLauncher } from '../../apps/web/src/receiver-view.tsx'
 export function ReceiverStudy({ Modal }) {
@@ -21,46 +21,48 @@ export function ReceiverStudy({ Modal }) {
         prepare={async ({ driver, pools, values, paths }) => {
           await new Promise((r) => setTimeout(r, 150))
           const identity = values.uid ?? 'sha256:' + '2d'.repeat(32)
-          if (paths?.length) {
-            const rows = collectPaths(
-              paths,
-              pools.map((p) => p.pool),
-            )
-            const target = {
-              kind: driver,
-              name: values.name,
-              scope: values.host + ' /',
-              profile: identity,
-              package: values.package,
-            }
-            return {
-              config: {
-                environment: values.environment,
-                profile: { paths: rows.map(({ prefix, pools }) => ({ prefix, pools })) },
-              },
-              identity,
-              route: { routes: rows.map(({ prefix, traffic }) => ({ prefix, traffic })) },
-              template: {
-                format: 'io.vibeone.traffic.v1',
-                target,
-                project: 'SHOP',
-                environment: values.environment,
-                paths: rows,
-              },
-              entries: [{ key: 'environment/preview' }],
-            }
-          }
-          const route = ['nginx', 'traefik', 'caddy', 'haproxy'].includes(driver)
-            ? {
-                traffic: pools
-                  .filter((p) => +p.weight)
-                  .map(({ pool, weight }) => ({ pool, weight: +weight })),
-              }
+          const gateway = ['nginx', 'traefik', 'caddy', 'haproxy'].includes(driver)
+          const rows = gateway
+            ? collectPaths(
+                paths ?? [
+                  {
+                    prefix: values.prefix,
+                    stripPrefix: values.stripPrefix === 'yes',
+                    weights: pools.map((p) => p.weight),
+                  },
+                ],
+                pools.map((p) => p.pool),
+              )
             : undefined
+          const profile = rows?.map(({ prefix, stripPrefix, pools }) => ({
+            prefix,
+            ...(stripPrefix ? { stripPrefix } : {}),
+            pools,
+          }))
           return {
-            config: { project: 'SHOP', environment: values.environment, driver },
+            config: {
+              project: 'SHOP',
+              environment: values.environment,
+              driver,
+              ...(profile
+                ? { profile: paths ? { prefix: scopeFor(profile), paths: profile } : profile[0] }
+                : {}),
+            },
             identity,
-            route,
+            route: rows && toRouteFile(rows),
+            template: rows && {
+              format: 'io.vibeone.traffic.v1',
+              target: {
+                kind: driver,
+                name: values.name,
+                scope: values.host + ' ' + scopeFor(rows),
+                profile: identity,
+                package: values.package,
+              },
+              project: 'SHOP',
+              environment: values.environment,
+              paths: rows,
+            },
             entries: [
               'environment/preview',
               'resource/preview-deploy',

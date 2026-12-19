@@ -2,7 +2,6 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import '../../apps/web/src/receiver-view.css'
 import '../../apps/web/src/gateway-view.css'
-import './gateway-prefix-study.css'
 
 const prefixOk = (value) => value.length <= 90 && /^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(value)
 const label = (enabled) => (enabled ? '移除前缀' : '保留前缀')
