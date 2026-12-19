@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { scenario } from './fixtures.ts'
+import { releaseCommand } from '../apps/server/releases.ts'
+import { page, pageQuery } from '../apps/server/views.ts'
 
 test('requirement index follows edits and contributor changes in the same transaction without changing order', (t) => {
   const { store, id, read, advance } = scenario(t, {}, () => '2026-12-19T12:00:00.000Z')
@@ -54,4 +56,44 @@ test('requirement index follows edits and contributor changes in the same transa
     'Two',
   )
   assert.equal(store.db.prepare('PRAGMA foreign_key_check').get(), undefined)
+})
+
+test('review counts exclude the correct release or rollback applicant before pagination', (t) => {
+  const { ctx, project, store, id, read, advance } = scenario(t)
+  advance('release')
+  store.atomic(() =>
+    releaseCommand(ctx('admin'), {
+      type: 'release.plan',
+      id,
+      version: read().version,
+      environment: 'stage',
+      artifact: 'v2',
+      fallback: 'v1',
+      strategy: 'cascade',
+    }),
+  )
+  const release = read().releases[0]!
+  const other = ctx('reviewer').member
+  const list = (role: 'reviewer' | 'admin' | 'viewer') =>
+    page(ctx(role), pageQuery.parse({ kind: 'requirement', scope: 'reviews', q: id, limit: 1 }))
+      .total
+  for (const production of [true, false])
+    for (const separate of [true, false])
+      for (const state of ['requested', 'rollbackRequested'] as const) {
+        project.separateReviews = separate
+        store.atomic(() =>
+          store.save('ONE', 'requirement', {
+            ...read(),
+            releases: [{ ...release, state, production, rollbackBy: other }],
+          }),
+        )
+        const distinct = production || separate
+        assert.equal(list('admin'), distinct && state === 'requested' ? 0 : 1)
+        assert.equal(list('reviewer'), distinct && state === 'rollbackRequested' ? 0 : 1)
+        assert.equal(list('viewer'), 0)
+      }
+  store.atomic(() =>
+    store.save('ONE', 'requirement', { ...read(), releases: [{ ...release, state: 'approved' }] }),
+  )
+  assert.equal(list('reviewer'), 0)
 })

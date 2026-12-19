@@ -97,19 +97,16 @@ function buildFilter({ project, member }: Context, query: Query) {
     }
     return { values, where, table: 'audit', sort: 'seq DESC' }
   }
-  where += ' AND kind=?'
-  values.push(kind)
   if (kind === 'requirement') {
+    sort = 'updated DESC,ordinal DESC'
     if (scope === 'active') where += " AND status<>'done'"
     if (scope === 'mine') {
-      where += ` AND status<>'done' AND (json_extract(body,'$.owner')=? OR EXISTS (
-       SELECT 1 FROM json_each(records.body,'$.tasks') AS todo
-       WHERE json_extract(todo.value,'$.owner')=? AND json_extract(todo.value,'$.status')<>'done'
-      ))`
-      values.push(member.id, member.id)
-      sort =
-        "json_extract(body,'$.priority') ASC, coalesce(json_extract(body,'$.due'),'9999-99-99') ASC, " +
-        sort
+      where += ` AND status<>'done' AND id IN (
+        SELECT id FROM requirement_queue WHERE project=? AND owner=?
+        UNION ALL SELECT id FROM requirement_people WHERE project=? AND person=? AND relation='open'
+      )`
+      values.push(project.id, member.id, project.id, member.id)
+      sort = "priority ASC,coalesce(due,'9999-99-99') ASC," + sort
     }
     if (scope === 'following') {
       where += ' AND id IN (SELECT requirement FROM favorites WHERE project=? AND member=?)'
@@ -117,27 +114,34 @@ function buildFilter({ project, member }: Context, query: Query) {
     }
     if (scope === 'reviews') {
       if (!allowed(member, 'reviewer')) where += ' AND 0'
-      where += ` AND (status IN ('review','codeReview','acceptance') OR json_extract(body,'$.releases[#-1].state') IN ('requested','rollbackRequested'))`
-      where += ` AND NOT (coalesce(json_extract(body,'$.releases[#-1].state'),'') IN ('requested','rollbackRequested') AND (json_extract(body,'$.releases[#-1].production')=1 OR ?=1) AND
-        (CASE WHEN json_extract(body,'$.releases[#-1].state')='rollbackRequested' THEN json_extract(body,'$.releases[#-1].rollbackBy.id') ELSE json_extract(body,'$.releases[#-1].createdBy.id') END)=?)`
+      // Match reviewConflict and release approvals before counting or paging.
+      where +=
+        ' AND needs_review=1 AND NOT (approving=1 AND (production=1 OR ?=1) AND proposed_by=?)'
       values.push(Number(project.separateReviews), member.id)
       if (project.separateReviews) {
-        // Mirror reviewConflict before sorting and pagination, including the count in navigation.
         where += ` AND (status NOT IN ('review','codeReview','acceptance') OR (
-          COALESCE(json_extract(body,'$.submittedBy.id'),'')<>?
-          AND (status<>'review' OR COALESCE(json_extract(body,'$.designs[#-1].author.id'),'')<>?)
-          AND (status='review' OR NOT EXISTS (
-             SELECT 1 FROM json_each(records.body,'$.tasks') AS task
-             WHERE json_extract(task.value,'$.completedBy.id')=?
-          ))))`
-        values.push(member.id, member.id, member.id)
+          coalesce(submitter,'')<>? AND (status<>'review' OR coalesce(author,'')<>?)
+          AND (status='review' OR id NOT IN (
+            SELECT id FROM requirement_people WHERE project=? AND person=? AND relation='completed'
+          ))
+        ))`
+        values.push(member.id, member.id, project.id, member.id)
       }
     }
-    if (scope === 'releases')
-      where +=
-        " AND (status IN ('release','observation','done') OR json_array_length(body,'$.releases')>0)"
-  } else if (scope === 'active' && kind === 'incident')
-    where += " AND status IN ('open','acknowledged')"
+    if (scope === 'releases') where += ' AND released=1'
+    if (resource) {
+      where += ' AND resource=?'
+      values.push(resource)
+    }
+    if (q) {
+      where += " AND instr(lower(id||' '||title),lower(?))>0"
+      values.push(q)
+    }
+    return { values, where, table: 'requirement_queue', sort }
+  }
+  where += ' AND kind=?'
+  values.push(kind)
+  if (scope === 'active' && kind === 'incident') where += " AND status IN ('open','acknowledged')"
   else if (scope === 'active' && kind === 'run')
     where += " AND status IN ('queued','running','cancelling')"
   else if (scope !== 'all') {
@@ -154,11 +158,9 @@ function buildFilter({ project, member }: Context, query: Query) {
   }
   if (q) {
     const text =
-      kind === 'requirement'
-        ? "id||' '||json_extract(body,'$.title')"
-        : kind === 'run'
-          ? "requirement||' '||json_extract(body,'$.role')||' '||json_extract(body,'$.engine')"
-          : 'body'
+      kind === 'run'
+        ? "requirement||' '||json_extract(body,'$.role')||' '||json_extract(body,'$.engine')"
+        : 'body'
     where += ' AND instr(lower(' + text + '),lower(?))>0'
     values.push(q)
   }
@@ -172,7 +174,13 @@ function count(ctx: Context, query: Query) {
 }
 export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
   const { where, values, table, sort } = buildFilter(ctx, query)
-  const fields = table === 'records' ? 'body' : '*'
+  // Resolve only the selected page from authoritative records using their composite key.
+  const fields =
+    table === 'requirement_queue'
+      ? "(SELECT r.body FROM records r WHERE r.project=requirement_queue.project AND r.kind='requirement' AND r.id=requirement_queue.id) AS body"
+      : table === 'records'
+        ? 'body'
+        : '*'
   const rows = ctx.store.db
     .prepare(
       'SELECT ' +

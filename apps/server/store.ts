@@ -93,7 +93,9 @@ export class Store {
       this.db.exec('PRAGMA busy_timeout=5000; PRAGMA trusted_schema=OFF')
       version()
       if (file !== ':memory:') chmodSync(file, 0o600)
-      this.db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON')
+      this.db.exec(
+        'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA cache_size=-16384',
+      )
       this.atomic(() => {
         // Re-check after acquiring the write lock.
         for (let i = version(); i < schema.length; i++) {
