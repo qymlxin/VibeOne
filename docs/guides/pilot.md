@@ -29,6 +29,8 @@ npm run release:verify -- --dir ../VibeOne-with-image
 
 ## Review and receive
 
+After independent verification, use [offline acceptance](offline-acceptance.md) to record checks by installation and revalidate the exported record against the approved build.
+
 - After checksum verification, open `install.html` in an offline browser. It prepares Compose settings or a Helm values file on this computer. To exercise downloads with an installed Playwright browser, run `npm run verify:installer -- ../VibeOne-release/install.html` from the trusted checkout. Keep downloaded settings outside the package. Never enter credential values.
 - Compare `manifest.json` with the approved Git revision. `VibeOne.tar.gz` extracts to `VibeOne/`. Check `preview.html` offline, then exercise the real server and a representative workflow in a test installation. The four documents in `contracts/` describe the public API, project configuration, company setup and project commands.
 

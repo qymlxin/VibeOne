@@ -1,0 +1,28 @@
+# Record a private installation review
+
+[简体中文](offline-acceptance.zh-CN.md) · [Packaging](pilot.md) · [Paper checklist](../../deploy/pilot/ACCEPTANCE.md) · [Design](../design/delivery/offline-acceptance.md)
+
+## Start with the approved package
+
+Confirm the distributor, full commit and SHA-256 digest of the exact `SHA256SUMS` file using an independent trusted channel. Verify the unpacked directory and any required detached signature before opening HTML. For a tar archive, check its transport digest separately. Each build and CPU architecture can have a different list fingerprint even at the same commit.
+
+1. Open the verified `install.html#acceptance` offline, or choose **现场验收** in the installer. Expand the build details and compare the commit, architecture and image ID with the approved manifest. The standalone page cannot read the directory or certify the digest you type. The practice in `preview.html` uses fictitious data and an incompatible format.
+
+2. Enter the exact environment code and 64 lowercase hexadecimal digits for the list. Codes for environments, reviewers, evidence and owners use 1 to 48 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. Use identifiers that refer to approved private records. Never paste a password, a log, personal details or a model transcript.
+
+3. Work through all 16 checks. Select a result, reviewer and evidence reference. A blocker also needs a reason, owner and UTC due date. State the reason for an agreed exclusion or for reopening a check. Enter a single line of at most 180 characters for each note. The latest recorded event for a check determines its state. Reopening preserves the earlier evidence. Timestamps use the operator device's clock.
+
+4. Save **下载完整记录** to a private directory outside the package before refreshing or closing. Confirm the download exists. The page does not autosave. Use **续填记录** in the same environment to select the unedited JSON, up to 1 MiB and 256 events. Review before replacing current work. Keep older copies separately and coordinate one editor at a time. At the limit, archive the history and start a new reviewed record. **导出未结清单** includes pending or blocked checks, owner aliases and dates where applicable. It omits notes, reviewers and evidence. It cannot resume work.
+
+## Recheck the actual record
+
+Use a separate trusted checkout of this verifier and Node.js 22.18 or later. Set `KIT`, `FULL_COMMIT`, `LIST_DIGEST` and `RECORD` from your authorized handoff. Choose the actual environment instead of `SHOP-PRE`. This example requires a scanned AMD64 image. Use `linux/arm64` for ARM64. Omit both image flags for a source-only package. Keep the agreed [signature options](pilot.md) when applicable.
+
+```sh
+node --experimental-strip-types scripts/pilot.ts verify \
+  --dir "$KIT" --revision "$FULL_COMMIT" --sha256 "$LIST_DIGEST" \
+  --platform linux/amd64 --image-sbom \
+  --acceptance "$RECORD" --environment SHOP-PRE --require-complete
+```
+
+The command verifies the package first. It rejects mismatched installer metadata, other environments, unsupported older pages, symlinks and modified JSON layouts. The result includes counts, never evidence content. Omit `--require-complete` for an interim check. With that flag any pending or blocked item fails. Review every exclusion separately. A record is editable and unsigned. Corroborate the evidence, retain the final copy in the customer's access-controlled records and obtain explicit authorization before release.

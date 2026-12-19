@@ -29,6 +29,8 @@ npm run release:verify -- --dir ../VibeOne-with-image
 
 ## 核验与接收
 
+独立核验后，按[现场验收](offline-acceptance.zh-CN.md)逐一记录各实例的检查结果，再针对获批构建复核导出的记录。
+
 - 核验摘要后在离线浏览器打开 `install.html`，本机生成 Compose 环境文件或 Helm 参数文件。有 Playwright 浏览器时，可在受信任的源码目录运行 `npm run verify:installer -- ../VibeOne-release/install.html` 演练下载。另存到交接目录以外，不填写任何凭据值。
 - 核对 `manifest.json` 与已批准提交。`VibeOne.tar.gz` 解压到 `VibeOne/`。先离线打开 `preview.html`，再用测试实例核验实际服务和代表性的业务流程。`contracts/` 中的四份文档描述公共接口、项目配置、公司安装模板及项目命令。
 

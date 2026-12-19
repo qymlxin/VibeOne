@@ -14,6 +14,10 @@
 
 离线打开已核验的 `install.html`，准备 Docker Compose 或 Kubernetes / Helm 部署文件。涉及凭据只填对象名称。凭据、配置与下载文件另存到包外。在目标主机核对镜像和实际渲染结果后再部署。Helm Chart 位于源码归档的 `VibeOne/deploy/helm/vibeone`。按 `VibeOne/docs/guides/installer.zh-CN.md` 准备挂载并核对渲染结果。
 
+## 现场验收
+
+在已核验的 `install.html` 选择「现场验收」。各实例使用独立环境代号，填写由独立渠道核实的 `SHA256SUMS` 文件 SHA-256 指纹。仅填代号和内部证据编号。关闭前将完整记录下载到包外，未结清单无法续填。按 `VibeOne/docs/guides/offline-acceptance.zh-CN.md` 独立复核，逐项核实排除范围，单独签署上线决定。
+
 ## 源码启动
 
 在没有同名 `VibeOne` 目录的新位置解包。需要 Node.js 22.18 或以上版本、npm 10，以及可访问的软件仓库或完整缓存。源码包含网页服务、执行器源码、测试与部署指南。归档排除了旧桌面文档目录和个人工具。
