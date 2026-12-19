@@ -1,5 +1,6 @@
 import { Bot } from 'lucide-react'
-import { incidentSummary, type IncidentSnapshot } from '../../packages/contracts/incident-review.ts'
+import type { incidentSummary } from '../../../packages/contracts/incident-review.ts'
+import './incident-view.css'
 type Summary = ReturnType<typeof incidentSummary>
 const source = { manual: '手动上报', monitor: '定时巡检', alertmanager: 'Alertmanager' }
 const severity = { critical: '严重', warning: '警告', info: '信息' }

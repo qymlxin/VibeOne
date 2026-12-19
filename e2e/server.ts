@@ -241,6 +241,8 @@ Object.assign(cfg, {
     {
       id: 'INC',
       name: '事件整改演练',
+      runnerKey: 'INC_RUNNER_KEY',
+      runnerPolicy: { readOnly: true, engines: ['claude', 'codex'] },
       members: [
         { id: 'inc_admin', name: '林可', roles: ['admin'] },
         { id: 'inc_ops', name: '万翔', roles: ['operator'] },

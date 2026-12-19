@@ -12,7 +12,7 @@ import {
   analysisPrompt,
   AnalysisEntry,
   AnalysisPreview,
-} from './incident-analysis.tsx'
+} from '../../apps/web/src/incident-analysis.tsx'
 import { incidentSummary } from '../../packages/contracts/incident-review.ts'
 import { useFormFocus } from '../../apps/web/src/form-focus.ts'
 import '../../apps/web/src/form-frame.css'

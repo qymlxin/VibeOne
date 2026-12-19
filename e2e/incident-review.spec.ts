@@ -1,7 +1,14 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import AxeBuilder from '@axe-core/playwright'
-import { sampleBrief, testKey } from '../tests/fixtures.ts'
+import {
+  sampleBrief,
+  sampleDesign,
+  sampleScreen,
+  planTasks,
+  checkpoint,
+  testKey,
+} from '../tests/fixtures.ts'
 import { privateUrl } from './urls.ts'
 import { desk } from './support.ts'
 import type { IncidentSnapshot } from '../packages/contracts/incident-review.ts'
@@ -40,7 +47,25 @@ async function example(request: APIRequestContext) {
     const { incident } = await read()
     return send({ ...data, id, version: incident.version })
   }
-  return { id, read, write, req: req.id }
+  async function develop() {
+    let version = req.version
+    const apply = async (data: object) => {
+      version = (await send({ ...data, id: req.id, version })).version
+    }
+    await apply({ type: 'requirement.confirm' })
+    await apply({ type: 'design.save', value: { ...sampleDesign, screens: [sampleScreen] } })
+    await apply({
+      type: 'design.verify',
+      designRevision: 1,
+      verdict: 'pass',
+      notes: '演练流程',
+      report: { checked: 8, navigated: true, retried: true, issues: [] },
+    })
+    await apply({ type: 'task.import', items: planTasks, owner: 'inc_dev' })
+    await apply({ type: 'review.submit' })
+    await apply({ type: 'review.decide', outcome: 'approve', reason: 'verified' })
+  }
+  return { id, read, write, req: req.id, develop }
 }
 async function enter(page: Page, id: string, role = 'OPS', path = 'incidents/' + id) {
   const { click } = desk(page)
@@ -239,4 +264,71 @@ test('load retry and a disconnected save keep the log draft and idempotency key 
   expect(keys[0]).toBeTruthy()
   expect(keys[0]).toBe(keys[1])
   expect((await s.read()).updates).toHaveLength(1)
+})
+
+test('SRE summary stays private until explicitly sent and results flag a later recovery', async ({
+  page,
+  request,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 890 })
+  const s = await example(request)
+  await s.develop()
+  await s.write({ type: 'incident.log', kind: 'impact', note: '内部未确认的推测' })
+  const worker = async (path: string, data: object) => {
+    const reply = await request.post(privateUrl + '/api/runners/INC/' + path, {
+      headers: { authorization: 'Bearer ' + testKey('INC_RUNNER_KEY') },
+      data,
+    })
+    expect(reply.status(), await reply.text()).toBe(200)
+    return reply.json()
+  }
+  // No provider connection. Only exercise the local server's SDK worker contract.
+  const poll = () =>
+    worker('poll', { instance: 'local-fixture', engines: ['codex', 'claude'], readOnly: true })
+  expect(await poll()).toBeNull()
+  await enter(page, s.id)
+  const { dialog, click, fill, submit, choose } = desk(page)
+  await click('处置与复盘')
+  await click('SRE 只读分析')
+  expect(await poll()).toBeNull()
+  await expect(dialog).toContainText('事件摘要 · v2')
+  await expect(dialog).toContainText('1 条记录')
+  await expect(dialog).toContainText('供应商费用')
+  await expect(dialog).not.toContainText(secret)
+  await expect(dialog.locator('[name=role],[name=runtime],[name=mode],[name=taskId]')).toHaveCount(
+    0,
+  )
+  await choose('engine', 'claude')
+  const instruction = '仅核查下载恢复的条件'
+  await fill('instruction', instruction)
+  await fit(page)
+  await page.screenshot({ path: info.outputPath('analysis-390.png') })
+  await submit('提交执行')
+  const lease = await poll()
+  expect(lease).toMatchObject({ requirement: s.req, engine: 'claude', role: 'sre' })
+  expect(lease.prompt).toContain(instruction)
+  expect(lease.prompt).not.toContain(secret)
+  expect(lease.prompt).not.toContain('内部未确认')
+  expect(lease.prompt).not.toContain('延迟超过 30 秒')
+  expect(JSON.parse(lease.prompt.split('\n').at(-1)).incident).toEqual({
+    origin: 'manual',
+    severity: 'critical',
+    status: 'open',
+    updateCount: 1,
+  })
+  await s.write(fixed)
+  await worker('finish', {
+    id: lease.id,
+    lease: lease.lease,
+    steps: [],
+    completion: { status: 'succeeded', result: { summary: '请再次核查恢复状态', checkpoint } },
+  })
+  await expect(page).toHaveURL(/\/agents$/)
+  await page.reload()
+  await expect(page.locator('.case-evidence')).toContainText('需求或事件已更新')
+  await expect(page.locator('.case-evidence')).toContainText('事件摘要 · v2')
+  await fit(page, '.case-evidence')
+  await click('查看关联事件')
+  await expect(page.locator('.record.incident')).toContainText('已解决')
+  expect((await s.read()).reviews.length).toBe(0)
 })

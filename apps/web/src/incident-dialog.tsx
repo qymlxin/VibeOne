@@ -1,12 +1,33 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import type { IncidentCommand } from '../../../packages/contracts/commands.ts'
-import type { IncidentSnapshot, LogKind } from '../../../packages/contracts/incident-review.ts'
+import type { Detail } from '../../../packages/contracts/views.ts'
+import {
+  allowed,
+  stageRoles,
+  isActive,
+  type Requirement,
+} from '../../../packages/contracts/model.ts'
+import { analysisPrompt, AnalysisEntry, AnalysisState } from './incident-analysis.tsx'
+import {
+  incidentSummary,
+  type IncidentAnalysis,
+  type IncidentSnapshot,
+  type LogKind,
+} from '../../../packages/contracts/incident-review.ts'
 import { caseTitles, IncidentPanel, type Intent } from './incident-view.tsx'
 import { IncidentFields } from './incident-fields.tsx'
 import { useApp, useEndpoint } from './api.ts'
 import { Form, Modal, Waiting, value, type Close } from './ui.tsx'
 import { revision } from './forms.tsx'
 
+const QueueRun = lazy(() => import('./agents.tsx').then((m) => ({ default: m.QueueRun })))
+type AnalysisDraft = { item: Requirement; incident: IncidentAnalysis }
+function analysisBlock(data: Detail | undefined) {
+  if (!data) return '正在核对关联需求…'
+  if (data.item.status === 'withdrawn') return '关联需求已撤回，无法发起分析。'
+  if (!stageRoles[data.item.stage].includes('sre')) return '该需求当前阶段不支持 SRE 分析。'
+  if (data.runs.some(isActive)) return '已有 AI 执行，请在当前执行结束后发起。'
+}
 type Draft = { intent: Intent; snapshot: IncidentSnapshot }
 function command({ intent, snapshot }: Draft, form: FormData): IncidentCommand {
   const ref = revision(snapshot.incident)
@@ -31,13 +52,11 @@ function command({ intent, snapshot }: Draft, form: FormData): IncidentCommand {
         recovery: value(form, 'recovery'),
         noAction: value(form, 'noAction') || undefined,
         reason: value(form, 'reason') || undefined,
-        actions: form
-          .getAll('title')
-          .map((t, n) => ({
-            title: String(t).trim(),
-            owner: String(owners[n]),
-            due: String(due[n]),
-          })),
+        actions: form.getAll('title').map((t, n) => ({
+          title: String(t).trim(),
+          owner: String(owners[n]),
+          due: String(due[n]),
+        })),
       }
     }
     default: {
@@ -72,6 +91,7 @@ const results: Record<Intent['kind'], string> = {
 export function IncidentDialog({ id, close }: Close & { id: string }) {
   const { ws, apply, workspaceStale } = useApp()
   const [draft, set] = useState<Draft>()
+  const [analysis, prepare] = useState<AnalysisDraft>()
   const origin = useRef(
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
   )
@@ -82,9 +102,41 @@ export function IncidentDialog({ id, close }: Close & { id: string }) {
   const query = useEndpoint<IncidentSnapshot>('/incidents/' + id + '/review', 12_000)
   const snapshot = query.data
   const bad = workspaceStale || !!query.error
+  const linked = allowed(ws.member, 'operator') && snapshot?.incident.requirement
+  const detail = useEndpoint<Detail>(linked ? '/requirements/' + linked : '', 12_000)
+  const reason = detail.error ? '关联需求暂时不可用，请稍后重试。' : analysisBlock(detail.data)
   function back() {
     set(undefined)
+    prepare(undefined)
     void query.refetch()
+  }
+  if (analysis) {
+    const changed =
+      bad ||
+      !linked ||
+      snapshot?.incident.version !== analysis.incident.version ||
+      detail.data?.item.version !== analysis.item.version
+    return (
+      <Suspense
+        fallback={
+          <Modal title="SRE 只读分析" close={close}>
+            <Waiting />
+          </Modal>
+        }
+      >
+        <QueueRun
+          item={analysis.item}
+          instruction={analysisPrompt}
+          close={close}
+          analysis={{
+            snapshot: analysis.incident,
+            back,
+            focus: focusAfterClose,
+            blocked: changed ? '事件或需求已变化，请返回核对后重新发起。' : reason,
+          }}
+        />
+      </Suspense>
+    )
   }
   if (draft) {
     const { kind } = draft.intent
@@ -136,6 +188,23 @@ export function IncidentDialog({ id, close }: Close & { id: string }) {
               me={ws.member}
               staff={ws.members}
               edit={(intent) => set({ intent, snapshot })}
+              ai={
+                linked &&
+                (reason ? (
+                  <AnalysisState reason={reason} />
+                ) : (
+                  <AnalysisEntry
+                    open={() => {
+                      if (!detail.data || reason) return
+                      const i = snapshot.incident
+                      prepare({
+                        item: detail.data.item,
+                        incident: { ...revision(i), summary: incidentSummary(i) },
+                      })
+                    }}
+                  />
+                ))
+              }
             />
           </div>
         </div>

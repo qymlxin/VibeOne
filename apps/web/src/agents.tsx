@@ -34,6 +34,8 @@ import { FlowPreview } from './wireflow.tsx'
 import { blocked, DesignBody, type DetailProps } from './work.tsx'
 import { Assignments, canAssign } from './assignment.tsx'
 import { Empty, Form, Waiting, value, type Close } from './ui.tsx'
+import type { IncidentAnalysis } from '../../../packages/contracts/incident-review.ts'
+import { AnalysisEvidence, AnalysisPreview } from './incident-analysis.tsx'
 import { SharedSummary, RuntimeChoice } from './telemetry.tsx'
 import { CheckoutReview } from './checkpoint.tsx'
 
@@ -47,7 +49,7 @@ function permits(me: Member, role: Role) {
 const problems: Record<string, string> = {
   sdk_error: '请核对官方 SDK 的授权、额度、网络和服务状态。',
   policy_changed: '项目执行策略已变化，请核对引擎、只读限制和剩余次数。',
-  assignment_changed: '权限、依赖或需求版本已变化，请核对后重新发起。',
+  assignment_changed: '权限、依赖、需求或事件版本已变化，请核对后重新发起。',
   invalid_output: '结果未通过结构验证，未采纳任何建议。',
   checkout_changed: '检出已变化，协作已停止。请在执行器核对文件，再决定是否重新发起。',
   workspace_error: '请管理员检查执行器的检出目录、Git 仓库和权限。',
@@ -63,10 +65,24 @@ export function QueueRun({
   close,
   runtime,
   instruction,
-}: Close & { item: Requirement; task?: Task; runtime?: Detail['runtime']; instruction?: string }) {
+  analysis,
+}: Close & {
+  item: Requirement
+  task?: Task
+  runtime?: Detail['runtime']
+  instruction?: string
+  analysis?: {
+    snapshot: IncidentAnalysis
+    back: () => void
+    blocked?: string
+    focus: () => HTMLElement | null
+  }
+}) {
   const [reloading, loading] = useState(false)
   const { ws, apply, go } = useApp()
-  const roles = stageRoles[item.stage].filter((role) => permits(ws.member, role))
+  const roles = stageRoles[item.stage].filter(
+    (role) => permits(ws.member, role) && (!analysis || role === 'sre'),
+  )
   const [single, setRole] = useState<Role | undefined>(
     task?.role ??
       roles.find(
@@ -78,7 +94,7 @@ export function QueueRun({
   )
   const [multiple, setMultiple] = useState(false)
   const [selectedTask, pickTask] = useState(task?.id)
-  const track = suggested(item, ws.member)
+  const track = analysis ? undefined : suggested(item, ws.member)
   const options = item.tasks.filter(
     (t) => canEditCode(t.role) && t.status !== 'done' && readyTask(item, t),
   )
@@ -93,16 +109,21 @@ export function QueueRun({
   const write = role && canEditCode(role)
   const count = sequence?.length ?? 1
   const restricted = policyBlock(ws.capacity, count, !!write)
-  const why = !role
-    ? '当前身份在此阶段没有可用角色。'
-    : write && !tasks.length
-      ? '没有可开始的同角色任务，请核对任务依赖和状态。'
-      : role === 'planner' && !item.designs.length
-        ? '请先保存一版方案，再请 AI 拆解任务。'
-        : ''
+  const why =
+    analysis?.blocked ??
+    (!role
+      ? '当前身份在此阶段没有可用角色。'
+      : write && !tasks.length
+        ? '没有可开始的同角色任务，请核对任务依赖和状态。'
+        : role === 'planner' && !item.designs.length
+          ? '请先保存一版方案，再请 AI 拆解任务。'
+          : '')
   return (
     <Form
-      title="发起 AI 协作"
+      title={analysis ? 'SRE 只读分析' : '发起 AI 协作'}
+      focusAfterClose={analysis?.focus}
+      back={analysis?.back}
+      wide={!!analysis}
       submit={sequence ? '开始 ' + sequence.length + ' 步协作' : '提交执行'}
       close={close}
       disabled={!!why || !!restricted || !online || (role === 'sre' && reloading)}
@@ -112,7 +133,7 @@ export function QueueRun({
         const command = {
           ...revision(item),
           engine,
-          taskId: value(form, 'taskId') || undefined,
+          taskId: analysis ? undefined : value(form, 'taskId') || undefined,
           instruction: value(form, 'instruction') || undefined,
         }
         await apply(
@@ -122,7 +143,9 @@ export function QueueRun({
                 type: 'run.queue',
                 role,
                 ...command,
-                runtime: role === 'sre' ? value(form, 'runtime') || undefined : undefined,
+                incident: analysis ? revision(analysis.snapshot) : undefined,
+                runtime:
+                  !analysis && role === 'sre' ? value(form, 'runtime') || undefined : undefined,
               },
           key,
         )
@@ -137,6 +160,9 @@ export function QueueRun({
           {stagesText[item.stage]} · 需求版本 {item.version}
         </p>
       </div>
+      {analysis && (
+        <AnalysisPreview summary={analysis.snapshot.summary} version={analysis.snapshot.version} />
+      )}
       {role && (
         <>
           {track && (
@@ -154,7 +180,7 @@ export function QueueRun({
               </select>
             </label>
           )}
-          {sequence ? (
+          {analysis ? null : sequence ? (
             <>
               <SequenceView roles={sequence} />
               <div className="sequence-note">
@@ -177,7 +203,7 @@ export function QueueRun({
               <p className="muted">{rolesInfo[role]}</p>
             </>
           )}
-          {item.stage === 'development' && tasks.length > 0 && (
+          {!analysis && item.stage === 'development' && tasks.length > 0 && (
             <label>
               关联任务
               <select
@@ -196,7 +222,7 @@ export function QueueRun({
               </select>
             </label>
           )}
-          {role === 'sre' && runtime && (
+          {!analysis && role === 'sre' && runtime && (
             <RuntimeChoice initial={runtime} item={item} loading={loading} />
           )}
           <label>
@@ -315,6 +341,17 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
         </>
       )}
       {run.instruction && <p className="text">{run.instruction}</p>}
+      {run.incident && (
+        <AnalysisEvidence
+          summary={run.incident.summary}
+          version={run.incident.version}
+          stale={
+            !current ||
+            data.incidents.find((i) => i.id === run.incident?.id)?.version !== run.incident.version
+          }
+          visit={() => go('incidents', run.incident!.id)}
+        />
+      )}
       {run.runtime && <SharedSummary data={run.runtime} />}
       {run.error && (
         <p className="error">
