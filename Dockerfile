@@ -22,6 +22,8 @@ FROM ${NODE_IMAGE} AS service
 WORKDIR /opt/vibeone
 ENV NODE_ENV=production VIBEONE_BIND=0.0.0.0 VIBEONE_PORT=4318 VIBEONE_DATA_DIR=/var/lib/vibeone VIBEONE_CONFIG=/run/vibeone/project.json VIBEONE_SECRETS_DIR=/run/vibeone/secrets
 COPY --from=dependencies /opt/vibeone/node_modules/ node_modules/
+# npm may keep a second version under the server workspace.
+COPY --from=dependencies /opt/vibeone/apps/server/ apps/server/
 COPY --from=frontend /opt/vibeone/apps/web/dist/ apps/web/dist/
 COPY package.json ./
 COPY apps/server/ apps/server/

@@ -19,12 +19,29 @@ cid=$(docker run --detach --read-only --cap-drop=ALL --security-opt=no-new-privi
   --mount "type=bind,src=$work/instance/data,dst=/var/lib/vibeone" \
   "$(cat "$work/image")")
 address=$(docker port "$cid" 4318/tcp)
-curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 "http://$address/healthz" | grep -q '"ok"'
-curl --fail --silent --show-error -H 'Host: 127.0.0.1:4318' "http://$address/" | grep -q 'VibeOne'
+# A published port can reset connections while Node loads the application.
+for ((i=0; i<30; i++)); do
+  state=$(docker inspect -f '{{.State.Status}}/{{.State.Health.Status}}' "$cid")
+  case "$state" in
+    running/healthy) break ;;
+    running/starting) sleep 1 ;;
+    *) break ;;
+  esac
+done
+if [[ "$state" != running/healthy ]]; then
+  echo "Service failed health check ($state)" >&2
+  docker logs --tail 30 "$cid" >&2
+  exit 1
+fi
+curl --noproxy '*' --fail --silent --show-error "http://$address/healthz" | grep -q '"ok"'
+curl --noproxy '*' --fail --silent --show-error -H 'Host: 127.0.0.1:4318' "http://$address/" | grep -q 'VibeOne'
 docker exec "$cid" node -e "
   const fs = require('node:fs')
+  const fromServer = require('node:module').createRequire(process.cwd()+'/apps/server/main.ts')
+  fromServer.resolve('standardwebhooks')
   for (const sdk of ['@openai/codex-sdk','@anthropic-ai/claude-agent-sdk']) {
-    if (fs.existsSync('node_modules/'+sdk)) process.exit(1)
+    try { fromServer.resolve(sdk) } catch (e) { if (e.code === 'MODULE_NOT_FOUND') continue }
+    process.exit(1)
   }
   const key = fs.readFileSync('/run/vibeone/secrets/VIBEONE_OWNER_KEY','utf8').trim()
   fetch('http://127.0.0.1:4318/api/projects/SMOKE/workspace',{headers:{authorization:'Bearer '+key}})
