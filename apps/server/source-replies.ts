@@ -17,6 +17,7 @@ export function pendingReplies({ store, project, member }: Context) {
   if (!allowed(member, 'product')) return
   if (
     project.github?.replies ||
+    project.gitlab?.replies ||
     project.feishu?.replies ||
     store.db
       .prepare("SELECT 1 FROM records WHERE project=? AND kind='sourceReply' LIMIT 1")
@@ -59,7 +60,8 @@ function presentation(
   }
   const state = mode()
   const { id, version, provider, postedAt, text, decision } = reply
-  const issue = provider === 'github'
+  const issue = provider === 'github' || provider === 'gitlab'
+  const anchor = provider === 'gitlab' ? '#note_' : '#issuecomment-'
   return {
     id,
     version,
@@ -69,7 +71,10 @@ function presentation(
     decision,
     source: issue ? source.origin : '原消息回复',
     author: issue ? reply.author : '原消息发送人',
-    url: issue && source.url ? source.url + '#issuecomment-' + reply.externalId : undefined,
+    url:
+      issue && source.url && (provider !== 'gitlab' || active)
+        ? source.url + anchor + reply.externalId
+        : undefined,
     original: source.text.length > 180 ? source.text.slice(0, 180) + '…' : source.text,
     item: item && { id: item.id, version: item.version, title: item.title, stage: item.stage },
     mode: state,

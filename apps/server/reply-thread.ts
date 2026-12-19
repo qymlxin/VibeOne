@@ -1,6 +1,7 @@
 import type { Intake } from '../../packages/contracts/model.ts'
 import type { SourceReply } from '../../packages/contracts/source-replies.ts'
 import { digest, type Project } from './config.ts'
+import type { GitlabCandidate } from './gitlab-note.ts'
 import type { Incoming } from './intake.ts'
 import { intakeId } from './intake-id.ts'
 import { requireThat } from './errors.ts'
@@ -29,6 +30,11 @@ function repository(project: Project) {
   )
 }
 
+function gitlabAuthority(project: Project) {
+  const link = project.gitlab
+  if (!link?.replies?.audienceApproved) return
+  return digest(JSON.stringify([project.id, 'gitlab', link.projectUrl, link.projectId]))
+}
 function conversation(project: Project, address: string) {
   const link = project.feishu
   if (!link?.replies?.conversations.includes(address)) return
@@ -51,6 +57,17 @@ export function rememberThread(store: Store, project: Project, entry: Incoming, 
         project.id,
         'replyThread',
         { provider: 'feishu', authority, objectId: entry.externalId },
+        id,
+      )
+    return
+  }
+  if (entry.source === 'gitlab') {
+    const authority = gitlabAuthority(project)
+    if (authority && entry.ticket && entry.ticket.repositoryId === project.gitlab?.projectId)
+      store.insert(
+        project.id,
+        'replyThread',
+        { provider: 'gitlab', objectId: entry.ticket.objectId, authority },
         id,
       )
     return
@@ -83,6 +100,30 @@ export function currentThread(store: Store, project: Project, source: Intake, au
     source.author === authorId
   )
     return thread
+  const lab = project.gitlab
+  if (
+    thread.provider === 'gitlab' &&
+    lab?.replies &&
+    thread.authority === gitlabAuthority(project)
+  ) {
+    const policy = lab.replies
+    if (
+      !policy.authors.includes(Number(authorId)) ||
+      policy.readerId === Number(authorId) ||
+      policy.serviceId === Number(authorId)
+    )
+      return
+    const base = lab.projectUrl + '/-/issues/'
+    if (!source.url?.startsWith(base)) return
+    const number = source.url.slice(base.length)
+    if (
+      /^[1-9]\d*$/.test(number) &&
+      source.externalId ===
+        JSON.stringify([new URL(lab.projectUrl).origin, lab.projectId, Number(number)])
+    )
+      return thread
+    return
+  }
   const link = project.github
   if (
     thread.provider === 'github' &&
@@ -94,9 +135,20 @@ export function currentThread(store: Store, project: Project, source: Intake, au
     return thread
 }
 
-export function receiveReply(store: Store, project: Project, input: IncomingReply) {
+// Re-evaluate this after any asynchronous provider check, before committing evidence.
+export function replyTarget(
+  store: Store,
+  project: Project,
+  input: IncomingReply | GitlabCandidate,
+) {
   const p = project.id
   if (input.provider === 'github' && input.repositoryId !== project.github?.replies?.repositoryId)
+    return
+  if (
+    input.provider === 'gitlab' &&
+    (input.projectId !== project.gitlab?.projectId ||
+      input.projectUrl !== project.gitlab.projectUrl)
+  )
     return
   const sourceId = intakeId(p, input.provider, input.originId)
   const source = store.find(p, 'intake', sourceId)
@@ -108,17 +160,37 @@ export function receiveReply(store: Store, project: Project, input: IncomingRepl
       store.find(p, 'intake', intakeId(p, 'feishu', input.externalId)))
   )
     return
+  if (
+    input.provider === 'gitlab' &&
+    source.url !== input.projectUrl + '/-/issues/' + input.issueNumber
+  )
+    return
   const thread = currentThread(store, project, source, input.authorId)
   if (!thread || thread.objectId !== input.objectId) return
   const id =
     input.provider === 'github'
       ? digest(JSON.stringify([p, input.provider, input.repositoryId, input.externalId]))
-      : chatReplyId(p, input.appId, input.room, input.externalId)
+      : input.provider === 'gitlab'
+        ? digest(
+            JSON.stringify([
+              p,
+              input.provider,
+              new URL(input.projectUrl).origin,
+              input.projectId,
+              input.externalId,
+            ]),
+          )
+        : chatReplyId(p, input.appId, input.room, input.externalId)
   const previous = store.find(p, 'sourceReply', id)
-  if (previous) {
-    requireThat(previous.resource === sourceId, '回复标识与原消息不一致', 409)
-    return { id, duplicate: true }
-  }
+  if (previous) requireThat(previous.resource === sourceId, '回复标识与原消息不一致', 409)
+  return { id, sourceId, duplicate: !!previous }
+}
+export function receiveReply(store: Store, project: Project, input: IncomingReply) {
+  const target = replyTarget(store, project, input)
+  if (!target) return
+  const p = project.id
+  const { id, sourceId, duplicate } = target
+  if (duplicate) return { id, duplicate }
   const { provider, authorId, author, postedAt, externalId, text } = input
   store.insert(
     p,

@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { id, revision, type Command } from './commands.ts'
 import { clarifyingMax, replyPageSize } from './clarifications.ts'
 import { stages } from './model.ts'
-import { replyDecision, replyRef, type ReplyRef } from './source-replies.ts'
+import { gitlabProjectUrl } from './gitlab-replies.ts'
+import { replyProvider, replyDecision, replyRef, type ReplyRef } from './source-replies.ts'
 
 export { replyPageSize }
 export const replyOffsetLimit = 1_000_000
@@ -16,23 +17,45 @@ export const replyQuery = z.strictObject({
     .default('0'),
 })
 const item = revision.extend({ title: z.string().min(1).max(180), stage: z.enum(stages) })
-const row = replyRef.extend({
-  provider: z.enum(['github', 'feishu']),
-  postedAt: z.iso.datetime(),
-  source: z.string().max(180),
-  original: z.string().max(181),
-  author: z.string().max(180),
-  text: z.string().max(12000),
-  url: z
-    .string()
-    .regex(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/[1-9]\d*#issuecomment-[1-9]\d*$/)
-    .max(500)
-    .optional(),
-  item: item.optional(),
-  mode: z.enum(['answer', 'follow', 'unlinked', 'inactive', 'withdrawn', 'blocked', 'noQuestions']),
-  questions: z.array(z.strictObject({ id, question: z.string().max(480) })).max(clarifyingMax),
-  decision: replyDecision.optional(),
-})
+const githubComment = z
+  .string()
+  .regex(/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/[1-9]\d*#issuecomment-[1-9]\d*$/)
+  .max(500)
+const gitlabComment = z
+  .string()
+  .max(1100)
+  .regex(/\/-\/issues\/[1-9]\d*#note_[1-9]\d*$/)
+  .refine(
+    (value) => gitlabProjectUrl.safeParse(value.slice(0, value.lastIndexOf('/-/issues/'))).success,
+  )
+const row = replyRef
+  .extend({
+    provider: replyProvider,
+    postedAt: z.iso.datetime(),
+    source: z.string().max(180),
+    original: z.string().max(181),
+    author: z.string().max(180),
+    text: z.string().max(12000),
+    url: z.union([githubComment, gitlabComment]).optional(),
+    item: item.optional(),
+    mode: z.enum([
+      'answer',
+      'follow',
+      'unlinked',
+      'inactive',
+      'withdrawn',
+      'blocked',
+      'noQuestions',
+    ]),
+    questions: z.array(z.strictObject({ id, question: z.string().max(480) })).max(clarifyingMax),
+    decision: replyDecision.optional(),
+  })
+  .refine(
+    (row) =>
+      !row.url ||
+      (row.provider === 'github' && githubComment.safeParse(row.url).success) ||
+      (row.provider === 'gitlab' && gitlabComment.safeParse(row.url).success),
+  )
 export const replyPage = z.strictObject({
   items: z.array(row).max(replyPageSize),
   more: z.boolean(),

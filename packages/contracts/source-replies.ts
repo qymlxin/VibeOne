@@ -27,8 +27,9 @@ export const replyRef = z.strictObject({
 })
 export type ReplyRef = z.infer<typeof replyRef>
 export type ReplyProof = { id: string; sha256: string }
+export const replyProvider = z.enum(['github', 'gitlab', 'feishu'])
 export interface ReplyThread extends RecordBase {
-  provider: 'github' | 'feishu'
+  provider: z.infer<typeof replyProvider>
   authority: string
   objectId: string
 }
