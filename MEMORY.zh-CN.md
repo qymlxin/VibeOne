@@ -428,3 +428,4 @@
 - 设计[只读 Kubernetes 对象巡检](docs/design/delivery/kubernetes-objects.zh-CN.md)，涵盖单对象权限、身份绑定、控制器收敛、Job 时效、卷状态及脱敏发布证据。原有 Deployment 能力单独保留。
 - 在 Chrome 中验证独立 Kubernetes 对象原型，覆盖 1440、1280、390 和 320 像素、明暗主题、Job 专属时效、UID 与时效报错、重试、巡检历史及发布提示。域名原型回归通过。
 - 新增使用离线镜像的隔离 K3s 资源及独立只读身份。kubectl 本地解析八个对象成功。定向测试验证四条仅按名称授权 get 的规则及非特权、无令牌挂载的 Pod。
+- Kubernetes 对象契约限定四种类型、HTTPS 源站、命名空间、对象名称和必填 UID，Job 另有时效上限。类型检查与三项测试通过，覆盖白名单、错误输入、证据字段和时效边界。
