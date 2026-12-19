@@ -16,6 +16,7 @@ export function MonitorStudy({ Modal }) {
           status: i < 21 ? 'healthy' : i === 21 ? 'unknown' : 'unhealthy',
         }))
   if (mode === 'recovering') rows.at(-1).status = 'healthy'
+  const domain = filter === 'TLS 证书' || filter === 'DNS 记录'
   const data = {
     interval: 60,
     failures: 3,
@@ -23,14 +24,20 @@ export function MonitorStudy({ Modal }) {
     severity: 'critical',
     streak: mode === 'recovering' ? 1 : 3,
     samples: rows,
-    summary: rows.length ? 'HTTP 503' : undefined,
+    summary: !rows.length
+      ? undefined
+      : !domain
+        ? 'HTTP 503'
+        : filter === 'DNS 记录'
+          ? 'DNS A · 预期 2 条 · 缺少 1 条 · 新增 1 条'
+          : 'TLS · 剩余 7 天 · 要求 ≥ 30 天 · 2027-01-03 08:00:00 UTC 到期',
     due: new Date(Date.now() + 60000).toISOString(),
     late: mode === 'late',
     hold: mode === 'hold',
     incident: ['incident', 'recovering'].includes(mode) ? 'event' : undefined,
     ...pause,
   }
-  const name = '订单服务 · 灰度环境'
+  const name = domain ? '订单网关 · ' + filter : '订单服务 · 灰度环境'
   return (
     <main className="group-study">
       <h1>资源检查</h1>
@@ -42,19 +49,29 @@ export function MonitorStudy({ Modal }) {
         onChange={(e) => show(e.target.value)}
       >
         <option value="">全部资源 · 1</option>
-        {['HTTP', 'MySQL', 'Redis', 'Elasticsearch / OpenSearch', 'Grafana Tempo'].map((value) => (
+        {[
+          'HTTP',
+          'TLS 证书',
+          'DNS 记录',
+          'MySQL',
+          'Redis',
+          'Elasticsearch / OpenSearch',
+          'Grafana Tempo',
+        ].map((value) => (
           <option key={value}>{value}</option>
         ))}
       </select>
       {mode === 'none' ? (
         <div className="empty">项目尚未配置资源。管理员可在「接入配置」中添加检查。</div>
-      ) : filter && filter !== 'HTTP' ? (
+      ) : filter && filter !== 'HTTP' && !domain ? (
         <div className="empty">未找到符合条件的资源。</div>
       ) : (
         <>
           <section className="record">
             <strong>{name}</strong>
-            <p>业务探针 · 平台工程 · orders-api</p>
+            <p>
+              {domain ? filter + ' · 平台工程 · orders-edge' : '业务探针 · 平台工程 · orders-api'}
+            </p>
             <MonitorView
               data={data}
               name={name}

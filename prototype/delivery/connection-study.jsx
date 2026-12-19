@@ -2,6 +2,8 @@ import { templateFor } from '../../packages/contracts/catalog.ts'
 import { useState } from 'react'
 import {
   Moon,
+  FileBadge,
+  Globe,
   Sun,
   Database,
   Layers,
@@ -65,6 +67,69 @@ const dataFields = [
   { id: 'name', title: '资源名称', placeholder: '订单服务' },
   { id: 'environment', title: '所属环境编号', placeholder: 'canary' },
   { id: 'owner', title: '负责人', placeholder: '运维组' },
+]
+const domain = {
+  id: 'host',
+  title: '已授权域名',
+  placeholder: 'orders.example',
+  hint: '仅填一个完整域名，不含协议、端口、路径或通配符。',
+}
+const domainCards = [
+  {
+    ...card(
+      '基础设施',
+      'tls',
+      'TLS 证书',
+      '验证网关身份，提前发现证书续期风险。',
+      FileBadge,
+      [
+        ...dataFields,
+        domain,
+        {
+          id: 'minDays',
+          title: '最低剩余天数',
+          type: 'number',
+          initial: '30',
+          hint: '1 至 365 天。按完整的 24 小时计算。',
+        },
+      ],
+      true,
+    ),
+    credential: '仅在 443 端口验证域名及证书链，不发送业务请求。',
+  },
+  {
+    ...card(
+      '基础设施',
+      'dns',
+      'DNS 记录',
+      '核对域名解析结果，识别新增或缺失的记录。',
+      Globe,
+      [
+        ...dataFields,
+        domain,
+        {
+          id: 'record',
+          title: '记录类型',
+          type: 'select',
+          initial: 'A',
+          options: [
+            ['A', 'A · IPv4'],
+            ['AAAA', 'AAAA · IPv6'],
+            ['CNAME', 'CNAME · 别名'],
+          ],
+        },
+        {
+          id: 'expected',
+          title: '预期记录值',
+          type: 'memo',
+          placeholder: '每行一个值，也可用英文逗号分隔',
+          hint: 'A 或 AAAA 填 1 至 16 个地址，CNAME 只填一个目标域名。',
+        },
+      ],
+      true,
+    ),
+    credential: '使用主机配置的 DNS 服务器，解析结果须与预期完全一致。',
+  },
 ]
 const dbFields = (port, user) => [
   ...dataFields,
@@ -166,6 +231,7 @@ const dataCards = [
 ]
 const catalog = [
   ...dataCards,
+  ...domainCards,
   card(
     '基础设施',
     'dependency',
@@ -361,6 +427,24 @@ export function ConnectionStudy({ Modal }) {
         }
         prepare={(template, values, installed) => {
           if (template.kind === 'bot') return draft(template, values, installed)
+          if (
+            ['tls', 'dns'].includes(template.kind) &&
+            !/^[a-z0-9.-]+\.[a-z]+\.?$/i.test(values.host)
+          )
+            throw Error('请核对「已授权域名」。仅填一个完整域名，不含协议、端口、路径或通配符。')
+          if (
+            template.kind === 'tls' &&
+            !/^(?:[1-9]\d?|[12]\d{2}|3[0-5]\d|36[0-5])$/.test(values.minDays)
+          )
+            throw Error('最低剩余天数须为 1 至 365 的整数。')
+          if (template.kind === 'dns') {
+            const answers = values.expected.split(/[,\n]/).map((s) => s.trim())
+            if (
+              (values.record === 'CNAME' && answers.length !== 1) ||
+              answers.length !== new Set(answers).size
+            )
+              throw Error('请核对记录类型和预期记录值，勿填写重复项。')
+          }
           if (values.id && !/^[a-z][a-z-]+$/.test(values.id)) throw Error('请核对资源编号。')
           if (template.kind === 'subscription' && !values.events) throw Error('请填写订阅事件。')
           if (template.kind === 'dependency' && values.dependsOn.split(/[,\n]/).includes(values.id))
@@ -389,7 +473,7 @@ export function ConnectionStudy({ Modal }) {
           return {
             issues: [],
             credentials: list
-              .filter((x) => x.action !== 'remove')
+              .filter((x) => x.action !== 'remove' && !['tls', 'dns'].includes(x.kind))
               .map((x) => ({
                 name: 'VO_SHOP_' + x.kind.toUpperCase() + '_8E3F11',
                 purpose: catalog.find((t) => t.kind === x.kind).title,
