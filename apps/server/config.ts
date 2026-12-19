@@ -31,6 +31,8 @@ export const endpoint = z.url().refine((value) => {
   )
 }, 'Use HTTPS, or HTTP on loopback, without embedded credentials or fragments')
 const name = z.strictObject({ id: slug, name: label })
+const replyChat = z.strictObject({ conversations: z.array(label).min(1).max(100) })
+const comment = z.strictObject({ token: secretRef })
 const chat = z.strictObject({
   appId: label,
   secret: secretRef,
@@ -114,6 +116,7 @@ const projectSchema = z.strictObject({
   jira: z
     .strictObject({
       secret: secretRef,
+      feedback: comment.extend({ cloudId: z.uuid() }).optional(),
       site: z.string().regex(/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/),
       projectId: z.string().regex(/^[1-9]\d{0,19}$/),
       projectKey: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/),
@@ -123,6 +126,7 @@ const projectSchema = z.strictObject({
   gitlab: z
     .strictObject({
       secret: secretRef,
+      feedback: comment.optional(),
       projectId: z.int().positive(),
       projectUrl: z
         .url({ protocol: /^https$/ })
@@ -142,7 +146,11 @@ const projectSchema = z.strictObject({
     })
     .optional(),
   github: z
-    .strictObject({ secret: secretRef, repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/) })
+    .strictObject({
+      secret: secretRef,
+      feedback: comment.optional(),
+      repository: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+    })
     .optional(),
   intakeKey: secretRef.optional(),
   runnerKey: secretRef.optional(),
@@ -168,8 +176,14 @@ const projectSchema = z.strictObject({
       requireRunnerTree: z.boolean().optional(),
     })
     .optional(),
-  feishu: chat.optional(),
-  dingtalk: chat.optional(),
+  feishu: chat.extend({ feedback: replyChat.optional() }).optional(),
+  dingtalk: chat
+    .extend({
+      feedback: replyChat
+        .extend({ robotCode: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/) })
+        .optional(),
+    })
+    .optional(),
   bot: bot.optional(),
   resources: z.array(resource).default([]),
   environments: z.array(environment).default([]),
@@ -276,12 +290,14 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   }
   const restricted: string[] = []
   const upstream = new Set<string>()
+  const count = new Map<string, number>()
   function register(key: string | undefined, privateKey = true) {
     if (!key) return
     const value = read(key)
     if (!value || /[\r\n]/.test(value) || (privateKey && value.length < 32))
       throw Error('Invalid secret for ' + key)
     secrets.set(key, value)
+    count.set(value, (count.get(value) ?? 0) + 1)
     if (privateKey) restricted.push(value)
     else upstream.add(value)
   }
@@ -292,6 +308,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   register(oidc?.secret, false)
   users.forEach((user) => register(user.key))
   const apps: string[] = []
+  const replyCredentials: string[] = []
   for (const project of projects) {
     unique(ids(project.members), 'membership')
     unique(ids(project.resources), 'resource')
@@ -312,6 +329,14 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       project.jira?.secret,
     ])
       register(key)
+    for (const link of [project.github, project.gitlab, project.jira]) {
+      if (!link?.feedback) continue
+      register(link.feedback.token, false)
+      const value = secret(link.feedback.token)
+      if (!/^[\x21-\x7e]{8,8192}$/.test(value))
+        throw Error('Invalid service token for issue comments')
+      replyCredentials.push(value)
+    }
     if (project.gitlab) {
       const token = secret(project.gitlab.secret)
       if (!token.startsWith('whsec_') || !z.base64().safeParse(token.slice(6)).success)
@@ -332,6 +357,12 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     }
     for (const type of ['feishu', 'dingtalk'] as const)
       if (project[type]) {
+        const link = project[type]
+        if (link.feedback) {
+          unique(link.feedback.conversations, 'feedback conversation')
+          if (!link.feedback.conversations.every((id) => link.conversations.includes(id)))
+            throw Error('Feedback must use authorized incoming conversations')
+        }
         register(project[type].secret, false)
         apps.push(type + '/' + project[type].appId)
       }
@@ -392,6 +423,8 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
     }
     for (const sub of project.subscriptions) register(sub.signingKey)
   }
+  if (replyCredentials.some((v) => count.get(v) !== 1))
+    throw Error('Feedback tokens must be dedicated to one service')
   unique(apps, 'chat application')
   unique(restricted, 'authority credential')
   if (restricted.some((value) => upstream.has(value)))

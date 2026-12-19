@@ -242,10 +242,38 @@ function policy(project: Project, key: string) {
     }
     case 'promotion':
       return project.promotionPath
+    case 'github':
+    case 'gitlab':
+    case 'jira': {
+      const connection = project[kind]
+      if (connection)
+        return {
+          feedback: !!connection.feedback,
+          ...(kind === 'jira' && project.jira?.feedback
+            ? { cloudId: project.jira.feedback.cloudId }
+            : {}),
+        }
+      break
+    }
     case 'feishu':
     case 'dingtalk': {
       const chats = project[kind]?.conversations
-      if (chats) return { allowed: chats.length, allowlistDigest: hashObject(chats) }
+      const feedback = project[kind]?.feedback
+      if (chats)
+        return {
+          allowed: chats.length,
+          allowlistDigest: hashObject(chats),
+          feedback: !!feedback,
+          ...(feedback
+            ? {
+                replyCount: feedback.conversations.length,
+                replyDigest: hashObject(feedback.conversations),
+              }
+            : {}),
+          ...(kind === 'dingtalk' && project.dingtalk?.feedback
+            ? { robot: project.dingtalk.feedback.robotCode }
+            : {}),
+        }
       break
     }
   }

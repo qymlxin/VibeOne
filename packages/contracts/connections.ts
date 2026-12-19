@@ -117,6 +117,14 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
       throw Error('请核对「' + f.title + '」' + (f.hint ? '。' + f.hint : '。'))
     values[f.id] = value
   }
+  if (
+    values.feedback === 'yes' &&
+    values.replyTo &&
+    !items(values.replyTo).every((item) => items(values.conversations).includes(item))
+  )
+    throw Error('回告会话必须包含在收件白名单内。')
+  if (values.robot && !/^[A-Za-z0-9_-]{1,128}$/.test(values.robot))
+    throw Error('请核对机器人编码。')
   if (template.kind === 'kubernetes' && values.pinned === 'yes' && values.auth !== 'yes')
     throw Error('受管镜像必须设置只读令牌。')
   if (template.kind === 'promotion' && items(values.path).length < 2)

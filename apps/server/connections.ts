@@ -142,19 +142,22 @@ function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
 }
 function write(project: Project, row: Draft, key: Reference) {
   const { values: v, kind } = row
+  const feedback = v.feedback === 'yes'
+  const comment = () => (feedback ? { feedback: { token: key('COMMENT', 'operator') } } : {})
   switch (kind) {
     case 'security':
       project.requirePrototype = v.requirePrototype === 'yes'
       project.separateReviews = v.separateReviews === 'yes'
       break
     case 'github':
-      project.github = { repository: v.repository!, secret: key('SIGN') }
+      project.github = { repository: v.repository!, secret: key('SIGN'), ...comment() }
       break
     case 'gitlab':
       project.gitlab = {
         projectId: Number(v.projectId),
         projectUrl: v.projectUrl!,
         secret: key('GITLAB'),
+        ...comment(),
       }
       break
     case 'jira':
@@ -164,16 +167,28 @@ function write(project: Project, row: Draft, key: Reference) {
         site: v.site!,
         label: v.label!,
         secret: key('SIGN'),
+        ...(feedback
+          ? { feedback: { cloudId: v.cloudId!, token: key('COMMENT', 'operator') } }
+          : {}),
       }
       break
     case 'feishu':
-    case 'dingtalk':
-      project[kind] = {
+    case 'dingtalk': {
+      const base = {
         appId: v.appId!,
         conversations: items(v.conversations),
         secret: key('APP', 'operator'),
       }
+      const conversations = items(v.replyTo)
+      if (kind === 'feishu')
+        project.feishu = { ...base, ...(feedback ? { feedback: { conversations } } : {}) }
+      else
+        project.dingtalk = {
+          ...base,
+          ...(feedback ? { feedback: { conversations, robotCode: v.robot! } } : {}),
+        }
       break
+    }
     case 'bot': {
       const base = { model: v.model!, key: key('API', 'operator') }
       project.bot =

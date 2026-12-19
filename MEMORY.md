@@ -230,3 +230,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Documented identity matching, backup and review, new authorization, postchecks and project-history safeguards for operators.
 - Designed optional public status replies for five channels with verified destinations, explicit per-post review and durable ambiguity handling. Provider validation will use isolated transports.
 - Exercised private feedback prototypes across three widths, both themes, disabled and unavailable targets, changing consent, uncertain sends, reconciliation and confirmed retry. No outbound calls.
+- Verified provider-specific connection controls, a strict subset of authorized chats and separate operator-provided ticket comment credentials. Activation summaries expose scope and permission changes without copying allowlists.

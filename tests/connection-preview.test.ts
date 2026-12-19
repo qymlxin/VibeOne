@@ -113,3 +113,32 @@ test('only administrators can inspect or preview, without leaking current endpoi
   assert.equal(project.feishu, undefined)
   assert.deepEqual(store.history('ONE'), [])
 })
+
+test('feedback permissions are disabled by default and require narrow allowlists or separate posting credentials', (t) => {
+  const { project } = fixture(t)
+  const current = connectionInventory(project)
+  const normal = makePlan(current, [operation('feishu')])
+  assert.equal(compileConnections(project, normal).updated.feishu?.feedback, undefined)
+  assert.throws(() => operation('feishu', { feedback: 'yes', replyTo: 'wrong' }), /白名单/)
+  assert.throws(() => operation('dingtalk', { feedback: 'yes', replyTo: 'chat1' }), /机器人/)
+  assert.throws(() => operation('jira', { feedback: 'yes' }), /云端/)
+  const changes = [
+    operation('feishu', { feedback: 'yes', replyTo: 'chat1' }),
+    operation('dingtalk', { feedback: 'yes', replyTo: 'chat1', robot: 'robot1' }),
+    operation('github', { feedback: 'yes' }),
+    operation('gitlab', { feedback: 'yes' }),
+    operation('jira', { feedback: 'yes', cloudId: '348811a6-b9cf-4ca4-8699-731652a8cbfb' }),
+  ]
+  for (const c of changes) if (current.installed.some((i) => i.key === c.key)) c.action = 'replace'
+  const result = compileConnections(project, makePlan(current, changes))
+  assert.deepEqual(result.review.issues, [])
+  assert.deepEqual(result.updated.feishu?.feedback?.conversations, ['chat1'])
+  assert.equal(result.updated.dingtalk?.feedback?.robotCode, 'robot1')
+  assert.equal(
+    result.review.credentials.filter(
+      (c) => c.source === 'operator' && c.purpose.includes('COMMENT'),
+    ).length,
+    3,
+  )
+  assert.notEqual(result.updated.github?.secret, result.updated.github?.feedback?.token)
+})

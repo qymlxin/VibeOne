@@ -113,9 +113,18 @@ const number = (id: string, title: string, initial?: string): Field => ({
   format: 'integer',
   initial,
 })
+const feedback = flag('feedback', '允许人工回告业务方', false, '仅新收件生效，发送前需要逐次确认。')
+const reply: Field = {
+  ...list('replyTo', '回告会话白名单', '仅允许已启用的接收会话', 'labels'),
+  when: ['feedback', 'yes'],
+  hint: '只允许收件白名单中的会话，每行一个编号。',
+}
+const comments = { ...feedback, hint: '仅新收件生效。请在主机另配独立的工单评论令牌。' }
 const chat = [
   text('appId', '应用 ID', '企业应用的 App ID'),
   list('conversations', '会话白名单', '仅接收这些群聊或会话', 'labels'),
+  feedback,
+  reply,
 ]
 const base = [
   slug('id', '资源编号', 'orders-api'),
@@ -155,13 +164,27 @@ const resource = (
 ) => entry(ops, kind, title, about, [...base, ...fields], credential, true)
 export const catalog: Template[] = [
   entry(intake, 'feishu', '飞书', '通过长连接接收会话白名单内的消息。', chat, offline),
-  entry(intake, 'dingtalk', '钉钉', '通过 Stream 接收企业应用的业务消息。', chat, offline),
+  entry(
+    intake,
+    'dingtalk',
+    '钉钉',
+    '通过 Stream 接收企业应用的业务消息。',
+    [
+      ...chat,
+      {
+        ...text('robot', '机器人编码'),
+        when: ['feedback', 'yes'],
+        hint: '只支持企业应用的群消息。',
+      },
+    ],
+    offline,
+  ),
   entry(
     intake,
     'github',
     'GitHub Issues',
     '将指定仓库的问题整理为需求来源。',
-    [text('repository', '代码仓库', 'org/repo', { format: 'repo' })],
+    [text('repository', '代码仓库', 'org/repo', { format: 'repo' }), comments],
     generated,
   ),
   entry(
@@ -172,6 +195,7 @@ export const catalog: Template[] = [
     [
       number('projectId', '项目数字 ID'),
       url('项目地址', 'https://gitlab.example/org/orders', 'projectUrl'),
+      comments,
     ],
     generated,
   ),
@@ -185,6 +209,12 @@ export const catalog: Template[] = [
       number('projectId', '项目数字 ID'),
       text('projectKey', '项目键', 'SHOP'),
       text('label', '入站标签', 'vibeone'),
+      comments,
+      {
+        ...text('cloudId', '云端站点编号', undefined, { format: 'uuid' }),
+        when: ['feedback', 'yes'],
+        hint: '填写 Jira Cloud 站点的 Cloud ID，使用服务账号的限定范围令牌。',
+      },
     ],
     generated,
   ),
