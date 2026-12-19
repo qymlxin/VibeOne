@@ -1,0 +1,370 @@
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import { event } from '../../packages/plugin-sdk/src/events.ts'
+import { id as key, line, note, type ReleaseCommand } from '../../packages/contracts/commands.ts'
+import type { Actor, Dispatch, Release, Requirement } from '../../packages/contracts/model.ts'
+import { type Project, type Config, type Target, authorize, digest } from './config.ts'
+import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
+import { requireThat, conflict } from './errors.ts'
+import { deliver } from './http.ts'
+import type { Store } from './store.ts'
+import { resourceRevision } from './probes.ts'
+import { reopen } from './work.ts'
+
+const pipeline: Actor = { id: 'pipeline', name: '部署流水线' }
+const maxAge = 10 * 60_000
+function targetFor(project: Project, id: string) {
+  const target = project.environments.find((row) => row.id === id)
+  requireThat(target, '环境未配置或已下线')
+  return target
+}
+function revision(p: Project, target: Target) {
+  return digest(
+    JSON.stringify([target, target.checks.map((id) => p.resources.find((r) => r.id === id))]),
+  )
+}
+function current(item: Requirement) {
+  const release = item.releases.at(-1)
+  requireThat(release, '请先创建发布计划')
+  return release
+}
+function targetArtifact(release: Release, attempt: Dispatch) {
+  return attempt.action === 'deploy' ? release.artifact : release.fallback
+}
+function validTarget(project: Project, release: Release) {
+  const target = targetFor(project, release.environment)
+  requireThat(
+    revision(project, target) === release.targetRevision,
+    '环境或观察项已变更，请先核对原配置',
+    409,
+  )
+  return target
+}
+function saveReceipt(
+  store: Store,
+  p: string,
+  item: Requirement,
+  by: Actor,
+  success: boolean,
+  evidence: string,
+) {
+  const release = current(item),
+    attempt = release.attempts.at(-1)!
+  requireThat(
+    ['deploying', 'rollingBack'].includes(release.state) &&
+      ['waiting', 'sending', 'uncertain'].includes(attempt.state),
+    '发布尝试未在等待回执',
+    409,
+  )
+  attempt.state = success ? 'succeeded' : 'failed'
+  attempt.evidence = evidence
+  attempt.receivedAt = store.now()
+  attempt.receivedBy = actor(by)
+  if (attempt.action === 'rollback') {
+    release.state = success ? 'rolledBack' : 'rollbackFailed'
+    if (success) {
+      item.stage = 'development'
+      reopen(
+        item,
+        item.tasks.map((t) => t.id),
+      )
+      delete item.evidence
+    }
+  } else {
+    release.state = success ? 'observing' : 'failed'
+    if (success) item.stage = 'observation'
+  }
+  const saved = store.save(p, 'requirement', item)
+  store.event(p, by, {
+    type: 'release.' + attempt.action + '.' + attempt.state,
+    subject: attempt.id,
+    requirement: item.id,
+    note: evidence,
+  })
+  return { id: item.id, requirement: item.id, version: saved.version }
+}
+
+export const receipt = z.strictObject({
+  requirement: key,
+  attempt: z.uuid(),
+  artifact: line,
+  success: z.boolean(),
+  evidence: note,
+})
+export function confirm(
+  store: Store,
+  project: Project,
+  environment: string,
+  data: z.infer<typeof receipt>,
+) {
+  const p = project.id
+  return store.atomic(() => {
+    const item = store.get(p, 'requirement', data.requirement)
+    const release = current(item),
+      attempt = release.attempts.at(-1)
+    requireThat(
+      release.delivery === 'webhook' &&
+        release.environment === environment &&
+        attempt?.id === data.attempt,
+      '回执与当前发布尝试不匹配',
+      409,
+    )
+    requireThat(targetArtifact(release, attempt) === data.artifact, '制品与回执不匹配', 409)
+    if (attempt.receivedAt) {
+      if ((attempt.state === 'succeeded') !== data.success || attempt.evidence !== data.evidence)
+        conflict('回执与已确认的结果冲突')
+      return { id: item.id, duplicate: true }
+    }
+    return saveReceipt(store, p, item, pipeline, data.success, data.evidence)
+  })
+}
+
+export function observationBlocks(store: Store, project: Project, item: Requirement) {
+  const p = project.id,
+    release = current(item)
+  const since = release.attempts.at(-1)?.receivedAt
+  const issues: string[] = []
+  for (const id of release.checks) {
+    const r = project.resources.find((row) => row.id === id)
+    const probe = store.list(p, 'probe', { resource: id, limit: 1 })[0]
+    if (
+      !r ||
+      !probe ||
+      !since ||
+      probe.startedAt <= since ||
+      Date.parse(store.now()) - Date.parse(probe.startedAt) > maxAge ||
+      probe.status !== 'healthy' ||
+      probe.resourceRevision !== resourceRevision(r)
+    ) {
+      issues.push((r?.name ?? id) + ' 需要部署后 10 分钟内有效的健康结果')
+    }
+  }
+  const incidents = ['open', 'acknowledged'].flatMap((status) =>
+    store.list(p, 'incident', { status }),
+  )
+  if (
+    incidents.some(
+      (i) =>
+        i.requirement === item.id ||
+        i.environment === release.environment ||
+        release.checks.includes(i.resource ?? ''),
+    )
+  )
+    issues.push('存在未解决的关联事件')
+  return issues
+}
+
+export function releaseCommand(ctx: Context, c: ReleaseCommand) {
+  const { member, project, store } = ctx
+  const item = loadRequirement(ctx, c, 'operator', 'reviewer', 'developer')
+  requireThat(item.stage === 'release' || item.stage === 'observation', '需要先通过评审和验收', 409)
+  noActiveRun(ctx, item.id)
+  const by = actor(member)
+  let message: string
+  if (c.type === 'release.plan') {
+    authorize(member, 'operator', 'developer')
+    const prior = item.releases.at(-1)
+    requireThat(
+      item.stage === 'release' &&
+        (!prior || ['failed', 'rejected', 'rolledBack'].includes(prior.state)),
+      '当前计划尚未结束',
+    )
+    requireThat(c.artifact !== c.fallback, '发布版本和回退版本必须不同')
+    const target = targetFor(project, c.environment)
+    item.releases.push({
+      id: randomUUID(),
+      at: store.now(),
+      createdBy: by,
+      state: 'requested',
+      environment: target.id,
+      delivery: target.delivery,
+      production: target.production,
+      checks: [...target.checks],
+      artifact: c.artifact,
+      fallback: c.fallback,
+      strategy: c.strategy,
+      targetRevision: revision(project, target),
+      attempts: [],
+    })
+    return update(ctx, item, c.type, target.name + ' · ' + c.artifact)
+  }
+  const release = current(item)
+  switch (c.type) {
+    case 'release.decide': {
+      authorize(member, 'reviewer')
+      const back = release.state === 'rollbackRequested'
+      requireThat(back || release.state === 'requested', '没有待审批的计划', 409)
+      if (c.outcome === 'approve') {
+        validTarget(project, release)
+        const applicant = back ? release.rollbackBy : release.createdBy
+        if (release.production || project.separateReviews)
+          requireThat(applicant?.id !== by.id, '需要由申请人之外的成员审批', 403)
+      }
+      item.decisions.push({
+        actor: by,
+        at: store.now(),
+        outcome: c.outcome,
+        reason: c.reason,
+        revision: item.version,
+        stage: back ? 'rollback' : 'release',
+        releaseId: release.id,
+      })
+      if (back) release.state = c.outcome === 'approve' ? 'rollbackApproved' : release.previous!
+      else release.state = c.outcome === 'approve' ? 'approved' : 'rejected'
+      message = release.state + ' · ' + c.reason
+      break
+    }
+    case 'release.dispatch': {
+      authorize(member, 'operator')
+      validTarget(project, release)
+      const back = release.state === 'rollbackApproved'
+      requireThat(back || release.state === 'approved', '尚未批准或已下发，请勿重复执行', 409)
+      const attempt: Dispatch = {
+        id: randomUUID(),
+        actor: by,
+        at: store.now(),
+        action: back ? 'rollback' : 'deploy',
+        state: release.delivery === 'manual' ? 'waiting' : 'pending',
+      }
+      release.attempts.push(attempt)
+      release.state = back ? 'rollingBack' : 'deploying'
+      message = release.environment + ' · ' + targetArtifact(release, attempt) + ' · ' + attempt.id
+      break
+    }
+    case 'release.receipt': {
+      authorize(member, 'operator')
+      requireThat(
+        release.delivery === 'manual' && !release.production,
+        '流水线发布只能使用经鉴权的回执',
+        403,
+      )
+      requireThat(release.attempts.at(-1)?.id === c.attempt, '发布尝试已过期', 409)
+      return saveReceipt(store, project.id, item, by, c.success, c.evidence)
+    }
+    case 'release.rollback': {
+      authorize(member, 'operator')
+      requireThat(
+        release.state === 'observing' ||
+          release.state === 'failed' ||
+          release.state === 'rollbackFailed',
+        '当前不可申请回滚',
+        409,
+      )
+      release.previous = release.state
+      release.rollbackBy = by
+      release.rollbackReason = c.reason
+      release.state = 'rollbackRequested'
+      message = c.reason
+      break
+    }
+    case 'release.close': {
+      authorize(member, 'operator')
+      requireThat(
+        release.state === 'observing' && item.stage === 'observation',
+        '尚未收到成功部署回执',
+      )
+      validTarget(project, release)
+      const issues = observationBlocks(store, project, item)
+      requireThat(!issues.length, issues.join('，'), 409)
+      release.state = 'closed'
+      release.observed = c.evidence
+      item.stage = 'done'
+      message = c.evidence
+    }
+  }
+  return update(ctx, item, c.type, message)
+}
+
+// Reserve once before I/O. A process crash or ambiguous HTTP result requires reconciliation.
+// A receipt racing the HTTP response wins. Never redeploy a reserved attempt automatically.
+export class Pipelines {
+  readonly config: Config
+  readonly store: Store
+  constructor(config: Config, store: Store) {
+    this.config = config
+    this.store = store
+  }
+  async drain() {
+    const { store, config } = this
+    const rows = store.db
+      .prepare(
+        `SELECT project,id FROM records WHERE kind='requirement' AND status IN ('release','observation') AND json_extract(body,'$.releases[#-1].attempts[#-1].state') IN ('pending','sending')`,
+      )
+      .all()
+    for (const row of rows) {
+      const p = String(row.project),
+        key = String(row.id)
+      const project = config.projects.find((proj) => proj.id === p)
+      if (!project) continue
+      const job = store.atomic(() => {
+        const item = store.get(p, 'requirement', key)
+        const release = current(item),
+          attempt = release.attempts.at(-1)
+        if (!attempt || !['pending', 'sending'].includes(attempt.state)) return
+        const target = project.environments.find((env) => env.id === release.environment)
+        if (
+          !target ||
+          target.delivery !== 'webhook' ||
+          revision(project, target) !== release.targetRevision ||
+          attempt.state === 'sending'
+        ) {
+          if (
+            attempt.state === 'sending' &&
+            Date.parse(store.now()) - Date.parse(attempt.dispatchedAt!) < 30000
+          )
+            return
+          attempt.state = 'uncertain'
+          store.save(p, 'requirement', item)
+          store.event(p, pipeline, {
+            type: 'release.uncertain',
+            subject: attempt.id,
+            requirement: key,
+            note: '需核对流水线与环境配置',
+          })
+          return
+        }
+        attempt.state = 'sending'
+        attempt.dispatchedAt = store.now()
+        store.save(p, 'requirement', item)
+        const payload = event(
+          p,
+          attempt.id,
+          'release.' + attempt.action + '.requested',
+          key,
+          attempt.at,
+          {
+            project: p,
+            requirement: key,
+            release: release.id,
+            attempt: attempt.id,
+            environment: release.environment,
+            action: attempt.action,
+            artifact: targetArtifact(release, attempt),
+            fallback: release.fallback,
+          },
+        )
+        return { payload, target }
+      })
+      if (!job) continue
+      let status = 0
+      try {
+        status = await deliver(job.target.url, config.secret(job.target.signingKey), job.payload)
+      } catch {
+        /* outcome unknown */
+      }
+      store.atomic(() => {
+        const item = store.get(p, 'requirement', key)
+        const attempt = current(item).attempts.at(-1)
+        if (attempt?.id !== job.payload.id || attempt.state !== 'sending') return
+        attempt.state = status >= 200 && status < 300 ? 'waiting' : 'uncertain'
+        store.save(p, 'requirement', item)
+        store.event(p, pipeline, {
+          type: 'release.' + attempt.state,
+          subject: attempt.id,
+          requirement: key,
+          note: status ? 'HTTP ' + status : '连接中断，请核对下发结果',
+        })
+      })
+    }
+  }
+}

@@ -131,7 +131,7 @@ export interface ReleasePlan {
   fallback: string
   strategy: string
 }
-export type DispatchState = 'sending' | 'waiting' | 'uncertain' | 'succeeded' | 'failed'
+export type DispatchState = 'pending' | 'sending' | 'waiting' | 'uncertain' | 'succeeded' | 'failed'
 export interface Dispatch {
   id: string
   action: 'deploy' | 'rollback'
@@ -140,6 +140,8 @@ export interface Dispatch {
   actor: Actor
   evidence?: string
   receivedAt?: string
+  receivedBy?: Actor
+  dispatchedAt?: string
 }
 export interface Release extends ReleasePlan {
   id: string
@@ -162,6 +164,7 @@ export interface Release extends ReleasePlan {
   delivery: 'manual' | 'webhook'
   checks: string[]
   attempts: Dispatch[]
+  previous?: 'observing' | 'failed' | 'rollbackFailed'
   rollbackReason?: string
   rollbackBy?: Actor
   observed?: string
