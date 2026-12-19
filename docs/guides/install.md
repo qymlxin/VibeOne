@@ -103,6 +103,8 @@ Open **集成与插件 → 交付自检** as a project administrator. Or call `G
 
 Address **阻塞** first. Replace reserved example domains and confirm that an independent reviewer can approve without participating in delivery. If CI requires an exact runner tree, keep an approved editing runner online. Check uncertain releases and fresh failed or unknown probes with operations before retrying. **待验证** means a setting or recent observation requires attention. **未启用** marks unused options. **已核对** confirms only the stated local fact.
 
+The **示例地址** count includes configured targets from this project and two shared instance settings, the workspace origin and the optional issuer for enterprise login. If it is blocked, check the [enterprise draft service](intake-drafts.md) and other [connections](connections.md), then the workspace address and the `oidc.issuer` setting in the private `project.json` on the deployment host. Each configured target counts once, including services sharing a host. The report omits the actual addresses. Refresh after applying the reviewed changes. Check login and delivery separately.
+
 Channel, draft, completed run and build evidence covers the previous seven days. Build checks sample up to 12 recent builds and compare them to the current policy. Older evidence can refer to a previous connection or account. Re-test after a configuration change. Scheduled [monitoring](operations.md) and manual checks are distinct. Fresh required manual probes expire after 10 minutes. Refresh before downloading and retain real business acceptance and recovery records alongside the report. See [check design](../design/delivery/readiness.md).
 
 ## Switch existing accounts to enterprise login
