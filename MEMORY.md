@@ -151,3 +151,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The image study now has separate scrollable fields and persistent actions. Tab and reverse Tab, 1280×960 to 320×620 and 720×340, focused errors and corrected input passed in both themes.
 - Applied the tested focus handling to reusable forms. Four Chrome checks passed for retained input, version conflicts, team planning, SRE context and verified image plans. At 320 px the strategy field now ends above the footer.
 - Added a separate deployer workspace, private rotating credentials and a destination-bound SQLite journal. Tested reload, origin checks, competing reservations, restart, receipt identity and conflicting attempts.
+- Added the single-target Kubernetes client. Preflight requires a stable live image for deploy and exact prior generation for rollback. Verified field-level patch, preconditions, deadlines, conflicts and ambiguity in a 17-test slice.
