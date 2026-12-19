@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { contracts } from '../scripts/contracts.ts'
 import { fixture } from './fixtures.ts'
 import { createServer } from '../apps/server/server.ts'
+import { seriesLabels } from '../packages/contracts/prometheus.ts'
 import { command } from '../packages/contracts/commands.ts'
 
 test('each documented API operation exists with matching parameters, credentials and self-contained references', async (t) => {
@@ -81,6 +82,25 @@ test('each documented API operation exists with matching parameters, credentials
   assert.equal(docs['command.schema.json'].oneOf?.length, command.options.length)
   const { $schema: _dialect, ...raw } = docs['command.schema.json']
   assert.deepEqual(api.components.schemas.Command, raw)
+})
+
+test('public schema patterns avoid Unicode property escapes while the live contract checks the full alphabet', () => {
+  const documents = contracts('0.3.0')
+  let patterns = 0
+  JSON.stringify(documents, (key, value) => {
+    if (key === 'pattern' && typeof value === 'string') {
+      patterns++
+      assert.doesNotMatch(value, /\\[pP]\{/)
+      assert.doesNotThrow(() => new RegExp(value, 'u'))
+    }
+    return value
+  })
+  assert.ok(patterns > 40)
+  const valid = (value: string) => seriesLabels.safeParse([{ name: 'service', value }]).success
+  assert.ok(valid('客户中心_1'))
+  assert.ok(valid('𠮷'.repeat(128)))
+  for (const invalid of ['𠮷'.repeat(129), 'emoji✨', 'alpha"', '\u200b', 'a b', 'bad\n', 'x{y}'])
+    assert.equal(valid(invalid), false)
 })
 
 test('contract export runs independently of customer configuration and refuses replacement', (t) => {

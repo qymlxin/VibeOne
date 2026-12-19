@@ -15,7 +15,16 @@ const label = z.strictObject({
     .string()
     .regex(/^[A-Za-z_]\w{0,62}$/)
     .refine((name) => !name.startsWith('__') && !['constructor', 'prototype'].includes(name)),
-  value: z.string().regex(/^[-\p{L}\p{N}\p{M}_.:@%/+\[\]~]{1,128}$/u),
+  // The runtime alphabet counts Unicode code points. Avoid a UTF-16 length check here.
+  value: z
+    .string()
+    .regex(/^[^\u0000-\u0020\u007f-\u009f]+$/)
+    .refine((text) => /^[-\p{L}\p{N}\p{M}_.:@%/+\[\]~]{1,128}$/u.test(text))
+    .meta({
+      minLength: 1,
+      maxLength: 128,
+      description: 'Use Unicode letters, numbers, marks or the literal characters -_.:@%/+[]~.',
+    }),
 })
 export const seriesLabels = z
   .array(label)

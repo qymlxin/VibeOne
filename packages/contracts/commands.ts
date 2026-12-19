@@ -170,11 +170,16 @@ const findingText = z
 // Keep this separate from generic notes and SDK output.
 const proofText = z
   .string()
-  .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ud800-\udfff]+$/u)
+  .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+$/)
+  .refine((text) => !/[\ud800-\udfff]/u.test(text))
   .trim()
   .min(1)
   .max(2400)
-  .regex(/[^\p{White_Space}\p{Cf}\p{Default_Ignorable_Code_Point}]/u)
+  .regex(/\S/)
+  .refine((text) => /[^\p{White_Space}\p{Cf}\p{Default_Ignorable_Code_Point}]/u.test(text))
+  .describe(
+    'Use valid Unicode with visible text. Whitespace, formatting and default-ignorable characters alone are rejected.',
+  )
 const work = [
   revision.extend({
     type: z.literal('requirement.update'),
