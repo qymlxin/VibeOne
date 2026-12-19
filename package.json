@@ -49,6 +49,7 @@
     "verify:runtimes": "node --experimental-strip-types scripts/runtime-lab.ts",
     "verify:kubernetes": "node --experimental-strip-types scripts/check-kubernetes.ts",
     "verify:monitoring": "node --experimental-strip-types scripts/monitoring-lab.ts",
+    "verify:intake": "node --experimental-strip-types scripts/intake-lab.ts",
     "verify:integrations": "node --experimental-strip-types scripts/integration-lab.ts",
     "test:ui": "playwright test",
     "prototype:build": "npm run build --prefix prototype/delivery"

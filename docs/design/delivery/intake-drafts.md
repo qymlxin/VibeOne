@@ -29,3 +29,7 @@ Open a read-only page of 20 current-user summaries in the same dialog. Reuse the
 ### Overlapping notices
 
 On a 320 px screen an earlier success notice can cover the button that reveals all originals. Hide earlier notices while a draft dialog is open. Show discard confirmation in the draft list so it stays readable. Verify while the notice is still present, without waiting for its timer.
+
+## Isolated transport rehearsal
+
+Start a temporary host and a loopback HTTPS receiver with a one-day certificate trusted only by this process. Activate the endpoint through the same reviewed plan and private credential file an operator uses. Collect two synthetic CloudEvents over the application API. Confirm that intake, previews and a stale approval leave the receiver untouched. Exercise a redirect and an unrelated response, then obtain a valid draft. Reopen the database, recover the draft without sending again and adopt it with a changed title. The fixture must reject any sender, origin or source ID leaking into the body. Report only the stage and outcome. Remove the temporary instance and certificates on exit.
