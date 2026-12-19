@@ -4,6 +4,46 @@
 
 Bring chat messages and issues into a shared requirement. Review the design, split implementation work, verify a release and connect production incidents back to the original request. Companies host their own instance and use their own credentials. Coding runs are limited to the official Codex SDK and Claude Agent SDK.
 
+![A requirement with acceptance criteria, tasks, sources and delivery stages](docs/images/workspace.png)
+
+## Run locally
+
+Use Node.js 22.18+ and npm 10. From the project root run the following.
+
+```sh
+npm ci
+npm run demo
+```
+
+Open [the workspace](http://127.0.0.1:4317/). The loopback demo signs in automatically and needs no external account. Its projects are samples. Keep private data out of the demo.
+
+- Combine a customer request and a support ticket in [the inbox](http://127.0.0.1:4317/#/VO/inbox).
+- Verify a two-page replenishment prototype in [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design).
+- Inspect [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks) for dependencies and handoffs, then see the observation gate in [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery).
+
+## Enterprise pilot
+
+| Guide | What to set up |
+| --- | --- |
+| [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |
+| [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
+| [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub Issues, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
+| [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, six resource types, Prometheus, incidents, recovery and rollback. |
+| [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
+
+Use one instance per company with a single SQLite writer. Keep workers, vendor credentials and production deployment authority separate. The service delegates deployment to the customer’s own pipeline. A human approves each gate. Operators need a verified result and fresh observations to close a delivery. The current UI is in Simplified Chinese.
+
+## Verify locally
+
+```sh
+npm run check
+npm run verify:integrations
+npx playwright install chromium
+VIBEONE_BROWSER=chromium npm run test:ui
+```
+
+The integration exercise uses temporary loopback endpoints and a simulated pipeline. Optional tests against real Prometheus, Alertmanager and PostgreSQL are described in [operations](docs/guides/operations.md). See [all designs](docs/README.md) and [research](docs/design/delivery/research.md).
+
 ## Moving from the desktop
 
 This branch replaces the conversation-first desktop, its local execution bridges and native packaging with a web workspace, service and isolated runner. The last desktop source remains at [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). Historical documentation under `docs/archive` describes that version. Keep desktop data separate. There is no automatic import, shared token store or downgrade migration. Existing plugin executables cannot be loaded into the delivery service.

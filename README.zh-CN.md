@@ -4,6 +4,46 @@
 
 将聊天消息与工单整理为共同维护的需求，评审设计、拆解开发、验证发布，再把生产事件关联回原始业务问题。企业独立部署，使用自有凭据。编码执行仅通过官方 Codex SDK 与 Claude Agent SDK。
 
+![需求详情、验收标准、任务、来源和交付阶段](docs/images/workspace.png)
+
+## 本机体验
+
+使用 Node.js 22.18 或以上版本及 npm 10。在项目根目录运行以下命令。
+
+```sh
+npm ci
+npm run demo
+```
+
+打开[工作台](http://127.0.0.1:4317/)。演示仅监听本机，自动登录，无需外部账号。项目均为样例，请勿录入敏感信息。
+
+- 在[收件箱](http://127.0.0.1:4317/#/VO/inbox)将客户消息与支持工单整理为同一需求。
+- 打开 [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design)，验证两页补货提醒原型。
+- 打开 [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks)查看任务依赖和分工，再到 [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery)检查上线观察条件。
+
+## 企业试点
+
+| 指南 | 涵盖内容 |
+| --- | --- |
+| [安装与登录](docs/guides/install.zh-CN.md) | 独立企业实例、项目权限、六类人员角色、OIDC 与个人密钥。 |
+| [交付一项需求](docs/guides/workflow.zh-CN.md) | 九个阶段、十类 AI 角色、版本化原型、任务证据、评审与隔离编码执行器。 |
+| [对接企业系统](docs/guides/integration.zh-CN.md) | 飞书、钉钉、GitHub Issues、CloudEvents、可选方舟或百炼整理草稿、CDEvents 构建与签名发布链路。 |
+| [部署与运维](docs/guides/operations.zh-CN.md) | Compose 和 Kubernetes、六类运维资源、Prometheus、事件、恢复与回滚。 |
+| [扩展 SDK](packages/plugin-sdk/README.zh-CN.md) | 签名事件接收、工单封装、构建与部署辅助函数。 |
+
+每家公司单独部署实例，使用单个 SQLite 写入进程。执行器、供应商凭据、生产部署权限彼此隔离。实际部署由企业现有流水线执行。关键节点由人确认，运维根据已核实的结果和最新健康证据完成交付。当前界面使用简体中文。
+
+## 本地验证
+
+```sh
+npm run check
+npm run verify:integrations
+npx playwright install chromium
+VIBEONE_BROWSER=chromium npm run test:ui
+```
+
+接入演练使用本机临时端点与模拟流水线。使用真实 Prometheus、Alertmanager、PostgreSQL 的可选测试见[运维手册](docs/guides/operations.zh-CN.md)。另见[全部设计](docs/README.zh-CN.md)和[开源调研](docs/design/delivery/research.zh-CN.md)。
+
 ## 从桌面版切换
 
 本分支将以会话为主的桌面版、本地执行桥和原生打包替换为网页工作台、服务与独立执行器。旧版源码保留于 [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)。`docs/archive` 仅描述历史版本。桌面数据独立保留，不做自动导入、凭据共享或降级迁移。旧的可执行插件不会被加载到交付服务。

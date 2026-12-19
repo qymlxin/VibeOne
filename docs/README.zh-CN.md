@@ -1,3 +1,31 @@
 # 交付平台文档
 
-先读[产品](design/delivery/product.zh-CN.md)、[页面](design/delivery/interface.zh-CN.md)、[验证](design/delivery/validation.zh-CN.md)、[调研](design/delivery/research.zh-CN.md)和[架构](adr/0002-delivery-platform.zh-CN.md)。`archive` 下的文件仅适用于历史桌面版。
+[English](README.md) · [VibeOne](../README.zh-CN.md) · [术语表](../GLOSSARY.zh-CN.md) · [架构决策](adr/0002-delivery-platform.zh-CN.md)
+
+## 使用指南
+
+1. [启动企业实例与配置身份](guides/install.zh-CN.md)
+2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md)
+3. [对接聊天、工单、构建、发布回执和订阅](guides/integration.zh-CN.md)
+4. [部署、监控、备份与恢复](guides/operations.zh-CN.md)
+
+## 设计记录
+
+- [开源调研](design/delivery/research.zh-CN.md)
+- [产品与角色](design/delivery/product.zh-CN.md)
+- [页面设计](design/delivery/interface.zh-CN.md)
+- [原型验证](design/delivery/validation.zh-CN.md)
+- [需求原型走查](design/delivery/wireframes.zh-CN.md)
+- [服务与存储](design/delivery/service.zh-CN.md)
+- [身份管理](design/delivery/identity.zh-CN.md)
+- [独立审批](design/delivery/accountability.zh-CN.md)
+- [AI 协作](design/delivery/collaboration.zh-CN.md)
+- [代码评审](design/delivery/code-review.zh-CN.md)
+- [构建检查](design/delivery/builds.zh-CN.md)
+- [发布互斥](design/delivery/environments.zh-CN.md)
+- [会话连续性](design/delivery/continuity.zh-CN.md)
+- [接入演练](design/delivery/integration-lab.zh-CN.md)
+- [运维摘要](design/delivery/telemetry.zh-CN.md)
+- [运维恢复](design/delivery/operations.zh-CN.md)
+
+`archive` 仅描述历史桌面版。旧工具与路径请查阅对应历史版本。

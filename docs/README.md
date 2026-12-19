@@ -1,3 +1,31 @@
 # Delivery documentation
 
-Start with the [product](design/delivery/product.md), [UI](design/delivery/interface.md), [validation](design/delivery/validation.md), [research](design/delivery/research.md) and [architecture](adr/0002-delivery-platform.md). Files under `archive` apply only to the earlier desktop.
+[简体中文](README.zh-CN.md) · [VibeOne](../README.md) · [Glossary](../GLOSSARY.md) · [Decision](adr/0002-delivery-platform.md)
+
+## Guides
+
+1. [Install a company instance and configure identity](guides/install.md)
+2. [Deliver a requirement and run official SDK workers](guides/workflow.md)
+3. [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
+4. [Deploy, monitor, back up and restore](guides/operations.md)
+
+## Design records
+
+- [Research](design/delivery/research.md)
+- [Product and roles](design/delivery/product.md)
+- [Workspace](design/delivery/interface.md)
+- [Prototype verification](design/delivery/validation.md)
+- [Design prototypes](design/delivery/wireframes.md)
+- [API and storage](design/delivery/service.md)
+- [Identity](design/delivery/identity.md)
+- [Independent approval](design/delivery/accountability.md)
+- [AI handoffs](design/delivery/collaboration.md)
+- [Change review](design/delivery/code-review.md)
+- [CI checks](design/delivery/builds.md)
+- [Release ownership](design/delivery/environments.md)
+- [Account sessions](design/delivery/continuity.md)
+- [Integration exercise](design/delivery/integration-lab.md)
+- [Runtime evidence](design/delivery/telemetry.md)
+- [Operations](design/delivery/operations.md)
+
+Files under `archive` describe the earlier desktop product. Consult that revision for old tools and paths.

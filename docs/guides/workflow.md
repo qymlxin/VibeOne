@@ -65,3 +65,11 @@ For Claude Code use `ANTHROPIC_API_KEY_FILE`. Plain `OPENAI_API_KEY`, `ANTHROPIC
 ```sh
 npm run runner:export -- --requirement SHOP-1 --base "$BASE_COMMIT" --tree "$REVIEWED_TREE" --to /srv/review/SHOP-1-v1
 ```
+
+## Walk through a page prototype
+
+Open [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design) in a fresh demo and choose 验证原型. Switch between desktop and phone, fill a sample field, and follow each primary action in order. Inspect loading and empty states, then select error and retry. Browser layout checks render all pages at 320 and 720 CSS pixels across four states. Verify wording and behavior yourself, then record a pass or note necessary revisions. Trial values are discarded. The action buttons simulate navigation only.
+
+Add up to six pages in the design form or edit screens proposed by the designer in AI collaboration. Keep real customer information out of examples. List elements, form fields and summaries accept plain text only. Every prototype requires a passing record before submission. Set `requirePrototype: true` on a project, or initialize with `--prototype`, to require screens even when normally optional. A revision requires another walkthrough. A passing layout check does not establish functional coverage. [Design and limits](../design/delivery/wireframes.md).
+
+![Prototype walkthrough and device controls](../images/prototype.png)

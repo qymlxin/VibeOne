@@ -65,3 +65,11 @@ npm run worker
 ```sh
 npm run runner:export -- --requirement SHOP-1 --base "$BASE_COMMIT" --tree "$REVIEWED_TREE" --to /srv/review/SHOP-1-v1
 ```
+
+## 验证页面原型
+
+在新演示库打开 [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design)，选择“验证原型”。切换桌面与手机，试填一个字段，逐页点击主操作。检查加载与空数据状态，再切到错误态并重试。浏览器对所有页面在 320 与 720 CSS 像素下的四种状态做布局检查。人工核对文案和行为，再写下通过或需修改的结论。试填内容会丢弃，主操作仅模拟流程跳转。
+
+在编写方案时添加最多六页原型，也可以编辑 AI 协作中交互设计角色提出的页面。示例不得使用真实客户资料。列表、表单与摘要只接收纯文本。附有原型的方案必须通过走查才能送审。项目可设置 `requirePrototype: true`，或初始化时使用 `--prototype`，强制所有需求包含页面原型。修订后重新走查。布局通过不能代替真实功能测试。查看[设计与限制](../design/delivery/wireframes.zh-CN.md)。
+
+![原型走查及设备切换](../images/prototype.png)
