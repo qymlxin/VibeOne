@@ -4,16 +4,31 @@ import { draft, type Draft } from './connections.ts'
 import { hostConfig, hostIdentity, type HostConfig } from './host.ts'
 import { packagePattern } from './images.ts'
 import { origin, receiverConfig, type Destination } from './receiver.ts'
-import { traffic, isGateway } from './runtime.ts'
+import { isGateway, type RouteFile } from './runtime.ts'
+import {
+  buildTemplate,
+  collectPaths,
+  scopeFor,
+  toRouteFile,
+  type RouteDraft,
+  type TrafficTemplate,
+} from './gateway-rules.ts'
 
 export type Driver = keyof typeof engineLabels | 'kubernetes'
 export type PoolInput = { pool: string; host: string; port: string; weight: string }
-export type ReceiverInput = { driver: Driver; project: string; values: Inputs; pools: PoolInput[] }
+export type ReceiverInput = {
+  driver: Driver
+  project: string
+  values: Inputs
+  pools: PoolInput[]
+  paths?: RouteDraft[]
+}
 export type Prepared = {
   config: HostConfig | Destination
   identity: string
   entries: Draft[]
-  route?: { traffic: z.infer<typeof traffic> }
+  route?: RouteFile
+  template?: TrafficTemplate
 }
 
 function add(kind: string, values: Inputs) {
@@ -43,6 +58,7 @@ const labels: Record<string, string> = {
   'profile.entryPoint': '入口名称',
   'profile.checksum': '基准文件 sha256 摘要',
   'profile.project': 'Compose 项目名',
+  'profile.paths': '路径授权，每个健康检查地址须由该路径独立响应',
   'profile.pools': '上游名称、地址和端口，各上游必须唯一',
   kubernetes: '集群 API 地址，请使用无路径的 HTTPS 地址',
   'image.uid': 'Deployment UID',
@@ -166,6 +182,8 @@ export async function prepareReceiver(
     port: number(v.receiverPort),
     rolloutSeconds: number(v.rollout),
   }
+  if (request.paths && (!isGateway(driver) || request.paths.length < 2))
+    throw Error('多路径网关至少需要两条路径。')
   if (driver === 'kubernetes') {
     const config = parse(receiverConfig, {
       ...base,
@@ -198,7 +216,18 @@ export async function prepareReceiver(
     )
     return { entries, config, identity: uid }
   }
-  const profile = hostDetails(request)
+  const paths =
+    request.paths &&
+    collectPaths(
+      request.paths,
+      pools.map((p) => p.pool),
+    )
+  const profile = {
+    ...hostDetails(request),
+    ...(paths
+      ? { prefix: scopeFor(paths), paths: paths.map(({ prefix, pools }) => ({ prefix, pools })) }
+      : {}),
+  }
   if (profile.port === base.port) throw Error('服务与接收器必须使用不同端口。')
   const config = parse(hostConfig, { ...base, package: v.package, profile })
   const contract = hostIdentity(config)
@@ -207,7 +236,8 @@ export async function prepareReceiver(
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(contract.source))
   const identity =
     'sha256:' + Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
-  const { runtime } = contract.bind(identity).spec
+  const { spec } = contract.bind(identity)
+  const { runtime } = spec
   entries.push(
     add('runtime', {
       ...resource,
@@ -219,13 +249,16 @@ export async function prepareReceiver(
       package: runtime.package,
     }),
   )
-  if (isGateway(driver)) {
-    const distribution = traffic.safeParse(
-      pools.map((r) => ({ pool: r.pool, weight: number(r.weight) })).filter((r) => r.weight !== 0),
-    )
-    if (!distribution.success)
-      throw Error('每个上游权重须为 0 至 100 的整数，最多同时启用 8 个，合计 100%。')
-    return { entries, config, identity, route: { traffic: distribution.data } }
+  if ('pools' in config.profile) {
+    const rows =
+      paths ??
+      collectPaths(
+        [{ prefix: config.profile.prefix, weights: pools.map((p) => p.weight) }],
+        pools.map((p) => p.pool),
+      )
+    const route = toRouteFile(rows.map(({ prefix, traffic }) => ({ prefix, traffic })))
+    const template = buildTemplate(spec, config.profile, route)
+    return { entries, config, identity, route, template }
   }
   return { entries, config, identity }
 }

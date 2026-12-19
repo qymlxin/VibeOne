@@ -125,3 +125,45 @@ test('receiver planner rejects incomplete or unsafe profiles before emitting any
   dormant.pools[1]!.port = dormant.pools[0]!.port
   await assert.rejects(prepareReceiver(dormant), /上游/)
 })
+
+test('gateway setup separates per-path permissions, weights, and private endpoints', async () => {
+  for (const driver of ['nginx', 'traefik', 'caddy', 'haproxy'] as const) {
+    const req = load(driver)
+    req.paths = [
+      { prefix: '/orders/', weights: ['100', '0'] },
+      { prefix: '/orders/admin/', weights: [null, '100'] },
+      { prefix: '/billing/', weights: ['50', '50'] },
+    ]
+    const base = await prepareReceiver(req)
+    const { profile, spec } = resolveHost(base.config)
+    if (!('pools' in profile)) throw Error()
+    assert.equal(spec.runtime.profile, base.identity)
+    assert.equal(spec.runtime.scope, profile.host + ' /')
+    assert.deepEqual(
+      profile.paths?.map((p) => p.pools),
+      [['blue', 'green'], ['green'], ['blue', 'green']],
+    )
+    assert.deepEqual(
+      base.template?.paths.map((p) => p.pools),
+      profile.paths?.map((p) => p.pools),
+    )
+    assert.deepEqual(base.route?.routes?.[0]?.traffic, [{ pool: 'blue', weight: 100 }])
+    assert.doesNotMatch(
+      JSON.stringify([base.template, base.route, base.entries]),
+      /127\.0\.0\.1|\/srv|9101|9102/,
+    )
+    const plan = makePlan(inventory, base.entries)
+    const { updated, review } = compileConnections(clean, plan)
+    assert.deepEqual(review.issues, [])
+    assert.deepEqual(boundRuntime(updated, req.values.environment!)?.target, spec.runtime)
+    assert.doesNotMatch(JSON.stringify(plan), /billing|admin|blue|green/)
+    req.paths[0]!.weights = ['25', '75']
+    const adjusted = await prepareReceiver(req)
+    assert.equal(adjusted.identity, base.identity)
+    assert.notDeepEqual(adjusted.route, base.route)
+    req.paths[1]!.weights = ['0', '100']
+    assert.notEqual((await prepareReceiver(req)).identity, base.identity)
+    req.values.probe = '/admin'
+    await assert.rejects(prepareReceiver(req), /路径授权/)
+  }
+})
