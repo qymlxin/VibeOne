@@ -118,6 +118,7 @@ Start with the scenario below. Each section pairs operating instructions with de
 ## Observe, respond and recover
 
 - [Deploy, observe and recover VibeOne](guides/operations.md)
+- [Workspace opening and TLS gateway measurements](guides/capacity-0.3.md)
 - [Monitor Linux memory and a writable volume](guides/node-capacity.md)
 - [Monitor a gateway certificate and DNS records](guides/domain-health.md)
 - [Monitor named Kubernetes resources](guides/kubernetes-objects.md)

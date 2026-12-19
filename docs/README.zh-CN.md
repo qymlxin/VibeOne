@@ -118,6 +118,7 @@
 ## 巡检、处置与恢复
 
 - [部署、观测与恢复 VibeOne](guides/operations.zh-CN.md)
+- [工作台首轮访问与 TLS 网关实测](guides/capacity-0.3.zh-CN.md)
 - [检查 Linux 内存与可写卷](guides/node-capacity.zh-CN.md)
 - [巡检网关证书和 DNS 记录](guides/domain-health.zh-CN.md)
 - [巡检指定的 Kubernetes 对象](guides/kubernetes-objects.zh-CN.md)
