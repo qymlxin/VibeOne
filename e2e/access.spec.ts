@@ -41,7 +41,7 @@ test('sessions hide private content, reject bad keys and enforce read-only permi
 test('choose an official engine, receive an isolated fixture and review a draft before saving', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   const { dialog, button, click, fill, choose, submit } = desk(page)
   const worker = async (kind: string, data: unknown) => {
     const response = await request.post(privateUrl + '/api/runners/ONE/' + kind, {
@@ -81,7 +81,8 @@ test('choose an official engine, receive an isolated fixture and review a draft 
     completion: {
       status: 'succeeded',
       result: {
-        checkpoint,
+        checkpoint: { ...checkpoint, files: 2 },
+        changes: ['src/orders.ts', 'README.md'],
         brief,
         summary:
           '**来自测试夹具**\n\n![hidden](https://invalid.example/image) <script>never()</script>',
@@ -92,6 +93,19 @@ test('choose an official engine, receive an isolated fixture and review a draft 
   await expect(page.locator('h1')).toHaveText('确认周报周期')
   await expect(page.locator('.summary')).toContainText('来自测试夹具')
   await expect(page.locator('.summary img,.summary script')).toHaveCount(0)
+  const review = page.locator('.checkpoint')
+  await expect(review).toContainText('需求累计改动')
+  await review.locator('summary').focus()
+  await page.keyboard.press('Enter')
+  await expect(review.locator('.export')).toContainText(
+    '--base ' + checkpoint.base + ' --tree ' + checkpoint.tree,
+  )
+  await page.setViewportSize({ width: 320, height: 780 })
+  expect(await review.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
+  await review.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('checkout.png') })
+  await page.setViewportSize({ width: 1440, height: 960 })
+  expect((await new AxeBuilder({ page }).include('.checkpoint').analyze()).violations).toEqual([])
   await click('核对需求草稿')
   await expect(dialog.locator('[name=title]')).toHaveValue(brief.title)
   await submit('保存修改')

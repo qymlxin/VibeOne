@@ -28,6 +28,7 @@ import { engineText, roleText, runText, stagesText, when } from './labels.ts'
 import { DefinitionForm, DesignForm, revision } from './forms.tsx'
 import { blocked, DesignBody, readyTask, type DetailProps } from './work.tsx'
 import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
+import { CheckoutReview } from './checkpoint.tsx'
 
 const Summary = lazy(() => import('./summary.tsx'))
 function permits(me: Member, role: Role) {
@@ -40,6 +41,7 @@ const problems: Record<string, string> = {
   sdk_error: '请核对官方 SDK 的授权、额度、网络和服务状态。',
   assignment_changed: '权限、依赖或需求版本已变化，请核对后重新发起。',
   invalid_output: '结果未通过结构验证，未采纳任何建议。',
+  checkout_changed: '检出已变化，协作已停止。请在执行器核对文件，再决定是否重新发起。',
   workspace_error: '请管理员检查执行器的检出目录、Git 仓库和权限。',
   timeout: '执行超时，请核查工作区后再发起新任务。',
   credentials: '执行器凭据不可用，请管理员检查配置。',
@@ -389,9 +391,17 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
               )}
             </>
           )}
-          {result.changes && (
+          {result.checkpoint && (
+            <CheckoutReview
+              key={run.id}
+              requirement={run.requirement}
+              record={result.checkpoint}
+              listed={result.changes?.length ?? 0}
+            />
+          )}
+          {!!result.changes?.length && (
             <details className="foldout">
-              <summary>检出中的改动 · {result.changes.length} 个文件</summary>
+              <summary>已列文件 · {result.changes.length}</summary>
               {result.changes.map((path, i) => (
                 <div key={i}>
                   <code>{path}</code>
