@@ -73,6 +73,20 @@ export function MonitorStudy({ Modal }) {
         <>
           <section className="record">
             <strong>{name}</strong>
+            {job && (
+              <span
+                style={{
+                  marginInlineStart: 8,
+                  background: 'var(--soft)',
+                  color: 'var(--warn)',
+                  borderRadius: 5,
+                  fontSize: 12,
+                  padding: '2px 8px',
+                }}
+              >
+                已过期
+              </span>
+            )}
             <p>
               {job
                 ? 'Kubernetes · Job · 平台组 · orders-job'
@@ -80,6 +94,12 @@ export function MonitorStudy({ Modal }) {
                   ? filter + ' · 平台工程 · orders-edge'
                   : '业务探针 · 平台工程 · orders-api'}
             </p>
+            {job && (
+              <p>
+                Job · 成功 1 次 · 2026-12-18 22:45:00 UTC 完成 · 有效期 45
+                分钟。上次检查已过期，请重新检查。
+              </p>
+            )}
             <MonitorView
               data={data}
               name={name}
