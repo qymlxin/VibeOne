@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Bell } from 'lucide-react'
-import { NotificationList } from '../../apps/web/src/notification-view.tsx'
+import { NotificationList } from './preview-notice.tsx'
 const mock = [
   ['VO-129', '订单中心支持批量导出', { kind: 'review', stage: 'review', actor: '顾星辰' }],
   ['VO-128', '移动端结算页增加地址校验', { kind: 'deadline', due: '2026-12-17', tasks: 2 }],
@@ -19,6 +19,19 @@ const mock = [
   source,
   at: '2026-12-19T0' + (9 - index) + ':50:00.000Z',
   read: index > 3,
+}))
+const incidents = [
+  ['退款明细的批量下载耗时偏高', 'action', 2, '2026-12-18'],
+  ['库存变化记录延迟', 'handover'],
+  ['缩略图读取超时', 'claim'],
+  ['订单同步延迟', 'verify', 1],
+  ['连接池曾超过上限', 'review'],
+  ['支付回调重试', 'action', 1, '2026-12-19'],
+].map(([title, event, count, due], i) => ({
+  ...mock[i],
+  requirement: i === 0 ? 'VO-128' : undefined,
+  title,
+  source: { kind: 'incident', event, incident: 'ops-' + i, count, due },
 }))
 export function NotificationsStudy({ Modal }) {
   const [mode, change] = useState('normal')
@@ -111,20 +124,22 @@ export function NotificationsStudy({ Modal }) {
           value={mode}
           onChange={(e) => {
             write(
-              e.target.value === 'findings'
-                ? mock.map((m, i) =>
-                    i < 2
-                      ? {
-                          ...m,
-                          source: {
-                            kind: 'finding',
-                            stage: i === 0 ? 'review' : 'codeReview',
-                            count: i === 0 ? 2 : 1,
-                          },
-                        }
-                      : m,
-                  )
-                : mock,
+              e.target.value === 'incidents'
+                ? incidents
+                : e.target.value === 'findings'
+                  ? mock.map((m, i) =>
+                      i < 2
+                        ? {
+                            ...m,
+                            source: {
+                              kind: 'finding',
+                              stage: i === 0 ? 'review' : 'codeReview',
+                              count: i === 0 ? 2 : 1,
+                            },
+                          }
+                        : m,
+                    )
+                  : mock,
             )
             change(e.target.value)
             show('')
@@ -133,6 +148,7 @@ export function NotificationsStudy({ Modal }) {
           {Object.entries({
             normal: '正常',
             findings: '评审问题',
+            incidents: '事件响应',
             long: '长字段',
             empty: '空',
             concurrent: '并发',
