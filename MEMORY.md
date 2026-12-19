@@ -90,3 +90,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added a role-by-role delivery walkthrough, worker setup, provider boundaries and verified checkout handoff directions.
 - Verified the ticket and command curl examples against a fresh SHOP instance, including duplicate requests. Documented chat intake, draft-only providers, CI and signed deployment reconciliation.
 - The lab previously reused its QA contributor for final review. Added an independent tester identity and verify that their code and acceptance approval attempts are refused.
+- Added isolated Prometheus scrape, firing and recovery tests, Alertmanager route and single-Deployment read role. promtool 3.17.0, amtool 0.35.1 and kubeconform validated the samples offline.

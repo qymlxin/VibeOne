@@ -11,3 +11,7 @@
 通过 [SQLite 在线备份 API](https://www.sqlite.org/backup.html) 在新目录创建一致快照，记录摘要、结构版本与审计序号。验收前验证完整性。快照按客户敏感数据保护，普通校验和只用于发现意外损坏。密钥、配置、执行器仓库另行备份。
 
 恢复只能使用新目录。用单次事务中止在途执行，清空租约和排队提示，暂停未完成的插件投递并标记待核对的流水线请求。在相关项目记录恢复事件。保留原库用于回退，切流前对比回执、审计和上游事件。测试包含在线写入、意外损坏副本、重复目标与重启。
+
+## 监控接入模板
+
+[Prometheus 抓取配置](https://prometheus.io/docs/prometheus/latest/configuration/configuration/)和 [Alertmanager 接收器](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)分别使用不同的挂载凭据与 HTTPS。只有明确标注项目的告警才能进入该项目。按单独事件分组，避免截断导致恢复消息丢失。保留客户现有路由。提供业务告警示例与触发、恢复规则测试。避免以未解决事件数量反复创建新事件。[Kubernetes RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)仅允许读取一个指定 Deployment，由集群管理员绑定身份。用上游校验器离线验证样例。

@@ -1,0 +1,15 @@
+groups:
+  - name: orders-availability
+    interval: 30s
+    rules:
+      - alert: OrdersTargetDown
+        expr: up{job="orders"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          vibeone_project: SHOP
+          vibeone_environment: live
+          vibeone_resource: api
+        annotations:
+          summary: "Orders target unavailable"
+          description: "Scrape failed for {{ $labels.instance }}. Check the service and scrape path."
