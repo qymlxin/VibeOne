@@ -87,16 +87,23 @@ export async function prepare(
     throw Error('Checkout does not belong to this repository')
   return { cwd, path, base: record.base }
 }
+// Apply at every depth, including the root. This is a last filter, not a secret scanner.
 const excluded = [
   '.env*',
-  '**/.env*',
   '*.pem',
   '*.key',
   '*.p12',
-  '**/.ssh/**',
+  '*.pfx',
+  '*.jks',
+  '.ssh/**',
   '.npmrc',
-  '**/.npmrc',
-].map((glob) => ':(exclude,glob)' + glob)
+  '.netrc',
+  '.aws/**',
+  '.kube/**',
+  '.pypirc',
+  'id_rsa',
+  'id_ed25519',
+].map((glob) => ':(exclude,glob,icase)**/' + glob)
 export async function snapshot(checkout: Checkout, shareDiff: boolean) {
   const { cwd, path, base } = checkout
   const scratch = await mkdtemp(join(path, '.review-'))

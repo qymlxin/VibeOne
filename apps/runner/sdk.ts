@@ -63,8 +63,20 @@ export function insideCheckout(cwd: string, path: string): boolean {
   let current = cwd
   for (const component of rel.split(sep)) {
     if (
-      ['.git', '.claude', '.codex'].includes(component.toLowerCase()) ||
-      /^\.env($|\.)/i.test(component)
+      [
+        '.git',
+        '.claude',
+        '.codex',
+        '.ssh',
+        '.npmrc',
+        '.netrc',
+        '.aws',
+        '.kube',
+        '.pypirc',
+        'id_rsa',
+        'id_ed25519',
+      ].includes(component.toLowerCase()) ||
+      /^\.env|\.(pem|key|p12|pfx|jks)$/i.test(component)
     )
       return false
     current = join(current, component)

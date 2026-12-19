@@ -156,6 +156,10 @@ test('file permission hook rejects escapes and private files', (t) => {
     '.git/config',
     '.env',
     '.env.local',
+    'sub/secret.PEM',
+    'sub/.kube/config',
+    '.aws/credentials',
+    'src/private.key',
     '.codex/config.toml',
   ])
     assert.equal(insideCheckout(dir, path), false)

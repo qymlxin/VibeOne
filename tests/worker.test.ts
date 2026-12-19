@@ -49,6 +49,21 @@ test('isolated clones retain work between roles, include untracked changes, and 
   writeFileSync(join(one.cwd, 'new.txt'), 'new file\n')
   writeFileSync(join(one.cwd, '.env'), 'SECRET')
   writeFileSync(join(one.cwd, 'test.pem'), 'private')
+  for (const secret of [
+    '.netrc',
+    'sub/a.KEY',
+    'sub/nested/b.p12',
+    'sub/id_rsa',
+    '.ssh/config',
+    'src/.env.local',
+    'src/.aws/credentials',
+    '.kube/config',
+    'vault/sub/.npmrc',
+  ]) {
+    const path = join(one.cwd, secret)
+    mkdirSync(join(path, '..'), { recursive: true })
+    writeFileSync(path, 'private')
+  }
   assert.deepEqual(await prepare(repo, root, 'ONE-1'), one)
   assert.equal(readFileSync(join(two.cwd, 'hello.txt'), 'utf8'), 'before\n')
   assert.equal(git(repo, 'status', '--porcelain'), '')
