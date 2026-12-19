@@ -9,7 +9,7 @@ import {
   checkpoint,
   testKey,
 } from '../tests/fixtures.ts'
-import { privateUrl } from './urls.ts'
+import { freshUrl, privateUrl } from './urls.ts'
 import { desk } from './support.ts'
 import type { IncidentSnapshot } from '../packages/contracts/incident-review.ts'
 
@@ -384,4 +384,24 @@ test('an action reminder opens the exact event and only the operator feed receiv
   } finally {
     await c.close()
   }
+})
+
+test('fresh VO-128 delivery, corrective queue and notifications point at the same response', async ({
+  page,
+}, info) => {
+  const { click, dialog } = desk(page)
+  await page.goto(freshUrl + '/#/VO/work/VO-128/delivery')
+  await expect(page.locator('.record.incident')).toContainText('批量导出拖慢订单查询')
+  await click('处置与复盘')
+  await expect(dialog.locator('.case-action')).toHaveCount(2)
+  await expect(dialog).toContainText('310 毫秒')
+  await dialog.locator('.case-ledger summary').click()
+  await expect(dialog.locator('details.case-ledger')).toContainText('请接班同事复核')
+  await page.screenshot({ path: info.outputPath('sample.png') })
+  await page.goto(freshUrl + '/#/VO/incidents')
+  await click('待整改')
+  await expect(page.locator('.record.incident')).toContainText('2 项待整改')
+  await page.goto(freshUrl + '/#/VO/notifications')
+  await page.getByLabel('通知来源').selectOption('incident')
+  await expect(page.locator('.nt-row').filter({ hasText: '批量导出拖慢订单查询' })).toHaveCount(2)
 })

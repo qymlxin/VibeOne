@@ -419,6 +419,59 @@ export function seedDemo(file: string, config: Config) {
         }
         finish()
       })
+      // Exercise both sides of a corrective handoff without contacting a real provider.
+      cursor = base - 50 * 60000
+      const { id } = incidentCommand(ctx(4), {
+        type: 'incident.report',
+        requirement: 'VO-128',
+        title: '批量导出拖慢订单查询',
+        detail: '预发压测期间，月底对账批量导出时，订单列表需要 4 秒才能返回。',
+        severity: 'warning',
+      })
+      const incident = () => ({ id, version: store.get(p, 'incident', id).version })
+      cursor += 60000
+      incidentCommand(ctx(4), { ...incident(), type: 'incident.acknowledge' })
+      cursor += 120000
+      incidentCommand(ctx(4), {
+        ...incident(),
+        type: 'incident.log',
+        kind: 'mitigation',
+        note: '把并行导出任务上限临时调为 2，观察查询延时。',
+      })
+      cursor += 60000
+      incidentCommand(ctx(4), {
+        ...incident(),
+        type: 'incident.handover',
+        to: ctx().member.id,
+        note: '请接班同事复核 5 万笔订单并发导出时的查询耗时。',
+      })
+      cursor += 300000
+      incidentCommand(ctx(), {
+        ...incident(),
+        type: 'incident.resolve',
+        resolution: '两批压测的订单列表均在 500 毫秒内返回，保留临时并发上限。',
+      })
+      cursor += 240000
+      incidentCommand(ctx(), {
+        ...incident(),
+        type: 'incident.review',
+        impact: '仅影响预发对账演练，订单列表加载缓慢，没有丢失订单。',
+        causeStatus: 'confirmed',
+        cause: '导出任务与在线查询共用连接池，并发导出时没有为在线查询预留连接。',
+        recovery: '使用 5 万笔订单连续复查两轮，列表查询耗时恢复至 500 毫秒以内。',
+        actions: [
+          { title: '将导出并发上限写入上线检查清单', owner: ctx().member.id, due: day(1) },
+          { title: '为订单查询预留数据库连接并补充压测', owner: ctx(1).member.id, due: day(3) },
+        ],
+      })
+      cursor += 180000
+      incidentCommand(ctx(1), {
+        ...incident(),
+        type: 'incident.action',
+        action: 'A-2',
+        change: { kind: 'report' },
+        note: '已在预发隔离导出连接池。复测 5 万笔订单时，列表查询第 95 百分位耗时为 310 毫秒。',
+      })
       cursor = base - 1800000
       add(
         'github',

@@ -602,3 +602,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Noted and designed the two missing OpenAPI entries for paginated dependency and workload data without changing the underlying HTTP routes.
 - Documented 46 operations including workload, dependency and member routes with strict response checks. A separate OpenAPI validator caught a Unicode regex portability issue. Kept runtime validation and explained it in the schema. All four files validated, 27 tests and typecheck passed.
 - Describe the incident lifecycle, SRE disclosure, corrective notifications and minimal plugin payloads. Reuse the verified incident layout for a fresh VO-128 exercise.
+- Seed a fresh VO-128 export incident, prior shift, cause, two assigned actions and verification evidence via real commands. Checked 11 service cases and navigation from delivery, the queue and notifications in Chrome. Existing data stays in place.

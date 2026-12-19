@@ -36,7 +36,7 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
   const feed = notifications(ctx, notificationQuery.parse({}))
   assert.deepEqual(
     new Set(feed.items.map((n) => n.source.kind)),
-    new Set(['assignment', 'review', 'deadline', 'clarification', 'following']),
+    new Set(['assignment', 'review', 'deadline', 'clarification', 'following', 'incident']),
   )
   assert.ok(
     feed.items.some(
@@ -50,6 +50,17 @@ test('demo data uses normal gates, is isolated and never invents SDK execution',
     notifications({ ...ctx, project: config.projects[1]! }, notificationQuery.parse({})).total,
     0,
   )
+  const notices = feed.items.filter(
+    (n) => n.source.kind === 'incident' && n.requirement === 'VO-128',
+  )
+  assert.deepEqual(notices.map((n) => n.source.kind === 'incident' && n.source.event).sort(), [
+    'action',
+    'verify',
+  ])
+  const recovered = store.list('VO', 'incident').find((i) => i.requirement === 'VO-128')!
+  assert.equal(recovered.status, 'resolved')
+  assert.equal(recovered.review?.pending, 2)
+  assert.equal(store.count('VO', 'incident'), 2)
   const report = iterationDetails(ctx, current.id)
   assert.equal(report.plan.total, 6)
   assert.equal(report.plan.delivered, 1)

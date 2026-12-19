@@ -185,7 +185,15 @@ test('demo supports every source, both themes, mobile widths and the existing re
   await expect(page.locator('h1')).toHaveText('我的通知')
   await expect(page.locator('.nt-row').first()).toBeVisible()
   const reason = page.getByLabel('通知来源')
-  for (const kind of ['assignment', 'deadline', 'review', 'clarification', 'following', 'all']) {
+  for (const kind of [
+    'assignment',
+    'deadline',
+    'review',
+    'clarification',
+    'incident',
+    'following',
+    'all',
+  ]) {
     await reason.selectOption(kind)
     await expect(page.locator('.nt-row').first()).toBeVisible()
   }
