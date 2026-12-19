@@ -138,6 +138,11 @@
           "url": "https://kubernetes.example",
           "namespace": "shop",
           "deployment": "orders",
+          "image": {
+            "uid": "348811a6-b9cf-4ca4-8699-731652a8cbfb",
+            "container": "api",
+            "repository": "registry.example/shop/orders"
+          },
           "bearer": "SHOP_DEPLOYMENT_READ",
           "environment": "live",
           "owner": "Operations"

@@ -9,6 +9,8 @@ import {
   type Permission,
   allowed,
 } from '../../packages/contracts/model.ts'
+import { imageBinding, imageMapping } from '../../packages/contracts/kubernetes.ts'
+import { packagePattern, type ImageTarget } from '../../packages/contracts/images.ts'
 import { forbidden, notFound } from './errors.ts'
 
 export const slug = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/)
@@ -38,6 +40,7 @@ const resource = z.discriminatedUnion('type', [
   service.extend({ type: z.literal('node') }),
   service.extend({
     type: z.literal('kubernetes'),
+    image: imageMapping.optional(),
     namespace: slug,
     deployment: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,252}$/),
   }),
@@ -152,7 +155,7 @@ const projectSchema = z.strictObject({
     .strictObject({
       key: secretRef,
       source: z.string().regex(/^(?:https:\/\/|\/|urn:)[^\s?#]{1,168}$/),
-      package: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,79}$/),
+      package: z.string().regex(packagePattern),
       required: z.array(slug).min(1).max(30),
     })
     .optional(),
@@ -167,6 +170,18 @@ const projectSchema = z.strictObject({
 export type Project = z.infer<typeof projectSchema>
 export type ResourceConfig = z.infer<typeof resource>
 export type Target = z.infer<typeof environment>
+export function boundImage(project: Project, environment: string): ImageTarget | undefined {
+  const resource = project.resources.find(
+    (r) => r.environment === environment && r.type === 'kubernetes' && r.image,
+  )
+  if (resource?.type !== 'kubernetes' || !resource.image || !project.quality) return
+  return imageBinding.parse({
+    ...resource.image,
+    namespace: resource.namespace,
+    deployment: resource.deployment,
+    package: project.quality.package,
+  })
+}
 export type Subscription = z.infer<typeof subscription>
 const machineActors = new Set([
   'alertmanager',
@@ -305,8 +320,22 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         apps.push(type + '/' + project[type].appId)
       }
     register(project.bot?.key, false)
-    for (const r of project.resources)
+    const mapped = new Set<string>()
+    for (const r of project.resources) {
       register(r.type === 'postgres' ? r.password : r.bearer, false)
+      if (r.type !== 'kubernetes' || !r.image) continue
+      const target = project.environments.find((env) => env.id === r.environment)
+      if (
+        !project.quality ||
+        !r.bearer ||
+        target?.delivery !== 'webhook' ||
+        !target.checks.includes(r.id)
+      )
+        throw Error('Image checks require CI, a read token and a checked webhook environment')
+      if (mapped.has(r.environment)) throw Error('One image binding per environment')
+      mapped.add(r.environment)
+      boundImage(project, r.environment)
+    }
     for (const target of project.environments) {
       unique(target.checks, 'health check')
       if (

@@ -1,3 +1,4 @@
+import type { ImageTarget } from './images.ts'
 import type { Clarification } from './clarifications.ts'
 import type { DeliveryEvidence } from './evidence.ts'
 import type { ScreenSpec, LayoutReport } from './screens.ts'
@@ -214,6 +215,7 @@ export interface Promotion {
   verification?: { actor: Actor; at: string; recoveries: string[] }
 }
 export interface Release extends ReleasePlan {
+  image?: ImageTarget
   promotion?: Promotion
   build?: Build
   id: string
@@ -345,6 +347,7 @@ export interface Probe extends RecordBase {
   resourceRevision: string
 }
 export interface Environment {
+  image?: ImageTarget
   occupiedBy?: string
   id: string
   name: string

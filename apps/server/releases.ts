@@ -9,7 +9,8 @@ import {
   type Release,
   type Requirement,
 } from '../../packages/contracts/model.ts'
-import { type Project, type Config, authorize } from './config.ts'
+import { artifactDigest } from '../../packages/contracts/images.ts'
+import { type Project, type Config, authorize, boundImage } from './config.ts'
 import { targetRevision, requirePath, pathMatches, planPromotion } from './promotions.ts'
 import { actor, type Context, loadRequirement, noActiveRun, update } from './context.ts'
 import { requireThat, conflict } from './errors.ts'
@@ -196,7 +197,17 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
     requireThat(c.artifact !== c.fallback, '发布版本和回退版本必须不同')
     const target = targetFor(project, c.environment)
     requireArtifact(project, item, c.artifact)
+    const image = boundImage(project, c.environment)
+    if (image) {
+      const selected = artifactDigest(c.artifact, image.package)
+      const previous = artifactDigest(c.fallback, image.package)
+      requireThat(
+        selected && previous && selected !== previous,
+        '发布和回退须为同一个包的不同镜像摘要',
+      )
+    }
     item.releases.push({
+      image,
       promotion: planPromotion(project, item, c.environment),
       build: item.build,
       id: randomUUID(),
@@ -438,6 +449,7 @@ export class Pipelines {
             environment: release.environment,
             action: attempt.action,
             artifact: targetArtifact(release, attempt),
+            image: release.image,
             fallback: release.fallback,
           },
         )

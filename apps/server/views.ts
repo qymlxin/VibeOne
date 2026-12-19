@@ -16,6 +16,7 @@ import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
 import { observationBlocks } from './releases.ts'
+import { boundImage } from './config.ts'
 import { holder } from './environments.ts'
 import { previewRuntime } from './telemetry.ts'
 import { latestBuild } from './builds.ts'
@@ -309,6 +310,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     },
     environments: project.environments.map(({ id, name, production, checks, delivery }) => ({
       occupiedBy: holder(store, p, id)?.requirement,
+      image: boundImage(project, id),
       id,
       name,
       production,

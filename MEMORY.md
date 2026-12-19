@@ -144,3 +144,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed signed image-bound plans, independent read-only rollout checks, an isolated deployment receiver and recovery rules after reviewing Flux, Argo Rollouts and the Kubernetes API. Verify the image-delivery study first.
 - The #image-delivery prototype passed keyboard and narrow-to-wide checks in both themes. Verified missing and recent evidence, exact target UID, full references, tags, mismatched packages and identical digests.
 - Added optional image identity to signed deployment and rollback events. The SDK build and two integration tests passed, rejecting mismatched fields, added keys and unexpected or missing bindings.
+- Added the optional image binding on a single checked Deployment, explicit registry validation and package-bound fallback digests. Frozen identifiers travel in signed events. Updating the configured UID invalidates approval. 28 focused tests passed.
