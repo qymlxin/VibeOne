@@ -86,6 +86,7 @@ export const sourceText: Record<Source, string> = {
   incident: '运维反馈',
   feishu: '飞书',
   dingtalk: '钉钉',
+  wecom: '企业微信',
 }
 export const engineText: Record<Engine, string> = { claude: 'Claude Code', codex: 'Codex' }
 export const runText: Record<RunState, string> = {

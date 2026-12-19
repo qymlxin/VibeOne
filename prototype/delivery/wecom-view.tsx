@@ -1,14 +1,8 @@
+import type { WecomCheck, WecomEvidence } from '../../packages/contracts/wecom.ts'
 import { ShieldCheck, ShieldAlert } from 'lucide-react'
 import './wecom-view.css'
 
-export interface WecomEvidence {
-  messageId: string
-  corporate: boolean
-  sentAt?: string
-  policy: string
-  chat: 'single' | 'group'
-}
-export const wecomChecks = {
+export const wecomChecks: Record<WecomCheck, string> = {
   ready: '已认证，等待授权文本。',
   accepted: '最近一条授权文本已收件。',
   duplicate: '消息已收过，保留首次收件。',
@@ -22,7 +16,7 @@ export const wecomChecks = {
   failed: '收件中断，请核对连接与主机状态。',
 }
 
-export function WecomNotice({ check }: { check: keyof typeof wecomChecks }) {
+export function WecomNotice({ check }: { check: WecomCheck }) {
   return <div className="wc-notice">{wecomChecks[check]}</div>
 }
 export function WecomProof({

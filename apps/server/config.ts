@@ -375,6 +375,10 @@ export function boundImage(project: Project, environment: string): ImageTarget |
   })
 }
 export type Subscription = z.infer<typeof subscription>
+// Keep existing actor IDs stable. A new actor outside the user ID alphabet cannot
+// invalidate an existing personal account on upgrade.
+export const channelActor = (source: (typeof channelSources)[number]) =>
+  source === 'wecom' ? 'channel:wecom' : 'channel-' + source
 const machineActors = new Set([
   'alertmanager',
   'system-runner',
@@ -382,7 +386,7 @@ const machineActors = new Set([
   'system-monitor',
   'pipeline',
   'recovery',
-  ...channelSources.map((source) => 'channel-' + source),
+  ...channelSources.map(channelActor),
 ])
 export const configuration = z.strictObject({
   users: z

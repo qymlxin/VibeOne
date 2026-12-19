@@ -2,7 +2,7 @@ import type { Actor, Intake, Requirement, channelSources } from '../../packages/
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
 import { adoptDraft, discardDraft } from './draft-receipts.ts'
 import { retainedQuestions } from './clarifications.ts'
-import { authorize } from './config.ts'
+import { authorize, channelActor } from './config.ts'
 import { intakeId } from './intake-id.ts'
 import { adoptReply, dismissReply } from './reply-decisions.ts'
 import {
@@ -18,6 +18,7 @@ import type { Store } from './store.ts'
 import { randomUUID } from 'node:crypto'
 
 export interface Incoming {
+  wecom?: Intake['wecom']
   ticket?: { number: string; objectId: string; repositoryId?: number }
   chat?: { address: string; appId?: string; group?: boolean; robotCode?: string }
   source: (typeof channelSources)[number]
@@ -32,9 +33,11 @@ export function receive(
   store: Store,
   project: string,
   source: Incoming,
-  by: Actor = { id: 'channel-' + source.source, name: source.source },
+  by: Actor = { id: channelActor(source.source), name: source.source },
   conversation?: string,
 ) {
+  if (source.source === 'wecom')
+    requireThat(source.wecom && conversation, '请核对企业微信收件权限。', 403)
   const id = intakeId(project, source.source, source.externalId)
   const previous = store.find(project, 'intake', id)
   if (previous) return { id, duplicate: true }
@@ -48,6 +51,7 @@ export function receive(
     {
       source: source.source,
       ...(conversation ? { conversation } : {}),
+      ...(source.source === 'wecom' ? { wecom: source.wecom } : {}),
       externalId: source.externalId,
       text: source.text,
       ...(source.url ? { url: source.url } : {}),

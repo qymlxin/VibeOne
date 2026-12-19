@@ -89,6 +89,7 @@ export const channelSources = [
   'jira',
   'feishu',
   'dingtalk',
+  'wecom',
   'cloudevents',
   'incident',
 ] as const
@@ -103,6 +104,7 @@ export interface RecordBase {
 export interface Intake extends RecordBase {
   source: Source
   imported?: import('./ticket-imports.ts').TicketOrigin
+  wecom?: import('./wecom.ts').WecomEvidence
   conversation?: string
   externalId: string
   author: string

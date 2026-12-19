@@ -1,6 +1,7 @@
 import { digest, type Project } from './config.ts'
 import type { Intake, RecordBase } from '../../packages/contracts/model.ts'
 import type { ReplyAddress, FeedbackProvider } from '../../packages/contracts/feedback.ts'
+import { wecomConversation } from './wecom-message.ts'
 import { rememberThread } from './reply-thread.ts'
 import { receive, type Incoming } from './intake.ts'
 import type { Store } from './store.ts'
@@ -55,6 +56,7 @@ function verified(project: Project, entry: Incoming): Details | undefined {
 // An inbound grouping never grants a reply. A renamed conversation keeps its exact grouping.
 function threadKey(project: Project, entry: Incoming) {
   const channel = entry.source
+  if (channel === 'wecom') return wecomConversation(project, entry)
   if (channel !== 'feishu' && channel !== 'dingtalk') return
   const link = project[channel]
   const address = entry.chat?.address
