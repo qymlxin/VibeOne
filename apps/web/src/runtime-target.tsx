@@ -1,3 +1,8 @@
+import type {
+  RuntimeTarget,
+  RuntimeChange,
+  RuntimeVersion as Version,
+} from '../../../packages/contracts/runtime.ts'
 import { Box, Cable, RefreshCw, Server } from 'lucide-react'
 import { useId } from 'react'
 import './runtime-target.css'
@@ -22,16 +27,6 @@ const actions = {
   nginx: '验证配置并平滑重载',
   traefik: '更新动态路由',
 }
-type RuntimeTarget = {
-  kind: keyof typeof engineLabels
-  name: string
-  scope: string
-  profile: string
-  package: string
-}
-type Version = { digest: string; traffic?: { pool: string; weight: number }[] }
-type RuntimeChange = { current: Version; candidate: Version }
-
 function VersionRow({ label, version }: { label: string; version?: Version }) {
   return (
     <div className="runtime-version">

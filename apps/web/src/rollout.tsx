@@ -5,6 +5,8 @@ import { Form, value, type Close } from './ui.tsx'
 import { revision } from './forms.tsx'
 import { asArtifact, toDigest } from '../../../packages/contracts/images.ts'
 import { FallbackInput, ImageDestination, fallbackIssue } from './image-target.tsx'
+import { RuntimeDestination } from './runtime-target.tsx'
+import { useRuntimePreview } from './runtime-preview.ts'
 import { NextEnvironment } from './promotion-view.tsx'
 
 type Item = Close & { item: Requirement }
@@ -51,6 +53,7 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
   const [entry, change] = useState('')
   const image = env?.image
   const selected = item.build?.artifact ?? ''
+  const checked = useRuntimePreview(item, env, selected)
   const digest = image ? toDigest(entry, image) : undefined
   const inspected =
     image &&
@@ -65,7 +68,11 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
       title={'创建发布计划 · ' + item.id}
       close={close}
       submit="提交审批"
-      disabled={!env || !!(image && fallbackIssue(image, selected, entry))}
+      disabled={
+        !env ||
+        !!(image && fallbackIssue(image, selected, entry)) ||
+        !!(env.runtime && !checked.preview)
+      }
       send={(form, _, key) =>
         apply(
           {
@@ -73,7 +80,10 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
             ...revision(item),
             environment: id,
             artifact: selected || value(form, 'artifact'),
-            fallback: image && digest ? asArtifact(digest, image) : value(form, 'fallback'),
+            preview: checked.preview,
+            fallback:
+              checked.fallback ??
+              (image && digest ? asArtifact(digest, image) : value(form, 'fallback')),
             strategy: value(form, 'strategy'),
           },
           key,
@@ -120,7 +130,9 @@ export function PlanForm({ item, close, fixedTarget }: Item & { fixedTarget?: st
           </p>
         </div>
       )}
-      {image ? (
+      {env?.runtime ? (
+        <RuntimeDestination target={env.runtime} {...checked.props} />
+      ) : image ? (
         <>
           <ImageDestination target={image} artifact={selected} />
           <FallbackInput
@@ -184,6 +196,9 @@ export function Target({ release: r, rollback = false }: { release: Release; rol
         <span className="grow" />
         <small>{r.delivery === 'manual' ? '人工记录' : '签名流水线'}</small>
       </div>
+      {r.runtime && r.change && (
+        <RuntimeDestination target={r.runtime} change={r.change} rollback={rollback} />
+      )}
       {r.image && (
         <ImageDestination target={r.image} artifact={rollback ? r.fallback : r.artifact} />
       )}

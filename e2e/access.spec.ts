@@ -1049,11 +1049,7 @@ test('project limits distinguish disconnected and restricted engines, read-only 
   await expect(button('提交执行')).toBeEnabled()
 })
 
-test('Kubernetes image plans bind the reviewed digest and reject a stale or invalid fallback', async ({
-  page,
-  request,
-}, info) => {
-  const { dialog, button, click, fill, submit } = desk(page)
+async function imageReady(request: APIRequestContext) {
   const { id, version, issue } = await completedTasks(request, 'IM')
   const post = (path: string, key: string, data?: object) =>
     request.post(privateUrl + '/api/' + path, {
@@ -1074,6 +1070,15 @@ test('Kubernetes image plans bind the reviewed digest and reject a stale or inva
       'USER_REVIEWER',
     )
   await issue(approve, 'USER_REVIEWER')
+  return { id, post }
+}
+
+test('Kubernetes image plans bind the reviewed digest and reject a stale or invalid fallback', async ({
+  page,
+  request,
+}, info) => {
+  const { dialog, button, click, fill, submit } = desk(page)
+  const { id, post } = await imageReady(request)
   await page.goto(privateUrl + '/#/IM/work/' + id + '/delivery')
   await login(page, 'admin')
   await click('创建发布计划')
@@ -1309,4 +1314,63 @@ test('a tree mismatch blocks review until a fresh CI event matches the runner re
   await submit('提交代码评审')
   await expect(page.locator('.build-panel')).toContainText('已冻结')
   await expect(page.locator('.tree-check summary')).toHaveText('Git 树一致')
+})
+
+test('runtime approval verifies the live route, handles errors and preserves reviewed weights across reloads', async ({
+  page,
+  request,
+}, info) => {
+  const { id } = await imageReady(request)
+  const { dialog, button, click, fill, submit, choose } = desk(page)
+  await page.goto(privateUrl + '/#/IM/work/' + id + '/delivery')
+  await login(page, 'admin')
+  await click('创建发布计划')
+  await choose('environment', 'edge')
+  await expect(button('提交审批')).toBeDisabled()
+  await expect(dialog.getByLabel('部署目标')).toContainText('Traefik · orders')
+  const path = '**/projects/IM/probes/traffic/preview'
+  await page.route(
+    path,
+    (route) => route.fulfill({ status: 409, json: { message: '线上版本变化，请重新核验' } }),
+    { times: 1 },
+  )
+  await click('核验变更')
+  await expect(dialog.getByRole('status')).toContainText('线上版本变化')
+  await expect(button('提交审批')).toBeDisabled()
+  await button('核验变更').focus()
+  await page.keyboard.press('Enter')
+  await expect(button('重新核验')).toBeEnabled()
+  await expect(dialog.locator('.runtime-version').last()).toContainText('green 20%')
+  await choose('environment', 'live')
+  await expect(dialog.getByLabel('回退镜像')).toBeVisible()
+  await choose('environment', 'edge')
+  await expect(button('提交审批')).toBeDisabled()
+  await click('核验变更')
+  await expect(button('重新核验')).toBeEnabled()
+  await fill('strategy', '观察错误率，一旦超过阈值申请回滚。')
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme)
+    await page.setViewportSize({ width: 1380, height: 922 })
+    expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual(
+      [],
+    )
+    for (const width of [1380, 390, 320]) {
+      await page.setViewportSize({ width, height: 860 })
+      await dialog.getByLabel('部署目标').scrollIntoViewIfNeeded()
+      await expect(dialog.locator('.runtime-target')).toBeInViewport({ ratio: 0.9 })
+      expect(
+        await dialog.locator('.form-fields').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+      ).toBe(true)
+      if (width === (theme === 'light' ? 1380 : 320))
+        await page.screenshot({ path: info.outputPath('runtime-' + theme + '.png') })
+    }
+  }
+  await submit('提交审批')
+  await page.reload()
+  await click('审批发布')
+  await expect(dialog.getByLabel('部署目标')).toContainText('shop.example /api/')
+  await expect(dialog.locator('.runtime-version').first()).toContainText('blue 100%')
+  await expect(dialog.locator('.runtime-version').last()).toContainText('green 20%')
+  await expect(button('批准计划')).toHaveCount(0)
+  await expect(dialog).not.toContainText('EDGE_READ')
 })

@@ -47,6 +47,13 @@ Object.assign(cfg.projects[0]!, {
   separateReviews: true,
   members: [...cfg.projects[0]!.members, { id: 'employee', name: '单点用户', roles: ['viewer'] }],
 })
+const trafficTarget = {
+  kind: 'traefik',
+  name: 'orders',
+  scope: 'shop.example /api/',
+  package: 'orders',
+  profile: 'sha256:' + 'e'.repeat(64),
+}
 Object.assign(cfg, {
   projects: [
     ...cfg.projects,
@@ -69,8 +76,36 @@ Object.assign(cfg, {
           receiptKey: 'IMAGE_RECEIPT',
           checks: ['orders'],
         },
+        {
+          id: 'edge',
+          name: '线上网关',
+          production: true,
+          delivery: 'webhook',
+          url: privateUrl + '/edge-sink',
+          signingKey: 'EDGE_SIGN',
+          receiptKey: 'EDGE_RECEIPT',
+          checks: ['traffic', 'web'],
+        },
       ],
       resources: [
+        {
+          id: 'traffic',
+          name: '分流检查',
+          owner: 'Ops',
+          environment: 'edge',
+          type: 'runtime',
+          bearer: 'EDGE_READ',
+          target: trafficTarget,
+          url: privateUrl + '/edge-read',
+        },
+        {
+          id: 'web',
+          name: '业务探针',
+          owner: 'Ops',
+          environment: 'edge',
+          type: 'http',
+          url: privateUrl + '/readyz',
+        },
         {
           id: 'orders',
           name: '订单集群',
@@ -151,6 +186,24 @@ const access = await createServer({
   store: secured,
   origin: privateUrl,
   publicDir,
+})
+access.get('/edge-read', async (req, reply) => {
+  if (req.headers.authorization !== 'Bearer ' + testKey('EDGE_READ')) return reply.code(403).send()
+  const { candidate } = req.query as { candidate?: string }
+  return {
+    target: trafficTarget,
+    healthy: true,
+    current: { digest: 'sha256:' + 'a'.repeat(64), traffic: [{ pool: 'blue', weight: 100 }] },
+    candidate: candidate
+      ? {
+          digest: candidate,
+          traffic: [
+            { pool: 'blue', weight: 80 },
+            { pool: 'green', weight: 20 },
+          ],
+        }
+      : undefined,
+  }
 })
 access.get('/apis/apps/v1/namespaces/shop/deployments/orders', async (req, reply) => {
   if (req.headers.authorization !== 'Bearer ' + testKey('IMAGE_READ')) return reply.code(403).send()

@@ -13,6 +13,7 @@ import { allowed, type Incident, type Probe } from '../../../packages/contracts/
 import type { Workspace } from '../../../packages/contracts/views.ts'
 import { useApp, usePage, request, failure } from './api.ts'
 import { when, age, severityText, incidentText, probeText, resourceText } from './labels.ts'
+import { engineLabels } from './runtime-target.tsx'
 import { revision } from './forms.tsx'
 import { Empty, Form, Modal, PageShell, value, type Close } from './ui.tsx'
 import { Entries, RequirementPicker, Toolbar } from './collection.tsx'
@@ -345,6 +346,10 @@ export function ResourceRow({
   compact?: boolean
 }) {
   const { ws, url, refresh, notify } = useApp()
+  const target =
+    r.type === 'runtime'
+      ? ws.environments.find((env) => env.runtimeResource === r.id)?.runtime
+      : undefined
   const [busy, set] = useState(false),
     [modal, open] = useState<ReactNode>(),
     [error, fail] = useState('')
@@ -377,7 +382,9 @@ export function ResourceRow({
         )}
       </div>
       <div className="clusters muted">
-        <span>{resourceText[r.type]}</span>
+        <span>
+          {target ? engineLabels[target.kind] + ' · ' + target.name : resourceText[r.type]}
+        </span>
         <span>{r.environment}</span>
         <span>{r.owner}</span>
         <code>{r.id}</code>
@@ -420,7 +427,16 @@ export function Resources() {
   const rows = ws.resources.filter(
     (r) =>
       (!filter || r.type === filter) &&
-      [r.name, r.owner, r.id, r.environment, resourceText[r.type]]
+      [
+        r.name,
+        r.owner,
+        r.id,
+        r.environment,
+        resourceText[r.type],
+        ...ws.environments
+          .filter((e) => e.runtimeResource === r.id && e.runtime)
+          .map((e) => engineLabels[e.runtime!.kind] + ' ' + e.runtime!.name),
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q.trim().toLowerCase()),

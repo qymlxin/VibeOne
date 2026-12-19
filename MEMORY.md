@@ -204,3 +204,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Connected host preflight, durable attempts, authenticated receipts and identity-bound rollback. Verified interrupted acceptance, lost responses, held work, unhealthy targets and receipt-only retries.
 - Added runtime pack, stage, target, render, check, inspect, serve, status and recover commands. Both receiver types now enforce one writer during live service or recovery. All 34 receiver tests passed.
 - Added target registration, candidate checks and frozen approval evidence for eight runtimes. Tests cover stale previews, changed policies, signed targets, wrong traffic weights, failed business checks and the evidence archive.
+- Connected the validated runtime target and traffic preview to planning, approval and rollback. Verified stale-state clearing, retries, stored weights, keyboard navigation and both themes in the browser.
