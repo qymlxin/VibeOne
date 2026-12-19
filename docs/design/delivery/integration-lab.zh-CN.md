@@ -1,0 +1,13 @@
+# 离线企业接入演练
+
+## 先校验契约再连接系统
+
+沿用 [CloudEvents HTTP 绑定](https://github.com/cloudevents/spec/blob/main/cloudevents/bindings/http-protocol-binding.md)、[CDEvents 构建约定](builds.zh-CN.md)、[GitHub 签名](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)和 [Alertmanager Webhook v4](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)。在保留的插件 SDK 里提供工单和构建封装、部署请求验证和关联回执辅助函数。不能启动子进程、使用模型、访问来自消息的 URL 或自行认定部署成功。接收方先验证项目、环境、来源、类型、时间戳、动作、尝试编号、主题和原始字节。调用方负责事件身份去重和真实部署结论。
+
+## 可执行的验收演练
+
+在临时回环端口启动空白实例与本地接收服务，使用内存中的一次性凭据。走实际 HTTP 接口并覆盖失败情况。合并两个独立工单来源，分配人工角色，校验任务和 CI，验证生产级职责分离，下发签名请求，接收鉴权回执，检查健康状况，演练事件恢复，确认交付并验证脱敏签名订阅。关闭所有监听，仅清理临时目录。禁止读取用户配置、连接真实供应商或调用部署工具。明确标注流水线及业务服务为模拟。
+
+## 交付企业的材料
+
+提供仅含密钥引用与示例域名的静态参考配置。由运行时校验器导出机器可读的请求和配置结构，说明 JSON Schema 无法表示的额外检查。在持续集成中验证启动、协议示例、结构输出和全程隔离演练。
