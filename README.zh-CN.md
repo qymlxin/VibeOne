@@ -31,7 +31,7 @@ npm run demo
 | --- | --- |
 | [安装与登录](docs/guides/install.zh-CN.md) | 独立企业实例、项目权限、六类人员角色、OIDC 与个人密钥。 |
 | [交付一项需求](docs/guides/workflow.zh-CN.md) | 九个阶段、十类 AI 角色、版本化原型、任务证据、评审与隔离编码执行器。 |
-| [对接企业系统](docs/guides/integration.zh-CN.md) | 飞书、钉钉、GitHub 和 GitLab 工单、CloudEvents、可选方舟或百炼整理草稿、CDEvents 构建与签名发布链路。 |
+| [对接企业系统](docs/guides/integration.zh-CN.md) | 飞书、钉钉、GitHub、GitLab 和 Jira Cloud 工单、CloudEvents、可选方舟或百炼整理草稿、CDEvents 构建与签名发布链路。 |
 | [Kubernetes 应用发布](docs/guides/kubernetes.zh-CN.md) | 可选独立接收端、批准的镜像摘要、线上版本核对和单独审批回滚。 |
 | [部署与运维](docs/guides/operations.zh-CN.md) | Compose 和 Kubernetes、六类运维资源、Prometheus、事件、恢复与回滚。 |
 | [扩展 SDK](packages/plugin-sdk/README.zh-CN.md) | 签名事件接收、工单封装、构建与部署辅助函数。 |
