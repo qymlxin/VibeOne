@@ -59,6 +59,7 @@
     "verify:kubernetes": "node --experimental-strip-types scripts/check-kubernetes.ts",
     "verify:monitoring": "node --experimental-strip-types scripts/monitoring-lab.ts",
     "verify:intake": "node --experimental-strip-types scripts/intake-lab.ts",
+    "verify:feishu-questions": "node --experimental-strip-types --test tests/feishu-questions.test.ts tests/feishu-questions-send.test.ts tests/feishu-questions-direct.test.ts tests/feedback.test.ts tests/feedback-post.test.ts tests/replies-feishu.test.ts",
     "verify:gitlab-replies": "node --experimental-strip-types --test tests/gitlab-replies-config.test.ts tests/gitlab-replies-hook.test.ts tests/gitlab-replies-verify.test.ts tests/gitlab-replies-limits.test.ts tests/gitlab-replies-api.test.ts",
     "verify:wecom": "node --experimental-strip-types --test tests/wecom-config.test.ts tests/wecom-message.test.ts tests/wecom-sdk.test.ts tests/wecom-readiness.test.ts",
     "verify:integrations": "node --experimental-strip-types scripts/integration-lab.ts",
