@@ -1,3 +1,4 @@
+import { InstallPlanner } from './install-view.tsx'
 import { Installer } from './install-study.tsx'
 import { WorkerSetupStudy } from './worker-setup-study.jsx'
 import { AuditStudy } from './audit-study.jsx'
@@ -422,7 +423,9 @@ function Study() {
               aria-label={name}
               title={name}
               key={name}
-              className={nav === name ? 'selected' : ''}
+              className={
+                nav === name || (name === '集成与插件' && nav === '安装 VibeOne') ? 'selected' : ''
+              }
               onClick={() => goTo(name)}
             >
               <I size={17} />
@@ -744,6 +747,11 @@ function Study() {
           <div className="content">
             <div className="heading">
               <h1>{nav}</h1>
+              {nav === '安装 VibeOne' && (
+                <button className="outline" onClick={() => goTo('集成与插件')}>
+                  返回集成
+                </button>
+              )}
               {nav === '收件箱' && (
                 <button
                   disabled={!selected.length}
@@ -754,7 +762,24 @@ function Study() {
                 </button>
               )}
             </div>
-            {nav === '收件箱' ? (
+            {nav === '集成与插件' && (
+              <button
+                type="button"
+                className="wide-row"
+                aria-label="安装 VibeOne"
+                onClick={() => goTo('安装 VibeOne')}
+              >
+                <Server size={18} />
+                <span className="grow">
+                  <strong>安装 VibeOne</strong>
+                  <p className="muted">在本机准备 Docker Compose 或 Helm 部署文件。</p>
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            )}
+            {nav === '安装 VibeOne' ? (
+              <InstallPlanner />
+            ) : nav === '收件箱' ? (
               <>
                 <div className="source-study">
                   <select
