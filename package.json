@@ -27,6 +27,7 @@
     "contracts": "node --experimental-strip-types scripts/export-contracts.ts",
     "backup": "node --experimental-strip-types scripts/snapshot.ts backup",
     "restore": "node --experimental-strip-types scripts/snapshot.ts restore",
+    "review": "node --experimental-strip-types scripts/review.ts",
     "runner:export": "node --experimental-strip-types scripts/export-review.ts",
     "runtime": "node --experimental-strip-types apps/deployer/runtime/main.ts",
     "deployer": "node --experimental-strip-types apps/deployer/main.ts",
