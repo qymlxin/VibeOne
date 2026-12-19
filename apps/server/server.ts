@@ -208,7 +208,17 @@ export async function createServer(options: ServerOptions) {
   app.post(
     base + '/probes/:id',
     { config: { rateLimit: { max: 60, timeWindow: 60_000 } } },
-    async (req) => probes.run(sessions(req), config, parameter(req)),
+    async (req) => {
+      const ctx = sessions(req)
+      const id = parameter(req)
+      const resource = ctx.project.resources.find((item) => item.id === id)
+      if (resource?.type === 'tls' || resource?.type === 'dns') {
+        const empty = z.strictObject({})
+        empty.parse(req.query)
+        empty.optional().parse(req.body)
+      }
+      return probes.run(ctx, config, id)
+    },
   )
   app.post(
     base + '/probes/:id/preview',
