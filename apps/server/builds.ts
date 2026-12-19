@@ -1,3 +1,5 @@
+import { publicTarget, type MergeEvidence } from '../../packages/contracts/merge.ts'
+import { readMerge } from './merge.ts'
 import { z } from 'zod'
 import { checkpoint, objectId } from '../../packages/contracts/runner.ts'
 import { id, line } from '../../packages/contracts/commands.ts'
@@ -9,7 +11,7 @@ import {
   type Build,
   type Requirement,
 } from '../../packages/contracts/model.ts'
-import { digest, slug, type Project } from './config.ts'
+import { digest, slug, type Project, type Config } from './config.ts'
 import { noActiveRun } from './context.ts'
 import { conflict, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
@@ -40,6 +42,7 @@ export const report = z.object({
       revision: z.number().int().positive(),
       commit: objectId,
       tree: objectId.optional(),
+      change: z.int().positive().optional(),
       checks: z
         .array(z.strictObject({ name: slug, status: z.enum(['passed', 'failed', 'skipped']) }))
         .min(1)
@@ -157,17 +160,26 @@ export function acceptBuild(
     )
     const treeCheck = policy.requireRunnerTree ? candidate(store, project, item) : undefined
     const verdict = treeCheck ? treeVerdict({ ...info, treeCheck }) : undefined
-    const status =
+    const preliminary =
       info.checks.some((c) => c.status === 'failed') || verdict === 'different'
         ? 'failed'
         : passed && (!treeCheck || verdict === 'matched')
           ? 'passed'
           : 'incomplete'
+    const merge: MergeEvidence | undefined = policy.merge
+      ? {
+          ...publicTarget(policy.merge),
+          number: info.change,
+          state: preliminary !== 'passed' ? 'skipped' : info.change ? 'checking' : 'missing',
+        }
+      : undefined
+    const status = merge && preliminary === 'passed' ? 'incomplete' : preliminary
     const build = store.insert(
       p,
       'build',
       {
         ...info,
+        merge,
         treeCheck,
         source: policy.source,
         externalId: context.id,
@@ -184,7 +196,7 @@ export function acceptBuild(
       p,
       { id: 'system-ci', name: '持续集成' },
       {
-        type: 'build.' + status,
+        type: merge?.state === 'checking' ? 'build.checking' : 'build.' + status,
         subject: key,
         requirement: item.id,
         note:
@@ -199,11 +211,64 @@ export function acceptBuild(
     return { id: key, status, duplicate: false }
   })
 }
+// Persist first so that a slow provider, restart or duplicate cannot promote an older build.
+export async function receiveBuild(
+  store: Store,
+  project: Project,
+  payload: ReturnType<typeof parseBuild>,
+  config: Config,
+  http?: typeof fetch,
+) {
+  const result = acceptBuild(store, project, payload)
+  const target = project.quality?.merge
+  if (!target || result.duplicate) return result
+  const build = store.get(project.id, 'build', result.id)
+  if (build.merge?.state !== 'checking' || !build.change) return result
+  const merge = await readMerge(config, target, build.change, build.requirement, build.commit, http)
+  return store.atomic(() => {
+    const status: Build['status'] =
+      merge.state === 'matched' ? 'passed' : merge.state === 'mismatch' ? 'failed' : 'incomplete'
+    store.save(project.id, 'build', { ...build, merge, status })
+    store.event(
+      project.id,
+      { id: 'system-ci', name: '持续集成' },
+      {
+        type: 'build.' + status,
+        subject: build.id,
+        requirement: build.requirement,
+        note:
+          build.name +
+          ' · ' +
+          target.provider +
+          ' #' +
+          build.change +
+          ' · ' +
+          merge.state +
+          ' · ' +
+          build.commit,
+      },
+    )
+    return { ...result, status }
+  })
+}
 export function latestBuild(store: Store, project: Project, item: Requirement) {
   if (item.build) return item.build
   if (!project.quality || item.stage !== 'development') return undefined
-  const latest = store.list(project.id, 'build', { requirement: item.id, limit: 1 })[0]
-  return latest?.revision === item.version ? latest : undefined
+  // Insertion order, unaffected by asynchronous lookups updating the row.
+  const row = store.db
+    .prepare(
+      "SELECT id FROM records WHERE project=? AND kind='build' AND requirement=? ORDER BY rowid DESC LIMIT 1",
+    )
+    .get(project.id, item.id)
+  const latest = row ? store.get(project.id, 'build', String(row.id)) : undefined
+  if (latest?.revision !== item.version) return undefined
+  if (
+    latest.merge?.state === 'checking' &&
+    Date.parse(store.now()) - Date.parse(latest.createdAt) > 30000
+  )
+    // A service restart can interrupt a lookup. Never infer a successful check.
+    return { ...latest, merge: { ...latest.merge, state: 'unavailable' as const } }
+  return latest
 }
 export function bindBuild(store: Store, project: Project, item: Requirement, id?: string) {
   if (!project.quality) {

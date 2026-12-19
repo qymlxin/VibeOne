@@ -1,3 +1,4 @@
+import type { MergeTarget, MergeEvidence } from './merge.ts'
 import type { RuntimeTarget, RuntimeVersion, RuntimeChange } from './runtime.ts'
 import type { ImageTarget } from './images.ts'
 import type { Clarification } from './clarifications.ts'
@@ -146,6 +147,8 @@ export interface Build extends RecordBase {
   commit: string
   tree?: string
   treeCheck?: { run?: string; expected?: string }
+  change?: number
+  merge?: MergeEvidence
   artifact: string
   checks: { name: string; status: 'passed' | 'failed' | 'skipped' }[]
   required: string[]
@@ -155,6 +158,7 @@ export interface Build extends RecordBase {
   digest: string
 }
 export interface QualityPolicy {
+  merge?: MergeTarget
   requireRunnerTree?: boolean
   source: string
   package: string
@@ -166,11 +170,26 @@ export function treeVerdict(build?: Pick<Build, 'tree' | 'treeCheck'>) {
   if (!build.tree) return 'missing'
   return build.tree === build.treeCheck.expected ? 'matched' : 'different'
 }
+function mergeVerified(policy: QualityPolicy, build: Build) {
+  const target = policy.merge
+  if (!target) return true
+  const proof = build.merge
+  return (
+    proof?.state === 'matched' &&
+    proof.provider === target.provider &&
+    proof.projectUrl === target.projectUrl &&
+    proof.projectId === target.projectId &&
+    proof.branch === target.branch &&
+    proof.commit === build.commit &&
+    proof.number === build.change
+  )
+}
 export function buildPasses(policy?: QualityPolicy, build?: Build) {
   if (!policy) return !build
   return (
     !!build &&
     build.status === 'passed' &&
+    mergeVerified(policy, build) &&
     (!policy.requireRunnerTree || treeVerdict(build) === 'matched') &&
     policy.source === build.source &&
     build.artifact.startsWith('pkg:oci/' + policy.package + '@') &&

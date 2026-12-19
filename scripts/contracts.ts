@@ -296,7 +296,7 @@ function api(version: string) {
     operationId: 'acceptBuild',
     summary: 'Record CDEvents 0.5.0 build.finished for the exact development version',
     description:
-      'For application/json supply all six ce-* headers. Both modes require matching CloudEvents and CDEvents metadata.',
+      'For application/json supply all six ce-* headers. Both modes require matching CloudEvents and CDEvents metadata. When merge verification is enabled, supply the positive PR number or MR IID in customData.change and the final merge commit. Use a new event ID to repeat an incomplete check.',
     auth: 'build',
     body: { [structured]: 'StructuredBuild', [json]: 'BinaryBuild' },
     parameters: ['id', 'specversion', 'type', 'source', 'time', 'subject'].map((n) =>

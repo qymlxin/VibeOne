@@ -30,6 +30,14 @@ const build = z.strictObject({
   revision,
   commit: objectId,
   tree: objectId.optional(),
+  merge: z
+    .strictObject({
+      provider: z.enum(['github', 'gitlab']),
+      projectId: z.int().positive(),
+      number: z.int().positive(),
+      targetDigest: z.string().regex(/^[a-f0-9]{64}$/),
+    })
+    .optional(),
   treeCheck: z.strictObject({ run: id, expected: objectId }).optional(),
   artifact: z.string().regex(/^pkg:oci\/[a-z0-9][a-z0-9._-]{0,79}@sha256%3[Aa][0-9a-f]{64}$/),
   status: z.enum(['passed', 'failed', 'incomplete']),

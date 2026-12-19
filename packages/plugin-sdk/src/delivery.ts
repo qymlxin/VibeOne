@@ -19,6 +19,7 @@ export interface BuildEvidence {
   revision: number
   commit: string
   tree?: string
+  change?: number
   checks: { name: string; status: 'passed' | 'skipped' | 'failed' }[]
   url?: string
 }
@@ -46,7 +47,7 @@ export function buildFinished(
 ) {
   const type = 'dev.cdevents.build.finished.0.3.0'
   const { id, time: timestamp, source, subject } = identity
-  const { requirement, revision, commit, tree, checks, url } = evidence
+  const { requirement, revision, commit, tree, change, checks, url } = evidence
   return envelope(identity, type, {
     context: { specversion: '0.5.0', id, source, type, timestamp },
     subject: { id: subject, source, content: { artifactId } },
@@ -56,6 +57,7 @@ export function buildFinished(
       revision,
       commit,
       ...(tree !== undefined ? { tree } : {}),
+      ...(change !== undefined ? { change } : {}),
       checks: checks.map(({ name, status }) => ({ name, status })),
       url,
     },

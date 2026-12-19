@@ -27,7 +27,7 @@ import { receive } from './intake.ts'
 import { gitlab } from './gitlab.ts'
 import { jira } from './jira.ts'
 import { cloudEvent, github } from './channels.ts'
-import { acceptBuild, parseBuild } from './builds.ts'
+import { receiveBuild, parseBuild } from './builds.ts'
 import { metrics } from './metrics.ts'
 import { acceptAlerts } from './incidents.ts'
 import { detail, links, pageQuery, page, workspace } from './views.ts'
@@ -40,6 +40,7 @@ export interface ServerOptions {
   publicDir?: string
   background?: boolean
   feedbackHttp?: typeof fetch
+  mergeHttp?: typeof fetch
 }
 export async function createServer(options: ServerOptions) {
   const { config, store, origin, publicDir, demo = false, background = false } = options
@@ -204,7 +205,7 @@ export async function createServer(options: ServerOptions) {
     machineApi.post('/api/hooks/:project/builds', async (req) => {
       const p = getProject(config, projectId(req))
       machine(req, config, p.quality?.key)
-      return acceptBuild(store, p, parseBuild(req.body, req.headers))
+      return receiveBuild(store, p, parseBuild(req.body, req.headers), config, options.mergeHttp)
     })
     machineApi.post('/api/hooks/:project/alerts', async (req) => {
       const p = getProject(config, projectId(req))

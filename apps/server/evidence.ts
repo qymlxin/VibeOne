@@ -37,11 +37,20 @@ function builds(item: Requirement) {
     if (build) unique.set(build.id, build)
   return Array.from(
     unique.values(),
-    ({ id, revision, commit, tree, treeCheck, artifact, status, checks, required }) => ({
+    ({ id, revision, commit, tree, treeCheck, merge, artifact, status, checks, required }) => ({
       id,
       revision,
       commit,
       tree,
+      merge:
+        merge?.state === 'matched'
+          ? {
+              provider: merge.provider,
+              projectId: merge.projectId,
+              number: merge.number,
+              targetDigest: digest(JSON.stringify([merge.projectUrl, merge.branch])),
+            }
+          : undefined,
       treeCheck:
         treeCheck?.run && treeCheck.expected
           ? { run: treeCheck.run, expected: treeCheck.expected }

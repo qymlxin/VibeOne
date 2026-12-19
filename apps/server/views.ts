@@ -25,6 +25,7 @@ import { observationBlocks } from './releases.ts'
 import { boundImage, boundRuntime } from './config.ts'
 import { holder } from './environments.ts'
 import { previewRuntime } from './telemetry.ts'
+import { publicTarget } from '../../packages/contracts/merge.ts'
 import { latestBuild } from './builds.ts'
 import { resourceRevision } from './probes.ts'
 import { promotionView } from './promotions.ts'
@@ -313,6 +314,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     requirePrototype: project.requirePrototype,
     quality: project.quality && {
       required: project.quality.required,
+      merge: project.quality.merge && publicTarget(project.quality.merge),
       requireRunnerTree: project.quality.requireRunnerTree,
       source: project.quality.source,
       package: project.quality.package,

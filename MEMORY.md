@@ -240,3 +240,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Checked merge result states, link visibility, submission, keyboard and optional provider fields in both themes at 320, 390 and 1440 CSS pixels.
 - CI can require merge evidence for a specific GitHub or GitLab project, numeric identity and branch. Verified independent host read token and plan validation.
 - Added bounded read-only lookups for merged GitHub and GitLab changes. Tests cover exact project, target, title prefix, commit, redirects, invalid responses and privacy using isolated HTTP fixtures.
+- The plugin SDK and build contract accept a change number. Persist before checking, preserve arrival order on retries, compare frozen policy at release and keep only a destination digest and identifiers in the delivery snapshot. Verified stale responses and policy changes.
