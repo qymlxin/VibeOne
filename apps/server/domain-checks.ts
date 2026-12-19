@@ -10,9 +10,10 @@ import {
   dnsRecord,
   expectedAnswers,
   canonicalAnswer,
+  wholeDaysLeft,
 } from '../../packages/contracts/domain-health.ts'
 
-type Reading = Pick<Probe, 'status' | 'summary'>
+type Reading = Pick<Probe, 'status' | 'summary' | 'domain'>
 const unknown = (summary: string): Reading => ({ status: 'unknown', summary })
 const unhealthy = (summary: string): Reading => ({ status: 'unhealthy', summary })
 const deadline = 5000
@@ -65,10 +66,14 @@ function lifetime(leaf: X509Certificate | undefined, minDays: number): Reading {
     cert = cert.issuerCertificate
   }
   if (ends <= now) return handshakeFailure('CERT_HAS_EXPIRED')
-  const days = Math.floor((ends - now) / 86400000)
-  const until = new Date(ends).toISOString().slice(0, 19).replace('T', ' ')
+  const days = wholeDaysLeft(ends, now)
+  const expiresAt = new Date(ends).toISOString()
+  const until = expiresAt.slice(0, 19).replace('T', ' ')
   return {
     status: days >= minDays ? 'healthy' : 'unhealthy',
+    ...(days >= minDays
+      ? { domain: { type: 'tls', minDays, remainingDays: days, expiresAt } }
+      : {}),
     summary: 'TLS · 剩余 ' + days + ' 天 · 要求 ≥ ' + minDays + ' 天 · ' + until + ' UTC 到期',
   }
 }
@@ -143,7 +148,11 @@ export async function inspectRecords(binding: DomainRecords): Promise<Reading> {
       return unhealthy(
         label + '预期 ' + expected.length + ' 条 · 缺少 ' + missing + ' 条 · 新增 ' + added + ' 条',
       )
-    return { status: 'healthy', summary: label + expected.length + ' 条记录与预期一致' }
+    return {
+      status: 'healthy',
+      summary: label + expected.length + ' 条记录与预期一致',
+      domain: { type: 'dns', record, matched },
+    }
   } catch (error) {
     switch ((error as NodeJS.ErrnoException)?.code) {
       case 'ENOTFOUND':

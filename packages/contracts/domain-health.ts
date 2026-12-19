@@ -35,3 +35,25 @@ export function expectedAnswers(host: string, record: DnsRecord, values: string[
   }
   return [...answers].sort()
 }
+
+export const domainProof = z.discriminatedUnion('type', [
+  z
+    .strictObject({
+      type: z.literal('tls'),
+      minDays: certificateDays,
+      remainingDays: z.int().positive(),
+      expiresAt: z.iso.datetime(),
+    })
+    .refine((row) => row.remainingDays >= row.minDays),
+  z
+    .strictObject({
+      type: z.literal('dns'),
+      record: dnsRecord,
+      matched: z.int().min(1).max(16),
+    })
+    .refine((row) => row.record !== 'CNAME' || row.matched === 1),
+])
+export type DomainProof = z.infer<typeof domainProof>
+export function wholeDaysLeft(expires: number, now: number) {
+  return Math.floor((expires - now) / 86_400_000)
+}

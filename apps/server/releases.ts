@@ -16,6 +16,7 @@ import { actor, type Context, loadRequirement, noActiveRun, update } from './con
 import { requireThat, conflict } from './errors.ts'
 import { deliver } from './http.ts'
 import type { Store } from './store.ts'
+import { manualState } from '../../packages/contracts/topology.ts'
 import { resourceRevision } from './probes.ts'
 import { exclusive, holder } from './environments.ts'
 import { reopen } from './work.ts'
@@ -156,9 +157,12 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
       probe.requirement !== item.id ||
       probe.startedAt <= since ||
       (recovered && probe.startedAt <= recovered) ||
-      Date.parse(probe.startedAt) > now ||
-      now - Date.parse(probe.startedAt) > maxAge ||
-      probe.status !== 'healthy' ||
+      manualState(probe, now) !== 'healthy' ||
+      (r.type === 'tls' && (probe.domain?.type !== 'tls' || probe.domain.minDays !== r.minDays)) ||
+      (r.type === 'dns' &&
+        (probe.domain?.type !== 'dns' ||
+          probe.domain.record !== r.record ||
+          probe.domain.matched !== r.expected.length)) ||
       (r.type === 'kubernetes' &&
         r.image &&
         (probe.image?.uid !== r.image.uid ||

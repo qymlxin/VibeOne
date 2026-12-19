@@ -16,7 +16,7 @@ import { observing, exclusive } from './environments.ts'
 import { inspectCertificate, inspectRecords } from './domain-checks.ts'
 import { limitedText } from './http.ts'
 
-type Sample = Pick<Probe, 'status' | 'summary' | 'image' | 'runtime'>
+type Sample = Pick<Probe, 'status' | 'summary' | 'image' | 'runtime' | 'domain'>
 const measured = (ok: boolean, summary: string): Sample => ({
   status: ok ? 'healthy' : 'unhealthy',
   summary,

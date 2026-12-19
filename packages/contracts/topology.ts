@@ -1,3 +1,4 @@
+import { wholeDaysLeft } from './domain-health.ts'
 import type { Resource, Environment, Probe } from './model.ts'
 import type { MonitorViewData } from './monitor.ts'
 export type ManualState = Probe['status'] | 'unchecked' | 'stale'
@@ -8,12 +9,17 @@ export interface Asset extends Resource {
   monitor?: MonitorViewData
 }
 export function manualState(
-  last: Pick<Probe, 'status' | 'startedAt'> | undefined,
+  last: Pick<Probe, 'status' | 'startedAt' | 'domain'> | undefined,
   now: number,
 ): ManualState {
   if (!last) return 'unchecked'
   const age = now - Date.parse(last.startedAt)
   if (!Number.isFinite(age) || age < 0 || age > 600_000) return 'stale'
+  if (
+    last.domain?.type === 'tls' &&
+    !(wholeDaysLeft(Date.parse(last.domain.expiresAt), now) >= last.domain.minDays)
+  )
+    return 'stale'
   return last.status
 }
 export function impact(resources: Asset[], environments: Environment[], id: string) {

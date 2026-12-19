@@ -1,3 +1,4 @@
+import type { DomainProof } from './domain-health.ts'
 import type { MergeTarget, MergeEvidence } from './merge.ts'
 import type { RuntimeTarget, RuntimeVersion, RuntimeChange } from './runtime.ts'
 import type { ImageTarget } from './images.ts'
@@ -377,6 +378,7 @@ export interface Resource {
   environment: string
 }
 export interface Probe extends RecordBase {
+  domain?: DomainProof
   preview?: { id: string; version: number }
   runtime?: { profile: string; current: RuntimeVersion; candidate?: RuntimeVersion }
   image?: { uid: string; generation: number; digest: string }

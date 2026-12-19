@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { domainProof } from './domain-health.ts'
 import { id } from './commands.ts'
 import { engines, roles, sources, taskRoles } from './model.ts'
 import { runtimeKinds, sha256 as versionDigest } from './runtime.ts'
@@ -181,6 +182,7 @@ export const deliverySnapshot = z.strictObject({
       actor: id,
       startedAt: time,
       latencyMs: z.int().nonnegative(),
+      domain: z.strictObject({ resourceRevision: sha256, proof: domainProof }).optional(),
       runtime: z.strictObject({ profile: versionDigest, digest: versionDigest }).optional(),
       image: z
         .strictObject({

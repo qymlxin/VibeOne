@@ -67,6 +67,7 @@ function certificates(t: TestContext) {
   sign('untrusted', 'untrusted', 730)
   sign('intermediate', 'root', 8)
   sign('leaf', 'root', 61)
+  sign('leaf', 'root', 120, 'renewed')
   sign('leaf', 'untrusted', 61, 'untrustedLeaf')
   sign('leaf', 'intermediate', 61, 'chained')
   save(
@@ -115,6 +116,7 @@ function certificates(t: TestContext) {
     key: read('leaf.key'),
     certs: {
       current: read('leaf.crt'),
+      renewed: read('renewed.crt'),
       untrusted: read('untrustedLeaf.crt'),
       expired: read('expired.crt'),
       future: read('future.crt'),

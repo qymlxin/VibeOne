@@ -213,6 +213,7 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         actor: o.checkedBy.id,
         startedAt: o.startedAt,
         latencyMs: o.latencyMs,
+        domain: o.domain ? { resourceRevision: o.resourceRevision, proof: o.domain } : undefined,
         image: o.image,
         runtime: o.runtime
           ? { profile: o.runtime.profile, digest: o.runtime.current.digest }

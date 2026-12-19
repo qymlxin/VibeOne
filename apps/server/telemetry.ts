@@ -2,6 +2,7 @@ import type { Requirement, RuntimeSummary, Release } from '../../packages/contra
 import { allowed } from '../../packages/contracts/model.ts'
 import { digest } from './config.ts'
 import type { Context } from './context.ts'
+import { manualState } from '../../packages/contracts/topology.ts'
 import { resourceRevision } from './probes.ts'
 
 // Deliberate allowlists. Do not serialize the release aggregate or upstream probe responses.
@@ -35,7 +36,6 @@ export function previewRuntime({ member, project, store }: Context, item: Requir
       const sample = store.list(p, 'probe', { resource, limit: 1 })[0]
       if (!config || !sample || resourceRevision(config) !== sample.resourceRevision)
         return { resource, status: 'unchecked' }
-      const age = now - Date.parse(sample.startedAt)
       return {
         resource,
         status: sample.status,
@@ -47,7 +47,7 @@ export function previewRuntime({ member, project, store }: Context, item: Requir
           latest.state === 'succeeded' &&
           sample.attempt === latest.id &&
           sample.requirement === item.id,
-        stale: age > 600_000 || age < 0,
+        stale: manualState(sample, now) === 'stale',
       }
     }),
   }
