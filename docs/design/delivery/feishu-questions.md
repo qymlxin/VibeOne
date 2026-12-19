@@ -37,3 +37,7 @@ The first 320 px production screenshot placed the recipient selector above the s
 ## Group mention permissions
 
 The [Feishu permissions FAQ](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/guide/faq) describes group events limited to messages mentioning the application bot. Tell the original sender to use the actual reply action and mention this bot when replying in a group. In one-to-one chats, the direct reply alone is sufficient for this instruction. The service posts only plain text. It does not construct a mention, change permissions, poll history or infer relationships from mention text. Check the approved wording and long destination in the standalone study, then compare the production preview to the captured fake request and deliver an event with an actual mention placeholder.
+
+## Integration contract
+
+Publish a typed `FeedbackReport` for destination selection and `FeedbackReceipt` for each explicit send or reconciliation. Preserve the existing JSON layout. Client integrations need to know when to offer `canAsk`, when a receipt is uncertain, and whether `direct` is present. On a Feishu question receipt this optional boolean describes retained acknowledgement evidence. On a pending business reply the optional `direct` object conveys the corresponding public question. Keep internal review data, addresses, raw feedback records and API credentials out of the reply hint. Exercise exported references and real responses for ordinary and question feedback offline.
