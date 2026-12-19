@@ -496,3 +496,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Ran the authenticated browser paths twice (10 passes). In a separate project the offline fixture received no work before submission, then claimed only the edited draft and ordinary context, excluding internal replies. Interrupting the lease left the issue unresolved and review pending.
 - Verified the VO-126 and VO-127 design links and available anchors on the upgraded local demo without modifying sample work. Added reviewer workflows, command examples, AI context and privacy boundaries.
 - Planned current-recipient notifications for open findings and updated reviewer reminders after a participant replies. Scoped keyboard, privacy and receipt checks.
+- Validated an isolated notification study before sharing the row and filter with the app. Tested two themes, four widths, read status, keyboard navigation and empty and error states. UI and query contract are ready for server routing.

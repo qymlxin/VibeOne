@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleHelp,
   ClipboardCheck,
+  MessageSquareWarning,
   Star,
   UserRoundCheck,
   LoaderCircle,
@@ -37,6 +38,7 @@ const labels = {
   assignment: '工作分派',
   clarification: '待澄清',
   review: '待评审',
+  finding: '评审问题',
   deadline: '截止提醒',
   following: '关注动态',
 }
@@ -44,6 +46,7 @@ const glyphs = {
   assignment: UserRoundCheck,
   clarification: CircleHelp,
   review: ClipboardCheck,
+  finding: MessageSquareWarning,
   deadline: CalendarClock,
   following: Star,
 }
@@ -69,6 +72,8 @@ function describe(
             : 'delivery',
         stages[s.stage] + (s.actor ? ' · ' + s.actor + ' 提交' : ''),
       ]
+    case 'finding':
+      return ['design', stages[s.stage] + ' · ' + s.count + ' 项问题待核对']
     case 'assignment':
       return [
         s.tasks ? 'tasks' : 'overview',

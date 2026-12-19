@@ -4,7 +4,15 @@ export const notificationLimit = 20
 const day = z.iso.date()
 const count = z.int().nonnegative()
 const id = z.int().positive()
-const kind = z.enum(['all', 'assignment', 'clarification', 'review', 'deadline', 'following'])
+const kind = z.enum([
+  'all',
+  'assignment',
+  'clarification',
+  'review',
+  'finding',
+  'deadline',
+  'following',
+])
 export const notificationQuery = z.strictObject({
   kind: kind.default('all'),
   state: z.enum(['all', 'unread']).default('all'),
@@ -13,6 +21,11 @@ export const notificationQuery = z.strictObject({
 const source = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('assignment'), owner: z.boolean(), tasks: count }),
   z.strictObject({ kind: z.literal('clarification'), count: id }),
+  z.strictObject({
+    kind: z.literal('finding'),
+    stage: z.enum(['review', 'codeReview']),
+    count: id,
+  }),
   z.strictObject({
     kind: z.literal('review'),
     stage: z.enum(['review', 'codeReview', 'acceptance', 'release', 'rollback']),

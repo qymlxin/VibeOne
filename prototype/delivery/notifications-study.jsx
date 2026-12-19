@@ -110,13 +110,29 @@ export function NotificationsStudy({ Modal }) {
           className="source-select"
           value={mode}
           onChange={(e) => {
-            write(mock)
+            write(
+              e.target.value === 'findings'
+                ? mock.map((m, i) =>
+                    i < 2
+                      ? {
+                          ...m,
+                          source: {
+                            kind: 'finding',
+                            stage: i === 0 ? 'review' : 'codeReview',
+                            count: i === 0 ? 2 : 1,
+                          },
+                        }
+                      : m,
+                  )
+                : mock,
+            )
             change(e.target.value)
             show('')
           }}
         >
           {Object.entries({
             normal: '正常',
+            findings: '评审问题',
             long: '长字段',
             empty: '空',
             concurrent: '并发',
