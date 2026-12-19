@@ -70,6 +70,10 @@ Object.assign(cfg, {
     { id: 'withdraw_product', key: 'USER_WITHDRAW_PRODUCT' },
     { id: 'withdraw_reviewer', key: 'USER_WITHDRAW_REVIEWER' },
     { id: 'withdraw_viewer', key: 'USER_WITHDRAW_VIEWER' },
+    { id: 'staff_admin', key: 'USER_STAFF_ADMIN' },
+    { id: 'staff_product', key: 'USER_STAFF_PRODUCT' },
+    { id: 'staff_viewer', key: 'USER_STAFF_VIEWER' },
+    { id: 'staff_dev', key: 'USER_STAFF_DEV' },
     { id: 'plan_admin', key: 'USER_PLAN_ADMIN' },
     { id: 'plan_product', key: 'USER_PLAN_PRODUCT' },
     { id: 'plan_viewer', key: 'USER_PLAN_VIEWER' },
@@ -202,6 +206,16 @@ Object.assign(cfg, {
         { id: 'withdraw_product', name: '景经理', roles: ['product'] },
         { id: 'withdraw_reviewer', name: '杜评审', roles: ['reviewer'] },
         { id: 'withdraw_viewer', name: '撤回观察', roles: ['viewer'] },
+      ],
+    },
+    {
+      id: 'STAFF',
+      name: '团队分工验证',
+      members: [
+        { id: 'staff_admin', name: '分工管理员', roles: ['admin'] },
+        { id: 'staff_product', name: '姜经理', roles: ['product'] },
+        { id: 'staff_viewer', name: '只读成员', roles: ['viewer'] },
+        { id: 'staff_dev', name: '韩旭', roles: ['developer'] },
       ],
     },
     {

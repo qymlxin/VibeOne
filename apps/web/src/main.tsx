@@ -30,7 +30,7 @@ import type { Applied, Command } from '../../../packages/contracts/commands.ts'
 import { Brand } from './brand.tsx'
 import { Redeem } from './members.tsx'
 import { AppContext, client, request, failure } from './api.ts'
-import { navLabels, permissionText, route, type View, type Tab } from './labels.ts'
+import { navLabels, permissionText, route, taskAnchor, type View, type Tab } from './labels.ts'
 import { Icon, Modal, Waiting, MemberName, MenuButton } from './ui.tsx'
 import { RouteState } from './route-state.tsx'
 import './workspace.css'
@@ -182,12 +182,14 @@ function Login({ methods }: { methods: Session['login'] }) {
     </main>
   )
 }
-function visit(project: string, view: View = 'work', id?: string, tab?: Tab) {
+function visit(project: string, view: View = 'work', id?: string, tab?: Tab, task?: string) {
   const segments = id
     ? view === 'connections' || view === 'topology' || view === 'iterations'
       ? [id]
       : [id, tab ?? 'overview']
     : []
+  const anchor = taskAnchor(view, id, tab, task)
+  if (anchor) segments.push(anchor)
   location.hash = ['', project, view, ...segments].join('/')
 }
 function Shell({
@@ -261,9 +263,9 @@ function Shell({
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [])
-  function go(view: View, id?: string, tab?: Tab) {
+  function go(view: View, id?: string, tab?: Tab, task?: string) {
     toggle(false)
-    visit(project, view, id, tab)
+    visit(project, view, id, tab, task)
   }
   async function refresh() {
     await Promise.all([

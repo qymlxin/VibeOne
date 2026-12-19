@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
-import type { Modal as Dialog } from '../../apps/web/src/ui.tsx'
-import { useFormFocus } from '../../apps/web/src/form-focus.ts'
+import type { Modal as Dialog } from './ui.tsx'
+import { useFormFocus } from './form-focus.ts'
 import { WorkloadLimit, type Commit, type Heading } from './workload-limit.tsx'
 import { MemberLine, TaskLine, stateText } from './workload-view.tsx'
 import {
@@ -11,7 +11,7 @@ import {
   type WorkloadMember,
   type WorkloadPage,
   type WorkloadQuery,
-} from '../../packages/contracts/workload.ts'
+} from '../../../packages/contracts/workload.ts'
 
 type Props = {
   Modal: typeof Dialog
@@ -29,8 +29,8 @@ type Props = {
 }
 const memberText = { assigned: '本期分工', all: '全部成员', over: '超出上限', handover: '需交接' }
 const taskText = { ...stateText, all: '未完成任务', handover: '需交接', unsplit: '未拆需求' }
-const people: WorkloadQuery = { view: 'members', scope: 'assigned', offset: 0, q: '' }
-const tasks: WorkloadQuery = { view: 'tasks', scope: 'all', offset: 0, q: '' }
+const people = { view: 'members', scope: 'assigned', offset: 0, q: '' } satisfies WorkloadQuery
+const tasks = { view: 'tasks', scope: 'all', offset: 0, q: '' } satisfies WorkloadQuery
 type Selection = { row: WorkloadMember; prior: WorkloadQuery }
 
 function Controls({

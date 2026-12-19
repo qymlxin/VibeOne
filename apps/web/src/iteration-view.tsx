@@ -323,7 +323,11 @@ function Milestone({ report }: { report: IterationReport }) {
     </div>
   )
 }
-export function IterationDetail({ report, ...props }: Props & { report: IterationReport }) {
+export function IterationDetail({
+  report,
+  team,
+  ...props
+}: Props & { report: IterationReport; team?: ReactNode }) {
   const { editable, visit, stale, reload } = props
   const { plan, rows, closed } = report
   const [intent, open] = useState<EditIntent>()
@@ -390,6 +394,7 @@ export function IterationDetail({ report, ...props }: Props & { report: Iteratio
         )}
       </div>
       <Milestone report={report} />
+      {team}
       {closed && (
         <div className="it-closed">
           <div>

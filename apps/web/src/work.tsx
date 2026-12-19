@@ -1,5 +1,6 @@
 import { ReviewFindings, focusFindings } from './review-findings.tsx'
 import { ReplyEntry } from './replies.tsx'
+import { TaskRecord, MissingTask } from './workload-task.tsx'
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -711,7 +712,7 @@ export function Planning({
 
 export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task: Task) => void }) {
   const { item } = data,
-    { ws } = useApp()
+    { ws, current } = useApp()
   const [dialog, open] = useState<ReactNode>()
   const canPlan =
     item.stage === 'design' && allowed(ws.member, 'developer', 'product') && !blocked(data)
@@ -734,6 +735,9 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
         )}
       </div>
       <BuildPanel item={item} build={data.build} />
+      {current.task && !item.tasks.some((t) => t.id === current.task) && (
+        <MissingTask id={current.task} />
+      )}
       {!item.tasks.length ? (
         <Empty>
           {item.status === 'withdrawn'
@@ -754,7 +758,7 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
           const canWork = item.stage === 'development' && permitted && !blocked(data)
           const taskProps = { ...props, task: t }
           return (
-            <section className="record task-detail" key={t.id}>
+            <TaskRecord key={t.id} id={t.id} selected={current.task}>
               <div className="clusters">
                 <span
                   className={
@@ -841,7 +845,7 @@ export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task:
                   {t.completedBy?.name} · {t.evidence}
                 </p>
               )}
-            </section>
+            </TaskRecord>
           )
         })
       )}

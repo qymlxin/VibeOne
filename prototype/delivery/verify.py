@@ -2374,7 +2374,16 @@ with sync_playwright() as playwright:
         expect(result).to_contain_text('"limit":5')
         expect(result).to_contain_text('"type":"iteration.capacity"')
         expect(page.locator('.wl-strip')).to_contain_text('1 人超出上限')
+        page.evaluate('''() => {
+            const notice = document.createElement("div")
+            notice.className = "toast"
+            notice.textContent = "分工上限变更已记录"
+            document.body.appendChild(notice)
+        }''')
+        expect(page.locator('.toast')).to_be_visible()
         button('查看分工').click()
+        expect(page.locator('.toast')).to_be_hidden()
+        page.evaluate("document.querySelector('.toast').remove()")
         edit.click()
         page.get_by_label('清除上限').check()
         expect(amount).to_be_disabled()

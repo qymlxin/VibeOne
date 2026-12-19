@@ -1,5 +1,5 @@
 import { ArrowUpRight, ChevronRight, UsersRound } from 'lucide-react'
-import { stagesText, roleText } from '../../apps/web/src/labels.ts'
+import { stagesText, roleText } from './labels.ts'
 import {
   excess,
   type WorkloadSummary,
@@ -7,7 +7,7 @@ import {
   type WorkloadRow,
   type WorkloadCounts,
   type WorkState,
-} from '../../packages/contracts/workload.ts'
+} from '../../../packages/contracts/workload.ts'
 import './workload.css'
 
 export const stateText: Record<WorkState, string> = {

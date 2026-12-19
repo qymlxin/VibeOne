@@ -55,7 +55,7 @@ interface State {
   url: string
   demo: boolean
   current: ReturnType<typeof route>
-  go: (view: View, id?: string, tab?: Tab) => void
+  go: (view: View, id?: string, tab?: Tab, task?: string) => void
   menu: () => void
   notify: (message: string) => void
   refresh: () => Promise<void>

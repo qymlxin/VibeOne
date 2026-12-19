@@ -1,3 +1,10 @@
+.it-milestone:has(+ .wl-strip) {
+  margin-bottom: 0;
+}
+body:has(.wl-strip):has(.dialog) .toast {
+  visibility: hidden;
+  pointer-events: none;
+}
 .wl-strip,
 .wl-strip h3,
 .wl-strip button,

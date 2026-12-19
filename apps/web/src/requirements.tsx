@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useVisibleTab } from './visible-tab.ts'
+import { AssignmentNote } from './workload-view.tsx'
 import {
   CalendarDays,
   Check,
@@ -424,17 +425,7 @@ export function Requirements() {
                   <MemberName id={i.owner} avatarOnly />
                 </div>
                 {i.assignment && (
-                  <span className="mine-note">
-                    {i.assignment.owner ? '需求负责人' : ''}
-                    {i.assignment.open > 0 && (
-                      <>
-                        {i.assignment.owner ? ' · ' : ''}任务 {i.assignment.open} 项 ·{' '}
-                        {i.stage === 'development'
-                          ? '就绪 ' + i.assignment.ready + ' 项'
-                          : '待开工'}
-                      </>
-                    )}
-                  </span>
+                  <AssignmentNote {...i.assignment} development={i.stage === 'development'} />
                 )}
               </button>
             ))

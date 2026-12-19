@@ -277,12 +277,20 @@ export function age(iso: string) {
   if (min < 2880) return '昨天'
   return new Date(iso).toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 }
+export function taskAnchor(view?: string, id?: string, tab?: string, key?: string) {
+  return view === 'work' && id && tab === 'tasks' && key && /^T-[1-9][0-9]{0,15}$/.test(key)
+    ? key
+    : undefined
+}
 export function route() {
-  const [project, view, key, tab] = location.hash.replace(/^#\/?/, '').split('/')
+  const [project, view, key, tab, anchor, rest] = location.hash.replace(/^#\/?/, '').split('/')
+  const id = key && /^[A-Za-z0-9_-]+$/.test(key) ? key : undefined
+  const task = rest === undefined ? taskAnchor(view, id, tab, anchor) : undefined
   return {
     project,
     view: Object.hasOwn(navLabels, view ?? '') ? (view as View) : ('work' as const),
-    id: key && /^[A-Za-z0-9_-]+$/.test(key) ? key : undefined,
+    id,
+    ...(task && { task }),
     tab: Object.hasOwn(tabLabels, tab ?? '') ? (tab as Tab) : ('overview' as const),
   }
 }

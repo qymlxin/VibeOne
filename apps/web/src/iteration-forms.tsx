@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { ChevronLeft, ChevronRight, Unlink } from 'lucide-react'
 import { stagesText } from './labels.ts'
+import { WorkloadAtClose } from './workload-view.tsx'
 import type { Props } from './iteration-view.tsx'
 import type {
   Backlog,
@@ -331,6 +332,7 @@ export function ResolveScope({
               共 {plan.total} 项，已交付 {plan.delivered} 项，未完成 {moving.length}{' '}
               项。结项将永久保留当前范围和进度，无法重新打开。
             </p>
+            <WorkloadAtClose summary={report.workload} />
             {plan.end > today && (
               <p className="it-warning">计划在 {plan.end} 结束，本次将提前结项。</p>
             )}

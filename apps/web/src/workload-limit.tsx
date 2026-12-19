@@ -1,11 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { useFormFocus } from '../../apps/web/src/form-focus.ts'
+import { useFormFocus } from './form-focus.ts'
 import {
   workloadReasonLimit,
   maxReference,
   type CapacityChange,
   type WorkloadMember,
-} from '../../packages/contracts/workload.ts'
+} from '../../../packages/contracts/workload.ts'
 
 export type Heading = { id: string; name: string; version: number }
 export type Commit = (command: CapacityChange, key: string) => Promise<void>

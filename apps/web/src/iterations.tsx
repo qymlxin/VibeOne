@@ -8,6 +8,7 @@ import type {
 import { useApp, useEndpoint } from './api.ts'
 import { Empty, Form, PageShell, Waiting } from './ui.tsx'
 import { IterationIndex, IterationDetail, type Props } from './iteration-view.tsx'
+import { TeamWorkload } from './team-workload.tsx'
 
 function useBacklog(q: string, offset: number) {
   const params = new URLSearchParams({ q, offset: String(offset) })
@@ -56,7 +57,11 @@ function Report({ id }: { id: string }) {
   const report = useEndpoint<IterationReport>('/iterations/' + id, 60000)
   const props = useActions(!!report.error, () => void report.refetch())
   return report.data ? (
-    <IterationDetail {...props} report={report.data} />
+    <IterationDetail
+      {...props}
+      report={report.data}
+      team={<TeamWorkload report={report.data} actions={props} />}
+    />
   ) : (
     <Waiting error={report.error} retry={report.refetch} />
   )
