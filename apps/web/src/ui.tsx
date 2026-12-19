@@ -6,6 +6,8 @@ import {
   type ReactNode,
   type FormEvent,
 } from 'react'
+import './form-frame.css'
+import { useFormFocus } from './form-focus.ts'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   X,
@@ -361,6 +363,7 @@ export function Form({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const lock = useRef(false)
+  const fields = useFormFocus(error)
   const last = useRef({ input: '', key: '' })
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -387,17 +390,20 @@ export function Form({
   return (
     <Modal title={title} close={close} busy={busy} wide={wide}>
       <form
+        className="form-frame"
         onSubmit={save}
         onChange={() => {
           if (error) setError('')
         }}
       >
-        <fieldset disabled={busy}>{children}</fieldset>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <div className="form-fields" ref={fields}>
+          <fieldset disabled={busy}>{children}</fieldset>
+          {error && (
+            <p className="error" role="alert" data-submit-error tabIndex={-1}>
+              {error}
+            </p>
+          )}
+        </div>
         <footer className="actions">
           <button type="button" className="outline" onClick={close} disabled={busy}>
             取消

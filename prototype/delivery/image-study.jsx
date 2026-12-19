@@ -1,5 +1,5 @@
-import './form-frame.css'
-import { useFormFocus } from './form-focus.ts'
+import '../../apps/web/src/form-frame.css'
+import { useFormFocus } from '../../apps/web/src/form-focus.ts'
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { ImageDestination, FallbackInput, fallbackIssue } from '../../apps/web/src/image-target.tsx'

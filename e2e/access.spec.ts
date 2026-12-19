@@ -172,6 +172,8 @@ test('stale edits never overwrite the current requirement and failed input remai
   await dialog.getByRole('button', { name: '保存修改' }).click()
   expect((await changed).status()).toBe(409)
   await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(dialog.getByRole('alert')).toBeFocused()
+  await expect(dialog.getByRole('alert')).toBeInViewport()
   await expect(dialog.locator('[name=title]')).toHaveValue('保留我的输入')
   await click('取消')
   await page.reload()
@@ -1102,6 +1104,17 @@ test('Kubernetes image plans bind the reviewed digest and reject a stale or inva
     for (const width of [1380, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 890 })
       expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      const field = dialog.locator('[name=strategy]')
+      await expect(field).toBeFocused()
+      await expect
+        .poll(() =>
+          field.evaluate((el) => {
+            const control = el.getBoundingClientRect()
+            const fields = el.closest('.form-fields')!.getBoundingClientRect()
+            return control.top >= fields.top + 3 && control.bottom <= fields.bottom - 3
+          }),
+        )
+        .toBe(true)
       if (width === (theme === 'light' ? 1380 : 320))
         await page.screenshot({ path: info.outputPath('image-' + theme + '.png') })
     }
