@@ -8,6 +8,7 @@ import {
   workFilters,
 } from './withdrawal-view.tsx'
 import '../../apps/web/src/form-frame.css'
+import '../../apps/web/src/feedback-view.css'
 
 const seed = {
   id: 'VO-127',
@@ -30,6 +31,7 @@ export function WithdrawalStudy({ Modal }) {
   const [q, search] = useState('')
   const [filter, scope] = useState('active')
   const [visible, open] = useState(false)
+  const [receipts, showReceipts] = useState(false)
   const [message, tell] = useState('')
   const [dark, theme] = useState(false)
   const lost = useRef('')
@@ -193,6 +195,14 @@ export function WithdrawalStudy({ Modal }) {
               <h3>需求说明</h3>
               <p className="text">按门店筛选结算记录，核对脱敏结果。</p>
               <aside style={{ maxWidth: 275 }}>
+                {record && edit && (
+                  <div className="section-title">
+                    <h4>需求来源</h4>
+                    <button type="button" className="link" onClick={() => showReceipts(true)}>
+                      回告记录
+                    </button>
+                  </div>
+                )}
                 <h4>最新动态</h4>
                 <span className="muted">{record ? '林知夏 撤回需求' : '陆扬 提交方案'}</span>
                 {!record && edit && (
@@ -204,6 +214,31 @@ export function WithdrawalStudy({ Modal }) {
           <p className="rw-message">{message}</p>
         </article>
       </div>
+      {receipts && (
+        <Modal title="回告记录" close={() => showReceipts(false)}>
+          <div className="form-frame feedback-form">
+            <div className="form-fields">
+              <p>需求已撤回，仅供查看历史回告。</p>
+              <div className="feedback-history">
+                <h3>发送记录</h3>
+                <article className="feedback-receipt">
+                  <div>
+                    <strong>进度回告</strong>
+                    <small>平台已受理</small>
+                  </div>
+                  <span>订单服务 · 工单 #239</span>
+                  <small>林知夏 · 2026/12/08 10:12:00 · 第 1 次</small>
+                </article>
+              </div>
+            </div>
+            <footer className="actions">
+              <button type="button" className="outline" onClick={() => showReceipts(false)}>
+                完成
+              </button>
+            </footer>
+          </div>
+        </Modal>
+      )}
       {visible && (
         <WithdrawalDialog
           Modal={Modal}
