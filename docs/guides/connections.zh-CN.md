@@ -10,6 +10,8 @@
 
 接入 GitHub Issues、[GitLab 工单](gitlab-replies.zh-CN.md)或飞书时，分别核对[接收业务回复](source-replies.zh-CN.md)和对外回告权限。两项默认都关闭。
 
+启用或升级 [Jira Cloud 收件](jira-visibility.zh-CN.md)前，请在本机自检建单样本。确认 `issue.fields.security` 显式为 `null`，并核实全体项目成员都可以阅读该工单。
+
 [企业微信文本收件](wecom-intake.zh-CN.md)使用专用机器人，逐项配对群聊与授权成员，另行授权私聊。首次测试时保持两个缺项开关关闭。
 
 ## 2. 组合方案

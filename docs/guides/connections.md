@@ -10,6 +10,8 @@ To prepare another installation, including from the [demo](http://127.0.0.1:4317
 
 For GitHub Issues, [GitLab Issues](gitlab-replies.md) or Feishu, [review inbound business replies](source-replies.md) separately from any outbound posting rights. Both start disabled.
 
+Before enabling or upgrading [Jira Cloud intake](jira-visibility.md), verify a creation sample locally. Check that `issue.fields.security` is explicitly `null` and that every project member may read the issue.
+
 For [WeCom text intake](wecom-intake.md), assign a dedicated bot, pair each group with its permitted speakers and approve direct users separately. Test with both missing-field exceptions disabled first.
 
 ## 2. Build a plan

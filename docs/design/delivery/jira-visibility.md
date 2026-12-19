@@ -1,6 +1,6 @@
 # Jira Cloud visibility and upgrade checks
 
-[简体中文](jira-visibility.zh-CN.md) · [Original issue intake](jira.md) · [Business replies](source-replies.md)
+[简体中文](jira-visibility.zh-CN.md) · [Upgrade guide](../../guides/jira-visibility.md) · [Original issue intake](jira.md) · [Business replies](source-replies.md)
 
 ## Why comments stay disabled
 

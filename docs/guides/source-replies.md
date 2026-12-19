@@ -56,7 +56,7 @@ For approved originals with both inbound and outbound grants, [ask a public ques
 
 Use the existing [official SDK long connection](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/server-side-sdk/nodejs-sdk/handling-events) for `im.message.receive_v1`. Allow a subset of 1–100 incoming `chat_id` values in **接收回复的会话**. Check the app permissions with the customer in an isolated conversation. The current app ID, conversation, [root and parent IDs](https://open.feishu.cn/document/server-docs/im-v1/message/intro), text type and original human sender's Open ID must match the policy. A nested reply may reference a different parent within the same root. A new message sent without the platform reply action remains ordinary intake.
 
-In a selected conversation, unmatched or malformed replies are skipped. Other allowed conversations keep ordinary intake behavior. Jira Cloud and DingTalk have no verified inbound reply binding in this version. Their existing intake and independently authorized posting flows continue. Do not use copied links, names or text matches to connect replies.
+In a selected conversation, unmatched or malformed replies are skipped. Other allowed conversations keep ordinary intake behavior. [Jira Cloud](jira-visibility.md) and DingTalk have no verified inbound reply binding in this version. Their existing intake and independently authorized posting flows continue. Do not use copied links, names or text matches to connect replies.
 
 [WeCom](wecom-intake.md) accepts only new text for independent review in the inbox. A quoted message grants no reply binding or outbound permission.
 

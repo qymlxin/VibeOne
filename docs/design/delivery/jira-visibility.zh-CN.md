@@ -1,6 +1,6 @@
 # Jira Cloud 可见范围与升级自检
 
-[English](jira-visibility.md) · [原工单收件](jira.zh-CN.md) · [业务回复](source-replies.zh-CN.md)
+[English](jira-visibility.md) · [升级指南](../../guides/jira-visibility.zh-CN.md) · [原工单收件](jira.zh-CN.md) · [业务回复](source-replies.zh-CN.md)
 
 ## 暂不接收评论的原因
 

@@ -48,6 +48,8 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 - **Jira Cloud**。按照 [project.json](../../deploy/examples/project.json) 配置 `jira`，填入 `https://example.atlassian.net` 形式的站点地址、字符串形式的数字项目 ID、大写项目键、一个标签和独立密钥引用。配置[签名管理员 Webhook](https://developer.atlassian.com/cloud/jira/platform/webhooks/)，地址为 `/api/hooks/SHOP/jira`，填入相同的独立随机密钥，至少 32 个字符。启用正文，保留原始 JSON 字节和 `X-Hub-Signature`，只订阅工单创建，JQL 可填写 `project = SHOP`。请选择 VibeOne 项目全员均可读取的独立项目，标签无法替代 Jira 的访问权限。
 
+  **升级前请[在本机检查建单样本](jira-visibility.zh-CN.md)。** 目标项目中带指定标签的新工单必须显式包含值为 JSON `null` 的 `issue.fields.security`。缺失时返回 `422 jira_security_missing`。切换入口前请核对失败的投递。
+
   按[测试工单示例](../../deploy/examples/jira.json)创建工单，创建时就要加上配置的 `delivery` 标签。到「收件箱」选择 Jira 来源，打开原文核对 `/browse/` 链接。更新事件、无指定标签和带工单安全级别的消息会跳过。只保留首次创建的收件，提取纯文本或允许的 ADF 文档节点，不抓取评论或附件。详见[范围和限制](../design/delivery/jira.zh-CN.md)。
 
 - **GitLab 工单**。为工作项事件配置 `/api/hooks/SHOP/gitlab`，生成[签名令牌](https://docs.gitlab.com/user/project/integrations/webhooks/#signing-tokens)（19.1 起普遍可用）。将含 `whsec_` 前缀的完整值存入 `gitlab.secret` 引用的凭据。填写数字 `projectId` 和准确的 HTTPS 项目主页 `projectUrl`，末尾不带斜杠。保留 Standard Webhooks 三个头和原始 JSON 字节，时钟偏差应小于 5 分钟。工单收件接收已签名、明确标明非机密的打开和重开事件。如需评论回流，请在新建工单前完成[独立核验配置](gitlab-replies.zh-CN.md)。见[消息样例](../../deploy/examples/gitlab.json)。重试和重开保留首次收件，显示事件操作者。参阅[接入边界](../design/delivery/gitlab.zh-CN.md)。
