@@ -25,6 +25,7 @@ test('the default workload keeps the opening wave even without a later sample', 
   assert.equal(result.status, 0, result.stderr)
   const report = JSON.parse(result.stdout)
   const { workspace, server } = report
+  assert.equal(report.gateway, null)
   assert.equal(workspace.start, 'direct')
   assert.equal(workspace.preparationMs, 0)
   assert.equal(workspace.preparedConnections, 0)
@@ -78,6 +79,8 @@ test('preparing a pool cannot hide requests or add setup probes to the measured 
 
 test('unsupported or ambiguous load settings fail before a run begins', () => {
   for (const [args, message] of [
+    [['--gateway', 'https://example.invalid'], 'Expected nginx or traefik gateway'],
+    [['--gateway', 'nginx', '--gateway=traefik'], 'Duplicate options'],
     [['--start', 'slow'], 'Expected direct or pooled start'],
     [['--start', 'pooled', '--start=direct'], 'Duplicate options'],
     [['--cycles', '1', '--subsequent-p95-ms', '10'], 'requires at least two cycles'],
@@ -89,3 +92,32 @@ test('unsupported or ambiguous load settings fail before a run begins', () => {
     assert.ok(result.stderr.includes(message), result.stderr)
   }
 })
+
+const requested = process.env.VIBEONE_HOST_PROXY_LAB
+if (requested) {
+  assert.ok(['nginx', 'traefik', 'loopback'].includes(requested))
+  for (const gateway of ['nginx', 'traefik']) {
+    if (requested !== gateway && requested !== 'loopback') continue
+    for (const start of ['direct', 'pooled']) {
+      test(gateway + ' verifies TLS and durable load with ' + start + ' connections', () => {
+        const result = load('--cycles', '2', '--gateway', gateway, '--start', start)
+        assert.equal(result.status, 0, result.stderr)
+        const report = JSON.parse(result.stdout)
+        assert.equal(report.gateway, gateway)
+        assert.equal(report.workspace.start, start)
+        assert.equal(report.workspace.preparedConnectionsUsed, start === 'pooled' ? 4 : 0)
+        assert.equal(report.workspace.openingMs.count, 4)
+        assert.equal(report.workspace.subsequentMs.count, 4)
+        assert.equal(report.server.workspaceRequestToFinishMs.count, 8)
+        assert.equal(report.milliseconds.count, 96)
+        assert.equal(report.tickets, 9)
+        assert.equal(report.comments, 9)
+        assert.equal(report.integrity, 'ok')
+        assert.doesNotMatch(
+          result.stdout + result.stderr,
+          /desk\.corp\.test|127\.0\.0\.1|USER_|Bearer|BEGIN (?:PRIVATE KEY|CERTIFICATE)|[a-f0-9]{64}/,
+        )
+      })
+    }
+  }
+}

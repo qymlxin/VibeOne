@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdtempSync, statSync, rmSync } from 'node:fs'
 import { request, Agent } from 'node:http'
+import { request as httpsRequest, Agent as HttpsAgent } from 'node:https'
 import type { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +16,8 @@ import { loadConfig } from '../apps/server/config.ts'
 import { createServer } from '../apps/server/server.ts'
 import { Store } from '../apps/server/store.ts'
 import type { Requirement } from '../packages/contracts/model.ts'
+import { origin as proxyOrigin, site, startProxy } from './host-proxy-lab.ts'
+import { localLab } from './local-lab.ts'
 
 const project = 'LOAD',
   origin = 'http://127.0.0.1'
@@ -24,6 +27,7 @@ type Options = {
   clients: number
   cycles: number
   start: 'direct' | 'pooled'
+  gateway?: 'nginx' | 'traefik'
   budget?: number
   openingBudget?: number
   subsequentBudget?: number
@@ -42,6 +46,7 @@ function options(): Options {
       clients: option,
       cycles: option,
       start: option,
+      gateway: option,
       'p95-ms': option,
       'opening-p95-ms': option,
       'subsequent-p95-ms': option,
@@ -59,11 +64,15 @@ function options(): Options {
   if (clients * cycles > 240) throw Error('Use at most 240 client cycles per run')
   const start = values.start ?? 'direct'
   if (start !== 'direct' && start !== 'pooled') throw Error('Expected direct or pooled start')
+  const gateway = values.gateway
+  if (gateway !== undefined && gateway !== 'nginx' && gateway !== 'traefik')
+    throw Error('Expected nginx or traefik gateway')
   const limit = (value?: string) => (value === undefined ? undefined : number(value, 0, 1, 60000))
   if (cycles === 1 && values['subsequent-p95-ms'] !== undefined)
     throw Error('Subsequent budget requires at least two cycles')
   return {
     start,
+    gateway,
     size: number(values.size, 2500, 100, 25000),
     clients,
     cycles,
@@ -132,7 +141,11 @@ async function service(settings: Lab) {
     workspaceService: number[] = []
   try {
     seed(store, settings)
-    const app = await createServer({ config, store, origin })
+    const app = await createServer({
+      config,
+      store,
+      origin: settings.gateway ? proxyOrigin : origin,
+    })
     try {
       const port = Number(new URL(await app.listen({ host: '127.0.0.1', port: 0 })).port)
       parentPort!.postMessage(port)
@@ -201,7 +214,10 @@ function distribution(times: number[]) {
 }
 async function run(settings: Lab) {
   const { clients, cycles, tokens, key, size, budget } = settings
-  const agent = new Agent({ keepAlive: true, maxSockets: clients })
+  const { gateway } = settings
+  const agent = new (gateway ? HttpsAgent : Agent)({ keepAlive: true, maxSockets: clients })
+  const send = gateway ? httpsRequest : request
+  let lab: ReturnType<typeof localLab> | undefined
   const samples = new Map<string, number[]>()
   const opening: number[] = [],
     subsequent: number[] = []
@@ -216,6 +232,9 @@ async function run(settings: Lab) {
   }
   try {
     const [port] = await once(worker, 'message')
+    lab = gateway ? localLab() : undefined
+    const proxy = lab && gateway ? await startProxy(lab, gateway, port) : undefined
+    const target = proxy ? proxy.tls : { port }
     async function client(index: number, cycle: number, preparePool = false) {
       const token = tokens[index]!,
         id = project + '-' + (1 + ((index + Math.max(0, cycle) * clients) % size))
@@ -230,15 +249,15 @@ async function run(settings: Lab) {
         const start = performance.now()
         const data = body === undefined ? undefined : JSON.stringify(body)
         const value = await new Promise<T>((accept, reject) => {
-          const req = request(
+          const req = send(
             {
               agent,
               host: '127.0.0.1',
-              port,
+              ...target,
               path,
               method: data ? 'POST' : 'GET',
               headers: {
-                host: '127.0.0.1',
+                host: proxy ? site.hostname : '127.0.0.1',
                 authorization: 'Bearer ' + (hook ? key : token),
                 ...(data
                   ? {
@@ -377,6 +396,7 @@ async function run(settings: Lab) {
           requestsPerSecond: round(all.count / seconds),
           milliseconds: all,
           workspace,
+          gateway: gateway ?? null,
           operations: Object.fromEntries(
             [...samples].map(([name, times]) => [name, distribution(times)]),
           ),
@@ -400,7 +420,11 @@ async function run(settings: Lab) {
     if (failures.length) throw Error('Requested p95 threshold exceeded for ' + failures.join(', '))
   } finally {
     agent.destroy()
-    await worker.terminate()
+    try {
+      await worker.terminate()
+    } finally {
+      await lab?.close()
+    }
   }
 }
 async function main() {

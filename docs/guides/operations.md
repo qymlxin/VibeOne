@@ -187,3 +187,16 @@ npm run verify:load -- --size 20000 --clients 32 --cycles 6 --start pooled
 Compare `workspace.openingMs` with `workspace.subsequentMs` for client wait including response decoding. One cycle yields `null` for subsequent requests. `workspace.preparationMs` is the separate pool setup cost. `server.connectionSinceStartMs` measures the times of new HTTP connection events relative to the start signal. It is `null` when there were no new connections. `server.workspaceRequestToFinishMs` covers request recognition through response finish, excluding any earlier wait and delivery to the client. Do not subtract percentiles or drop the direct scenario.
 
 Use `--opening-p95-ms`, `--subsequent-p95-ms` and `--p95-ms` to enforce separately agreed limits in whole milliseconds from 1 to 60,000. Subsequent requests require two or more cycles. The tool prints the measured JSON and fails if any supplied limit is exceeded. These two tests do not warm or modify a real enterprise gateway.
+
+### Exercise the installed proxy binaries over loopback TLS
+
+The checkout also supports `--gateway nginx` and `--gateway traefik`. Use a disposable machine with trusted executables on `PATH` and OpenSSL supporting `-addext`. Review [host HTTPS setup](host-proxy.md) and use an unprivileged account. Start with the proxy checks. Replace `loopback` with `nginx` or `traefik` to check just the installed option.
+
+```sh
+VIBEONE_HOST_PROXY_LAB=loopback node --experimental-strip-types --test \
+  tests/host-proxy.test.ts tests/load-lab.test.ts
+npm run verify:load -- --gateway nginx --start direct --size 5000 --clients 16 --cycles 4
+npm run verify:load -- --gateway traefik --start direct --size 5000 --clients 16 --cycles 4
+```
+
+Run the same workload with `--start pooled`. Each run uses its own test site and ephemeral certificate, verifies the service name, and binds to local unprivileged ports. It invokes the selected binary, leaving the machine’s active site configuration untouched. The NGINX test uses one worker. `gateway` is `null` on the plain HTTP control. Check the version, the first and subsequent distributions, agent pool preparation and the separate count of service connection events. A pooled client reuses connections up to the proxy. The proxy may open its own upstream connections. Do not apply one product’s settings or results to another gateway or version.

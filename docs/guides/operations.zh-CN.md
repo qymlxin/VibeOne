@@ -187,3 +187,16 @@ npm run verify:load -- --size 20000 --clients 32 --cycles 6 --start pooled
 比较 `workspace.openingMs` 和 `workspace.subsequentMs`，客户端计时含响应解码。只测一轮时后续分布为 `null`。连接池准备成本另见 `workspace.preparationMs`。`server.connectionSinceStartMs` 记录服务端新连接事件相对开始信号的时间，无新连接时为 `null`。`server.workspaceRequestToFinishMs` 从服务端识别请求计到写完响应，不含之前的排队和之后送达客户端的时间。禁止相减分位数或只保留复用连接的结果。
 
 按现场约定用 `--opening-p95-ms`、`--subsequent-p95-ms` 与 `--p95-ms` 分别限制首轮、后续和全体请求的 p95，取 1 至 60000 的整数毫秒。后续上限至少需两轮。任一指定上限被突破时，工具保留 JSON 结果并返回失败。以上两组测试不会预热或修改实际企业网关。
+
+### 经本机 TLS 入口演练实际代理程序
+
+工作区新增 `--gateway nginx` 和 `--gateway traefik` 选项。请使用一次性主机、`PATH` 中可信的网关程序和支持 `-addext` 的 OpenSSL。先阅读[主机 HTTPS 设置](host-proxy.zh-CN.md)，以非特权账号运行代理检查。只装了一种网关时，可将 `loopback` 换成 `nginx` 或 `traefik`。
+
+```sh
+VIBEONE_HOST_PROXY_LAB=loopback node --experimental-strip-types --test \
+  tests/host-proxy.test.ts tests/load-lab.test.ts
+npm run verify:load -- --gateway nginx --start direct --size 5000 --clients 16 --cycles 4
+npm run verify:load -- --gateway traefik --start direct --size 5000 --clients 16 --cycles 4
+```
+
+再将 `--start` 改成 `pooled` 运行同一负载。每次使用单独的测试站点和临时证书，严格核对服务名，只监听本机非特权端口。演练调用所选网关程序，不改当前站点配置。NGINX 测试使用一个工作进程。直连 HTTP 对照组的 `gateway` 为 `null`。记录版本、首轮与后续分布、连接池准备时间，以及单列的服务端连接事件数。客户端的复用范围仅到代理为止，代理可能另建上游连接。不同网关和版本需分别测量。
