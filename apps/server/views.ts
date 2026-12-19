@@ -16,6 +16,7 @@ import {
   type Requirement,
   type Run,
 } from '../../packages/contracts/model.ts'
+import { draftTarget } from './bot.ts'
 import { allowedEngine, capacity } from './capacity.ts'
 import { activeIteration } from './iteration-views.ts'
 import { linkedRequirements } from '../../packages/contracts/links.ts'
@@ -298,8 +299,10 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
       kind: 'draft',
       status: project.bot ? 'configured' : 'disabled',
       description: project.bot
-        ? (project.bot.provider === 'ark' ? '火山方舟' : '阿里云百炼') + ' · ' + project.bot.model
-        : '火山方舟 / 阿里云百炼',
+        ? project.bot.provider === 'enterprise'
+          ? '企业自有接口 · 需求草稿 v1'
+          : (project.bot.provider === 'ark' ? '火山方舟' : '阿里云百炼') + ' · ' + project.bot.model
+        : '企业自有接口 / 火山方舟 / 阿里云百炼',
     },
     {
       id: 'builds',
@@ -347,6 +350,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     available,
     capacity: capacity(store, project),
     draftBot: project.bot?.provider,
+    draftTarget: allowed(member, 'product') ? draftTarget(project) : undefined,
     integrations,
     counts: {
       pending: store.count(p, 'intake', 'pending'),
@@ -449,6 +453,11 @@ export function detail(ctx: Context, id: string): Detail {
     item,
     links: links(ctx, id, 0, 2),
     iteration: activeIteration(ctx, id),
+    intakeDraft: store.db
+      .prepare(
+        "SELECT id FROM records WHERE project=? AND kind='intakeDraft' AND requirement=? AND status='adopted'",
+      )
+      .get(p, id)?.id as string | undefined,
     promotion: promotionView(project, item),
     hasEvidence:
       item.stage === 'done' &&

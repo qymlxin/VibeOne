@@ -24,6 +24,8 @@ import { installedConnections, previewConnections } from './connections.ts'
 import { Monitors } from './monitor.ts'
 import { Probes } from './probes.ts'
 import { ChatConnections } from './chat.ts'
+import { draftList, readDraft } from './draft-receipts.ts'
+import { draftQuery } from '../../packages/contracts/intake-drafts.ts'
 import { draftFromIntake } from './bot.ts'
 import { receiveVerified } from './return-address.ts'
 import { receive } from './intake.ts'
@@ -47,6 +49,7 @@ export interface ServerOptions {
   background?: boolean
   feedbackHttp?: typeof fetch
   mergeHttp?: typeof fetch
+  draftHttp?: typeof fetch
 }
 export async function createServer(options: ServerOptions) {
   const { config, store, origin, publicDir, demo = false, background = false } = options
@@ -209,8 +212,12 @@ export async function createServer(options: ServerOptions) {
   app.post(
     base + '/draft',
     { config: { rateLimit: { max: 12, timeWindow: 60_000 } } },
-    async (req) => draftFromIntake(sessions(req), config, req.body),
+    async (req) => draftFromIntake(sessions(req), config, req.body, options.draftHttp),
   )
+  app.get(base + '/drafts', async (req) =>
+    draftList(sessions(req), draftQuery.parse(req.query).offset),
+  )
+  app.get(base + '/drafts/:id', async (req) => readDraft(sessions(req), parameter(req)))
   app.post(base + '/deliveries/:id/retry', async (req) => {
     const { member, project } = sessions(req)
     authorize(member, 'admin')

@@ -1,20 +1,29 @@
 import { z } from 'zod'
-import { brief, questions, selection } from '../../packages/contracts/commands.ts'
+import {
+  draftBrief,
+  reviewedInput,
+  intakeFormat,
+  type DraftTarget,
+  type IntakeDraft,
+} from '../../packages/contracts/intake-drafts.ts'
+import { reserveDraft, finishDraft } from './draft-receipts.ts'
+import { enterpriseDraft } from './enterprise-draft.ts'
+import { selection } from '../../packages/contracts/commands.ts'
 import type { Intake } from '../../packages/contracts/model.ts'
-import { authorize, type Config, type Project } from './config.ts'
+import { authorize, digest, type Config, type Project } from './config.ts'
 import { type Context } from './context.ts'
 import { Problem, requireThat } from './errors.ts'
 import { pending } from './intake.ts'
 import { limitedText } from './http.ts'
 
-export const draftInput = z.strictObject({ items: selection })
-const draft = brief.extend({ questions })
+export const draftInput = z.union([reviewedInput, z.strictObject({ items: selection })])
 const response = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
 })
 type Bot = NonNullable<Project['bot']>
 
 export function botUrl(bot: Bot) {
+  if (bot.provider === 'enterprise') return bot.url
   if (bot.provider === 'ark') return 'https://ark.cn-beijing.volces.com/api/v3/chat/completions'
   return (
     'https://' +
@@ -24,7 +33,17 @@ export function botUrl(bot: Bot) {
     '.maas.aliyuncs.com/compatible-mode/v1/chat/completions'
   )
 }
+export function draftTarget(project: Project): DraftTarget | undefined {
+  const bot = project.bot
+  if (!bot) return
+  return {
+    provider: bot.provider,
+    origin: new URL(botUrl(bot)).origin,
+    revision: digest(JSON.stringify([project.id, bot])),
+  }
+}
 export function promptFor(bot: Bot, entries: Intake[]) {
+  requireThat(bot.provider !== 'enterprise', '企业整理服务不接受模型指令')
   const text = JSON.stringify(entries.map(({ text }) => text))
   requireThat(text.length <= 32000, '所选内容过长，请减少收件或分批整理')
   return {
@@ -41,18 +60,33 @@ export function promptFor(bot: Bot, entries: Intake[]) {
 }
 export function parseDraft(json: unknown) {
   const content = response.parse(json).choices[0]!.message.content
-  return draft.parse(JSON.parse(content))
+  return draftBrief.parse(JSON.parse(content))
 }
 
-export async function draftFromIntake(ctx: Context, config: Config, raw: unknown) {
+export async function draftFromIntake(
+  ctx: Context,
+  config: Config,
+  raw: unknown,
+  send: typeof fetch = fetch,
+) {
   const { member, store, project } = ctx
   authorize(member, 'product')
-  const { items } = draftInput.parse(raw)
+  const input = draftInput.parse(raw)
+  const { items } = input
   const bot = project.bot
-  requireThat(bot, '当前项目未配置需求整理机器人', 503, 'bot_unavailable')
+  const destination = draftTarget(project)
+  requireThat(bot && destination, '当前项目未配置需求整理机器人', 503, 'bot_unavailable')
+  const reviewed = 'request' in input ? input : undefined
+  requireThat(reviewed || bot.provider !== 'enterprise', '请先核对企业接收方与所选消息版本')
   const entries = pending(store, project.id, items)
-  const body = promptFor(bot, entries)
-  const audit = (type: string) =>
+  const messages = entries.map((i) => i.text)
+  requireThat(JSON.stringify(messages).length <= 32000, '所选内容过长，请减少收件或分批整理')
+  const approval = reviewed
+    ? store.atomic(() => reserveDraft(ctx, reviewed, destination, entries))
+    : undefined
+  if (approval?.existing) return approval.existing
+  const reservation = approval?.record
+  const legacyAudit = (type: string) =>
     store.atomic(() =>
       store.event(project.id, member, {
         type,
@@ -60,25 +94,39 @@ export async function draftFromIntake(ctx: Context, config: Config, raw: unknown
         note: bot.provider + ' · ' + entries.length,
       }),
     )
-  audit('intake.draftRequested')
-  let result: z.infer<typeof draft>
+  if (!reservation) legacyAudit('intake.draftRequested')
+  let result: NonNullable<IntakeDraft['result']>
   try {
-    const res = await fetch(botUrl(bot), {
-      method: 'POST',
-      headers: {
-        authorization: 'Bearer ' + config.secret(bot.key),
-        'content-type': 'application/json',
-      },
-      redirect: 'error',
-      signal: AbortSignal.timeout(45_000),
-      body: JSON.stringify(body),
-    })
-    result = parseDraft(JSON.parse(await limitedText(res, 256 * 1024)))
+    const credential = config.secret(bot.key)
+    if (bot.provider === 'enterprise') {
+      const { draft, references } = await enterpriseDraft(
+        bot.url,
+        credential,
+        { format: intakeFormat, request: reservation!.id, messages },
+        send,
+      )
+      result = { draft, references }
+    } else {
+      const res = await send(botUrl(bot), {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + credential, 'content-type': 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(45_000),
+        body: JSON.stringify(promptFor(bot, entries)),
+      })
+      result = { draft: parseDraft(JSON.parse(await limitedText(res, 256 * 1024))) }
+    }
   } catch {
-    audit('intake.draftFailed')
-    throw new Problem(502, 'bot_failed', '机器人请求失败或草稿格式无效，原文已保留')
+    if (reservation) finishDraft(ctx, reservation)
+    else legacyAudit('intake.draftFailed')
+    throw new Problem(
+      502,
+      'bot_failed',
+      '未收到有效草稿，原文已保留。请先核对服务记录，避免重复发送',
+    )
   }
+  if (reservation) return finishDraft(ctx, reservation, result)!
   pending(store, project.id, items)
-  audit('intake.draftReady')
-  return result
+  legacyAudit('intake.draftReady')
+  return result.draft
 }

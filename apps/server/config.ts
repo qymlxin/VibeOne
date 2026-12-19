@@ -1,3 +1,4 @@
+import { draftEndpoint } from '../../packages/contracts/intake-drafts.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { pluginGroups } from '../../packages/contracts/catalog.ts'
 export { pluginGroups } from '../../packages/contracts/catalog.ts'
@@ -133,6 +134,7 @@ const environment = z.discriminatedUnion('delivery', [
   }),
 ])
 const bot = z.discriminatedUnion('provider', [
+  z.strictObject({ provider: z.literal('enterprise'), key: secretRef, url: draftEndpoint }),
   z.strictObject({ provider: z.literal('ark'), key: secretRef, model: label }),
   z.strictObject({
     provider: z.literal('bailian'),
@@ -362,6 +364,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   const apps: string[] = []
   const mergeCredentials: string[] = []
   const replyCredentials: string[] = []
+  const draftCredentials: string[] = []
   for (const project of projects) {
     unique(ids(project.members), 'membership')
     unique(ids(project.resources), 'resource')
@@ -444,6 +447,12 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
         apps.push(type + '/' + project[type].appId)
       }
     register(project.bot?.key, false)
+    if (project.bot?.provider === 'enterprise') {
+      const value = secret(project.bot.key)
+      if (value.length > 4096 || !/^[-A-Za-z0-9._~+/]{32,}=*$/.test(value))
+        throw Error('Invalid enterprise draft token')
+      draftCredentials.push(value)
+    }
     const mapped = new Set<string>()
     for (const r of project.resources) {
       if (r.type === 'runtime') {
@@ -502,6 +511,8 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
   }
   if (mergeCredentials.some((v) => count.get(v) !== 1))
     throw Error('Merge read tokens must be dedicated to one project')
+  if (draftCredentials.some((v) => count.get(v) !== 1))
+    throw Error('Draft tokens must be dedicated to one service')
   if (replyCredentials.some((v) => count.get(v) !== 1))
     throw Error('Feedback tokens must be dedicated to one service')
   unique(apps, 'chat application')

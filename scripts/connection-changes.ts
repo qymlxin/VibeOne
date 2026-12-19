@@ -185,7 +185,12 @@ function routeList(project: Project, changes: Change[]) {
       const sub = project.subscriptions.find((s) => s.id === id)
       if (sub) add(url(sub.url))
     }
-    if (type === 'bot' && project.bot) add(project.bot.provider + '/' + project.bot.model)
+    if (type === 'bot' && project.bot)
+      add(
+        project.bot.provider === 'enterprise'
+          ? url(project.bot.url)
+          : project.bot.provider + '/' + project.bot.model,
+      )
     if ((type === 'dingtalk' || type === 'feishu') && project[type]) add(project[type].appId)
     if (type === 'github' && project.github) add(project.github.repository)
     if (type === 'gitlab' && project.gitlab) add(url(project.gitlab.projectUrl))

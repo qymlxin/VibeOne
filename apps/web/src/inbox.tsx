@@ -65,7 +65,8 @@ export function Inbox() {
       : []
   const canSort = allowed(ws.member, 'product')
   const canPick = canSort && (scope === 'pending' || scope === 'dismissed')
-  const bot = ws.draftBot === 'ark' ? '火山方舟' : '阿里云百炼'
+  const bot =
+    ws.draftBot === 'enterprise' ? '企业接口' : ws.draftBot === 'ark' ? '火山方舟' : '阿里云百炼'
   const close = () => open(undefined)
   function change(next: Scope) {
     filter(next)

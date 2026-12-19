@@ -9,6 +9,7 @@ import { authorize, type Project, type Config } from './config.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
+import { draftTarget } from './bot.ts'
 import { allowedEngine } from './capacity.ts'
 import { dispatches, healthChecks, openIncidents, scheduleStatuses } from './metrics.ts'
 type Signals = {
@@ -107,15 +108,24 @@ export function readiness(
     connected,
     links.length,
   )
-  const drafts = p.bot
-    ? Number(
-        store.db
-          .prepare(
-            "SELECT COUNT(*) AS n FROM audit WHERE project=? AND type='intake.draftReady' AND at BETWEEN ? AND ? AND note LIKE ?",
+  const drafts =
+    p.bot?.provider === 'enterprise'
+      ? Number(
+          store.db
+            .prepare(
+              "SELECT COUNT(*) AS n FROM audit a JOIN records r ON r.project=a.project AND r.kind='intakeDraft' AND r.id=a.subject WHERE a.project=? AND a.type='intake.draftReady' AND a.at BETWEEN ? AND ? AND json_extract(r.body,'$.target')=?",
+            )
+            .get(project, since, captured, draftTarget(p)!.revision)!.n,
+        )
+      : p.bot
+        ? Number(
+            store.db
+              .prepare(
+                "SELECT COUNT(*) AS n FROM audit WHERE project=? AND type='intake.draftReady' AND at BETWEEN ? AND ? AND note LIKE ?",
+              )
+              .get(project, since, captured, p.bot.provider + ' · %')!.n,
           )
-          .get(project, since, captured, p.bot.provider + ' · %')!.n,
-      )
-    : 0
+        : 0
   add('drafts', optional(!!p.bot, drafts > 0), drafts, drafts)
   const enabled = p.runnerKey ? engines.filter((e) => allowedEngine(p, e)) : []
   const live = runs.available(project)

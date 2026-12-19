@@ -14,7 +14,14 @@ import { feedbackAction } from '../packages/contracts/feedback.ts'
 import { connectionPlan } from '../packages/contracts/connections.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
-import { intakeDraftRequest, intakeDraftResponse } from '../packages/contracts/intake-drafts.ts'
+import {
+  intakeDraftRequest,
+  intakeDraftResponse,
+  draftQuery,
+  draftList,
+  reviewedDraft,
+  draftBrief,
+} from '../packages/contracts/intake-drafts.ts'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
 import { jiraIssue } from '../apps/server/jira.ts'
@@ -49,6 +56,9 @@ const shapes = {
   IterationReport: iterationReport,
   IterationBacklog: iterationBacklog,
   DraftRequest: draftInput,
+  DraftResult: z.union([reviewedDraft, draftBrief]),
+  DraftList: draftList,
+  DraftRecord: z.strictObject({ draft: reviewedDraft, entries: z.array(generic).min(1).max(30) }),
   IntakeDraftRequest: intakeDraftRequest,
   IntakeDraftResponse: intakeDraftResponse,
   Ticket: eventInput,
@@ -283,8 +293,25 @@ function api(version: string) {
     operationId: 'draft',
     summary: 'Send selected pending items to the configured intake bot for a draft',
     auth: 'member',
+    description:
+      'Use the workspace draftTarget.revision and the displayed intake versions in order. Supply a new request UUID for each confirmation. A repeat of that request never dispatches again. The items-only form is limited to legacy cloud services, with no replay protection or retained draft.',
     body: { [json]: 'DraftRequest' },
-    result: 'ProjectView',
+    result: 'DraftResult',
+  })
+  add('get', p + 'drafts', {
+    operationId: 'myDrafts',
+    summary: 'List personal intake drafts for product staff, in pages of 20',
+    auth: 'member',
+    parameters: [
+      { in: 'query', name: 'offset', required: false, schema: schema(draftQuery.shape.offset) },
+    ],
+    result: 'DraftList',
+  })
+  add('get', p + 'drafts/{id}', {
+    operationId: 'readDraft',
+    summary: 'Read one private draft or the original draft adopted in a requirement',
+    auth: 'member',
+    result: 'DraftRecord',
   })
   add('get', p + 'requirements/{id}/feedback', {
     operationId: 'feedbackDesk',
