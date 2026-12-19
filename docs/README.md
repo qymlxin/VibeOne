@@ -12,13 +12,13 @@
 6. [Deploy services and control gateway traffic](guides/runtimes.md)
 7. [Prepare, activate and revert project connections](guides/connections.md)
 8. [Prepare and verify a private release](guides/pilot.md)
-9. [Find a reviewer](guides/review-availability.md) · [Resolve review findings](guides/review-threads.md) · [Prepare a verified review draft](guides/review.md)
+9. [Find a reviewer](guides/review-availability.md) · [Resolve review findings](guides/review-threads.md) · [Reopen work and check previous evidence](guides/task-rework.md) · [Prepare a verified review draft](guides/review.md)
 
 ## Design records
 
 - [Signed recovery Jobs](design/delivery/claim-recovery.md)
 
-- [Reviewer eligibility](design/delivery/review-availability.md) · [Review findings](design/delivery/review-threads.md)
+- [Reviewer eligibility](design/delivery/review-availability.md) · [Review findings](design/delivery/review-threads.md) · [Reopening tasks](design/delivery/task-rework.md)
 - [Distribution, offline administration and inventories](design/delivery/distribution.md)
 - [Offline installation planner](design/delivery/installer.md)
 - [Offline diagnostics](design/delivery/support.md)
