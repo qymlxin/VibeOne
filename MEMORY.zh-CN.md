@@ -55,3 +55,4 @@
 - 新增独立服务镜像、Compose 与 CI 启动测试。单独验证两套依赖安装与无编码 SDK 的服务登录，Compose 校验通过。Docker Desktop 未运行，镜像尚未在本机启动验证。
 - Kustomize 已生成独占卷、Recreate 部署与内部 Service，三项都通过 Kubernetes 1.34 严格结构校验。实测数据库不可读时 /readyz 返回通用 503，/healthz 仍可用。
 - 设计可选 CDEvents 0.5 子集与证据区。通过需求版本绑定最终 CI 报告、检查、提交和不可变 OCI 制品，贯穿人工评审到部署。
+- 原型 #build 已验证等待、失败、通过、冻结与返工状态，在四种宽度核对长制品地址，并目视检查暗色状态图标。
