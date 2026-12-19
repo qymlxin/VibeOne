@@ -628,12 +628,7 @@ function Integrations() {
         </p>
       )}
       {allowed(ws.member, 'admin') && (
-        <button
-          type="button"
-          className="wide-row"
-          aria-label="安装 VibeOne"
-          onClick={() => go('install')}
-        >
+        <button type="button" className="wide-row" onClick={() => go('install')}>
           <Server size={18} />
           <span className="grow">
             <strong>安装 VibeOne</strong>

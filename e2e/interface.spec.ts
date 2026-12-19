@@ -23,6 +23,7 @@ const routes = [
   'incidents',
   'members',
   'integrations',
+  'install',
   'audit',
 ]
 test('switch themes and projects, restore keyboard focus, search and navigate history', async ({

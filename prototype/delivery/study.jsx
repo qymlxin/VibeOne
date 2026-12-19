@@ -764,11 +764,7 @@ function Study() {
               )}
             </div>
             {nav === '集成与插件' && (
-              <button
-                type="button"
-                className="wide-row"
-                onClick={() => goTo('安装 VibeOne')}
-              >
+              <button type="button" className="wide-row" onClick={() => goTo('安装 VibeOne')}>
                 <Server size={18} />
                 <span className="grow">
                   <strong>安装 VibeOne</strong>

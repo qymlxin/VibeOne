@@ -12,7 +12,7 @@ import type {
   AuditEvent,
 } from '../../../packages/contracts/model.ts'
 
-import { objectLabels } from '../../../packages/contracts/kube-objects.ts'
+import { objectLabels } from '../../../packages/contracts/kube-kinds.ts'
 export const navLabels = {
   work: '需求池',
   notifications: '我的通知',
