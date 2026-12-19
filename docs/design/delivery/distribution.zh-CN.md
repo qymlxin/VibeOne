@@ -43,3 +43,11 @@
 ## 让常用验证器可导入公共契约
 
 独立 Draft 2020-12 校验拒绝了验收文本和监控标签中导出的 Unicode 属性转义。参考 [JSON Schema 互操作建议](https://json-schema.org/understanding-json-schema/reference/regular_expressions)和 [Zod JSON Schema 元数据](https://zod.dev/json-schema)。共享运行时校验保留不可见字符、孤立代理码和标签字符范围等严格规则。导出通用结构校验及运行时补充规则说明。Prometheus 标签长度仍按码点计算，涵盖增补平面字母。校验独立命令文件、内嵌 OpenAPI 副本及安装和项目配置。存量数据、字段结构及 UI 均不变。
+
+## 跨 Docker 存储核对同一镜像
+
+原 ARM64 0.2.0 交付包记录平台索引 ID。同一份归档在经典 Docker 26 存储上导入后显示所选配置 ID。[Moby 的 containerd 检查实现](https://github.com/moby/moby/blob/master/daemon/containerd/image_inspect.go)返回目标摘要。[OCI 布局](https://github.com/opencontainers/image-spec/blob/main/image-layout.md)、[镜像清单](https://github.com/opencontainers/image-spec/blob/main/manifest.md)和[配置规范](https://github.com/opencontainers/image-spec/blob/main/config.md)定义了索引、清单、配置、压缩描述符和解压后文件层的关系。仅凭标签或版本相同无法解释 ID 差异。
+
+为现有 0.2.0 和 0.3.0 交付包补充独立可选的 Python 标准库核验工具，保留原包字节。清单摘要、完整源码提交及 Linux 平台须独立提供。工具补充整包和发行方核对。加载前直接检查归档，不解包，只选择一个可运行清单并逐层验证顺序与内容。附带来源证明既不可作为运行平台，也不代表已核实发行签名。
+
+加载后可从管道读取刚执行的 [Docker inspect](https://docs.docker.com/reference/cli/docker/image/inspect/) 结果。两个 ID 都必须属于同一条已核验链。再核对本地标签、发行标签、非特权用户、系统、架构和全部文件层顺序。重复项、链接、平台不唯一、指纹不符、漂移和证据不足均须拒绝，错误不暴露输入内容。工具不改引擎、不执行命令、不下载、不读客户业务数据或密钥。验证配置和索引两类存储、误匹配、篡改及旧镜像真实导入和升级。
