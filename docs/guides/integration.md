@@ -70,6 +70,16 @@ The command endpoint requires `Idempotency-Key` matching `[A-Za-z0-9_-]{8,128}` 
 
 2. Replace all example values. Match `quality.source`, the OCI package name, a SHA-256 digest, commit hash and the current requirement ID and revision. Obtain the revision from the person handing off the work or an authorized member. The CI credential can only report. Use one event ID per immutable report. Every required check must pass. Any failed check blocks approval. The latest accepted report is bound to code submission and locks the approved deployment artifact. This requires a trusted CI source. VibeOne cannot independently prove what code was built.
 
+   For an opt-in [source check](../design/delivery/build-source.md), set `quality.requireRunnerTree` to `true` for a project with an editing worker. Review and commit the exact [exported patch](workflow.md) on its recorded base. At the trusted build step, before generating files, capture the actual checked-out [commit and root tree](https://git-scm.com/docs/gitrevisions). Keep the CI workspace clean and avoid unreviewed inputs.
+
+   ```sh
+   COMMIT=$(git rev-parse --verify 'HEAD^{commit}') || exit 1
+   TREE=$(git rev-parse --verify "${COMMIT}^{tree}") || exit 1
+   export COMMIT TREE
+   ```
+
+   Pass the two values in `customData.commit` and `customData.tree`. Never copy the expected tree from the runner into the CI report. The build panel links the submitted snapshot to the latest started editing role. Missing evidence or a failed edit blocks review. For a mismatch inspect source, branch and merges, rebuild the intended snapshot and send a new event ID. Leave this policy off if the team normally changes the files after export. This is a consistency check with trusted CI.
+
 3. For deployment, `environments[].delivery` is `webhook` with an HTTPS URL, a `signingKey` for outbound requests and a different `receiptKey` for the environment callback. Keep credentials and environment scope independent. A manual environment is allowed only outside production. Configure at least one check from the same environment. Operations staff must keep the existing target and checks stable through closure or rollback.
 
    The [sample project](../../deploy/examples/project.json) sets `"promotionPath": ["preview", "live"]`. This requires `quality`. Use 2–6 different existing environment IDs. Only the final target may be production. After a successful receipt and fresh checks the operator posts `{"type":"release.promote","id":"SHOP-1","version":24,"nextEnvironment":"live","evidence":"Preview verified"}` to the member command endpoint using the actual revision and evidence. Then submit a separate plan for the next environment. A changed policy or target pauses the path. See [multi-environment verification](../design/delivery/promotion.md). Omit this property for single-target delivery.

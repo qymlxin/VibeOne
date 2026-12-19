@@ -25,6 +25,8 @@ const report = buildFinished({
 
 用真实事件标识、项目策略和证据替换示例值。将序列化对象以 `application/cloudevents+json` 分别发送到 `/api/hooks/SHOP/intake` 或 `/api/hooks/SHOP/builds`。两个入口使用不同的项目凭据。重试使用原始事件内容、时间和编号。
 
+项目开启 `quality.requireRunnerTree` 后，在 `buildFinished` 最后一个参数中同时提供 `tree` 和 `commit`，两者均来自实际构建版本。辅助函数只封装传入的证据。见 [CI 配置说明](../../docs/guides/integration.zh-CN.md)。
+
 ## 接收签名事件
 
 `subscriptions[].events` 可配置 `requirement`、`intake`、`design`、`proposal`、`task`、`review`、`build`、`run`、`release`、`incident`、`probe`、`comment`。订阅接收精简 [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md)，含事件类型、主题、时间、人员编号、序号和可选需求编号。先验证原始字节，再解码并检查允许的来源和类型。

@@ -70,6 +70,16 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 
 2. 替换全部样例值。核对 `quality.source`、OCI 包名、SHA-256 摘要、提交哈希、当前需求编号与修订号。通过交接人员或授权成员获取修订号。CI 凭据仅可上报。每份不可变报告使用唯一事件编号。必选检查必须全部通过，任何失败都会阻止送审。最新接收的合格报告在代码送审时绑定，并锁定准许发布的制品。CI 必须可信，VibeOne 无法独立证明实际构建的代码内容。
 
+   如需[核对源码](../design/delivery/build-source.zh-CN.md)，在允许执行器编辑的项目启用 `quality.requireRunnerTree: true`。将[导出的补丁](workflow.zh-CN.md)应用到对应的初始提交，评审并按原样提交。在可信 CI 构建步骤中，生成文件前先读取实际检出的[提交及其根树](https://git-scm.com/docs/gitrevisions)。保持检出干净，避免引入未经评审的输入。
+
+   ```sh
+   COMMIT=$(git rev-parse --verify 'HEAD^{commit}') || exit 1
+   TREE=$(git rev-parse --verify "${COMMIT}^{tree}") || exit 1
+   export COMMIT TREE
+   ```
+
+   将两个值分别填入 `customData.commit` 和 `customData.tree`，禁止直接从执行器复制期望根树充当 CI 的实测值。构建面板会关联最近一次实际启动的编码执行，资料缺失或编码失败时阻止送审。根树不符时检查分支、补丁和合并内容，重新构建正确版本并使用新事件编号。若团队经常在导出后二次改动文件，建议保留默认关闭。该检查仍依赖可信 CI。
+
 3. 发布环境使用 `environments[].delivery` 的 `webhook` 模式，填写 HTTPS 地址、出站 `signingKey` 和独立的环境回执 `receiptKey`。凭据及环境授权分别隔离。仅非生产环境支持手工模式。每个环境至少关联一个同环境检查项。运维人员应保持现有目标与检查配置稳定，直至关闭或完成回滚。
 
    [参考项目](../../deploy/examples/project.json)配置 `"promotionPath": ["preview", "live"]`，需同时设置 `quality`。依次指定 2 至 6 个不同的已有环境编号，仅末项允许生产环境。收到成功回执并完成检查后，运维按真实版本和依据向成员操作接口提交 `{"type":"release.promote","id":"SHOP-1","version":24,"nextEnvironment":"live","evidence":"预发验证通过"}`。然后为下一环境另行提交计划。策略或目标变化时暂停向前推进。参见[逐环境验证](../design/delivery/promotion.zh-CN.md)。沿用单环境交付时省略此属性。
