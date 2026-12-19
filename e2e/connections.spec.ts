@@ -147,3 +147,38 @@ test('a new project plan from the demo installs on another host without copying 
     await dl.delete()
   }
 })
+
+test('merge policy adds a service read credential and keeps it outside the downloaded plan', async ({
+  page,
+}) => {
+  const { click, fill, dialog, submit } = desk(page)
+  await page.goto('/#/VO/connections')
+  await page.getByLabel('搜索接入项').fill('持续集成')
+  await click('添加持续集成')
+  await fill('source', 'https://ci.example/shop')
+  await fill('package', 'orders')
+  await fill('required', 'unit,build')
+  await dialog.getByLabel('核对仓库合并记录').check()
+  await dialog.getByLabel('代码平台').selectOption('gitlab')
+  await fill('repositoryUrl', 'https://git.example/group/shop')
+  await fill('repositoryId', '12345')
+  await fill('branch', 'release/orders')
+  await page.setViewportSize({ width: 320, height: 780 })
+  await inspect(page, '[role=dialog]')
+  await submit('加入方案')
+  await click('核对方案 1')
+  await expect(page.getByText(/MERGE_READ/).first()).toBeVisible()
+  await page.getByLabel('我已核对变更范围与目标').check()
+  const pending = page.waitForEvent('download')
+  await click('下载接入方案')
+  const download = await pending
+  const data = readFileSync(await download.path(), 'utf8')
+  await download.delete()
+  expect(data).not.toContain('MERGE_READ')
+  expect(normalizePlan(JSON.parse(data)).changes[0]!.values).toMatchObject({
+    requireMerge: 'yes',
+    forge: 'gitlab',
+    repositoryId: '12345',
+    branch: 'release/orders',
+  })
+})

@@ -1221,7 +1221,7 @@ test('Jira and manually captured feedback can be merged across channel filters w
   await expect(manual.getByRole('checkbox')).not.toBeChecked()
 })
 
-test('a tree mismatch blocks review until a fresh CI event matches the runner record', async ({
+test('a tree or merge mismatch blocks review until a fresh CI event matches the source', async ({
   request,
   page,
 }, info) => {
@@ -1269,9 +1269,9 @@ test('a tree mismatch blocks review until a fresh CI event matches the runner re
     status: 'done',
     evidence: 'tests',
   })
-  const report = async (tree: string | undefined, status: string) => {
+  const report = async (tree: string | undefined, status: string, change?: number) => {
     const event = buildEvent(id, version, crypto.randomUUID())
-    Object.assign(event.data.customData, { tree })
+    Object.assign(event.data.customData, { tree, change })
     const response = await post('hooks/GT/builds', 'TREE_CI', event)
     expect(response.status).toBe(status)
     await page.reload()
@@ -1305,11 +1305,44 @@ test('a tree mismatch blocks review until a fresh CI event matches the runner re
     const scan = await new AxeBuilder({ page }).include('.build-panel').analyze()
     expect(scan.violations.map((v) => v.id)).toEqual([])
   }
-  await report(checkpoint.tree, 'passed')
+  const proof = page.locator('.subpage .merge-check')
+  for (const [n, state, hint] of [
+    [undefined, 'incomplete', '缺少合并编号'],
+    [90, 'incomplete', '暂时无法核对'],
+    [91, 'failed', '合并记录不符'],
+  ] as const) {
+    await report(checkpoint.tree, state, n)
+    await expect(proof).toContainText(hint)
+    await expect(proof.locator('a')).toHaveCount(0)
+    await expect(button('提交代码评审')).toBeDisabled()
+  }
+  await report(checkpoint.tree, 'passed', 92)
+  await proof.locator('summary').focus()
+  await page.keyboard.press('Enter')
+  await expect(proof.locator('a')).toHaveAttribute(
+    'href',
+    'https://github.com/Example/orders/pull/92',
+  )
+  for (const [mode, width] of [
+    ['dark', 320],
+    ['light', 1280],
+  ] as const) {
+    await page.evaluate((m) => (document.documentElement.dataset.theme = m), mode)
+    await page.setViewportSize({ width, height: 815 })
+    expect(await proof.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
+    await proof.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: info.outputPath('merge-' + mode + '.png') })
+    expect(
+      (await new AxeBuilder({ page }).include('.build-panel').analyze()).violations.map(
+        (v) => v.id,
+      ),
+    ).toEqual([])
+  }
   await expect(summary).toHaveText('Git 树一致')
   await expect(button('提交代码评审')).toBeEnabled()
   await click('提交代码评审')
   await expect(dialog.locator('.tree-check summary')).toHaveText('Git 树一致')
+  await expect(dialog.locator('.merge-check summary')).toContainText('合并记录一致 · GitHub #92')
   await fill('evidence', 'Verified branch and checkout')
   await submit('提交代码评审')
   await expect(page.locator('.build-panel')).toContainText('已冻结')

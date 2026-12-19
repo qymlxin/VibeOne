@@ -1,4 +1,5 @@
 import { Box, CircleCheckBig, CircleDashed, CircleX, ExternalLink } from 'lucide-react'
+import { MergeCheck } from './merge-check.tsx'
 import { TreeCheck } from './tree-check.tsx'
 import {
   buildPasses,
@@ -82,6 +83,7 @@ export function BuildPanel({ item, build }: { item: Requirement; build?: Build }
           expected={build?.treeCheck?.expected}
         />
       )}
+      <MergeCheck requirement={item.id} policy={ws.quality?.merge} evidence={build?.merge} />
       {stale ? (
         <p className="warn">
           构建证据与当前策略不符。

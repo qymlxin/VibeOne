@@ -12,18 +12,10 @@ const states = {
   mismatch: ['合并记录不符', '请核对需求编号、仓库和目标分支，并从已合并的最终提交重新构建。'],
   matched: ['合并记录一致', '已核对目标分支和构建提交。请在仓库查看评审意见。'],
 } as const
-type Target = {
-  provider: 'github' | 'gitlab'
-  projectUrl: string
-  projectId: number
-  branch: string
-}
-type Evidence = Target & {
-  state: Exclude<keyof typeof states, 'pending'>
-  number?: number
-  commit?: string
-  url?: string
-}
+import type {
+  MergeEvidence as Evidence,
+  MergeTarget as Target,
+} from '../../../packages/contracts/merge.ts'
 export function MergeCheck({
   policy,
   evidence,
@@ -41,7 +33,7 @@ export function MergeCheck({
   const label =
     (github ? 'GitHub' : 'GitLab') +
     (evidence?.number ? (github ? ' #' : ' !') + evidence.number : '')
-  const verified = state === 'matched' && evidence?.url && evidence.commit
+  const verified = evidence?.state === 'matched'
   return (
     <details className={'merge-check ' + state} key={state + label}>
       <summary>
@@ -57,7 +49,7 @@ export function MergeCheck({
       {verified ? (
         <a href={evidence.url} target="_blank" rel="noopener noreferrer">
           查看{github ? '拉取请求' : '合并请求'} ·{' '}
-          <code title={evidence.commit}>{evidence.commit!.slice(0, 12)}</code>{' '}
+          <code title={evidence.commit}>{evidence.commit.slice(0, 12)}</code>{' '}
           <ExternalLink size={13} aria-hidden />
         </a>
       ) : (

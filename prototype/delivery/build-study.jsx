@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Box, CircleCheckBig, CircleDashed, CircleX, Moon, Sun } from 'lucide-react'
 import './build.css'
-import { MergeCheck } from './merge-check.tsx'
+import { MergeCheck } from '../../apps/web/src/merge-check.tsx'
 import { TreeCheck } from '../../apps/web/src/tree-check.tsx'
 const artifact = 'pkg:oci/order@sha256%3A' + '4ba3c801'.repeat(8)
 export function BuildStudy() {

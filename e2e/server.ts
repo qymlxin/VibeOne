@@ -143,7 +143,18 @@ Object.assign(cfg, {
     {
       id: 'GT',
       name: '构建源码核对',
-      quality: { ...quality, key: 'TREE_CI', requireRunnerTree: true },
+      quality: {
+        ...quality,
+        key: 'TREE_CI',
+        requireRunnerTree: true,
+        merge: {
+          provider: 'github',
+          projectId: 88,
+          projectUrl: 'https://github.com/Example/orders',
+          branch: 'main',
+          token: 'MERGE_READ',
+        },
+      },
       runnerKey: 'TREE_RUNNER',
       members: [
         { id: 'admin', name: 'GT Owner', roles: ['admin'] },
@@ -198,6 +209,27 @@ Object.assign(cfg, {
 // This fixture never reaches a real provider. The first send loses its receipt.
 let submissions = 0
 const access = await createServer({
+  mergeHttp: async (input, init) => {
+    if (
+      new Headers(init?.headers).get('authorization') !== 'Bearer ' + testKey('MERGE_READ') ||
+      !String(input).startsWith('https://api.github.com/repos/Example/orders/pulls/')
+    )
+      throw Error()
+    const number = Number(String(input).split('/').at(-1))
+    if (number === 90) return new Response('', { status: 403 })
+    const repo = { id: 88, html_url: 'https://github.com/Example/orders' }
+    return Response.json({
+      number,
+      state: 'closed',
+      merged: true,
+      merged_at: '2026-11-12T03:01:11Z',
+      title: '[GT-1] Verified merge',
+      head: { repo },
+      base: { repo, ref: 'main' },
+      html_url: repo.html_url + '/pull/' + number,
+      merge_commit_sha: (number === 91 ? 'b' : 'a').repeat(40),
+    })
+  },
   feedbackHttp: async (input, init) => {
     const url = 'https://api.github.com/repos/Example/Desk/issues/12'
     if (new Headers(init?.headers).get('Authorization') !== 'Bearer ' + testKey('DESK_COMMENT'))
