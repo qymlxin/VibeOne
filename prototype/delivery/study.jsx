@@ -14,6 +14,7 @@ import { MonitorStudy } from './monitor-study.jsx'
 import { OwnershipStudy } from './ownership-study.jsx'
 import { TicketStudy } from './ticket-study.jsx'
 import { IntakeStudy } from './intake-study.jsx'
+import { RepliesStudy } from './replies-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
 import { BusinessStudy, UpgradeStudy } from './business-study.jsx'
@@ -1085,6 +1086,8 @@ createRoot(document.getElementById('root')).render(
     <MonitorStudy Modal={Modal} />
   ) : location.hash === '#intake-drafts' ? (
     <IntakeStudy Modal={Modal} />
+  ) : location.hash === '#source-replies' ? (
+    <RepliesStudy Modal={Modal} />
   ) : location.hash === '#feedback' ? (
     <FeedbackStudy Modal={Modal} />
   ) : location.hash === '#projects' ? (
