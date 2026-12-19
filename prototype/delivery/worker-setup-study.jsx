@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Sun, Moon } from 'lucide-react'
-import { WorkerSetup } from './worker-preview.tsx'
+import { WorkerSetup } from '../../apps/web/src/worker-setup.tsx'
 export function WorkerSetupStudy() {
   const [dark, toggle] = useState(false)
   const [mode, set] = useState('active')

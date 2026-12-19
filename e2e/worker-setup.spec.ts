@@ -72,6 +72,10 @@ test('the reviewed browser plan commissions a real isolated worker check without
     readOnly: true,
     engines: ['codex'],
   })
+  await click('Linux 服务')
+  await expect(page.locator('.worker-service')).toContainText('需要 HTTPS')
+  await expect(page.locator('.worker-prep code')).toHaveCount(0)
+  await click('终端')
   const root = mkdtempSync(join(tmpdir(), 'vo-commission-'))
   try {
     const repo = join(root, 'repo')
@@ -196,8 +200,95 @@ test('viewers never request the operator report and demo downloads are inert', a
   const sample = workerPlan.parse(JSON.parse(readFileSync(file, 'utf8')))
   expect(sample.demo).toBeTruthy()
   expect(sample.engines).toEqual(['claude'])
+  await desk(page).click('Linux 服务')
+  await expect(page.locator('.worker-service')).toContainText('演示文件不能')
+  await expect(page.locator('.worker-prep code')).toHaveCount(0)
   await fits(page)
   await page.screenshot({ path: info.outputPath('commission-demo.png') })
   await desk(page).click('配置接入')
   await expect(page.locator('h1')).toHaveText('接入配置')
+})
+
+test('a reviewed HTTPS plan generates matching private systemd files and switching SDKs hides the old command', async ({
+  page,
+}, info) => {
+  const { click, button } = desk(page)
+  const origin = 'https://delivery.example.com'
+  let broken = false
+  await page.route('**/api/projects/ENGINE/worker-setup', async (route) => {
+    if (broken) return route.abort()
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), origin } })
+  })
+  await enter(page, 'ADMIN')
+  await click('执行器接入')
+  await click('Linux 服务')
+  const codex = page.getByLabel('Codex', { exact: true })
+  const command = page.locator('.worker-prep code')
+  await codex.check()
+  await expect(command).toHaveCount(0)
+  const pending = page.waitForEvent('download')
+  await click('下载接入文件')
+  const path = await (await pending).path()
+  const args = [
+    '--project',
+    'ENGINE',
+    '--origin',
+    origin,
+    '--engines',
+    'codex',
+    '--access',
+    'read-only',
+  ]
+  const preview =
+    'npm run worker:systemd -- --from ../ENGINE.worker.json --project "$VIBEONE_PROJECT" --origin "$VIBEONE_ORIGIN" --engines codex --access read-only --dir ../ENGINE-worker-units'
+  await expect(command).toHaveText(preview)
+  await button('Linux 服务').focus()
+  await page.keyboard.press('Tab')
+  await expect(command).toBeFocused()
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe(preview)
+  const root = mkdtempSync(join(tmpdir(), 'vo-worker-setup-'))
+  try {
+    const dir = join(root, 'units')
+    const { stdout } = await promisify(execFile)(
+      process.execPath,
+      [
+        '--experimental-strip-types',
+        'scripts/worker-systemd.ts',
+        '--from',
+        path,
+        ...args,
+        '--dir',
+        dir,
+      ],
+      { timeout: 15000 },
+    )
+    const summary = JSON.parse(stdout)
+    expect(summary).toMatchObject({
+      project: 'ENGINE',
+      engines: ['codex'],
+      access: 'read-only',
+      installed: false,
+      started: false,
+    })
+    const service = readFileSync(join(dir, 'vibeone-worker.service'), 'utf8')
+    expect(service).toContain('--plan-sha256 ' + summary.planSha256)
+    expect(service).not.toContain('LoadCredential=claude')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+  await fits(page)
+  await page.screenshot({ path: info.outputPath('worker-linux.png') })
+  await page.setViewportSize({ width: 320, height: 748 })
+  await fits(page)
+  broken = true
+  await click('刷新状态')
+  await expect(page.getByRole('alert').first()).toContainText('刷新失败')
+  await expect(command).toHaveCount(0)
+  broken = false
+  await click('重试')
+  await expect(command).toHaveText(preview)
+  await codex.uncheck()
+  await codex.check()
+  await expect(command).toHaveCount(0)
 })

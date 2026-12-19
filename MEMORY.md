@@ -638,3 +638,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Updated the shared inbox rehearsal to expect the actionable limit warning introduced with selected excerpts. All four widths passed the full intake group.
 - Specified the host method switch, file binding, keyboard command selection and the disabled cases for systemd instructions. See the admin section of worker-service.md.
 - Validated offline worker instructions in both themes at four widths with axe. Checked keyboard selection, policy changes, command suppression, restart after failed refresh and exact one- and two-engine downloads.
+- Enabled the verified Linux service tab without duplicating the worker form. Three Chrome flows passed, including use of a real browser download in the generator for a simulated HTTPS host, terminal commissioning over loopback and no commands for demo selections. Mobile, axe and type checks passed.

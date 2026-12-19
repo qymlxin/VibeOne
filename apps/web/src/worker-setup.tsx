@@ -1,3 +1,4 @@
+import { HostInstructions } from './worker-service.tsx'
 import { useState } from 'react'
 import {
   ArrowUpRight,
@@ -27,6 +28,7 @@ const sdk = { codex: 'Codex SDK', claude: 'Claude Agent SDK' }
 const showTime = (iso: string) => iso.slice(0, 16).replace('T', ' ') + ' UTC'
 export function WorkerSetup({ data, loading, failed, reload, configure, visit }: Props) {
   const [selection, choose] = useState<Engine[]>([])
+  const [saved, download] = useState('')
   const [message, announce] = useState('')
   const unavailable = loading || failed
   const refresh = (
@@ -59,12 +61,15 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
     readOnly: data.readOnly,
     demo: data.demo,
   }
+  const signature = JSON.stringify(plan)
   function save() {
     if (!ready) return
     try {
       downloadJson(new TextEncoder().encode(JSON.stringify(plan, null, 2) + '\n'), file)
+      download(signature)
       announce('已生成 ' + file + '，请在执行器核对项目、平台地址与读写策略。')
     } catch {
+      download('')
       announce('文件未生成，请检查浏览器下载权限。')
     }
   }
@@ -116,6 +121,7 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
                   choose(
                     e.target.checked ? [...enabled, engine] : enabled.filter((id) => id !== engine),
                   )
+                  download('')
                   announce('')
                 }}
               />
@@ -162,38 +168,47 @@ export function WorkerSetup({ data, loading, failed, reload, configure, visit }:
         </button>
       </div>
       <div role="status" className="worker-result">
-        {message}
+        {saved && saved !== signature ? '接入参数已变化，请重新下载。' : message}
       </div>
       <h2>在专用主机上验收</h2>
-      <p>
-        安装相同版本的执行器。按指南挂载独立凭据，设置项目、平台地址、源仓库和检出目录。将核对过的文件放在项目根目录外。
-      </p>
-      <ol className="worker-steps">
-        <li>
-          <Server size={17} />
-          <div>
-            <strong>本机自检</strong>
-            <p>检查 Git 与隔离目录，全程离线。</p>
-          </div>
-          <code>npm run worker:check -- --from ../{file}</code>
-        </li>
-        <li>
-          <Terminal size={17} />
-          <div>
-            <strong>检查平台连接</strong>
-            <p>核对项目权限，不领单、不请求模型。</p>
-          </div>
-          <code>npm run worker:probe -- --from ../{file}</code>
-        </li>
-        <li>
-          <Play size={17} />
-          <div>
-            <strong>授权后启动</strong>
-            <p className="worker-caution">可能立即领取任务并计费。</p>
-          </div>
-          <code>npm run worker -- --from ../{file}</code>
-        </li>
-      </ol>
+      <HostInstructions
+        plan={plan}
+        ready={ready}
+        configured={data.configured}
+        downloaded={saved === signature}
+        loading={loading}
+        failed={failed}
+      >
+        <p>
+          安装相同版本的执行器。按指南挂载独立凭据，设置项目、平台地址、源仓库和检出目录。将核对过的文件放在项目根目录外。
+        </p>
+        <ol className="worker-steps">
+          <li>
+            <Server size={17} />
+            <div>
+              <strong>本机自检</strong>
+              <p>检查 Git 与隔离目录，全程离线。</p>
+            </div>
+            <code>npm run worker:check -- --from ../{file}</code>
+          </li>
+          <li>
+            <Terminal size={17} />
+            <div>
+              <strong>检查平台连接</strong>
+              <p>核对项目权限，不领单、不请求模型。</p>
+            </div>
+            <code>npm run worker:probe -- --from ../{file}</code>
+          </li>
+          <li>
+            <Play size={17} />
+            <div>
+              <strong>授权后启动</strong>
+              <p className="worker-caution">可能立即领取任务并计费。</p>
+            </div>
+            <code>npm run worker -- --from ../{file}</code>
+          </li>
+        </ol>
+      </HostInstructions>
       <p className="worker-foot">
         先用合成内容试跑一次只读角色，再刷新核对回执。用量由执行器上报，费用以厂商账单为准。
         <br />
