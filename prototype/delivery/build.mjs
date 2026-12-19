@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { writeFile } from 'node:fs/promises'
 
@@ -7,6 +8,9 @@ const { outputFiles } = await build({
   write: false,
   outdir: 'dist',
   jsx: 'automatic',
+  alias: Object.fromEntries(
+    ['react', 'lucide-react'].map((name) => [name, resolve('node_modules', name)]),
+  ),
   loader: { '.woff2': 'dataurl', '.svg': 'dataurl' },
   minify: true,
   define: { 'process.env.NODE_ENV': '"production"' },

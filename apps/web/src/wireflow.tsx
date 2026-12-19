@@ -19,26 +19,15 @@ import {
 } from 'lucide-react'
 import './wireflow.css'
 
-export type ScreenSpec = {
-  title: string
-  caption: string
-  kind: 'list' | 'form' | 'summary'
-  fields: { label: string; value: string }[]
-  action: string
-  empty: string
-  error: string
-}
-export const widths = [720, 320] as const
-export const modes = ['ready', 'loading', 'empty', 'error'] as const
-export type Viewport = (typeof widths)[number]
-export type Mode = (typeof modes)[number]
-export type LayoutIssue = { index: number; width: Viewport; mode: Mode }
-export type LayoutReport = {
-  checked: number
-  issues: LayoutIssue[]
-  navigated: boolean
-  retried: boolean
-}
+import {
+  widths,
+  modes,
+  type LayoutIssue,
+  type LayoutReport,
+  type Mode,
+  type Viewport,
+  type ScreenSpec,
+} from '../../../packages/contracts/screens.ts'
 const states: Record<Mode, string> = {
   ready: '正常',
   loading: '加载',

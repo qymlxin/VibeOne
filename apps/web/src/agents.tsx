@@ -26,6 +26,7 @@ import type { RunSummary, Detail } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint } from './api.ts'
 import { engineText, roleText, runText, stagesText, when } from './labels.ts'
 import { DefinitionForm, DesignForm, revision } from './forms.tsx'
+import { FlowPreview } from './wireflow.tsx'
 import { blocked, DesignBody, readyTask, type DetailProps } from './work.tsx'
 import { Empty, Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
 import { SharedSummary, RuntimeChoice } from './telemetry.tsx'
@@ -347,6 +348,12 @@ export function Evidence({ run, data }: { run: Run } & DetailProps) {
           {result.design && (
             <>
               <DesignBody design={result.design} />
+              {!!result.design.screens?.length && (
+                <details className="foldout">
+                  <summary>预览 AI 页面草稿</summary>
+                  <FlowPreview screens={result.design.screens} />
+                </details>
+              )}
               {canPlan && !run.sequence && (
                 <button
                   className="outline"

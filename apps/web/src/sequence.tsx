@@ -12,6 +12,7 @@ import {
 import type { RunSummary } from '../../../packages/contracts/views.ts'
 import { useApp, useEndpoint } from './api.ts'
 import { Form, MemberSelect, Waiting, value, type Close } from './ui.tsx'
+import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { revision } from './forms.tsx'
 import { roleText } from './labels.ts'
 import './sequence.css'
@@ -93,7 +94,12 @@ export function AdoptProposal({ item, run, close }: Close & { item: Requirement;
             ...revision(item),
             run: run.id,
             owner: value(form, 'owner'),
-            value: { solution, risks, validation: value(form, 'validation') },
+            value: {
+              solution,
+              risks,
+              screens: screenValues(form),
+              validation: value(form, 'validation'),
+            },
           },
           key,
         )
@@ -123,6 +129,10 @@ export function AdoptProposal({ item, run, close }: Close & { item: Requirement;
               defaultValue={ux.solution + '\n\n' + tech.solution}
             />
           </label>
+          <ScreenEditor
+            name={item.title}
+            initial={ux.screens?.length ? ux.screens : item.designs.at(-1)?.screens}
+          />
           <details className="foldout">
             <summary>查看建议验证步骤</summary>
             <p className="text">{ux.validation}</p>

@@ -12,6 +12,7 @@ import {
   type TaskRole,
 } from '../../../packages/contracts/model.ts'
 import { Form, MemberSelect, lines, value, type Close } from './ui.tsx'
+import { ScreenEditor, screenValues } from './wire-review.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import { priorityText, roleText, stagesText } from './labels.ts'
@@ -138,6 +139,7 @@ export function DesignForm({ item, initial, close }: Edit & { initial?: DesignIn
             type: 'design.save',
             ...revision(item),
             value: {
+              screens: screenValues(form),
               solution: value(form, 'solution'),
               risks: value(form, 'risks'),
               validation: value(form, 'validation'),
@@ -163,6 +165,10 @@ export function DesignForm({ item, initial, close }: Edit & { initial?: DesignIn
           placeholder="范围、用户流程、接口、数据与关键技术选择"
         />
       </label>
+      <ScreenEditor
+        name={item.title}
+        initial={draft?.screens?.length ? draft.screens : item.designs.at(-1)?.screens}
+      />
       {initial && (
         <details className="foldout">
           <summary>查看建议验证步骤</summary>

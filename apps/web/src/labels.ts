@@ -122,6 +122,7 @@ const actions: Record<string, string> = {
   'requirement.sources': '追加来源',
   'requirement.confirm': '确认需求',
   'design.save': '保存设计',
+  'design.verify': '原型走查',
   'proposal.adopt': '采纳协作方案与任务',
   'instance.restored': '恢复数据库',
   'run.stopped': '停止后续协作',

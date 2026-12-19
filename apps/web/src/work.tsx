@@ -26,6 +26,7 @@ import {
   type Intake,
 } from '../../../packages/contracts/model.ts'
 import type { Detail } from '../../../packages/contracts/views.ts'
+import { ScreenCard, VerifyScreens } from './wire-review.tsx'
 import { BuildPanel } from './build.tsx'
 import { useApp } from './api.ts'
 import {
@@ -80,6 +81,13 @@ export function NextStep({ data }: { data: Detail }) {
         return primary(item.designs.length ? '修订方案' : '编写方案', () =>
           set(<DesignForm {...props} />),
         )
+      const design = item.designs.at(-1)!
+      if (ws.requirePrototype && !design.screens?.length)
+        return primary('添加原型', () => set(<DesignForm {...props} />))
+      if (design.screens?.length && design.verification?.verdict !== 'pass')
+        return design.verification
+          ? primary('修订原型', () => set(<DesignForm {...props} />))
+          : primary('验证原型', () => set(<VerifyScreens {...props} />))
       if (!item.tasks.length) return primary('拆解任务', () => set(<TaskForm {...props} />))
       return primary('提交方案', () => set(<SubmitForm {...props} />))
     }
@@ -380,6 +388,12 @@ export function Planning({ data }: DetailProps) {
               <ChevronRight size={14} />
             </button>
           </div>
+          <ScreenCard
+            key={item.id + '-' + design.revision}
+            item={item}
+            design={design}
+            blocked={blocked(data)}
+          />
           <DesignBody design={design} />
           {design.submittedPlan && (
             <details className="foldout">

@@ -1,5 +1,12 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
-import { checkpoint, testKey, sampleBrief, sampleDesign, planTasks } from '../tests/fixtures.ts'
+import {
+  checkpoint,
+  testKey,
+  sampleBrief,
+  sampleDesign,
+  planTasks,
+  sampleScreen,
+} from '../tests/fixtures.ts'
 import { quality, artifact, buildEvent } from '../tests/build-fixture.ts'
 import AxeBuilder from '@axe-core/playwright'
 import { desk } from './support.ts'
@@ -212,7 +219,7 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
         : {
             design:
               role === 'designer'
-                ? { ...design, screens: [] }
+                ? { ...design, screens: [sampleScreen] }
                 : { ...design, solution: '服务端设计' },
           }
     await post('/api/runners/ONE/finish', {
@@ -226,11 +233,15 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
   await click('核对方案和任务')
   await expect(dialog.locator('[name=solution]')).toHaveValue('交互原型\n\n服务端设计')
   await expect(dialog.locator('[name=validation]')).toHaveValue('')
+  await expect(dialog.getByLabel('页面标题')).toHaveValue('选择导出内容')
+  await dialog.getByLabel('页面标题').fill('核对待导出订单')
   await dialog.getByRole('button', { name: '保存方案与任务' }).click()
   await expect(dialog.locator('[name=validation]')).toBeFocused()
   await fill('validation', '人工复查交互与接口')
   await submit()
   await expect(page.locator('.subpage')).toContainText('人工复查交互与接口')
+  await expect(page.locator('.wire-card')).toContainText('核对待导出订单')
+  await expect(page.locator('.wire-card')).toContainText('待走查')
   await expect(page.locator('.meta')).toContainText('方案设计')
   await click('查看当前任务')
   await expect(page.locator('.task-detail')).toHaveCount(2)
@@ -537,4 +548,115 @@ test('active monitoring alerts show ownership and await recovery from their send
   await expect(row).toContainText('operator 认领')
   await expect(row).not.toContainText('send_resolved')
   await expect(row.getByRole('button', { name: '解决' })).toHaveCount(0)
+})
+
+test('versioned UI walkthrough isolates trial data, catches overflow and gates design review', async ({
+  page,
+  request,
+}, testInfo) => {
+  let revision: { id: string; version: number } | undefined
+  const headers = { authorization: 'Bearer ' + testKey('USER_ADMIN') }
+  async function issue(data: object) {
+    const r = await request.post(project + '/commands', {
+      headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
+      data: { ...revision, ...data },
+    })
+    expect(r.ok(), await r.text()).toBe(true)
+    const { id, version } = await r.json()
+    revision = { id, version }
+    return revision
+  }
+  const { id } = await issue({
+    type: 'requirement.create',
+    items: [],
+    value: { ...sampleBrief, title: '月度交易报表' },
+  })
+  await issue({ type: 'requirement.confirm' })
+  await issue({ type: 'task.import', items: planTasks, owner: 'developer' })
+  const { click, button, dialog, fill, choose, submit } = desk(page)
+  const wire = page.locator('.wire-card')
+  const measurements = dialog.locator('.wire-progress')
+  const trial = 'TRIAL-DO-NOT-SEND'
+  const posted: string[] = []
+  page.on('request', (r) => {
+    if (r.method() === 'POST') posted.push(r.postData() ?? '')
+  })
+  await page.goto(privateUrl + '/#/ONE/work/' + id + '/design')
+  await login(page, 'admin')
+  await click('编写方案')
+  await fill('solution', sampleDesign.solution)
+  await fill('validation', '走查范围为月报下载')
+  await fill('risks', sampleDesign.risks)
+  await click('添加页面')
+  await dialog.getByLabel('页面标题').fill('<img src=bad>报表信息')
+  await dialog.getByLabel('主操作文案').fill('准备下载')
+  await dialog.getByLabel('字段名称 1').fill('文件名')
+  await dialog.getByLabel('示例值 1').fill('销售报表')
+  await click('新增一页')
+  await dialog.getByLabel('页面布局').selectOption('summary')
+  await dialog.getByLabel('页面标题').fill('核对报表内容')
+  await dialog.getByText('预览页面流程').click()
+  await expect(dialog.locator('.wire-stage')).toContainText('<img src=bad>')
+  await expect(dialog.locator('.wire-stage img')).toHaveCount(0)
+  await dialog.getByLabel('试填 文件名').fill(trial)
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeVisible()
+  await submit('保存为 v1')
+  await expect(wire).toContainText('待走查')
+  expect(JSON.stringify(posted)).not.toContain(trial)
+  await expect(button('提交方案')).toHaveCount(0)
+  const style = await page.addStyleTag({
+    content: '.wire-measure .wire-title {display:block;width:900px !important}',
+  })
+  await click('打开走查')
+  await expect(dialog.getByRole('alert')).toContainText('横向溢出')
+  await expect(button('记录通过')).toBeDisabled()
+  await choose('verdict', 'changes')
+  await fill('notes', '长标题可能溢出')
+  await submit('记录需修改')
+  await style.evaluate((el) => el.parentNode?.removeChild(el))
+  await expect(wire).toContainText('需修改')
+  await click('修订原型')
+  await dialog.getByLabel('页面标题').fill('月报文件')
+  await submit('保存为 v2')
+  await expect(wire).toContainText('待走查')
+  await click('验证原型')
+  await expect(measurements).toContainText('16 / 16')
+  await expect(button('记录通过')).toBeDisabled()
+  await page.screenshot({ path: testInfo.outputPath('wire-desktop.png') })
+  const scan = await new AxeBuilder({ page }).include('.wire-preview').analyze()
+  expect(scan.violations).toEqual([])
+  await click('手机')
+  for (const width of [1440, 850, 480, 390, 320]) {
+    await page.setViewportSize({ width, height: 833 })
+    expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
+    expect(
+      await page.locator('.wire-stage').evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+    ).toBe(true)
+  }
+  await button('准备下载').focus()
+  await page.keyboard.press('Enter')
+  await expect(dialog.locator('.wire-stage')).toContainText('核对报表内容')
+  await click('确认')
+  await expect(button('记录通过')).toBeDisabled()
+  await click('错误')
+  await page.screenshot({ path: testInfo.outputPath('wire-mobile.png') })
+  await click('重试')
+  await expect(button('记录通过')).toBeEnabled()
+  await fill('notes', '已核实双尺寸布局与重试路径')
+  await submit('记录通过')
+  await expect(wire).toContainText('走查通过')
+  await click('提交方案')
+  await submit('提交方案评审')
+  await page.reload()
+  await expect(wire).toContainText('已核实双尺寸布局与重试路径')
+  await expect(button('打开走查')).toHaveCount(0)
+  await click('预览原型')
+  await expect(dialog.locator('.wire-stage')).toContainText('月报文件')
+  await expect(measurements).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByLabel('选择方案版本').selectOption('1')
+  await expect(wire).toContainText('长标题可能溢出')
+  const body = await (await request.get(project + '/requirements/' + id, { headers })).text()
+  expect(body).not.toContain(trial)
 })

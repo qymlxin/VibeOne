@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { FlowEditor, FlowPreview } from './wireflow.tsx'
+import { FlowEditor, FlowPreview } from '../../apps/web/src/wireflow.tsx'
 
 const demo = [
   {
