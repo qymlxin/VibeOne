@@ -1,6 +1,6 @@
 # 发布应用与调整流量
 
-[English](runtimes.md) · [接收器向导](connections.zh-CN.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md)
+[English](runtimes.md) · [接收器向导](connections.zh-CN.md) · [设计](../design/delivery/runtimes.zh-CN.md) · [接收器示例](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.zh-CN.md) · [多路径分流](gateway-routes.zh-CN.md)
 
 ## 准备独立目标
 
@@ -68,6 +68,10 @@ npm run -s runtime -- render "$R" "$OLD" > ./initial-route
 
 已有非根前缀的 NGINX 路由从早期生成版本升级时，请核对未决尝试并暂停接收器。使用当前摘要渲染到独立文件。核对未匹配路径的显式 404 规则，按变更流程安装，执行 NGINX 配置检查和重载，再用 `inspect` 核对域名、路径和真实标记，通过后恢复审批。保留原文件直至验收。
 
+### 同一网关管理多条路径
+
+NGINX、Traefik、Caddy 和 HAProxy 均可[设置并调整多路径分流](gateway-routes.zh-CN.md)。一个监听器可登记 2 至 8 个前缀，分别指定静态上游授权。浏览器可从本地编辑模板导出候选权重，CI 使用 `pack-route` 单独打包该分流文件。原有单前缀配置与文件仍兼容。
+
 ## 运行及核对
 
 ```sh
@@ -92,4 +96,4 @@ npm run runtime -- recover "$R" "$ATTEMPT"
 npm run verify:runtimes -- --disposable 127.0.0.1:5050/vo/orders "$OLD" "$NEW"
 ```
 
-可追加一种或多种引擎编号进行定向检查。脚本会创建真实资源和临时监听器，验证伪造及重复请求、线上摘要与 HTTP 响应、各网关 20 次请求的 25/75 分流、错误域名及路径拒绝、回滚及每个目标两份鉴权回执。回调服务为本地测试端。验证范围为单台 Linux 主机，多节点调度、TLS 入口、生产负载和供应商权限需单独验收。
+可追加一种或多种引擎编号进行定向检查。每款选中的网关都分别运行单前缀和三路径场景。脚本会创建真实资源和临时监听器，验证伪造及重复请求、线上摘要与 HTTP 响应、各网关 20 次请求的 25/75 分流、错误域名及路径拒绝、回滚及每个目标两份鉴权回执。回调服务为本地测试端。验证范围为单台 Linux 主机，多节点调度、TLS 入口、生产负载和供应商权限需单独验收。

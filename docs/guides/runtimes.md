@@ -1,6 +1,6 @@
 # Deploy services and change traffic
 
-[简体中文](runtimes.zh-CN.md) · [Receiver wizard](connections.md) · [Design](../design/delivery/runtimes.md) · [Receiver examples](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.md)
+[简体中文](runtimes.zh-CN.md) · [Receiver wizard](connections.md) · [Design](../design/delivery/runtimes.md) · [Receiver examples](../../deploy/examples/runtime/) · [Kubernetes](kubernetes.md) · [Multi-path traffic](gateway-routes.md)
 
 ## Prepare one destination
 
@@ -68,6 +68,10 @@ npm run -s runtime -- render "$R" "$OLD" > ./initial-route
 
 For a pre-existing generated NGINX route with a non-root prefix, reconcile pending attempts and pause the receiver before upgrading. Render the current digest to a separate file. Review the explicit unmatched-path 404, install the file under change control, run the NGINX configuration check, reload, and confirm host, prefix and live marker with `inspect` before reopening approvals. Retain the old file until verified.
 
+### Multiple paths on one gateway
+
+[Set up and revise path-specific traffic](gateway-routes.md) on NGINX, Traefik, Caddy and HAProxy. Each multi-path listener uses a static allowlist for each of 2–8 path prefixes. The browser can export candidate weights from a local editing template. CI can package this one route file with `pack-route`. Existing single-prefix profiles and files remain compatible.
+
 ## Run and reconcile
 
 ```sh
@@ -92,4 +96,4 @@ Only use a disposable Linux VM. Prepare Docker with Compose, a single-node Swarm
 npm run verify:runtimes -- --disposable 127.0.0.1:5050/vo/orders "$OLD" "$NEW"
 ```
 
-Append one or more engine IDs to run a subset. The script creates real resources and temporary listeners. It checks forged and duplicate requests, the active digest and HTTP responses, a 25/75 split over 20 requests for each gateway, rejection of other hosts and paths, rollback and two authenticated receipts per target. The callback service is local. This verifies one Linux host. Multi-node placement, TLS ingress, production load and real provider permissions require separate checks.
+Append one or more engine IDs to run a subset. Each selected gateway runs a single-prefix case and a three-path case. The script creates real resources and temporary listeners. It checks forged and duplicate requests, the active digest and HTTP responses, a 25/75 split over 20 requests for each gateway, rejection of other hosts and paths, rollback and two authenticated receipts per target. The callback service is local. This verifies one Linux host. Multi-node placement, TLS ingress, production load and real provider permissions require separate checks.

@@ -96,3 +96,25 @@ for (const multi of [true, false])
       assert.ok(!invalid.stderr.includes(root))
     },
   )
+
+test('the published three-path example produces the documented deterministic digests', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'vo-gateway-example-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const dir = 'deploy/examples/runtime/multi/'
+  const load = async (name: string) => JSON.parse(await readFile(dir + name + '.json', 'utf8'))
+  const { spec, profile } = resolveHost(await load('config'))
+  if (!('pools' in profile)) throw Error()
+  const template = dir + 'orders.traffic.json'
+  assert.deepEqual(await load('orders.traffic'), buildTemplate(spec, profile, await load('orders')))
+  for (const [part, name, expected] of [
+    ['', 'first', '8024dcdc8d17bdd8f5067ff51f060b7d5a54658837720c1b6cbcb3d4882733e0'],
+    ['candidate/', 'next', '1dde08a9f016352476f0ecf279b9b33408438463bcb4d36b281f31a479af9d78'],
+  ] as const) {
+    const layout = join(root, name)
+    const digest = await packTraffic(template, dir + part + 'orders.json', layout)
+    assert.equal(digest, 'sha256:' + expected)
+    await stageBundle(layout, join(root, 'releases'), digest)
+    const installed = await stagedTraffic({ ...profile, home: root }, digest)
+    assert.deepEqual(installed.routes, (await load(part + 'orders')).routes)
+  }
+})

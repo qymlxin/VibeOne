@@ -14,6 +14,8 @@ Use **发布与网关 → 接入向导** for a managed destination. Set separate
 
 Download **config.json** to the dedicated receiver host before closing the wizard. For gateways, also save the version-specific weights as `routes/<name>.json` in the release source. The initial config is private to the host. Compose, NGINX and Supervisor accept a locally calculated digest or an exact SHA-256 value. Use HTTPS or loopback for browser hashing. Choose **加入接入方案** to add the environment, destination, HTTP probe and optionally CI together. If IDs conflict, correct the inputs or edit the existing entries individually.
 
+For a gateway with several paths, use **添加路径** to set the authorized pool aliases for each prefix. Keep the editing template separate from the private receiver settings. After setup, **调整分流** can generate an offline candidate from the verified version. See [multi-path traffic](gateway-routes.md) for checks, CI packaging and rollback.
+
 Open **核对方案**. Check each old ID, new destination, action and credential purpose. Verification posts connection fields to this workspace. The receiver's private paths, local file bytes and upstream addresses are excluded. Never put secrets into any field, URL or expression. Treat the plan, downloads and terminal output as internal data. After confirming, download `SHOP.connections.json`. In-memory drafts expire on a project switch or refresh. Only import files from trusted administrators. An existing-project plan stops working after a configuration revision change.
 
 ## 3. Check and activate on the host
