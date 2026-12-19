@@ -1,0 +1,438 @@
+.person,
+.account {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.person > span:last-child,
+.account strong,
+.crumb > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account {
+  text-align: left;
+  font-size: 13px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.account > span:last-child {
+  min-width: 0;
+}
+.account strong {
+  display: block;
+}
+.logout {
+  margin-top: 22px;
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .identity .account > span:last-child {
+    display: none;
+  }
+  .identity .account .avatar {
+    display: inline-grid;
+  }
+  .identity {
+    flex-direction: column;
+  }
+}
+@media (min-width: 1001px) {
+  .fold .identity .account > span:last-child {
+    display: none;
+  }
+  .fold .identity .account .avatar {
+    display: inline-grid;
+  }
+  .fold .identity {
+    flex-direction: column;
+  }
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  max-width: 500px;
+  margin: auto;
+  min-height: 150px;
+}
+.empty > svg {
+  color: var(--quiet);
+}
+.spin {
+  animation: rotate 1.2s linear infinite;
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 5px 0;
+}
+.dialog-wide {
+  width: min(664px, 94vw);
+}
+.dialog > .row {
+  position: sticky;
+  top: -23px;
+  padding: 11px 0;
+  background: var(--bg);
+  z-index: 2;
+  margin: -10px 0 12px;
+}
+.dialog .actions {
+  position: sticky;
+  bottom: -25px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  margin: 20px 0 -22px;
+  padding: 15px 0 19px;
+  z-index: 2;
+  gap: 8px;
+}
+.dialog input,
+.dialog select,
+.dialog textarea {
+  width: 100%;
+}
+.dialog label {
+  font-weight: 600;
+}
+.dialog label :is(input, textarea, select) {
+  font-weight: 450;
+}
+.dialog textarea {
+  line-height: 1.65;
+  min-height: 64px;
+}
+.dialog :is(input, textarea, select):focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.dialog .actions .return {
+  color: var(--bad);
+  order: 0;
+}
+.dialog .actions .primary {
+  order: 1;
+}
+.dialog :disabled {
+  cursor: not-allowed;
+}
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 14px;
+}
+.dialog .field-grid label {
+  margin: 0;
+  min-width: 0;
+}
+.muted,
+.dialog .muted {
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.7;
+  margin-top: 5px;
+}
+.error,
+.dialog .error {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 6%, var(--bg));
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.danger.primary {
+  background: var(--bad);
+  color: var(--bg);
+}
+.danger.primary:enabled:hover {
+  background: color-mix(in srgb, var(--bad) 88%, var(--ink));
+}
+.dialog .check,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 450;
+  margin: 8px 0;
+  font-size: 13px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.check input,
+.dialog .check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.note {
+  font-size: 13px;
+  padding: 12px 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.75;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.note.info {
+  background: var(--tint);
+  border-color: var(--tint-line);
+}
+.note p,
+.note h3 {
+  margin: 0;
+}
+.note p + p {
+  margin-top: 6px;
+}
+.dialog .note {
+  margin: 12px 0;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--soft);
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.good {
+  color: var(--ok);
+}
+.bad {
+  color: var(--bad);
+}
+.warn {
+  color: var(--warn);
+}
+.blue {
+  color: var(--blue);
+}
+.tools,
+.clusters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tools {
+  justify-content: flex-end;
+}
+.text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.list-actions {
+  margin-top: 20px;
+}
+button.wide-row:hover {
+  color: var(--blue);
+}
+.wide-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wide-row small {
+  color: var(--dim);
+}
+.wide-row .grow {
+  min-width: 0;
+}
+.wide-row time {
+  white-space: nowrap;
+}
+.wide-row .person {
+  flex-shrink: 0;
+}
+.wide-row code {
+  color: var(--dim);
+  white-space: nowrap;
+}
+a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .dialog .actions {
+    bottom: -18px;
+    margin-bottom: -16px;
+    padding: 13px 0;
+  }
+  .dialog .actions .primary,
+  .dialog .actions .outline {
+    padding-inline: 9px;
+  }
+  .dialog > .row {
+    top: -18px;
+  }
+  .destination .heading {
+    align-items: center;
+  }
+  .tools {
+    gap: 6px;
+  }
+  .wide-row .person {
+    flex: none !important;
+  }
+}
+
+.section-title h2,
+.record p,
+.note p {
+  margin-bottom: 0;
+}
+.section-title:has(h2) {
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.record {
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.record + .record {
+  border-top: 1px solid var(--line);
+}
+.record p,
+.record .muted {
+  margin-top: 6px;
+}
+.record small {
+  overflow-wrap: anywhere;
+}
+.clusters > *,
+.source > span,
+.fact > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.source .source-mark {
+  min-width: 30px;
+}
+.clusters > .badge,
+.clusters > time {
+  flex: none;
+}
+.record .clusters > strong {
+  line-height: 1.6;
+}
+.note .record:first-child {
+  padding-top: 0;
+}
+.note .record:last-child {
+  padding-bottom: 0;
+}
+.task-detail .clusters:first-child > .clusters,
+.task-meta {
+  color: var(--dim);
+  font-size: 12.5px;
+  margin: 0;
+}
+.task-detail .clusters:first-child > .clusters.good {
+  color: var(--ok);
+}
+.task-detail .clusters:first-child > .clusters.blue {
+  color: var(--blue);
+}
+.task-detail .clusters:first-child > .clusters {
+  min-width: 54px;
+}
+.task-meta {
+  gap: 12px;
+  margin-top: 7px;
+}
+.record .link,
+.task-meta .link {
+  color: var(--blue);
+}
+.foldout {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  margin-block: 16px;
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.picker {
+  max-width: 100%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  font-size: 13px;
+  min-width: 0;
+}
+.timeline .record {
+  border: 0;
+  padding: 0 0 24px 23px;
+  position: relative;
+  font-size: 13px;
+}
+.timeline {
+  margin-top: 26px;
+}
+.timeline .record:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  position: absolute;
+  left: 1px;
+  top: 7px;
+  border-radius: 50%;
+  background: var(--quiet);
+}
+.timeline .record:first-child:before {
+  background: var(--blue);
+}
+.timeline .record:not(:last-child):after {
+  content: '';
+  width: 1px;
+  background: var(--line);
+  position: absolute;
+  left: 4px;
+  top: 19px;
+  bottom: -1px;
+}
+.subpage .note + .clusters,
+.note + .note {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .section-title:has(h2) {
+    gap: 8px;
+  }
+  .task-meta {
+    gap: 8px;
+  }
+  .task-meta .tools {
+    margin-left: auto;
+  }
+}

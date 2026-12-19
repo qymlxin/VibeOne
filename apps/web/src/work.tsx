@@ -1,0 +1,601 @@
+import { useState, type ReactNode } from 'react'
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Circle,
+  CircleCheckBig,
+  CircleDot,
+  ExternalLink,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  Send,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
+import {
+  allowed,
+  isActive,
+  type Task,
+  type Requirement,
+  type Decision,
+  type AuditEvent,
+  type DesignInput,
+  type Intake,
+} from '../../../packages/contracts/model.ts'
+import type { Detail } from '../../../packages/contracts/views.ts'
+import { useApp } from './api.ts'
+import {
+  actionText,
+  age,
+  roleText,
+  taskText,
+  sourceText,
+  stagesText,
+  when,
+  type Tab,
+} from './labels.ts'
+import {
+  DefinitionForm,
+  DesignForm,
+  TaskForm,
+  ReviewForm,
+  MoveTaskForm,
+  SubmitForm,
+} from './forms.tsx'
+import { MemberName, Icon, Empty, Modal, Form, value } from './ui.tsx'
+
+export interface DetailProps {
+  data: Detail
+}
+export const blocked = (data: Detail) => data.runs.some(isActive)
+export const readyTask = (item: Requirement, t: Task) =>
+  t.dependencies.every((id) => item.tasks.find((x) => x.id === id)?.status === 'done')
+
+export function NextStep({ data }: { data: Detail }) {
+  const { current, ws, go } = useApp()
+  const [dialog, set] = useState<ReactNode>()
+  const { item } = data,
+    stage = item.stage,
+    me = ws.member
+  const props = { item, close: () => set(null) }
+  const visit = (tab: Tab) => go('work', item.id, tab)
+  function primary(text: string, action: () => void) {
+    return (
+      <button className="primary" onClick={action}>
+        {text}
+        <ArrowRight size={15} />
+      </button>
+    )
+  }
+  function next() {
+    if (blocked(data)) return current.tab !== 'agents' && primary('查看执行', () => visit('agents'))
+    if (stage === 'definition' && allowed(me, 'product'))
+      return primary('确认需求', () => set(<SubmitForm {...props} />))
+    if (stage === 'design' && allowed(me, 'product', 'developer')) {
+      if (!item.designs.length || item.designs.at(-1)?.submittedPlan)
+        return primary(item.designs.length ? '修订方案' : '编写方案', () =>
+          set(<DesignForm {...props} />),
+        )
+      if (!item.tasks.length) return primary('拆解任务', () => set(<TaskForm {...props} />))
+      return primary('提交方案', () => set(<SubmitForm {...props} />))
+    }
+    if (['review', 'codeReview', 'acceptance'].includes(stage) && allowed(me, 'reviewer')) {
+      return primary(
+        stage === 'review' ? '评审方案' : stage === 'codeReview' ? '评审代码' : '记录验收',
+        () => set(<ReviewForm {...props} />),
+      )
+    }
+    if (stage === 'development') {
+      if (
+        allowed(me, 'developer') &&
+        item.tasks.length &&
+        item.tasks.every((t) => t.status === 'done')
+      )
+        return primary('提交代码评审', () => set(<SubmitForm {...props} />))
+      if (current.tab !== 'tasks') return primary('查看任务', () => visit('tasks'))
+    }
+    if ((stage === 'release' || stage === 'observation') && current.tab !== 'delivery')
+      return primary(stage === 'release' ? '发布计划' : '查看观察', () => visit('delivery'))
+    return null
+  }
+  return (
+    <>
+      {next()}
+      {dialog}
+    </>
+  )
+}
+
+export function SourceDetails({ entries }: { entries: Intake[] }) {
+  return (
+    <>
+      {entries.map((s) => (
+        <section key={s.id} className="record">
+          <div className="clusters">
+            <strong>
+              {sourceText[s.source]} · {s.origin}
+            </strong>
+            <small>{s.author}</small>
+            <time>{when(s.createdAt)}</time>
+          </div>
+          <p className="text">{s.text}</p>
+          {s.url && /^https:\/\//i.test(s.url) && (
+            <a href={s.url} target="_blank" rel="noopener noreferrer">
+              查看来源 <ExternalLink size={13} />
+            </a>
+          )}
+        </section>
+      ))}
+    </>
+  )
+}
+function TaskIcon({ t }: { t: Task }) {
+  const Icon = t.status === 'done' ? CircleCheckBig : t.status === 'doing' ? CircleDot : Circle
+  return <Icon size={16} aria-hidden />
+}
+export function Overview({ data }: DetailProps) {
+  const { item, events, sources } = data
+  const { go, ws } = useApp()
+  const [dialog, set] = useState<ReactNode>()
+  const close = () => set(null)
+  const people = new Map<string, string>([[item.owner, '需求负责人']])
+  for (const task of item.tasks)
+    if (!people.has(task.owner)) people.set(task.owner, roleText[task.role])
+  const origin = sources[0],
+    visit = (tab: Tab) => go('work', item.id, tab)
+  return (
+    <div className="overview">
+      <article>
+        <div className="section-title">
+          <h3>需求说明</h3>
+          {item.stage === 'definition' && allowed(ws.member, 'product') && !blocked(data) && (
+            <button
+              className="link"
+              onClick={() => set(<DefinitionForm item={item} close={close} />)}
+            >
+              <Pencil size={14} />
+              编辑需求
+            </button>
+          )}
+        </div>
+        <p className="text">{item.description}</p>
+        <h3>验收标准</h3>
+        <ul className="criteria">
+          {item.criteria.map((c, i) => (
+            <li className="text" key={i}>
+              {c}
+            </li>
+          ))}
+        </ul>
+        <div className="separator" />
+        <div className="section-title">
+          <h3>
+            开发任务{' '}
+            <small>
+              {item.tasks.filter((t) => t.status === 'done').length} / {item.tasks.length}
+            </small>
+          </h3>
+          <button className="link" onClick={() => visit('tasks')}>
+            全部任务
+            <ChevronRight size={14} />
+          </button>
+        </div>
+        {item.tasks.length ? (
+          <div className="task-list">
+            {item.tasks.slice(0, 6).map((t) => (
+              <button className={'task ' + t.status} key={t.id} onClick={() => visit('tasks')}>
+                <TaskIcon t={t} />
+                <span>{t.title}</span>
+                <small>{taskText[t.status]}</small>
+                <MemberName id={t.owner} avatarOnly />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="note">在方案设计阶段添加任务与依赖，评审通过后开始开发。</p>
+        )}
+      </article>
+      <aside>
+        <h4>协作成员</h4>
+        {[...people].map(([id, role]) => (
+          <div key={id} className="fact">
+            <small>{role}</small>
+            <MemberName id={id} />
+          </div>
+        ))}
+        <div className="separator" />
+        <h4>需求来源</h4>
+        {origin ? (
+          <button
+            className="source"
+            onClick={() =>
+              set(
+                <Modal title="原始消息" close={close}>
+                  <SourceDetails entries={sources} />
+                </Modal>,
+              )
+            }
+          >
+            <span className="source-mark">
+              <Send size={16} />
+            </span>
+            <span>
+              {sourceText[origin.source]} · {origin.origin}
+              <small>{sources.length} 条关联消息</small>
+            </span>
+            <ChevronRight size={14} />
+          </button>
+        ) : (
+          <p className="muted">
+            {item.createdBy.name} 直接创建 · {when(item.createdAt)}
+          </p>
+        )}
+        <div className="separator" />
+        <h4>最新动态</h4>
+        <div className="history">
+          {events.slice(0, 4).map((e) => (
+            <button key={e.seq} onClick={() => visit('activity')}>
+              {e.actor.name} {actionText(e)}
+              <small>{age(e.at)}</small>
+            </button>
+          ))}
+        </div>
+      </aside>
+      {dialog}
+    </div>
+  )
+}
+export function DesignBody({ design }: { design: DesignInput }) {
+  return (
+    <>
+      <h3>设计方案</h3>
+      <p className="text">{design.solution}</p>
+      <h3>原型与验证记录</h3>
+      <p className="text">{design.validation}</p>
+      <h3>风险与应对</h3>
+      <p className="text">{design.risks}</p>
+    </>
+  )
+}
+export function Decisions({ entries }: { entries: Decision[] }) {
+  return (
+    <>
+      {entries
+        .slice()
+        .reverse()
+        .map((d, i) => (
+          <section className="record" key={i}>
+            <div className="clusters">
+              <strong>
+                {d.stage === 'rollback'
+                  ? '回滚审批'
+                  : d.stage === 'release'
+                    ? '发布审批'
+                    : stagesText[d.stage]}
+              </strong>
+              <span className={'badge ' + (d.outcome === 'approve' ? 'good' : 'bad')}>
+                {d.outcome === 'approve' ? '通过' : '退回'}
+              </span>
+              {d.designRevision && <small>方案 v{d.designRevision}</small>}
+              <small>{d.actor.name}</small>
+              <time>{when(d.at)}</time>
+            </div>
+            <p className="text">{d.reason}</p>
+            {d.evidence && <p className="muted text">变更证据 · {d.evidence}</p>}
+            {d.reopened?.length ? (
+              <p className="muted">重开任务 · {d.reopened.join('、')}</p>
+            ) : null}
+          </section>
+        ))}
+    </>
+  )
+}
+export function Planning({ data }: DetailProps) {
+  const { item } = data,
+    { ws, go } = useApp()
+  const [pick, set] = useState(0),
+    [dialog, open] = useState<ReactNode>()
+  const active = item.designs.at(-1)
+  const design = item.designs.find((d) => d.revision === pick) ?? active
+  const decisions = item.decisions.filter(
+    (d) => !d.releaseId && (!d.designRevision || d.designRevision === design?.revision),
+  )
+  return (
+    <article className="subpage">
+      <div className="section-title">
+        <h2>方案与评审</h2>
+        <div className="tools">
+          {active && (
+            <select
+              className="picker"
+              aria-label="选择方案版本"
+              value={design?.revision}
+              onChange={(e) => set(Number(e.target.value))}
+            >
+              {item.designs
+                .slice()
+                .reverse()
+                .map((d) => (
+                  <option key={d.revision} value={d.revision}>
+                    v{d.revision}
+                    {d === active ? ' · 最新' : ''}
+                  </option>
+                ))}
+            </select>
+          )}
+          {item.stage === 'design' &&
+            design === active &&
+            active &&
+            !blocked(data) &&
+            allowed(ws.member, 'developer', 'product') && (
+              <button
+                className="outline small"
+                onClick={() => {
+                  set(0)
+                  open(<DesignForm item={item} close={() => open(null)} />)
+                }}
+              >
+                <Pencil size={14} />
+                修订
+              </button>
+            )}
+        </div>
+      </div>
+      {item.evidence && design === active && (
+        <div className="note info text">
+          <strong>变更证据</strong>
+          <p>{item.evidence}</p>
+        </div>
+      )}
+      {design ? (
+        <>
+          <div className="clusters">
+            <MemberName id={design.author.id} />
+            <time>{when(design.at)}</time>
+            <span className="badge">{design.submittedPlan ? '已送审' : '草稿'}</span>
+            <button className="link" onClick={() => go('work', item.id, 'tasks')}>
+              查看当前任务
+              <ChevronRight size={14} />
+            </button>
+          </div>
+          <DesignBody design={design} />
+          {design.submittedPlan && (
+            <details className="foldout">
+              <summary>送审时的任务计划 · {design.submittedPlan.length}</summary>
+              {design.submittedPlan.map((t) => (
+                <div key={t.id} className="record">
+                  <strong>
+                    {t.id} · {t.title}
+                  </strong>
+                  <p className="muted">
+                    {roleText[t.role]} · <MemberName id={t.owner} />
+                    {t.dependencies.length ? ' · 前置 ' + t.dependencies.join('、') : ''}
+                  </p>
+                </div>
+              ))}
+            </details>
+          )}
+          <h3>评审记录</h3>
+          {decisions.length ? (
+            <Decisions entries={decisions} />
+          ) : (
+            <p className="muted">该版本还没有评审结论。</p>
+          )}
+        </>
+      ) : (
+        <Empty>
+          {item.stage === 'definition'
+            ? '确认需求后可以编写方案。'
+            : '尚未保存设计，提交时需附验证记录与风险说明。'}
+        </Empty>
+      )}
+      {dialog}
+    </article>
+  )
+}
+
+export function Tasks({ data, collaborate }: DetailProps & { collaborate: (task: Task) => void }) {
+  const { item } = data,
+    { ws } = useApp()
+  const [dialog, open] = useState<ReactNode>()
+  const canPlan =
+    item.stage === 'design' && allowed(ws.member, 'developer', 'product') && !blocked(data)
+  const props = { item, close: () => open(null) }
+  const newTask = () => open(<TaskForm {...props} />)
+  return (
+    <article className="subpage">
+      <div className="section-title">
+        <h2>
+          开发任务{' '}
+          <small>
+            {item.tasks.filter((t) => t.status === 'done').length} / {item.tasks.length}
+          </small>
+        </h2>
+        {canPlan && (
+          <button className="outline small" onClick={newTask}>
+            <Plus size={15} />
+            新建任务
+          </button>
+        )}
+      </div>
+      {!item.tasks.length ? (
+        <Empty>
+          {canPlan ? '为每项任务指派角色、成员和前置任务。' : '在方案设计阶段拆解任务。'}
+        </Empty>
+      ) : (
+        item.tasks.map((t) => {
+          const ready = readyTask(item, t)
+          const permitted =
+            allowed(ws.member, 'developer') ||
+            (t.role === 'sre' && allowed(ws.member, 'operator')) ||
+            (t.role === 'qa' && allowed(ws.member, 'reviewer'))
+          const canWork = item.stage === 'development' && permitted && !blocked(data)
+          const taskProps = { ...props, task: t }
+          return (
+            <section className="record task-detail" key={t.id}>
+              <div className="clusters">
+                <span
+                  className={
+                    'clusters ' +
+                    (t.status === 'done' ? 'good' : t.status === 'doing' ? 'blue' : 'muted')
+                  }
+                >
+                  <TaskIcon t={t} />
+                  {t.id}
+                </span>
+                <strong>{t.title}</strong>
+                <span className="grow" />
+                <span className="badge">{ready ? taskText[t.status] : '等待前置'}</span>
+              </div>
+              <div className="clusters task-meta">
+                <MemberName id={t.owner} />
+                <span>{roleText[t.role]}</span>
+                {t.dependencies.length > 0 && (
+                  <span className={ready ? '' : 'warn'}>前置 {t.dependencies.join('、')}</span>
+                )}
+                <span className="grow" />
+                {canPlan && (
+                  <>
+                    <Icon
+                      icon={Pencil}
+                      label={'编辑 ' + t.id}
+                      onClick={() => open(<TaskForm {...taskProps} />)}
+                    />
+                    <Icon
+                      icon={Trash2}
+                      label={'移除 ' + t.id}
+                      onClick={() => open(<MoveTaskForm {...taskProps} action="remove" />)}
+                    />
+                  </>
+                )}
+                {canWork && ready && (
+                  <div className="tools">
+                    {t.status !== 'done' && (
+                      <button className="link" onClick={() => collaborate(t)}>
+                        <Sparkles size={14} />
+                        AI 协作
+                      </button>
+                    )}
+                    {t.status !== 'todo' && (
+                      <button
+                        className="outline small"
+                        onClick={() => open(<MoveTaskForm {...taskProps} action="todo" />)}
+                      >
+                        重开
+                      </button>
+                    )}
+                    {t.status === 'todo' && (
+                      <button
+                        className="outline small"
+                        onClick={() => open(<MoveTaskForm {...taskProps} action="doing" />)}
+                      >
+                        开始
+                      </button>
+                    )}
+                    {t.status !== 'done' && (
+                      <button
+                        className="outline small"
+                        onClick={() => open(<MoveTaskForm {...taskProps} action="done" />)}
+                      >
+                        <Check size={14} />
+                        完成
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {t.evidence && (
+                <p className="muted text">
+                  {t.completedBy?.name} · {t.evidence}
+                </p>
+              )}
+            </section>
+          )
+        })
+      )}
+      {dialog}
+    </article>
+  )
+}
+export function Timeline({
+  entries,
+  showLinks = false,
+}: {
+  entries: AuditEvent[]
+  showLinks?: boolean
+}) {
+  const { go } = useApp()
+  return (
+    <div className="timeline">
+      {entries.map((e) => (
+        <section key={e.seq} className="record">
+          <div className="clusters">
+            <strong>{e.actor.name}</strong>
+            <span>{actionText(e)}</span>
+            {showLinks && e.requirement && (
+              <button className="link" onClick={() => go('work', e.requirement, 'activity')}>
+                {e.requirement}
+              </button>
+            )}
+            <span className="grow" />
+            <time title={e.at}>{when(e.at)}</time>
+          </div>
+          {e.note && <p className="muted text">{e.note}</p>}
+          {showLinks && (
+            <small>
+              #{e.seq} · {e.type} · {e.subject}
+            </small>
+          )}
+        </section>
+      ))}
+    </div>
+  )
+}
+export function Activity({ data }: DetailProps) {
+  const { apply, ws } = useApp(),
+    [comment, set] = useState(false)
+  return (
+    <article className="subpage">
+      <div className="section-title">
+        <h2>讨论与动态</h2>
+        {allowed(ws.member, 'product', 'developer', 'reviewer', 'operator') && (
+          <button className="outline small" onClick={() => set(true)}>
+            <MessageSquarePlus size={15} />
+            添加评论
+          </button>
+        )}
+      </div>
+      {data.comments.length > 0 && (
+        <div className="note">
+          {data.comments.map((c) => (
+            <div className="record" key={c.id}>
+              <div className="clusters">
+                <strong>{c.actor.name}</strong>
+                <time>{when(c.createdAt)}</time>
+              </div>
+              <p className="text">{c.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <Timeline entries={data.events} />
+      {comment && (
+        <Form
+          title="添加评论"
+          submit="发表评论"
+          close={() => set(false)}
+          send={(form, _, key) =>
+            apply({ type: 'comment.add', id: data.item.id, text: value(form, 'text') }, key)
+          }
+        >
+          <label>
+            评论内容
+            <textarea name="text" rows={5} required maxLength={2400} />
+          </label>
+        </Form>
+      )}
+    </article>
+  )
+}

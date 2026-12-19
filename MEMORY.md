@@ -28,3 +28,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Added the access study at #access. Checked the small viewport, password focus and local rejection message before implementing the login surface.
 - Promoted dual themes, accessible dialogs, typed labels, session-aware requests and paged queries. Typecheck passed. Full UI verification follows wiring to the server.
 - Added typed brief, design, task, submission and review forms. Review returns include affected tasks. Typecheck passed. Browser checks follow assembly.
+- Built overview, planning, tasks, human actions, source records and activity. Task controls reflect dependencies and member roles. Typecheck passed.
