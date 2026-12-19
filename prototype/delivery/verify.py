@@ -1138,6 +1138,29 @@ with sync_playwright() as playwright:
         page.get_by_label("触发次数").fill("4")
         expect(dialog.get_by_label("恢复次数")).to_have_value("2")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    # domain-closure
+    for width,dark in [(1440,False),(1280,True),(320,True),(320,False)]:
+        page.set_viewport_size({'width':width,'height':790})
+        visit('#environment')
+        if dark:button("切换主题").click()
+        button("查看占用需求 VO-121").focus()
+        page.keyboard.press('Enter')
+        expect(button("确认交付")).to_be_disabled()
+        panel=page.locator('.target-busy')
+        expect(panel).to_contain_text('剩余有效期不足 30 天，请续期后重新检查')
+        assert panel.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        button('立即检查').focus()
+        page.screenshot(path=f'/tmp/vo-renewal-{width}-{dark}.png')
+        page.keyboard.press('Enter')
+        expect(button('确认交付')).to_be_enabled()
+        button('确认交付').focus()
+        page.keyboard.press('Enter')
+        saved=page.locator('.observation-proof')
+        for field in ['HTTP 200','TLS · 剩余 90 天','DNS A · 2 条记录与预期一致']:
+            expect(saved).to_contain_text(field)
+        assert saved.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.screenshot(path=f'/tmp/vo-closure-{width}-{dark}.png')
     # domains
     for width,dark in [(1440,False),(1280,True),(390,False),(320,True),(320,False)]:
         page.set_viewport_size({"width":width,"height":760})

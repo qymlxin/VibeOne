@@ -47,12 +47,28 @@ export function EnvironmentStudy() {
         <>
           <section className="observation-proof">
             <h3>交付时的健康记录</h3>
-            <strong>
-              <CheckCircle2 size={16} />
-              订单 API · HTTP 200
-            </strong>
-            <p>周衡 · 12 月 19 日 10:20 · 72 ms</p>
-            <code>efbd13c2-965b-43fa-ad66-8db3bb46883d</code>
+            {[
+              ['订单 API · HTTP 200', '72', 'efbd13c2-965b-43fa-ad66-8db3bb46883d'],
+              [
+                '网关证书 · TLS · 剩余 90 天 · 要求 ≥ 30 天 · 2027-03-20 02:23:10 UTC 到期',
+                '88',
+                '998b546a-198b-41be-a6ec-cdbc019bc95e',
+              ],
+              [
+                '入口解析 · DNS A · 2 条记录与预期一致',
+                '12',
+                '145484b6-0237-4118-b2f1-81db2639d8bd',
+              ],
+            ].map(([summary, latency, id]) => (
+              <article key={id}>
+                <strong>
+                  <CheckCircle2 size={16} />
+                  {summary}
+                </strong>
+                <p>周衡 · 12 月 19 日 10:20 · {latency} ms</p>
+                <code>{id}</code>
+              </article>
+            ))}
           </section>
           <button className="outline" onClick={() => set('busy')}>
             重置示例
@@ -63,6 +79,7 @@ export function EnvironmentStudy() {
           <section className="target-busy">
             <strong>{free ? '观察项已通过' : '交付前还需处理'}</strong>
             <p>{free ? '已获取部署后的健康结果。' : '订单 API 需要在关联事件恢复后重新检查。'}</p>
+            {!free && <p>网关证书 · 剩余有效期不足 30 天，请续期后重新检查。</p>}
             <button className="link" onClick={() => set('ready')}>
               立即检查
               <ArrowRight size={14} />
