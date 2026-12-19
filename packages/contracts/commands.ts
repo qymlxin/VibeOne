@@ -66,6 +66,7 @@ export const selection = z.array(id).min(1).max(30).refine(unique)
 export const revision = z.strictObject({ id, version: z.number().int().positive() })
 const create = z.strictObject({
   type: z.literal('requirement.create'),
+  follows: revision.extend({ reason: line }).optional(),
   questions: questions.optional(),
   value: definition,
   items: z.array(id).max(30).refine(unique),

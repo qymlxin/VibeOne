@@ -98,7 +98,13 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
     command.type === 'intake.link' ? loadRequirement(ctx, command, 'product') : undefined
   if (requirement)
     requireThat(requirement.stage !== 'done', '已交付需求不能追加来源，请新建跟进需求')
-  if (command.type === 'requirement.create') existingMember(project, command.value.owner)
+  if (command.type === 'requirement.create') {
+    existingMember(project, command.value.owner)
+    if (command.follows) {
+      const origin = store.get(p, 'requirement', command.follows.id, command.follows.version)
+      requireThat(origin.stage !== 'definition', '原需求还未确认，可先补充原范围', 409)
+    }
+  }
   const id = requirement?.id ?? store.nextId(p)
   for (const entry of selection) {
     store.save(p, 'intake', { ...entry, state: 'linked', requirement: id })
@@ -115,6 +121,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
       'requirement',
       {
         ...command.value,
+        follows: command.follows,
         clarifications: retainedQuestions(ctx, 1, undefined, command.questions),
         createdBy: actor(member),
         stage: 'definition',
@@ -127,6 +134,21 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
       id,
     )
     store.event(p, member, { type: command.type, subject: id, requirement: id, note: item.title })
+    if (command.follows) {
+      const { id: origin, version, reason } = command.follows
+      store.event(p, member, {
+        type: 'requirement.followed',
+        subject: id,
+        requirement: origin,
+        note: id + ' · ' + reason,
+      })
+      store.event(p, member, {
+        type: 'requirement.origin',
+        subject: origin,
+        requirement: id,
+        note: origin + ' v' + version + ' · ' + reason,
+      })
+    }
     return { id, version: item.version, requirement: id }
   }
   return update(ctx, requirement!, 'requirement.sources', '新增来源 ' + selection.length)

@@ -4,6 +4,7 @@ import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import staticFiles from '@fastify/static'
 import { z } from 'zod'
+import { linkQuery } from '../../packages/contracts/links.ts'
 import { idempotencyKey } from '../../packages/contracts/commands.ts'
 import { beat, finish, poll } from '../../packages/contracts/runner.ts'
 import { type Config, getProject, authorize } from './config.ts'
@@ -24,7 +25,7 @@ import { cloudEvent, github } from './channels.ts'
 import { acceptBuild, parseBuild } from './builds.ts'
 import { metrics } from './metrics.ts'
 import { acceptAlerts } from './incidents.ts'
-import { detail, pageQuery, page, workspace } from './views.ts'
+import { detail, links, pageQuery, page, workspace } from './views.ts'
 
 export interface ServerOptions {
   config: Config
@@ -116,6 +117,12 @@ export async function createServer(options: ServerOptions) {
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
+  app.get(base + '/requirements/:id/links', async (req) => {
+    const ctx = sessions(req),
+      id = parameter(req)
+    store.get(ctx.project.id, 'requirement', id)
+    return links(ctx, id, linkQuery.parse(req.query).offset)
+  })
   app.get(base + '/requirements/:id/evidence', async (req) =>
     readEvidence(sessions(req), parameter(req)),
   )

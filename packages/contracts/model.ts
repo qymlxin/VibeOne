@@ -236,6 +236,7 @@ export interface Release extends ReleasePlan {
   targetRevision: string
 }
 export interface Requirement extends RecordBase, Definition {
+  follows?: { id: string; version: number; reason: string }
   clarifications?: Clarification[]
   createdBy: Actor
   stage: Stage

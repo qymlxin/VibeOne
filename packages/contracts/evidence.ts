@@ -37,6 +37,7 @@ const build = z.strictObject({
 // An allowlist for the exported file. Keep prose and raw provider data out of all branches.
 export const deliverySnapshot = z.strictObject({
   format: z.literal('io.vibeone.delivery.v1'),
+  follows: z.strictObject({ id, version: revision, reasonSha256: sha256 }).optional(),
   project: id,
   requirement: z.strictObject({
     id,

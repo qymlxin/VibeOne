@@ -1,18 +1,7 @@
 import { CornerDownRight, CornerLeftUp, ChevronRight, Plus } from 'lucide-react'
-import type { Stage } from '../../packages/contracts/model.ts'
+import type { Relation } from '../../packages/contracts/links.ts'
 import { stagesText } from '../../apps/web/src/labels.ts'
 import './follow.css'
-export type Relation = {
-  id: string
-  title: string
-  stage: Stage
-  direction: 'origin' | 'followUp'
-  via: 'scope' | 'incident'
-  subject: string
-  reason: string
-  originVersion?: number
-}
-
 export function LinkRows({ items, visit }: { items: Relation[]; visit: (id: string) => void }) {
   return (
     <div className="follow-list">

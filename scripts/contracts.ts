@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
 import { setupTemplate } from '../packages/contracts/setup.ts'
 import { deliveryEvidence } from '../packages/contracts/evidence.ts'
 import { draftInput } from '../apps/server/bot.ts'
@@ -23,6 +24,7 @@ const applied = z.object({ id, version: z.int().positive().optional(), requireme
 const shapes = {
   Command: command,
   DeliveryEvidence: deliveryEvidence,
+  LinkedRequirements: linkedRequirements,
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
@@ -156,6 +158,15 @@ function api(version: string) {
     summary: 'Read a requirement with linked delivery evidence',
     auth: 'member',
     result: 'ProjectView',
+  })
+  add('get', p + 'requirements/{id}/links', {
+    operationId: 'links',
+    summary: 'List related requirements from changes or incident follow-ups',
+    auth: 'member',
+    result: 'LinkedRequirements',
+    parameters: [
+      { in: 'query', name: 'offset', required: false, schema: schema(linkQuery.shape.offset) },
+    ],
   })
   add('get', p + 'requirements/{id}/evidence', {
     operationId: 'deliveryEvidence',

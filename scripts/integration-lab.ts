@@ -11,6 +11,7 @@ import {
   deploymentReceipt,
   intakeRequested,
 } from '../packages/plugin-sdk/src/index.ts'
+import { linkedRequirements } from '../packages/contracts/links.ts'
 import type { Detail, Page } from '../packages/contracts/views.ts'
 import type { Applied, Command } from '../packages/contracts/commands.ts'
 import type { AuditEvent, Probe } from '../packages/contracts/model.ts'
@@ -378,8 +379,29 @@ async function exercise(call: ReturnType<typeof client>) {
   assert.equal(snapshot.observations[0]?.attempt, job.attempt)
   assert.equal(snapshot.requirement.version, result.item.version)
   assert.ok(!JSON.stringify(snapshot).includes(tested.evidence))
+  const next = await command('product', {
+    type: 'requirement.create',
+    items: [result.incidents[0].intake],
+    value: {
+      title: 'Avoid a repeated alert',
+      description: 'Follow up on the recovered service',
+      criteria: ['Updated recovery runbook'],
+      priority: 1,
+      owner: 'product',
+    },
+  })
+  const forward = linkedRequirements.parse(
+    await call(api + '/requirements/' + id + '/links', member('viewer')),
+  )
+  const backward = linkedRequirements.parse(
+    await call(api + '/requirements/' + next.id + '/links', member('product')),
+  )
+  assert.equal(forward.items[0]?.id, next.id)
+  assert.equal(backward.items[0]?.id, id)
+  assert.equal(backward.items[0]?.subject, incident.id)
+  assert.equal(deliveryEvidence.parse(await call(archivePath, member('viewer'))).sha256, sha256)
   console.info(
-    '5/6  Alertmanager recovery required fresh health evidence and created a follow-up ticket.',
+    '5/6  Verified recovery, fresh checks, linked follow-up and stable delivery evidence.',
   )
   const notices = await partnerService.completed()
   const audit = await call<Page<AuditEvent>>(api + '/queue?kind=audit&limit=100', member('viewer'))

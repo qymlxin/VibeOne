@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-Export creates `openapi.json`, `setup.schema.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 18 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
+Export creates `openapi.json`, `setup.schema.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 19 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
 
 The integration exercise starts local HTTP services with new temporary credentials. It tests intake, role permissions, CI, approval, deployment dispatch, receipt, health, incident recovery and subscriptions. The business workload and external pipeline are simulated. No model request or real deployment occurs.
 
@@ -85,3 +85,7 @@ The response contains `snapshot` and `sha256`. To verify, compute SHA-256 over t
 ## Retain questions in the scope
 
 Add `questions: ["Include archived orders?"]` next to `value` in `requirement.create` or `requirement.update`. An update appends new entries. Use `requirement.ask` with `question` to add one later. Read `item.clarifications` from the detail view, then submit `requirement.answer` with `questionId`, `outcome` (`answered`, `excluded`, `reopened`) and a nonblank `note`. Include the requirement ID, latest version and a distinct idempotency key for each edit. A retained question needs an answer or a reason for exclusion before confirmation.
+
+## Direct follow-ups
+
+A product member creating a change can add `"follows":{"id":"SHOP-1","version":14,"reason":"Support another region"}` to `requirement.create`. Use the current confirmed version. A conflict leaves selected messages available. Read `GET /api/projects/SHOP/requirements/SHOP-1/links?offset=0` with a member token. Each page returns 40 direct relationships, origins first. `via` identifies a `scope` change or an `incident` whose ticket was linked to a different requirement. The same pair may have multiple incidents. `subject` distinguishes the underlying records. The optional `follows` in a new delivery snapshot contains a SHA-256 digest of the reason. Earlier archives stay unchanged.

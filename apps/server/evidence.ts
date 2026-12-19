@@ -72,6 +72,11 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
     }))
   const snapshot = deliverySnapshot.parse({
     format: 'io.vibeone.delivery.v1',
+    follows: item.follows && {
+      id: item.follows.id,
+      version: item.follows.version,
+      reasonSha256: digest(item.follows.reason),
+    },
     project: p,
     requirement: {
       id: item.id,

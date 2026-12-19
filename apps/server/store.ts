@@ -47,6 +47,18 @@ CREATE TABLE favorites (project TEXT,member TEXT,requirement TEXT,PRIMARY KEY(pr
 CREATE TABLE leases (project TEXT,run TEXT,token TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(project,run));
 CREATE TABLE requests (project TEXT,actor TEXT,request TEXT,digest TEXT NOT NULL,result TEXT NOT NULL,at TEXT NOT NULL,PRIMARY KEY(project,actor,request));`,
   'CREATE TABLE run_context(project TEXT,run TEXT,prompt TEXT NOT NULL,PRIMARY KEY(project,run));',
+  `CREATE INDEX follows_origin ON records(project,json_extract(body,'$.follows.id')) WHERE kind='requirement';
+CREATE VIEW requirement_links AS
+  SELECT project,json_extract(body,'$.follows.id') AS origin,id AS target,
+    'scope' AS via,id AS subject,json_extract(body,'$.follows.reason') AS reason,
+    json_extract(body,'$.follows.version') AS originVersion, json_extract(body,'$.createdAt') AS linked
+  FROM records WHERE kind='requirement' AND json_extract(body,'$.follows.id') IS NOT NULL
+  UNION ALL
+  SELECT i.project,i.requirement,s.requirement,'incident',i.id,json_extract(i.body,'$.title'),NULL,s.updated
+  FROM records i JOIN records s ON i.project=s.project AND s.id=json_extract(i.body,'$.intake')
+    AND s.kind='intake' AND json_extract(s.body,'$.state')='linked' AND json_extract(s.body,'$.source')='incident'
+    AND json_extract(s.body,'$.externalId')=i.id
+  WHERE i.kind='incident' AND i.requirement<>s.requirement;`,
 ]
 function decode<T>(row: Record<string, unknown>): T {
   return JSON.parse(String(row.body)) as T

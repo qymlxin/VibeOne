@@ -10,6 +10,7 @@ import type {
   QueueName,
 } from '../../packages/contracts/views.ts'
 import { allowed, readyTask, type Requirement, type Run } from '../../packages/contracts/model.ts'
+import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
 import type { Runs } from './runs.ts'
@@ -339,6 +340,43 @@ function testPlan(ctx: Context, item: Requirement): Detail['testPlan'] {
     .get(ctx.project.id, item.id, item.submittedRevision, item.version)
   if (row) return { run: String(row.id), cases: JSON.parse(String(row.cases)) }
 }
+// Project each direction separately so both sides can use their lookup indexes.
+export function links(ctx: Context, id: string, offset = 0, limit = 40) {
+  const { store, project } = ctx
+  const sql = `WITH related AS (
+    SELECT 'origin' AS direction,origin AS ref, via,subject,reason,originVersion,linked
+      FROM requirement_links WHERE project=? AND target=?
+    UNION ALL
+    SELECT 'followUp',target,via,subject,reason,originVersion,linked
+      FROM requirement_links WHERE project=? AND origin=?
+ ), matched AS (
+    SELECT direction,via,subject,reason,originVersion,linked,r.id, r.status AS stage,json_extract(r.body,'$.title') AS title
+    FROM related JOIN records r ON r.project=? AND r.kind='requirement' AND r.id=related.ref
+ )`
+  const values = [project.id, id, project.id, id, project.id]
+  const rows = store.db
+    .prepare(
+      sql +
+        `
+    SELECT direction,via,subject,reason,originVersion,id,stage,title,count(*) OVER() AS total
+    FROM matched ORDER BY direction DESC,linked DESC,via,subject LIMIT ? OFFSET ?`,
+    )
+    .all(...values, limit, offset)
+  const total =
+    rows[0]?.total ??
+    (offset === 0
+      ? 0
+      : store.db.prepare(sql + ' SELECT count(*) AS n FROM matched').get(...values)!.n)
+  return linkedRequirements.parse({
+    offset,
+    total,
+    items: rows.map(({ total: _total, ...row }) => ({
+      ...row,
+      originVersion: row.originVersion ?? undefined,
+    })),
+  })
+}
+
 export function detail(ctx: Context, id: string): Detail {
   const { store, project } = ctx,
     p = project.id
@@ -347,6 +385,7 @@ export function detail(ctx: Context, id: string): Detail {
   const release = item.releases.at(-1)
   return {
     item,
+    links: links(ctx, id, 0, 2),
     hasEvidence:
       item.stage === 'done' &&
       !!store.db

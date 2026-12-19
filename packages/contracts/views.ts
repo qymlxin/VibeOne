@@ -1,3 +1,4 @@
+import type { Relation } from './links.ts'
 import type {
   Actor,
   Build,
@@ -62,6 +63,7 @@ export type Head = Pick<
 }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
 export interface Detail {
+  links: Page<Relation>
   hasEvidence: boolean
   testPlan?: { run: string; cases: TestSuggestion[] }
   runtime?: { digest: string; summary: RuntimeSummary }

@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-导出命令在新目录生成 `openapi.json`、`setup.schema.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 18 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
+导出命令在新目录生成 `openapi.json`、`setup.schema.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 19 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
 
 联调演练用临时凭据启动本机 HTTP 服务，验证收件、角色权限、CI、审批、下发、回执、健康检查、事件恢复及订阅。业务服务与外部流水线由本地模拟，不调用模型或实际部署。
 
@@ -85,3 +85,7 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 ## 将业务问题写入需求
 
 在 `requirement.create` 或 `requirement.update` 的 `value` 同级附上 `questions: ["是否包含历史归档订单？"]`。更新时仅追加。也可以通过 `requirement.ask` 的 `question` 补充一条。读取详情中的 `item.clarifications`，用 `requirement.answer` 提交 `questionId`、`outcome`（`answered`、`excluded`、`reopened`）与非空 `note`。每次编辑传入需求编号、最新版本和独立幂等键。已保留的问题必须答复或解释排除原因后才能确认需求。
+
+## 查询关联需求
+
+产品人员创建变更需求时可在 `requirement.create` 里加上 `"follows":{"id":"SHOP-1","version":14,"reason":"增加一个地区"}`。使用已确认原需求的当前版本。发生冲突时保留所选收件的待处理状态。项目成员可调用 `GET /api/projects/SHOP/requirements/SHOP-1/links?offset=0`，每页最多 40 条直接关系，原需求在前。`via` 区分范围变更 `scope` 和将跟进收件归入另一项需求的事件 `incident`。同一对需求之间可能有多个事件，按 `subject` 区分。新交付快照的可选 `follows` 字段仅保存原因的 SHA-256 摘要和原项引用。旧档案保持原样。
