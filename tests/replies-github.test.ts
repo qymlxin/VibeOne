@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { commentCreated, githubLink, issueOpened, replyFixture } from './replies-fixture.ts'
 import { commitTickets, previewTickets } from '../apps/server/ticket-imports.ts'
+import { sampleBrief, testKey } from './fixtures.ts'
 import { triage } from '../apps/server/intake.ts'
 
 test('verified replies require a prior immutable issue and stay independent of feedback and ordinary intake', async (t) => {
@@ -146,4 +147,71 @@ test('CSV tickets, pre-activation originals and dismissed items cannot acquire a
   }
   assert.deepEqual((await hook(event)).json(), { ignored: true })
   assert.equal(store.count('ONE', 'sourceReply'), 0)
+})
+
+test('a manually confirmed clarification cannot echo or make an inbound response send again', async (t) => {
+  const methods: string[] = []
+  let posted = ''
+  const issueURL = 'https://api.github.com/repos/org/repo/issues/28'
+  const { store, app, original, ctx, hook, reply } = await replyFixture(t, {
+    patch: { github: { ...githubLink, feedback: { token: 'GITHUB_FEEDBACK' } } },
+    feedbackHttp: async (url, init) => {
+      methods.push(String(init?.method))
+      if (String(url) === issueURL && init?.method === 'GET')
+        return Response.json({
+          id: issueOpened.issue.id,
+          number: 28,
+          html_url: 'https://github.com/org/repo/issues/28',
+          locked: false,
+        })
+      if (String(url) === issueURL + '/comments' && init?.method === 'POST') {
+        posted = JSON.parse(String(init.body)).body
+        return Response.json({ id: 135, issue_url: issueURL })
+      }
+      throw Error('Unexpected request')
+    },
+  })
+  const source = (await original()).json().id
+  const { id } = store.atomic(() =>
+    triage(ctx, { type: 'requirement.create', value: sampleBrief, items: [source] }),
+  )
+  const url = '/api/projects/ONE/requirements/' + id + '/feedback'
+  const headers = { host: 'work.example', authorization: 'Bearer ' + testKey('USER_PRODUCT') }
+  const before = (await app.inject({ url, headers })).json()
+  const scenario = before.targets[0].options.find((o: { topic: string }) => o.topic === 'scenario')
+  assert.equal(methods.length, 0)
+  const execute = () =>
+    app.inject({
+      url,
+      headers,
+      method: 'POST',
+      payload: { action: 'send', source, topic: 'scenario', review: scenario.review },
+    })
+  const response = await execute()
+  assert.equal(response.statusCode, 200, response.body)
+  assert.equal(response.json().state, 'accepted')
+  assert.equal(posted, scenario.message)
+  assert.equal(store.count('ONE', 'sourceReply'), 0)
+  const service = { login: 'customer-account', type: 'User', id: 99 }
+  const echo = (sender: typeof service, body: string) =>
+    hook({
+      ...commentCreated,
+      sender,
+      comment: { ...commentCreated.comment, user: sender, body },
+    })
+  assert.deepEqual((await echo(service, posted)).json(), { ignored: true })
+  assert.deepEqual((await echo(service, 'Unrelated follow-up')).json(), { ignored: true })
+  assert.deepEqual((await echo(commentCreated.sender, '  ' + posted)).json(), { ignored: true })
+  assert.equal(store.count('ONE', 'sourceReply'), 0)
+  assert.equal((await reply(136)).json().duplicate, false)
+  assert.equal((await reply(136)).json().duplicate, true)
+  assert.equal((await execute()).statusCode, 409)
+  const refreshed = await app.inject({ url, headers })
+  assert.equal(refreshed.json().history.length, 1)
+  assert.doesNotMatch(refreshed.body, /support-person|Private reply/)
+  assert.deepEqual(methods, ['GET', 'POST'])
+  assert.equal(store.count('ONE', 'sourceReply', 'pending'), 1)
+  assert.equal(store.count('ONE', 'feedback'), 1)
+  assert.equal(store.count('ONE', 'run'), 0)
+  assert.equal(store.count('ONE', 'intakeDraft'), 0)
 })
