@@ -60,3 +60,21 @@ On CI, run `npm run -s runtime -- pack-route orders.traffic.json orders.json ./c
 Run `npm run -s runtime -- inspect "$R" "$NEW"`. Compare the profile, current and candidate digests, path list, permissions and every weight. Create the release in VibeOne, repeat the live check, obtain independent approval and dispatch once. The receiver verifies active upstreams and reads both `X-VibeOne-Release` and `X-VibeOne-Route` through each served path. After the receipt, repeat the runtime and independent business checks. A different weight in any path blocks completion even when the digest is correct. Request a separately approved rollback to reverse the whole release. Check the reversed comparison and reconcile the receipt before starting new work.
 
 The isolated Linux exercise passed all eight single- and multi-path cases across NGINX 1.26.3, Traefik 3.8.3, Caddy 2.11.9 and HAProxy 3.0.11. It exercised three paths per multi-path gateway, bare and nested URL matches, other hosts and lookalike names, header replacement, 5 blue and 15 green out of 20 primary requests after activation, 20 blue after rollback, duplicate handling and two authenticated receipts. These are lab observations on local HTTP listeners. Repeat tests on your actual ingress, operators, upstreams and load.
+
+## 5. Diagnose a slow preview
+
+A gateway candidate preview checks the active listener and both sets of selected upstreams in one pass. Each served prefix must return its own release and route markers, even if an upstream has the same address. Identical direct checks within this one preview share a GET. Separate previews, pre-dispatch checks, the last check before changing files and post-release observation always use fresh requests. The [verification design](../design/delivery/gateway-probe-budget.md) covers the request bounds.
+
+- Allow the receiver to answer an authenticated gateway candidate request within 25 seconds. The workspace stops waiting at 27 seconds. Configure the trusted proxy with room for this interval and network overhead. Ordinary gateway reads have a 14-second receiver budget and the original 15-second client limit. These timings cover status verification, not the duration of an approved deployment.
+
+- A driver runs up to 16 HTTP requests at once, including concurrent observation. Each upstream health path must return complete 2xx headers within 2.5 seconds. Check DNS, listener Host and route markers, selected upstream health, local manager availability, staged package integrity and the generated file. A changed policy needs a new review. Never remove a path or skip a check just to pass verification.
+
+- A timeout or missing marker blocks the candidate. A 504 response omits upstream details. Correct the cause and select **核验变更** again. Check the verified path count and every proposed weight before submitting within ten minutes. The eligibility of the verified result is tied to the member, requirement revision, environment and selected artifact.
+
+Run the [self-contained HTTP exercise](../../scripts/gateway-probe-lab.ts) from a repository checkout with dependencies installed. It creates only temporary loopback listeners and staged route data. It uses the workspace reader, a receiver with a separate read credential and simulated peers. It requires no installed gateway daemon.
+
+```sh
+node --experimental-strip-types scripts/gateway-probe-lab.ts
+```
+
+The six local checks passed. With eight paths and eight overlapping peers at 1.2 seconds each, 72 GETs took 6,062 ms. With disjoint sets at 2.3 seconds, 136 GETs took 20,776 ms. Both peaked at 16. Wrong markers and stalled peers failed closed, a disconnected client released pending work and a subsequent live read succeeded. Timings vary with host load. The separate isolated Linux test at `8306abf` also passed all eight real single- and multi-path release and rollback cases on NGINX, Traefik, Caddy and HAProxy.
