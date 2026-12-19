@@ -32,13 +32,16 @@ export function loadRequirement(
   authorize(ctx.member, ...roles)
   return ctx.store.get(ctx.project.id, 'requirement', ref.id, ref.version)
 }
-export function noActiveRun(ctx: Pick<Context, 'project' | 'store'>, id: string) {
+export function hasActiveRun(ctx: Pick<Context, 'project' | 'store'>, id: string) {
   const row = ctx.store.db
     .prepare(
       "SELECT 1 FROM records WHERE project=? AND kind='run' AND requirement=? AND status IN ('running','queued','cancelling')",
     )
     .get(ctx.project.id, id)
-  requireThat(!row, '仍有 AI 执行在进行，结束或取消后再操作', 409)
+  return !!row
+}
+export function noActiveRun(ctx: Pick<Context, 'project' | 'store'>, id: string) {
+  requireThat(!hasActiveRun(ctx, id), '仍有 AI 执行在进行，结束或取消后再操作', 409)
 }
 export function update(
   ctx: Context,

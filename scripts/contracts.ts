@@ -8,6 +8,7 @@ import {
   backlogQuery,
 } from '../packages/contracts/iterations.ts'
 import { workerReport } from '../packages/contracts/worker-setup.ts'
+import { ownershipPage, ownershipQuery } from '../packages/contracts/ownership.ts'
 import { notificationPage, notificationQuery } from '../packages/contracts/notifications.ts'
 import { flowReport, flowQuery } from '../packages/contracts/flow-schema.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
@@ -62,6 +63,7 @@ const shapes = {
   WorkerReport: workerReport,
   UsageReport: usageReport,
   AuditBatch: auditBatch,
+  OwnershipPage: ownershipPage,
   NotificationPage: notificationPage,
   IterationList: iterationList,
   IterationReport: iterationReport,
@@ -260,6 +262,15 @@ function api(version: string) {
       result: 'AuditBatch',
     })
   }
+  add('get', p + 'ownership', {
+    operationId: 'ownedWork',
+    summary: 'Inspect open assignments as a product member or administrator',
+    description:
+      'Pass a member or a requirement ID, never both. Omit both for missing or incompatible assignments. Count and offset refer to requirements.',
+    auth: 'member',
+    parameters: query(ownershipQuery),
+    result: 'OwnershipPage',
+  })
   add('get', p + 'notifications', {
     operationId: 'notifications',
     summary: 'Read a page of personal notifications and the observed read boundary',

@@ -19,7 +19,7 @@ import {
   type OwnershipFilter,
   type OwnershipPage,
   type Affected,
-} from './ownership.ts'
+} from '../../packages/contracts/ownership.ts'
 import './ownership-view.css'
 
 type Props = {

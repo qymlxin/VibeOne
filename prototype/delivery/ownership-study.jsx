@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef } from 'react'
 import { HandoverDialog, WorkHandoverButton } from './ownership-view.tsx'
-import { coordinator, ownershipPageSize } from './ownership.ts'
+import { coordinator, ownershipPageSize } from '../../packages/contracts/ownership.ts'
 import '../../apps/web/src/members.css'
 
 const team = [

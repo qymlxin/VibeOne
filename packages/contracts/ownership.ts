@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { taskRoles, stages } from '../../packages/contracts/model.ts'
-export { canTake, coordinator } from '../../packages/contracts/model.ts'
+import { taskRoles, stages } from './model.ts'
+export { canTake, coordinator } from './model.ts'
 
 export const handoverLimit = 30
 export const ownershipPageSize = 10

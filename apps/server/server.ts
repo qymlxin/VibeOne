@@ -16,6 +16,7 @@ import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
 import { Pipelines, receipt, confirm } from './releases.ts'
 import { notificationQuery } from '../../packages/contracts/notifications.ts'
+import { ownedWork } from './ownership.ts'
 import { notifications } from './notifications.ts'
 import { iterationQuery, backlogQuery } from '../../packages/contracts/iterations.ts'
 import { availableWork, iterationDetails, iterationPage } from './iteration-views.ts'
@@ -179,6 +180,11 @@ export async function createServer(options: ServerOptions) {
     base + '/connections/preview',
     { bodyLimit: 262144, config: { rateLimit: { max: 30, timeWindow: 60000 } } },
     async (req) => previewConnections(sessions(req), req.body),
+  )
+  app.get(
+    base + '/ownership',
+    { config: { rateLimit: { max: 60, timeWindow: 60000 } } },
+    async (req) => ownedWork(sessions(req), req.query),
   )
   app.get(base + '/notifications', async (req) =>
     notifications(sessions(req), notificationQuery.parse(req.query)),
