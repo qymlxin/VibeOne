@@ -297,6 +297,13 @@ export async function createServer(options: ServerOptions) {
       dotfiles: 'deny',
       index: 'index.html',
       cacheControl: false,
+      setHeaders(reply, file) {
+        const fingerprinted = /[/\\]assets[/\\][\w.-]+-[\w-]{8}\.(?:js|css|woff2|svg)$/.test(file)
+        reply.header(
+          'Cache-Control',
+          fingerprinted ? 'public, max-age=31536000, immutable' : 'no-cache',
+        )
+      },
     })
   if (background) {
     const monitors = new Monitors(store, config, probes)

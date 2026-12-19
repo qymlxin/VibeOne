@@ -288,3 +288,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Linked reports from AI runs and documented daily and monthly limits. Browser checks covered both themes, accessibility, day filters, stale data, seven-day download, empty demo, narrow viewport, and viewer isolation.
 - Recorded a 619642-byte pre-login script and designed deferred workspace code. Checked light and dark prototypes, keyboard recovery, a local-draft warning and reduced motion at 320–1280 px.
 - The production login entry dropped from 619642 bytes to about 344 kB before compression. Browser tests verify one login script, on-demand navigation, two failed loads, no automatic reload and an explicit return to the original design link.
+- The static server now requires the shell to revalidate and allows immutable caching for versioned JavaScript, CSS, fonts and SVG only. Seven HTTP tests verified matching, unversioned fallbacks, missing assets and no-store API behavior.
