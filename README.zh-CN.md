@@ -29,6 +29,7 @@ npm run demo
 
 | 指南 | 涵盖内容 |
 | --- | --- |
+| [试点交接包](docs/guides/pilot.zh-CN.md) | 源码、离线交互原型、接口、依赖清单与可选 Docker 服务镜像。 |
 | [安装与登录](docs/guides/install.zh-CN.md) | 独立企业实例、项目权限、六类人员角色、OIDC 与个人密钥。 |
 | [交付一项需求](docs/guides/workflow.zh-CN.md) | 九个阶段、十类 AI 角色、版本化原型、任务证据、评审与隔离编码执行器。 |
 | [对接企业系统](docs/guides/integration.zh-CN.md) | 飞书、钉钉、GitHub、GitLab 和 Jira Cloud 工单、CloudEvents、可选方舟或百炼整理草稿、CDEvents 构建与签名发布链路。 |

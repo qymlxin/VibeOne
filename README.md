@@ -29,6 +29,7 @@ Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integra
 
 | Guide | What to set up |
 | --- | --- |
+| [Pilot package](docs/guides/pilot.md) | Source, offline UI study, API contracts, dependency inventories and an optional Docker image. |
 | [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |
 | [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
 | [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, GitHub, GitLab Issues and Jira Cloud, CloudEvents, optional Ark or Bailian intake drafts, CDEvents builds and signed pipeline receipts. |
