@@ -1,3 +1,4 @@
+import type { DeliveryEvidence } from './evidence.ts'
 import type { ScreenSpec, LayoutReport } from './screens.ts'
 export const permissions = [
   'admin',
@@ -433,6 +434,7 @@ export interface Delivery extends RecordBase {
   message?: string
 }
 export interface EntityMap {
+  evidence: RecordBase & DeliveryEvidence
   build: Build
   requirement: Requirement
   intake: Intake

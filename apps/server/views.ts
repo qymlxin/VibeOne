@@ -347,6 +347,11 @@ export function detail(ctx: Context, id: string): Detail {
   const release = item.releases.at(-1)
   return {
     item,
+    hasEvidence:
+      item.stage === 'done' &&
+      !!store.db
+        .prepare("SELECT 1 FROM records WHERE project=? AND kind='evidence' AND id=?")
+        .get(p, id),
     testPlan: testPlan(ctx, item),
     build: latestBuild(store, project, item),
     runtime: previewRuntime(ctx, item),

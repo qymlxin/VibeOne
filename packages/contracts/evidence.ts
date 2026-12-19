@@ -1,0 +1,144 @@
+import { z } from 'zod'
+import { id } from './commands.ts'
+import { engines, roles, sources, taskRoles } from './model.ts'
+import { checkpoint } from './runner.ts'
+
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/)
+const time = z.iso.datetime()
+const revision = z.int().positive()
+const identity = z.strictObject({
+  id,
+  role: z.enum(taskRoles),
+  owner: id,
+  dependencies: z.array(id),
+})
+const verification = z.strictObject({ actor: id, verdict: z.enum(['pass', 'changes']), at: time })
+const attempt = z.strictObject({
+  id,
+  actor: id,
+  action: z.enum(['deploy', 'rollback']),
+  state: z.enum(['succeeded', 'failed']),
+  at: time,
+  dispatchedAt: time.optional(),
+  receivedAt: time,
+  receivedBy: id,
+  evidenceSha256: sha256,
+})
+const build = z.strictObject({
+  id,
+  revision,
+  commit: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/),
+  artifact: z.string().regex(/^pkg:oci\/[a-z0-9][a-z0-9._-]{0,79}@sha256%3[Aa][0-9a-f]{64}$/),
+  status: z.enum(['passed', 'failed', 'incomplete']),
+  checks: z.array(z.strictObject({ name: id, status: z.enum(['passed', 'failed', 'skipped']) })),
+  required: z.array(id),
+})
+
+// An allowlist for the exported file. Keep prose and raw provider data out of all branches.
+export const deliverySnapshot = z.strictObject({
+  format: z.literal('io.vibeone.delivery.v1'),
+  project: id,
+  requirement: z.strictObject({
+    id,
+    version: revision,
+    owner: id,
+    criteriaSha256: z.array(sha256),
+  }),
+  closure: z.strictObject({ sequence: revision, operator: id, at: time, evidenceSha256: sha256 }),
+  sources: z.array(z.strictObject({ id, source: z.enum(sources) })),
+  designs: z.array(
+    z.strictObject({
+      revision,
+      author: id,
+      at: time,
+      pages: z.int().nonnegative(),
+      sourceRun: id.optional(),
+      verification: verification.optional(),
+      plan: z.array(identity).optional(),
+    }),
+  ),
+  tasks: z.array(
+    identity.extend({ completedBy: id.optional(), evidenceSha256: sha256.optional() }),
+  ),
+  runs: z.array(
+    z.strictObject({
+      id,
+      revision,
+      engine: z.enum(engines),
+      role: z.enum(roles),
+      task: id.optional(),
+      requester: id,
+      status: z.enum(['cancelled', 'interrupted', 'failed', 'succeeded']),
+      at: time,
+      checkpoint: checkpoint.optional(),
+    }),
+  ),
+  decisions: z.array(
+    z.strictObject({
+      stage: z.enum(['review', 'codeReview', 'acceptance', 'release', 'rollback']),
+      outcome: z.enum(['approve', 'return']),
+      actor: id,
+      at: time,
+      revision,
+      designRevision: revision.optional(),
+      releaseId: id.optional(),
+      buildId: id.optional(),
+      reasonSha256: sha256,
+      evidenceSha256: sha256.optional(),
+      reopened: z.array(id).optional(),
+    }),
+  ),
+  checks: z.array(
+    z.strictObject({
+      revision,
+      criterion: z.int().nonnegative(),
+      verdict: z.enum(['passed', 'failed', 'blocked']),
+      actor: id,
+      at: time,
+      evidenceSha256: sha256,
+    }),
+  ),
+  builds: z.array(build),
+  releases: z
+    .array(
+      z.strictObject({
+        id,
+        environment: id,
+        production: z.boolean(),
+        delivery: z.enum(['manual', 'webhook']),
+        at: time,
+        applicant: id,
+        rollbackApplicant: id.optional(),
+        state: z.enum(['closed', 'rejected', 'failed', 'rolledBack']),
+        artifactSha256: sha256,
+        fallbackSha256: sha256,
+        buildId: id.optional(),
+        attempts: z.array(attempt),
+      }),
+    )
+    .min(1),
+  observations: z.array(
+    z.strictObject({
+      id,
+      resource: id,
+      status: z.literal('healthy'),
+      attempt: id,
+      actor: id,
+      startedAt: time,
+      latencyMs: z.int().nonnegative(),
+    }),
+  ),
+  recoveries: z.array(
+    z.strictObject({
+      id,
+      origin: z.enum(['manual', 'alertmanager']),
+      severity: z.enum(['critical', 'warning', 'info']),
+      resource: id.optional(),
+      environment: id.optional(),
+      resolvedAt: time,
+      resolvedBy: id.optional(),
+    }),
+  ),
+})
+export const deliveryEvidence = z.strictObject({ snapshot: deliverySnapshot, sha256 })
+export type DeliveryEvidence = z.infer<typeof deliveryEvidence>

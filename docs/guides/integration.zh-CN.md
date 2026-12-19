@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-导出命令在新目录生成 `openapi.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 17 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
+导出命令在新目录生成 `openapi.json`、`project.schema.json` 和 `command.schema.json`。[OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) 文件覆盖 18 条公开路由。浏览器会话和执行器租约属于内部接口。请求结构来自运行时校验器，读取结果仅描述概要，完整类型见 [views.ts](../../packages/contracts/views.ts)。服务额外校验地址策略、关联对象、凭据、重复请求、权限与流程状态。`instance:check` 可离线检查配置与密钥引用。
 
 联调演练用临时凭据启动本机 HTTP 服务，验证收件、角色权限、CI、审批、下发、回执、健康检查、事件恢复及订阅。业务服务与外部流水线由本地模拟，不调用模型或实际部署。
 
@@ -73,3 +73,11 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 5. 结果不确定的下发不会自动重发。用尝试编号核查流水线和目标环境的真实状态，并使用匹配且通过鉴权的回执进行核对。不能为了释放环境伪造成功回执。按审计事件扩展时，给 `subscriptions` 配置专用签名密钥和事件组。订阅方仅收到编号及事件元数据，不包含业务正文或代码。参见[接收示例](../../packages/plugin-sdk/README.zh-CN.md)和[本地模拟流水线](../../scripts/partner-lab.ts)。
 
 指标、Alertmanager 与各类资源的接入见[运维手册](operations.zh-CN.md)。
+
+## 读取交付档案
+
+收到 `release.close` 后，用项目成员凭据读取 `GET /api/projects/SHOP/requirements/SHOP-1/evidence`。详情中的 `hasEvidence` 表示存在档案。未交付和未保存快照的历史交付返回 404，完整性校验失败返回 409。仅有事件订阅密钥不能读取档案。
+
+响应包含 `snapshot` 和 `sha256`。按返回的属性顺序执行 `JSON.stringify(snapshot)`，对紧凑 JSON 的 UTF-8 字节计算 SHA-256，末尾无换行。浏览器导出的文件就是这些字节。保存可信校验值可以发现后续变动。校验值无法证明文件来源。两部分都按内部资料保护，尤其要考虑容易猜测的短文本。
+
+`io.vibeone.delivery.v1` 收录关联编号、审批历史、从零计数的验收条件、执行检查点、发布尝试、相关恢复事件和最终健康检查。证据原文与制品引用以摘要保存，另含已校验的 CI 包标识。详见[字段白名单](../../packages/contracts/evidence.ts)。

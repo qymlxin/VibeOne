@@ -9,7 +9,7 @@ npm run contracts -- --dir .vibeone/contracts
 npm run verify:integrations
 ```
 
-Export creates `openapi.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 17 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
+Export creates `openapi.json`, `project.schema.json` and `command.schema.json` in a new directory. The [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html) file covers 18 public routes. Browser sessions and worker leases are private interfaces. Request schemas derive from the runtime validators. Read views are summarized, with full types in [views.ts](../../packages/contracts/views.ts). The server also checks URL policy, related entities, credentials, duplicates, roles and state transitions. `instance:check` validates configuration and secret references without contacting providers.
 
 The integration exercise starts local HTTP services with new temporary credentials. It tests intake, role permissions, CI, approval, deployment dispatch, receipt, health, incident recovery and subscriptions. The business workload and external pipeline are simulated. No model request or real deployment occurs.
 
@@ -73,3 +73,11 @@ The command endpoint requires `Idempotency-Key` matching `[A-Za-z0-9_-]{8,128}` 
 5. An uncertain attempt is never automatically resent. Look up the attempt in the pipeline, confirm the actual target state and reconcile via the matching authenticated receipt. Do not fabricate a success to release the environment. For audit-driven extensions configure `subscriptions` with a dedicated signature key and event groups. Subscribers receive identifiers and event metadata, without customer body text or code. See the [receiver example](../../packages/plugin-sdk/README.md) and [local pipeline fixture](../../scripts/partner-lab.ts).
 
 For metrics, Alertmanager and resource-specific details see the [operations guide](operations.md).
+
+## Read a delivery snapshot
+
+After `release.close`, use a project member credential for `GET /api/projects/SHOP/requirements/SHOP-1/evidence`. `hasEvidence` on the detail view indicates that an archive exists. A missing archive returns 404, including historical deliveries without a snapshot. A failed integrity check returns 409. An event subscription key alone cannot read the archive.
+
+The response contains `snapshot` and `sha256`. To verify, compute SHA-256 over the UTF-8 bytes of `JSON.stringify(snapshot)` in returned property order without whitespace or a trailing newline. The browser exports exactly those bytes. A saved trusted checksum detects later changes. This does not authenticate the file. Secure both parts as internal data, especially where evidence text may be predictable.
+
+`io.vibeone.delivery.v1` records IDs, approval history, zero-based acceptance criteria, execution checkpoints, delivery attempts, related recovery events and final observations. Text evidence and artifact references are hashed. Validated CI package identities are included. See the [allowlist](../../packages/contracts/evidence.ts).

@@ -46,7 +46,7 @@ test('each documented API operation exists with matching parameters, credentials
           ),
         )
     }
-  assert.equal(seen.size, 17)
+  assert.equal(seen.size, 18)
   const serialized = JSON.stringify(api)
   assert.ok(!serialized.includes('test-only-'))
   assert.ok(!serialized.includes('/runners/'))

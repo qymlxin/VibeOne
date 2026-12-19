@@ -62,6 +62,7 @@ export type Head = Pick<
 }
 export type RunSummary = Omit<Run, 'steps' | 'result' | 'runtime'>
 export interface Detail {
+  hasEvidence: boolean
   testPlan?: { run: string; cases: TestSuggestion[] }
   runtime?: { digest: string; summary: RuntimeSummary }
   build?: Build

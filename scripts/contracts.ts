@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { deliveryEvidence } from '../packages/contracts/evidence.ts'
 import { draftInput } from '../apps/server/bot.ts'
 import { envelope, report } from '../apps/server/builds.ts'
 import { gitlabIssue, messageId, messageTime } from '../apps/server/gitlab.ts'
@@ -20,6 +21,7 @@ const accepted = z.object({ id, duplicate: z.boolean() })
 const applied = z.object({ id, version: z.int().positive().optional(), requirement: id.optional() })
 const shapes = {
   Command: command,
+  DeliveryEvidence: deliveryEvidence,
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
@@ -153,6 +155,14 @@ function api(version: string) {
     summary: 'Read a requirement with linked delivery evidence',
     auth: 'member',
     result: 'ProjectView',
+  })
+  add('get', p + 'requirements/{id}/evidence', {
+    operationId: 'deliveryEvidence',
+    summary: 'Read the frozen delivery snapshot and its SHA-256 checksum',
+    description:
+      'Hash the UTF-8 bytes of compact JSON.stringify(snapshot) in returned property order. A delivery without a saved snapshot returns 404.',
+    auth: 'member',
+    result: 'DeliveryEvidence',
   })
   add('get', p + 'runs/{id}', {
     operationId: 'run',

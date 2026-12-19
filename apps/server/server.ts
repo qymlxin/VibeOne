@@ -9,6 +9,7 @@ import { beat, finish, poll } from '../../packages/contracts/runner.ts'
 import { type Config, getProject, authorize } from './config.ts'
 import { secureAccess, machine, parameter, projectId } from './auth.ts'
 import { type Store } from './store.ts'
+import { readEvidence } from './evidence.ts'
 import { executeCommand } from './commands.ts'
 import { Problem, requireThat } from './errors.ts'
 import { Runs } from './runs.ts'
@@ -115,6 +116,9 @@ export async function createServer(options: ServerOptions) {
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
+  app.get(base + '/requirements/:id/evidence', async (req) =>
+    readEvidence(sessions(req), parameter(req)),
+  )
   app.get(base + '/runs/:id', async (req) => {
     const ctx = sessions(req)
     return store.get(ctx.project.id, 'run', parameter(req))

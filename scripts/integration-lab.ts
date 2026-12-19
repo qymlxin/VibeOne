@@ -15,7 +15,8 @@ import type { Detail, Page } from '../packages/contracts/views.ts'
 import type { Applied, Command } from '../packages/contracts/commands.ts'
 import type { AuditEvent, Probe } from '../packages/contracts/model.ts'
 import { Store } from '../apps/server/store.ts'
-import { loadConfig } from '../apps/server/config.ts'
+import { deliveryEvidence } from '../packages/contracts/evidence.ts'
+import { loadConfig, digest } from '../apps/server/config.ts'
 import { createServer } from '../apps/server/server.ts'
 import { client, partner } from './partner-lab.ts'
 
@@ -343,12 +344,40 @@ async function exercise(call: ReturnType<typeof client>) {
   assert.equal(result.item.stage, 'done')
   assert.equal(result.item.releases.at(-1)?.observations?.[0]?.attempt, job.attempt)
   assert.ok(result.incidents[0]?.intake)
+  assert.ok(result.hasEvidence)
+  const archivePath = api + '/requirements/' + id + '/evidence'
+  const { snapshot, sha256 } = deliveryEvidence.parse(await call(archivePath, member('viewer')))
+  assert.equal(sha256, digest(JSON.stringify(snapshot)))
+  assert.deepEqual(snapshot.sources.map((s) => s.source).sort(), [
+    'cloudevents',
+    'github',
+    'gitlab',
+  ])
+  assert.equal(snapshot.builds[0]?.artifact, artifact)
+  assert.equal(snapshot.releases[0]?.buildId, report.id)
+  assert.equal(snapshot.releases[0]?.attempts[0]?.receivedBy, 'pipeline')
+  assert.deepEqual(
+    snapshot.checks.map((c) => c.verdict),
+    ['blocked', 'passed'],
+  )
+  assert.equal(snapshot.recoveries[0]?.id, incident.id)
+  assert.equal(snapshot.closure.operator, 'operator')
+  assert.equal(snapshot.observations[0]?.attempt, job.attempt)
+  assert.equal(snapshot.requirement.version, result.item.version)
+  assert.ok(!JSON.stringify(snapshot).includes(tested.evidence))
   console.info(
     '5/6  Alertmanager recovery required fresh health evidence and created a follow-up ticket.',
   )
   const notices = await partnerService.completed()
   const audit = await call<Page<AuditEvent>>(api + '/queue?kind=audit&limit=100', member('viewer'))
-  assert.ok(audit.items.some((e) => e.type === 'release.close' && e.actor.id === 'operator'))
+  assert.ok(
+    audit.items.some(
+      (e) =>
+        e.type === 'release.close' &&
+        e.actor.id === 'operator' &&
+        e.seq === snapshot.closure.sequence,
+    ),
+  )
   console.info(
     '6/6  Verified ' +
       notices +
@@ -356,21 +385,24 @@ async function exercise(call: ReturnType<typeof client>) {
       audit.total +
       ' audit entries.',
   )
-  return id
+  return { id, sha256 }
 }
 try {
   console.info(
     'VibeOne · loopback only. Simulated workload and pipeline. No customer credentials or model calls.',
   )
-  const id = await start()
+  const { id, sha256 } = await start()
   store.close()
   const reopened = new Store(db)
   try {
     assert.equal(reopened.get(project, 'requirement', id).stage, 'done')
+    const saved = reopened.get(project, 'evidence', id)
+    assert.equal(saved.sha256, sha256)
+    assert.equal(digest(JSON.stringify(saved.snapshot)), sha256)
   } finally {
     reopened.close()
   }
-  console.info('PASS · ' + id + ' survived a database reopen.')
+  console.info('PASS · ' + id + ' and its frozen delivery evidence survived a database reopen.')
 } finally {
   if (store.db.isOpen) store.close()
   await partnerService.close()

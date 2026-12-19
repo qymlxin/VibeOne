@@ -17,6 +17,7 @@ import type { Store } from './store.ts'
 import { resourceRevision } from './probes.ts'
 import { exclusive, holder } from './environments.ts'
 import { reopen } from './work.ts'
+import { freezeEvidence, relatedIncidents } from './evidence.ts'
 import { approvedArtifact, requireArtifact } from './builds.ts'
 
 const pipeline: Actor = { id: 'pipeline', name: '部署流水线' }
@@ -135,8 +136,7 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
   const since = attempt?.receivedAt
   const issues: string[] = []
   const evidence: NonNullable<Release['observations']> = []
-  const related = `WHERE project=? AND kind='incident'
-    AND (requirement=? OR json_extract(body,'$.environment')=? OR resource IN (SELECT value FROM json_each(?)))`
+  const related = relatedIncidents
   const args = [p, item.id, release.environment, JSON.stringify(release.checks)]
   const lastRecovery = store.db
     .prepare(
@@ -334,7 +334,15 @@ export function releaseCommand(ctx: Context, c: ReleaseCommand) {
       release.state = 'closed'
       release.observed = c.evidence
       item.stage = 'done'
-      message = c.evidence
+      const saved = store.save(project.id, 'requirement', item)
+      const event = store.event(project.id, by, {
+        type: c.type,
+        subject: item.id,
+        requirement: item.id,
+        note: c.evidence,
+      })
+      freezeEvidence(store, saved, event)
+      return { id: item.id, requirement: item.id, version: saved.version }
     }
   }
   return update(ctx, item, c.type, message)
