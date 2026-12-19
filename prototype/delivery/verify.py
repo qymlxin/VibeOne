@@ -1138,6 +1138,33 @@ with sync_playwright() as playwright:
         page.get_by_label("触发次数").fill("4")
         expect(dialog.get_by_label("恢复次数")).to_have_value("2")
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    # databases
+    for width in [1440,760,390,320]:
+        page.set_viewport_size({"width":width,"height":740})
+        visit("#connections")
+        if width in [760,320]: button("切换主题").click()
+        for entry,field,value in [("MySQL","port","3306"),("Redis","port","6379"),("Elasticsearch / OpenSearch","minimum","green"),("Grafana Tempo","maxTraces","0")]:
+            page.get_by_label("搜索接入项").fill(entry)
+            add=button("添加"+entry)
+            add.focus()
+            page.keyboard.press("Enter")
+            dialog=page.get_by_role('dialog')
+            expect(dialog).to_be_visible()
+            expect(dialog.locator('[name="'+field+'"]')).to_have_value(value)
+            expect(dialog.locator('input[type=password]')).to_have_count(0)
+            if field=="port":
+                expect(dialog).to_contain_text("TLS")
+                page.get_by_label("主机域名").fill("db.example")
+            elif field=="minimum":
+                page.get_by_label("认证方式").select_option("ApiKey")
+                page.get_by_label("最低健康状态").select_option("yellow")
+            else:
+                page.get_by_label("查询表达式").fill("{ status = error }")
+                page.get_by_label("最多允许链路数").fill("3")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+            page.keyboard.press("Escape")
+            expect(add).to_be_focused()
     assert not errors, errors
     browser.close()
     print("PASS · 7 viewport widths, both themes, keyboard, filters, review, intake, release, loading and recovery")

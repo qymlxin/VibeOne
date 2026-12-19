@@ -2,6 +2,10 @@ import { useState } from 'react'
 import {
   Moon,
   Sun,
+  Database,
+  Layers,
+  Search,
+  Workflow,
   MessageSquare,
   Webhook,
   GitBranch,
@@ -54,7 +58,112 @@ const card = (section, kind, title, about, icon, fields = [], repeat = false) =>
   repeat,
   credential: '密钥由运维人员在部署主机上配置。',
 })
+const dataFields = [
+  { id: 'id', title: '资源编号', placeholder: 'orders-api' },
+  { id: 'name', title: '资源名称', placeholder: '订单服务' },
+  { id: 'environment', title: '所属环境编号', placeholder: 'canary' },
+  { id: 'owner', title: '负责人', placeholder: '运维组' },
+]
+const dbFields = (port, user) => [
+  ...dataFields,
+  {
+    id: 'host',
+    title: '主机域名',
+    placeholder: 'db.example',
+    hint: '仅通过 TLS 连接，证书必须与域名匹配。',
+  },
+  { id: 'port', title: '端口', type: 'number', initial: port },
+  { id: 'user', title: '巡检账户', placeholder: 'monitor', hint: user },
+]
+const dataCards = [
+  card(
+    '基础设施',
+    'mysql',
+    'MySQL',
+    '使用独立账户检查 SELECT 1，无需读写业务表。',
+    Database,
+    dbFields('3306', '仅需登录权限。'),
+    true,
+  ),
+  card(
+    '基础设施',
+    'redis',
+    'Redis',
+    '验证 PING 响应，无需读取任何键。',
+    Layers,
+    dbFields('6379', '使用仅允许 PING 的具名 ACL 账户。'),
+    true,
+  ),
+  card(
+    '基础设施',
+    'search',
+    'Elasticsearch / OpenSearch',
+    '检查集群分片健康状态。',
+    Search,
+    [
+      ...dataFields,
+      { id: 'url', title: '服务地址', placeholder: 'https://search.example' },
+      {
+        id: 'scheme',
+        title: '认证方式',
+        type: 'select',
+        initial: 'Bearer',
+        options: [
+          ['Bearer', 'Bearer'],
+          ['ApiKey', 'ApiKey'],
+        ],
+      },
+      {
+        id: 'minimum',
+        title: '最低健康状态',
+        type: 'select',
+        initial: 'green',
+        options: [
+          ['green', '绿色'],
+          ['yellow', '黄色及以上'],
+        ],
+        hint: '黄色表示部分副本尚未分配。',
+      },
+    ],
+    true,
+  ),
+  card(
+    '基础设施',
+    'tempo',
+    'Grafana Tempo',
+    '通过 TraceQL 检查命中的异常链路数量。',
+    Workflow,
+    [
+      ...dataFields,
+      { id: 'url', title: '服务地址', placeholder: 'https://tempo.example' },
+      { id: 'tenant', title: '租户编号', optional: true, hint: '单租户留空。' },
+      {
+        id: 'query',
+        title: '查询表达式',
+        type: 'memo',
+        placeholder: '{ status = error }',
+        hint: '填写 TraceQL 条件，勿包含密钥或用户信息。',
+      },
+      {
+        id: 'windowMinutes',
+        title: '时间范围（分钟）',
+        type: 'number',
+        initial: '15',
+        hint: '1 至 1440 分钟。',
+      },
+      {
+        id: 'maxTraces',
+        title: '最多允许链路数',
+        type: 'number',
+        initial: '0',
+        hint: '0 至 99 条，按链路去重。',
+      },
+    ],
+    true,
+  ),
+]
 const catalog = [
+  ...dataCards,
   card(
     '基础设施',
     'monitor',

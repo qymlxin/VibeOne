@@ -261,3 +261,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Promoted monitor history and operator controls into resources and incidents. Browser and accessibility tests cover both themes, retry, inspection only, incident navigation and policy validation.
 - Documented cadence, health states, incident recovery, metrics, capacity limits and restoring paused checks.
 - Designed fixed TLS database reads, cluster health and bounded trace checks with separate credentials and no raw data in evidence.
+- Validated four service forms at 320, 390, 760 and 1440 px, including the dark theme, TLS hints, secret-free fields, default ports and focus return.
