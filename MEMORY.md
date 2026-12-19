@@ -187,3 +187,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The no-image packer rebuilt the identical preview, four contract files and six inventories in a fresh checkout. All checksums passed. Existing output and tracked modifications were rejected.
 - Ran the bilingual service commands in an isolated Linux ARM64 environment. Reloaded the saved image, verified its identity and SDK boundaries, initialized without network access and preserved SHOP-1 over a Compose replacement.
 - CI builds a local source handoff and verifies its contents, checksum list and embedded Git commit without publication. The compressed archive was checked independently with Git.
+- Continuing from f592aa0. Defined private installation acceptance, company-managed identities, invitation expiry, revocation and the member administration study. No customer services contacted.
