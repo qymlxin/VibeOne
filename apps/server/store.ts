@@ -59,6 +59,7 @@ CREATE VIEW requirement_links AS
     AND s.kind='intake' AND json_extract(s.body,'$.state')='linked' AND json_extract(s.body,'$.source')='incident'
     AND json_extract(s.body,'$.externalId')=i.id
   WHERE i.kind='incident' AND i.requirement<>s.requirement;`,
+  `CREATE INDEX runner_starts ON records(project,json_extract(body,'$.startedAt')) WHERE kind='run';`,
 ]
 function decode<T>(row: Record<string, unknown>): T {
   return JSON.parse(String(row.body)) as T

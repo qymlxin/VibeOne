@@ -172,6 +172,7 @@ function Runs() {
 }
 const statusText: Record<Integration['status'], string> = {
   disabled: '未配置',
+  restricted: '项目未开放',
   configured: '已配置',
   connected: '已连接',
   failed: '异常',

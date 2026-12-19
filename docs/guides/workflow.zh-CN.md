@@ -83,3 +83,9 @@ npm run runner:export -- --requirement SHOP-1 --base "$BASE_COMMIT" --tree "$REV
 在编写方案时添加最多六页原型，也可以编辑 AI 协作中交互设计角色提出的页面。示例不得使用真实客户资料。列表、表单与摘要只接收纯文本。附有原型的方案必须通过走查才能送审。项目可设置 `requirePrototype: true`，或初始化时使用 `--prototype`，强制所有需求包含页面原型。修订后重新走查。布局通过不能代替真实功能测试。查看[设计与限制](../design/delivery/wireframes.zh-CN.md)。
 
 ![原型走查及设备切换](../images/prototype.png)
+
+## 限制项目的 SDK 执行
+
+[参考项目](../../deploy/examples/project.json)的 `runnerPolicy` 允许两个官方引擎，启用只读模式，每日共用 30 次角色启动额度。只开放 Codex 的试点可在该项目配置 `"runnerPolicy":{"engines":["codex"],"readOnly":true,"dailyStarts":10}`。运行 `instance:check` 核对并重启服务。获得客户授权并准备好隔离检出后，可将 `readOnly` 改成 `false` 允许编辑。省略 `dailyStarts` 可取消本地每日上限。省略整个对象则沿用现有角色、SDK 在线状态及流程规则。
+
+执行器领取租约时计一次启动。平台在入队前预留流程所需全部步骤。停止后释放未启动的步骤，启动后失败仍计入当天，UTC 次日重置。已经领取的任务可能在策略变化后完成。消费限额需在供应商侧单独配置。收件整理机器人独立运行。详见[策略设计](../design/delivery/runner-policy.zh-CN.md)。

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { admit, allowedEngine } from './capacity.ts'
 import type { RunCommand, Applied } from '../../packages/contracts/commands.ts'
 import type { Engine, Requirement, Role, Run, WorkOrder } from '../../packages/contracts/model.ts'
 import { isActive, canEditCode } from '../../packages/contracts/model.ts'
@@ -168,6 +169,7 @@ export class Runs {
       p = project.id
     const { engine, role } = request
     validateAssignment(member, item, request)
+    admit(store, project, request)
     requireThat(
       project.runnerKey && this.available(p).includes(engine),
       '所选官方 SDK 执行器未连接或缺少凭据',
@@ -248,17 +250,23 @@ export class Runs {
     const live = this.presence.get(p)
     if (live && live.instance !== instance && live.at + engineTTL > now)
       conflict('项目已绑定其他在线执行器')
-    this.presence.set(p, { instance, engines, at: now })
+    this.presence.set(p, {
+      instance,
+      engines: engines.filter((e) => allowedEngine(project, e)),
+      at: now,
+    })
     this.sweep()
     return store.atomic(() => {
       if (store.count(p, 'run', 'running') || store.count(p, 'run', 'cancelling')) return null
       const run = store
         .list(p, 'run', { status: 'queued' })
         .reverse()
-        .find((r) => engines.includes(r.engine))
+        .find((r) => engines.includes(r.engine) || !allowedEngine(project, r.engine))
       if (!run) return null
       let expected
+      const startedAt = store.now()
       try {
+        admit(store, project, run, startedAt)
         expected = this.previousCheckpoint(p, run)
         validateAssignment(
           getMember(project, run.requester.id),
@@ -268,7 +276,7 @@ export class Runs {
       } catch (error) {
         if (!(error instanceof Problem)) throw error
         run.status = 'interrupted'
-        run.error = 'assignment_changed'
+        run.error = error.code === 'runner_policy' ? 'policy_changed' : 'assignment_changed'
         if (run.sequence) run.sequence.stopped = error.message
         this.end(p, run)
         return null
@@ -282,7 +290,7 @@ export class Runs {
         .prepare('INSERT INTO leases VALUES(?,?,?,?)')
         .run(p, run.id, digest(lease), now + leaseMs)
       run.status = 'running'
-      run.startedAt = store.now()
+      run.startedAt = startedAt
       store.save(p, 'run', run)
       store.event(p, worker, {
         type: 'run.started',

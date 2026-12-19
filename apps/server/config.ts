@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { z } from 'zod'
 import {
   permissions,
+  engines,
   sources,
   type Member,
   type Permission,
@@ -134,6 +135,17 @@ const projectSchema = z.strictObject({
     .optional(),
   intakeKey: secretRef.optional(),
   runnerKey: secretRef.optional(),
+  runnerPolicy: z
+    .strictObject({
+      engines: z
+        .array(z.enum(engines))
+        .min(1)
+        .max(2)
+        .default([...engines]),
+      readOnly: z.boolean().default(false),
+      dailyStarts: z.int().min(1).max(100_000).optional(),
+    })
+    .optional(),
   alertKey: secretRef.optional(),
   metricsKey: secretRef.optional(),
   quality: z
@@ -274,6 +286,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       if (!token.startsWith('whsec_') || !z.base64().safeParse(token.slice(6)).success)
         throw Error('Invalid GitLab signing token for ' + project.gitlab.secret)
     }
+    if (project.runnerPolicy) unique(project.runnerPolicy.engines, 'official SDK engine')
     if (project.quality) unique(project.quality.required, 'build check')
     const path = project.promotionPath
     if (path) {

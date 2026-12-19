@@ -152,6 +152,7 @@ export function inventory(config: Config) {
       separateReviews: p.separateReviews,
       requirePrototype: p.requirePrototype,
       runner: !!p.runnerKey,
+      runnerPolicy: p.runnerPolicy,
       quality: !!p.quality,
       cloudEvents: !!p.intakeKey,
       gitHub: !!p.github,

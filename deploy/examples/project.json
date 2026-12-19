@@ -70,6 +70,7 @@
         }
       ],
       "runnerKey": "SHOP_RUNNER",
+      "runnerPolicy": { "engines": ["codex", "claude"], "readOnly": true, "dailyStarts": 30 },
       "intakeKey": "SHOP_TICKETS",
       "alertKey": "SHOP_ALERTS",
       "metricsKey": "SHOP_METRICS",

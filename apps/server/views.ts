@@ -10,6 +10,7 @@ import type {
   QueueName,
 } from '../../packages/contracts/views.ts'
 import { allowed, readyTask, type Requirement, type Run } from '../../packages/contracts/model.ts'
+import { allowedEngine, capacity } from './capacity.ts'
 import { linkedRequirements } from '../../packages/contracts/links.ts'
 import type { Context } from './context.ts'
 import type { ChatConnections } from './chat.ts'
@@ -187,7 +188,7 @@ export function page(ctx: Context, query: Query): Page<QueueMap[QueueName]> {
 export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Workspace {
   const { store, project, member } = ctx,
     p = project.id
-  const available = runs.available(p)
+  const available = runs.available(p).filter((e) => allowedEngine(project, e))
   const favorites = store.db
     .prepare('SELECT requirement FROM favorites WHERE project=? AND member=?')
     .all(p, member.id)
@@ -197,11 +198,13 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
       id,
       name: id === 'codex' ? 'Codex' : 'Claude Code',
       kind: 'engine' as const,
-      status: available.includes(id)
-        ? ('connected' as const)
-        : project.runnerKey
-          ? ('disconnected' as const)
-          : ('disabled' as const),
+      status: !allowedEngine(project, id)
+        ? ('restricted' as const)
+        : available.includes(id)
+          ? ('connected' as const)
+          : project.runnerKey
+            ? ('disconnected' as const)
+            : ('disabled' as const),
       description: id === 'codex' ? 'Codex SDK' : 'Claude Agent SDK',
     })),
     {
@@ -292,6 +295,7 @@ export function workspace(ctx: Context, runs: Runs, chat: ChatConnections): Work
     },
     favorites,
     available,
+    capacity: capacity(store, project),
     draftBot: project.bot?.provider,
     integrations,
     counts: {

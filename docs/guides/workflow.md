@@ -83,3 +83,9 @@ Open [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design) in a fresh demo and
 Add up to six pages in the design form or edit screens proposed by the designer in AI collaboration. Keep real customer information out of examples. List elements, form fields and summaries accept plain text only. Every prototype requires a passing record before submission. Set `requirePrototype: true` on a project, or initialize with `--prototype`, to require screens even when normally optional. A revision requires another walkthrough. A passing layout check does not establish functional coverage. [Design and limits](../design/delivery/wireframes.md).
 
 ![Prototype walkthrough and device controls](../images/prototype.png)
+
+## Limit project SDK execution
+
+The [sample project](../../deploy/examples/project.json) sets `runnerPolicy` to allow both official engines in read-only mode, with a pool of 30 daily role starts. For a Codex-only pilot set `"runnerPolicy":{"engines":["codex"],"readOnly":true,"dailyStarts":10}` in that project. Validate with `instance:check` and restart the service. Set `readOnly` to `false` when customers have authorized editing on an isolated checkout. Omit `dailyStarts` to remove the local daily cap. Without this object only the existing role, SDK availability and workflow rules apply.
+
+The server counts a role when a worker acquires its lease. It reserves pending steps so the whole flow fits before it is admitted. Unstarted steps are released if the flow stops. Even failed starts count until the next UTC day. An assignment already issued may finish after settings change. The service cannot impose a monetary cap on either provider. Configure account-level spending controls separately. The intake bot is independent. See the [policy design](../design/delivery/runner-policy.md).

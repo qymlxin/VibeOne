@@ -1,3 +1,4 @@
+import type { Capacity } from './capacity.ts'
 import type { Relation } from './links.ts'
 import type {
   Actor,
@@ -35,7 +36,8 @@ export interface Integration {
   id: string
   name: string
   kind: 'issue' | 'chat' | 'draft' | 'alert' | 'plugin' | 'engine' | 'event' | 'build' | 'metric'
-  status: 'disabled' | 'configured' | 'starting' | 'connected' | 'disconnected' | 'failed'
+  status:
+    'restricted' | 'disabled' | 'configured' | 'starting' | 'connected' | 'disconnected' | 'failed'
   description: string
 }
 export interface Workspace {
@@ -47,6 +49,7 @@ export interface Workspace {
   quality?: QualityPolicy
   favorites: string[]
   available: Engine[]
+  capacity?: Capacity
   draftBot?: 'ark' | 'bailian'
   environments: Environment[]
   resources: (Resource & { latest?: Probe })[]
