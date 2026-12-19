@@ -1,4 +1,5 @@
 import { AuditStudy } from './audit-study.jsx'
+import { IterationStudy } from './iteration-study.jsx'
 import { TopologyStudy } from './topology-study.jsx'
 import { IdentityStudy } from './identity-study.jsx'
 import { LoadingStudy } from './loading-study.jsx'
@@ -1027,6 +1028,8 @@ function AccessStudy() {
 createRoot(document.getElementById('root')).render(
   location.hash === '#audit-export' ? (
     <AuditStudy />
+  ) : location.hash === '#iterations' ? (
+    <IterationStudy Modal={Modal} />
   ) : location.hash === '#topology' ? (
     <TopologyStudy />
   ) : location.hash === '#identity-setup' ? (
