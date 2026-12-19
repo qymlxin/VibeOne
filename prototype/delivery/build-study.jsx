@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Box, CircleCheckBig, CircleDashed, CircleX, Moon, Sun } from 'lucide-react'
 import './build.css'
-import './tree-check.css'
-import { TreeCheck } from './tree-check.jsx'
+import { TreeCheck } from '../../apps/web/src/tree-check.tsx'
 const artifact = 'pkg:oci/order@sha256%3A' + '4ba3c801'.repeat(8)
 export function BuildStudy() {
   const [state, set] = useState('empty')

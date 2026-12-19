@@ -1215,3 +1215,98 @@ test('Jira and manually captured feedback can be merged across channel filters w
   await click('待整理')
   await expect(manual.getByRole('checkbox')).not.toBeChecked()
 })
+
+test('a tree mismatch blocks review until a fresh CI event matches the runner record', async ({
+  request,
+  page,
+}, info) => {
+  const { id, issue } = await completedTasks(request, 'GT')
+  const edit = await issue({ type: 'task.move', taskId: 'T-1', status: 'todo' })
+  const { button, click, submit, dialog, fill } = desk(page)
+  const post = async (path: string, actor: string, value: unknown) => {
+    const response = await request.post(privateUrl + '/api/' + path, {
+      headers: {
+        authorization: 'Bearer ' + testKey(actor),
+        'Idempotency-Key': crypto.randomUUID(),
+        'content-type': path.startsWith('hooks/')
+          ? 'application/cloudevents+json'
+          : 'application/json',
+      },
+      data: value,
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    return await response.json()
+  }
+  const poll = () =>
+    post('runners/GT/poll', 'TREE_RUNNER', { instance: 'tree-worker', engines: ['claude'] })
+  expect(await poll()).toBeNull()
+  await post('projects/GT/commands', 'USER_ADMIN', {
+    ...edit,
+    type: 'run.queue',
+    engine: 'claude',
+    role: 'backend',
+    taskId: 'T-1',
+  })
+  const job: WorkOrder = await poll()
+  await post('runners/GT/finish', 'TREE_RUNNER', {
+    id: job.id,
+    lease: job.lease,
+    steps: [],
+    completion: {
+      status: 'succeeded',
+      result: { summary: '测试检查点', checkpoint: { ...checkpoint, files: 3 } },
+    },
+  })
+  await issue({ type: 'task.move', taskId: 'T-1', status: 'done', evidence: 'checks' })
+  const { version } = await issue({
+    type: 'task.move',
+    taskId: 'T-2',
+    status: 'done',
+    evidence: 'tests',
+  })
+  const report = async (tree: string | undefined, status: string) => {
+    const event = buildEvent(id, version, crypto.randomUUID())
+    Object.assign(event.data.customData, { tree })
+    const response = await post('hooks/GT/builds', 'TREE_CI', event)
+    expect(response.status).toBe(status)
+    await page.reload()
+  }
+  await page.goto(privateUrl + '/#/GT/work/' + id + '/tasks')
+  await login(page, 'admin')
+  const section = page.locator('.subpage .tree-check')
+  const summary = section.locator('summary')
+  await expect(summary).toHaveText('等待 Git 树核对')
+  await report(undefined, 'incomplete')
+  await expect(summary).toHaveText('CI 未上报 Git 树')
+  await expect(button('提交代码评审')).toBeDisabled()
+  await report('e'.repeat(40), 'failed')
+  await expect(summary).toHaveText('Git 树不一致')
+  await expect(section.locator('..')).not.toContainText('修复失败项')
+  await expect(button('提交代码评审')).toBeDisabled()
+  await summary.focus()
+  await page.keyboard.press('Enter')
+  await expect(section).toContainText(job.id)
+  await expect(section).toContainText(checkpoint.tree)
+  await expect(section).toContainText('e'.repeat(40))
+  for (const mode of ['dark', 'light']) {
+    await page.evaluate((m) => (document.documentElement.dataset.theme = m), mode)
+    for (const width of [1280, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 936 })
+      await section.scrollIntoViewIfNeeded()
+      expect(await section.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
+      if (width === (mode === 'dark' ? 320 : 1280))
+        await page.screenshot({ path: info.outputPath('source-' + mode + '.png') })
+    }
+    const scan = await new AxeBuilder({ page }).include('.build-panel').analyze()
+    expect(scan.violations.map((v) => v.id)).toEqual([])
+  }
+  await report(checkpoint.tree, 'passed')
+  await expect(summary).toHaveText('Git 树一致')
+  await expect(button('提交代码评审')).toBeEnabled()
+  await click('提交代码评审')
+  await expect(dialog.locator('.tree-check summary')).toHaveText('Git 树一致')
+  await fill('evidence', 'Verified branch and checkout')
+  await submit('提交代码评审')
+  await expect(page.locator('.build-panel')).toContainText('已冻结')
+  await expect(page.locator('.tree-check summary')).toHaveText('Git 树一致')
+})

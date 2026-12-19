@@ -89,6 +89,16 @@ Object.assign(cfg, {
       ],
     },
     {
+      id: 'GT',
+      name: '构建源码核对',
+      quality: { ...quality, key: 'TREE_CI', requireRunnerTree: true },
+      runnerKey: 'TREE_RUNNER',
+      members: [
+        { id: 'admin', name: 'GT Owner', roles: ['admin'] },
+        { id: 'reviewer', name: 'GT Review', roles: ['reviewer'] },
+      ],
+    },
+    {
       id: 'RD',
       name: '团队试点',
       runnerKey: 'RD_RUNNER',

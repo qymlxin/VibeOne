@@ -1,5 +1,11 @@
 import { Box, CircleCheckBig, CircleDashed, CircleX, ExternalLink } from 'lucide-react'
-import { buildPasses, type Build, type Requirement } from '../../../packages/contracts/model.ts'
+import { TreeCheck } from './tree-check.tsx'
+import {
+  buildPasses,
+  treeVerdict,
+  type Build,
+  type Requirement,
+} from '../../../packages/contracts/model.ts'
 import { useApp } from './api.ts'
 import './build.css'
 
@@ -9,6 +15,10 @@ export function BuildPanel({ item, build }: { item: Requirement; build?: Build }
   const frozen = !!item.build
   const required = ws.quality?.required ?? build?.required ?? []
   const checks = new Set([...required, ...(build?.checks.map((c) => c.name) ?? [])])
+  const failingChecks =
+    build &&
+    (build.checks.some((c) => c.status === 'failed') ||
+      required.some((name) => !build.checks.some((c) => c.name === name && c.status === 'passed')))
   const stale =
     !buildPasses(ws.quality, build) && (build?.status === 'passed' || item.stage === 'release')
   return (
@@ -64,12 +74,20 @@ export function BuildPanel({ item, build }: { item: Requirement; build?: Build }
           )
         })}
       </div>
+      {(ws.quality?.requireRunnerTree || build?.treeCheck) && (
+        <TreeCheck
+          status={treeVerdict(build)}
+          tree={build?.tree}
+          run={build?.treeCheck?.run}
+          expected={build?.treeCheck?.expected}
+        />
+      )}
       {stale ? (
         <p className="warn">
           构建证据与当前策略不符。
           {frozen || item.stage === 'release' ? '请退回开发。' : '请 CI 重新上报。'}
         </p>
-      ) : build && build.status !== 'passed' ? (
+      ) : failingChecks ? (
         <p className="warn">修复失败项并通过所有必需检查后才能提交代码评审。</p>
       ) : null}
     </section>

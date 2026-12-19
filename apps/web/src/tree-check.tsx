@@ -1,3 +1,4 @@
+import './tree-check.css'
 const title = {
   pending: '等待 Git 树核对',
   noCheckpoint: '缺少可用的编码检查点',
@@ -12,7 +13,17 @@ const hint = {
   different: '检查构建分支、补丁和合并改动。请从已核对的文件重新构建。',
   matched: 'CI 上报的文件快照与执行器记录一致。仍需核对构建来源和测试结果。',
 }
-export function TreeCheck({ status, tree, expected, run }) {
+export function TreeCheck({
+  status,
+  tree,
+  expected,
+  run,
+}: {
+  status: keyof typeof title
+  tree?: string
+  expected?: string
+  run?: string
+}) {
   return (
     <details className={'tree-check ' + status} key={status}>
       <summary>{title[status]}</summary>
