@@ -744,3 +744,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Review the incident form dependency graph after the browser build flagged a redundant lazy import. Preserve the validated prototype and remote checks.
 - Rechecked the incident study and all eight browser flows including the model-free SRE submission preview. The browser build no longer warns about duplicate imports.
 - Refresh real demo screenshots, 14 live routes, 14 resource types, supported channels and enterprise deployment guides. Chrome verified both README sets against the loopback demo.
+- Define a single source revision for two target architectures and cross-check application versions, retaining 0.2.0 fixtures and independent API payload versions.

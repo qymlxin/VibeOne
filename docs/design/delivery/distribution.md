@@ -33,3 +33,9 @@ Use the existing [OpenSSH detached signature protocol](https://github.com/openss
 `release:verify` accepts an external `--signature`, exact `--signer` and independently provisioned `--allowed-signers` together. Optionally apply `--revoked-keys`. Check the same bounded checksum bytes that are matched to every package file. Use `-Y verify` with a fixed namespace and explicit identity. Reject incomplete options, malformed files, untrusted or revoked identities and signature errors without printing supplied content. Continue checking the independent commit, architecture, digest and inventory where requested.
 
 Previously verified unsigned packages retain their original behavior. The command must report whether it verified a signature. No claim of freshness, provenance of a build environment, release approval or timestamping. Test only with disposable local keys, including wrong namespace, altered checksums, wrong principal and explicit revocation. No interface changes.
+
+## Identify the 0.3.0 release
+
+Build each Linux image and its source archive from a single reviewed revision. The workspace, six product packages and their [npm lockfile entries](https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json) carry the same product version. Check exported OpenAPI metadata. The service and recovery [Helm charts](https://helm.sh/docs/topics/charts/) each have separate chart and application versions. Ship both charts at 0.3.0 and check their quoted application version against the product in the release tests. Recheck archive and registry identities independently for each architecture.
+
+Retain existing plugin event names and payload versions. Keep 0.2.0 fixtures for backward verification and rehearse the database upgrade from its original package. Record customer-specific SDK, channel, storage, licensing, support and signature obligations separately. Source verification or a local rehearsal cannot establish customer acceptance.
