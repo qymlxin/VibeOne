@@ -6,7 +6,7 @@ import type {
   RevisionOption,
   Section,
   Fragment,
-} from '../../apps/web/src/compare-types.ts'
+} from './compare-types.ts'
 import './design-comparison.css'
 
 type Input = {

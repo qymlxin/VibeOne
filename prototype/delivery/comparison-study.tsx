@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
-import { DesignComparison } from './design-comparison.tsx'
+import { DesignComparison } from '../../apps/web/src/design-comparison.tsx'
 import type { Difference, DifferenceSet, RevisionOption } from '../../apps/web/src/compare-types.ts'
 import { Brand } from '../../apps/web/src/brand.tsx'
 const versions: RevisionOption[] = [

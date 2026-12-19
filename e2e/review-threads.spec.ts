@@ -284,3 +284,98 @@ test('a deduplicated finding opens its review, keeps a private receipt and retir
   await page.getByLabel('通知来源').selectOption('finding')
   await expect(row).toHaveCount(0)
 })
+
+test('a reader compares two real submissions across an intervening draft without disclosing current completion evidence', async ({
+  page,
+  request,
+}, info) => {
+  const sample = await seed(request)
+  const why = '请在地址变化时保留原有优惠。'
+  await sample.apply({ type: 'review.decide', outcome: 'return', reason: why }, 'QA')
+  const revised = {
+    ...sampleDesign,
+    solution: '使用导出队列，保留 <b>现有过滤条件</b>。',
+    screens: [{ ...sampleScreen, error: '网络未连接，稍后再试。' }],
+  }
+  await sample.apply({ type: 'design.save', value: revised })
+  await sample.apply({
+    type: 'task.save',
+    taskId: 'T-1',
+    value: {
+      title: '核对导出项与优惠',
+      role: 'backend',
+      owner: 'finding_admin',
+      dependencies: [],
+      criterionIndices: [0, 1],
+    },
+  })
+  await sample.apply({ type: 'design.save', value: revised })
+  await sample.apply({
+    type: 'design.verify',
+    designRevision: 3,
+    verdict: 'pass',
+    notes: '第二轮测试通过',
+    report: { checked: 8, navigated: true, retried: true, issues: [] },
+  })
+  await sample.apply({ type: 'review.submit' })
+  await sample.apply({ type: 'review.decide', outcome: 'approve', reason: '复核通过' }, 'QA')
+  await sample.apply({
+    type: 'task.move',
+    taskId: 'T-1',
+    status: 'done',
+    evidence: 'LIVE-EVIDENCE-LATER',
+  })
+  await page.goto(privateUrl + '/#/FIND/work/' + sample.id + '/design')
+  await page.locator('.access form').waitFor()
+  if (!(await page.getByLabel('访问密钥').isVisible())) await desk(page).click('改用个人访问密钥')
+  await page.getByLabel('访问密钥').fill(testKey('USER_FINDING_READ'))
+  await desk(page).click('登录')
+  await expect(page.getByLabel('选择方案版本', { exact: true })).toHaveValue('3')
+  const actual = await sample.get()
+  const writes: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET') writes.push(r.method())
+  })
+  const panel = page.getByRole('region', { name: '方案版本对比' })
+  const toggle = page.getByRole('button', { name: /^对比方案/ })
+  const base = panel.getByLabel('对比基准版本')
+  const select = page.getByLabel('选择方案版本', { exact: true })
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await expect(base).toHaveValue('1')
+  await expect(panel).toContainText(why)
+  await expect(panel).toContainText('<b>现有过滤条件</b>')
+  await expect(panel.locator('.dc-field mark b')).toHaveCount(0)
+  await expect(panel).not.toContainText('LIVE-EVIDENCE-LATER')
+  await expect(panel).toContainText('第二轮测试通过')
+  await expect(panel).toContainText('核对导出项与优惠')
+  await fit(page, '.dc')
+  await page.screenshot({ path: info.outputPath('comparison-wide.png') })
+  await panel.getByRole('button', { name: /^任务计划/ }).click()
+  await expect(panel.locator('.dc-line')).toHaveCount(1)
+  await expect(panel.locator('.dc-line')).toContainText('1、2')
+  await desk(page).click('切换主题')
+  await page.setViewportSize({ width: 320, height: 755 })
+  await fit(page, '.dc')
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()
+  await panel.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('comparison-phone.png') })
+  await base.selectOption('2')
+  await expect(panel.getByRole('button', { name: /^任务计划/ })).toBeDisabled()
+  await expect(panel).not.toContainText(why)
+  await expect(panel).not.toContainText('核对导出项与优惠')
+  await panel.getByRole('button', { name: /^方案说明/ }).click()
+  await expect(panel.locator('.dc-empty')).toContainText('没有变化')
+  await panel.getByRole('checkbox', { name: '包含未变项' }).check()
+  await expect(panel.locator('.dc-line')).toHaveCount(3)
+  await panel.getByRole('button', { name: '查看基准全文' }).click()
+  await expect(select).toBeFocused()
+  await expect(select).toHaveValue('2')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await select.selectOption('1')
+  await expect(toggle).toHaveCount(0)
+  await select.selectOption('3')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(writes).toEqual([])
+  expect((await sample.get()).version).toBe(actual.version)
+})

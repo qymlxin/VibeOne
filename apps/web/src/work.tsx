@@ -1,3 +1,5 @@
+import { DesignComparison } from './design-comparison.tsx'
+import { compareDesigns, revisionChoices } from './design-differences.ts'
 import { ReviewFindings, focusFindings } from './review-findings.tsx'
 import { ReplyEntry } from './replies.tsx'
 import { CriteriaPanel } from './criteria-view.tsx'
@@ -674,6 +676,23 @@ export function Planning({
               <ChevronRight size={14} />
             </button>
           </div>
+          {item.designs.length > 1 && (
+            <DesignComparison
+              key={item.id + '-comparison-' + design.revision}
+              {...revisionChoices(design, item.designs, item.decisions)}
+              compare={(revision) =>
+                compareDesigns(
+                  item.designs.find((d) => d.revision === revision)!,
+                  design,
+                  ws.members,
+                )
+              }
+              visit={(revision) => {
+                set(revision)
+                picker.current?.focus()
+              }}
+            />
+          )}
           <ScreenCard
             key={item.id + '-' + design.revision}
             item={item}
