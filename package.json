@@ -33,6 +33,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts packages/plugin-sdk/test/*.test.ts",
     "check": "npm run typecheck && npm run build && npm test",
     "verify:resources": "node --experimental-strip-types scripts/resource-lab.ts",
+    "verify:runtimes": "node --experimental-strip-types scripts/runtime-lab.ts",
     "verify:kubernetes": "node --experimental-strip-types scripts/check-kubernetes.ts",
     "verify:monitoring": "node --experimental-strip-types scripts/monitoring-lab.ts",
     "verify:integrations": "node --experimental-strip-types scripts/integration-lab.ts",
