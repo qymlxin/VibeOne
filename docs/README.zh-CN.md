@@ -5,7 +5,7 @@
 ## 使用指南
 
 1. [启动企业实例与配置身份](guides/install.zh-CN.md)
-2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md)
+2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md) · [个人通知](guides/notifications.zh-CN.md)
 3. [对接聊天、工单、构建、发布回执和订阅](guides/integration.zh-CN.md)
 4. [部署、监控、备份与恢复](guides/operations.zh-CN.md)
 5. [发布已批准的 Kubernetes 应用镜像](guides/kubernetes.zh-CN.md)
@@ -29,6 +29,7 @@
 - [服务与存储](design/delivery/service.zh-CN.md)
 - [关联需求](design/delivery/follow-up.zh-CN.md)
 - [迭代计划](design/delivery/iterations.zh-CN.md)
+- [个人通知中心](design/delivery/notifications.zh-CN.md)
 - [业务澄清](design/delivery/clarification.zh-CN.md)
 - [企业试点交接包](design/delivery/pilot.zh-CN.md)
 - [新实例向导](design/delivery/setup.zh-CN.md)

@@ -12,12 +12,14 @@ Follow the order export example in the [demo](http://127.0.0.1:4317/#/VO/work/VO
 | `developer` | Design, plan, implement, submit changes and propose releases. |
 | `reviewer` | Review designs and code, sign off acceptance, approve releases and return work. |
 | `operator` | Dispatch approved releases, run checks, reconcile incidents and confirm delivery. |
-| `viewer` | Read project data and manage personal favorites. |
+| `viewer` | Read project data, manage personal favorites and mark notifications read. |
 | `admin` | All project actions, including retrying subscriptions, subject to independence rules. |
 
 Membership grants access to project content, including source messages, audit items and returned agent results. Put sensitive work in a separate project. Naming an owner does not grant permissions. Agents have roles for one execution, never human sign-off rights.
 
 The [personal filter](../design/delivery/ownership.md) 我负责 combines open requirements you own with unfinished tasks assigned to you. Items are ordered by priority, then by earliest due date. Readiness counts tasks in development whose prerequisites have been met. Choosing a row with open assignments goes to its task list.
+
+Open [我的通知](notifications.md) for assignments, decisions, due dates and changes on requirements you follow. Marking an item read keeps the underlying work and approvals intact.
 
 ## From tickets to a release
 

@@ -12,4 +12,6 @@
 
 - **Release** ties an artifact, target environment and fallback to a requirement. **Receipt** describes what an external pipeline observed. A **probe** checks a registered operational **resource**. An **incident** records impact and recovery.
 
+- A **personal notification** highlights a current responsibility or the latest change by someone else on a followed requirement. A **read receipt** records that one member has seen that reminder in this project.
+
 - **Plugin subscription** delivers selected CloudEvents to an operator-configured service. An **audit event** records an action within its project. See [the previous glossary](https://github.com/qymlxin/VibeOne/blob/2820a8a/GLOSSARY.md) for desktop terminology.

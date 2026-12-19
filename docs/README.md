@@ -5,7 +5,7 @@
 ## Guides
 
 1. [Install a company instance and configure identity](guides/install.md)
-2. [Deliver a requirement and run official SDK workers](guides/workflow.md) · [Plan an iteration](guides/iterations.md)
+2. [Deliver a requirement and run official SDK workers](guides/workflow.md) · [Plan an iteration](guides/iterations.md) · [Personal notifications](guides/notifications.md)
 3. [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
 4. [Deploy, monitor, back up and restore](guides/operations.md)
 5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
@@ -29,6 +29,7 @@
 - [API and storage](design/delivery/service.md)
 - [Related requirements](design/delivery/follow-up.md)
 - [Iteration planning](design/delivery/iterations.md)
+- [Personal notifications](design/delivery/notifications.md)
 - [Scope clarification](design/delivery/clarification.md)
 - [Pilot package](design/delivery/pilot.md)
 - [New company wizard](design/delivery/setup.md)
