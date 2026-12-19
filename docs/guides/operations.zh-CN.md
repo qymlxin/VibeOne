@@ -61,7 +61,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | `http` | 连通性接受 2xx。生产环境还须明确配置[业务响应验收](business-checks.zh-CN.md)，要求 HTTP 200 且值精确匹配。禁止重定向。 |
 | `tls` | [网关证书](domain-health.zh-CN.md)。在 443 端口校验单一域名和有效期，默认至少剩余 30 个完整日。 |
 | `dns` | [核对解析](domain-health.zh-CN.md)。通过主机已配置的解析器验证 A、AAAA 或 CNAME 全量匹配。 |
-| `node` | Linux node exporter 指标，可用内存至少为总内存的 5%。 |
+| `node` | [Linux 主机容量](node-capacity.zh-CN.md)。默认内存下限为 5%，可指定一个挂载点，核对可写标记并分别设置内存、磁盘和 inode 下限。 |
 | `runtime` | [鉴权发布状态](runtimes.zh-CN.md)。核对策略指纹、当前版本摘要、流量分配和服务健康。 |
 | `kubeobject` | 使用固定 HTTPS 源站、UID 和具名 get 令牌读取[指定 StatefulSet、DaemonSet、Job 或 PVC](kubernetes-objects.zh-CN.md)。 |
 | `kubernetes` | GET 单个指定 Deployment。代次一致，期望副本数大于零，总数、更新、就绪、可用副本数都等于期望值。 |

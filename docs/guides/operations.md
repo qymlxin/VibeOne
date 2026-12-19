@@ -61,7 +61,7 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | `http` | Connectivity accepts 2xx. Production also requires an explicit [business response rule](business-checks.md) with HTTP 200 and an exact match. Redirects are disabled. |
 | `tls` | [Gateway TLS policy](domain-health.md). Verify one hostname on 443 and its remaining lifetime. The default minimum is 30 full days. |
 | `dns` | [Approved records](domain-health.md). Require an exact A, AAAA or CNAME answer set through the configured resolver. |
-| `node` | Linux node exporter metrics. Available memory must be at least 5% of total. |
+| `node` | [Linux host capacity](node-capacity.md). Check a 5% memory minimum or opt into exact mount, writable, disk and inode checks with separate minima. |
 | `runtime` | [Authenticated release status](runtimes.md). Check the active policy fingerprint, digest, traffic allocation and service health. |
 | `kubeobject` | Read a [named StatefulSet, DaemonSet, Job or PVC](kubernetes-objects.md) using one HTTPS origin, UID and get-only token. |
 | `kubernetes` | GET one named Deployment. Generation, desired, total, updated, ready and available replica counts must agree, with a positive desired count. |
