@@ -99,12 +99,46 @@ try {
   assert.equal(helm.image, remote)
   assert.deepEqual(helm.route, { kind: 'gateway', gateway: 'orders', listener: 'secure' })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await button('返回编辑').click()
+  await button('备份与恢复').click()
+  assert.equal(await field('任务镜像').inputValue(), remote)
+  await field('快照编号').fill('week-20281220')
+  await field('归档卷 PVC').fill('orders-archive')
+  await field('签名私钥 Secret').fill('orders-signer')
+  const backup = JSON.parse(await download('week-20281220.backup.values.json'))
+  assert.equal(backup.source, 'vibeone-data')
+  assert.equal(backup.keySecret, 'orders-signer')
+  assert.equal(backup.target, undefined)
+  assert.equal(backup.sha256, undefined)
+  for (const [name, action] of [
+    ['校验', 'verify'],
+    ['演练', 'drill'],
+    ['恢复', 'restore'],
+  ] as const) {
+    await button('返回编辑').click()
+    await button(name).click()
+    const key = field('验签公钥 Secret')
+    assert.equal(await key.inputValue(), '')
+    await key.fill('orders-trust')
+    await field('数据库 SHA-256').fill('3'.repeat(64))
+    if (action === 'restore') await field('新数据卷 PVC').fill('orders-restored')
+    const plan = JSON.parse(await download('week-20281220.' + action + '.values.json'))
+    assert.equal(plan.action, action)
+    assert.equal(plan.sha256, '3'.repeat(64))
+    assert.equal(plan.keySecret, 'orders-trust')
+    assert.equal(plan.source, action === 'restore' ? 'vibeone-data' : undefined)
+    assert.equal(plan.target, action === 'restore' ? 'orders-restored' : undefined)
+    assert.ok(!(await field('本地核对命令').textContent())?.includes('kubectl'))
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await button('返回安装方案').click()
+  assert.equal(await field('网关名称').inputValue(), 'orders')
   await page.reload()
   assert.equal(await field('站点域名').inputValue(), '')
   assert.equal(await field('服务镜像').inputValue(), '')
   assert.deepEqual(errors, [])
   console.log(
-    'Offline installer • pinned code and styles, no network, brand, exact Compose and Gateway downloads and reset passed',
+    'Offline installer • pinned code and styles, no network, brand, exact Compose, Gateway and four recovery downloads and reset passed',
   )
 } finally {
   await browser.close()

@@ -1,11 +1,9 @@
-import { useId, useRef, useState, useEffect, type FormEvent } from 'react'
+import { useState, useEffect } from 'react'
 import {
   ArrowLeft,
   ChevronRight,
-  Check,
   FileCheck2,
   ShieldCheck,
-  Download,
   DatabaseBackup,
   ScanLine,
   FlaskConical,
@@ -13,22 +11,14 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import './claim-view.css'
-export type ClaimAction = 'backup' | 'verify' | 'drill' | 'restore'
-export type ClaimInput = {
-  action: ClaimAction
-  namespace: string
-  snapshot: string
-  image: string
-  pullSecret: string
-  source: string
-  archive: string
-  target: string
-  keySecret: string
-  sha256: string
-}
-type Output = { file: string; content: string; check: string }
-type Field = Exclude<keyof ClaimInput, 'action'>
-type ErrorField = { field: Field; error: string }
+import { useLocalPlan } from './install-common.tsx'
+import type { Output } from '../../../packages/contracts/install-values.ts'
+import type {
+  ClaimInput,
+  ClaimAction,
+  ClaimField as Field,
+  ClaimError as ErrorField,
+} from '../../../packages/contracts/claim-values.ts'
 const actions = [
   {
     id: 'backup',
@@ -92,28 +82,23 @@ export function ClaimPlanner({
   download: (file: Output) => void
 }) {
   const [draft, set] = useState(initial)
-  const [preview, review] = useState<Output>()
-  const [message, announce] = useState('')
-  const [failure, failed] = useState(false)
-  const [checked, accept] = useState(false)
-  const [invalid, mark] = useState<Field>()
-  const id = useId()
-  const form = useRef<HTMLFormElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const focus = () => requestAnimationFrame(() => heading.current?.focus())
+  const {
+    preview,
+    form,
+    heading,
+    field: render,
+    progress,
+    submit,
+    confirmation,
+    reset,
+    focus,
+  } = useLocalPlan<Field>(() => prepare(draft), '任务尚未提交到集群。', download)
   useEffect(() => {
     heading.current?.focus()
-  }, [])
+  }, [heading])
   const backup = draft.action === 'backup',
     restore = draft.action === 'restore'
   const selected = actions.find((a) => a.id === draft.action)!
-  function reset() {
-    mark(undefined)
-    announce('')
-    review(undefined)
-    accept(false)
-    failed(false)
-  }
   function change(action: ClaimAction) {
     if (draft.action === action) return
     reset()
@@ -122,63 +107,15 @@ export function ClaimPlanner({
   function field(name: Field, placeholder: string, hint = '') {
     const text =
       name === 'keySecret' ? (backup ? '签名私钥 Secret' : '验签公钥 Secret') : labels[name]
-    return (
-      <label className={invalid === name ? 'install-field invalid' : 'install-field'}>
-        <span>
-          {text}
-          {name === 'pullSecret' && <small>选填</small>}
-        </span>
-        <input
-          type="text"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          name={name}
-          maxLength={name === 'image' ? 344 : 80}
-          aria-label={text}
-          value={draft[name]}
-          placeholder={placeholder}
-          aria-invalid={invalid === name}
-          aria-describedby={invalid === name ? id + '-error' : hint ? id + '-' + name : undefined}
-          onChange={(e) => {
-            reset()
-            set({ ...draft, [name]: e.target.value })
-          }}
-        />
-        {hint && <small id={id + '-' + name}>{hint}</small>}
-        {invalid === name && (
-          <span role="alert" id={id + '-error'}>
-            {message}
-          </span>
-        )}
-      </label>
+    return render(
+      name,
+      text,
+      draft[name],
+      (value) => set({ ...draft, [name]: value }),
+      placeholder,
+      hint,
+      name === 'pullSecret',
     )
-  }
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (preview) {
-      if (!checked) return
-      try {
-        download(preview)
-        failed(false)
-        announce('已生成 ' + preview.file + '。任务尚未提交到集群。')
-      } catch {
-        failed(true)
-        announce('下载失败，请检查浏览器下载权限后重试。')
-      }
-      return
-    }
-    const result = prepare(draft)
-    if ('error' in result) {
-      mark(result.field)
-      announce(result.error)
-      const input = form.current?.elements.namedItem(result.field)
-      if (input instanceof HTMLElement) input.focus()
-      return
-    }
-    reset()
-    review(result)
-    focus()
   }
   const summary = [
     ['操作', selected.name],
@@ -190,18 +127,7 @@ export function ClaimPlanner({
   ]
   return (
     <section className="install-plan claim-plan" aria-label="Kubernetes 备份与恢复">
-      <header className="install-progress">
-        <div>
-          <span className="install-index">{preview ? <Check size={14} /> : 1}</span>准备任务
-          <ChevronRight size={13} />
-          <span className={'install-index' + (preview ? '' : ' later')}>2</span>
-          <span className={preview ? '' : 'install-faded'}>核对文件</span>
-        </div>
-        <span>
-          <ShieldCheck size={15} />
-          仅在浏览器本地处理
-        </span>
-      </header>
+      {progress('准备任务')}
       <div className="install-layout">
         <form autoComplete="off" onSubmit={submit} ref={form} noValidate>
           <button type="button" className="link claim-back" onClick={close}>
@@ -212,52 +138,17 @@ export function ClaimPlanner({
             {preview ? '检查 ' + preview.file : 'Kubernetes 备份与恢复'}
           </h2>
           {preview ? (
-            <div className="install-check">
-              <p>文件只含任务参数。请在可信部署机本地生成 Job 清单并审阅。</p>
-              <pre tabIndex={0} aria-label="文件内容">
-                <code>{preview.content}</code>
-              </pre>
-              <h3>本地渲染</h3>
-              <p>在解包后的 VibeOne 根目录运行。核对集群、命名空间、挂载方式和操作影响。</p>
-              <pre tabIndex={0} aria-label="本地核对命令">
-                <code>{preview.check}</code>
-              </pre>
-              <label className="install-ack">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => accept(e.target.checked)}
-                />
-                <span>
-                  {backup
-                    ? '已了解备份前必须停写，并核对来源、归档卷和签名配置。'
-                    : restore
-                      ? '已确认使用独立新空卷，恢复后需人工切换。'
-                      : '已核对归档卷、独立公钥和预期摘要。'}
-                  下载不会运行任务。
-                </span>
-              </label>
-              <div className="install-buttons">
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => {
-                    reset()
-                    focus()
-                  }}
-                >
-                  <ArrowLeft size={15} />
-                  返回编辑
-                </button>
-                <button className="primary" type="submit" disabled={!checked}>
-                  <Download size={15} />
-                  下载文件
-                </button>
-              </div>
-              <p role={failure ? 'alert' : 'status'} className="install-result">
-                {message}
-              </p>
-            </div>
+            confirmation({
+              intro: '文件只含任务参数。请在可信部署机本地生成 Job 清单并审阅。',
+              title: '本地渲染',
+              hint: '在解包后的 VibeOne 根目录运行。核对集群、命名空间、挂载方式和操作影响。',
+              ack:
+                (backup
+                  ? '已了解备份前必须停写，并核对来源、归档卷和签名配置。'
+                  : restore
+                    ? '已确认使用独立新空卷，恢复后需人工切换。'
+                    : '已核对归档卷、独立公钥和预期摘要。') + '下载不会运行任务。',
+            })
           ) : (
             <>
               <div className="install-method claim-steps" role="group" aria-label="维护操作">

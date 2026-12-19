@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { Brand } from '../../apps/web/src/brand.tsx'
-import { ClaimEntry, ClaimPlanner, type ClaimInput } from './claim-view.tsx'
+import { ClaimEntry, ClaimPlanner } from '../../apps/web/src/claim-view.tsx'
+import type { ClaimInput } from '../../packages/contracts/claim-values.ts'
 import './install-shell.css'
 
 const initial: ClaimInput = {

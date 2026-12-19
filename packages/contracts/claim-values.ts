@@ -33,7 +33,7 @@ const label = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
 function error(field: ClaimField, error: string): ClaimError {
   return { field, error }
 }
-export function prepareClaim(d: ClaimInput): Output | ClaimError {
+export function prepareClaim(d: ClaimInput, reserved: readonly string[] = []): Output | ClaimError {
   const {
     action,
     snapshot,
@@ -71,10 +71,10 @@ export function prepareClaim(d: ClaimInput): Output | ClaimError {
   }
   if (restore && (!label.test(target) || target === source || target === archive))
     return error('target', '请使用独立的新空卷，不能与原数据卷或归档卷相同。')
-  if (pullSecret && !label.test(pullSecret))
+  if (pullSecret && (!label.test(pullSecret) || reserved.includes(pullSecret)))
     return error('pullSecret', '请核对镜像拉取 Secret 名称。')
-  if (!label.test(keySecret) || keySecret === pullSecret)
-    return error('keySecret', '请输入独立的密钥 Secret 名称，不能用于镜像拉取。')
+  if (!label.test(keySecret) || keySecret === pullSecret || reserved.includes(keySecret))
+    return error('keySecret', '请指定独立 Secret，不能与业务凭据、TLS 或镜像拉取共用。')
   if (!backup && !/^[a-f0-9]{64}$/.test(sha256))
     return error('sha256', '请输入备份时留存的 64 位小写十六进制数据库摘要。')
   const name = action + '-' + snapshot

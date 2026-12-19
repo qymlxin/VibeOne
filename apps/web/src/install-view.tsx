@@ -1,23 +1,13 @@
-import { useId, useRef, useState, type FormEvent } from 'react'
-import {
-  Boxes,
-  Layers,
-  Check,
-  ChevronRight,
-  FileCheck2,
-  ArrowLeft,
-  Download,
-  ShieldCheck,
-  Network,
-  RotateCcw,
-  FileText,
-} from 'lucide-react'
+import { useState } from 'react'
+import { useLocalPlan, download } from './install-common.tsx'
+import { ClaimEntry, ClaimPlanner } from './claim-view.tsx'
+import { blankClaim, prepareClaim } from '../../../packages/contracts/claim-values.ts'
+import { Boxes, Layers, ChevronRight, FileCheck2, Network, RotateCcw, FileText } from 'lucide-react'
 import {
   blankInstall,
   exampleInstall,
   prepareInstall,
   type Field,
-  type Output,
 } from '../../../packages/contracts/install-values.ts'
 import './install-view.css'
 const routes: Record<string, string> = {
@@ -43,37 +33,21 @@ const label: Record<Field, string> = {
   gateway: '网关名称',
   listener: 'HTTPS 监听器名称',
 }
-function download(value: Output) {
-  const link = document.createElement('a')
-  const mime = value.file.endsWith('.json') ? 'application/json' : 'text/plain;charset=utf-8'
-  const url = URL.createObjectURL(
-    new Blob([new TextEncoder().encode(value.content)], { type: mime }),
-  )
-  try {
-    link.href = url
-    link.download = value.file
-    link.click()
-  } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-}
 export function InstallPlanner() {
-  const [draft, set] = useState({ ...blankInstall }),
-    [checked, accept] = useState(false),
-    [preview, review] = useState<Output>(),
-    [message, announce] = useState(''),
-    [invalid, mark] = useState<Field>()
-  const id = useId()
-  const form = useRef<HTMLFormElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
+  const [draft, set] = useState({ ...blankInstall })
+  const [maintenance, show] = useState(false)
+  const {
+    preview,
+    form,
+    heading,
+    field: render,
+    progress,
+    submit,
+    confirmation,
+    reset: refresh,
+    focus,
+  } = useLocalPlan<Field>(() => prepareInstall(draft), '请在部署机检查实际配置。')
   const compose = draft.method === 'compose'
-  const refresh = () => {
-    review(undefined)
-    accept(false)
-    announce('')
-    mark(undefined)
-  }
-  const focus = () => requestAnimationFrame(() => heading.current?.focus())
   function update(field: Field, value: string) {
     refresh()
     set({ ...draft, [field]: value })
@@ -89,61 +63,30 @@ export function InstallPlanner() {
     focus()
   }
   function field(name: Field, placeholder = '', hint = '', optional = false) {
-    return (
-      <label className={invalid === name ? 'install-field invalid' : 'install-field'}>
-        <span>
-          {label[name]}
-          {optional && <small>选填</small>}
-        </span>
-        <input
-          type="text"
-          autoComplete="off"
-          autoCapitalize="none"
-          spellCheck={false}
-          name={name}
-          maxLength={name === 'image' ? 344 : name === 'hostname' ? 253 : 80}
-          aria-label={label[name]}
-          value={draft[name]}
-          placeholder={placeholder}
-          aria-invalid={invalid === name}
-          aria-describedby={invalid === name ? id + '-error' : hint ? id + '-' + name : undefined}
-          onChange={(e) => update(name, e.target.value)}
-        />
-        {hint && <small id={id + '-' + name}>{hint}</small>}
-        {invalid === name && (
-          <span role="alert" id={id + '-error'}>
-            {message}
-          </span>
-        )}
-      </label>
+    return render(
+      name,
+      label[name],
+      draft[name],
+      (value) => set({ ...draft, [name]: value }),
+      placeholder,
+      hint,
+      optional,
     )
   }
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (preview) {
-      if (!checked) return
-      try {
-        download(preview)
-        announce('已生成 ' + preview.file + '。请在部署机检查实际配置。')
-      } catch {
-        announce('未能生成文件，请检查浏览器下载权限后重试。')
-      }
-      return
-    }
-    const result = prepareInstall(draft)
-    if ('error' in result) {
-      mark(result.field)
-      announce(result.error)
-      const input = form.current?.elements.namedItem(result.field)
-      if (input instanceof HTMLElement) input.focus()
-      return
-    }
-    mark(undefined)
-    announce('')
-    review(result)
-    accept(false)
-    focus()
-  }
+  if (maintenance)
+    return (
+      <ClaimPlanner
+        initial={blankClaim(draft)}
+        prepare={(data) => prepareClaim(data, [draft.credentials, draft.tlsSecret])}
+        download={download}
+        close={() => {
+          show(false)
+          requestAnimationFrame(() =>
+            form.current?.querySelector<HTMLButtonElement>('.claim-entry button')?.focus(),
+          )
+        }}
+      />
+    )
   const method = compose ? 'Docker Compose' : 'Kubernetes / Helm'
   const site = draft.hostname ? 'https://' + draft.hostname : '待填写'
   const routeLabel = compose ? '127.0.0.1 · ' + (draft.port || '待填写') : routes[draft.edge]
@@ -151,67 +94,21 @@ export function InstallPlanner() {
     draft.hostname === 'delivery.example' || draft.image.startsWith('registry.example/')
   return (
     <section className="install-plan" aria-label="安装方案">
-      <header className="install-progress">
-        <div>
-          <span className="install-index">{preview ? <Check size={14} /> : 1}</span>准备参数
-          <ChevronRight size={13} />
-          <span className={'install-index' + (preview ? '' : ' later')}>2</span>
-          <span className={preview ? '' : 'install-faded'}>核对文件</span>
-        </div>
-        <span>
-          <ShieldCheck size={15} />
-          仅在浏览器本地处理
-        </span>
-      </header>
+      {progress('准备参数')}
       <div className="install-layout">
         <form autoComplete="off" onSubmit={submit} ref={form} noValidate>
           <h2 ref={heading} tabIndex={-1}>
             {preview ? '检查 ' + preview.file : '选择部署方式'}
           </h2>
           {preview ? (
-            <div className="install-check">
-              <p>以下内容会原样写入文件。请只在受信任的部署机上使用。</p>
-              <pre tabIndex={0} aria-label="文件内容">
-                <code>{preview.content}</code>
-              </pre>
-              <h3>在主机核对</h3>
-              <p>
-                {compose
-                  ? '在含 compose.yaml 的目录运行。先设置实例目录、用户和组，检查已有环境变量是否覆盖文件中的值。'
-                  : '将文件放在解包后的 VibeOne 项目根目录，使用 Helm 在本地渲染。核对目标集群、命名空间和独占卷。'}
-              </p>
-              <pre tabIndex={0} aria-label="本地核对命令">
-                <code>{preview.check}</code>
-              </pre>
-              <label className="install-ack">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => accept(e.target.checked)}
-                />
-                <span>已核对站点、镜像和目标环境。下载不会启动服务。</span>
-              </label>
-              <div className="install-buttons">
-                <button
-                  type="button"
-                  className="outline"
-                  onClick={() => {
-                    refresh()
-                    focus()
-                  }}
-                >
-                  <ArrowLeft size={15} />
-                  返回编辑
-                </button>
-                <button className="primary" type="submit" disabled={!checked}>
-                  <Download size={15} />
-                  下载文件
-                </button>
-              </div>
-              <p role="status" className="install-result">
-                {message}
-              </p>
-            </div>
+            confirmation({
+              intro: '以下内容会原样写入文件。请只在受信任的部署机上使用。',
+              title: '在主机核对',
+              hint: compose
+                ? '在含 compose.yaml 的目录运行。先设置实例目录、用户和组，检查已有环境变量是否覆盖文件中的值。'
+                : '将文件放在解包后的 VibeOne 项目根目录，使用 Helm 在本地渲染。核对目标集群、命名空间和独占卷。',
+              ack: '已核对站点、镜像和目标环境。下载不会启动服务。',
+            })
           ) : (
             <>
               <div className="install-method" role="group" aria-label="部署方式">
@@ -224,6 +121,14 @@ export function InstallPlanner() {
                   Kubernetes / Helm
                 </button>
               </div>
+              {!compose && (
+                <ClaimEntry
+                  open={() => {
+                    refresh()
+                    show(true)
+                  }}
+                />
+              )}
               <div className="install-pair">
                 {field('release', 'vibeone', '使用小写字母、数字和中间连字符。')}
                 {compose

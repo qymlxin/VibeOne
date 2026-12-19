@@ -47,7 +47,7 @@
   margin: 0 0 12px;
   min-height: 28px;
 }
-.claim-plan .install-result[role='alert'] {
+.install-plan .install-result[role='alert'] {
   color: var(--bad);
 }
 @container (max-width: 744px) {

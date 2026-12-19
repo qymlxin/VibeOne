@@ -123,3 +123,93 @@ test('a viewer gets an explanation without an entry or an installer chunk', asyn
   await expect(button('安装 VibeOne 在本机准备 Docker Compose 或 Helm 部署文件。')).toHaveCount(0)
   expect(chunks).toEqual([])
 })
+
+test('a recovery plan inherits the installation without changing it and never submits customer data', async ({
+  page,
+}, info) => {
+  const { click, button } = desk(page)
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  await page.goto('/#/VO/install')
+  await expect(page.locator('.install-plan')).toBeVisible()
+  const sent: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' || (r.url() + ' ' + (r.postData() ?? '')).includes('dr-private'))
+      sent.push(r.method())
+  })
+  await expect(button('备份与恢复')).toHaveCount(0)
+  await click('Kubernetes / Helm')
+  const image = 'registry.corp.test/dr-private/vo@sha256:' + '1'.repeat(64)
+  await field('服务镜像').fill(image)
+  await field('站点域名').fill('dr-private.corp.test')
+  await field('命名空间').fill('dr-private')
+  await field('数据卷声明 PVC').fill('dr-private-db')
+  await button('备份与恢复').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Kubernetes 备份与恢复' })).toBeFocused()
+  await expect(field('原数据卷 PVC')).toHaveValue('dr-private-db')
+  await expect(field('任务镜像')).toHaveValue(image)
+  await readable(page)
+  await click('核对文件')
+  await expect(field('快照编号')).toBeFocused()
+  await field('快照编号').fill('dr-private-point')
+  await field('归档卷 PVC').fill('dr-private-archive')
+  await field('签名私钥 Secret').fill('vibeone-credentials')
+  await click('核对文件')
+  await expect(field('签名私钥 Secret')).toBeFocused()
+  await field('签名私钥 Secret').fill('dr-private-sign')
+  await page.screenshot({ path: info.outputPath('backup.png'), fullPage: true })
+  await click('核对文件')
+  await expect(field('文件内容')).toContainText('dr-private-sign')
+  await expect(field('文件内容')).not.toContainText('dr-private.corp.test')
+  await expect(button('下载文件')).toBeDisabled()
+  await click('返回编辑')
+  await click('恢复')
+  await click('切换主题')
+  await expect(field('验签公钥 Secret')).toHaveValue('')
+  await field('验签公钥 Secret').fill('dr-private-public')
+  await field('数据库 SHA-256').fill('2'.repeat(64))
+  await field('新数据卷 PVC').fill('dr-private-db')
+  await click('核对文件')
+  await expect(field('新数据卷 PVC')).toBeFocused()
+  await expect(page.getByRole('alert')).toContainText('新空卷')
+  for (const width of [1050, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 770 })
+    await readable(page)
+  }
+  await field('新数据卷 PVC').fill('dr-private-new')
+  await click('核对文件')
+  await expect(field('文件内容')).not.toContainText('dr-private-sign')
+  await expect(field('本地核对命令')).not.toContainText('kubectl')
+  await readable(page)
+  await page.getByRole('checkbox').check()
+  const pending = page.waitForEvent('download')
+  await click('下载文件')
+  const file = await pending
+  expect(file.suggestedFilename()).toEqual('dr-private-point.restore.values.json')
+  const content = readFileSync(await file.path(), 'utf8')
+  expect(content).toEqual(await field('文件内容').textContent())
+  expect(JSON.parse(content)).toEqual({
+    action: 'restore',
+    namespace: 'dr-private',
+    snapshot: 'dr-private-point',
+    image,
+    pullSecret: '',
+    source: 'dr-private-db',
+    target: 'dr-private-new',
+    archive: 'dr-private-archive',
+    keySecret: 'dr-private-public',
+    sha256: '2'.repeat(64),
+  })
+  await file.delete()
+  await expect(page.getByRole('status').filter({ hasText: '任务尚未提交到集群' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('restore.png'), fullPage: true })
+  await click('返回安装方案')
+  await expect(button('备份与恢复')).toBeFocused()
+  await expect(field('站点域名')).toHaveValue('dr-private.corp.test')
+  await click('备份与恢复')
+  await expect(field('快照编号')).toHaveValue('')
+  await expect(field('签名私钥 Secret')).toHaveValue('')
+  await page.reload()
+  await expect(field('站点域名')).toHaveValue('')
+  expect(sent).toEqual([])
+})
