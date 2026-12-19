@@ -29,6 +29,7 @@ import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
 import { WindowStudy } from './prometheus-window-study.jsx'
 import { CapacityStudy } from './node-capacity-study.jsx'
+import { GatewayPrefixStudy } from './gateway-prefix-study.jsx'
 import { GatewayBudgetStudy } from './gateway-budget-study.jsx'
 import { ContainerStudy } from './container-study.jsx'
 import { BusinessStudy, UpgradeStudy } from './business-study.jsx'
@@ -1143,6 +1144,8 @@ createRoot(document.getElementById('root')).render(
     <WindowStudy />
   ) : location.hash === '#node-capacity' ? (
     <CapacityStudy Modal={Modal} />
+  ) : location.hash === '#gateway-prefix' ? (
+    <GatewayPrefixStudy Modal={Modal} />
   ) : location.hash === '#gateway-budget' ? (
     <GatewayBudgetStudy Modal={Modal} />
   ) : location.hash === '#container' ? (
