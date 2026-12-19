@@ -48,7 +48,7 @@ test('each documented API operation exists with matching parameters, credentials
     }
   assert.ok(seen.has('previewRuntime'))
   assert.ok(seen.has('previewConnections'))
-  assert.equal(seen.size, 36)
+  assert.equal(seen.size, 37)
   assert.ok(seen.has('workerSetup'))
   assert.ok(seen.has('exportAudit') && seen.has('collectAudit'))
   assert.ok(seen.has('notifications'))
@@ -56,6 +56,7 @@ test('each documented API operation exists with matching parameters, credentials
     assert.ok(seen.has(operation))
   assert.ok(seen.has('readDraft'))
   assert.ok(seen.has('myDrafts'))
+  assert.ok(seen.has('projectFlow'))
   assert.ok(seen.has('usage'))
   assert.ok(seen.has('readiness'))
   const serialized = JSON.stringify(api)

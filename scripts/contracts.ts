@@ -9,6 +9,7 @@ import {
 } from '../packages/contracts/iterations.ts'
 import { workerReport } from '../packages/contracts/worker-setup.ts'
 import { notificationPage, notificationQuery } from '../packages/contracts/notifications.ts'
+import { flowReport, flowQuery } from '../packages/contracts/flow-schema.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
@@ -59,6 +60,7 @@ const shapes = {
   IterationList: iterationList,
   IterationReport: iterationReport,
   IterationBacklog: iterationBacklog,
+  ProjectFlow: flowReport,
   DraftRequest: draftInput,
   DraftResult: z.union([reviewedDraft, draftBrief]),
   DraftList: draftList,
@@ -207,6 +209,21 @@ function api(version: string) {
       'Review allowed SDKs, worker presence and recent completed tasks as a project administrator',
     auth: 'member',
     result: 'WorkerReport',
+  })
+  add('get', p + 'flow', {
+    operationId: 'projectFlow',
+    summary:
+      'View project delivery measures and one evidence page as a product member or administrator',
+    description:
+      'Choose 7, 30 or 90 UTC dates including today. Stage filters apply only to backlog, overdue and blocked scopes. Send offset in steps of 20 up to 1000000 and the current revision for later pages. On conflict restart at offset 0 without a revision. Durations are in milliseconds. Production attempts use receipt time when confirmed.',
+    auth: 'member',
+    parameters: Object.entries(flowQuery.shape).map(([name, field]) => ({
+      in: 'query',
+      name,
+      required: false,
+      schema: schema(field),
+    })),
+    result: 'ProjectFlow',
   })
   add('get', p + 'usage', {
     operationId: 'usage',

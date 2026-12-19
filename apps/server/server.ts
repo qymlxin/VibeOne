@@ -36,6 +36,7 @@ import { jira } from './jira.ts'
 import { cloudEvent, github } from './channels.ts'
 import { receiveBuild, parseBuild } from './builds.ts'
 import { readiness } from './readiness.ts'
+import { flow } from './flow.ts'
 import { usage } from './usage.ts'
 import { workerSetup, workerPolicy } from './worker-setup.ts'
 import { exportAudit } from './audit-export.ts'
@@ -146,6 +147,14 @@ export async function createServer(options: ServerOptions) {
     base + '/worker-setup',
     { config: { rateLimit: { max: 30, timeWindow: 60000 } } },
     async (req) => workerSetup(sessions(req), runs, origin, demo),
+  )
+  app.get(
+    base + '/flow',
+    { config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+    async (req, reply) => {
+      reply.header('Cache-Control', 'no-store')
+      return flow(sessions(req), req.query, demo)
+    },
   )
   app.get(
     base + '/usage',
