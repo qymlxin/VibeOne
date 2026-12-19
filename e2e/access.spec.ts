@@ -325,3 +325,43 @@ test('required CI checks explain blocked submission, freeze release identity and
   await expect(panel).not.toContainText(artifact)
   await expect(button('提交代码评审')).toHaveCount(0)
 })
+
+test('sign-out clears private content across tabs and stale forms cannot borrow the next login', async ({
+  page,
+  context,
+}) => {
+  await page.goto(privateUrl)
+  await login(page, 'product')
+  const second = await context.newPage()
+  await second.goto(privateUrl)
+  const other = desk(second)
+  await other.click('新建')
+  await other.fill('title', '未发送的私有草稿')
+  const session = privateUrl + '/api/session'
+  const prior = await (await context.request.get(session)).json()
+  await page.locator('.account').click()
+  await desk(page).click('退出登录')
+  await expect(second.locator('.access')).toBeVisible()
+  await expect(second.locator('input[name=title]')).toHaveCount(0)
+  await login(page, 'viewer')
+  await expect(second.getByRole('navigation')).toBeVisible()
+  await expect(other.button('新建')).toHaveCount(0)
+  const current = await (await context.request.get(session)).json()
+  expect(current.user.id).toBe('viewer')
+  expect(current.sessionRevision).not.toBe(prior.sessionRevision)
+  const headers = {
+    'x-vibeone': 'web',
+    'x-vibeone-session': prior.sessionRevision,
+    origin: privateUrl,
+    'idempotency-key': crypto.randomUUID(),
+  }
+  const stale = await context.request.post(project + '/commands', {
+    data: { type: 'favorite.set', id: 'ONE-1', active: true },
+    headers,
+  })
+  expect(stale.status()).toBe(401)
+  expect((await stale.json()).code).toBe('session_changed')
+  expect((await context.request.delete(session, { headers })).status()).toBe(401)
+  expect((await (await context.request.get(session)).json()).user.id).toBe('viewer')
+  await second.close()
+})

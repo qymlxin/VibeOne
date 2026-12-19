@@ -58,6 +58,12 @@ const groups: [string, [View, LucideIcon, (keyof Workspace['counts'])?][]][] = [
     ],
   ],
 ]
+function notifySessions() {
+  if (typeof BroadcastChannel === 'undefined') return
+  const channel = new BroadcastChannel('vibeone-session')
+  channel.postMessage('refresh')
+  channel.close()
+}
 function Brand() {
   return (
     <>
@@ -172,7 +178,7 @@ function Shell({
     error,
     refetch,
   } = useQuery({
-    queryKey: ['workspace', url],
+    queryKey: ['workspace', url, session.sessionRevision],
     queryFn: () => request<Workspace>(url + '/workspace'),
     refetchInterval: 6000,
   })
@@ -223,6 +229,7 @@ function Shell({
   async function logout() {
     try {
       await request('/api/session', undefined, 'DELETE')
+      notifySessions()
       location.hash = ''
       location.reload()
     } catch (err) {
@@ -236,6 +243,7 @@ function Shell({
         ws,
         url,
         demo: session.demo,
+        sessionRevision: session.sessionRevision,
         current,
         go,
         menu: () => toggle(!menu),
@@ -382,15 +390,39 @@ function App() {
   }, [])
   const { data, error, refetch } = useQuery({
     queryKey: ['session'],
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: 'always',
     queryFn: async () => {
       const info = await request<Session>('/api/session')
       return info.demo && !info.user ? request<Session>('/api/session', {}) : info
     },
   })
+  useEffect(() => {
+    if (!data || data.demo) return
+    const revision = data.sessionRevision
+    client.removeQueries({
+      predicate: (q) =>
+        ['data', 'workspace'].includes(String(q.queryKey[0])) && q.queryKey[2] !== revision,
+    })
+    if (typeof BroadcastChannel === 'undefined') return
+    const channel = new BroadcastChannel('vibeone-session')
+    channel.onmessage = () => {
+      void client.invalidateQueries({ queryKey: ['session'] })
+    }
+    channel.postMessage('refresh')
+    return () => channel.close()
+  }, [data?.sessionRevision, data?.demo])
   if (!data) return <Waiting error={error} retry={refetch} />
   if (!data.user) return <Login methods={data.login ?? { key: true }} />
   const project = data.projects.find((p) => p.id === current.project)?.id ?? data.projects[0]!.id
-  return <Shell key={project + data.user.id} session={data} project={project} current={current} />
+  return (
+    <Shell
+      key={project + '/' + data.user.id + '/' + data.sessionRevision}
+      session={data}
+      project={project}
+      current={current}
+    />
+  )
 }
 
 document.documentElement.dataset.theme =

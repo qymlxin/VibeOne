@@ -35,7 +35,7 @@ export function secureAccess(
   const publicUrl = new URL(origin)
   const secure = publicUrl.protocol === 'https:'
   const cookie = secure ? '__Host-vibeone' : 'vibeone-' + (publicUrl.port || 'local')
-  const sessions = new Map<string, { id: string; expires: number }>()
+  const sessions = new Map<string, { id: string; expires: number; revision: string }>()
   function clean() {
     for (const [token, session] of sessions)
       if (session.expires <= Date.now()) sessions.delete(token)
@@ -44,17 +44,27 @@ export function secureAccess(
     if (!token) return undefined
     return config.users.find((user) => user.key && sameToken(token, config.secret(user.key)))?.id
   }
-  function active(req: FastifyRequest) {
-    if (req.headers.authorization) return owner(bearer(req))
+  function browser(req: FastifyRequest) {
     const token = req.cookies[cookie]
     if (!token) return undefined
     const session = sessions.get(digest(token))
-    return session && session.expires > Date.now() ? session.id : undefined
+    return session && session.expires > Date.now() ? session : undefined
   }
-  function describe(uid?: string): Session {
+  function checkBrowser(req: FastifyRequest) {
+    const session = browser(req)
+    requireThat(
+      session && req.headers['x-vibeone-session'] === session.revision,
+      '登录状态已更新，请重新核对当前账号',
+      401,
+      'session_changed',
+    )
+    return session.id
+  }
+  function describe(uid?: string, sessionRevision?: string): Session {
     const projects = config.projects.filter((p) => p.members.some((m) => uid === m.id))
     const user = projects[0]?.members.find((m) => uid === m.id)
     return {
+      sessionRevision,
       login: { key: config.users.some((u) => !!u.key), enterprise: config.oidc?.name },
       demo,
       user: user ? { id: user.id, name: user.name } : null,
@@ -90,7 +100,8 @@ export function secureAccess(
     if (req.cookies[cookie]) sessions.delete(digest(req.cookies[cookie]))
     requireThat(sessions.size < 10_000, '会话已满，请稍后重试', 503)
     const value = randomBytes(32).toString('base64url')
-    sessions.set(digest(value), { id: uid, expires: Date.now() + maxAge * 1000 })
+    const revision = randomBytes(16).toString('base64url')
+    sessions.set(digest(value), { id: uid, expires: Date.now() + maxAge * 1000, revision })
     reply.setCookie(cookie, value, {
       path: '/',
       sameSite: 'strict',
@@ -98,10 +109,14 @@ export function secureAccess(
       secure,
       maxAge,
     })
-    return describe(uid)
+    return describe(uid, revision)
   }
   if (!demo) enterpriseAccess(app, config, origin, issue)
-  app.get('/api/session', async (req) => describe(active(req)))
+  app.get('/api/session', async (req) => {
+    if (req.headers.authorization) return describe(owner(bearer(req)))
+    const found = browser(req)
+    return describe(found?.id, found?.revision)
+  })
   app.post(
     '/api/session',
     { config: { rateLimit: { max: 12, timeWindow: '1 minute' } } },
@@ -112,12 +127,13 @@ export function secureAccess(
     },
   )
   app.delete('/api/session', async (req, reply) => {
+    if (browser(req)) checkBrowser(req)
     if (req.cookies[cookie]) sessions.delete(digest(req.cookies[cookie]))
     reply.clearCookie(cookie, { path: '/', httpOnly: true, sameSite: 'strict', secure })
     return describe()
   })
   return (req: FastifyRequest): Context => {
-    const uid = active(req)
+    const uid = req.headers.authorization ? owner(bearer(req)) : checkBrowser(req)
     if (!uid) throw new Problem(401, 'unauthorized', '请重新登录')
     const project = getProject(config, projectId(req))
     return { store, project, member: getMember(project, uid) }

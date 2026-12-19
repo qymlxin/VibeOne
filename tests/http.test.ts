@@ -41,11 +41,16 @@ test('same-origin browser sessions authenticate, revoke, and isolate project mem
   for (const attr of ['HttpOnly', 'SameSite=Strict', 'Secure', '__Host-vibeone'])
     assert.ok(setCookie.includes(attr))
   const cookie = setCookie.split(';')[0]!
-  const authorized = await get(workspace, { host, cookie })
+  const scope = { 'x-vibeone-session': result.json().sessionRevision }
+  assert.equal((await get(workspace, { host, cookie })).statusCode, 401)
+  const authorized = await get(workspace, { host, cookie, ...scope })
   assert.equal(authorized.statusCode, 200)
   assert.equal(authorized.headers['cache-control'], 'no-store')
   assert.equal(authorized.body.includes(token), false)
-  assert.equal((await get('/api/projects/TWO/workspace', { host, cookie })).statusCode, 404)
+  assert.equal(
+    (await get('/api/projects/TWO/workspace', { host, cookie, ...scope })).statusCode,
+    404,
+  )
   assert.equal(
     (
       await app.inject({
@@ -57,7 +62,7 @@ test('same-origin browser sessions authenticate, revoke, and isolate project mem
     ).statusCode,
     403,
   )
-  await app.inject({ url: session, method: 'DELETE', headers: { ...headers, cookie } })
+  await app.inject({ url: session, method: 'DELETE', headers: { ...headers, cookie, ...scope } })
   assert.equal((await get(workspace, { host, cookie })).statusCode, 401)
 })
 test('HTTP commands reject untyped writes, duplicate idempotency keys, stale revisions and wrong roles', async (t) => {

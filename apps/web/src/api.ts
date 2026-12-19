@@ -1,6 +1,12 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { QueryClient, useQuery } from '@tanstack/react-query'
-import type { Workspace, Page, QueueMap, QueueName } from '../../../packages/contracts/views.ts'
+import type {
+  Session,
+  Workspace,
+  Page,
+  QueueMap,
+  QueueName,
+} from '../../../packages/contracts/views.ts'
 import type { Applied, Command } from '../../../packages/contracts/commands.ts'
 import type { Tab, View, route } from './labels.ts'
 
@@ -14,6 +20,8 @@ export async function request<T>(
   key?: string,
 ): Promise<T> {
   const headers: Record<string, string> = { 'X-VibeOne': 'web' }
+  const revision = client.getQueryData<Session>(['session'])?.sessionRevision
+  if (revision) headers['X-VibeOne-Session'] = revision
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (key) headers['Idempotency-Key'] = key
   const res = await fetch(url, {
@@ -25,7 +33,7 @@ export async function request<T>(
     credentials: 'same-origin',
   })
   if (!res.ok) {
-    if (res.status === 401 && url !== '/api/session')
+    if (res.status === 401 && (url !== '/api/session' || method === 'DELETE'))
       void client.invalidateQueries({ queryKey: ['session'] })
     const info = await res.json().catch(() => null)
     throw new Error(info?.message || '服务暂时不可用，请稍后重试')
@@ -39,6 +47,7 @@ export function failure(error: unknown) {
 }
 interface State {
   ws: Workspace
+  sessionRevision?: string
   url: string
   demo: boolean
   current: ReturnType<typeof route>
@@ -55,9 +64,9 @@ export function useApp() {
   return state
 }
 export function useEndpoint<T>(path: string, interval?: number) {
-  const { url } = useApp()
+  const { url, sessionRevision } = useApp()
   return useQuery({
-    queryKey: ['data', url, path],
+    queryKey: ['data', url, sessionRevision, path],
     queryFn: () => request<T>(url + path),
     enabled: !!path,
     refetchInterval: interval,
