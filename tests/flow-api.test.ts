@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture, loopback, scenario, testKey, type WithoutRef } from './fixtures.ts'
-import { releaseCommand } from '../apps/server/releases.ts'
+import { verifyRequest } from '../packages/plugin-sdk/src/events.ts'
+import { Pipelines, releaseCommand } from '../apps/server/releases.ts'
 import { createServer } from '../apps/server/server.ts'
 import { Probes } from '../apps/server/probes.ts'
 import { flowReport } from '../packages/contracts/flow-schema.ts'
@@ -121,4 +122,93 @@ test('real non-production closure contributes a requirement duration but no prod
     /secret|private|orders|订单|https?:|operator|product|reviewer|evidence/i,
   )
   assert.ok(response.rawPayload.length < 16384)
+})
+
+test('authenticated receipts, duplicates, and a completed rollback retain distinct production records', async (t) => {
+  const received: string[] = []
+  const url = await loopback(t, async (req, res) => {
+    const parts = []
+    for await (const part of req) parts.push(part)
+    const bytes = Buffer.concat(parts)
+    if (
+      !verifyRequest(
+        bytes,
+        String(req.headers['x-vibeone-timestamp']),
+        String(req.headers['x-vibeone-signature']),
+        testKey('FLOW_SIGN'),
+      )
+    ) {
+      res.writeHead(401).end()
+      return
+    }
+    received.push(JSON.parse(bytes.toString()).id)
+    res.writeHead(202).end()
+  })
+  const { store, config, advance, id, ctx, read } = scenario(t, {
+    environments: [
+      {
+        id: 'stage',
+        name: 'Live',
+        production: true,
+        checks: ['probe'],
+        delivery: 'webhook',
+        url,
+        signingKey: 'FLOW_SIGN',
+        receiptKey: 'FLOW_RECEIPT',
+      },
+    ],
+  })
+  const app = await createServer({ config, store, origin, background: false })
+  t.after(() => app.close())
+  const report = async (scope: string) =>
+    flowReport.parse(
+      (await app.inject({ url: path + '?scope=' + scope, headers: headers('PRODUCT') })).json(),
+    )
+  const pipelines = new Pipelines(config, store)
+  advance('release')
+  const act = (c: WithoutRef<ReleaseCommand>, role: Permission = 'operator') =>
+    store.atomic(() => releaseCommand(ctx(role), { id, version: read().version, ...c }))
+  act({
+    type: 'release.plan',
+    environment: 'stage',
+    artifact: 'build:v2',
+    fallback: 'build:v1',
+    strategy: 'private strategy',
+  })
+  for (const action of ['deploy', 'rollback'] as const) {
+    if (action === 'rollback') act({ type: 'release.rollback', reason: 'private reason' })
+    act({ type: 'release.decide', outcome: 'approve', reason: 'checked' }, 'reviewer')
+    act({ type: 'release.dispatch' })
+    await pipelines.drain()
+    const attempt = read().releases[0]!.attempts.at(-1)!
+    assert.equal(received.at(-1), attempt.id)
+    assert.equal((await report(action))[action].unconfirmed, 1)
+    const receipt = (token: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/hooks/ONE/receipts/stage',
+        headers: { host: 'workspace.example', authorization: 'Bearer ' + testKey(token) },
+        payload: {
+          requirement: id,
+          attempt: attempt.id,
+          success: true,
+          evidence: 'private details',
+          artifact: action === 'deploy' ? 'build:v2' : 'build:v1',
+        },
+      })
+    assert.equal((await receipt('FLOW_SIGN')).statusCode, 401)
+    assert.equal((await receipt('FLOW_RECEIPT')).statusCode, 200)
+    assert.equal((await receipt('FLOW_RECEIPT')).json().duplicate, true)
+    const confirmed = await report(action)
+    assert.deepEqual(confirmed[action], { succeeded: 1, failed: 0, unconfirmed: 0 })
+    const item = confirmed.page.items[0]!
+    assert.ok('attempt' in item)
+    assert.equal(item.attempt, attempt.id)
+  }
+  const final = await report('deploy')
+  assert.equal(received.length, 2)
+  assert.equal(final.deploy.succeeded, 1)
+  assert.equal(final.rollback.succeeded, 1)
+  assert.equal(final.delivery.total, 0)
+  assert.equal(final.stages.find((r) => r.stage === 'development')?.backlog, 1)
 })

@@ -73,11 +73,14 @@ WITH attempts AS (
   WHERE q.project=:project AND q.released=1 AND q.updated>=:from
     AND r.project=q.project AND r.kind='requirement' AND r.id=q.id
     AND json_extract(rel.value,'$.production')=1
+), classified AS (
+  SELECT *, outcome IN ('succeeded','failed') AND julianday(received)>=julianday(requested) AS confirmed
+  FROM attempts WHERE scope IN ('deploy','rollback')
 ), receipts AS (
   SELECT id,scope,attempt,
-    CASE WHEN outcome IN ('succeeded','failed') AND received IS NOT NULL THEN received ELSE requested END AS at,
-    CASE WHEN outcome IN ('succeeded','failed') AND received IS NOT NULL THEN outcome ELSE 'unconfirmed' END AS state
-  FROM attempts WHERE scope IN ('deploy','rollback')
+    CASE WHEN confirmed THEN received ELSE requested END AS at,
+    CASE WHEN confirmed THEN outcome ELSE 'unconfirmed' END AS state
+  FROM classified
 ), observations AS MATERIALIZED (
   SELECT * FROM receipts WHERE at BETWEEN :from AND :captured
 )

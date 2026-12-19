@@ -127,13 +127,15 @@ test('production receipts retain their original scope, distinguish retries and s
   const earlier = attempt('deploy', 'succeeded', from, before)
   const pending = attempt('deploy', 'uncertain')
   const noReceipt = attempt('deploy', 'succeeded')
+  const invalid = attempt('deploy', 'failed', 'broken time')
+  const reversed = attempt('deploy', 'succeeded', from, captured)
   const retry = attempt('rollback', 'succeeded', captured)
   const releases = [
     release(true, earlier, attempt('rollback', 'failed', from), retry),
-    release(true, attempt('deploy', 'failed', captured), pending, noReceipt),
+    release(true, attempt('deploy', 'failed', captured), pending, noReceipt, invalid, reversed),
     release(
       true,
-      attempt('deploy', 'succeeded', before),
+      attempt('deploy', 'succeeded', before, before),
       attempt('deploy', 'failed', future),
       attempt('rollback', 'waiting', undefined, before),
     ),
@@ -159,9 +161,11 @@ test('production receipts retain their original scope, distinguish retries and s
       )
   })
   const data = facts('deploy')
-  assert.deepEqual(data.deploy, { succeeded: 1, failed: 1, unconfirmed: 2 })
+  assert.deepEqual(data.deploy, { succeeded: 1, failed: 1, unconfirmed: 4 })
   assert.deepEqual(data.rollback, { succeeded: 1, failed: 1, unconfirmed: 0 })
-  assert.equal(data.items.length, 4)
+  assert.equal(data.items.length, 6)
+  assert.equal(data.items.find((x) => x.attempt === reversed.id)?.at, captured)
+  assert.equal(data.items.find((x) => x.attempt === invalid.id)?.state, 'unconfirmed')
   assert.equal(data.items.find((x) => x.attempt === earlier.id)?.at, from)
   assert.equal(data.items.find((x) => x.attempt === pending.id)?.state, 'unconfirmed')
   assert.equal(data.items.find((x) => x.attempt === noReceipt.id)?.state, 'unconfirmed')

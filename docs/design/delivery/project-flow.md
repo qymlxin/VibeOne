@@ -29,3 +29,5 @@ At narrow widths use two summary columns, move values below labels and wrap IDs.
 ### Entering and leaving a drill-down
 
 Use **发布中心 → 交付度量** and a single return action. On a requirement with a blocking signal, open its delivery tab where linked incidents are listed. Open the same tab for production attempts. Other requirement rows open the overview. Incident rows search by their full ID. Disable evidence navigation and export if a refresh fails. When data changes during navigation, discard the previous selection and restart at the first page on explicit refresh.
+
+A receipt with a missing, invalid or earlier timestamp than the dispatch request cannot prove a timely terminal outcome. Keep the attempt in the unconfirmed category using its request time. Exercise the signed dispatch and authenticated receipt routes on loopback. Repeating an accepted receipt must not multiply an attempt. A completed rollback must leave the earlier deployment in the production count.
