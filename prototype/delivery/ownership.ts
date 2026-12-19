@@ -1,19 +1,9 @@
 import { z } from 'zod'
-import {
-  allowed,
-  taskPermissions,
-  taskRoles,
-  stages,
-  type Member,
-  type TaskRole,
-} from '../../packages/contracts/model.ts'
+import { taskRoles, stages } from '../../packages/contracts/model.ts'
+export { canTake, coordinator } from '../../packages/contracts/model.ts'
 
 export const handoverLimit = 30
 export const ownershipPageSize = 10
-export const coordinator = (member: Member) =>
-  allowed(member, 'developer', 'product', 'reviewer', 'operator')
-export const canTake = (member: Member, role?: TaskRole) =>
-  role ? allowed(member, ...taskPermissions(role)) : coordinator(member)
 const key = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/)
 export const ownershipQuery = z
   .strictObject({

@@ -29,7 +29,7 @@ import {
   AlertTriangle,
   type LucideIcon,
 } from 'lucide-react'
-import { stages, type Stage } from '../../../packages/contracts/model.ts'
+import { coordinator, stages, type Stage } from '../../../packages/contracts/model.ts'
 import type { Page } from '../../../packages/contracts/views.ts'
 import { failure, useApp } from './api.ts'
 import { stagesText, navLabels } from './labels.ts'
@@ -451,11 +451,18 @@ export function MemberSelect({
   label?: string
 }) {
   const { ws } = useApp()
+  const candidates = ws.members.filter(coordinator)
+  const unavailable = selected && !candidates.some((m) => m.id === selected)
   return (
     <label>
       {label}
-      <select required name={name} defaultValue={selected ?? ws.member.id}>
-        {ws.members.map((m) => (
+      <select required name={name} defaultValue={unavailable ? '' : (selected ?? ws.member.id)}>
+        {unavailable && (
+          <option value="" disabled>
+            原负责人已不可用，请重新选择
+          </option>
+        )}
+        {candidates.map((m) => (
           <option key={m.id} value={m.id}>
             {m.name}
           </option>

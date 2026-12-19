@@ -2,7 +2,7 @@ import type { Actor, Intake, channelSources } from '../../packages/contracts/mod
 import type { Applied, IntakeCommand } from '../../packages/contracts/commands.ts'
 import { adoptDraft, discardDraft } from './draft-receipts.ts'
 import { retainedQuestions } from './clarifications.ts'
-import { actor, type Context, existingMember, loadRequirement, update } from './context.ts'
+import { actor, type Context, requireCoordinator, loadRequirement, update } from './context.ts'
 import { authorize, digest } from './config.ts'
 import { conflict, requireThat } from './errors.ts'
 import type { Store } from './store.ts'
@@ -108,7 +108,7 @@ export function triage(ctx: Context, command: IntakeCommand): Applied {
   if (requirement)
     requireThat(requirement.stage !== 'done', '已交付需求不能追加来源，请新建跟进需求')
   if (command.type === 'requirement.create') {
-    existingMember(project, command.value.owner)
+    requireCoordinator(project, command.value.owner)
     if (command.follows) {
       const origin = store.get(p, 'requirement', command.follows.id, command.follows.version)
       requireThat(origin.stage !== 'definition', '原需求还未确认，可先补充原范围', 409)

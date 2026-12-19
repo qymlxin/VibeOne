@@ -54,6 +54,19 @@ export function taskPermissions(role: TaskRole): Permission[] {
   if (role === 'sre') return ['operator', 'developer']
   return ['developer']
 }
+export const coordinator = (member: Member) =>
+  allowed(member, 'developer', 'product', 'reviewer', 'operator')
+export const canTake = (member: Member, role?: TaskRole) =>
+  role ? allowed(member, ...taskPermissions(role)) : coordinator(member)
+export function needsHandover(members: Member[], item: Requirement) {
+  const eligible = (id: string, role?: TaskRole) =>
+    members.some((m) => m.id === id && canTake(m, role))
+  return (
+    item.stage !== 'done' &&
+    (!eligible(item.owner) ||
+      item.tasks.some((t) => t.status !== 'done' && !eligible(t.owner, t.role)))
+  )
+}
 export const stageRoles: Record<Stage, readonly Role[]> = {
   definition: ['analyst'],
   design: ['architect', 'designer', 'planner'],

@@ -1,4 +1,10 @@
-import type { Member, Actor, Requirement, Permission } from '../../packages/contracts/model.ts'
+import {
+  coordinator,
+  type Member,
+  type Actor,
+  type Requirement,
+  type Permission,
+} from '../../packages/contracts/model.ts'
 import { authorize, type Project } from './config.ts'
 import type { Store } from './store.ts'
 import { requireThat } from './errors.ts'
@@ -14,6 +20,9 @@ export function existingMember(project: Project, id: string) {
   const member = project.members.find((m) => m.id === id)
   requireThat(member, '请选择项目内成员')
   return member
+}
+export function requireCoordinator(project: Project, id: string) {
+  requireThat(coordinator(existingMember(project, id)), '请选择有项目工作权限的负责人')
 }
 export function loadRequirement(
   ctx: Context,

@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { buildPasses, type Requirement } from '../../packages/contracts/model.ts'
+import { buildPasses, needsHandover, type Requirement } from '../../packages/contracts/model.ts'
 import { openQuestions } from '../../packages/contracts/clarifications.ts'
 import { iterationPageSize } from '../../packages/contracts/iteration-limits.ts'
 import type {
@@ -121,7 +121,7 @@ export function iterationPage(
 function risks({ project, store }: Context, item: Requirement): Risk[] {
   if (item.stage === 'done') return []
   const result: Risk[] = []
-  if (!project.members.some((m) => m.id === item.owner)) result.push('owner')
+  if (needsHandover(project.members, item)) result.push('owner')
   if (item.stage === 'definition' && openQuestions(item.clarifications).length)
     result.push('questions')
   if (item.stage === 'design') {

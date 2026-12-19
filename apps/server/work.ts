@@ -18,6 +18,7 @@ import {
   type Context,
   actor,
   existingMember,
+  requireCoordinator,
   loadRequirement,
   noActiveRun,
   update,
@@ -129,10 +130,11 @@ export function work(ctx: Context, c: WorkCommand) {
   noActiveRun(ctx, item.id)
   let note: string
   switch (c.type) {
-    case 'requirement.update':
+    case 'requirement.update': {
       authorize(member, 'product')
       at(item, 'definition')
-      existingMember(project, c.value.owner)
+      requireCoordinator(project, c.value.owner)
+      const previous = item.owner
       item.clarifications = retainedQuestions(
         ctx,
         item.version + 1,
@@ -140,8 +142,10 @@ export function work(ctx: Context, c: WorkCommand) {
         c.questions,
       )
       Object.assign(item, { due: undefined }, c.value)
-      note = item.title
+      note =
+        previous === item.owner ? item.title : item.title + ' · ' + previous + ' → ' + item.owner
       break
+    }
     case 'requirement.ask':
       at(item, 'definition')
       item.clarifications = retainedQuestions(ctx, item.version + 1, item.clarifications, [
@@ -169,7 +173,7 @@ export function work(ctx: Context, c: WorkCommand) {
     case 'requirement.confirm':
       authorize(member, 'product')
       at(item, 'definition')
-      existingMember(project, item.owner)
+      requireCoordinator(project, item.owner)
       requireThat(
         !openQuestions(item.clarifications).length,
         '仍有待确认问题，请先答复或说明本期排除原因',
