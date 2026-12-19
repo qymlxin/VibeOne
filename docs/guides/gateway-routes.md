@@ -1,6 +1,6 @@
 # Manage traffic across multiple paths
 
-[简体中文](gateway-routes.zh-CN.md) · [Connections](connections.md) · [Host requirements and recovery](runtimes.md) · [Design](../design/delivery/gateway-routes.md)
+[简体中文](gateway-routes.zh-CN.md) · [Connections](connections.md) · [Host requirements and recovery](runtimes.md) · [Certificates and DNS](domain-health.md) · [Design](../design/delivery/gateway-routes.md)
 
 Use an independent receiver per managed NGINX, Traefik, Caddy or HAProxy listener, behind a trusted TLS ingress. The operator owns a dedicated host name, loopback listener, local upstream allowlist, configuration and release store. Keep gateway controls, credential files and CI isolated. The route editor has no network or deployment action.
 

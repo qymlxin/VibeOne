@@ -1,6 +1,6 @@
 # 管理多路径网关分流
 
-[English](gateway-routes.md) · [接入配置](connections.zh-CN.md) · [主机要求与恢复](runtimes.zh-CN.md) · [设计](../design/delivery/gateway-routes.zh-CN.md)
+[English](gateway-routes.md) · [接入配置](connections.zh-CN.md) · [主机要求与恢复](runtimes.zh-CN.md) · [证书和 DNS](domain-health.zh-CN.md) · [设计](../design/delivery/gateway-routes.zh-CN.md)
 
 在可信 TLS 入口后，为每个受管的 NGINX、Traefik、Caddy 或 HAProxy 监听器配备独立接收器。运维负责专用域名、回环监听、本机上游授权、配置文件和版本库。隔离网关控制端、凭据目录和持续集成（CI）环境。分流编辑器不会发起网络访问或部署。
 

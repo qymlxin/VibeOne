@@ -59,6 +59,8 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | Type | What is checked |
 | --- | --- |
 | `http` | GET the exact endpoint. 2xx is healthy. Redirects are disabled. |
+| `tls` | [Gateway TLS policy](domain-health.md). Verify one hostname on 443 and its remaining lifetime. The default minimum is 30 full days. |
+| `dns` | [Approved records](domain-health.md). Require an exact A, AAAA or CNAME answer set through the configured resolver. |
 | `node` | Linux node exporter metrics. Available memory must be at least 5% of total. |
 | `runtime` | [Authenticated release status](runtimes.md). Check the active policy fingerprint, digest, traffic allocation and service health. |
 | `kubernetes` | GET one named Deployment. Generation, desired, total, updated, ready and available replica counts must agree, with a positive desired count. |
@@ -70,7 +72,7 @@ Use `resources` in the [example project](../../deploy/examples/project.json). Ch
 | `prometheus` | Instant query returning a nonempty vector or scalar of finite samples within five minutes. Apply `gte` to the minimum or `lte` to the maximum. |
 | `loki` | Count matches from a stream query in a configured window, up to `maxLines + 1`. No raw log lines are saved. |
 
-In **Connections**, choose infrastructure and assign one credential per resource on the deployment host. Use named MySQL and Redis users, DNS matching the certificate and TLS 1.2 or newer. Install the internal CA as a trusted root or mount its public PEM file read-only and set `NODE_EXTRA_CA_CERTS` before starting the service. Do not supply a private key or disable certificate verification. The database read has a five-second deadline.
+In **Connections**, choose infrastructure. For resources that require credentials, assign a separate one on the deployment host. TLS and DNS checks require none. Use named MySQL and Redis users, DNS matching the certificate and TLS 1.2 or newer. Install the internal CA as a trusted root or mount its public PEM file read-only and set `NODE_EXTRA_CA_CERTS` before starting the service. Do not supply a private key or disable certificate verification. The database read has a five-second deadline.
 
 For search, set `scheme` to `ApiKey` for an encoded Elasticsearch API key or `Bearer` for a compatible gateway. The `bearer` field holds only the secret reference for both. For Tempo, give the read token access to only the configured tenant. Enforce that restriction on the gateway as well. Keep queries free of sensitive values, including in downloaded plans. `windowMinutes` spans 1–1440 minutes and `maxTraces` allows 0–99 matches. Fetch at most one more trace than the limit. An incomplete query cannot pass. Include a separate business probe since sampling and ingestion delays can hide failures.
 

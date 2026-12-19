@@ -59,6 +59,8 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | 类型 | 检查内容 |
 | --- | --- |
 | `http` | GET 指定端点，仅 2xx 通过，禁止重定向。 |
+| `tls` | [网关证书](domain-health.zh-CN.md)。在 443 端口校验单一域名和有效期，默认至少剩余 30 个完整日。 |
+| `dns` | [核对解析](domain-health.zh-CN.md)。通过主机已配置的解析器验证 A、AAAA 或 CNAME 全量匹配。 |
 | `node` | Linux node exporter 指标，可用内存至少为总内存的 5%。 |
 | `runtime` | [鉴权发布状态](runtimes.zh-CN.md)。核对策略指纹、当前版本摘要、流量分配和服务健康。 |
 | `kubernetes` | GET 单个指定 Deployment。代次一致，期望副本数大于零，总数、更新、就绪、可用副本数都等于期望值。 |
@@ -70,7 +72,7 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 | `prometheus` | 即时查询，要求非空向量或标量，样本在五分钟内且为有限值。`gte` 检查最小值，`lte` 检查最大值。 |
 | `loki` | 在配置的窗口内统计流查询命中数，最多取 `maxLines + 1` 条，不保存日志原文。 |
 
-在「接入配置」中选择基础设施，在部署主机为每项资源单独提供凭据。MySQL 和 Redis 使用独立账号、与证书匹配的域名和 TLS 1.2 以上版本。将内部 CA 加入受信任根证书，或以只读形式挂载其公开 PEM 文件，启动服务前设置 `NODE_EXTRA_CA_CERTS`。不要提供私钥或关闭证书校验。数据库检查期限为 5 秒。
+在「接入配置」中选择基础设施。需要凭据的资源在部署主机单独提供，TLS 和 DNS 检查无需凭据。MySQL 和 Redis 使用独立账号、与证书匹配的域名和 TLS 1.2 以上版本。将内部 CA 加入受信任根证书，或以只读形式挂载其公开 PEM 文件，启动服务前设置 `NODE_EXTRA_CA_CERTS`。不要提供私钥或关闭证书校验。数据库检查期限为 5 秒。
 
 搜索集群的 `scheme` 选择 `ApiKey` 时提供已编码的 Elasticsearch API 密钥，兼容网关可使用 `Bearer`。两者的 `bearer` 均只填密钥引用。Tempo 只读令牌仅可访问指定租户，网关也要执行相同的限制。查询条件及下载的方案中都不要携带敏感数据。`windowMinutes` 为 1 至 1440 分钟，`maxTraces` 可允许 0 至 99 条异常，多取一条判断超限。不完整的查询不能通过。采样和数据延迟可能掩盖故障，需另配独立的业务检查。
 
