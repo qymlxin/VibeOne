@@ -1,8 +1,10 @@
+import { nodeFields, nodeInput } from './node-capacity-study.jsx'
 import { assertions, businessInput } from './business-study.jsx'
 import { templateFor } from '../../packages/contracts/catalog.ts'
 import { useState } from 'react'
 import {
   Moon,
+  HardDrive,
   FileBadge,
   Globe,
   Sun,
@@ -281,6 +283,15 @@ const dataCards = [
 const catalog = [
   ...dataCards,
   ...domainCards,
+  card(
+    '基础设施',
+    'node',
+    'Node Exporter',
+    '检查 Linux 主机可用内存，可同时检查磁盘空间、inode 余量和挂载点是否可写。',
+    HardDrive,
+    [...dataFields, ...nodeFields],
+    true,
+  ),
   kubeobject,
   card(
     '基础设施',
@@ -449,6 +460,7 @@ export function ConnectionStudy({ Modal }) {
   const [drafts] = useState(() => new Map())
   const key = project ? 'new/' + project : 'existing'
   const [broken, fail] = useState(false)
+  const replaceMount = location.hash === '#node-replace' && !project
   return (
     <main
       className="connection-study"
@@ -474,13 +486,35 @@ export function ConnectionStudy({ Modal }) {
         remember={(ops) => drafts.set(key, ops)}
         Modal={Modal}
         project={project ?? 'SHOP'}
-        templates={catalog}
+        templates={
+          replaceMount
+            ? catalog.map((t) =>
+                t.kind === 'node'
+                  ? {
+                      ...t,
+                      fields: t.fields.map((f) =>
+                        f.id === 'checkMount' ? { ...f, initial: 'yes' } : f,
+                      ),
+                    }
+                  : t,
+              )
+            : catalog
+        }
         installed={
           project
             ? []
             : [
                 { key: 'github', kind: 'github', label: 'orders' },
                 { key: 'resource/ready', kind: 'http', label: '订单服务' },
+                ...(replaceMount
+                  ? [
+                      {
+                        key: 'resource/orders-volume',
+                        kind: 'node',
+                        label: '订单主机 · 数据盘 · orders-volume · 内存和挂载点',
+                      },
+                    ]
+                  : []),
               ]
         }
         prepare={(template, values, installed) => {
@@ -488,6 +522,7 @@ export function ConnectionStudy({ Modal }) {
             const { assertion, pointer, jsonValue, textValue, valueType, ...base } = values
             values = { ...base, ...businessInput(values) }
           }
+          if (template.kind === 'node') values = nodeInput(values)
           if (template.kind === 'bot') return draft(template, values, installed)
           if (template.kind === 'kubeobject') {
             if (!/^https:\/\/[^/?#]+$/.test(values.url))
