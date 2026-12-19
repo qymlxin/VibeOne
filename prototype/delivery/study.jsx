@@ -6,6 +6,7 @@ import { LoadingStudy } from './loading-study.jsx'
 import { UsageStudy } from './usage-study.jsx'
 import { ReadinessStudy } from './readiness-study.jsx'
 import { MonitorStudy } from './monitor-study.jsx'
+import { IntakeStudy } from './intake-study.jsx'
 import { FeedbackStudy } from './feedback-study.jsx'
 import { ProjectStudy } from './project-study.jsx'
 import { ReceiverStudy } from './receiver-study.jsx'
@@ -1042,6 +1043,8 @@ createRoot(document.getElementById('root')).render(
     <ReadinessStudy />
   ) : location.hash === '#monitor' ? (
     <MonitorStudy Modal={Modal} />
+  ) : location.hash === '#intake-drafts' ? (
+    <IntakeStudy Modal={Modal} />
   ) : location.hash === '#feedback' ? (
     <FeedbackStudy Modal={Modal} />
   ) : location.hash === '#projects' ? (
