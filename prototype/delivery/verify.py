@@ -2301,7 +2301,7 @@ with sync_playwright() as playwright:
             mode.select_option(state)
             expect(button('添加前置')).to_have_count(0)
             button('查看依赖').click()
-            if state!='limit': expect(dialog.get_by_text('解除依赖',exact=True)).to_have_count(0)
+            if state!='limit': expect(dialog.get_by_text('解除前置',exact=True)).to_have_count(0)
             else: expect(button('等待前置 16')).to_be_visible()
             fit_dependencies()
             page.keyboard.press('Escape')

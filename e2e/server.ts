@@ -61,6 +61,10 @@ Object.assign(cfg, {
     { id: 'handoff_dev', key: 'USER_HANDOFF_DEV' },
     { id: 'handoff_qa', key: 'USER_HANDOFF_QA' },
     { id: 'handoff_viewer', key: 'USER_HANDOFF_VIEWER' },
+    { id: 'depend_admin', key: 'USER_DEPEND_ADMIN' },
+    { id: 'depend_product', key: 'USER_DEPEND_PRODUCT' },
+    { id: 'depend_viewer', key: 'USER_DEPEND_VIEWER' },
+    { id: 'depend_operator', key: 'USER_DEPEND_OPERATOR' },
     { id: 'withdraw_admin', key: 'USER_WITHDRAW_ADMIN' },
     { id: 'withdraw_product', key: 'USER_WITHDRAW_PRODUCT' },
     { id: 'withdraw_reviewer', key: 'USER_WITHDRAW_REVIEWER' },
@@ -155,6 +159,29 @@ Object.assign(cfg, {
         { id: 'handoff_dev', name: '陆工', roles: ['developer'] },
         { id: 'handoff_qa', name: '陆评审', roles: ['reviewer'] },
         { id: 'handoff_viewer', name: '交接观察者', roles: ['viewer'] },
+      ],
+    },
+    {
+      id: 'DEPEND',
+      name: '依赖验证',
+      members: [
+        { id: 'depend_admin', name: '依赖管理员', roles: ['admin'] },
+        { id: 'depend_product', name: '叶经理', roles: ['product'] },
+        { id: 'depend_viewer', name: '陆观察', roles: ['viewer'] },
+        { id: 'depend_operator', name: '郑运维', roles: ['operator'] },
+      ],
+      resources: [
+        {
+          id: 'probe',
+          name: '验证环境',
+          type: 'http',
+          url: privateUrl + '/readyz',
+          owner: '郑运维',
+          environment: 'stage',
+        },
+      ],
+      environments: [
+        { id: 'stage', name: '预发布', production: false, delivery: 'manual', checks: ['probe'] },
       ],
     },
     {

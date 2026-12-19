@@ -15,6 +15,7 @@ import {
   PencilLine,
   UsersRound,
 } from 'lucide-react'
+import { DependencyRisk } from './dependency-view.tsx'
 import { stagesText, type Tab } from './labels.ts'
 import type { Form } from './ui.tsx'
 import type { Applied, IterationCommand } from '../../../packages/contracts/commands.ts'
@@ -251,7 +252,11 @@ function Activity({
               {row.risks.map((r) => (
                 <span key={r} className="it-warning">
                   <CircleAlert size={12} aria-hidden />
-                  {riskNames[r]}
+                  {r === 'prerequisite' && row.waiting ? (
+                    <DependencyRisk waiting={row.waiting} />
+                  ) : (
+                    riskNames[r]
+                  )}
                 </span>
               ))}
             </span>
@@ -501,11 +506,11 @@ export function IterationDetail({ report, ...props }: Props & { report: Iteratio
           {canWrite ? '尚未排入需求。可按需求编号或标题选择待交付工作。' : '本次迭代没有排入需求。'}
         </Empty>
       )}
-      {intent?.type === 'edit' && (
+      {editable && intent?.type === 'edit' && (
         <Editor {...dialog} row={intent.report.plan} today={intent.report.today} />
       )}
-      {intent?.type === 'add' && <AddToIteration {...dialog} report={intent.report} />}
-      {(intent?.type === 'move' || intent?.type === 'close') && (
+      {editable && intent?.type === 'add' && <AddToIteration {...dialog} report={intent.report} />}
+      {editable && (intent?.type === 'move' || intent?.type === 'close') && (
         <ResolveScope
           {...dialog}
           report={intent.report}

@@ -45,6 +45,7 @@ import { Answer, ScopeQuestions } from './clarifications.tsx'
 import { openQuestions } from '../../../packages/contracts/clarifications.ts'
 import { Reassign } from './assignment.tsx'
 import { BuildPanel } from './build.tsx'
+import { Dependencies } from './dependencies.tsx'
 import { WithdrawAction } from './withdrawal-view.tsx'
 import { FeedbackView } from './feedback-view.tsx'
 import {
@@ -75,6 +76,7 @@ import { MemberName, Icon, Empty, Modal, Form, value, Pager, Waiting, type Close
 
 export interface DetailProps {
   data: Detail
+  stale?: boolean
 }
 export const blocked = (data: Detail) =>
   data.item.status === 'withdrawn' || data.runs.some(isActive)
@@ -321,6 +323,7 @@ function RelatedList({ id, close }: Close & { id: string }) {
 }
 export function Overview({
   data,
+  stale,
   handover,
   withdraw,
 }: DetailProps & { handover?: () => void; withdraw?: () => void }) {
@@ -366,6 +369,7 @@ export function Overview({
           </>
         )}
         <ScopeQuestions data={data} />
+        <Dependencies data={data} stale={stale} />
         <div className="separator" />
         <div className="section-title">
           <h3>

@@ -3,6 +3,7 @@ import { ArchiveRestore, CircleSlash2, Undo2 } from 'lucide-react'
 import type { Requirement, Withdrawal, Stage } from '../../../packages/contracts/model.ts'
 import type { WithdrawalCommand as Submission } from '../../../packages/contracts/commands.ts'
 import type { WithdrawalLock } from '../../../packages/contracts/views.ts'
+import { DownstreamHint } from './dependency-view.tsx'
 import { stagesText, when } from './labels.ts'
 import type { Modal as Dialog } from './ui.tsx'
 import { useFormFocus } from './form-focus.ts'
@@ -41,6 +42,7 @@ export type Intent = Ref & {
   title: string
   stage: Stage
   pending: number
+  downstream?: number
   iteration?: Ref & { name: string }
   withdrawal?: Withdrawal
   recheck: boolean
@@ -207,6 +209,7 @@ export function WithdrawalDialog({
                   ? '从「' + iteration.name + '」移出，立即更新该迭代范围。'
                   : '从在途工作和待办提醒中移出。'}
             </p>
+            {!restoring && <DownstreamHint count={target.downstream ?? 0} />}
             {restoring && recheck && <p>送审前需要核验当前版本的构建。</p>}
           </div>
           <p>

@@ -35,6 +35,7 @@ import {
   workFilters,
   type Intent,
 } from './withdrawal-view.tsx'
+import { dependencyFilter, DependencyCounts } from './dependency-view.tsx'
 import { useHandover, WorkHandoverButton } from './ownership.tsx'
 import { DefinitionForm } from './forms.tsx'
 import {
@@ -95,7 +96,7 @@ type Actions = {
   sync: (withdrawn: boolean) => void
   focus?: (item: Detail['item']) => void
 }
-function Document({ data, handover, change, sync, focus }: DetailProps & Actions) {
+function Document({ data, stale, handover, change, sync, focus }: DetailProps & Actions) {
   const { current, ws, go, apply, notify } = useApp()
   const [modal, open] = useState<ReactNode>(),
     [saving, save] = useState(false)
@@ -124,6 +125,7 @@ function Document({ data, handover, change, sync, focus }: DetailProps & Actions
             title: item.title,
             stage: item.stage,
             version: item.version,
+            downstream: data.dependencies.blocking.length,
             pending: item.tasks.filter((task) => task.status !== 'done').length,
             iteration: data.iteration,
             withdrawal: item.withdrawal,
@@ -250,7 +252,7 @@ function Document({ data, handover, change, sync, focus }: DetailProps & Actions
             </div>
           )}
           {tab === 'overview' ? (
-            <Overview data={data} handover={handover} withdraw={edit} />
+            <Overview data={data} stale={stale} handover={handover} withdraw={edit} />
           ) : tab === 'design' ? (
             <Planning
               data={data}
@@ -263,7 +265,7 @@ function Document({ data, handover, change, sync, focus }: DetailProps & Actions
           ) : tab === 'agents' ? (
             <Agents data={data} queue={queue} />
           ) : tab === 'delivery' ? (
-            <Delivery data={data} />
+            <Delivery data={data} stale={stale} />
           ) : (
             <Activity data={data} />
           )}
@@ -294,6 +296,7 @@ function Body({ id, ...actions }: { id: string } & Actions) {
       <Document
         key={data.item.status ?? 'active'}
         data={data}
+        stale={!!error}
         {...actions}
         focus={isFetching ? undefined : actions.focus}
       />
@@ -305,7 +308,8 @@ function Body({ id, ...actions }: { id: string } & Actions) {
     </>
   )
 }
-type Filter = keyof typeof workFilters
+const filters = { ...workFilters, ...dependencyFilter }
+type Filter = keyof typeof filters
 export function Requirements() {
   const { go, current, ws, notify, apply, refresh, workspaceStale } = useApp()
   const [target, choose] = useState<Intent>()
@@ -325,7 +329,7 @@ export function Requirements() {
   )
   const sync = useCallback((withdrawn: boolean) => {
     set((filter) =>
-      filter === 'active' && withdrawn
+      (filter === 'active' || filter === 'dependencies') && withdrawn
         ? 'withdrawn'
         : filter === 'withdrawn' && !withdrawn
           ? 'active'
@@ -377,12 +381,14 @@ export function Requirements() {
           <SearchBox value={q} change={search} />
           <div className="rw-filter">
             <Filters
-              options={workFilters}
+              options={filters}
               value={scope}
               change={(next) => {
                 if (
                   next !== scope &&
-                  (next === 'mine' ||
+                  (next === 'dependencies' ||
+                    scope === 'dependencies' ||
+                    next === 'mine' ||
                     scope === 'mine' ||
                     next === 'withdrawn' ||
                     scope === 'withdrawn') &&
@@ -410,6 +416,7 @@ export function Requirements() {
                   <time>{age(i.updatedAt)}</time>
                 </div>
                 <strong>{i.title}</strong>
+                {i.dependencies && <DependencyCounts {...i.dependencies} />}
                 <div>
                   {i.status === 'withdrawn' ? <WithdrawnStatus /> : <Status stage={i.stage} />}
                   <Priority level={i.priority} />
@@ -441,7 +448,9 @@ export function Requirements() {
                     ? '暂无我负责的工作'
                     : scope === 'withdrawn'
                       ? '暂无已撤回的需求'
-                      : '这里暂时没有需求'}
+                      : scope === 'dependencies'
+                        ? '暂无有关联的在途需求。'
+                        : '这里暂时没有需求'}
             </Empty>
           )}
         </div>
@@ -470,7 +479,11 @@ export function Requirements() {
               )
             }
           >
-            {q || scope === 'following' || scope === 'mine' || scope === 'withdrawn'
+            {q ||
+            scope === 'dependencies' ||
+            scope === 'following' ||
+            scope === 'mine' ||
+            scope === 'withdrawn'
               ? '切换筛选条件或清空搜索。'
               : '从左边选择需求，或去收件箱整理新反馈。'}
           </Empty>

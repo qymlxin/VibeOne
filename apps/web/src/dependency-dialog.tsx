@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
-import { useFormFocus } from '../../apps/web/src/form-focus.ts'
-import type { Modal as Dialog } from '../../apps/web/src/ui.tsx'
+import { useFormFocus } from './form-focus.ts'
+import type { Modal as Dialog } from './ui.tsx'
 import {
   Choice,
   DependencyRow,
@@ -26,6 +26,7 @@ type Props = {
   data: Group
   edit: boolean
   stale: boolean
+  linksChanged?: boolean
   visit: (id: string) => void
   close: () => void
   reload: () => void
@@ -97,7 +98,8 @@ export function DependencyDialog({
   target,
   data,
   edit,
-  stale,
+  stale: unavailable,
+  linksChanged,
   visit,
   close,
   reload,
@@ -123,6 +125,9 @@ export function DependencyDialog({
   const status = useRef<HTMLDivElement>(null)
   const navigate = useRef(false)
   const operation = action?.link ? '解除' : '添加'
+  // A lost response may already have produced the latest relation. Permit only
+  // the identical replay from the frozen transaction in that case.
+  const stale = unavailable || (!!linksChanged && !failure && !busy)
   const ready = !!action && !!reason.trim() && !busy && !stale && (!failure || lost)
   const title = action ? operation + '前置依赖' : view === 'search' ? '添加前置' : '交付依赖'
   const tabs = {
@@ -190,7 +195,7 @@ export function DependencyDialog({
   }
   function back() {
     if (working.current) return
-    if (action && !failure) {
+    if (action && !failure && !stale) {
       set(undefined)
       write('')
       clear()

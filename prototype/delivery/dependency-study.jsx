@@ -8,8 +8,8 @@ import {
   StatusHint,
   dependencyPageSize,
   dependencyFilter,
-} from './dependency-view.tsx'
-import { DependencyDialog } from './dependency-dialog.tsx'
+} from '../../apps/web/src/dependency-view.tsx'
+import { DependencyDialog } from '../../apps/web/src/dependency-dialog.tsx'
 import '../../apps/web/src/form-frame.css'
 import '../../apps/web/src/assignment.css'
 

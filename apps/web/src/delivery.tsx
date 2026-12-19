@@ -20,6 +20,7 @@ import {
 } from '../../../packages/contracts/model.ts'
 import { BusinessApproval } from './business-review.tsx'
 import { businessLabel, engineLabels } from '../../../packages/contracts/resource-labels.ts'
+import { Dependencies } from './dependencies.tsx'
 import { ReleasePath } from './promotion-view.tsx'
 import { EvidenceBar } from './evidence.tsx'
 import { BuildPanel } from './build.tsx'
@@ -177,7 +178,7 @@ function Records({ item, release: r }: { item: Requirement; release: Release }) 
     </>
   )
 }
-export function Delivery({ data }: DetailProps) {
+export function Delivery({ data, stale }: DetailProps) {
   const { ws, go } = useApp()
   const { item, blocks, incidents, promotion } = data
   const fixedTarget = promotion?.path[promotion.index]
@@ -198,6 +199,8 @@ export function Delivery({ data }: DetailProps) {
     allowed(ws.member, 'operator', 'developer') &&
     (!r || ['failed', 'rejected', 'rolledBack', 'promoted'].includes(r.state))
   const frozen = blocked(data)
+  const waiting =
+    item.stage === 'release' && item.status !== 'withdrawn' && data.dependencies.waiting.length > 0
   const observes = r?.state === 'observing'
   const props = { item, close }
   function controls(release: Release) {
@@ -273,7 +276,7 @@ export function Delivery({ data }: DetailProps) {
           {canPlan && !frozen && !!ws.environments.length && (
             <button
               className="primary"
-              disabled={changed}
+              disabled={changed || waiting}
               onClick={() => open(<PlanForm {...props} fixedTarget={fixedTarget} />)}
             >
               <Plus size={15} />
@@ -282,6 +285,7 @@ export function Delivery({ data }: DetailProps) {
           )}
         </div>
       </div>
+      {waiting && <Dependencies data={data} stale={stale} release />}
       {promotion && (
         <ReleasePath
           names={promotion.path.map(
@@ -308,7 +312,7 @@ export function Delivery({ data }: DetailProps) {
       {canPlan && !ws.environments.length && (
         <p className="note">此项目还没有发布环境。请管理员在项目配置中添加环境和观察项。</p>
       )}
-      {!r && (
+      {!r && !waiting && (
         <p className="note">
           {item.status === 'withdrawn'
             ? '没有发布记录。'

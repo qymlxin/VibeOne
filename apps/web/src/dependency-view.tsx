@@ -1,37 +1,24 @@
 import { ArrowDownRight, ArrowUpLeft, ChevronRight, Plus, CircleAlert } from 'lucide-react'
-import type { Actor, Stage } from '../../packages/contracts/model.ts'
-import { stagesText, when } from '../../apps/web/src/labels.ts'
+
+import { maxDependencyLinks } from '../../../packages/contracts/dependencies.ts'
+import type {
+  DependencyGroup as Group,
+  DependencyLink as Link,
+  DependencyPeer as Peer,
+  DependencyHistory as Past,
+  DependencyCounts as Counts,
+} from '../../../packages/contracts/dependencies.ts'
+import { stagesText, when } from './labels.ts'
 import './dependency.css'
 
-export type Ref = { id: string; version: number }
-export type Peer = Ref & { title: string; ownerName: string; stage: Stage; status?: 'withdrawn' }
-export type Link = Ref & {
-  peer: Peer
-  actor: Actor
-  createdAt: string
-  reason: string
-  downstreamVersion: number
-  upstreamVersion: number
-}
-export type Past = Link & {
-  direction: 'waiting' | 'blocking'
-  removed?: {
-    actor: Actor
-    at: string
-    reason: string
-    downstreamVersion: number
-    upstreamVersion: number
-  }
-}
-export type Group = { revision: number; waiting: Link[]; blocking: Link[]; history: number }
-export type Page<T> = { offset: number; total: number; items: T[] }
-export type Counts = { waiting: number; blocking: number }
-export type Submission = Ref & { revision: number; upstream: Ref; reason: string } & (
-    { type: 'requirement.dependencyAdd' } | { type: 'requirement.dependencyRemove'; relation: Ref }
-  )
-export const dependencyPageSize = 12
-export const maxDependencyLinks = 16
-export const dependencyReasonLimit = 240
+export type { Group, Link, Peer, Past }
+export type { Page } from '../../../packages/contracts/views.ts'
+export type { DependencyCommand as Submission } from '../../../packages/contracts/commands.ts'
+export {
+  dependencyPageSize,
+  dependencyReasonLimit,
+} from '../../../packages/contracts/dependencies.ts'
+type Ref = { id: string; version: number }
 export const dependencyFilter = { dependencies: '依赖' }
 export type Section = 'waiting' | 'blocking' | 'history' | 'search'
 export type Anchor = Ref & { title: string }
@@ -78,7 +65,7 @@ export function StatusHint({ waiting, show }: { waiting: number; show: () => voi
   )
 }
 export function DownstreamHint({ count }: { count: number }) {
-  return count ? <p>撤回后，{count} 条下游需求仍会等待本需求交付。</p> : null
+  return count ? <p>撤回后仍会阻塞 {count} 条下游需求。</p> : null
 }
 function PeerTitle({ peer }: { peer: Peer }) {
   return (
@@ -209,7 +196,7 @@ export function DependencyRow({
             className="link"
             onClick={remove}
           >
-            解除依赖
+            解除前置
           </button>
         )}
       </div>
