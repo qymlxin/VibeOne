@@ -395,6 +395,9 @@ export interface Incident extends RecordBase {
   title: string
   detail: string
   status: 'open' | 'acknowledged' | 'resolved'
+  coordinator?: Actor
+  logCount?: number
+  review?: import('./incident-review.ts').IncidentProgress
   acknowledgedBy?: Actor
   acknowledgedAt?: string
   resolvedBy?: Actor
@@ -566,6 +569,7 @@ export interface EntityMap {
   requirement: Requirement
   intake: Intake
   incident: Incident
+  incidentBook: import('./incident-review.ts').IncidentBook
   run: Run
   comment: Comment
   probe: Probe

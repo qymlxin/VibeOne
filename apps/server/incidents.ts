@@ -6,9 +6,12 @@ import { authorize, digest, type Project } from './config.ts'
 import { requireThat } from './errors.ts'
 import { managedIncident } from './monitor.ts'
 import { receive } from './intake.ts'
+import { incidentRecord } from './incident-review.ts'
 import type { Store } from './store.ts'
 
 export function incidentCommand({ store, project, member }: Context, c: IncidentCommand) {
+  if (c.type === 'incident.log' || c.type === 'incident.handover')
+    return incidentRecord({ store, project, member }, c)
   const p = project.id
   let item: Incident
   if (c.type === 'incident.report') {

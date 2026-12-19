@@ -69,6 +69,8 @@ function apply(ctx: Context, runs: Runs, c: Command): Applied {
     case 'monitor.resume':
       return controlMonitor(ctx, c)
     case 'incident.report':
+    case 'incident.log':
+    case 'incident.handover':
     case 'incident.acknowledge':
     case 'incident.resolve':
     case 'incident.link':
@@ -104,6 +106,12 @@ export function executeCommand(ctx: Context, runs: Runs, key: string, raw: unkno
       .prepare('SELECT digest,result FROM requests WHERE project=? AND actor=? AND request=?')
       .get(...args)
     if (prior) {
+      if (
+        input.type === 'incident.log' ||
+        input.type === 'incident.handover' ||
+        input.type === 'incident.followUp'
+      )
+        authorize(member, 'operator')
       if (
         input.type === 'import.tickets' ||
         input.type === 'requirement.handover' ||

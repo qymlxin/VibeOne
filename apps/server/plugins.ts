@@ -34,7 +34,20 @@ export class Plugins {
         requirement: e.requirement,
         at: e.at,
         note: '',
-        actor: { id: e.actor.id, name: '' },
+        actor: {
+          id:
+            [
+              'incident.log',
+              'incident.handover',
+              'incident.review',
+              'incident.action',
+              'incident.followUp',
+            ].includes(e.type) ||
+            (e.type === 'intake.received' && e.note.startsWith('incident · '))
+              ? ''
+              : e.actor.id,
+          name: '',
+        },
       }
       store.insert(project.id, 'delivery', {
         event: minimal,
@@ -98,7 +111,7 @@ export class Plugins {
           if (sub && signature(sub) === item.endpointRevision) {
             const e = item.event
             const body = event(p, p + '-' + e.seq, e.type, e.subject, e.at, {
-              actor: e.actor.id,
+              actor: e.actor.id || undefined,
               requirement: e.requirement,
               sequence: e.seq,
             })

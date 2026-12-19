@@ -1,4 +1,4 @@
-import type { Actor, Incident, RecordBase } from '../../packages/contracts/model.ts'
+import type { Actor, Incident, RecordBase } from './model.ts'
 
 export const updateLimit = 32
 export const reviewLimit = 8
@@ -47,7 +47,7 @@ export type IncidentProgress = {
   due?: string
 }
 export type IncidentSnapshot = {
-  incident: Incident & { coordinator?: Actor; review?: IncidentProgress; logCount?: number }
+  incident: Incident
   updates: Update[]
   actions: Action[]
   reviews: Review[]

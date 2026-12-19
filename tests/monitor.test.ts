@@ -281,3 +281,30 @@ test('the background service starts a real read probe and waits for outstanding 
   assert.equal(calls, 1)
   assert.equal(view().samples[0]?.status, 'healthy')
 })
+
+test('an automatic recovery wins over an open handoff editor and preserves the shift history', async (t) => {
+  const { tick, view, apply, store } = setup(t)
+  for (let i = 0; i < 3; i++) await tick('unhealthy')
+  const id = view().incident!
+  apply({ type: 'incident.acknowledge', id, version: 1 })
+  apply({ type: 'incident.handover', to: 'admin', id, version: 2, note: 'check the next samples' })
+  await tick('healthy')
+  const before = store.get('ONE', 'incident', id)
+  assert.equal(before.status, 'acknowledged')
+  await tick('healthy')
+  assert.throws(
+    () =>
+      apply({
+        type: 'incident.handover',
+        id,
+        version: before.version,
+        to: 'operator',
+        note: 'back to me',
+      }),
+    { statusCode: 409 },
+  )
+  const after = store.get('ONE', 'incident', id)
+  assert.equal(after.status, 'resolved')
+  assert.equal(after.coordinator?.id, 'admin')
+  assert.equal(store.get('ONE', 'incidentBook', id).updates.length, 1)
+})

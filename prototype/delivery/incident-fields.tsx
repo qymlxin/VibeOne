@@ -7,7 +7,7 @@ import {
   logKinds,
   reviewLimit,
   type IncidentSnapshot,
-} from './incident-review.ts'
+} from '../../packages/contracts/incident-review.ts'
 import { logNames, type Intent } from './incident-view.tsx'
 
 const today = () => new Date().toISOString().slice(0, 10)

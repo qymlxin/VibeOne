@@ -178,7 +178,11 @@ function buildFilter({ project, member }: Context, query: Query) {
   where += ' AND kind=?'
   values.push(kind)
   if (scope === 'active' && kind === 'incident') where += " AND status IN ('open','acknowledged')"
-  else if (scope === 'active' && kind === 'run')
+  else if (scope === 'mine' && kind === 'incident') {
+    where +=
+      " AND status='acknowledged' AND coalesce(json_extract(body,'$.coordinator.id'),json_extract(body,'$.acknowledgedBy.id'))=?"
+    values.push(member.id)
+  } else if (scope === 'active' && kind === 'run')
     where += " AND status IN ('queued','running','cancelling')"
   else if (scope !== 'all') {
     where += ' AND status=?'

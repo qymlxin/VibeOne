@@ -39,6 +39,7 @@ import { jiraIssue } from '../apps/server/jira.ts'
 import { gitlabIssue, messageId, messageTime } from '../apps/server/gitlab.ts'
 import { eventInput, issue, githubCommentEvent } from '../apps/server/channels.ts'
 import { configuration, projectKey } from '../apps/server/config.ts'
+import { incidentResponse } from '../packages/contracts/incident-response.ts'
 import { alertPayload } from '../apps/server/incidents.ts'
 import { receipt } from '../apps/server/releases.ts'
 import { pageQuery } from '../apps/server/views.ts'
@@ -91,6 +92,7 @@ const shapes = {
   JiraCreated: jiraIssue,
   StructuredBuild: envelope,
   BinaryBuild: report,
+  IncidentResponse: incidentResponse,
   AlertGroup: alertPayload,
   Receipt: receipt,
   Error: z.object({ code: z.string(), message: z.string(), request: z.string().optional() }),
@@ -311,6 +313,14 @@ function api(version: string) {
     auth: 'member',
     parameters: query(),
     result: 'Page',
+  })
+  add('get', p + 'incidents/{id}/review', {
+    operationId: 'incidentReview',
+    summary: 'Read the incident, response log, review history and corrective actions',
+    description:
+      'Commands use the version shown on incident. Progress and handoff preserve the original acknowledgment and resolution.',
+    auth: 'member',
+    result: 'IncidentResponse',
   })
   add('get', p + 'requirements/{id}', {
     operationId: 'requirement',

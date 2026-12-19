@@ -11,7 +11,7 @@ import {
   type Action,
   type Review,
   type Change,
-} from './incident-review.ts'
+} from '../../packages/contracts/incident-review.ts'
 import './incident-view.css'
 
 export const caseFilters = {

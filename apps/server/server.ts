@@ -46,6 +46,7 @@ import { usage } from './usage.ts'
 import { workerSetup, workerPolicy } from './worker-setup.ts'
 import { exportAudit } from './audit-export.ts'
 import { metrics } from './metrics.ts'
+import { incidentSnapshot } from './incident-review.ts'
 import { acceptAlerts } from './incidents.ts'
 import { detail, links, pageQuery, page, workspace } from './views.ts'
 
@@ -201,6 +202,9 @@ export async function createServer(options: ServerOptions) {
   app.get(base + '/iterations/:id', async (req) => iterationDetails(sessions(req), parameter(req)))
   app.get(base + '/workspace', async (req) => workspace(sessions(req), runs, chat))
   app.get(base + '/queue', async (req) => page(sessions(req), pageQuery.parse(req.query)))
+  app.get(base + '/incidents/:id/review', async (req) =>
+    incidentSnapshot(sessions(req), parameter(req)),
+  )
   app.get(base + '/requirements/:id', async (req) => detail(sessions(req), parameter(req)))
   app.get(
     base + '/source-replies',

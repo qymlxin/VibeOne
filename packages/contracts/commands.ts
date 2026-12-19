@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { logKinds } from './incident-review.ts'
 import { dependencyReasonLimit } from './dependencies.ts'
 import { handover } from './ownership.ts'
 import { notificationCommands } from './notifications.ts'
@@ -259,6 +260,12 @@ const collaboration = [
   z.strictObject({ type: z.literal('run.cancel'), id }),
 ] as const
 const monitorKey = z.string().regex(/^[a-f0-9]{64}$/)
+const incidentNote = z
+  .string()
+  .trim()
+  .min(1)
+  .max(480)
+  .regex(/^[^\u0000]+$/)
 const operations = [
   revision.extend({
     type: z.literal('monitor.pause'),
@@ -307,6 +314,8 @@ const operations = [
     resource: id.optional(),
   }),
   revision.extend({ type: z.literal('incident.acknowledge') }),
+  revision.extend({ type: z.literal('incident.log'), kind: z.enum(logKinds), note: incidentNote }),
+  revision.extend({ type: z.literal('incident.handover'), to: id, note: incidentNote }),
   revision.extend({ type: z.literal('incident.resolve'), resolution: note }),
   revision.extend({ type: z.literal('incident.followUp') }),
   revision.extend({ type: z.literal('incident.link'), requirement: id }),
