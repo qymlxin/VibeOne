@@ -5,9 +5,9 @@ import { planTasks, sampleDesign, sampleBrief, sampleScreen, testKey } from '../
 import { privateUrl } from './urls.ts'
 import { desk } from './support.ts'
 
-const api = privateUrl + '/api/projects/FIND/'
 const note = '下载断开时请复验，保留 <b>当前记录</b>。'
-async function seed(request: APIRequestContext, issue = false) {
+async function seed(request: APIRequestContext, issue = false, project = 'FIND') {
+  const api = privateUrl + '/api/projects/' + project + '/'
   async function send(role: string, data: object) {
     const r = await request.post(api + 'commands', {
       data,
@@ -56,9 +56,9 @@ async function seed(request: APIRequestContext, issue = false) {
     },
   }
 }
-async function enter(page: Page, id: string, role: string) {
+async function enter(page: Page, id: string, role: string, project = 'FIND') {
   const { click } = desk(page)
-  await page.goto(privateUrl + '/#/FIND/work/' + id + '/design')
+  await page.goto(privateUrl + '/#/' + project + '/work/' + id + '/design')
   await page.locator('.access form').waitFor()
   if (!(await page.getByLabel('访问密钥').isVisible())) await click('改用个人访问密钥')
   await page.getByLabel('访问密钥').fill(testKey('USER_FINDING_' + role))
@@ -189,4 +189,63 @@ test('read-only reviewers see evidence without update or agent actions', async (
   await expect(board).toContainText('仅可查看')
   await expect(board).toContainText(note)
   await expect(board.getByRole('button')).toHaveCount(0)
+})
+
+test('the isolated lease receives only the edited draft after explicit submission', async ({
+  page,
+  request,
+}) => {
+  const item = await seed(request, true, 'FASK')
+  await item.apply({
+    type: 'review.respond',
+    finding: 'R-1',
+    action: 'reply',
+    note: '内部回复不得外发',
+  })
+  const post = async (path: string, data: object) => {
+    const response = await request.post(privateUrl + '/api/runners/FASK/' + path, {
+      data,
+      headers: { authorization: 'Bearer ' + testKey('FASK_RUNNER_KEY') },
+    })
+    expect(response.status(), await response.text()).toBe(200)
+    return response.json()
+  }
+  // This fixture claims and interrupts a local test lease. No SDK transport is used.
+  const poll = () =>
+    post('poll', { instance: 'read-only-fixture', engines: ['claude'], readOnly: true })
+  expect(await poll()).toBeNull()
+  const board = await enter(page, item.id, 'QA', 'FASK')
+  const { click, dialog, submit, fill } = desk(page)
+  await click('概览')
+  await click('评审方案')
+  await click('查看问题')
+  await expect(board).toBeFocused()
+  await click('用 AI 分析 R-1')
+  expect(await poll()).toBeNull()
+  await expect(dialog.locator('[name=engine]')).toHaveValue('claude')
+  await expect(dialog.locator('[name=instruction]')).toHaveValue(/下载断开/)
+  const edited = '只核对断线后的恢复步骤'
+  await fill('instruction', edited)
+  await submit('提交执行')
+  const job = await poll()
+  expect(job).toMatchObject({
+    requirement: item.id,
+    project: 'FASK',
+    engine: 'claude',
+    role: 'reviewer',
+  })
+  expect(job.prompt).toContain(edited)
+  expect(job.prompt).not.toContain(note)
+  expect(job.prompt).not.toContain('内部回复不得外发')
+  expect(
+    await post('finish', {
+      id: job.id,
+      lease: job.lease,
+      steps: [],
+      completion: { status: 'failed', error: 'interrupted' },
+    }),
+  ).toEqual({ status: 'interrupted' })
+  const after = await item.get()
+  expect(after.stage).toBe('review')
+  expect(after.findings[0].events.map((e: { action: string }) => e.action)).toEqual(['reply'])
 })

@@ -176,6 +176,17 @@ Object.assign(cfg, {
       },
     },
     {
+      id: 'FASK',
+      name: '评审协作演练',
+      separateReviews: true,
+      runnerKey: 'FASK_RUNNER_KEY',
+      runnerPolicy: { readOnly: true, engines: ['claude'] },
+      members: [
+        { id: 'finding_admin', name: '方案提交人', roles: ['admin'] },
+        { id: 'finding_qa', name: '独立评审', roles: ['reviewer'] },
+      ],
+    },
+    {
       id: 'FIND',
       name: '评审问题演练',
       separateReviews: true,
