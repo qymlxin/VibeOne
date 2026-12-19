@@ -81,6 +81,7 @@ export function DraftEvidence({
         ...draft,
         receipt: {
           actor: receipt.actor,
+          request: receipt.provider === 'enterprise' ? receipt.request : undefined,
           when: when(receipt.at),
           name: providers[receipt.provider],
           references: receipt.references,
@@ -162,6 +163,7 @@ export function PersonalDrafts({ review, close }: Review) {
               ...row,
               title: row.title ?? '整理请求 · ' + row.id.slice(0, 8),
               service: providers[row.provider],
+              request: row.provider === 'enterprise' ? row.id : undefined,
               at: when(row.at),
             }))}
             drop={(row) => void act(row, true)}

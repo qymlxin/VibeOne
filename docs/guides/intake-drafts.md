@@ -82,7 +82,7 @@ npm run instance:check -- --dir "$D"
 
 3. Compare suggestions with numbered originals. Review questions, choose the owner and edit the definition. Closing the form preserves the original suggestion in **我的草稿**. Unsaved manual edits are lost. If the sources change, select them again. After creation, project members can use **查看建单草稿** to compare the original with the saved requirement. The bot output is never automatically passed to a coding agent.
 
-4. Check **我的草稿** if the response is lost. A request interrupted for more than 60 seconds shows **待核实**. Before another paid submission, ask the operator to check service records. The request ID is shared with the company service. Cloud providers do not receive it. Discard clears the stored suggestion and preserves the original messages and the request reservation. It does not cancel remote work or erase backups. Protect the SQLite database and backups as business records, including after a service is removed.
+4. Check **我的草稿** if the response is lost. A request interrupted for more than 60 seconds shows **待核实**. Before another paid submission, ask the operator to check service records. Expand **企业请求编号** and focus the full ID to select it for copying. The company service receives this ID. Cloud providers do not receive it. Discard clears the stored suggestion and preserves the original messages and the request reservation. It does not cancel remote work or erase backups. Protect the SQLite database and backups as business records, including after a service is removed.
 
 ## Workspace API
 

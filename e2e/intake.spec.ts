@@ -145,7 +145,7 @@ test('a failed company draft stays private, blocks resubmission and can be disca
   const { button, click, dialog } = desk(page)
   const posts: string[] = []
   page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().endsWith('/draft')) posts.push(r.url())
+    if (r.method() === 'POST' && r.url().endsWith('/draft')) posts.push(r.postDataJSON().request)
   })
   await page.getByLabel('选择 何钰 的消息').check()
   await click('AI 整理')
@@ -159,6 +159,11 @@ test('a failed company draft stays private, blocks resubmission and can be disca
   await page.keyboard.press('Escape')
   await click('我的草稿')
   await expect(dialog).toContainText('请求失败')
+  await dialog.locator('.draft-trace summary').focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(dialog.locator('.draft-trace code')).toBeFocused()
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(posts[0])
   await click('丢弃')
   await click('保留')
   await click('丢弃')
@@ -177,7 +182,7 @@ test('recover a reviewed draft after reload and compare the original sources wit
   const posts: string[] = []
   const external: string[] = []
   page.on('request', (r) => {
-    if (r.method() === 'POST' && r.url().endsWith('/draft')) posts.push(r.url())
+    if (r.method() === 'POST' && r.url().endsWith('/draft')) posts.push(r.postDataJSON().request)
     if (r.url().includes('draft.team.example')) external.push(r.url())
   })
   await page
@@ -222,6 +227,8 @@ test('recover a reviewed draft after reload and compare the original sources wit
   await expect(dialog).toContainText('按门店导出账单')
   await expect(dialog).toContainText('保留退款负数')
   await expect(dialog).not.toContainText('本店经理只能导出所属门店的账单')
+  await dialog.locator('.draft-trace summary').click()
+  await expect(dialog.locator('.draft-trace code')).toHaveText(posts[0]!)
   await click('原文 1')
   await expect(dialog.locator('.original-row:visible')).toContainText('门店经理')
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy()

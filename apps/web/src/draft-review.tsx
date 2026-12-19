@@ -16,7 +16,7 @@ export type DraftPreview = {
   description: string
   criteria: string[]
   questions: string[]
-  receipt: { name: string; when: string; actor: string; references?: number[][] }
+  receipt: { name: string; when: string; actor: string; request?: string; references?: number[][] }
 }
 
 export function ConversationBar({
@@ -167,6 +167,29 @@ export function DraftConsent({
   )
 }
 
+export function DraftTrace({ request }: { request?: string }) {
+  if (!request) return null
+  return (
+    <details className="draft-trace">
+      <summary>
+        <ChevronRight size={13} />
+        企业请求编号
+      </summary>
+      <code
+        tabIndex={0}
+        onFocus={(event) => {
+          const range = document.createRange()
+          range.selectNodeContents(event.currentTarget)
+          const selection = window.getSelection()
+          selection?.removeAllRanges()
+          selection?.addRange(range)
+        }}
+      >
+        {request}
+      </code>
+    </details>
+  )
+}
 export function DraftReadout({
   draft,
   entries,
@@ -188,6 +211,7 @@ export function DraftReadout({
         <small>
           {receipt.name} · {receipt.actor} · {receipt.when}
         </small>
+        <DraftTrace request={receipt.request} />
         <p>以下是最初的建议，请逐条核实。修改后的标准以需求正文为准。</p>
         <strong>{draft.title}</strong>
         <p>{draft.description}</p>
@@ -250,6 +274,7 @@ export type ShelfItem = {
   id: string
   title: string
   service: string
+  request?: string
   at: string
   state: 'ready' | 'requested' | 'failed' | 'outdated' | 'uncertain'
   count: number
@@ -297,6 +322,7 @@ export function DraftShelf({
               <small>
                 {row.service} · {row.count} 条 · {row.at}
               </small>
+              <DraftTrace request={row.request} />
             </div>
             <div className="draft-actions">
               {pending === row.id ? (

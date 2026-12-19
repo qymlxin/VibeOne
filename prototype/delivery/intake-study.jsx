@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
 import {
+  DraftTrace,
   DraftReadout,
   DraftShelf,
   DraftConsent,
@@ -9,29 +9,6 @@ import {
 } from '../../apps/web/src/draft-review.tsx'
 import './intake-study.css'
 const trace = '98a0fdf2-85fc-4cdf-9591-4950fbd5c179'
-function DraftTrace({ request }) {
-  if (!request) return null
-  return (
-    <details className="draft-trace">
-      <summary>
-        <ChevronRight size={13} />
-        企业请求编号
-      </summary>
-      <code
-        tabIndex={0}
-        onFocus={(event) => {
-          const range = document.createRange()
-          range.selectNodeContents(event.currentTarget)
-          const selection = window.getSelection()
-          selection?.removeAllRanges()
-          selection?.addRange(range)
-        }}
-      >
-        {request}
-      </code>
-    </details>
-  )
-}
 const samples = [
   {
     id: 'm3',
