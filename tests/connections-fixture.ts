@@ -59,7 +59,7 @@ export const fields: Record<string, Inputs> = {
   promotion: { path: 'stage,live' },
   monitor: { id: 'api' },
   dependency: { id: 'api', dependsOn: 'store,redis' },
-  http: { ...basic('api') },
+  http: { ...basic('api'), assertion: 'text', textValue: 'ok' },
   tls: { ...basic('orders-tls'), host: 'orders.example' },
   dns: { ...basic('orders-dns'), host: 'orders.example', expected: '192.0.2.10,192.0.2.11' },
   node: { ...basic('node') },

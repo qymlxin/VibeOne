@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { engineLabels, templateFor, type Inputs } from './catalog.ts'
+import { separateBusinessUrl } from './business.ts'
+import { businessFields, engineLabels, templateFor, type Inputs } from './catalog.ts'
 import { draft, type Draft } from './connections.ts'
 import { hostConfig, hostIdentity, type HostConfig } from './host.ts'
 import { packagePattern } from './images.ts'
@@ -104,9 +105,13 @@ export function checkReceiver({ values: v }: ReceiverInput, existingPackage?: st
     name: v.title + ' · 业务检查',
     url: v.health!,
     auth: v.auth ?? 'no',
+    ...Object.fromEntries(
+      businessFields.filter((f) => v[f.id] !== undefined).map((f) => [f.id, v[f.id]!]),
+    ),
   })
-  const healthUrl = new URL(health.values.url!).href
-  if ([endpoint + '/deploy', endpoint + '/status'].includes(healthUrl))
+  if (v.production === 'yes' && (!health.values.assertion || health.values.assertion === 'none'))
+    throw Error('请选择 JSON 字段或纯文本匹配，完成生产业务验收配置。')
+  if (!separateBusinessUrl(health.values.url!, [endpoint + '/deploy', endpoint + '/status']))
     throw Error('业务健康地址必须独立于接收器读写端点。')
   const ci =
     v.ci === 'yes'

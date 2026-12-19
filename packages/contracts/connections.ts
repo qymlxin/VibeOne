@@ -1,3 +1,4 @@
+import { businessRule, businessUrl, type BusinessRule } from './business.ts'
 import { clusterOrigin, objectTarget, kubeNamespace, jobWindow } from './kube-objects.ts'
 import { domainName, certificateDays, dnsRecord, expectedAnswers } from './domain-health.ts'
 import { mergeTarget, validProject } from './merge.ts'
@@ -132,6 +133,36 @@ export function targetFromPlan(values: Inputs) {
     ...(values.objectKind === 'Job' ? { maxAgeMinutes: Number(values.maxAgeMinutes) } : {}),
   })
 }
+export function businessFromPlan(v: Inputs): BusinessRule | undefined {
+  if (!v.assertion || v.assertion === 'none') return
+  if (!v.url || !businessUrl(v.url))
+    throw Error(
+      '业务检查须使用固定的 HTTPS 或本机回环地址，路径仅含字母、数字、点、横线、下划线和波浪线。',
+    )
+  const kind = v.assertion
+  let expected: string | boolean | number | undefined = kind === 'text' ? v.textValue : v.jsonValue
+  if (kind === 'json' && v.valueType === 'boolean') {
+    if (expected !== 'true' && expected !== 'false') throw Error('预期字段值须为 true 或 false。')
+    expected = expected === 'true'
+  } else if (kind === 'json' && v.valueType === 'integer') {
+    if (
+      !expected ||
+      !/^(?:0|-?[1-9]\d*)$/.test(expected) ||
+      !z.int32().safeParse(Number(expected)).success
+    )
+      throw Error('预期字段值须为 -2147483648 至 2147483647 的整数。')
+    expected = Number(expected)
+  }
+  const parsed = businessRule.safeParse(
+    kind === 'json' ? { kind, pointer: v.pointer, expected } : { kind, expected },
+  )
+  if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === 'pointer'))
+      throw Error('请核对「JSON 字段路径」，如 /status。每层仅含字母、数字、点、横线或下划线。')
+    throw Error('预期状态值须以字母或数字开头，可含点、冒号、横线或下划线，最多 64 位。')
+  }
+  return parsed.data
+}
 export function draft(template: Template, raw: Inputs, installed?: Installed): Draft {
   const values: Inputs = {}
   for (const f of template.fields) {
@@ -164,6 +195,11 @@ export function draft(template: Template, raw: Inputs, installed?: Installed): D
     [values.failures, values.recoveries].some((v) => Number(v) < 1 || Number(v) > 10)
   )
     throw Error('巡检触发和恢复次数须为 1 至 10。')
+  if (template.kind === 'http') {
+    businessFromPlan(values)
+    // Preserve the shape of older, reviewed connectivity-only plans.
+    if (!Object.hasOwn(raw, 'assertion')) delete values.assertion
+  }
   if (template.kind === 'kubeobject') {
     const origin = clusterOrigin.safeParse(values.url)
     if (!origin.success) throw Error('仅填 HTTPS 源站，可含端口，不带路径或查询参数。')

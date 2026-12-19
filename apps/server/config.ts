@@ -298,8 +298,29 @@ export function independentHttp(
     (r) => (r.type === 'kubernetes' || r.type === 'kubeobject') && new URL(r.url).origin === origin,
   )
 }
-// Domain and cluster object checks supplement a managed deployment's business signal.
-export function independentCheck(
+export function businessIssue(project: Project, target: Target) {
+  if (!target.production && !boundRuntime(project, target.id)) return
+  const found = project.resources.some(
+    (r) =>
+      r.type === 'http' &&
+      r.environment === target.id &&
+      target.checks.includes(r.id) &&
+      (!target.production || businessRule.safeParse(r.acceptance).success) &&
+      independentHttp(project, r),
+  )
+  if (!found)
+    return (
+      '环境 ' +
+      target.id +
+      ' 缺少独立业务检查。' +
+      (target.production
+        ? '请在 HTTP 检查中设置 JSON 字段或纯文本匹配，并加入该环境。'
+        : '请添加同环境的独立 HTTP 检查。')
+    )
+}
+// Older instances may already have an in-flight release. Keep the original read constraint
+// so operators can receive results and approve rollback before changing the deployment policy.
+function legacyCompanion(
   resource: ResourceConfig,
   runtime: Extract<ResourceConfig, { type: 'runtime' }>,
 ) {
@@ -530,7 +551,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
           project.quality?.package !== r.target.package ||
           !target.checks.includes(r.id) ||
           !project.resources.some(
-            (other) => target.checks.includes(other.id) && independentCheck(other, r),
+            (other) => target.checks.includes(other.id) && legacyCompanion(other, r),
           )
         )
           throw Error(

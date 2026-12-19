@@ -167,3 +167,25 @@ test('gateway setup separates per-path permissions, weights, and private endpoin
     await assert.rejects(prepareReceiver(req), /路径授权/)
   }
 })
+
+test('production receivers require an exact independent response rule for every driver', async () => {
+  for (const driver of [...runtimeKinds, 'kubernetes'] as const) {
+    const input = load(driver)
+    input.values.production = 'yes'
+    await assert.rejects(prepareReceiver(input), /生产业务验收/)
+    input.values.assertion = 'json'
+    input.values.pointer = '/data/ready'
+    input.values.valueType = 'boolean'
+    input.values.jsonValue = 'true'
+    input.values.textValue = 'hidden'
+    const prepared = await prepareReceiver(input)
+    const { review, updated } = compileConnections(clean, makePlan(inventory, prepared.entries))
+    assert.deepEqual(review.issues, [], driver)
+    const health = updated.resources.find((r) => r.type === 'http')
+    assert.deepEqual(health?.acceptance, { kind: 'json', pointer: '/data/ready', expected: true })
+    assert.doesNotMatch(JSON.stringify(prepared.entries), /hidden/)
+    assert.doesNotMatch(JSON.stringify(prepared.config), /\/data\/ready|jsonValue|hidden|assertion/)
+    input.values.health = 'https://ops.example/status/'
+    await assert.rejects(prepareReceiver(input), /独立/)
+  }
+})

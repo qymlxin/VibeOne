@@ -212,6 +212,42 @@ const databaseFields = (port: string, hint: string) => [
   number('port', '端口', port),
   text('user', '巡检账户', 'monitor', { hint }),
 ]
+export function businessLabel(kind?: string) {
+  return kind === 'json' ? 'JSON 字段匹配' : kind === 'text' ? '纯文本匹配' : '仅检查 HTTP 连通性'
+}
+export const businessFields: Field[] = [
+  {
+    ...select('assertion', '响应验证', [
+      ['none', businessLabel()],
+      ['json', businessLabel('json')],
+      ['text', businessLabel('text')],
+    ]),
+    hint: '生产环境须匹配业务响应。仅填写公开的状态值。',
+  },
+  text('pointer', 'JSON 字段路径', '/status', {
+    limit: 200,
+    when: ['assertion', 'json'],
+    hint: '用 / 分隔，最多 8 层，如 /data/0/ready。',
+  }),
+  {
+    ...select('valueType', '预期类型', [
+      ['string', '字符串'],
+      ['boolean', '布尔值'],
+      ['integer', '整数'],
+    ]),
+    when: ['assertion', 'json'],
+  },
+  text('jsonValue', '预期字段值', 'UP', {
+    limit: 64,
+    when: ['assertion', 'json'],
+    hint: '区分大小写。布尔值填 true 或 false。',
+  }),
+  text('textValue', '预期纯文本', 'ok', {
+    limit: 64,
+    when: ['assertion', 'text'],
+    hint: '完整匹配，允许末尾一次换行。',
+  }),
+]
 export const catalog: Template[] = [
   entry(intake, 'feishu', '飞书', '通过长连接接收会话白名单内的消息。', chat, offline),
   entry(
@@ -464,9 +500,10 @@ export const catalog: Template[] = [
     undefined,
     true,
   ),
-  resource('http', 'HTTP', '检查应用健康端点和业务可用性。', [
+  resource('http', 'HTTP', '检查服务连通性，或验证业务响应。', [
     url('检查地址', 'https://shop.example/ready'),
     flag('auth', '使用独立的 Bearer 令牌'),
+    ...businessFields,
   ]),
   resource(
     'tls',

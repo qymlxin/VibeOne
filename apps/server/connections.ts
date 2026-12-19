@@ -1,4 +1,5 @@
 import {
+  businessFromPlan,
   items,
   normalizePlan,
   targetFromPlan,
@@ -8,13 +9,20 @@ import {
   type Installed,
   type PlanReview,
 } from '../../packages/contracts/connections.ts'
-import { templateFor, type Inputs } from '../../packages/contracts/catalog.ts'
+import { businessLabel, templateFor, type Inputs } from '../../packages/contracts/catalog.ts'
 import { objectLabels } from '../../packages/contracts/kube-objects.ts'
 import { dnsRecord } from '../../packages/contracts/domain-health.ts'
 import { monitorRule } from '../../packages/contracts/monitor.ts'
 import { runtimeBinding } from '../../packages/contracts/runtime.ts'
 import type { Project, ResourceConfig } from './config.ts'
-import { authorize, digest, loadConfig, pluginGroups, independentCheck } from './config.ts'
+import {
+  authorize,
+  digest,
+  loadConfig,
+  pluginGroups,
+  businessIssue,
+  independentHttp,
+} from './config.ts'
 import type { Context } from './context.ts'
 import { Problem, requireThat } from './errors.ts'
 
@@ -50,7 +58,11 @@ export function connectionInventory(project: Project): ConnectionInventory {
     add(
       r.type,
       'resource/' + r.id,
-      r.name + ' · ' + r.id + (r.type === 'kubeobject' ? ' · ' + objectLabels[r.target.kind] : ''),
+      r.name +
+        ' · ' +
+        r.id +
+        (r.type === 'kubeobject' ? ' · ' + objectLabels[r.target.kind] : '') +
+        (r.type === 'http' ? ' · ' + businessLabel(r.acceptance?.kind) : ''),
     )
   for (const rule of project.dependencies ?? [])
     installed.push({
@@ -162,7 +174,10 @@ function resource(kind: string, v: Inputs, key: Reference): ResourceConfig {
     ...(v.auth === 'yes' ? { bearer: key('TOKEN', 'operator') } : {}),
   }
   switch (kind) {
-    case 'http':
+    case 'http': {
+      const acceptance = businessFromPlan(v)
+      return { ...service, type: kind, ...(acceptance ? { acceptance } : {}) }
+    }
     case 'node':
       return { ...service, type: kind }
     case 'search':
@@ -364,7 +379,8 @@ function write(project: Project, row: Draft, key: Reference) {
       project.resources.push(resource(kind, v, key))
   }
 }
-function problems(p: Project) {
+function problems(p: Project, previous: Project, changes: Draft[]) {
+  const keys = new Set(changes.map((c) => c.key))
   const issues: string[] = []
   const targets = new Set(p.resources.map((r) => r.id))
   for (const rule of p.dependencies ?? []) {
@@ -389,12 +405,25 @@ function problems(p: Project) {
     }
   }
   for (const env of p.environments) {
+    const issue = businessIssue(p, env)
+    const prior = previous.environments.find((e) => e.id === env.id)
+    if (
+      issue &&
+      (!prior ||
+        !businessIssue(previous, prior) ||
+        keys.has('environment/' + env.id) ||
+        env.checks.some((id) => keys.has('resource/' + id)) ||
+        (keys.has('promotion') && p.promotionPath?.includes(env.id)))
+    )
+      issues.push(issue)
     for (const id of env.checks)
       if (!p.resources.some((r) => r.id === id && r.environment === env.id))
         issues.push('环境 ' + env.id + ' 缺少同环境检查项 ' + id + '。')
   }
   const occupied = new Set<string>()
   for (const resource of p.resources) {
+    if (resource.type === 'http' && resource.acceptance && !independentHttp(p, resource))
+      issues.push('资源 ' + resource.id + ' 需独立于下发、状态查询和 Kubernetes 控制面地址。')
     if (resource.type !== 'runtime' && (resource.type !== 'kubernetes' || !resource.image)) continue
     const env = p.environments.find((e) => e.id === resource.environment)
     if (!env || env.delivery !== 'webhook' || !env.checks.includes(resource.id) || !resource.bearer)
@@ -412,14 +441,7 @@ function problems(p: Project) {
       issues.push('请为 ' + resource.id + ' 配置包名匹配的持续集成。')
     if (occupied.has(resource.environment)) issues.push('同一环境只能绑定一个部署目标。')
     occupied.add(resource.environment)
-    if (
-      resource.type === 'runtime' &&
-      env &&
-      (!env.checks.some((id) =>
-        p.resources.some((r) => r.id === id && independentCheck(r, resource)),
-      ) ||
-        (env.delivery === 'webhook' && env.url === resource.url))
-    )
+    if (resource.type === 'runtime' && env?.delivery === 'webhook' && env.url === resource.url)
       issues.push('环境 ' + env.id + ' 需要独立业务检查和分开的读写地址。')
   }
   return [...new Set(issues)]
@@ -460,7 +482,7 @@ export function compileConnections(
     }
     write(updated, row, key)
   }
-  const issues = problems(updated)
+  const issues = problems(updated, project, plan.changes)
   for (const row of plan.changes)
     if (
       row.kind === 'kubernetes' &&

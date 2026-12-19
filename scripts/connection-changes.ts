@@ -218,6 +218,12 @@ function policy(project: Project, key: string) {
       const item = project.resources.find((i) => i.id === id)
       if (!item) return
       const base = { type: item.type, environment: item.environment }
+      if (item.type === 'http' && item.acceptance)
+        return {
+          ...base,
+          acceptance: item.acceptance.kind,
+          ruleDigest: hashObject(item.acceptance),
+        }
       if (item.type === 'kubeobject') return { ...base, target: item.target }
       if (item.type === 'runtime') return { ...base, target: item.target }
       if (item.type === 'kubernetes')
