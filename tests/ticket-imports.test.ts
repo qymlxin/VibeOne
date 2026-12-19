@@ -357,3 +357,32 @@ test('a fresh process can replay a committed request and inspect receipts but mu
   )
   assert.equal(child.status, 0, child.stderr)
 })
+
+test('re-import preserves the original ticket and its link during withdrawal and after restoration', (t) => {
+  const { ctx, store } = environment(t)
+  const payload = prepare(ctx, [original])
+  act(ctx, payload)
+  const [ticket] = store.list('ONE', 'intake')
+  const ref = act(ctx, { type: 'requirement.create', items: [ticket!.id], value: sampleBrief })
+  const paused = act(ctx, {
+    type: 'requirement.withdraw',
+    id: ref.id,
+    version: ref.version,
+    iteration: null,
+    reason: 'Scope review',
+  })
+  const check = () => {
+    const same = preview(ctx, [original])
+    assert.equal(same.added, 0)
+    assert.equal(same.token, undefined)
+    assert.equal(same.items[0]?.existing?.requirement, ref.id)
+    assert.equal(preview(ctx, [{ ...original, body: 'Different text' }]).conflicts, 1)
+    assert.equal(store.count('ONE', 'intake'), 1)
+    assert.equal(store.count('ONE', 'requirement'), 1)
+    assert.equal(store.count('ONE', 'replyAddress'), 0)
+    assert.equal(store.count('ONE', 'run'), 0)
+  }
+  check()
+  act(ctx, { type: 'requirement.restore', id: ref.id, version: paused.version, reason: 'Approved' })
+  check()
+})

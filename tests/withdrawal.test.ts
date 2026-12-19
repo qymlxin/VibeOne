@@ -11,6 +11,9 @@ import { Plugins } from '../apps/server/plugins.ts'
 import { activeIteration, iterationDetails, availableWork } from '../apps/server/iteration-views.ts'
 import { detail } from '../apps/server/views.ts'
 import { notifications } from '../apps/server/notifications.ts'
+import { ownedWork } from '../apps/server/ownership.ts'
+import { acceptBuild, latestBuild, parseBuild } from '../apps/server/builds.ts'
+import { buildEvent, quality } from './build-fixture.ts'
 import type { Permission } from '../packages/contracts/model.ts'
 import { command } from '../packages/contracts/commands.ts'
 import { scenario, sampleBrief } from './fixtures.ts'
@@ -374,4 +377,66 @@ test('a delivered item can neither disappear through withdrawal nor return throu
   store.atomic(() => store.save('ONE', 'requirement', { ...read(), stage: 'done' }))
   assert.equal(lock(), undefined)
   for (const input of [withdraw(), restore()]) assert.throws(() => act(input), /已交付/)
+})
+
+test('restoring after a departure exposes invalid assignments for handover and keeps the original submitted plan', (t) => {
+  const { ctx, advance, read, project, id, act, withdraw, restore } = setup(t)
+  advance('development')
+  const prior = read().designs.at(-1)!.submittedPlan
+  act(withdraw())
+  project.members = project.members.filter((m) => m.id !== 'developer')
+  const missing = () => ownedWork(ctx('product'), {})
+  assert.equal(missing().total, 0)
+  act(restore())
+  const item = missing().items[0]!
+  assert.equal(item.id, id)
+  assert.deepEqual(
+    item.positions.map((p) => [p.task?.id, p.health]),
+    [
+      ['T-1', 'missing'],
+      ['T-2', 'missing'],
+    ],
+  )
+  act({
+    type: 'requirement.handover',
+    owner: 'admin',
+    reason: 'Continued coverage',
+    assignments: item.positions.map(({ from, task }) => ({ ...ref(item), from, taskId: task!.id })),
+  })
+  assert.equal(missing().total, 0)
+  assert.ok(read().tasks.every((task) => task.owner === 'admin'))
+  assert.deepEqual(read().designs.at(-1)!.submittedPlan, prior)
+})
+
+test('withdrawal invalidates old build adoption while a submitted revision keeps its approved evidence', (t) => {
+  const { store, project, id, read, advance, change, act, withdraw, restore } = setup(t, {
+    quality,
+  })
+  advance('development')
+  for (const task of read().tasks)
+    change({ type: 'task.move', taskId: task.id, status: 'done', evidence: 'PR 41' }, 'developer')
+  const upload = (external: string) =>
+    acceptBuild(
+      store,
+      project,
+      parseBuild(buildEvent(id, read().version, external), {
+        'content-type': 'application/cloudevents+json',
+      }),
+    )
+  const obsolete = upload('B1')
+  act(withdraw())
+  assert.throws(() => upload('B2'), /已撤回/)
+  act(restore())
+  assert.equal(latestBuild(store, project, read()), undefined)
+  const submit = (build: string) =>
+    change({ type: 'review.submit', build, evidence: 'PR 41' }, 'developer')
+  assert.throws(() => submit(obsolete.id), /构建/)
+  submit(upload('B3').id)
+  const submitted = read()
+  assert.equal(submitted.stage, 'codeReview')
+  assert.ok(submitted.build)
+  act(withdraw())
+  act(restore())
+  assert.equal(read().submittedRevision, submitted.submittedRevision)
+  assert.deepEqual(latestBuild(store, project, read()), submitted.build)
 })
