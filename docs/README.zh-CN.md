@@ -17,6 +17,7 @@
 - [原型验证](design/delivery/validation.zh-CN.md)
 - [需求原型走查](design/delivery/wireframes.zh-CN.md)
 - [服务与存储](design/delivery/service.zh-CN.md)
+- [关联需求](design/delivery/follow-up.zh-CN.md)
 - [业务澄清](design/delivery/clarification.zh-CN.md)
 - [新实例向导](design/delivery/setup.zh-CN.md)
 - [身份管理](design/delivery/identity.zh-CN.md)

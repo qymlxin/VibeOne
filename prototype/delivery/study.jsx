@@ -1,3 +1,4 @@
+import { FollowStudy } from './follow-study.jsx'
 import { ClarifyStudy } from './clarify-study.jsx'
 import { SetupStudy } from './setup-study.jsx'
 import { EvidenceStudy } from './evidence-study.jsx'
@@ -952,7 +953,9 @@ function AccessStudy() {
   )
 }
 createRoot(document.getElementById('root')).render(
-  location.hash === '#clarification' ? (
+  location.hash === '#follow-up' ? (
+    <FollowStudy Modal={Modal} />
+  ) : location.hash === '#clarification' ? (
     <ClarifyStudy Modal={Modal} />
   ) : location.hash === '#setup' ? (
     <SetupStudy Modal={Modal} />
