@@ -1,3 +1,9 @@
+import {
+  deploymentObject,
+  isComplete,
+  selectedContainer,
+} from '../../packages/contracts/kubernetes.ts'
+import { pinnedDigest, artifactDigest } from '../../packages/contracts/images.ts'
 import { Client } from 'pg'
 import { z } from 'zod'
 import type { Probe } from '../../packages/contracts/model.ts'
@@ -7,24 +13,12 @@ import { requireThat } from './errors.ts'
 import { observing } from './environments.ts'
 import { limitedText } from './http.ts'
 
-type Sample = Pick<Probe, 'status' | 'summary'>
+type Sample = Pick<Probe, 'status' | 'summary' | 'image'>
 const measured = (ok: boolean, summary: string): Sample => ({
   status: ok ? 'healthy' : 'unhealthy',
   summary,
 })
 const unknown = (summary: string): Sample => ({ status: 'unknown', summary })
-const deployment = z.object({
-  kind: z.literal('Deployment'),
-  metadata: z.object({ name: z.string(), namespace: z.string(), generation: z.number().int() }),
-  spec: z.object({ replicas: z.number().int().nonnegative().default(1) }),
-  status: z.object({
-    observedGeneration: z.number().int(),
-    replicas: z.number().int().nonnegative().default(0),
-    availableReplicas: z.number().int().nonnegative().default(0),
-    updatedReplicas: z.number().int().nonnegative().default(0),
-    readyReplicas: z.number().int().nonnegative().default(0),
-  }),
-})
 const sample = z.tuple([z.number(), z.string().trim().min(1)])
 const prometheus = z.object({
   status: z.literal('success'),
@@ -88,7 +82,11 @@ async function checkPostgres(r: Extract<ResourceConfig, { type: 'postgres' }>, c
     await client.end()
   }
 }
-async function sampleResource(config: Config, r: ResourceConfig): Promise<Sample> {
+async function sampleResource(
+  config: Config,
+  r: ResourceConfig,
+  expected?: string,
+): Promise<Sample> {
   if (r.type === 'postgres') return checkPostgres(r, config)
   const time = Date.now()
   let url = new URL(r.url)
@@ -115,30 +113,39 @@ async function sampleResource(config: Config, r: ResourceConfig): Promise<Sample
   if (r.type === 'node') return nodeSummary(body)
   const json: unknown = JSON.parse(body)
   if (r.type === 'kubernetes') {
-    const { metadata, status, spec } = deployment.parse(json)
-    const desired = spec.replicas
-    if (metadata.name !== r.deployment || metadata.namespace !== r.namespace)
-      return unknown('目标不匹配')
-    const healthy =
-      desired > 0 &&
-      status.observedGeneration === metadata.generation &&
-      [
-        status.replicas,
-        status.readyReplicas,
-        status.updatedReplicas,
-        status.availableReplicas,
-      ].every((count) => count === desired)
-    return measured(
-      healthy,
-      'Ready ' +
-        status.readyReplicas +
-        '/' +
-        desired +
-        ' · Updated ' +
-        status.updatedReplicas +
-        ' · Available ' +
-        status.availableReplicas,
+    const data = deploymentObject.parse(json)
+    const { metadata, spec, status } = data
+    if (
+      metadata.name !== r.deployment ||
+      metadata.namespace !== r.namespace ||
+      metadata.deletionTimestamp
     )
+      return unknown('目标不匹配或已删除')
+    if (spec.paused) return measured(false, '工作负载已暂停')
+    const replicas =
+      'Ready ' +
+      status.readyReplicas +
+      '/' +
+      spec.replicas +
+      ' · Updated ' +
+      status.updatedReplicas +
+      ' · Available ' +
+      status.availableReplicas
+    if (!r.image) return measured(isComplete(data), replicas)
+    if (metadata.uid !== r.image.uid) return unknown('工作负载 UID 已变化，请核对目标')
+    const container = selectedContainer(data, r.image.container)
+    const digest = container && pinnedDigest(container.image, r.image.repository)
+    if (!digest) return measured(false, replicas + ' · 容器、仓库或镜像摘要不匹配')
+    const image = { uid: metadata.uid, generation: metadata.generation, digest }
+    if (expected !== undefined && digest !== expected)
+      return { ...measured(false, replicas + ' · 镜像与已批准版本不符'), image }
+    return {
+      ...measured(
+        isComplete(data),
+        replicas + ' · ' + (expected ? '镜像已匹配 ' : '当前镜像 ') + digest.slice(0, 19) + '…',
+      ),
+      image,
+    }
   }
   if (r.type === 'prometheus') {
     const { data } = prometheus.parse(json)
@@ -171,9 +178,13 @@ async function sampleResource(config: Config, r: ResourceConfig): Promise<Sample
       r.maxLines,
   )
 }
-export async function measure(config: Config, resource: ResourceConfig): Promise<Sample> {
+export async function measure(
+  config: Config,
+  resource: ResourceConfig,
+  expected?: string,
+): Promise<Sample> {
   try {
-    return await sampleResource(config, resource)
+    return await sampleResource(config, resource, expected)
   } catch {
     return unknown('连接失败、超时或返回格式不匹配')
   }
@@ -189,10 +200,15 @@ export class Probes {
     requireThat(!this.live.has(key), '资源正在检查，请稍后再试', 409)
     this.live.add(key)
     try {
-      const link = observing(store, project.id, resource.environment, id)
+      const observed = observing(store, project.id, resource.environment, id)
+      const link = observed?.link
+      const expected =
+        observed && resource.type === 'kubernetes' && resource.image
+          ? (artifactDigest(observed.artifact, project.quality!.package) ?? 'invalid')
+          : undefined
       const started = performance.now(),
         startedAt = store.now()
-      const result = await measure(config, resource)
+      const result = await measure(config, resource, expected)
       const latencyMs = Math.round(performance.now() - started)
       return store.atomic(() => {
         const probe = store.insert(project.id, 'probe', {

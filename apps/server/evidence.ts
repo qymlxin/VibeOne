@@ -191,6 +191,7 @@ export function freezeEvidence(store: Store, item: Requirement, event: AuditEven
         actor: o.checkedBy.id,
         startedAt: o.startedAt,
         latencyMs: o.latencyMs,
+        image: o.image,
       })),
     recoveries: recoveries(store, p, item),
   })

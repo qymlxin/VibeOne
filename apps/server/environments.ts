@@ -32,5 +32,8 @@ export function observing(store: Store, project: string, environment: string, re
   if (!owning || owning.plan.state !== 'observing' || !owning.plan.checks.includes(resource)) return
   const latest = owning.plan.attempts.at(-1)
   if (latest?.action !== 'deploy' || latest.state !== 'succeeded') return
-  return { requirement: owning.requirement, attempt: latest.id }
+  return {
+    link: { requirement: owning.requirement, attempt: latest.id },
+    artifact: owning.plan.artifact,
+  }
 }

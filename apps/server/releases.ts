@@ -159,6 +159,11 @@ function observationEvidence(store: Store, project: Project, item: Requirement) 
       Date.parse(probe.startedAt) > now ||
       now - Date.parse(probe.startedAt) > maxAge ||
       probe.status !== 'healthy' ||
+      (r.type === 'kubernetes' &&
+        r.image &&
+        (probe.image?.uid !== r.image.uid ||
+          !release.image ||
+          probe.image.digest !== artifactDigest(release.artifact, release.image.package))) ||
       probe.resourceRevision !== resourceRevision(r)
     ) {
       issues.push(

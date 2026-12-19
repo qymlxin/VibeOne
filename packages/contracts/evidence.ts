@@ -163,6 +163,13 @@ export const deliverySnapshot = z.strictObject({
       actor: id,
       startedAt: time,
       latencyMs: z.int().nonnegative(),
+      image: z
+        .strictObject({
+          uid: z.uuid(),
+          generation: revision,
+          digest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+        })
+        .optional(),
     }),
   ),
   recoveries: z.array(

@@ -336,6 +336,7 @@ export interface Resource {
   environment: string
 }
 export interface Probe extends RecordBase {
+  image?: { uid: string; generation: number; digest: string }
   requirement?: string
   attempt?: string
   resource: string

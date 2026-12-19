@@ -5,7 +5,9 @@ import { fixture, scenario, loopback, testKey, type WithoutRef } from './fixture
 import { buildEvent, quality, artifact } from './build-fixture.ts'
 import { acceptBuild, parseBuild } from '../apps/server/builds.ts'
 import { boundImage } from '../apps/server/config.ts'
-import { Pipelines, releaseCommand } from '../apps/server/releases.ts'
+import { readEvidence } from '../apps/server/evidence.ts'
+import { Probes } from '../apps/server/probes.ts'
+import { confirm, Pipelines, releaseCommand } from '../apps/server/releases.ts'
 import { readDeployment, type Deployment } from '../packages/plugin-sdk/src/index.ts'
 import {
   toDigest,
@@ -179,4 +181,99 @@ test('an image release freezes the checked destination and signs the same bindin
   assert.deepEqual(received[0]?.image, target)
   assert.equal(received[0]?.fallback, fallback)
   assert.equal(received[0]?.artifact, artifact)
+})
+
+test('ready replicas on a drifted, paused or replaced workload cannot close a verified deployment', async (t) => {
+  const app = { name: 'api', image: image.repository + '@' + previous }
+  const expected = 'sha256:' + 'c'.repeat(64)
+  const object = {
+    kind: 'Deployment',
+    metadata: {
+      name: target.deployment,
+      namespace: target.namespace,
+      generation: 7,
+      uid: target.uid,
+      annotations: { private: 'private-marker' },
+    },
+    spec: {
+      replicas: 2,
+      paused: false,
+      template: {
+        spec: { containers: [{ name: 'another', image: 'outside.example/private-marker' }, app] },
+      },
+    },
+    status: {
+      replicas: 2,
+      readyReplicas: 2,
+      updatedReplicas: 2,
+      availableReplicas: 2,
+      observedGeneration: 7,
+    },
+  }
+  const url = await loopback(t, (req, res) => {
+    if (req.method === 'POST') {
+      req.resume()
+      res.writeHead(202).end()
+      return
+    }
+    assert.equal(req.headers.authorization, 'Bearer ' + testKey('READ_ONLY'))
+    assert.equal(req.url, '/apis/apps/v1/namespaces/shop/deployments/orders')
+    res.end(JSON.stringify(object))
+  })
+  const s = ready(t, url)
+  const probe = new Probes()
+  const check = () => {
+    s.tick()
+    return probe.run(s.ctx('operator'), s.config, 'app')
+  }
+  const baseline = await check()
+  assert.equal(baseline.status, 'healthy')
+  assert.deepEqual(baseline.image, { generation: 7, uid: target.uid, digest: previous })
+  s.act(plan)
+  s.dispatch()
+  await new Pipelines(s.config, s.store).drain()
+  const attempt = s.latest().attempts[0]!
+  assert.equal(attempt.state, 'waiting')
+  confirm(s.store, s.project, 'live', {
+    requirement: s.id,
+    attempt: attempt.id,
+    artifact,
+    success: true,
+    evidence: 'Rollout complete',
+  })
+  const finish = () => s.act({ type: 'release.close', evidence: 'Ready' })
+  assert.throws(finish, /健康/)
+  const drift = await check()
+  assert.equal(drift.status, 'unhealthy')
+  assert.match(drift.summary, /镜像与已批准版本不符/)
+  assert.throws(finish, /健康/)
+  for (const input of [
+    'other.example/orders@' + expected,
+    image.repository + ':stable',
+    expected,
+  ]) {
+    app.image = input
+    assert.equal((await check()).status, 'unhealthy')
+  }
+  app.image = image.repository + '@' + expected
+  object.spec.paused = true
+  assert.equal((await check()).status, 'unhealthy')
+  object.spec.paused = false
+  object.metadata.uid = randomUUID()
+  assert.equal((await check()).status, 'unknown')
+  object.metadata.uid = target.uid
+  object.status.observedGeneration = 6
+  assert.equal((await check()).status, 'unhealthy')
+  assert.throws(finish, /健康/)
+  object.status.observedGeneration = 7
+  assert.equal((await check()).status, 'healthy')
+  finish()
+  const { snapshot } = readEvidence(s.ctx(), s.id)
+  assert.equal(snapshot.observations[0]?.image?.digest, expected)
+  assert.equal(snapshot.observations[0]?.image?.generation, 7)
+  assert.doesNotMatch(
+    JSON.stringify([s.store.history('ONE'), s.store.list('ONE', 'probe'), snapshot]),
+    /private-marker/,
+  )
+  assert.doesNotMatch(JSON.stringify(snapshot), /registry\.example/)
 })
