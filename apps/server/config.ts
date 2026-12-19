@@ -211,6 +211,7 @@ const projectSchema = z.strictObject({
     .optional(),
   alertKey: secretRef.optional(),
   metricsKey: secretRef.optional(),
+  auditKey: secretRef.optional(),
   quality: z
     .strictObject({
       key: secretRef,
@@ -390,6 +391,7 @@ export function loadConfig(input: unknown, read: SecretReader = readSecret): Con
       project.intakeKey,
       project.alertKey,
       project.metricsKey,
+      project.auditKey,
       project.quality?.key,
       project.github?.secret,
       project.gitlab?.secret,

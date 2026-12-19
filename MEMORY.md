@@ -308,3 +308,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Verified the original f592aa0 release through schema 4 to 5 with six configured identities, 17 business records, 117 audit events, one delivery archive, fresh writes and refused downgrade in both paths.
 - Scope audit downloads to administrators and optional read-only collectors, use the minimal plugin event envelope and pin explicit audit intervals.
 - Prototype #audit-export passed keyboard, dark and light layouts at 1440, 390 and 320 pixels, invalid positions, canceled loading, retry and a two-batch download preview.
+- Add protected administrator and dedicated read-only machine endpoints with distinct credentials. Checked 1,003 interleaved events per project, concurrent additions, drift and cross-project position refusal.

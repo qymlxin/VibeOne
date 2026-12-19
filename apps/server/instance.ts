@@ -164,6 +164,7 @@ export function inventory(config: Config) {
       bot: p.bot?.provider ?? 'off',
       alerts: !!p.alertKey,
       metrics: !!p.metricsKey,
+      audit: !!p.auditKey,
       resources: p.resources.length,
       environments: p.environments.length,
       production: p.environments.filter((e) => e.production).length,

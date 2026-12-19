@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { auditBatch, auditQuery } from '../packages/contracts/audit.ts'
 import { usageReport, usageQuery } from '../packages/contracts/usage-schema.ts'
 import { readinessReport } from '../packages/contracts/readiness.ts'
 import { linkQuery, linkedRequirements } from '../packages/contracts/links.ts'
@@ -35,6 +36,7 @@ const shapes = {
   LinkedRequirements: linkedRequirements,
   ReadinessReport: readinessReport,
   UsageReport: usageReport,
+  AuditBatch: auditBatch,
   DraftRequest: draftInput,
   Ticket: eventInput,
   GitHubIssues: issue,
@@ -77,6 +79,7 @@ const securitySchemes = {
   build: bearer('Project quality.key'),
   receipt: bearer('Environment receiptKey'),
   metrics: bearer('Project metricsKey'),
+  audit: bearer('Read-only project auditKey'),
   jira: {
     type: 'apiKey',
     in: 'header',
@@ -104,8 +107,8 @@ const header = (name: string, value: z.ZodType, required = true) => ({
   required,
   schema: schema(value),
 })
-function query() {
-  const obj = schema(pageQuery)
+function query(shape: z.ZodType = pageQuery) {
+  const obj = schema(shape)
   return Object.entries(obj.properties ?? {}).map(([name, part]) => ({
     in: 'query',
     name,
@@ -179,6 +182,23 @@ function api(version: string) {
     ],
     result: 'UsageReport',
   })
+  for (const [endpoint, auth, operationId] of [
+    [p + 'audit-export', 'member', 'exportAudit'],
+    ['/api/audit/{project}', 'audit', 'collectAudit'],
+  ] as const) {
+    add('get', endpoint, {
+      operationId,
+      auth,
+      summary:
+        auth === 'member'
+          ? 'Export a bounded project audit interval as an administrator'
+          : 'Collect minimal audit events using a dedicated project key',
+      description:
+        'Ascending by project sequence. Pass tail=1 alone for the last batch or after=0 to start. Persist cursor as after and reuse through until more is false. Limits are 1 to 500. Reconcile invalidated positions on HTTP 409.',
+      parameters: query(auditQuery),
+      result: 'AuditBatch',
+    })
+  }
   add('get', p + 'queue', {
     operationId: 'queue',
     summary: 'Read a page from a project queue',

@@ -31,6 +31,7 @@ import { cloudEvent, github } from './channels.ts'
 import { receiveBuild, parseBuild } from './builds.ts'
 import { readiness } from './readiness.ts'
 import { usage } from './usage.ts'
+import { exportAudit } from './audit-export.ts'
 import { metrics } from './metrics.ts'
 import { acceptAlerts } from './incidents.ts'
 import { detail, links, pageQuery, page, workspace } from './views.ts'
@@ -141,6 +142,15 @@ export async function createServer(options: ServerOptions) {
       return usage(sessions(req), req.query, demo)
     },
   )
+  app.get(
+    base + '/audit-export',
+    { config: { rateLimit: { max: 30, timeWindow: 60000 } } },
+    async (req) => {
+      const { member, project } = sessions(req)
+      authorize(member, 'admin')
+      return exportAudit(store, project.id, req.query)
+    },
+  )
   app.get(base + '/connections', async (req) => installedConnections(sessions(req)))
   app.post(
     base + '/connections/preview',
@@ -211,6 +221,15 @@ export async function createServer(options: ServerOptions) {
       'application/cloudevents+json',
       { parseAs: 'string' },
       machineApi.getDefaultJsonParser('error', 'error'),
+    )
+    machineApi.get(
+      '/api/audit/:project',
+      { config: { rateLimit: { max: 90, timeWindow: 60000 } } },
+      async (req) => {
+        const p = getProject(config, projectId(req))
+        machine(req, config, p.auditKey)
+        return exportAudit(store, p.id, req.query)
+      },
     )
     machineApi.get('/api/metrics/:project', async (req, reply) => {
       const p = getProject(config, projectId(req))

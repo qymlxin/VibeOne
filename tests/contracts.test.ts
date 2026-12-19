@@ -48,7 +48,8 @@ test('each documented API operation exists with matching parameters, credentials
     }
   assert.ok(seen.has('previewRuntime'))
   assert.ok(seen.has('previewConnections'))
-  assert.equal(seen.size, 27)
+  assert.equal(seen.size, 29)
+  assert.ok(seen.has('exportAudit') && seen.has('collectAudit'))
   assert.ok(seen.has('usage'))
   assert.ok(seen.has('readiness'))
   const serialized = JSON.stringify(api)

@@ -51,6 +51,7 @@ export function secureAccess(
       p.intakeKey,
       p.alertKey,
       p.metricsKey,
+      p.auditKey,
       p.quality?.key,
       ...p.environments.map((e) => (e.delivery === 'webhook' ? e.receiptKey : undefined)),
     ]
