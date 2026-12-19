@@ -480,3 +480,63 @@ summary {
 .run-body .foldout {
   background: var(--bg);
 }
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 2px 0 12px;
+  margin-bottom: 8px;
+}
+.toolbar .search {
+  max-width: 100%;
+  width: min(324px, 42vw);
+  margin: 0;
+}
+.toolbar .filters {
+  margin: 0;
+}
+.toolbar .filters button {
+  height: 35px;
+}
+.toolbar .search input {
+  min-width: 0;
+}
+.row-controls {
+  margin-top: 12px;
+}
+.record .row-controls .link {
+  padding: 5px;
+}
+.record .row-controls:empty {
+  display: none;
+}
+.incident p,
+.asset p {
+  font-size: 13px;
+}
+.destination .content {
+  max-width: 1110px;
+}
+.destination .heading p {
+  max-width: 660px;
+}
+.lookup .pager {
+  border-top: 0;
+}
+@media (max-width: 760px) {
+  .toolbar .search {
+    width: 100%;
+  }
+  .toolbar .grow {
+    display: none;
+  }
+  .destination .heading {
+    align-items: flex-start;
+  }
+  .destination .heading h1 {
+    font-size: 23px;
+  }
+}
