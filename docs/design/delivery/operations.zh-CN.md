@@ -23,3 +23,9 @@
 ## 运行镜像边界
 
 [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/#install-strategy) 可能将不同版本的生产包放在各工作区内。[运行镜像](https://docs.docker.com/build/building/multi-stage/) 同时保留生产依赖阶段的根依赖与服务端子目录。排除完整构建目录和宿主机依赖。以受限用户实际加载服务模块，检查两个编程 SDK 都不可解析。在虚拟机配置出口代理时也直接访问回环地址。复用同一挂载目录重建容器，检查原项目和数据仍可用。
+
+## 真实资源验证
+
+为可复现的 Linux 演练，在私有临时目录运行仅采集内存的 [node_exporter](https://github.com/prometheus/node_exporter) 和使用[文件存储的 Loki](https://grafana.com/docs/loki/latest/configure/examples/configuration-examples/)。仅监听回环随机端口。核对真实内存读数。通过 [Loki API](https://grafana.com/docs/loki/latest/reference/loki-http-api/) 写入模拟日志，验证错误阈值可以改变结论、不返回原文、断连不能通过。演练独立于服务进程，结束时停止临时服务。
+
+集群验证采用一次性 [K3s](https://docs.k3s.io/cli/server)，不挂载主机目录、不读取已有集群上下文、不开放外部端口。[导入本地镜像](https://docs.k3s.io/add-ons/import-images)，先对基础清单做服务端预演。若缺少 [ReadWriteOncePod](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) 所需的存储，则仅在演练中替换卷。通过[最小权限示例](../../../deploy/examples/monitoring/role.yaml)为短期凭据开放指定 Deployment 的读取权限。分别验证就绪、副本数降为零和读取其他对象被拒绝。生产基础清单保持独立。
