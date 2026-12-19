@@ -13,6 +13,8 @@ A finance team needs to reconsider the columns in an export. **Withdrawal** remo
 
 The example export remains in its original stage with tasks and reviews visible. Delivery edits, comments, new links, follow-ups, AI execution, build submission and business replies are unavailable. Product members and administrators can inspect earlier **回告记录** for supported sources. These actions send no completion message to the requester. A repeated source delivery or matching historical import preserves the original link. Existing operational incidents remain actionable.
 
+Check [delivery dependencies](requirement-dependencies.md) before confirming. A withdrawn prerequisite keeps downstream release plans on hold. The downstream team can wait for restoration and delivery or remove the link with a recorded reason. Withdrawing a downstream requirement preserves its prerequisites for restoration.
+
 ## Resolve a blocked withdrawal
 
 | What you see | Next step |

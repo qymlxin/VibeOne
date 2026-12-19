@@ -22,7 +22,7 @@ Open **迭代计划** in the project. Every member can read the plans. A product
 | 已交付 | Delivered requirements at stage `done` divided by total scope. Completed tasks alone contribute nothing. |
 | 已过整天 | Full calendar days elapsed since the start, capped at the length of the plan. Both endpoints count. Use UTC for all dates. |
 | 已逾期 | An unfinished requirement passed the earlier of its own due date and the iteration end. The row shows the original due date when set. |
-| 有阻塞 | One or more current signals, such as an unavailable owner, unanswered question, returned design, failed build or acceptance check, uncertain release receipt or unmet observation condition. |
+| 有阻塞 | One or more current signals, such as an [outstanding delivery prerequisite](requirement-dependencies.md), unavailable owner, unanswered question, returned design, failed build or acceptance check, uncertain release receipt or unmet observation condition. |
 
 A requirement can be both blocked and overdue. Filter by owner, title or key to investigate. A plan ending May 6 accepts new work through May 6 UTC. On May 7 it remains open for transfers, date corrections and closure. An expired plan with unfinished work shows **超期**. With no work left it shows **待结项**.
 
@@ -30,7 +30,7 @@ A requirement can be both blocked and overdue. Filter by owner, title or key to 
 
 Choose **结项** and review the full scope, including rows hidden by filters. If five of eight have shipped, the closed report will show **5 / 8**. Expand **核对未完成需求** to review the other three. Choose one destination for them, either **退回待排期** or an unexpired plan with a later end date and room for all three. For multiple destinations, move individual items before closing. If nothing remains, skip the destination.
 
-Enter a closing note and choose **确认结项**. This action is permanent. The source, destination and audit events commit together. A changed plan, new delivery progress or UTC date rollover may invalidate the review. Reload, inspect the new totals and make a fresh decision.
+Enter a closing note and choose **确认结项**. This action is permanent. The source, destination and audit events commit together. A changed plan, a different prerequisite ID, new delivery progress or UTC date rollover may invalidate the review. Reload, inspect the new totals and make a fresh decision.
 
 Open **结项记录** to see who closed the plan, when, why, where unfinished work went and what the team had delivered. Later progress in the destination leaves the original **5 / 8** unchanged. A requirement link always opens the current version. Treat the internal report and audit text as project data.
 

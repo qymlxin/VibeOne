@@ -5,7 +5,7 @@
 ## Guides
 
 1. [Install a company instance and configure identity](guides/install.md) · [Prepare Compose and Helm](guides/installer.md)
-2. [Deliver a requirement and run official SDK workers](guides/workflow.md) · [Rehearse SDK acceptance](guides/sdk-acceptance.md) · [Plan an iteration](guides/iterations.md) · [Personal notifications](guides/notifications.md) · [Hand over responsibilities](guides/ownership-handover.md) · [Withdraw or restore a requirement](guides/requirement-withdrawal.md)
+2. [Deliver a requirement and run official SDK workers](guides/workflow.md) · [Rehearse SDK acceptance](guides/sdk-acceptance.md) · [Plan an iteration](guides/iterations.md) · [Personal notifications](guides/notifications.md) · [Hand over responsibilities](guides/ownership-handover.md) · [Withdraw or restore a requirement](guides/requirement-withdrawal.md) · [Coordinate prerequisites](guides/requirement-dependencies.md)
 3. [Import historical tickets](guides/ticket-imports.md) · [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
 4. [Deploy, monitor, back up and restore](guides/operations.md) · [Offline diagnostics](guides/support.md) · [Kubernetes backup and cutover](guides/claim-recovery.md)
 5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
@@ -46,6 +46,7 @@
 - [Assigned work](design/delivery/ownership.md)
 - [Ownership handover](design/delivery/ownership-handover.md)
 - [Requirement withdrawal and restoration](design/delivery/requirement-withdrawal.md)
+- [Delivery prerequisites between requirements](design/delivery/requirement-dependencies.md)
 - [Change review](design/delivery/code-review.md)
 - [Project readiness](design/delivery/readiness.md)
 - [Independent draft publication](design/delivery/review-drafts.md)
