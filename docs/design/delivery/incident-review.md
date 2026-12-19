@@ -53,3 +53,7 @@ Add one incident reason to the existing selector. A compact row shows the incide
 ## A hands-on example
 
 Reuse the verified response detail, history and correction rows. On a fresh database keep VO-121 open and add one recovered export incident to VO-128. Show a previous shift, handoff, reviewed cause and two outstanding items. One belongs to the current user. The other has evidence ready for verification. Link from delivery, notifications and the corrective queue. Use normal commands, no model results. Preserve all existing workspaces.
+
+## Share the existing analysis form
+
+Both routes that open the incident panel already depend on the run form. The production build reports that its separate dynamic import cannot create a separate chunk. Keep the route boundary, render the same form directly and preserve the reviewed fields, loading states for remote data, checks and focus return. Follow [React lazy](https://react.dev/reference/react/lazy) and [Vite code splitting](https://vite.dev/guide/features.html#dynamic-import). Check the existing incident prototype, bundle output and browser submissions without making a model request.

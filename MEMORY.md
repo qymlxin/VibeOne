@@ -741,3 +741,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Debian 13 verified both NGINX 1.26.3 and Traefik 3.8.3 with six checks including authorized metrics using an explicit default HTTPS port. Record the separate offline domain results.
 - Explain why a legacy Compose attempt can remain uncertain after restoring the exact override bytes. The in-memory driver and journal reproduction kept the active attempt after a file identity change. Preserve evidence and avoid retrying an ambiguous deployment.
 - Debian 13 ARM64 verified Compose interruption after replacing the override, journal restart, confirmed recovery with only a failure receipt, then normal deployment and rollback. The separate full host run passed 23 scenarios across 11 engines including all four gateway modes.
+- Review the incident form dependency graph after the browser build flagged a redundant lazy import. Preserve the validated prototype and remote checks.
