@@ -55,6 +55,54 @@ const card = (section, kind, title, about, icon, fields = [], repeat = false) =>
   credential: '密钥由运维人员在部署主机上配置。',
 })
 const catalog = [
+  card(
+    '基础设施',
+    'monitor',
+    '定时巡检',
+    '连续未通过时创建事件，健康后自动恢复。',
+    Activity,
+    [
+      { id: 'id', title: '资源编号', placeholder: 'orders-api' },
+      {
+        id: 'interval',
+        title: '检查间隔',
+        type: 'select',
+        initial: '60',
+        options: [
+          ['30', '30 秒'],
+          ['60', '1 分钟'],
+          ['300', '5 分钟'],
+          ['900', '15 分钟'],
+          ['3600', '1 小时'],
+        ],
+      },
+      {
+        id: 'failures',
+        title: '触发次数',
+        initial: '3',
+        type: 'number',
+        hint: '连续未通过次数，含未知，1 至 10 次。',
+      },
+      {
+        id: 'recoveries',
+        title: '恢复次数',
+        initial: '2',
+        type: 'number',
+        hint: '连续健康次数，1 至 10 次。',
+      },
+      {
+        id: 'severity',
+        title: '事件级别',
+        type: 'select',
+        initial: 'warning',
+        options: [
+          ['warning', '警告'],
+          ['critical', '严重'],
+        ],
+      },
+    ],
+    true,
+  ),
   card('业务收集', 'feishu', '飞书', '通过长连接接收指定群聊中的业务消息。', MessageSquare, chat),
   card('业务收集', 'dingtalk', '钉钉', '订阅企业应用消息，限制允许接入的会话。', Inbox, [
     ...chat,

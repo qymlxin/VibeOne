@@ -255,3 +255,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The host card lists all supported engines. Prototype and Chrome checks cover narrow-screen search and keyboard access.
 - Bilingual guides describe private control paths, route installation, gateway checks and NGINX migration. Supervisor parsed the server example and systemd verified the user unit.
 - Designed opt-in scheduled resource checks, separate observation evidence, incident thresholds, maintenance and recovery holds with compact accessible history.
+- Verified the monitoring prototype and no-secret connection card at three widths, both themes, read-only state, unknown samples, recovery, pause and retry.

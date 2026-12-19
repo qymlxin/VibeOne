@@ -1,0 +1,140 @@
+.monitor-band,
+.monitor-heading {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.monitor-band {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin: 12px 0;
+  color: var(--dim);
+}
+.monitor-band > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.monitor-band .link {
+  margin-left: auto;
+  font-size: 13px;
+}
+.monitor-band .monitor-bars {
+  width: 156px;
+}
+.monitor-bars {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  align-items: center;
+  max-width: 100%;
+}
+.monitor-bars i {
+  display: block;
+  border-radius: 2px;
+  background: var(--line);
+  height: 8px;
+}
+.monitor-bars i.healthy {
+  background: var(--ok);
+  height: 15px;
+}
+.monitor-bars i.unhealthy {
+  background: var(--bad);
+  height: 21px;
+}
+.monitor-bars i.unknown {
+  background: var(--warn);
+  height: 10px;
+}
+:is(.monitor-band, .monitor-panel) .healthy:not(i) {
+  color: var(--ok);
+}
+:is(.monitor-band, .monitor-panel) .unhealthy:not(i) {
+  color: var(--bad);
+}
+:is(.monitor-band, .monitor-panel) .unknown:not(i) {
+  color: var(--warn);
+}
+.monitor-heading {
+  justify-content: space-between;
+}
+.monitor-heading strong {
+  font-size: 16px;
+}
+.monitor-panel {
+  overflow-wrap: anywhere;
+}
+.monitor-panel .monitor-bars {
+  margin: 12px 0;
+}
+.monitor-panel ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.monitor-panel li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.monitor-panel li span:last-child {
+  min-width: 64px;
+  text-align: right;
+  color: var(--dim);
+}
+.monitor-panel p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 8px 0;
+  color: var(--dim);
+}
+.monitor-panel p.error {
+  color: var(--bad);
+}
+.monitor-panel p.warn {
+  color: var(--warn);
+}
+.monitor-panel h4 {
+  margin: 14px 0 6px;
+}
+.monitor-panel .actions button {
+  font-size: 13px;
+  gap: 5px;
+}
+@media (max-width: 440px) {
+  .monitor-band {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 8px;
+  }
+  .monitor-band .monitor-bars {
+    width: 100%;
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .monitor-band strong {
+    grid-column: 2;
+  }
+  .monitor-band .link {
+    grid-column: 1/-1;
+    margin-left: 0;
+    justify-self: start;
+  }
+  .monitor-panel li {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .monitor-panel .actions {
+    gap: 6px;
+  }
+}
