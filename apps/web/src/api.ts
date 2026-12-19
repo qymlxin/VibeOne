@@ -8,6 +8,7 @@ import type {
   QueueName,
 } from '../../../packages/contracts/views.ts'
 import type { Applied, Command } from '../../../packages/contracts/commands.ts'
+import type { Source } from '../../../packages/contracts/model.ts'
 import type { Tab, View, route } from './labels.ts'
 
 export const client = new QueryClient({
@@ -72,7 +73,12 @@ export function useEndpoint<T>(path: string, interval?: number) {
     refetchInterval: interval,
   })
 }
-export function usePage<K extends QueueName>(kind: K, scope = 'all', search = '', resource = '') {
+export function usePage<K extends QueueName>(
+  kind: K,
+  scope = 'all',
+  search = '',
+  { resource, source }: { resource?: string; source?: Source | '' } = {},
+) {
   const [from, setFrom] = useState({ query: '', offset: 0 })
   const [q, set] = useState(search)
   useEffect(() => {
@@ -81,6 +87,7 @@ export function usePage<K extends QueueName>(kind: K, scope = 'all', search = ''
   }, [search])
   const params = new URLSearchParams({ kind, scope, q, limit: '40' })
   if (resource) params.set('resource', resource)
+  if (source) params.set('source', source)
   const query = params.toString()
   const offset = from.query === query ? from.offset : 0
   const result = useEndpoint<Page<QueueMap[K]>>('/queue?' + query + '&offset=' + offset)

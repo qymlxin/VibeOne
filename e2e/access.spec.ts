@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
 import { Webhook } from 'standardwebhooks'
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import {
@@ -865,6 +866,7 @@ test('a signed GitLab issue appears once with its trusted project link and no si
     'https://gitlab.example/orders/team/shop/-/issues/17',
   )
   await page.keyboard.press('Escape')
+  await expect(entry.locator('.message')).toBeFocused()
   await entry.getByRole('checkbox').focus()
   await page.keyboard.press('Space')
   await expect(entry.getByRole('checkbox')).toBeChecked()
@@ -1126,4 +1128,90 @@ test('Kubernetes image plans bind the reviewed digest and reject a stale or inva
   await expect(dialog).toContainText('shop / orders')
   await expect(dialog).toContainText('容器 · api')
   await expect(button('批准计划')).toHaveCount(0)
+})
+
+test('Jira and manually captured feedback can be merged across channel filters without disclosing settings', async ({
+  page,
+  request,
+}, info) => {
+  const payload = readFileSync('deploy/examples/jira.json', 'utf8')
+  const headers = {
+    'content-type': 'application/json',
+    'x-hub-signature':
+      'sha256=' + createHmac('sha256', testKey('JIRA_INTAKE_KEY')).update(payload).digest('hex'),
+  }
+  for (const duplicate of [false, true]) {
+    const res = await request.post(privateUrl + '/api/hooks/ONE/jira', { data: payload, headers })
+    expect(res.ok()).toBe(true)
+    expect((await res.json()).duplicate).toBe(duplicate)
+  }
+  await page.goto(privateUrl + '/#/ONE/integrations')
+  await login(page, 'product')
+  const { dialog, button, click, fill, submit } = desk(page)
+  const row = page.locator('.integration .wide-row').filter({ hasText: 'Jira Cloud' })
+  await expect(row).toContainText('项目 SHOP')
+  await expect(row).not.toContainText('JIRA_INTAKE_KEY')
+  await page.goto(privateUrl + '/#/ONE/inbox')
+  const source = page.getByRole('combobox', { name: '收件来源' })
+  await source.selectOption('jira')
+  await click('录入消息')
+  await fill('text', '线下反馈补充核对时间')
+  await submit()
+  await expect(source).toHaveValue('')
+  await source.selectOption('jira')
+  const ticket = page.locator('.intake').filter({ hasText: 'SHOP-217' })
+  await expect(page.locator('.intake')).toHaveCount(1)
+  await expect(ticket).toContainText('叶筱')
+  await ticket.locator('.message').click()
+  await expect(dialog.getByRole('link')).toHaveAttribute(
+    'href',
+    'https://example.atlassian.net/browse/SHOP-217',
+  )
+  await page.keyboard.press('Escape')
+  await expect(ticket.locator('.message')).toBeFocused()
+  await ticket.getByRole('checkbox').focus()
+  await page.keyboard.press('Space')
+  await expect(ticket.getByRole('checkbox')).toBeChecked()
+  await source.focus()
+  for (const mode of ['light', 'dark'] as const) {
+    await page.evaluate((m) => (document.documentElement.dataset.theme = m), mode)
+    for (const width of [1360, 875, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 780 })
+      const overflow = await page
+        .locator('main,.toolbar,.selection,.filters,.intake,.content')
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((n) => n.clientWidth && n.scrollWidth > n.clientWidth + 2)
+            .map((n) => n.className),
+        )
+      expect(overflow, mode + ' ' + width).toEqual([])
+      if (width === (mode === 'light' ? 1360 : 320))
+        await page.screenshot({ path: info.outputPath('jira-' + mode + '.png') })
+    }
+    const a11y = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(a11y.violations.map((v) => v.id)).toEqual([])
+  }
+  await page.getByPlaceholder('搜索消息、发件人或来源').fill('__no_match__')
+  await expect(page.getByText('没有匹配的收件。')).toBeVisible()
+  await button('清除筛选').focus()
+  await page.keyboard.press('Enter')
+  await expect(source).toBeFocused()
+  await source.selectOption('manual')
+  const manual = page.locator('.intake').filter({ hasText: '线下反馈补充核对时间' })
+  await manual.getByRole('checkbox').check()
+  await click('已选 2 条')
+  await expect(dialog).toContainText('SHOP-217')
+  await expect(dialog).toContainText('线下反馈补充核对时间')
+  await page.keyboard.press('Escape')
+  await click('合并建单')
+  await expect(dialog.locator('[name=description]')).toHaveValue(
+    /提交人[\s\S]*线下反馈补充核对时间/,
+  )
+  await page.keyboard.press('Escape')
+  await click('已忽略')
+  await expect(page.locator('.selection')).toHaveCount(0)
+  await click('待整理')
+  await expect(manual.getByRole('checkbox')).not.toBeChecked()
 })

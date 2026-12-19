@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ChevronRight,
   CircleMinus,
@@ -9,14 +9,25 @@ import {
   Undo2,
   X,
 } from 'lucide-react'
-import { allowed, type Intake } from '../../../packages/contracts/model.ts'
+import { allowed, type Intake, type Source } from '../../../packages/contracts/model.ts'
 import { useApp, usePage, request } from './api.ts'
+import './source-filter.css'
 import { sourceText, when } from './labels.ts'
 import { Icon, Form, Modal, PageShell, value } from './ui.tsx'
 import { DefinitionForm, type Draft } from './forms.tsx'
 import { SourceDetails } from './work.tsx'
 import { Entries, RequirementPicker, Toolbar } from './collection.tsx'
 
+const channels: Source[] = [
+  'feishu',
+  'dingtalk',
+  'jira',
+  'github',
+  'gitlab',
+  'cloudevents',
+  'manual',
+  'incident',
+]
 type Mode = 'add' | 'link' | 'dismiss' | 'restore' | 'bot' | 'preview'
 type Scope = Intake['state'] | 'all'
 function manual(entries: Intake[]): Draft {
@@ -35,7 +46,9 @@ export function Inbox() {
   const [mode, open] = useState<Mode>(),
     [initial, draft] = useState<Draft>()
   const items = picked.map((i) => i.id)
-  const page = usePage('intake', scope, q)
+  const [source, setSource] = useState<Source | ''>('')
+  const picker = useRef<HTMLSelectElement>(null)
+  const page = usePage('intake', scope, q, { source })
   const canSort = allowed(ws.member, 'product')
   const canPick = canSort && (scope === 'pending' || scope === 'dismissed')
   const bot = ws.draftBot === 'ark' ? '火山方舟' : '阿里云百炼'
@@ -72,7 +85,22 @@ export function Inbox() {
         scope={scope}
         change={change}
         filters={{ pending: '待整理', linked: '已关联', dismissed: '已忽略', all: '全部' }}
-      />
+      >
+        <select
+          aria-label="收件来源"
+          className={'source-select' + (source ? ' active' : '')}
+          ref={picker}
+          value={source}
+          onChange={(e) => setSource(channels.find((k) => k === e.target.value) ?? '')}
+        >
+          <option value="">全部来源</option>
+          {channels.map((channel) => (
+            <option key={channel} value={channel}>
+              {sourceText[channel]}
+            </option>
+          ))}
+        </select>
+      </Toolbar>
       {canPick && !!picked.length && (
         <div className="selection">
           <button className="link" onClick={() => read(picked)}>
@@ -112,7 +140,25 @@ export function Inbox() {
       <Entries
         query={page}
         empty={
-          q ? '没有匹配的收件。' : scope === 'pending' ? '待整理收件已清空。' : '此分类没有消息。'
+          source || q.trim()
+            ? '没有匹配的收件。'
+            : scope === 'pending'
+              ? '待整理收件已清空。'
+              : '此分类没有消息。'
+        }
+        emptyAction={
+          source || q.trim() ? (
+            <button
+              className="link"
+              onClick={() => {
+                setSource('')
+                search('')
+                picker.current?.focus()
+              }}
+            >
+              清除筛选
+            </button>
+          ) : undefined
         }
       >
         {(i) => (
@@ -189,6 +235,7 @@ export function Inbox() {
               key,
             )
             search('')
+            setSource('')
             change('pending')
             page.jump(0)
           }}

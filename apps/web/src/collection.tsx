@@ -13,10 +13,12 @@ export function Entries<T>({
   query,
   children,
   empty,
+  emptyAction,
 }: {
   query: Window<T>
   children: (item: T) => ReactNode
   empty: string
+  emptyAction?: ReactNode
 }) {
   if (!query.data) return <Waiting error={query.error} retry={query.refetch} />
   return (
@@ -28,7 +30,7 @@ export function Entries<T>({
           <Pager page={query.data} jump={query.jump} />
         </>
       ) : (
-        <Empty>{empty}</Empty>
+        <Empty action={emptyAction}>{empty}</Empty>
       )}
     </>
   )

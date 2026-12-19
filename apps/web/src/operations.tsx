@@ -317,7 +317,7 @@ function ProbeState({ probe }: { probe?: Probe }) {
   )
 }
 function ProbeLog({ resource, close }: Close & { resource: Asset }) {
-  const history = usePage('probe', 'all', '', resource.id)
+  const history = usePage('probe', 'all', '', { resource: resource.id })
   return (
     <Modal title={resource.name + ' · 检查记录'} close={close}>
       <Entries query={history} empty="还没有检查记录。">

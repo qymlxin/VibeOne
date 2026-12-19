@@ -31,6 +31,13 @@ Object.assign(cfg, {
   users: [...cfg.users, { id: 'employee', subject: 'staff-id' }],
 })
 Object.assign(cfg.projects[0]!, {
+  jira: {
+    site: 'https://example.atlassian.net',
+    projectId: '10007',
+    projectKey: 'SHOP',
+    label: 'delivery',
+    secret: 'JIRA_INTAKE_KEY',
+  },
   gitlab: {
     projectId: 42,
     projectUrl: 'https://gitlab.example/orders/team/shop',
@@ -118,6 +125,7 @@ Object.assign(cfg, {
       alertKey: undefined,
       github: undefined,
       gitlab: undefined,
+      jira: undefined,
       members: [
         { id: 'admin', name: 'CI Owner', roles: ['admin'] },
         { id: 'reviewer', name: 'CI Review', roles: ['reviewer'] },
