@@ -29,3 +29,7 @@ Traefik 3.8.3 使用专用 `websecure` 入口和受监视的[文件提供器目�
 使用首尾锚定的 [NGINX 条件](https://nginx.org/en/docs/http/ngx_http_rewrite_module.html#if)，将域名中的点按字面量匹配，继续转发原始 Host。保留 Traefik 现有的 Host 透传。使用 Node 的[原始请求头键值对](https://nodejs.org/api/http.html#messagerawheaders)识别[重复的 Host 字段](https://www.rfc-editor.org/rfc/rfc9112.html#section-3.2)，即使归一化后的映射仅保留首个值也要拒绝。覆盖纯域名、混合大小写、显式 443、其他端口、非法后缀、重复主机、错误 Origin 和 Bearer 权限隔离。保持直连就绪探针行为。
 
 国际化域名使用 `xn--` 开头的 ASCII 标签。单靠 DNS 字符检查会放过 `xn--x.corp.test` 等错误编码，导致服务启动失败。Compose、Helm、Linux 主机服务和两款代理共用站点域名校验。在已有语法限制之后，用浏览器和 [Node.js](https://github.com/nodejs/node/blob/v22.22.0/lib/internal/url.js) 使用的 [URL 标准](https://url.spec.whatwg.org/#concept-domain-to-ascii)解析并核对域名，结果必须与原 ASCII 名称一致。沿用现有字段报错和确认交互，无需新增界面状态。同时在指南记录替换 [Compose 覆盖文件](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)与更新服务之间中断的处置限制，保持不确定日志受保护。
+
+### 跨浏览器校验证据
+
+Chrome 159 的普通 ASCII URL 构造器接受 `xn--x.corp.test`、`corp.xn--u` 和 `xn--a.test`，Node 22.22 拒绝这三种输入。[Chromium 的主机规范化实现](https://github.com/chromium/chromium/blob/main/url/url_canon_host.cc)区分纯 ASCII 与国际化域名（IDNA）处理流程。仅校验 `xn--` 标签时，使用一个等价的 U+3002 域名分隔符。[Unicode UTS #46](https://www.unicode.org/reports/tr46/) 在 IDNA 处理中将其映射为 ASCII 点。解析结果与已通过语法筛选的原域名完全一致时才接受。等价分隔符仅用于本地解析调用，不改写输入域名，不向安装文件输出 Unicode 域名。使用 Chrome 和 Node 离线验证无效与有效国际化域名。
