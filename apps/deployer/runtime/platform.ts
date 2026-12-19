@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { runtimeProbeMs, type RuntimeVersion } from '../../../packages/contracts/runtime.ts'
 import { hash } from './bundles.ts'
+import { prefixHeader } from './forwarding.ts'
 
 export type Snapshot = {
   current: RuntimeVersion
@@ -82,6 +83,7 @@ export function probe(
   host?: string,
   hostname = '127.0.0.1',
   signal?: AbortSignal,
+  forwardedPrefix?: string,
 ): Promise<{ healthy: boolean; release?: string; route?: string; timedOut?: boolean }> {
   const deadline = AbortSignal.timeout(runtimeProbeMs)
   return new Promise((resolve) => {
@@ -91,7 +93,11 @@ export function probe(
         port,
         path,
         method: 'GET',
-        headers: { ...(host ? { host } : {}), 'cache-control': 'no-store' },
+        headers: {
+          ...(host ? { host } : {}),
+          ...(forwardedPrefix ? { [prefixHeader]: forwardedPrefix } : {}),
+          'cache-control': 'no-store',
+        },
         agent: false,
         signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
       },

@@ -4,6 +4,7 @@ import {
   checkTraffic,
   toRouteFile,
 } from '../../../packages/contracts/gateway-rules.ts'
+import { selectedPrefixes } from '../../../packages/contracts/gateway-diff.ts'
 import { renderSite } from './sites.ts'
 import { gatewayProbes } from './gateway-probes.ts'
 import { ensureEdge, edgeReady, reloadEdge, validateEdge } from './edge.ts'
@@ -29,12 +30,11 @@ async function staged(profile: GateProfile, digest: string, signal?: AbortSignal
     signal,
   )
   const identity = await fileIdentity(path)
-  const rows = checkTraffic(
-    allowedPaths(profile),
-    JSON.parse(await checkedText(path, checksum, signal)),
-  )
+  const paths = allowedPaths(profile)
+  const stripPrefixes = selectedPrefixes(paths)
+  const rows = checkTraffic(paths, JSON.parse(await checkedText(path, checksum, signal)))
   return {
-    version: { digest, ...toRouteFile(rows) },
+    version: { digest, ...toRouteFile(rows), ...(stripPrefixes ? { stripPrefixes } : {}) },
     async recheck() {
       await verifyBundle(releases, digest, signal)
       if (identity !== (await fileIdentity(path)))

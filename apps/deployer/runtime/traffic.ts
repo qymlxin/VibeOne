@@ -14,8 +14,9 @@ import { stagedTraffic } from './gateway.ts'
 import { packBundle } from './bundles.ts'
 
 export async function exportTraffic(spec: HostDestination, profile: GateProfile, digest: string) {
-  const { digest: verified, ...file } = await stagedTraffic(profile, digest)
-  return buildTemplate(spec, profile, file, verified)
+  const version = await stagedTraffic(profile, digest)
+  const file = version.routes ? { routes: version.routes } : { traffic: version.traffic }
+  return buildTemplate(spec, profile, file, version.digest)
 }
 
 async function localJson(file: string): Promise<unknown> {

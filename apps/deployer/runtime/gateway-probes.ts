@@ -1,6 +1,7 @@
 import { gatewayLimits, type RuntimeVersion } from '../../../packages/contracts/runtime.ts'
 import type { GateProfile } from './profile.ts'
 import { probe } from './platform.ts'
+import { currentMarker } from './forwarding.ts'
 import { sitePaths } from './sites.ts'
 
 type Versions = { current?: RuntimeVersion; candidate?: RuntimeVersion }
@@ -8,6 +9,7 @@ type Check = {
   address: string
   port: number
   path: string
+  forwardedPrefix?: string
   expected?: { release: string; marker?: string }
 }
 type Result = 'passed' | 'failed' | 'timeout'
@@ -16,7 +18,7 @@ function checks(profile: GateProfile, { current, candidate }: Versions) {
   const live: Check[] = []
   const direct = new Map<string, Check>()
   function include(version: RuntimeVersion, active: boolean) {
-    for (const { prefix, marker, peers } of sitePaths(profile, version)) {
+    for (const { prefix, marker, peers, forwardedPrefix } of sitePaths(profile, version)) {
       const path = prefix + profile.probe.slice(1)
       // Live markers are independent evidence, even if a peer shares the listener address.
       if (active)
@@ -26,9 +28,24 @@ function checks(profile: GateProfile, { current, candidate }: Versions) {
           path,
           expected: { release: version.digest, marker },
         })
+      const upstream = forwardedPrefix ? profile.probe : path
       for (const { pool, host, port } of peers) {
-        const key = JSON.stringify(['GET', profile.host, path, pool, host, port, '2xx'])
-        direct.set(key, { address: host, port, path })
+        const key = JSON.stringify([
+          'GET',
+          profile.host,
+          upstream,
+          forwardedPrefix,
+          pool,
+          host,
+          port,
+          '2xx',
+        ])
+        direct.set(key, {
+          address: host,
+          port,
+          path: upstream,
+          ...(forwardedPrefix ? { forwardedPrefix } : {}),
+        })
       }
     }
   }
@@ -86,12 +103,19 @@ export function gatewayProbes(profile: GateProfile, read: typeof probe = probe) 
         try {
           await run(signal, async () => {
             const { port, path, address, expected } = check
-            const response = await read(port, path, profile.host, address, signal)
+            const response = await read(
+              port,
+              path,
+              profile.host,
+              address,
+              signal,
+              check.forwardedPrefix,
+            )
             if (
               !response.healthy ||
               (expected &&
                 (response.release !== expected.release ||
-                  (expected.marker && response.route !== expected.marker)))
+                  !currentMarker(expected.marker, response.route)))
             )
               stop.abort(response.timedOut ? 'timeout' : 'failed')
           })

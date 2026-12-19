@@ -1,9 +1,11 @@
 import { allowedPaths, checkTraffic } from '../../../packages/contracts/gateway-rules.ts'
 import type { RuntimeVersion } from '../../../packages/contracts/runtime.ts'
 import type { GateProfile } from './profile.ts'
+import { prefixHeaders, routeIdentities, type Forwarding } from './forwarding.ts'
+import { selectedPrefixes } from '../../../packages/contracts/gateway-diff.ts'
 import { edgeFile } from './edge.ts'
 
-export type SitePath = {
+export type SitePath = Forwarding & {
   prefix: string
   marker?: string
   peers: { pool: string; host: string; port: number; weight: number }[]
@@ -11,11 +13,15 @@ export type SitePath = {
 
 export function sitePaths(profile: GateProfile, version: RuntimeVersion): SitePath[] {
   const file = version.routes ? { routes: version.routes } : { traffic: version.traffic }
-  const routes = checkTraffic(allowedPaths(profile), file)
+  const allowed = allowedPaths(profile)
+  const routes = checkTraffic(allowed, file)
+  if (JSON.stringify(version.stripPrefixes) !== JSON.stringify(selectedPrefixes(allowed)))
+    throw Error('Forwarding policy mismatch')
+  const identities = routeIdentities(allowed)
   return routes
     .map(({ prefix, traffic }, i) => ({
       prefix,
-      ...(profile.paths ? { marker: 'r' + (i + 1) } : {}),
+      ...identities[i]!,
       peers: traffic.map(({ pool, weight }) => {
         const peer = profile.pools.find((p) => p.pool === pool)
         if (!peer) throw Error('Undeclared pool')
@@ -32,6 +38,10 @@ function nginxPath(key: string, route: SitePath, digest: string) {
       '    location ' + location + ' {',
       '        proxy_set_header Host $host;',
       '        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;',
+      ...prefixHeaders(route).map(
+        ([key, value]) => '        proxy_set_header ' + key + ' ' + (value || '""') + ';',
+      ),
+      ...(route.forwardedPrefix ? ['        proxy_redirect off;'] : []),
       '        proxy_hide_header X-VibeOne-Release;',
       '        add_header X-VibeOne-Release "' + digest + '" always;',
       ...(marker
@@ -40,7 +50,7 @@ function nginxPath(key: string, route: SitePath, digest: string) {
             '        add_header X-VibeOne-Route "' + marker + '" always;',
           ]
         : []),
-      '        proxy_pass http://' + key + ';',
+      '        proxy_pass http://' + key + (route.forwardedPrefix ? '/' : '') + ';',
       '    }',
     ]
   }
@@ -95,10 +105,15 @@ export function renderSite(profile: GateProfile, version: RuntimeVersion) {
       rule,
       ...(marker ? { priority: 100 + prefix.length } : {}),
       service: key,
-      middlewares: [key],
+      middlewares: route.forwardedPrefix ? [key + '-strip', key] : [key],
     }
+    if (route.forwardedPrefix)
+      middlewares[key + '-strip'] = { stripPrefix: { prefixes: [route.forwardedPrefix] } }
     middlewares[key] = {
       headers: {
+        ...(route.forwardedPrefix !== undefined
+          ? { customRequestHeaders: Object.fromEntries(prefixHeaders(route)) }
+          : {}),
         customResponseHeaders: {
           'X-VibeOne-Release': digest,
           ...(marker ? { 'X-VibeOne-Route': marker } : {}),

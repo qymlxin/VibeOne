@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { prefixHeaders } from './forwarding.ts'
 import type { SitePath } from './sites.ts'
 import { localSocket, type Invoke } from './platform.ts'
 
@@ -19,17 +20,28 @@ const admin = 'caddy-admin.sock'
 const address = (p: Edge) => 'unix/' + join(p.home, admin)
 const unit = (p: Edge) => p.name + '.service'
 
-function caddyProxy(p: Edge, { peers, marker }: SitePath, digest: string) {
+function caddyProxy(p: Edge, route: SitePath, digest: string) {
+  const { peers, marker, forwardedPrefix } = route
   const factor = peers.map((x) => x.weight).reduce(divisor)
-  return [
+  const proxy = [
     '\t\treverse_proxy ' +
-      (marker ? '@' + marker + ' ' : '') +
+      (marker && !forwardedPrefix ? '@' + marker + ' ' : '') +
       peers.map((x) => x.host + ':' + x.port).join(' ') +
       ' {',
     '\t\t\tlb_policy weighted_round_robin ' + peers.map((x) => x.weight / factor).join(' '),
     '\t\t\theader_up Host ' + p.host,
+    ...prefixHeaders(route).map(
+      ([name, value]) => '\t\t\theader_up ' + (value ? name + ' ' + value : '-' + name),
+    ),
     '\t\t\theader_down X-VibeOne-Release ' + digest,
     ...(marker ? ['\t\t\theader_down X-VibeOne-Route ' + marker] : []),
+    '\t\t}',
+  ]
+  if (!forwardedPrefix) return proxy
+  return [
+    '\t\troute @' + marker + ' {',
+    '\t\t\turi strip_prefix ' + forwardedPrefix,
+    ...proxy.map((line) => '\t' + line),
     '\t\t}',
   ]
 }
@@ -38,11 +50,11 @@ function caddyProxy(p: Edge, { peers, marker }: SitePath, digest: string) {
 export function edgeFile(p: Edge, paths: SitePath[], digest: string) {
   const listen = '127.0.0.1:' + p.port
   const banner = '# VibeOne ' + digest
-  const multiple = paths.length > 1
+  const marked = paths.some((r) => r.marker)
   if (p.kind === 'caddy') {
     // The normal path matcher ignores case. Generate anchored RE2 patterns only
     // from validated literal segments, and retain order with a route block.
-    const routes = multiple
+    const routes = marked
       ? [
           ...paths.flatMap(({ marker, prefix }) => [
             '\t@' + marker + ' {',
@@ -87,7 +99,7 @@ export function edgeFile(p: Edge, paths: SitePath[], digest: string) {
   }
   const group = 'vo_' + p.name
   const backend = ({ marker }: SitePath) => group + '_' + (marker ?? 'upstream')
-  const frontend = multiple
+  const frontend = marked
     ? [
         ...paths.flatMap(({ marker, prefix }) => [
           '    acl approved_' + marker + ' path_beg ' + prefix,
@@ -128,6 +140,16 @@ export function edgeFile(p: Edge, paths: SitePath[], digest: string) {
       '',
       'backend ' + backend(r),
       '    balance roundrobin',
+      ...prefixHeaders(r).map(
+        ([name, value]) =>
+          '    http-request ' + (value ? 'set-header ' + name + ' ' + value : 'del-header ' + name),
+      ),
+      ...(r.forwardedPrefix
+        ? [
+            '    http-request set-path / if { path -m str ' + r.forwardedPrefix + ' }',
+            '    http-request replace-path ^' + r.prefix + '(.*)$ /\\1',
+          ]
+        : []),
       '    http-response set-header X-VibeOne-Release ' + digest,
       ...(r.marker ? ['    http-response set-header X-VibeOne-Route ' + r.marker] : []),
       ...r.peers.map(
