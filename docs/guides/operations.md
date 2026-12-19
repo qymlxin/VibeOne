@@ -93,6 +93,8 @@ For reproducible local tests run as an unprivileged user with a new scratch dire
 
 ## Back up and recover
 
+For Kubernetes volumes use the [signed claim backup, rehearsal and cutover guide](claim-recovery.md). The commands below apply on a trusted host.
+
 Use the SQLite backup API through the commands below on the volume-owning host. Use a unique destination each time. Protect snapshot directories with encryption, access control and your retention policy. The manifest and SHA-256 checksum help detect damage. Keep and authenticate the trusted manifest separately. The snapshot includes private messages and code evidence. Back up secrets, configuration, source repositories and worker checkouts separately.
 
 ```sh

@@ -7,7 +7,7 @@
 1. [Install a company instance and configure identity](guides/install.md) · [Prepare Compose and Helm](guides/installer.md)
 2. [Deliver a requirement and run official SDK workers](guides/workflow.md) · [Rehearse SDK acceptance](guides/sdk-acceptance.md) · [Plan an iteration](guides/iterations.md) · [Personal notifications](guides/notifications.md) · [Hand over responsibilities](guides/ownership-handover.md) · [Withdraw or restore a requirement](guides/requirement-withdrawal.md)
 3. [Import historical tickets](guides/ticket-imports.md) · [Integrate chat, tickets, CI, pipeline receipts and subscriptions](guides/integration.md)
-4. [Deploy, monitor, back up and restore](guides/operations.md) · [Offline diagnostics](guides/support.md)
+4. [Deploy, monitor, back up and restore](guides/operations.md) · [Offline diagnostics](guides/support.md) · [Kubernetes backup and cutover](guides/claim-recovery.md)
 5. [Deliver an approved Kubernetes application image](guides/kubernetes.md)
 6. [Deploy services and control gateway traffic](guides/runtimes.md)
 7. [Prepare, activate and revert project connections](guides/connections.md)
@@ -15,6 +15,8 @@
 9. [Resolve review findings](guides/review-threads.md) · [Prepare a verified review draft](guides/review.md)
 
 ## Design records
+
+- [Signed recovery Jobs](design/delivery/claim-recovery.md)
 
 - [Review findings](design/delivery/review-threads.md)
 - [Distribution, offline administration and inventories](design/delivery/distribution.md)

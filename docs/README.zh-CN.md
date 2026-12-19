@@ -7,7 +7,7 @@
 1. [启动企业实例与配置身份](guides/install.zh-CN.md) · [准备 Compose 与 Helm 部署](guides/installer.zh-CN.md)
 2. [交付需求与接入官方 SDK 执行器](guides/workflow.zh-CN.md) · [编码引擎验收](guides/sdk-acceptance.zh-CN.md) · [安排迭代与结转](guides/iterations.zh-CN.md) · [个人通知](guides/notifications.zh-CN.md) · [成员离岗交接](guides/ownership-handover.zh-CN.md) · [撤回与恢复需求](guides/requirement-withdrawal.zh-CN.md)
 3. [导入历史工单](guides/ticket-imports.zh-CN.md) · [对接聊天、工单、构建、发布回执和订阅](guides/integration.zh-CN.md)
-4. [部署、监控、备份与恢复](guides/operations.zh-CN.md) · [离线诊断](guides/support.zh-CN.md)
+4. [部署、监控、备份与恢复](guides/operations.zh-CN.md) · [离线诊断](guides/support.zh-CN.md) · [Kubernetes 备份与切换](guides/claim-recovery.zh-CN.md)
 5. [发布已批准的 Kubernetes 应用镜像](guides/kubernetes.zh-CN.md)
 6. [发布应用与控制网关流量](guides/runtimes.zh-CN.md)
 7. [配置、启用和回退项目接入](guides/connections.zh-CN.md)
@@ -15,6 +15,8 @@
 9. [逐项核对评审问题](guides/review-threads.zh-CN.md) · [核验并创建代码评审草稿](guides/review.zh-CN.md)
 
 ## 设计记录
+
+- [签名恢复任务](design/delivery/claim-recovery.zh-CN.md)
 
 - [评审问题](design/delivery/review-threads.zh-CN.md)
 - [发行、离线管理与组件清单](design/delivery/distribution.zh-CN.md)

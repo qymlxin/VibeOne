@@ -85,6 +85,8 @@ helm upgrade shop "$CHART" -n shop --reset-values -f "$VALUES" --wait --timeout 
 
 Pod 替换后重新读取测试记录，核实生效的镜像摘要。若数据库已升级，恢复旧版本前应将匹配快照还原到新的隔离卷。`helm rollback` 无法逆转数据库迁移。经批准卸载时运行 `helm uninstall shop -n shop --wait`，仅删除交付对象。确认保留的凭据、数据和残留入口，按企业流程处理。删除整个命名空间可能会销毁这些资源。
 
+日常维护从 **Kubernetes / Helm → 备份与恢复** 进入。按[四项签名快照操作](claim-recovery.zh-CN.md)独立备份、演练和受控切换新卷。
+
 ## 验证记录
 
 Helm 3.22.2 和 4.3.3 本地打包渲染通过。Docker Compose 2.26.1 实测读取向导导出的参数。隔离 Debian 13 ARM64 主机使用 K3s v1.36.1+k3s1、Helm 4、[Traefik 3.6.13](https://docs.k3s.io/networking/networking-services) 和 Gateway API v1.4.0。启用受限 Pod 策略的命名空间通过内部 Service 和两类 TLS 入口读到 `SHOP-1`。卸载、重装及切换镜像摘要后仍可读取。PVC、配置、应用 Secret、Gateway 和 TLS Secret 均保留原 UID。本次实验使用 local-path ReadWriteOnce。实际 CSI 驱动、挂载排他性、外部入口、备份和恢复仍需单独验收。

@@ -85,6 +85,8 @@ helm upgrade shop "$CHART" -n shop --reset-values -f "$VALUES" --wait --timeout 
 
 After replacing the Pod, read the test record again and confirm the active image digest. If the schema advanced, restore the matching snapshot to a fresh, isolated volume before reintroducing an older binary. Never rely on `helm rollback` to revert a database migration. For removal after approval, `helm uninstall shop -n shop --wait` deletes only the release objects. Check all retained credentials, data and exposure, then handle their lifecycle through company policy. Deleting the entire namespace can destroy these objects.
 
+For ongoing maintenance, use **Kubernetes / Helm → 备份与恢复**. Follow the [four signed snapshot operations](claim-recovery.md) for an independent backup, rehearsal and controlled switch to a new volume.
+
 ## Verification record
 
 Helm 3.22.2 and 4.3.3 passed local packaging and rendering. Docker Compose 2.26.1 rendered the generated parameters. A disposable Debian 13 ARM64 host ran K3s v1.36.1+k3s1, Helm 4, [Traefik 3.6.13](https://docs.k3s.io/networking/networking-services) and Gateway API v1.4.0. The restricted namespace served `SHOP-1` through the internal Service and both TLS routes. The test read it again after an uninstall, reinstall and a new image digest. The PVC, settings, application Secret, Gateway and TLS Secret kept their UIDs. This test used local-path ReadWriteOnce. Test the actual CSI driver, storage exclusivity, external controller, backup and restore independently.

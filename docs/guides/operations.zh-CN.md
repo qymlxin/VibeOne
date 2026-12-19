@@ -93,6 +93,8 @@ kubectl create secret generic vibeone-credentials --dry-run=client -o yaml \
 
 ## 备份与恢复
 
+Kubernetes 数据卷请使用[卷签名备份、演练与切换指南](claim-recovery.zh-CN.md)。下方命令在受信任的主机执行。
+
 在持有数据卷的主机上运行以下命令，使用 SQLite 在线备份接口。每次使用新的目标目录。对快照执行加密、访问控制和保留策略。清单与 SHA-256 校验值可检测损坏，可信清单需要独立保存并验证来源。快照包含私密消息和代码证据。密钥、配置、源仓库与执行器检出需分别备份。
 
 ```sh
