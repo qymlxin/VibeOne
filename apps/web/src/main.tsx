@@ -67,8 +67,11 @@ function Brand() {
   )
 }
 
-function Login() {
-  const [error, setError] = useState(''),
+function Login({ methods }: { methods: Session['login'] }) {
+  const [key, chooseKey] = useState(!methods.enterprise)
+  const [error, setError] = useState(
+      location.hash === '#auth-error' ? '企业登录未完成，请重试或联系管理员。' : '',
+    ),
     [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   async function login(e: FormEvent<HTMLFormElement>) {
@@ -77,6 +80,12 @@ function Login() {
     setBusy(true)
     setError('')
     try {
+      if (!key) {
+        const fragment = /^#\/[A-Za-z0-9_/-]{0,240}$/.test(location.hash) ? location.hash : ''
+        const redirect = await request<{ url: string }>('/api/oidc/start', { fragment })
+        location.assign(redirect.url)
+        return
+      }
       const info = await request<Session>('/api/session', { token: field.current?.value })
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
       client.setQueryData(['session'], info)
@@ -94,22 +103,48 @@ function Login() {
           <Brand />
         </div>
         <h1>进入工作空间</h1>
-        <p>使用管理员分配的个人访问密钥登录。</p>
-        <label>
-          访问密钥
-          <input
-            ref={field}
-            type="password"
-            autoComplete="current-password"
-            required
-            autoFocus
-            maxLength={4096}
-          />
-        </label>
+        {key ? (
+          <>
+            <p>使用管理员分配的个人访问密钥登录。</p>
+            <label>
+              访问密钥
+              <input
+                ref={field}
+                type="password"
+                autoComplete="current-password"
+                required
+                autoFocus
+                maxLength={4096}
+              />
+            </label>
+          </>
+        ) : (
+          <p>使用企业身份登录已分配的项目。</p>
+        )}
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
-          {busy ? <LoaderCircle size={16} className="spin" /> : '登录'} <ArrowRight size={16} />
+          {busy ? (
+            <LoaderCircle size={16} className="spin" />
+          ) : key ? (
+            '登录'
+          ) : (
+            methods.enterprise + ' · 单点登录'
+          )}{' '}
+          <ArrowRight size={16} />
         </button>
+        {methods.enterprise && methods.key && (
+          <button
+            type="button"
+            disabled={busy}
+            className="link"
+            onClick={() => {
+              chooseKey(!key)
+              setError('')
+            }}
+          >
+            {key ? '返回企业登录' : '改用个人访问密钥'}
+          </button>
+        )}
       </form>
     </main>
   )
@@ -353,7 +388,7 @@ function App() {
     },
   })
   if (!data) return <Waiting error={error} retry={refetch} />
-  if (!data.user) return <Login />
+  if (!data.user) return <Login methods={data.login ?? { key: true }} />
   const project = data.projects.find((p) => p.id === current.project)?.id ?? data.projects[0]!.id
   return <Shell key={project + data.user.id} session={data} project={project} current={current} />
 }

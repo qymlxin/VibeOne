@@ -6,8 +6,10 @@ import type { WorkOrder } from '../packages/contracts/model.ts'
 
 const project = privateUrl + '/api/projects/ONE'
 async function login(page: Page, id: string) {
+  await page.locator('.access form').waitFor()
+  if (!(await page.getByLabel('访问密钥').isVisible())) await desk(page).click('改用个人访问密钥')
   await page.getByLabel('访问密钥').fill(testKey('USER_' + id.toUpperCase()))
-  await page.getByRole('button', { name: '登录' }).click()
+  await desk(page).click('登录')
   await expect(page.getByRole('navigation')).toBeVisible()
 }
 test('sessions hide private content, reject bad keys and enforce read-only permissions after logout', async ({
@@ -16,6 +18,7 @@ test('sessions hide private content, reject bad keys and enforce read-only permi
   const { click, button } = desk(page)
   await page.goto(privateUrl)
   await expect(page.getByRole('navigation')).toHaveCount(0)
+  await click('改用个人访问密钥')
   await page.getByLabel('访问密钥').fill('wrong')
   await click('登录')
   await expect(page.getByRole('alert')).toContainText('无效')
@@ -26,7 +29,7 @@ test('sessions hide private content, reject bad keys and enforce read-only permi
   expect(cookies.find((c) => c.name.startsWith('vibeone-'))?.httpOnly).toBe(true)
   await page.locator('.account').click()
   await click('退出登录')
-  await expect(button('登录')).toBeVisible()
+  await expect(button('星云集团 · 单点登录')).toBeVisible()
   await login(page, 'viewer')
   await expect(button('新建')).toHaveCount(0)
   await page.getByRole('button', { name: /^收件箱/ }).click()
@@ -209,4 +212,26 @@ test('a three-role handoff yields one editable, evidence-gated design and linked
   await click('查看当前任务')
   await expect(page.locator('.task-detail')).toHaveCount(2)
   await expect(page.locator('.task-detail').last()).toContainText('前置 T-1')
+})
+
+test('enterprise sign-in preserves a safe destination and revokes the app session on sign-out', async ({
+  page,
+}) => {
+  const { click, button } = desk(page)
+  await page.route('https://login.vibeone.invalid/authorize**', async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const callback = new URL(params.get('redirect_uri')!)
+    expect(callback.origin).toBe(privateUrl)
+    callback.searchParams.set('code', params.get('nonce')!)
+    callback.searchParams.set('state', params.get('state')!)
+    await route.fulfill({ status: 302, headers: { location: callback.href } })
+  })
+  await page.goto(privateUrl + '/#/ONE/audit')
+  await click('星云集团 · 单点登录')
+  await expect(page.locator('h1')).toHaveText('审计日志')
+  await expect(page.locator('.account')).toContainText('单点用户')
+  await page.locator('.account').click()
+  await click('退出登录')
+  await expect(button('星云集团 · 单点登录')).toBeVisible()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
 })

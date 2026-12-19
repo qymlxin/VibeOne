@@ -32,6 +32,17 @@
 .account strong {
   display: block;
 }
+.access .primary {
+  white-space: normal;
+  height: auto;
+  min-height: 42px;
+  padding-block: 7px;
+  overflow-wrap: anywhere;
+}
+.access .link {
+  margin-top: 10px;
+  font-size: 13px;
+}
 .logout {
   margin-top: 22px;
 }

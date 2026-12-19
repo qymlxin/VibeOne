@@ -6,6 +6,7 @@ import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
 import { Store } from '../apps/server/store.ts'
 import { settings, testKey } from '../tests/fixtures.ts'
+import { issuer, installIssuer } from './issuer.ts'
 import { demoUrl, port, privateUrl } from './urls.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'vibeone-e2e-'))
@@ -23,7 +24,15 @@ const app = await createServer({
   demo: true,
 })
 const cfg = settings()
-Object.assign(cfg.projects[0]!, { separateReviews: true })
+await installIssuer()
+Object.assign(cfg, {
+  oidc: { issuer, clientId: 'browser-fixture', secret: 'OIDC_SECRET', name: '星云集团' },
+  users: [...cfg.users, { id: 'employee', subject: 'staff-id' }],
+})
+Object.assign(cfg.projects[0]!, {
+  separateReviews: true,
+  members: [...cfg.projects[0]!.members, { id: 'employee', name: '单点用户', roles: ['viewer'] }],
+})
 const access = await createServer({
   config: loadConfig(cfg, testKey),
   store: secured,

@@ -47,3 +47,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Designed enterprise sign-in with a single issuer, preassigned subjects, browser-bound code flow and isolated local sessions. The next gate is the access study.
 - The #enterprise study passed desktop keyboard navigation, error recovery, access-path switching and a 320 px dark layout inspection.
 - Optional enterprise login uses openid-client, single-use browser-bound code flow, checked ID token signatures and exact preassigned subjects. Local issuer responses passed including expiry, wrong state, nonce, subject and replay.
+- Kept private-key and enterprise access separate. Chrome verified the provider redirect, signed local issuer, return to the audit page and local session revocation. All five access tests passed.
