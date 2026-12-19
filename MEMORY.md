@@ -243,3 +243,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - The plugin SDK and build contract accept a change number. Persist before checking, preserve arrival order on retries, compare frozen policy at release and keep only a destination digest and identifiers in the delivery snapshot. Verified stale responses and policy changes.
 - Promoted the merge proof into the build panel. Chrome verified GitHub failures and eligibility, GitLab configuration export, frozen submission, keyboard operation and contrast in both themes.
 - Verified optional wrapping of full branch paths and unsplit short names at 320 pixels using the design and integration views.
+- Documented optional merged change verification, repository approvals and retry semantics in CI and plugin guides.

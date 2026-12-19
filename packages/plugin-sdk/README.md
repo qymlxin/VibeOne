@@ -27,6 +27,8 @@ Use real event identities, policy values and evidence. POST the serialized objec
 
 For projects with `quality.requireRunnerTree` enabled, pass `tree` alongside `commit` in the last argument to `buildFinished`. Both must come from the actual build revision. The helper only formats supplied evidence. See [CI instructions](../../docs/guides/integration.md).
 
+With `quality.merge` enabled, include `change` as a numeric GitHub pull request number or GitLab merge request IID and provide the final merged `commit`. Reuse event IDs only for identical retries. See [merge verification](../../docs/design/delivery/merge.md).
+
 ## Receive signed events
 
 Configure `subscriptions[].events` from `requirement`, `intake`, `design`, `proposal`, `task`, `review`, `build`, `run`, `release`, `incident`, `probe` and `comment`. Subscriptions receive minimal [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md) with event type, subject, time, actor ID, sequence and optional requirement ID. Authenticate before decoding and check the permitted source and type before acting.

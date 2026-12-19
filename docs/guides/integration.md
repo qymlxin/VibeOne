@@ -115,3 +115,23 @@ An administrator can enable manual replies in [Connections](connections.md) for 
 For GitHub, GitLab and Jira Cloud use the separate comment token reference displayed in the plan (`feedback.token`). Grant access only to read the chosen issues and add comments. For Jira use the scoped service account API token, `feedback.cloudId` and the exact site. For Feishu and DingTalk list the allowed subset of incoming conversation IDs (`feedback.conversations`). The app must have messaging permission. Feishu replies to the original message. DingTalk uses `feedback.robotCode` and a matching group callback. Check membership and visibility with the customer before enabling replies.
 
 In the requirement overview a product owner or administrator opens **业务反馈**, selects the original destination and checks the entire text. Only the tracking ID and a fixed progress or clarification message are sent. Confirm each attempt. A receipt means the provider accepted it. Verify actual visibility in a test channel. For missing responses, look up the provider record first and reconcile with a reference. Reconciliation does not send anything. A confirmed miss or refusal allows a fresh attempt while the message is still applicable, up to five attempts. Do not retry ambiguous deliveries.
+
+## Require a reviewed repository merge
+
+In the CI connection, enable **核对仓库合并记录**. Set the canonical HTTPS project URL with exact case (without `/` or `.git` suffix), numeric ID, platform and protected target branch. Provide a dedicated read credential on the service host as `quality.merge.token`. Grant [GitHub pull request read access](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request) or [GitLab project API read access](https://docs.gitlab.com/api/merge_requests/). For manual configuration this is the `merge` field inside `quality`.
+
+```json
+{
+  "provider": "gitlab",
+  "projectUrl": "https://code.example/shop/orders",
+  "projectId": 640,
+  "branch": "main",
+  "token": "SHOP_MERGE_READ"
+}
+```
+
+1. Apply the [reviewed patch](workflow.md) in a clean clone. Open a pull request or merge request in the same repository with a title beginning with `[SHOP-1]`. Replace the example ID with the exact requirement ID. Run the protected branch approval process in the repository and merge. Enforce required reviewers and independent approvals there.
+
+2. From trusted CI, build the final merged commit and send the actual `commit` and numeric `change` (PR number or project-local MR IID) in `customData`. For runner tree matching, also send the exact `tree`. A merge that changes that tree requires another review cycle. A fork, an open change, an unreported merge SHA or an unrelated branch cannot qualify. GitLab's explicit squash SHA is accepted only without a merge SHA.
+
+3. In the task view expand the build checks and inspect the verified link. The newest received build must pass. Duplicate delivery uses the same event ID. To repeat a failed lookup use a new event ID. Frozen delivery evidence records the platform, project ID, number and SHA-256 of the JSON array `[projectUrl, branch]`. No repository token, title or conversation is included. See the [verification rules](../design/delivery/merge.md).

@@ -115,3 +115,23 @@ printf 'Authorization: Bearer %s\n' "$(cat "$INSTANCE/secrets/VIBEONE_OWNER_KEY"
 GitHub、GitLab 和 Jira Cloud 需按计划单独配置评论令牌引用 `feedback.token`，权限仅限读取指定工单和添加评论。Jira 使用限定范围的服务账号 API 令牌、`feedback.cloudId` 和准确的站点。飞书和钉钉在收件白名单内再指定 `feedback.conversations`，为应用开通发消息权限。飞书回复原消息，钉钉需填写 `feedback.robotCode` 并匹配群回调。启用前和客户确认成员范围与可见性。
 
 产品或管理员在需求概览点「业务反馈」，选择原始去向并核对全文。只发送跟进编号和固定进度或澄清文案。每次都需重新确认。回执表示平台受理，请在测试渠道检查实际可见范围。遇到回执丢失先查服务商记录，再填写依据核对。核对操作本身不会发送消息。确认未发出或明确被拒后，仍适用于当前阶段的内容可再次确认重试，最多五次。结果不明时禁止重复外发。
+
+## 核对仓库合并记录
+
+在持续集成接入中开启「核对仓库合并记录」，填写大小写准确的 HTTPS 项目主页地址（去掉末尾的 `/` 或 `.git`）、数字编号、平台及受保护目标分支。在服务端主机单独提供 `quality.merge.token` 所指的只读令牌，授权读取 [GitHub 拉取请求](https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request)或 [GitLab 项目接口](https://docs.gitlab.com/api/merge_requests/)。手工配置时可将以下对象放在 `quality` 中的 `merge` 字段。
+
+```json
+{
+  "provider": "gitlab",
+  "projectUrl": "https://code.example/shop/orders",
+  "projectId": 640,
+  "branch": "main",
+  "token": "SHOP_MERGE_READ"
+}
+```
+
+1. 在干净克隆中应用[已核对的补丁](workflow.zh-CN.md)，同仓库内创建拉取请求或合并请求。标题以 `[SHOP-1]` 开头，用准确的需求编号替换示例。在仓库执行受保护分支的审批流程并合并。必需评审人、独立审批等规则在代码平台启用。
+
+2. 可信 CI 从已合并的最终提交构建，向 `customData` 写入实际 `commit` 和数字 `change`（PR 编号或项目内 MR IID）。如开启执行器源码核对，还需传准确的 `tree`。若合并改变了源码树，应重新核对改动。跨仓库来源、未合并、未明确返回合并提交或目标分支不符均无法通过。GitLab 仅在没有合并提交时接受明确的压缩提交。
+
+3. 在任务页展开构建检查，核对原始链接。只有最新收到的构建可以送审。重复投递使用同一事件编号，重新查询失败项需新的事件编号。交付快照记录平台、项目编号、合并编号与 JSON 数组 `[projectUrl, branch]` 的 SHA-256 摘要，排除令牌、标题和讨论。详见[核对规则](../design/delivery/merge.zh-CN.md)。

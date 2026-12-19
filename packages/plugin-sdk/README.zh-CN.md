@@ -27,6 +27,8 @@ const report = buildFinished({
 
 项目开启 `quality.requireRunnerTree` 后，在 `buildFinished` 最后一个参数中同时提供 `tree` 和 `commit`，两者均来自实际构建版本。辅助函数只封装传入的证据。见 [CI 配置说明](../../docs/guides/integration.zh-CN.md)。
 
+开启 `quality.merge` 后，通过 `change` 提供数字形式的 GitHub 拉取请求编号或 GitLab 合并请求 IID，配合最终合并的 `commit`。仅相同投递重试可复用事件编号。见[合并核对](../../docs/design/delivery/merge.zh-CN.md)。
+
 ## 接收签名事件
 
 `subscriptions[].events` 可配置 `requirement`、`intake`、`design`、`proposal`、`task`、`review`、`build`、`run`、`release`、`incident`、`probe`、`comment`。订阅接收精简 [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md)，含事件类型、主题、时间、人员编号、序号和可选需求编号。先验证原始字节，再解码并检查允许的来源和类型。
