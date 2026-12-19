@@ -164,3 +164,4 @@ Start at the latest entry below and [design](docs/design/delivery/product.md). U
 - Studied Jira Cloud signed webhooks, document nodes and Sentry project mappings. Specified label routing, project and issue identity validation, restricted data handling and channel filters before implementation.
 - Verified the Jira integration entry and channel picker in Chrome before implementation. All seven widths passed including keyboard merging a Jira ticket with a Feishu message after clearing a failed search.
 - Correction: the V1 symbol used during migration was a retired study. The supplied light and dark four-bar SVGs and purple wordmark are authoritative. Specified prototype and browser checks before fixing the UI.
+- Replaced the early V1 in the interactive study with the unmodified light and dark assets. Inspected sign-in and navigation. Chrome matched both files at 320, 920 and 1390 pixels.

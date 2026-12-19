@@ -20,6 +20,18 @@ with sync_playwright() as playwright:
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
 
+    def brand(dark=False):
+        mark = page.get_by_role("img",name="VibeOne",exact=True)
+        expect(mark).to_be_visible()
+        logo = mark.locator("img:visible")
+        expect(logo).to_have_count(1)
+        expect(logo).to_have_css("filter","none")
+        name = "vibeone-stacked-mark" + ("-dark" if dark else "") + ".svg"
+        svg = (Path(__file__).resolve().parents[2] / "assets/brand" / name).read_text()
+        actual = logo.evaluate("async img => (await fetch(img.src)).text()")
+        assert actual.strip() == svg.strip()
+        expect(mark.locator("b")).to_have_css("color","rgb(156, 140, 255)" if dark else "rgb(91, 63, 245)")
+
     def fit():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert page.locator(".rail").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
@@ -28,6 +40,7 @@ with sync_playwright() as playwright:
             assert abs(box["width"] - box["height"]) < 1
 
     visit()
+    brand()
     for width in (1440, 1280, 1024, 870, 768, 390, 320):
         page.set_viewport_size({"width": width, "height": 865})
         if width == 390:
@@ -36,6 +49,7 @@ with sync_playwright() as playwright:
     page.set_viewport_size({"width": 1280, "height": 800})
     button("切换主题").click()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    brand(True)
     button("继续开发").click()
     expect(page.locator(".subpage > h2")).to_have_text("任务")
     button("关注").click()
@@ -72,6 +86,7 @@ with sync_playwright() as playwright:
     page.set_viewport_size({"width": 390, "height": 844})
     button("返回列表").click()
     button("导航菜单").click()
+    brand(True)
     button("发布中心").click()
     page.locator(".wide-row").first.click()
     button("查看发布计划").click()
@@ -83,6 +98,7 @@ with sync_playwright() as playwright:
     button("重新加载").click()
     expect(page.locator(".item").first).to_be_visible()
     visit("#access")
+    brand()
     page.get_by_label("访问密钥").fill("example")
     button("登录").click()
     expect(page.get_by_role("alert")).to_be_visible()

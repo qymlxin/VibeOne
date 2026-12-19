@@ -71,7 +71,7 @@ import {
   Command,
   Menu,
 } from 'lucide-react'
-import logo from '../../assets/brand/vibeone-logo-mark.svg'
+import { Brand } from './brand.jsx'
 import './workspace.css'
 import './source-filter.css'
 
@@ -378,8 +378,7 @@ function Study() {
   const railNav = (
     <nav>
       <div className="brand">
-        <img src={logo} alt="" />
-        <b>VibeOne</b>
+        <Brand />
         <Icon
           icon={PanelLeft}
           label="折叠侧栏"
@@ -958,8 +957,7 @@ function AccessStudy() {
         }}
       >
         <div className="brand">
-          <img src={logo} alt="" />
-          <b>VibeOne</b>
+          <Brand />
         </div>
         <h1>进入工作空间</h1>
         {key ? (
