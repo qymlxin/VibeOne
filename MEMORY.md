@@ -821,3 +821,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Project review needs both runner policy and a granted App. Spending limits, leases and manual decisions remain server-side. Cross-replica queue, cancellation, expiry and disable races passed on PostgreSQL with Go race detection.
 - The original App API remains compatible with an optional activation timeout, refresh and element creation. Ten lifecycle tests passed. Synchronous loops still require trusted package review.
 - Web Apps receive the approved review bridge only with an explicit grant. Async activation is bounded and enabling restores saved settings across reloads.
+- The optional review App handles offline workers, consent, queue, cancellation and plain-text advice. Browser tests used simulated receipts and verified that approval stays manual.

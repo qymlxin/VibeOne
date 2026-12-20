@@ -22,7 +22,7 @@ async function listenPort() {
   return port
 }
 
-export async function withLab(check) {
+export async function withLab(check, { review = false } = {}) {
   const dir = mkdtempSync('/tmp/vibeone-web-')
   const bin = join(dir, 'vibeone')
   const data = join(dir, 'data')
@@ -43,6 +43,10 @@ export async function withLab(check) {
     { id: 'VO', name: '交付研发组', members },
     { id: 'OPS', name: '项目运维', members: members.filter((m) => m.id === 'ADM') },
   ]
+  if (review) {
+    keys.VO_RUNNER = randomBytes(32).toString('hex')
+    projects[0].runner = { key: 'VO_RUNNER', engines: ['codex', 'claude'], dailyLimit: 3 }
+  }
   let running = false,
     service
   try {
