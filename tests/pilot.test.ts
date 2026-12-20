@@ -42,7 +42,19 @@ test('only regular product files in the selected revision are eligible for archi
     ),
     4,
   )
+  assert.equal(
+    trackedFiles(
+      base +
+        line('crates/client-core/Cargo.toml') +
+        line('services/delivery/go.mod') +
+        line('examples/cluster-plugins/app/plugin.json'),
+    ),
+    5,
+  )
   for (const path of [
+    'crates/client-core/target/debug/build',
+    'services/delivery/secrets/runner',
+    'examples/cluster-plugins/app/.env',
     '.data/tenant.sqlite',
     '.agents/tools.sh',
     '.scratch/TODO.md',

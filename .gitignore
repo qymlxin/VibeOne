@@ -19,3 +19,4 @@ vibeone.local.json
 test-results/
 playwright-report/
 coverage/
+services/delivery/vibeone
