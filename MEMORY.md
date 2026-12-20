@@ -896,3 +896,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Designed metadata-only lists, on-demand bodies and explicit cleanup. Verified keyboard, deletion, retention and reassociation in 680 and 320 pixel prototypes.
 - Conversation details now expose the selected ID for operator binding. Reminder settings also work without a composer. Both narrow reader scenarios passed on Rust and Go, together with 27 chat tests and the native check suite.
 - Designed the restored CLI for numeric loopback Hosts, explicit credentials, history, interactive attachment and receipt retries.
+- The old delivery-only import rule rejected the chat node. Require the exact SDK set per adapter, preserve transport bans and reject unexpected or missing adapters. All four SDK tests passed.

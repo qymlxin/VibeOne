@@ -216,6 +216,11 @@ test('file permission hook rejects escapes and private files', (t) => {
 test('platform has no alternate coding transports or direct executable overrides', () => {
   const lock = readFileSync('package-lock.json', 'utf8')
   assert.doesNotMatch(lock, /agentclientprotocol|codex-acp|claude-agent-acp/i)
+  const adapters = new Map([
+    ['apps/runner/sdk.ts', ['@openai/codex-sdk', '@anthropic-ai/claude-agent-sdk']],
+    ['apps/runner/chat/codex.ts', ['@openai/codex-sdk']],
+    ['apps/runner/chat/claude.ts', ['@anthropic-ai/claude-agent-sdk']],
+  ])
   for (const dir of ['apps/runner', 'apps/server', 'apps/web', 'packages/contracts']) {
     for (const file of readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter(
       (f) => /\.tsx?$/.test(f) && !f.includes('node_modules'),
@@ -225,8 +230,13 @@ test('platform has no alternate coding transports or direct executable overrides
         source,
         /codexPathOverride|pathToClaudeCodeExecutable|bypassPermissions|allowDangerouslySkipPermissions|@agentclientprotocol|\.codex\/sessions|CLAUDE_CODE_OAUTH_TOKEN|\bextraArgs\b/,
       )
-      if (join(dir, file) !== 'apps/runner/sdk.ts')
-        assert.doesNotMatch(source, /@openai\/codex-sdk|@anthropic-ai\/claude-agent-sdk/)
+      const path = join(dir, file).replaceAll('\\', '/')
+      const imported = [
+        ...new Set(source.match(/@openai\/codex-sdk|@anthropic-ai\/claude-agent-sdk/g) ?? []),
+      ].sort()
+      assert.deepEqual(imported, [...(adapters.get(path) ?? [])].sort(), path)
+      adapters.delete(path)
     }
   }
+  assert.equal(adapters.size, 0, 'Missing official SDK adapter')
 })
