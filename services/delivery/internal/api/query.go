@@ -14,9 +14,8 @@ import (
 )
 
 // All predicates below are constants. Client values bind only to parameters.
-const eligible = ` (stage IN ('review','codeReview','acceptance') OR
- (stage IN ('release','observation') AND release_state IN ('requested','rollbackRequested')))
- AND NOT (excluded ? $2)`
+const eligible = ` ((stage IN ('review','codeReview','acceptance') AND NOT (excluded ? $2)) OR
+ (stage IN ('release','observation') AND release_state IN ('requested','rollbackRequested') AND proposer IS DISTINCT FROM $2))`
 
 func (s *Server) workspace(_ http.ResponseWriter, r *http.Request, scope domain.Scope) (any, error) {
 	var pending, reviews int
@@ -39,7 +38,21 @@ func (s *Server) workspace(_ http.ResponseWriter, r *http.Request, scope domain.
 }
 
 const auditFields = `jsonb_strip_nulls(jsonb_build_object('project',project,'seq',seq,'actor',jsonb_build_object('id',actor,'name',name),'subject',subject,'type',type,'note',note,'requirement',nullif(requirement,''),'at',at))`
-const headFields = `jsonb_strip_nulls(jsonb_build_object('id',id,'title',title,'stage',stage,'owner',owner,'priority',priority,'updatedAt',updated,'version',revision,'due',due))`
+const headFields = `jsonb_strip_nulls(jsonb_build_object('id',id,'title',title,'stage',stage,'owner',owner,'priority',priority,'updatedAt',updated,'version',revision,'due',due,
+ 'release',CASE WHEN release_state IS NOT NULL THEN jsonb_build_object('state',release_state,
+   'environment',body#>>'{releases,-1,environment}','artifact',body#>>'{releases,-1,artifact}') END))`
+
+// Project the selected page only. Role eligibility follows taskPermissions in
+// contracts/model.ts. Open work counts include blocked tasks but ready work does not.
+const assignment = ` || (SELECT jsonb_strip_nulls(jsonb_build_object('assignment',jsonb_build_object(
+ 'owner',owner=$2,'open',count(*),'doing',nullif(count(*) FILTER (WHERE task->>'status'='doing'),0),
+ 'ready',count(*) FILTER (WHERE stage='development' AND task->>'status'<>'doing'
+   AND ($3 OR ($4 AND task->>'role'='qa') OR ($5 AND task->>'role'='sre'))
+   AND jsonb_path_query_array(body,'$.tasks[*] ? (@.status == "done").id') @> coalesce(task->'dependencies','[]'::jsonb)))))
+ FROM jsonb_array_elements(body->'tasks') task WHERE task->>'owner'=$2 AND task->>'status'<>'done')`
+
+const backlogFields = `jsonb_strip_nulls(jsonb_build_object('id',id,'title',title,'stage',stage,
+ 'owner',owner,'ownerName',coalesce($2::jsonb->>owner,owner),'priority',priority,'version',revision,'due',due))`
 
 func invalidQuery() error { return domain.Fail(400, "invalid_query", "请核对查询参数") }
 func intOption(q url.Values, name string, d, min, max int) (int, error) {
@@ -70,7 +83,8 @@ func (s *Server) queue(_ http.ResponseWriter, r *http.Request, scope domain.Scop
 	}
 	kind, filter, term := q.Get("kind"), q.Get("scope"), strings.TrimSpace(q.Get("q"))
 	limit := 40
-	if strings.HasSuffix(r.URL.Path, "/iterations/backlog") {
+	backlog := strings.HasSuffix(r.URL.Path, "/iterations/backlog")
+	if backlog {
 		if kind != "" || filter != "" {
 			return nil, invalidQuery()
 		}
@@ -97,9 +111,22 @@ func (s *Server) queue(_ http.ResponseWriter, r *http.Request, scope domain.Scop
 		case "", "all":
 		case "active":
 			where += " AND stage<>'done'"
+			if backlog {
+				names := make(map[string]string, len(scope.Members))
+				for _, m := range scope.Members {
+					names[m.ID] = m.Name
+				}
+				bind(names)
+				fields = backlogFields
+				sort = "priority,due NULLS LAST," + sort
+			}
 		case "mine":
 			where += " AND stage<>'done' AND (owner=" + bind(scope.Member.ID) + " OR open_people ? $2)"
 			sort = "priority,due NULLS LAST," + sort
+			bind(scope.Member.Allowed("developer"))
+			bind(scope.Member.Allowed("reviewer"))
+			bind(scope.Member.Allowed("operator"))
+			fields += assignment
 		case "reviews":
 			if scope.Member.Allowed("reviewer") {
 				bind(scope.Member.ID)
@@ -108,7 +135,7 @@ func (s *Server) queue(_ http.ResponseWriter, r *http.Request, scope domain.Scop
 				where += " AND false"
 			}
 		case "releases":
-			where += " AND stage IN ('release','observation')"
+			where += " AND released"
 		default:
 			return nil, invalidQuery()
 		}

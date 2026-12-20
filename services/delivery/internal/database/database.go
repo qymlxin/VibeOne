@@ -36,7 +36,10 @@ func Open(ctx context.Context, dsn string, size int32) (*pgxpool.Pool, error) {
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
-func migrations() []string { return []string{schema + integration.Schema, projections, catalog.Schema} }
+//go:embed queue.sql
+var queue string
+
+var migrations = []string{schema + integration.Schema, projections, catalog.Schema, queue}
 
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
@@ -48,7 +51,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if err := tx.QueryRow(ctx, "SELECT COALESCE(max(version),0) FROM vo_schema").Scan(&version); err != nil {
 			return err
 		}
-		steps := migrations()
+		steps := migrations
 		if version > len(steps) {
 			return errors.New("database is newer than this service")
 		}
@@ -65,7 +68,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 }
 func Ready(ctx context.Context, pool *pgxpool.Pool) error {
 	var ok bool
-	if err := pool.QueryRow(ctx, "SELECT max(version)=$1 FROM vo_schema", len(migrations())).Scan(&ok); err != nil {
+	if err := pool.QueryRow(ctx, "SELECT max(version)=$1 FROM vo_schema", len(migrations)).Scan(&ok); err != nil {
 		return err
 	}
 	if !ok {
