@@ -10,7 +10,30 @@ import (
 )
 
 func applyPlugin(ctx context.Context, tx pgx.Tx, scope domain.Scope, raw []byte) (domain.Result, error) {
-	return catalog.Apply(ctx, tx, scope, raw)
+	if err := lockGrants(ctx, tx, scope.Project); err != nil {
+		return domain.Result{}, err
+	}
+	result, err := catalog.Apply(ctx, tx, scope, raw)
+	if err != nil {
+		return result, err
+	}
+	// Never strand an active job without a way to inspect or cancel it.
+	if result.Type == "plugin.disable" || result.Type == "plugin.uninstall" || result.Type == "plugin.update" {
+		allowed, err := catalog.Granted(ctx, tx, scope.Project, "review.assist")
+		if err != nil {
+			return result, err
+		}
+		if !allowed {
+			var busy bool
+			if err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM vo_review_runs WHERE project=$1 AND expires_at IS NOT NULL)`, scope.Project).Scan(&busy); err != nil {
+				return result, err
+			}
+			if busy {
+				return result, domain.Fail(409, "review_active", "请先取消或完成正在进行的辅助评审")
+			}
+		}
+	}
+	return result, nil
 }
 func (s *Server) pluginRoutes(mux *http.ServeMux, register func(string, handler)) {
 	register("GET /api/projects/{project}/plugins", s.scoped(func(_ http.ResponseWriter, r *http.Request, scope domain.Scope) (any, error) {

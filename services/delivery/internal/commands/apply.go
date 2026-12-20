@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/qymlxin/VibeOne/services/delivery/internal/domain"
+	"github.com/qymlxin/VibeOne/services/delivery/internal/reviewassist"
 )
 
 // Apply runs in the API's transaction. The caller must roll back on any error,
@@ -103,6 +104,9 @@ func Apply(ctx context.Context, tx pgx.Tx, scope domain.Scope, raw []byte) (doma
 		return result, missing()
 	}
 	if err != nil {
+		return result, err
+	}
+	if err := reviewassist.Guard(ctx, tx, project, c.ID); err != nil {
 		return result, err
 	}
 	// Never lose fields or silently ignore gates belonging to another profile.

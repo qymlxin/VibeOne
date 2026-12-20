@@ -133,7 +133,7 @@ func parseManifest(raw []byte) (Manifest, error) {
 		!object(raw, &m, "id", "name", "version", "description", "author", "app", "permissions", "panels", "commands", "config") ||
 		!validID(m.ID) || !label(m.Name) || !plain(m.Description, 512) || !plain(m.Author, 120) ||
 		len(m.Version) > 80 || !version.MatchString(m.Version) || m.App != "app.mjs" ||
-		!slices.Equal(m.Permissions, []string{"workspace.read"}) || len(m.Panels) == 0 ||
+		(!slices.Equal(m.Permissions, []string{"workspace.read"}) && !slices.Equal(m.Permissions, []string{"workspace.read", "review.assist"})) || len(m.Panels) == 0 ||
 		len(m.Panels)+len(m.Commands) > 32 || len(m.Config) > 32 {
 		return Manifest{}, invalid("不支持的插件清单、入口、权限或配置")
 	}

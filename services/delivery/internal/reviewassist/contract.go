@@ -37,11 +37,16 @@ func enginesValid(engines []string) bool {
 	return len(engines) >= 1 && len(engines) <= 2 && (len(engines) == 1 || engines[0] != engines[1]) &&
 		!slices.ContainsFunc(engines, func(e string) bool { return e != "codex" && e != "claude" })
 }
+
+// ValidSettings checks the restrictions shared by the worker and the server.
+func ValidSettings(project string, engines []string, limit int) bool {
+	return projectID.MatchString(project) && limit >= 1 && limit <= 10000 && enginesValid(engines)
+}
 func (p Policy) valid() bool {
 	u, err := url.Parse(p.Origin)
 	return err == nil && u.Hostname() != "" && u.User == nil && p.Origin == u.Scheme+"://"+u.Host &&
 		(u.Scheme == "https" || u.Scheme == "http" && slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, u.Hostname())) &&
-		projectID.MatchString(p.Project) && p.DailyLimit >= 1 && p.DailyLimit <= 10000 && enginesValid(p.Engines) && len(p.Members) > 0
+		ValidSettings(p.Project, p.Engines, p.DailyLimit) && len(p.Members) > 0
 }
 func (p Policy) eligible(id string) bool {
 	for _, member := range p.Members {

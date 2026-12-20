@@ -15,6 +15,7 @@ import (
 
 	"github.com/qymlxin/VibeOne/services/delivery/internal/domain"
 	"github.com/qymlxin/VibeOne/services/delivery/internal/integration"
+	"github.com/qymlxin/VibeOne/services/delivery/internal/reviewassist"
 )
 
 type User struct {
@@ -36,7 +37,13 @@ type membership struct {
 	ID    string   `json:"id"`
 	Roles []string `json:"roles"`
 }
+type runnerSpec struct {
+	Key        string   `json:"key"`
+	Engines    []string `json:"engines"`
+	DailyLimit int      `json:"dailyLimit"`
+}
 type projectSpec struct {
+	Runner        *runnerSpec    `json:"runner"`
 	ID            string         `json:"id"`
 	Name          string         `json:"name"`
 	Members       []membership   `json:"members"`
@@ -45,6 +52,9 @@ type projectSpec struct {
 	Subscriptions []Subscription `json:"subscriptions"`
 }
 type Project struct {
+	Runner                   [32]byte
+	Engines                  []string
+	DailyLimit               int
 	ID, Name                 string
 	Members                  []domain.Member
 	Intake                   [32]byte
@@ -151,6 +161,20 @@ func Parse(raw []byte, lookup func(string) string, worker bool) (*Policy, error)
 			}
 			if !worker {
 				p.Intake = sha256.Sum256([]byte(token))
+			}
+		}
+		if r := s.Runner; r != nil {
+			if !reviewassist.ValidSettings(p.ID, r.Engines, r.DailyLimit) {
+				return nil, errors.New("invalid reviewer policy")
+			}
+			token, err := secret(r.Key, false)
+			if err != nil {
+				return nil, err
+			}
+			if !worker {
+				p.Runner = sha256.Sum256([]byte(token))
+				p.Engines = r.Engines
+				p.DailyLimit = r.DailyLimit
 			}
 		}
 		if g := s.GitHub; g != nil {

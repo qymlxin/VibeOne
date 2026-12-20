@@ -62,6 +62,8 @@ func (s *Server) command(w http.ResponseWriter, r *http.Request, scope domain.Sc
 		action := commands.Apply
 		if strings.HasPrefix(header.Type, "plugin.") {
 			action = applyPlugin
+		} else if header.Type == "run.queue" || header.Type == "run.cancel" {
+			action = s.applyReview
 		}
 		result, err = action(ctx, tx, scope, raw)
 		if err != nil {

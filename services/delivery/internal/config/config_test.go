@@ -25,3 +25,24 @@ func TestPrivileges(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewCredentials(t *testing.T) {
+	const doc = `{"users":[{"id":"dev","name":"Dev","key":"VO_KEY"}],"projects":[{"id":"VO","name":"Project","runner":{"key":"VO_RUN","dailyLimit":5,"engines":["codex","claude"]},"members":[{"id":"dev","roles":["developer"]}]}]}`
+	lookup := func(name string) string { return strings.Repeat(name, 8) }
+	p, err := Parse([]byte(doc), lookup, false)
+	if err != nil || p.Projects["VO"].DailyLimit != 5 || p.Projects["VO"].Runner == [32]byte{} {
+		t.Fatal("missing policy", err)
+	}
+	if _, ok := p.Credentials[p.Projects["VO"].Runner]; ok {
+		t.Fatal("machine accepted as user")
+	}
+	w, err := Parse([]byte(doc), func(s string) string { t.Fatalf("reading API secret %s", s); return "" }, true)
+	if err != nil || len(w.Projects["VO"].Engines) != 0 {
+		t.Fatal(err)
+	}
+	for _, pair := range [][2]string{{"VO_RUN", "VO_KEY"}, {"codex", "unknown"}, {"codex", "claude"}, {"dailyLimit\":5", "dailyLimit\":0"}, {"dailyLimit\":5", "dailyLimit\":10001"}, {`"VO"`, `"VO_12"`}} {
+		if _, err := Parse([]byte(strings.Replace(doc, pair[0], pair[1], 1)), lookup, false); err == nil {
+			t.Error(pair)
+		}
+	}
+}

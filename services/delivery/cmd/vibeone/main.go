@@ -108,6 +108,9 @@ func run(ctx context.Context, args []string) error {
 	}
 	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 65 * time.Second, MaxHeaderBytes: 32 << 10}
 	stopped := make(chan error, 1)
+	background, cancelBackground := context.WithCancel(ctx)
+	defer cancelBackground()
+	go api.CleanReviews(background, pool, policy)
 	go func() { stopped <- srv.Serve(listener) }()
 	log.Printf("VibeOne listening on %s", listener.Addr())
 	select {

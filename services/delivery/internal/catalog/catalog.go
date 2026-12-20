@@ -198,3 +198,12 @@ func Apply(ctx context.Context, tx pgx.Tx, scope domain.Scope, raw []byte) (doma
 	result.Note = "项目插件状态变更"
 	return result, nil
 }
+
+// Granted looks up the exact installed package, independent of the staged candidate.
+func Granted(ctx context.Context, tx pgx.Tx, project, permission string) (bool, error) {
+	var granted bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(
+  SELECT 1 FROM vo_project_apps a JOIN vo_app_packages p USING(plugin,digest)
+  WHERE a.project=$1 AND a.enabled AND (convert_from(p.manifest,'UTF8')::jsonb->'permissions') ? $2)`, project, permission).Scan(&granted)
+	return granted, err
+}

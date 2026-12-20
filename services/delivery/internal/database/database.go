@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/qymlxin/VibeOne/services/delivery/internal/catalog"
 	"github.com/qymlxin/VibeOne/services/delivery/internal/integration"
+	"github.com/qymlxin/VibeOne/services/delivery/internal/reviewassist"
 )
 
 //go:embed schema.sql
@@ -39,7 +40,7 @@ func Open(ctx context.Context, dsn string, size int32) (*pgxpool.Pool, error) {
 //go:embed queue.sql
 var queue string
 
-var migrations = []string{schema + integration.Schema, projections, catalog.Schema, queue}
+var migrations = []string{schema + integration.Schema, projections, catalog.Schema, queue, reviewassist.Schema}
 
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {

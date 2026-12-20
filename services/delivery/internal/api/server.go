@@ -90,6 +90,7 @@ func New(db *pgxpool.Pool, p *config.Policy, origin string, web fs.FS, limit int
 	register("POST "+base+"/commands", s.scoped(s.command))
 	register("POST /api/hooks/{project}/{channel}", s.hook)
 	s.pluginRoutes(mux, register)
+	s.runnerRoutes(register)
 	if web != nil {
 		files := http.FileServerFS(web)
 		mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
