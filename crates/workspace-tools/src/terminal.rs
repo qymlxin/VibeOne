@@ -149,7 +149,14 @@ impl Terminal {
         // captured directory stays open until exec and cannot fall back to HOME.
         unsafe {
             cmd.pre_exec(move || {
-                if libc::fchdir(dir.as_raw_fd()) < 0
+                // Inherited ignored or blocked signals survive exec on Unix.
+                // The new controlling terminal must be able to hang up and interrupt jobs.
+                let mut unblocked = std::mem::zeroed::<libc::sigset_t>();
+                if libc::sigemptyset(&mut unblocked) != 0
+                    || libc::sigprocmask(libc::SIG_SETMASK, &unblocked, std::ptr::null_mut()) != 0
+                    || libc::signal(libc::SIGHUP, libc::SIG_DFL) == libc::SIG_ERR
+                    || libc::signal(libc::SIGINT, libc::SIG_DFL) == libc::SIG_ERR
+                    || libc::fchdir(dir.as_raw_fd()) < 0
                     || libc::setsid() < 0
                     || libc::ioctl(0, libc::TIOCSCTTY as _, 0) < 0
                 {
@@ -495,7 +502,10 @@ mod tests {
     fn close_allows_shell_hangup_handlers_to_run() {
         let dir = tempfile::tempdir().unwrap();
         let (mut user, worker) = start(dir.path());
-        let command = "trap 'echo done > hup.marker; exit 23' HUP; printf '\\122EADY\\n'\r";
+        // Interactive line editors differ in when they run a pending trap.
+        // Install it in a waiting, non-interactive foreground shell and use a
+        // sentinel that cannot be mistaken for the PTY echo of its input.
+        let command = "exec /bin/sh -c 'trap \"echo done > hup.marker; exit 23\" HUP; printf \"\\122EADY\\n\"; read wait_for_hup'\r";
         send_msg(user.get_ref(), json!({"type":"input","data":command}));
         collect_until(&mut user, "READY");
         send_msg(user.get_ref(), json!({"type":"close"}));
