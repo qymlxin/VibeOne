@@ -11,6 +11,10 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "demo:chat": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo local",
+    "demo:chat:server": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo server",
+    "verify:chat": "npm run build:chat && node --experimental-strip-types --test tests/chat-*.test.ts apps/web/cluster/core.test.mjs && node --experimental-strip-types scripts/chat-lab.mjs verify",
+    "verify:chat:load": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs load",
     "build:chat": "node --experimental-strip-types apps/web/chat/build.mjs",
     "chat:apps": "node --experimental-strip-types apps/web/chat/stage.mjs",
     "chat:node": "node --experimental-strip-types apps/runner/chat/main.ts",
