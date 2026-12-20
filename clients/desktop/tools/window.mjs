@@ -110,7 +110,22 @@ export async function openTools(options, origin, chatSession) {
     if (!hint || user !== hint.user || project !== hint.project || session !== hint.session) {
       release()
       roots = new Roots(join(app.getPath('userData'), 'local-projects'), origin, data)
-      requests = new Requests(binary, roots)
+      requests = new Requests(binary, roots, async ({ path, created }) => {
+        if (!visible || win.isDestroyed()) return false
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'warning',
+          message: '删除这份本机产物？',
+          detail:
+            path +
+            ' · ' +
+            new Date(created).toLocaleString() +
+            '\n只删除本机副本，源文件不受影响。此操作无法撤销。',
+          buttons: ['取消', '删除本机副本'],
+          defaultId: 0,
+          cancelId: 0,
+        })
+        return response === 1 && !win.isDestroyed()
+      })
     }
     hint = {
       user,
@@ -148,7 +163,22 @@ export async function openTools(options, origin, chatSession) {
       roots.add(result.filePaths)
       release()
     } else if (action === 'select' || action === 'remove') {
-      roots.change(action, id)
+      const count = action === 'remove' ? roots.artifactCount(id) : 0
+      if (count) {
+        const { response } = await dialog.showMessageBox(win, {
+          type: 'question',
+          message: '保留产物并解除目录关联？',
+          detail:
+            '此目录仍有 ' +
+            count +
+            ' 份本机产物。需要删除时，请先取消并在产物面板逐份删除。重新授权同一目录后可查看保留的副本。',
+          buttons: ['取消', '保留产物并解除关联'],
+          defaultId: 0,
+          cancelId: 0,
+        })
+        if (response !== 1 || key !== epoch || win.isDestroyed()) return
+      }
+      roots.change(action, id, count)
       release()
     } else {
       if (!catalog.some((item) => item.name === plugin)) throw Error('插件未安装')

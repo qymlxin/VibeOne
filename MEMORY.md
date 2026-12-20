@@ -900,3 +900,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Reset inherited signal state before starting the shell and check HUP delivery with a foreground shell blocked on read. Seventeen local tests and strict Clippy passed. Linux CI still needs to confirm.
 - Audited the legacy implementation, backup formats, verified behavior and outstanding gaps. Baseline in the parity guide predates the later CLI and file editing work.
 - Fixed a flaky assertion when the final e of a test chunk was a prefix of a random UUID. Exercise deterministic partial secret masking and await actual heartbeats. Three consecutive runs passed.
+- Saved text is read one item at a time, with explicit delete and retention prompts. Tested reauthorization, delayed confirmation, concurrent capture and preservation of source files.
