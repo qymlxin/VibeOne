@@ -884,3 +884,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Give the shell up to 150 ms to propagate hangup during close. A new real PTY trap test passed with the other 15 native checks. Detached daemons are outside the shell lifecycle.
 - Report actual bytes of binary files, including staged and deleted objects. All 17 native tests passed.
 - The main Electron daemon stores v2 payloads separately from indexed v1 records. Designed explicit source selection, journal reconciliation, dry runs and an independently chosen future engine.
+- Designed optional CHAT_SESSION_ROOTS operator bindings and persistent directory identity per conversation. Desktop selection cannot direct the SDK.
