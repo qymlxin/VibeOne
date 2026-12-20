@@ -1,0 +1,19 @@
+# Execution reminders for the current tab
+
+[简体中文](notify.zh-CN.md) · [Interactive prototype](../../../prototype/delivery/chat-notify.html) · [Original notification behavior](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/notifications.md)
+
+An optional App for the chat command sheet lets someone leave a long-running conversation in the background. Preserve the original separation of the local preference and browser permission. [Zulip's desktop notification controls](https://zulip.com/help/desktop-notifications) informed the distinction between tab attention and browser notifications. The setting belongs to this open project tab. Loading the App, restoring trust, switching project or reloading the page starts with reminders off.
+
+## Interaction
+
+Keep the sheet's existing width, title, close button, dividers and primary command. Above “切换本页提醒” show the page setting as a dot plus text, a short explanation of what is hidden and a status line for waiting, empty, observing or subscription error. A second row shows browser permission and a separate button. Request permission only on an explicit [button click](https://developer.mozilla.org/en-US/docs/Web/API/Notification/requestPermission_static). While waiting, disable duplicate requests and announce progress. After 30 seconds offer another attempt. Show denial, unsupported browser and request failure with a tab-title fallback. Refresh permission on window focus and on demand. The App never changes the site's browser setting itself.
+
+Use the host's neutral light and dark palette, muted explanatory text and a clear focus ring. Wrap status rows and secondary controls on narrow screens. Announce state changes without moving focus. The prototype simulates permission prompts without interacting with the system. Check both themes, narrow screens, keyboard control and failure states in Chrome before packaging.
+
+## App contract and limits
+
+Install the reviewed App 0.1 package from the project catalog. Its only grant is `activity.read`. The host supplies `workbench.snapshot()` and `workbench.subscribe()` for the open project. A valid snapshot contains `{ sessions: [{ id, active }] }` with opaque identifiers and booleans. No conversation titles, messages, drafts, model details or user data cross this interface. Use the command to subscribe and record the first valid baseline. Ignore unavailable snapshots. A disappearance, new session or already idle session cannot trigger a reminder. Only a session seen active and subsequently observed idle counts. This covers completion, cancellation and failure without implying success.
+
+Check [tab visibility](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event) at observation time and update the baseline even in the foreground. In a hidden tab, combine simultaneous completions into one generic “VibeOne · 执行已结束” alert with no body. Check permission again before each alert. If the [Notification constructor](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification) is unavailable, blocked or fails, use a generic tab title instead. On return, disable or unload, close owned notifications and restore only the title the App still owns. Unsubscribe, invalidate pending callbacks and remove listeners on disposal.
+
+The App has no persistence, network requests, service worker, push, model access or native bridge. Background throttling or sleep can delay or skip transitions. A closed page cannot alert. Two tabs enabled independently may both alert. Disabling the App leaves all chat actions available and keeps the browser's site permission unchanged. Exercise activation, baseline, foreground events, duplicate snapshots, denied and revoked permission, title restoration, late callbacks, failed updates and cleanup in the SDK runtime.
