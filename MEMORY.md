@@ -912,3 +912,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The workbench checks the reviewed roster and turn count before changes. Preserve explicit recipients across edits and block sends to removed agents. Verified with both Hosts and narrow Chrome windows using simulated engines.
 - Updated the bilingual migration matrix, plugin catalog and build instructions. Exercised both packaged workspace checks and verified the unsigned macOS arm64 ZIP. Host and access point still launch independently.
 - Parallel workspace tests exposed intermittent false save conflicts in 12 of 40 runs. Explicit unlock on scope exit handles inherited descriptors. A duplicate-descriptor regression and all 40 repeat runs passed with the lock held through publication.
+- Checked original group snapshots and event types. Recover the ordered transcript separately because asynchronous replies lack reliable parent links.
