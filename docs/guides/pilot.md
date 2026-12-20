@@ -2,6 +2,14 @@
 
 [简体中文](pilot.zh-CN.md) · [Design](../design/delivery/pilot.md) · [Company setup](install.md) · [Operations](operations.md)
 
+## Review a GitHub Actions build
+
+On the run page for [Delivery workspace](../../.github/workflows/ci.yml), check the event, revision and result of every job. A pull request normally tests the proposed merge commit. Choose the push run for the branch commit itself. Sign in to GitHub to download artifacts within seven days. The names start with `VibeOne-source`, `VibeOne-linux-amd64` or `VibeOne-linux-arm64` and end with the full commit and attempt number.
+
+The source ZIP contains the preview, setup guide and source kit directly. Each Linux ZIP contains a gzip archive and its checksum file. After unzipping, compare the gzip file with the archive digest from the job summary. Use the separate checksum-list digest for verification. Each job downloads its own upload and checks it again. A failed run may still have partial artifacts. Use only a complete successful run for review.
+
+These unsigned artifacts are visible to repository readers. Never include private information. Obtain independent approval and trusted digests before customer delivery. The recorded pilot digests apply only to those exact earlier files.
+
 ## Build on a trusted machine
 
 Use a reviewed Git checkout on macOS or Linux with Git, tar, Node.js 22.18 or later and npm 10 or 11. Run the following commands from the repository root. Choose a new directory whose parent already exists. The preparation step installs server and prototype dependencies in a temporary extraction with lifecycle scripts disabled. Use a trusted registry or warm cache. No actual company configuration is needed.
