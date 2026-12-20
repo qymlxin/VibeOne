@@ -37,6 +37,10 @@ fn run() -> Result<Option<Value>, String> {
     let [action, path, dev, ino] = args.as_slice() else {
         return Err("需要本机工作区授权".into());
     };
+    if action == "terminal" {
+        terminal::serve(&root(path.into(), dev, ino)?)?;
+        return Ok(None);
+    }
     if action == "check" {
         root(path.into(), dev, ino)?;
         return Ok(Some(json!({"ready":true})));
@@ -71,6 +75,7 @@ fn main() {
     }
 }
 mod files;
+mod terminal;
 
 #[test]
 fn identity_requires_the_original_directory() {

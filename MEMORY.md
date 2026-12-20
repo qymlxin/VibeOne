@@ -876,3 +876,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added an optional local helper for bounded tree, file, filename and content search. Five native tests and strict Clippy passed, including sensitive paths, non-regular files, root identity and Unicode truncation.
 - Connected scoped reads and private text snapshots to the Rust helper. Exercised denied calls, changing contents, idempotent capture and replacement of a formerly authorized directory.
 - Locked the original VibeOnePlugin source and reviewed panel tools. Catalog checks reject provider adapters, duplicate packages and extra permissions.
+- Added one local PTY process per tab with capped frames, a clean environment and resize. Eight native checks covered real shell input, Unicode, resize, exit and cleanup.
