@@ -67,8 +67,9 @@ function options(): Options {
     return Number(value)
   }
   const clients = number(values.clients, 16, 1, 64),
-    cycles = number(values.cycles, 4, 1, 32)
-  if (clients * cycles > 240) throw Error('Use at most 240 client cycles per run')
+    cycles = number(values.cycles, 4, 1, values.cluster ? 128 : 32)
+  if (!values.cluster && clients * cycles > 240)
+    throw Error('Use at most 240 client cycles per run')
   const start = values.start ?? 'direct'
   if (start !== 'direct' && start !== 'pooled') throw Error('Expected direct or pooled start')
   const gateway = values.gateway

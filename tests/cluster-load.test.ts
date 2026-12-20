@@ -65,6 +65,22 @@ function run(...args: string[]) {
   return result
 }
 
+test('long runs stay bounded and preserve the pilot limit', () => {
+  for (const [flags, expected] of [
+    [['--cluster', '--cycles', '129'], /1 to 128/],
+    [['--cycles', '33'], /1 to 32/],
+    [['--clients', '48', '--cycles', '6'], /at most 240/],
+  ] as const) {
+    const result = spawnSync(
+      process.execPath,
+      ['--experimental-strip-types', 'scripts/load-lab.ts', ...flags],
+      { encoding: 'utf8', timeout: 15000 },
+    )
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, expected)
+  }
+})
+
 test('cluster load cannot accept a database, a URL or ambiguous switches', () => {
   for (const args of [
     ['--cluster'],

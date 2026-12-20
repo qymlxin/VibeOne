@@ -17,3 +17,7 @@ Validate query semantics outside the timed interval. Use the original SQLite que
 3. Verify persistent requirement, intake, comment, idempotency and audit totals and comment receipts. Include the warm-up exactly once. Report database size and successful recovery checks separately from latency. Fail the run on any mismatch. Clean up processes before removing their private files.
 
 Use PostgreSQL 16 tools on PATH or set `PG_BIN` to their directory. The optional integration suite runs with `VIBEONE_CLUSTER_LOAD_LAB=1`. Small runs verify correctness only. For comparisons keep machine, dataset, concurrency, cycles, gateway version and connection policy constant.
+
+## Longer runs
+
+A five-cycle comparison can finish in under a second on the distributed profile. Repeat with `--cluster --cycles 128` and the same 48 clients for 73,728 timed requests. Keep a bounded sample array and verify every receipt after restarting PostgreSQL. Allow at most 128 cycles per client in the isolated cluster harness. Preserve the pilot's existing limit. Publish the longer run separately without extrapolating throughput as guaranteed capacity.
