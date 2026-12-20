@@ -25,3 +25,9 @@ Construct the prompt from bounded requirement fields when claimed. Clear the opt
 ## Verification
 
 Use isolated PostgreSQL schemas and concurrent clients to test races, cancellation, stale leases, budget, expiry, redaction and authorization. Check wire compatibility using a temporary local Git repository and dummy credentials with `worker:probe`. Synthetic poll and completion fixtures exercise both engine identifiers without starting an SDK turn. No paid execution is part of this test.
+
+## Replaceable review panel
+
+The [state prototype](../../../prototype/delivery/cluster-review.html) sits below the requirement metadata in Overview. Use the host theme, keyboard focus and wrapping plain text. Show stage, online engines, remaining UTC daily starts, revision and recent advice. Require a click and confirmation covering possible cost and data disclosure before requesting work. Never retry automatically. Refresh manually when idle, poll briefly while running, and clear stale results on context changes. Offer retry on read failure. Manual review remains available offline.
+
+The App requests `workspace.read` and `review.assist`. An operator configures a separate project runner and an administrator installs and grants the App. Reading and queueing require both. Finish or cancel active jobs before disabling the last App with this grant. The host exposes constrained review actions and status for the selected requirement. Permissions gate platform APIs. Same-origin JavaScript still requires operator review. Keep runner settings and model credentials out of manifests.
