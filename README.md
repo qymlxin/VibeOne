@@ -1,6 +1,42 @@
-# VibeOne · Requirement delivery
+# VibeOne · Project conversations
 
-[简体中文](README.zh-CN.md) · [0.3.1 release scope and open items](docs/guides/release-0.3.md) · [Verification results](docs/guides/release-0.3-verification.md) · [Product design](docs/design/delivery/product.md) · [Decision record](docs/adr/0002-delivery-platform.md) · [Project memory](MEMORY.md)
+[简体中文](README.zh-CN.md) · [Architecture](docs/adr/0004-chat-hosts.md) · [Host v1](docs/design/chat/host-v1.md) · [Project memory](MEMORY.md)
+
+Start with one conversation, bring in a designer or reviewer and decide what to hand to a business system. The Host holds the queue and history. Close a window and resume from another authorized client connected to the same Host. Separate Hosts own separate data.
+
+![The workbench showing a group discussion and an editable handoff, using synthetic test data](docs/images/chat-workbench.png)
+
+| Component | Run independently |
+| --- | --- |
+| Personal workspace | [Rust Host and SQLite](docs/design/chat/local-host.md) on loopback. One native process can serve the UI with no database server, Node.js or model installation. |
+| Team workspace | [Go replicas and PostgreSQL](docs/design/chat/server-host.md) with shared receipts and queue leases. See the [NGINX and TLS example](deploy/chat/README.md). |
+| Access points | [React browser UI](docs/design/chat/workbench.md), narrow screens and an [Electron shell](clients/desktop/README.md). A native mobile client can implement the same API. |
+| Agent execution | An optional separate [TypeScript node](docs/design/chat/execution-node.md) invokes only the official Codex and Claude Agent SDKs. Until connected, accepted messages stay queued. |
+| Apps | [Install reviewed extensions](docs/design/chat/apps.md) to insert planning briefs, select local text and [hand a reviewed excerpt](docs/design/chat/intake-bridge.md) to a separate inbox. |
+
+## Try chat
+
+Use Node.js 22.18+, npm 10, a C toolchain and Rust via rustup. From the root run the following.
+
+```sh
+npm ci
+rustup target add wasm32-unknown-unknown
+npm run demo:chat
+```
+
+Open the printed loopback URL and use the key in the temporary file shown by the launcher. The demo includes optional App packages. Enable them individually. Press Ctrl+C to delete the temporary workspace. Use [personal init and serve](docs/design/chat/local-host.md) for durable data. For a separate server trial, install Go 1.26 and PostgreSQL 16 tools, then run `npm run demo:chat:server`. Set PG_BIN to their bin directory when needed.
+
+Create an agent, start a conversation with one to eight members and use @ to choose a recipient. Agent contexts are separate. In a shared project even a single-agent conversation is visible to authorized project members. Use the handoff action to edit another agent’s answer before sending. A connected node can incur charges, including for previously queued messages. Inspect that queue before connecting. A project grants one execution lease at a time.
+
+## Verify and package
+
+- Run `sh scripts/chat-check.sh` for Go race checks and Rust tests. Use `npx playwright install chromium` followed by `npm run verify:chat` for the protocol, browser, SDK doubles, plugins and retry paths. The lab uses temporary databases.
+- [Read workload](docs/design/chat/load.md) · [Native archives](docs/guides/chat-build.md) · [Manual legacy import](docs/design/chat/history-import.md)
+- This is a development preview. The [current boundaries and remaining work](docs/guides/chat-status.md) distinguish working paths from future clients and enterprise rollout.
+
+## Independent delivery projects
+
+[Pilot scope](docs/guides/release-0.3.md) · [Verification](docs/guides/release-0.3-verification.md) · [Delivery design](docs/design/delivery/product.md)
 
 Bring chat messages and issues into a shared requirement. Review the design, split implementation work, verify a release and connect production incidents back to the original request. Companies host their own instance and use their own credentials. Coding runs are limited to the official Codex SDK and Claude Agent SDK.
 
@@ -16,7 +52,7 @@ This profile covers intake via manual entry, CloudEvents or GitHub, task plannin
 
 [Plugin center screenshot](docs/images/cluster-plugins.png) · [Review panel screenshot](docs/images/cluster-review.png)
 
-## Run locally
+## 0.3.1 delivery pilot demo
 
 [Walk through a weekly report in 17 steps](docs/guides/walkthrough.md) · [Compare first and sustained requests behind NGINX and Traefik](docs/guides/capacity-0.3.md)
 
@@ -37,7 +73,7 @@ Open [the workspace](http://127.0.0.1:4317/). The loopback demo signs in automat
 - Inspect [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks) for dependencies and handoffs, then see the observation gate in [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery).
 - Follow the slow export incident in [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/delivery) and check the [notification queue](http://127.0.0.1:4317/#/VO/notifications). Use the [installer](http://127.0.0.1:4317/#/VO/install) to preview a private deployment.
 
-## Enterprise pilot
+## 0.3.1 enterprise pilot
 
 Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integrations) to choose roles, review policies and service options for a new company. Preview the downloaded credential-free file on the installation machine. A [six-person example](deploy/examples/company.setup.json) is also available.
 
@@ -61,7 +97,7 @@ Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integra
 
 Use one instance per company with a single SQLite writer. Keep workers, vendor credentials and production deployment authority separate. A customer pipeline or a separately authorized receiver applies the approved change. A human approves each gate. Operators need a verified result and fresh observations to close a delivery. The current UI is in Simplified Chinese.
 
-## Verify locally
+## Verify the delivery pilot
 
 ```sh
 npm run check
@@ -72,6 +108,6 @@ VIBEONE_BROWSER=chromium npm run test:ui
 
 The integration exercise uses temporary loopback endpoints and a simulated pipeline. An offline Kubernetes check and exercises with real Prometheus, Alertmanager, PostgreSQL, MySQL, Redis, Elasticsearch, OpenSearch, Tempo, node_exporter and Loki are described in [operations](docs/guides/operations.md). See [all designs](docs/README.md) and [research](docs/design/delivery/research.md).
 
-## Moving from the desktop
+## Legacy desktop history
 
-This branch replaces the conversation-first desktop, its local execution bridges and native packaging with a web workspace, service and isolated runner. The last desktop source remains at [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). Historical documentation under `docs/archive` describes that version. Keep desktop data separate. There is no automatic import, shared token store or downgrade migration. Existing plugin executables cannot be loaded into the delivery service.
+The original source is preserved at [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). Use the [offline importer](docs/design/chat/history-import.md) on a private backup for eligible individual chats. It brings over verified messages as paused archives. There is no background migration, ACP bridge or login transfer. Existing executable plugins need an explicit port to the App SDK.

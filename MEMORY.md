@@ -1,6 +1,14 @@
-# VibeOne delivery memory
+# VibeOne project memory
 
-Start at the latest entry below and [design](docs/design/delivery/product.md). Update this pair in every feature commit. Commits use Conventional Commits with ASCII English. Keep credentials, local paths and customer data out.
+[Chat migration status](docs/guides/chat-status.md) · [Host decision](docs/adr/0004-chat-hosts.md) · [Workbench](docs/design/chat/workbench.md) · [Build native previews](docs/guides/chat-build.md)
+
+## Current chat architecture · 20 December 2026
+
+The owner approved a conversation-first refactor after alignment. Treat Electron, browser and future mobile and messaging clients as independent access points. A single-threaded Rust Host with private SQLite serves personal projects. Go replicas share PostgreSQL for team projects. Host v1 retains the queue after clients close. Connect SDK nodes separately. Only official Codex and Claude Agent SDKs are supported. No ACP, alternate login, fallback transport or credentials in the renderer. Keep the original four bars, project spaces and reviewed App extensions. Keep business workflows, credentials and approvals inside their respective products.
+
+Use npm run demo:chat for an isolated exercise. Use npm run verify:chat for paired protocol and browser tests. Verified an unsigned macOS arm64 preview, local SQLite, dual Go replicas, disposable PostgreSQL, NGINX TLS and simulated SDK streams. Next validate the Docker path in CI, gated real model usage and legacy backup copies. Native mobile, direct IM access points, multi-root development panels, automatic orchestration and final separation of the business projects remain open. The earlier pilot handoff below records a previous phase.
+
+Start with the latest entry and the current decision. For the delivery product see [design](docs/design/delivery/product.md). Update this pair in every feature commit. Commits use Conventional Commits with ASCII English. Keep credentials, local paths and customer data out.
 
 ## Handoff · 20 December 2026 (UTC+8)
 
@@ -829,6 +837,9 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Kept the pilot limits and added an isolated cluster option for up to 128 cycles per client. The short comparison and the longer run are reported separately.
 - At 25k requirements and 48 clients, Traefik opening P95 medians were 3914.05 ms on the pilot and 45.38 ms on two Go APIs. The 73,728 request run checked 6,145 receipt sets. Compare the tested operations only.
 - Verified nine Rust tests, four WebAssembly checks, Go vet and race on eight tested packages, Chrome workflows and all 859 Node tests. The distributed preview still needs pilot channel, automation and history migration, customer identity and production recovery verification.
+
+## Chat implementation log
+
 - Restore chat-first project spaces. Rust local and Go server Hosts expose the same independent v1 contract. No client owns the process or requires the delivery application.
 - Reviewed the original desktop project and composer behavior, rendered the light 1400px and dark 360px chat prototype in Chrome and verified narrow navigation. Keep the original four bars.
 - The typed same-origin chat client holds its key in memory, reuses ambiguous operation IDs and guards transcript page joins. Three targeted tests passed.
@@ -859,3 +870,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Restored the original eight colors, six avatar shapes, private local preferences and animated preview. Verified desktop and narrow themes, keyboard, reset and isolation between projects and accounts.
 - Optional references App searches explicitly picked text files and inserts only an edited excerpt. Five SDK tests and two real browser suites covered rejected files, cleanup, successful insertion and in-flight cancellation. Added avatar integration checks.
 - The chat WebAssembly module exports only six plugin lifecycle functions and imports nothing. Planner remains a Cargo feature for delivery. Both build variants, original ABI checks, chat contracts, two Chrome suites and type checking passed.
+- The primary entry now explains personal, server and optional delivery paths. Recorded an actual UI screenshot with synthetic content and documented open work. Rechecked packaged Electron with Chrome against extracted Rust and Go binaries separately, both kept serving after disconnect.

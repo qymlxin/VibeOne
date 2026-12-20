@@ -1,4 +1,15 @@
-# 交付平台文档
+# VibeOne 文档
+
+[English](README.md) · [架构边界](adr/0004-chat-hosts.zh-CN.md) · [原生预览包](guides/chat-build.zh-CN.md)
+
+## 项目会话
+
+- [个人 Rust Host](design/chat/local-host.zh-CN.md) · [团队 Go Host](design/chat/server-host.zh-CN.md) · [HTTPS 部署](../deploy/chat/README.zh-CN.md) · [Host v1](design/chat/host-v1.zh-CN.md)
+- [React 工作台](design/chat/workbench.zh-CN.md) · [桌面壳](../clients/desktop/README.zh-CN.md) · [成员头像](design/chat/avatar.zh-CN.md) · [官方 SDK 节点](design/chat/execution-node.zh-CN.md)
+- [聊天插件](design/chat/apps.zh-CN.md) · [本地文件](design/chat/references.zh-CN.md) · [交接至收件箱](design/chat/intake-bridge.zh-CN.md)
+- [旧版备份迁移](design/chat/history-import.zh-CN.md) · [读取延迟](design/chat/load.zh-CN.md)
+
+## 交付平台文档
 
 [English](README.md) · [VibeOne](../README.zh-CN.md) · [术语表](../GLOSSARY.zh-CN.md) · [架构决策](adr/0002-delivery-platform.zh-CN.md)
 

@@ -1,4 +1,15 @@
-# Delivery documentation
+# VibeOne documentation
+
+[简体中文](README.zh-CN.md) · [Architecture](adr/0004-chat-hosts.md) · [Build previews](guides/chat-build.md)
+
+## Chat projects
+
+- [Personal Rust Host](design/chat/local-host.md) · [Team Go Host](design/chat/server-host.md) · [HTTPS deployment](../deploy/chat/README.md) · [Host v1](design/chat/host-v1.md)
+- [React workbench](design/chat/workbench.md) · [Desktop shell](../clients/desktop/README.md) · [Avatar settings](design/chat/avatar.md) · [Official SDK node](design/chat/execution-node.md)
+- [Chat Apps](design/chat/apps.md) · [Local files](design/chat/references.md) · [Inbox handoff](design/chat/intake-bridge.md)
+- [Legacy backups](design/chat/history-import.md) · [Read latency](design/chat/load.md)
+
+## Delivery documentation
 
 [简体中文](README.zh-CN.md) · [VibeOne](../README.md) · [Glossary](../GLOSSARY.md) · [Decision](adr/0002-delivery-platform.md)
 

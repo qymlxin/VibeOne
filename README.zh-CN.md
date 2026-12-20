@@ -1,6 +1,42 @@
-# VibeOne · 需求交付平台
+# VibeOne · 项目会话
 
-[English](README.md) · [0.3.1 交付范围与未结事项](docs/guides/release-0.3.zh-CN.md) · [验证记录](docs/guides/release-0.3-verification.zh-CN.md) · [产品设计](docs/design/delivery/product.zh-CN.md) · [架构决策](docs/adr/0002-delivery-platform.zh-CN.md) · [项目记忆](MEMORY.zh-CN.md)
+[English](README.md) · [架构决策](docs/adr/0004-chat-hosts.zh-CN.md) · [Host v1](docs/design/chat/host-v1.zh-CN.md) · [项目记忆](MEMORY.zh-CN.md)
+
+从一段对话开始，邀请设计、开发或评审角色协作，再决定向业务系统交接什么。Host 保存队列和历史。关掉一个窗口后，可以从连接同一 Host 的其他授权接入端继续。不同 Host 的数据独立。
+
+![使用合成测试数据的工作台截图，展示会话组与可编辑的转交草稿](docs/images/chat-workbench.png)
+
+| 组件 | 独立运行方式 |
+| --- | --- |
+| 个人空间 | [Rust Host 和 SQLite](docs/design/chat/local-host.zh-CN.md) 绑定回环地址。一个原生进程就能提供界面，不用另装数据库服务、Node.js 或模型。 |
+| 团队空间 | [Go 副本与 PostgreSQL](docs/design/chat/server-host.zh-CN.md) 共享回执和队列租约。参见 [NGINX 与 TLS 示例](deploy/chat/README.zh-CN.md)。 |
+| 接入端 | [React 网页](docs/design/chat/workbench.zh-CN.md)、窄屏与 [Electron 桌面壳](clients/desktop/README.zh-CN.md)。后续原生 App 可对接同一 API。 |
+| Agent 执行 | 独立可选的 [TypeScript 节点](docs/design/chat/execution-node.zh-CN.md) 仅使用官方 Codex 和 Claude Agent SDK。未接入时已受理的消息留在队列。 |
+| 插件 | [安装经过审核的扩展](docs/design/chat/apps.zh-CN.md)，插入协作提纲、选择本地片段、[向独立收件箱交接](docs/design/chat/intake-bridge.zh-CN.md)。 |
+
+## 体验聊天
+
+准备 Node.js 22.18 以上、npm 10、C 工具链和 rustup 管理的 Rust，在根目录执行以下命令。
+
+```sh
+npm ci
+rustup target add wasm32-unknown-unknown
+npm run demo:chat
+```
+
+打开终端输出的回环地址，使用提示的临时文件内的访问密钥。演示包含三个可选插件，可逐个启用。按 Ctrl+C 退出会删除演示数据。持久使用请看[个人目录初始化和启动](docs/design/chat/local-host.zh-CN.md)。要单独体验服务端，另装 Go 1.26 和 PostgreSQL 16 工具，运行 `npm run demo:chat:server`。必要时将 PG_BIN 指向 PostgreSQL 的 bin 目录。
+
+新建成员，邀请 1 至 8 个角色进入会话，用 @ 选择接收人。各自的模型上下文隔离。共享项目中只有一个 Agent 参加的对话也对授权项目成员可见。可将回复转交另一位组员，编辑后手动发送。节点上线后可能执行此前排队的消息并产生费用，连接前请检查队列。每个项目同时只发放一个执行租约。
+
+## 验证与打包
+
+- 运行 `sh scripts/chat-check.sh` 检查 Go 竞态并测试 Rust。执行 `npx playwright install chromium` 后运行 `npm run verify:chat`，验证协议、浏览器、SDK 替身、插件与重试流程。实验使用临时库。
+- [读取压测](docs/design/chat/load.zh-CN.md) · [原生预览包](docs/guides/chat-build.zh-CN.md) · [旧历史手动迁移](docs/design/chat/history-import.zh-CN.md)
+- 当前是开发预览。[当前边界和未完事项](docs/guides/chat-status.zh-CN.md)说明已验证路径、后续接入端与企业投产差距。
+
+## 独立交付项目
+
+[试点交付范围](docs/guides/release-0.3.zh-CN.md) · [验证记录](docs/guides/release-0.3-verification.zh-CN.md) · [交付设计](docs/design/delivery/product.zh-CN.md)
 
 将聊天消息与工单整理为共同维护的需求，评审设计、拆解开发、验证发布，再把生产事件关联回原始业务问题。企业独立部署，使用自有凭据。编码执行仅通过官方 Codex SDK 与 Claude Agent SDK。
 
@@ -16,7 +52,7 @@ React 网页通过单线程 Rust WebAssembly 内核检查任务依赖和插件�
 
 [查看插件中心](docs/images/cluster-plugins.png) · [查看辅助评审面板](docs/images/cluster-review.png)
 
-## 本机体验
+## 0.3.1 交付试点演示
 
 [用 17 个步骤体验周报交付](docs/guides/walkthrough.zh-CN.md) · [对比 NGINX 与 Traefik 首轮及后续访问](docs/guides/capacity-0.3.zh-CN.md)
 
@@ -37,7 +73,7 @@ npm run demo
 - 打开 [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks)查看任务依赖和分工，再到 [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery)检查上线观察条件。
 - 在 [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/delivery) 跟进导出变慢的生产事件，核对[我的通知](http://127.0.0.1:4317/#/VO/notifications)，也可在[安装向导](http://127.0.0.1:4317/#/VO/install)预览私有部署。
 
-## 企业试点
+## 0.3.1 企业试点
 
 在[集成与插件](http://127.0.0.1:4317/#/VO/integrations)打开「新实例向导」，为新公司配置角色、评审策略和可选服务。下载的模板不含凭据，交给部署人员先预演。也可以直接使用[六人团队示例](deploy/examples/company.setup.json)。
 
@@ -61,7 +97,7 @@ npm run demo
 
 每家公司单独部署实例，使用单个 SQLite 写入进程。执行器、供应商凭据、生产部署权限彼此隔离。由企业流水线或单独授权的接收端执行获批变更。关键节点由人确认，运维根据已核实的结果和最新健康证据完成交付。当前界面使用简体中文。
 
-## 本地验证
+## 验证交付试点
 
 ```sh
 npm run check
@@ -72,6 +108,6 @@ VIBEONE_BROWSER=chromium npm run test:ui
 
 接入演练使用本机临时端点与模拟流水线。Kubernetes 离线检查以及真实 Prometheus、Alertmanager、PostgreSQL、MySQL、Redis、Elasticsearch、OpenSearch、Tempo、node_exporter、Loki 演练见[运维手册](docs/guides/operations.zh-CN.md)。另见[全部设计](docs/README.zh-CN.md)和[开源调研](docs/design/delivery/research.zh-CN.md)。
 
-## 从桌面版切换
+## 旧版桌面历史
 
-本分支将以会话为主的桌面版、本地执行桥和原生打包替换为网页工作台、服务与独立执行器。旧版源码保留于 [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)。`docs/archive` 仅描述历史版本。桌面数据独立保留，不做自动导入、凭据共享或降级迁移。旧的可执行插件不会被加载到交付服务。
+原始源码保留于 [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)。使用[离线导入工具](docs/design/chat/history-import.zh-CN.md)从私有备份导入满足条件的个人对话，已核验消息以暂停归档方式保留。无后台自动迁移、ACP 桥接或登录态转移。原有可执行插件需要明确适配 App SDK。

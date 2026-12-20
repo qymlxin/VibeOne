@@ -1,4 +1,12 @@
-# Delivery glossary
+# VibeOne glossary
+
+- A **Host** owns project access, conversation history, queue and command receipts. The personal Rust process and the Go service implement [one protocol](docs/design/chat/host-v1.md).
+- An **access point** displays that state. Closing Electron or the browser leaves the Host running.
+- An **agent** is a named project role with a fixed engine. The **steward** is the permanent coordination agent. Each **conversation** has one to eight agents and is visible to all authorized project members. Each **turn** addresses exactly one agent. A session with one agent does not imply user privacy.
+- An **execution node** leases a turn and uses a single official SDK in its bound workspace. A **lease** temporarily grants exclusive execution. A **receipt** identifies a committed user command on retry.
+- A **chat App** is a reviewed same-origin extension with declared panels and actions. A business service owns its data, permissions and approvals.
+
+## Delivery glossary
 
 - **Project** groups members, work and integrations in one company instance. A **member** is a human identity with one or more project permissions.
 
