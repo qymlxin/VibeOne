@@ -6,6 +6,16 @@ Bring chat messages and issues into a shared requirement. Review the design, spl
 
 ![A requirement with acceptance criteria, tasks, sources and delivery stages](docs/images/workspace.png)
 
+## Distributed preview
+
+[Try the local demo](docs/guides/cluster-demo.md) · [Run two replicas](docs/guides/cluster-deploy.md) · [Extension lifecycle](docs/design/delivery/cluster-plugins.md) · [Capacity results](docs/guides/cluster-capacity.md)
+
+The React browser runs a single-threaded Rust WebAssembly core for dependency checks and plugin generations. Go API replicas share sessions and transactions in PostgreSQL. Separate Go workers send signed project events. Each company runs an isolated deployment. The [three optional Apps](examples/cluster-plugins/) provide delivery checks, task dependency analysis and read-only review advice. The API and event workers run without Node.js. Frontend builds and the optional isolated official SDK runner use Node.js.
+
+This profile covers intake via manual entry, CloudEvents or GitHub, task planning, independent reviews, acceptance evidence and one manual verification environment. The 0.3.1 pilot below retains the broader channel and operations integrations. Keep the databases separate. There is no production migration from SQLite in this preview.
+
+[Plugin center screenshot](docs/images/cluster-plugins.png) · [Review panel screenshot](docs/images/cluster-review.png)
+
 ## Run locally
 
 [Walk through a weekly report in 17 steps](docs/guides/walkthrough.md) · [Compare first and sustained requests behind NGINX and Traefik](docs/guides/capacity-0.3.md)

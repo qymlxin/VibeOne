@@ -6,6 +6,14 @@
 
 [研发交接与未完成清单](guides/handoff-0.3.1.zh-CN.md) · [从收件到事件恢复，跟进同一项需求](guides/walkthrough.zh-CN.md)
 
+## 分布式预览版
+
+- [本机体验](guides/cluster-demo.zh-CN.md) · [Compose 与 Kubernetes](guides/cluster-deploy.zh-CN.md) · [压测结果](guides/cluster-capacity.zh-CN.md)
+- [架构决策](adr/0003-distributed-delivery.zh-CN.md) · [Rust 与 React](design/delivery/cluster-client.zh-CN.md) · [Go 需求流转与权限](design/delivery/cluster-commands.zh-CN.md)
+- [插件生命周期](design/delivery/cluster-plugins.zh-CN.md) · [上架与授权](design/delivery/cluster-catalog.zh-CN.md) · [只读辅助评审](design/delivery/cluster-review-assist.zh-CN.md) · [收件与签名投递](design/delivery/cluster-integrations.zh-CN.md)
+
+以下 0.3.1 文档使用试点服务及其独立存储。
+
 ## 接收与安装
 
 - [VibeOne 0.3.1 · 交付范围与未结事项](guides/release-0.3.zh-CN.md)

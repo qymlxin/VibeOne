@@ -6,6 +6,16 @@
 
 ![需求详情、验收标准、任务、来源和交付阶段](docs/images/workspace.png)
 
+## 分布式预览版
+
+[本机体验](docs/guides/cluster-demo.zh-CN.md) · [部署双副本](docs/guides/cluster-deploy.zh-CN.md) · [插件生命周期](docs/design/delivery/cluster-plugins.zh-CN.md) · [压测结果](docs/guides/cluster-capacity.zh-CN.md)
+
+React 网页通过单线程 Rust WebAssembly 内核检查任务依赖和插件代次。Go API 副本通过 PostgreSQL 共享会话、事务和审计，独立 Go 工作进程投递签名事件。每家企业独立部署。[三个可选插件](examples/cluster-plugins/)分别提供交付核对、任务依赖分析和只读辅助评审。API 和投递进程无需 Node.js。前端构建和可选的独立官方 SDK 执行器使用 Node.js。
+
+这个版本支持手工录入、CloudEvents 或 GitHub 收件，以及任务拆解、独立评审、验收证据和一个手工验证环境。下文的 0.3.1 试点仍保留更完整的聊天渠道和运维接入。两套数据库独立，暂未提供生产 SQLite 历史迁移。
+
+[查看插件中心](docs/images/cluster-plugins.png) · [查看辅助评审面板](docs/images/cluster-review.png)
+
 ## 本机体验
 
 [用 17 个步骤体验周报交付](docs/guides/walkthrough.zh-CN.md) · [对比 NGINX 与 Traefik 首轮及后续访问](docs/guides/capacity-0.3.zh-CN.md)

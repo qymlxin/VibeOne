@@ -6,6 +6,14 @@ Start with the scenario below. Each section pairs operating instructions with de
 
 [Engineering handoff and remaining work](guides/handoff-0.3.1.md) · [Follow one requirement from intake to incident recovery](guides/walkthrough.md)
 
+## Distributed preview
+
+- [Local demo](guides/cluster-demo.md) · [Compose and Kubernetes](guides/cluster-deploy.md) · [Capacity measurements](guides/cluster-capacity.md)
+- [Architecture](adr/0003-distributed-delivery.md) · [Rust and React](design/delivery/cluster-client.md) · [Go workflow and permissions](design/delivery/cluster-commands.md)
+- [App lifecycle](design/delivery/cluster-plugins.md) · [Catalog and permissions](design/delivery/cluster-catalog.md) · [Read-only review](design/delivery/cluster-review-assist.md) · [Intake and signed delivery](design/delivery/cluster-integrations.md)
+
+The following 0.3.1 instructions use the pilot service and its own storage.
+
 ## Receive and install a release
 
 - [VibeOne 0.3.1 · Release scope and open acceptance work](guides/release-0.3.md)
