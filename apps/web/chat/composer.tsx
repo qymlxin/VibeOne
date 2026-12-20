@@ -1,0 +1,319 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowUp, AtSign, ChevronDown, Paperclip, Slash, X } from 'lucide-react'
+import {
+  bytes,
+  engineName,
+  match,
+  trigger,
+  type Agent,
+  type Engine,
+  type Session,
+  type Trigger,
+} from './host.ts'
+import { Avatar } from './avatar.tsx'
+import type { Apply } from './ui.tsx'
+type Draft = { text: string; agentId: string }
+export class Drafts {
+  readonly data = new Map<string, Draft>()
+  insert?: (text: string) => void
+}
+const templates = [
+  {
+    label: '/plan',
+    detail: '梳理计划',
+    text: '请先分析目标与约束，给出分步计划、风险和验证方式，等我确认后再实施。\n',
+  },
+  {
+    label: '/review',
+    detail: '评审改动',
+    text: '请检查以下改动，按严重程度列出问题、复现条件、修复建议和缺失的测试。\n',
+  },
+  {
+    label: '/test',
+    detail: '整理测试用例',
+    text: '请按场景整理验收条件、边界情况与回归测试用例。\n',
+  },
+  {
+    label: '/summary',
+    detail: '总结上下文',
+    text: '请总结已确认的决策、当前进度与尚未解决的问题。\n',
+  },
+]
+type Option = { label: string; detail: string; text: string; agent?: Agent }
+export function Composer({
+  drafts,
+  session,
+  agents,
+  engines,
+  local,
+  apply,
+  busy,
+  extras,
+  follow,
+}: {
+  drafts: Drafts
+  session: Session
+  agents: Agent[]
+  engines: Engine[]
+  local: boolean
+  apply: Apply
+  busy: boolean
+  extras?: ReactNode
+  follow: () => void
+}) {
+  const saved = drafts.data.get(session.id)
+  const [draft, set] = useState<Draft>(saved ?? { text: '', agentId: agents[0]!.id })
+  const [suggest, show] = useState<Trigger>(),
+    [index, pick] = useState(0),
+    [problem, warn] = useState('')
+  const current = agents.find((a) => a.id === draft.agentId) ?? agents[0]!
+  const online = engines.includes(current.engine)
+  const input = useRef<HTMLTextAreaElement>(null),
+    file = useRef<HTMLInputElement>(null)
+  const length = bytes(draft.text.trim())
+  const valid =
+    length > 0 && length <= 32000 && !busy && !draft.text.includes('\0') && session.queued < 20
+  const options: Option[] = !suggest
+    ? []
+    : (suggest.kind === '@'
+        ? agents.map((agent) => ({
+            label: agent.name,
+            detail: engineName[agent.engine],
+            text: '',
+            agent,
+          }))
+        : templates
+      ).filter((o) => match(o.label + ' ' + o.detail, suggest.query))
+  function change(next: Draft) {
+    drafts.data.set(session.id, next)
+    set(next)
+    warn('')
+  }
+  function update(text: string, caret: number) {
+    change({ ...draft, text })
+    pick(0)
+    show(trigger(text, caret))
+  }
+  function focus(position: number) {
+    requestAnimationFrame(() => {
+      const el = input.current
+      if (el) {
+        el.focus()
+        el.setSelectionRange(position, position)
+      }
+    })
+  }
+  function choose(option: Option) {
+    if (!suggest) return
+    change({
+      text: draft.text.slice(0, suggest.from) + option.text + draft.text.slice(suggest.to),
+      agentId: option.agent?.id ?? current.id,
+    })
+    show(undefined)
+    focus(suggest.from + option.text.length)
+  }
+  function menu(kind: '/' | '@') {
+    const at = input.current?.selectionStart ?? draft.text.length
+    show(suggest?.kind === kind ? undefined : { kind, from: at, to: at, query: '' })
+    pick(0)
+    input.current?.focus()
+  }
+  useLayoutEffect(() => {
+    const el = input.current!
+    el.style.height = '0px'
+    el.style.height = Math.max(54, Math.min(180, el.scrollHeight + 3)) + 'px'
+    drafts.insert = (chunk: string) => {
+      const d = drafts.data.get(session.id) ?? draft
+      const text = d.text + (d.text ? '\n' : '') + chunk
+      change({ ...d, text })
+      show(undefined)
+      focus(text.length)
+    }
+    return () => {
+      drafts.insert = undefined
+    }
+  })
+  async function attach(f?: File) {
+    if (!f) return
+    try {
+      if (f.size > 32000) throw Error()
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer())
+      const chunk = '附件「' + f.name + '」\n' + text + '\n'
+      if (
+        !text.trim() ||
+        text.includes('\0') ||
+        bytes(chunk + (drafts.data.get(session.id)?.text ?? '')) + 1 > 32000
+      )
+        throw Error()
+      if (input.current) drafts.insert?.(chunk)
+    } catch {
+      warn('请使用 UTF-8 文本文件，含正文合计不超过 32,000 字节。')
+    }
+  }
+  function send() {
+    if (!valid) return
+    void apply(
+      { type: 'turn.send', id: session.id, text: draft.text.trim(), agentId: current.id },
+      () => {
+        if (drafts.data.get(session.id) === draft) {
+          const cleared = { text: '', agentId: current.id }
+          change(cleared)
+          show(undefined)
+          follow()
+          focus(0)
+        }
+      },
+    )
+  }
+  return (
+    <div className="compose read">
+      <div
+        className="box"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          void attach(e.dataTransfer.files[0])
+        }}
+      >
+        {suggest && (
+          <div
+            className="suggestions"
+            role="listbox"
+            aria-label={suggest.kind === '@' ? '会话成员' : '提示模板'}
+          >
+            {options.map((o, i) => (
+              <button
+                type="button"
+                key={o.label}
+                id={'candidate-' + i}
+                role="option"
+                aria-selected={i === index}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => choose(o)}
+              >
+                {o.agent && <Avatar agent={o.agent} />}
+                <span className="cut">{o.label}</span>
+                <small>{o.detail}</small>
+              </button>
+            ))}
+            {!options.length && <small>无匹配项，按 Esc 继续输入</small>}
+          </div>
+        )}
+        <textarea
+          aria-label="消息"
+          ref={input}
+          value={draft.text}
+          aria-autocomplete="list"
+          aria-activedescendant={options[index] ? 'candidate-' + index : undefined}
+          onPaste={(e) => {
+            if (e.clipboardData.files.length) {
+              e.preventDefault()
+              void attach(e.clipboardData.files[0])
+            }
+          }}
+          onChange={(e) => update(e.target.value, e.target.selectionStart)}
+          placeholder="输入消息，@ 选择成员，/ 查看模板"
+          onClick={(e) => {
+            show(trigger(draft.text, e.currentTarget.selectionStart))
+            pick(0)
+          }}
+          onBlur={() => show(undefined)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return
+            if (suggest) {
+              if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+                e.preventDefault()
+                const next =
+                  (index + (e.key === 'ArrowDown' ? 1 : -1) + options.length) %
+                  Math.max(options.length, 1)
+                pick(next)
+                document.getElementById('candidate-' + next)?.scrollIntoView({ block: 'nearest' })
+                return
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                show(undefined)
+                return
+              }
+              if (!e.shiftKey && (e.key === 'Enter' || (e.key === 'Tab' && options.length))) {
+                e.preventDefault()
+                if (options[index]) choose(options[index])
+                return
+              }
+              if (['ArrowLeft', 'ArrowRight', 'End', 'Home'].includes(e.key)) show(undefined)
+            }
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              if (!e.repeat) send()
+            }
+          }}
+        />
+        <div className="row">
+          <input
+            hidden
+            type="file"
+            ref={file}
+            onChange={(e) => {
+              void attach(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+          <button
+            className="icon"
+            title="插入文本文件内容，发送前可编辑"
+            aria-label="插入文本文件"
+            onClick={() => file.current?.click()}
+          >
+            <Paperclip />
+          </button>
+          <button
+            className="icon"
+            title="提示模板"
+            aria-label="提示模板"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => menu('/')}
+          >
+            <Slash />
+          </button>
+          <button
+            className="target"
+            aria-label={'选择成员，当前 ' + current.name}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => menu('@')}
+          >
+            <AtSign />
+            <span className="cut">{current.name}</span>
+            <ChevronDown size={13} />
+          </button>
+          {extras}
+          <span className="grow" />
+          {length > 25000 && (
+            <small className={length > 32000 ? 'danger' : ''}>{length}/32000</small>
+          )}
+          <button
+            className="send icon"
+            aria-label="发送"
+            title="Enter 发送 · Shift+Enter 换行"
+            disabled={!valid}
+            onClick={send}
+          >
+            <ArrowUp />
+          </button>
+        </div>
+      </div>
+      {problem && (
+        <div className="error" role="alert">
+          {problem}
+          <button className="icon" aria-label="关闭提示" onClick={() => warn('')}>
+            <X />
+          </button>
+        </div>
+      )}
+      <small className="foot">
+        {local ? '本地' : '服务端'} Host · {engineName[current.engine]}{' '}
+        {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
+        {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
+      </small>
+    </div>
+  )
+}
