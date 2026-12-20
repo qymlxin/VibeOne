@@ -837,3 +837,4 @@
 - 单线程 Rust Host 绑定回环地址，SQLite 持久化会话、租约摘要和队列回执。7 组检查、严格 Clippy 与 HTTP 冒烟通过。
 - React 恢复项目导航、原版外观与动态成员头像、会话组、队列、搜索、归档、Markdown 分页、标签页草稿和键盘路由。Chrome 连接 Rust Host 检查 1350px 与 360px 暗色场景，验证建组与离线排队。
 - 独立 Go chat-intake 工具离线检查 CloudEvent 文件，确认摘要与专用接入密钥匹配后才投递。4 轮竞态检查覆盖路由隔离、去重和只进待整理收件箱。
+- Rust WebAssembly 生命周期适配器已与交付规划器拆开。原有客户端 ABI 的 4 项检查继续通过。
