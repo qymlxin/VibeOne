@@ -2,6 +2,8 @@
 
 [English](history-v2.md) · [索引版 v1 备份及私密文件注意事项](history-import.zh-CN.md) · [桌面 v2 存储结构](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/core/src/store.rs) · [事件写入逻辑](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/core/src/kernel.rs)
 
+[只读群聊归档](group-archive.zh-CN.md)将有序消息单独导出，不推断群消息与异步回复的关联。
+
 `2820a8a` 的 Electron 默认连接使用 `vibeone_v2.sqlite3` 的守护进程。它将会话序列化到 `sessions.payload` 并记录事件，与同一版本 `crates/storage` 的索引历史结构不同。可选 Rust 离线导入器默认沿用索引版。导入桌面格式时须显式指定 `--source desktop-v2`。禁止按文件名猜测来源或在两种格式间自动回退。工具无需插件授权、运行中的 Host、SDK、账户密钥或网络连接。Host 和其他客户端可独立使用。
 
 ## 操作步骤

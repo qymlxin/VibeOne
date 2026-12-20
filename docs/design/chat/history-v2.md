@@ -2,6 +2,8 @@
 
 [简体中文](history-v2.zh-CN.md) · [Indexed v1 backups and private-file precautions](history-import.md) · [Desktop v2 schema](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/core/src/store.rs) · [Event producer](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/core/src/kernel.rs)
 
+[Read-only group archive](group-archive.md) exports ordered messages separately. It does not infer links between group prompts and asynchronous replies.
+
 The Electron client at `2820a8a` connects to a daemon backed by `vibeone_v2.sqlite3`. Its serialized `sessions.payload` and event journal differ from the indexed history in the same revision's `crates/storage`. The optional offline Rust importer keeps the existing indexed format as its default. Select the desktop format explicitly with `--source desktop-v2`. Never guess the source from its file name or fall back between formats. This utility requires no App permission, running Host, SDK, account credentials or network connection. The Host and its other clients work independently of it.
 
 ## Operator procedure

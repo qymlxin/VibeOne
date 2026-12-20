@@ -1,4 +1,5 @@
-//! Offline, explicit, single-session conversion. There is no model, HTTP or queue client.
+//! Offline, explicit conversation conversion. There is no model, HTTP or queue client.
+mod group;
 mod legacy;
 mod target;
 
@@ -15,7 +16,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, &'static str>;
-const USAGE: &str = "vibeone-history-import [--source desktop-v2] --backup FILE --session ID (--target CHAT_DB --config FILE --project ID --owner ID --title TITLE [--archive-engine codex|claude] | --export NEW_FILE) [--apply --confirm SHA256]\nDesktop v2 archives require --archive-engine for future messages only.";
+const USAGE: &str = "vibeone-history-import [--source desktop-v2] --backup FILE --session ID (--target CHAT_DB --config FILE --project ID --owner ID --title TITLE [--archive-engine codex|claude] | --export NEW_FILE) [--apply --confirm SHA256]\nDesktop v2 archives require --archive-engine for future messages only.\nvibeone-history-import export-group --backup FILE --group UUID --export NEW_FILE.json [--apply --confirm SHA256]";
 const INVALID: &str = "无法验证旧版备份中所选会话的完整性，未导入。";
 const TARGET: &str = "请检查离线目标库的版本、项目、权限和本地私人配置。";
 const FILE: &str = "请检查文件权限和独立备份，不能使用链接或含附属文件的数据库。";
@@ -52,11 +53,14 @@ fn selected(path: &str) -> Result<PathBuf> {
     }
     raw.canonicalize().map_err(|_| FILE)
 }
+fn absent(path: &Path) -> bool {
+    matches!(path.symlink_metadata(), Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+}
 fn no_sidecars(path: &Path) -> Result<()> {
     for suffix in ["-wal", "-shm", "-journal"] {
         let mut file = path.as_os_str().to_owned();
         file.push(suffix);
-        require(!Path::new(&file).try_exists().map_err(|_| FILE)?, FILE)?;
+        require(absent(Path::new(&file)), FILE)?;
     }
     Ok(())
 }
@@ -104,6 +108,63 @@ fn database(path: &Path, write: bool) -> Result<Connection> {
     Ok(db)
 }
 
+fn arguments(
+    args: impl IntoIterator<Item = String>,
+) -> Result<(BTreeMap<String, String>, Option<String>)> {
+    let mut options = BTreeMap::new();
+    let mut args = args.into_iter();
+    let mut apply = false;
+    while let Some(key) = args.next() {
+        if key == "--apply" {
+            require(!apply, USAGE)?;
+            apply = true;
+            continue;
+        }
+        let value = args.next().ok_or(USAGE)?;
+        require(
+            !value.starts_with("--")
+                && !value.trim().is_empty()
+                && options.insert(key, value).is_none(),
+            USAGE,
+        )?;
+    }
+    let confirmation = options.remove("--confirm");
+    require(apply == confirmation.is_some(), CONFIRM)?;
+    Ok((options, confirmation))
+}
+fn export_path(file: &str) -> Result<PathBuf> {
+    let raw = Path::new(file);
+    let parent = raw
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let path = parent
+        .canonicalize()
+        .map_err(|_| FILE)?
+        .join(raw.file_name().ok_or(FILE)?);
+    require(
+        path.extension().is_some_and(|ext| ext == "json") && absent(&path),
+        FILE,
+    )?;
+    Ok(path)
+}
+fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut f = OpenOptions::new();
+    f.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        f.mode(0o600);
+    }
+    let mut file = f.open(path).map_err(|_| FILE)?;
+    if file.write_all(bytes).and_then(|_| file.sync_all()).is_err() {
+        drop(file);
+        let _ = fs::remove_file(path);
+        return Err(FILE);
+    }
+    Ok(())
+}
+
 struct Options {
     backup: PathBuf,
     format: Format,
@@ -121,25 +182,7 @@ enum Destination {
 }
 impl Options {
     fn parse(args: impl IntoIterator<Item = String>) -> Result<Self> {
-        let mut options = BTreeMap::new();
-        let mut args = args.into_iter();
-        let mut apply = false;
-        while let Some(key) = args.next() {
-            if key == "--apply" {
-                require(!apply, USAGE)?;
-                apply = true;
-                continue;
-            }
-            let value = args.next().ok_or(USAGE)?;
-            require(
-                !value.starts_with("--")
-                    && !value.trim().is_empty()
-                    && options.insert(key, value).is_none(),
-                USAGE,
-            )?;
-        }
-        let confirmation = options.remove("--confirm");
-        require(apply == confirmation.is_some(), CONFIRM)?;
+        let (mut options, confirmation) = arguments(args)?;
         let backup = selected(&options.remove("--backup").ok_or(USAGE)?)?;
         let session = options.remove("--session").ok_or(USAGE)?;
         require(
@@ -147,21 +190,7 @@ impl Options {
             USAGE,
         )?;
         let destination = if let Some(file) = options.remove("--export") {
-            let raw = Path::new(&file);
-            let parent = raw
-                .parent()
-                .filter(|d| !d.as_os_str().is_empty())
-                .unwrap_or(Path::new("."));
-            let path = parent
-                .canonicalize()
-                .map_err(|_| FILE)?
-                .join(raw.file_name().ok_or(FILE)?);
-            require(
-                path.extension().is_some_and(|ext| ext == "json")
-                    && !path.try_exists().map_err(|_| FILE)?,
-                FILE,
-            )?;
-            Destination::Export(path)
+            Destination::Export(export_path(&file)?)
         } else {
             let target = selected(&options.remove("--target").ok_or(USAGE)?)?;
             require(backup != target, FILE)?;
@@ -229,23 +258,7 @@ fn run(opts: Options) -> Result<Value> {
             result["fileSha256"] = json!(hex(&Sha256::digest(&bytes)));
             if let Some(confirm) = opts.confirmation {
                 require(confirm == fingerprint, CONFIRM)?;
-                let mut f = OpenOptions::new();
-                f.write(true).create_new(true);
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::OpenOptionsExt;
-                    f.mode(0o600);
-                }
-                let mut file = f.open(&path).map_err(|_| FILE)?;
-                if file
-                    .write_all(&bytes)
-                    .and_then(|_| file.sync_all())
-                    .is_err()
-                {
-                    drop(file);
-                    let _ = fs::remove_file(path);
-                    return Err(FILE);
-                }
+                write_private(&path, &bytes)?;
             }
         }
     }
@@ -260,11 +273,16 @@ fn main() -> std::process::ExitCode {
         eprintln!("{USAGE}");
         return std::process::ExitCode::FAILURE;
     };
-    if args == ["--help"] {
+    if args == ["--help"] || args == ["export-group", "--help"] {
         println!("{USAGE}");
         return std::process::ExitCode::SUCCESS;
     }
-    match Options::parse(args).and_then(run) {
+    let result = if args.first().is_some_and(|key| key == "export-group") {
+        group::run(args.into_iter().skip(1))
+    } else {
+        Options::parse(args).and_then(run)
+    };
+    match result {
         Ok(value) => {
             println!("{value}");
             std::process::ExitCode::SUCCESS

@@ -3,7 +3,7 @@
 use super::*;
 use uuid::Uuid;
 
-const MAX_TIME: i64 = 9_007_199_254_740_991;
+pub(crate) const MAX_TIME: i64 = 9_007_199_254_740_991;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -115,7 +115,7 @@ enum Event {
     },
 }
 
-fn uuid(id: &str) -> bool {
+pub(crate) fn uuid(id: &str) -> bool {
     Uuid::parse_str(id).is_ok_and(|u| u.get_version_num() == 4 && u.to_string() == id)
 }
 
