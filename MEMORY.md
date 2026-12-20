@@ -902,3 +902,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Fixed a flaky assertion when the final e of a test chunk was a prefix of a random UUID. Exercise deterministic partial secret masking and await actual heartbeats. Three consecutive runs passed.
 - Saved text is read one item at a time, with explicit delete and retention prompts. Tested reauthorization, delayed confirmation, concurrent capture and preservation of source files.
 - Packaged a separate Rust CLI with project and history navigation, explicit sending and retry. Four tests, a disposable Host with a PTY, viewer denial and redirect checks passed. Unix numeric loopback HTTP only.
+- Designed separately enabled editing of existing UTF-8 files. Checked keyboard, cancellation, CRLF and conflicting writes in narrow and wide light and dark prototypes.

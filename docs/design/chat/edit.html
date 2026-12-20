@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibeOne · 本机编辑原型</title>
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<link rel="stylesheet" href="../../../clients/desktop/tools/panel.css">
+<style>
+[hidden]{display:none!important}
+.review-app{max-width:700px;margin:auto;border-right:1px solid var(--border);background:var(--bg)}
+body{background:var(--rail-bg)}
+.roots strong{margin-right:7px}
+.roots button,.launch button:last-child{margin-left:auto}
+.launch button{font:inherit;gap:4px;padding:5px 8px;flex:none}
+.supplement{display:flex;flex-direction:column}
+form button,.actions button{border:1px solid var(--line)}
+#main{display:flex;flex-direction:column;flex:1;min-height:225px}
+#path-label{overflow-wrap:anywhere;font-family:ui-monospace,monospace}
+.actions{display:flex;align-items:center;gap:6px;padding:10px;border-top:1px solid var(--border)}
+.actions button{min-width:53px}
+.actions small{flex:1}
+#save:enabled{background:var(--primary);color:var(--primary-fg);border-color:transparent}
+#note{padding:10px 12px}
+[role=alert]{background:var(--bg-subtle)}
+#draft{font:13px/1.8 ui-monospace,monospace;color:var(--code-fg);flex:1;resize:none;background:var(--bg);border:none;padding:16px;tab-size:2;outline-offset:-2px}
+#discard{color:var(--selected-fg)}
+#changed{font-size:11px}
+#state{color:var(--selected-fg)}
+#results{overflow:auto}
+dialog{max-width:min(360px,92vw);background:var(--surface);color:var(--fg);border-radius:12px;border:1px solid var(--line);box-shadow:var(--popover-shadow)}
+dialog p{overflow-wrap:anywhere;color:var(--muted)}
+dialog::backdrop{background:#0006}
+dialog form{justify-content:end;display:flex;gap:8px}
+</style>
+<main class="review-app">
+  <header class="roots"><strong>本机</strong><small>VibeOne / 工作区</small><button id="theme">深色模式</button></header>
+  <nav class="launch" aria-label="本机工具">
+    <button id="edit" aria-pressed="true">
+      <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><path d="m3 21 5-1L21 7a3 3 0 0 0-4-4L4 16Z M14 6l4 4"/></svg>编辑
+    </button>
+    <button id="search" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>搜索
+    </button>
+    <button id="toggle">停用编辑</button>
+  </nav>
+  <section class="supplement" id="editor">
+    <form id="open"><input id="path" aria-label="工作区相对路径" placeholder="相对路径，例如 src/queue.ts" value="src/queue.ts" required><button>打开</button></form>
+    <small id="note" role="status">打开已有 UTF-8 文件，最大 256 KiB。</small>
+    <div id="error" role="alert" hidden></div>
+    <div id="main" hidden>
+      <div class="path-line"><b id="path-label"></b><small id="state"></small></div>
+      <textarea id="draft" spellcheck="false" aria-labelledby="path-label"></textarea>
+      <div class="actions">
+        <small id="bytes"></small>
+        <button id="discard">重新读取</button>
+        <button id="cancel">取消</button>
+        <button id="save">保存</button>
+      </div>
+    </div>
+  </section>
+  <section id="results" hidden></section>
+  <footer class="context"><span>VO · 本机原型</span><button id="changed" disabled>模拟外部变更</button></footer>
+</main>
+<dialog aria-labelledby="question">
+  <b id="question"></b>
+  <p id="target"></p>
+  <form method="dialog"><button value="cancel" autofocus>取消</button><button id="confirm" value="ok">确认</button></form>
+</dialog>
+<script>
+const $ = id => document.getElementById(id)
+const files = new Map([
+  ['src/queue.ts', 'export function nextTurn(queue: Turn[]) {\n  return queue.find(\n    turn => turn.status === "queued"\n  )\n}\n'],
+  ['docs/工作区/编辑器的文档与示例/包含更多说明的长路径文档.md', '# 本机工作区\r\n\r\n打开编辑器，先保存工作再切换目录。\r\n'],
+  ['README.md', ''],
+])
+let active = '', original = '', enabled = true, busy = false
+const dialog = document.querySelector('dialog')
+const value = () => original.includes('\r\n') ? $('draft').value.replaceAll('\n','\r\n') : $('draft').value
+const dirty = () => active && value() !== original
+function ask(title, action) {
+  $('question').textContent = title
+  $('target').textContent = 'VibeOne / ' + active
+  $('confirm').textContent = action
+  dialog.returnValue = ''
+  dialog.showModal()
+  return new Promise(done => dialog.onclose = () => done(dialog.returnValue === 'ok'))
+}
+function refresh() {
+  const size = new TextEncoder().encode(value()).length
+  $('state').textContent = dirty() ? '未保存' : '已同步'
+  $('bytes').textContent = size + ' B'
+  $('save').disabled = busy || !dirty() || size > 262144
+  $('changed').disabled = !active || busy || $('editor').hidden
+  $('draft').disabled = busy
+  $('open').querySelector('button').disabled = busy
+  if(size > 262144) fail('文本超过 256 KiB，请缩短后保存。')
+}
+function fail(message) {
+  $('error').hidden = !message
+  $('error').textContent = message
+}
+function tab(search) {
+  $('editor').hidden = search
+  $('results').hidden = !search
+  $('search').setAttribute('aria-pressed', search)
+  $('edit').setAttribute('aria-pressed', !search)
+  refresh()
+}
+function reset() {
+  active = original = $('draft').value = ''
+  $('main').hidden = true
+  $('note').textContent = '打开已有 UTF-8 文件，最大 256 KiB。'
+  fail('')
+  refresh()
+}
+async function load(path) {
+  if(busy || !enabled) return
+  tab(false)
+  fail('')
+  if(!files.has(path)) return fail('无法读取此文件，请检查相对路径，或从搜索结果打开。')
+  if(dirty() && !await ask('放弃当前草稿并重新读取？','放弃草稿')) return
+  busy = true
+  $('note').textContent = '正在读取…'
+  refresh()
+  await new Promise(done => setTimeout(done,150))
+  active = $('path-label').textContent = $('path').value = path
+  original = $('draft').value = files.get(path)
+  $('note').textContent = '草稿仅在此面板保留，关闭或切换目录前请保存。'
+  $('main').hidden = false
+  busy = false
+  refresh()
+  $('draft').focus()
+}
+$('open').onsubmit = e => {e.preventDefault();load($('path').value)}
+$('discard').onclick = () => load(active)
+$('draft').oninput = () => {fail('');refresh()}
+$('cancel').onclick = async () => {
+  if(busy || dirty() && !await ask('放弃当前草稿？','放弃草稿'))return
+  reset()
+  $('path').focus()
+}
+$('save').onclick = async () => {
+  if(busy || !dirty() || !await ask('将更改写入本机文件？','保存'))return
+  if(files.get(active)!==original) return fail('文件已更改。草稿已保留，请先复制需要的内容再重新读取。')
+  files.set(active, original = value())
+  $('note').textContent = '已保存到本机。'
+  fail('')
+  refresh()
+  $('draft').focus()
+}
+$('changed').onclick = () => {
+  files.set(active, files.get(active) + '\n// Updated elsewhere\n')
+  $('note').textContent = '已模拟外部变更。编辑并保存以检查冲突。'
+}
+$('search').onclick = () => tab(true)
+$('edit').onclick = () => tab(false)
+$('theme').onclick = () => {
+  const dark = document.documentElement.classList.toggle('dark')
+  $('theme').textContent = dark ? '浅色模式' : '深色模式'
+}
+$('toggle').onclick = async () => {
+  if(busy || dirty() && !await ask('放弃草稿并停用编辑？','停用'))return
+  enabled = !enabled
+  $('edit').hidden = !enabled
+  $('toggle').textContent = enabled ? '停用编辑' : '启用编辑'
+  reset()
+  tab(!enabled)
+  for(const button of $('results').querySelectorAll('button')) button.disabled = !enabled
+}
+for (const path of files.keys()) {
+  const row = document.createElement('button')
+  row.className = 'match'
+  row.textContent = path
+  row.onclick = () => load(path)
+  $('results').append(row)
+}
+</script>
+</html>
