@@ -262,6 +262,12 @@ const actions: Record<string, string> = {
   'run.failed': '执行失败',
   'run.interrupted': '执行中断',
   'run.cancelled': '取消执行',
+  'plugin.install': '安装插件',
+  'plugin.update': '更新插件',
+  'plugin.enable': '启用插件',
+  'plugin.disable': '停用插件',
+  'plugin.configure': '修改插件设置',
+  'plugin.uninstall': '卸载插件',
   'plugin.retry': '重试投递',
 }
 export const actionText = (entry: Pick<AuditEvent, 'type'>) => actions[entry.type] ?? entry.type
