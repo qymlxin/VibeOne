@@ -806,3 +806,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added the Go module, serialized PostgreSQL migrations, indexed project data, session and deduplication tables, separate plugin queues and strict JSON checks. Parallel migration and race checks passed against disposable PostgreSQL 16.
 - Verified intake under 24 concurrent requests, duplicate delivery after triage, project isolation and signed GitHub issue handling with the race detector.
 - Restored generation-aware activation with isolated Rust registries, prepare, commit, abort and disable. Nine Rust tests, Clippy and browser WASM checks passed. Validated the plugin management prototype at four widths in both themes.
+- Reused the 2820a8a AppRuntime with the original Scope, kept the delivery event SDK and exposed a browser-only App entry. The SDK build and all five focused tests pass.

@@ -20,3 +20,18 @@ export type {
   Deployment,
   Destination,
 } from './delivery.ts'
+export { AppRuntime, defineApp } from './app.ts'
+export type {
+  AppComponent,
+  AppContext,
+  AppDefinition,
+  AppIdentity,
+  AppPanelProps,
+  AppRegistration,
+  DesktopServices,
+  PluginComposerServices,
+  PluginPanelParams,
+  PluginThemeMode,
+  PluginUiServices,
+} from './app.ts'
+export type { Json } from './protocol.ts'

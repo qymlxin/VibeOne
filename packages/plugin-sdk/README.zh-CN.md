@@ -69,3 +69,7 @@ export function receiptFor(job, verifiedResult) {
 `incident` 组包含 `io.vibeone.incident.log`、`.handover`、`.review`、`.action` 和 `.followUp`。这些事件与运维跟进产生的 `io.vibeone.intake.received` 均省略 `data.actor`。个人提醒、处置说明、复盘结论、分工与期限留在项目内。
 
 仅在明确选择 `iteration` 后发送 `io.vibeone.iteration.create`、`.update`、`.add`、`.move`、`.receive`、`.capacity` 和 `.close`。主题是迭代 UUID。`.capacity` 表示任务数参考上限有变，省略涉及的任务负责人、原上限、新上限、分工情况与原因。排入和移出时，`data.requirement` 指向一条需求。批量结转时，目标产生一次接收事件，来源每条未完成需求产生一次移出事件，随后记录来源结项。队列可能乱序投递。按项目内审计序号排序，按事件来源与编号去重。姓名、目标、排期详情与原因不会外发。订阅密钥没有项目报告读取权限。
+
+## 分布式 App 扩展
+
+分布式网页通过浏览器专用入口 `@vibeone/plugin-sdk/app` 引用[原 App 运行时](src/app.ts)，恢复 `defineApp`、按声明注册面板和命令、Hook、候选准备及代次替换。[宿主设计](../../docs/design/delivery/cluster-plugins.zh-CN.md) 将运维审查发布和网页管理分开。浏览器授权不包含桌面特权服务和编码引擎。0.3.1 服务继续独立支持事件订阅。
