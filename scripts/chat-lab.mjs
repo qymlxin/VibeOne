@@ -147,11 +147,16 @@ try {
   for (const kind of types) {
     if (shutdown.signal.aborted) break
     const local = kind === 'local'
+    const optimized = mode === 'load'
     const bin = local
-      ? resolve('crates/local-host/target/debug/vibeone-local')
+      ? resolve('crates/local-host/target', optimized ? 'release' : 'debug', 'vibeone-local')
       : join(tmp, 'chat-host')
     if (local) {
-      run('cargo', ['build', '--locked', '--target-dir', 'target'], { cwd: 'crates/local-host' })
+      run(
+        'cargo',
+        ['build', '--locked', ...(optimized ? ['--release'] : []), '--target-dir', 'target'],
+        { cwd: 'crates/local-host' },
+      )
     } else if (kind === 'server') {
       run('go', ['build', '-mod=readonly', '-o', bin, './cmd/chat-host'], { cwd: 'services/chat' })
       startDatabase()
