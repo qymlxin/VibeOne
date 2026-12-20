@@ -1,0 +1,34 @@
+# Host v1
+
+[简体中文](host-v1.zh-CN.md) · [Decision](../../adr/0004-chat-hosts.md)
+
+All timestamps are UTC epoch milliseconds. JSON keys use camelCase. Use the exact envelopes below. Empty arrays stay arrays. Keys are independent secrets supplied by environment, 32+ ASCII characters. Requests use Authorization Bearer. The browser keeps only the entered access key in memory. Mutations also require Idempotency-Key (UUID), scoped to project and actor. Check the exact payload on replay and return the same result or 409. Reject malformed or oversized requests, unknown fields and conflicts. No CORS. Match Host and Origin against CHAT_ORIGIN, reject nonloopback plaintext. Serve the static CHAT_WEB directory at / and /assets, excluding links and traversal. Provide GET /healthz. CHAT_LISTEN defaults to 127.0.0.1:4320. Rust CLI vibeone-local uses CHAT_DB (SQLite file), Go cmd/chat-host uses CHAT_DATABASE_URL (PostgreSQL). Apply migrations automatically before serving. Both read the JSON file CHAT_CONFIG.
+
+```json
+{"users":[{"id":"alice","name":"Alice","key":"CHAT_ALICE"}],"projects":[{"id":"VO","name":"VibeOne","members":[{"id":"alice","role":"admin"}],"runnerKey":"CHAT_NODE"}]}
+```
+
+Project IDs use [A-Za-z][A-Za-z0-9_-]{0,47}. Member roles admin, member and viewer. Only admins manage agents. Members and admins can create, edit and control shared sessions. Viewers read. runnerKey optional per project, never a user credential. Never return secrets, SDK context handles or leases to users.
+
+- GET /v1/me → {host:"local"|"server",user:{id,name},projects:[{id,name,role}]}
+- GET /v1/projects/{project}/space → {agents:[Agent],sessions:[Session],engines:["codex","claude"]}. Only list engines from recent polls or heartbeats (45 s). Seed a fixed agent {id:"steward",name:"管家",role:"项目协调",engine:"codex",fixed:true}. Offline sending creates a durable queued turn. Sessions sorted by updatedAt descending.
+- Agent {id,name,role,engine:"codex"|"claude",fixed:boolean}. Unique name within project. Session {id,title,agentIds:string[],pinned:boolean,archived:boolean,paused:boolean,updatedAt,turnCount:number,queued:number,active:boolean}. First agent leads unless the message explicitly selects another member. Private and group contexts stay separate.
+- GET /v1/projects/{project}/sessions/{id}?before=N&limit=40 → {session:Session,turns:Turn[],hasMore:boolean}. Ascending seq in latest page, before exclusive. Default 40, maximum 100.
+- Turn {id,seq:number,text,agentId,author:string,status:"queued"|"running"|"cancelling"|"cancelled"|"failed"|"interrupted"|"succeeded",answer:string,steps:[{kind:"tool"|"plan"|"notice",text:string}],createdAt,updatedAt,error?:string,usage?:{input:number,output:number}}. Author is user name. Text ≤32000 UTF-8 bytes. Answer ≤128 KiB. Max 80 steps of 1024 UTF-8 bytes. No raw SDK events. IDs except fixed agent are UUIDs.
+- POST /v1/projects/{project}/commands → {id:string}. Return affected session, agent or turn ID. Commands have the following bodies.
+```
+{type:"agent.create",name,role,engine}
+{type:"agent.edit",id,name,role}
+{type:"agent.remove",id}
+{type:"session.create",title,agentIds}
+{type:"session.rename",id,title}
+{type:"session.pin",id,value:boolean}
+{type:"session.archive",id,value:boolean}
+{type:"session.pause",id,value:boolean}
+{type:"session.reset",id}
+{type:"turn.send",id:sessionId,text,agentId}
+{type:"turn.cancel",id:turnId}
+```
+Agent names 1..64 bytes, roles 1..2048 bytes, titles 1..240 bytes, all nonblank. Agents cannot be removed while referenced. Refuse editing/removing the steward. Refuse editing agents in active sessions. 1..8 distinct agent IDs per session. Do not archive or reset with active or queued work. Reject sends on archived sessions and unknown agents, cap waiting turns at 20. Cancel queued directly or request cancellation of running work and pause its session. Failure and interruption pause the queue. Reset removes all provider contexts in that session but retains the transcript. Reads reflect committed writes from any client. UI uses polling with bounded pages and refresh on focus.
+- POST /v1/nodes/{project}/poll using that project's node bearer, body {instance:string,engines:string[]} with 1..2 distinct engines; returns null or {id:turnId,lease,sessionId,agentId,agentName,role,engine,text,context?:string}. No Idempotency-Key for node routes. One active lease per project initially, FIFO among eligible heads, never skip a queued turn within a session. Context is an opaque SDK identifier scoped by project/session/agent. Keep work with the same node identity across restarts. Instance is a stable machine name (1..64 ASCII letters/digits, underscore or hyphen). A different node must not take over a live instance.
+- POST /v1/nodes/{project}/heartbeat → {cancel:boolean}. Body {id,lease,answer?,steps?,context?}. Partial answer and steps are cumulative replacements. POST /v1/nodes/{project}/finish → {status:string}. Body {id,lease,status:"succeeded"|"failed"|"cancelled",answer,steps,context?,usage?,error?}. Error is one of sdk_error, context_error, cancelled, limit, offline. Only persist an SDK context for the same binding. Random lease of at least 32 bytes, check with current owner and deadline. Revoke on finish. Cancellation dominates late success. Recover expired leases (60 s) as interrupted and pause instead of replaying. All errors {code,message}, HTTP 400/401/403/404/409/413/429/503. Logs omit payloads and credentials.
