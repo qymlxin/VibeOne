@@ -102,9 +102,19 @@ jobs:
           node verify-tools.mjs --packaged
           ditto -c -k --keepParent dist/workspace/VibeOne-darwin-*/VibeOne.app dist/VibeOne-workspace-mac.zip
           cd dist && shasum -a 256 VibeOne-workspace-mac.zip > VibeOne-workspace-mac.zip.sha256
+      - name: Assemble personal preview and check the packaged client with Rust
+        working-directory: .
+        run: |
+          rustup target add wasm32-unknown-unknown
+          npm ci --ignore-scripts
+          npm run build:chat
+          npm run desktop:assemble
+          node clients/desktop/verify-workbench.mjs --packaged --release-host
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: workspace-mac-${{ github.sha }}-${{ github.run_attempt }}
-          path: clients/desktop/dist/VibeOne-workspace-mac.zip*
+          path: |
+            clients/desktop/dist/VibeOne-workspace-mac.zip*
+            clients/desktop/dist/VibeOne-personal-mac.zip*
           if-no-files-found: error
           retention-days: 7

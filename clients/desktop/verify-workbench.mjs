@@ -15,7 +15,12 @@ const base = fileURLToPath(new URL('./', import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'vo-access-'))
 const data = join(root, 'owner')
 const project = join(root, 'local-project')
-const local = join(base, '../../crates/local-host/target/debug/vibeone-local')
+const local = join(
+  base,
+  '../../crates/local-host/target',
+  process.argv.includes('--release-host') ? 'release' : 'debug',
+  'vibeone-local',
+)
 const packaged = process.argv.includes('--packaged')
 const executablePath = packaged
   ? join(

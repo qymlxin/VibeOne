@@ -2,6 +2,12 @@
 
 [English](README.md) · [Host 决策](../../docs/adr/0004-chat-hosts.zh-CN.md) · [工作台与原型](../../docs/design/chat/workbench.zh-CN.md)
 
+## macOS 个人预览包
+
+完成根目录依赖安装，安装 Rust 的 `wasm32-unknown-unknown` 目标后，在 macOS 执行 `npm run desktop:prepare` 和 `npm run desktop:personal`。用 `clients/desktop/dist/VibeOne-personal-mac.zip.sha256` 校验同目录的 ZIP。完整解压后，双击 **VibeOne Personal** 下的 **Start.command**。[启动器](../../docs/design/chat/personal-launch.zh-CN.md)会启动独立 Rust Host 并打开工作区版。此包未正式签名，不自动更新。
+
+保持终端开启。私下打开 `~/VibeOne-personal-v1/owner.key`，将个人访问密钥输入登录页。不要把数据目录放入共享工作区。浏览器可访问 `http://127.0.0.1:4331`。端口占用时停止启动，指定其他 `VO_PERSONAL_PORT` 会改变来源和本机目录绑定。关窗后 Host 继续运行。请先完成任务并保存编辑草稿，然后在启动终端按 Ctrl+C 停止。重新双击即可再启动。包内不含模型凭据、执行节点和旧历史。要执行排队消息，请单独配置[官方 SDK 节点](../../docs/design/chat/execution-node.zh-CN.md)。解压后启动桌面和 Host 无需另装 Node.js。
+
 ## 本机工作区版
 
 从仓库根目录运行下列命令。先按[个人 Host 指南](../../docs/design/chat/local-host.zh-CN.md)或[团队 Host 指南](../../docs/design/chat/server-host.zh-CN.md)启动当前版本并提供聊天 Web 页面。Rust、Git 和 Electron 需要 Unix 环境。本机已验收 macOS arm64。请使用已知可信的 Host 和不含模型凭据的启动环境。

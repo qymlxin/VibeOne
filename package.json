@@ -15,6 +15,8 @@
     "desktop": "npm --prefix clients/desktop run start:tools",
     "desktop:dev": "npm run desktop",
     "desktop:bundle": "npm --prefix clients/desktop run package:tools",
+    "desktop:personal": "npm run build:chat && npm run desktop:bundle && npm run desktop:assemble",
+    "desktop:assemble": "cargo build --manifest-path crates/local-host/Cargo.toml --locked --release --target-dir crates/local-host/target && node clients/desktop/personal/verify.mjs && node clients/desktop/personal/bundle.mjs",
     "desktop:build": "npm run desktop:bundle",
     "desktop:test": "npm run build:chat && cargo build --locked --manifest-path crates/local-host/Cargo.toml && npm --prefix clients/desktop run verify:tools",
     "demo:chat": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo local",

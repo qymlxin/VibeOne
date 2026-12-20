@@ -2,6 +2,12 @@
 
 [简体中文](README.zh-CN.md) · [Host decision](../../docs/adr/0004-chat-hosts.md) · [Workbench and prototype](../../docs/design/chat/workbench.md)
 
+## Personal macOS preview
+
+Run `npm run desktop:prepare` after the normal root install, then `npm run desktop:personal` on macOS with Rust's `wasm32-unknown-unknown` target installed. Verify `clients/desktop/dist/VibeOne-personal-mac.zip.sha256` against the ZIP in that directory. Extract the complete ZIP. Double click **Start.command** in **VibeOne Personal**. The [launcher](../../docs/design/chat/personal-launch.md) starts a dedicated Rust Host and opens the workspace edition. The build is unsigned and has no automatic update path.
+
+Keep the terminal open. Open `~/VibeOne-personal-v1/owner.key` privately and enter the key at login. Keep the data directory outside all shared workspaces. The browser can connect at `http://127.0.0.1:4331`. A port collision stops startup. A different `VO_PERSONAL_PORT` changes the origin and local workspace bindings. Closing the desktop leaves the Host running. Finish tasks and save drafts before pressing Ctrl+C in the launch terminal. Restart with the same command. The package omits model credentials, the execution node and legacy history. To run queued turns, configure an [official SDK node](../../docs/design/chat/execution-node.md) separately. No Node.js installation is needed to launch the extracted client and Host.
+
 ## Desktop workspace edition
 
 Run these commands at the repository root. First serve the current chat Web build from a [personal Host](../../docs/design/chat/local-host.md) or [team Host](../../docs/design/chat/server-host.md). Use Unix with Rust, Git and Electron. The local package was exercised on macOS arm64. Use a trusted Host and a launch environment free of model credentials.

@@ -915,3 +915,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Checked original group snapshots and event types. Recover the ordered transcript separately because asynchronous replies lack reliable parent links.
 - Validated readiness and duplicate launch behavior on a temporary Rust Host. Plan a separate macOS starter package with its own data directory and unchanged login view.
 - Added a macOS launcher with a private profile and fixed loopback origin. Verified independent shutdown, credential isolation, duplicate launches, restart and closed window behavior on a disposable Host with a window double.
+- npm run desktop:personal now packages the Rust Host, React client and optional local tools. Extracted the ZIP on macOS arm64 and verified real processes, browser availability after the window closes, shutdown and release Host workbench tests. Added both archives to the desktop workflow.
