@@ -854,3 +854,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Inspected the narrow handoff prototype in Chrome. A user selects another member, edits a quote and confirms before adding to a draft. No implied context sharing.
 - Handoff selects only another member of the current session. Append a reviewed quote without sending, enforce combined byte limits and close plugin selection scopes. Both native Host browser suites verified draft preservation and unchanged turn counts.
 - Added an isolated Compose example with NGINX, PostgreSQL, two Go replicas and optional external Web assets. Both configuration variants and the native TLS smoke test passed. Docker daemon unavailable here, container runtime validation remains in CI.
+- npm run package:chat produces separate personal, server and utility archives with a clean App catalog. All three native macOS arm64 archive checksum checks passed. Signing and distribution remain release work.
