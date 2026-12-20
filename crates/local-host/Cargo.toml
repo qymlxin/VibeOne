@@ -1,0 +1,23 @@
+[package]
+name = "vibeone-local"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1","json","tokio"] }
+getrandom = "0.4"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+tempfile = "3"
+tower = {version = "0.5", features = ["util"]}

@@ -1,0 +1,225 @@
+mod commands;
+mod config;
+mod error;
+mod node;
+mod store;
+mod web;
+
+use crate::{
+    config::Policy,
+    error::{Error, Result, check},
+    web::Web,
+};
+use axum::{
+    Json, Router,
+    body::to_bytes,
+    extract::{Request, State},
+    http::{HeaderMap, Method},
+    response::{IntoResponse, Response},
+};
+use rusqlite::{Connection, TransactionBehavior};
+use serde_json::json;
+use std::{
+    env, fs,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use tokio::net::TcpListener;
+
+struct Host {
+    policy: Policy,
+    db: Mutex<Connection>,
+    web: Option<Web>,
+}
+impl Host {
+    fn transaction<T>(&self, op: impl FnOnce(&Connection, i64) -> Result<T>) -> Result<T> {
+        let mut db = self.db.lock().map_err(|_| Error::Unavailable)?;
+        let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let now = store::clock()?;
+        store::expire(&tx, now)?;
+        let result = op(&tx, now)?;
+        tx.commit()?;
+        Ok(result)
+    }
+    async fn handle(&self, req: Request) -> Result<Response> {
+        let (parts, body) = req.into_parts();
+        let headers = &parts.headers;
+        let host = one(headers, "host")?.ok_or(Error::Forbidden)?;
+        if !host.eq_ignore_ascii_case(&self.policy.host)
+            || one(headers, "origin")?.is_some_and(|o| o != self.policy.origin)
+        {
+            return Err(Error::Forbidden);
+        }
+        let path = parts.uri.path();
+        let get = parts.method == Method::GET;
+        if get && path == "/healthz" {
+            return Ok(Json(json!({"status":"ok"})).into_response());
+        }
+        if !path.starts_with("/v1/") {
+            return if get {
+                self.web.as_ref().ok_or(Error::Missing)?.get(path)
+            } else {
+                Err(Error::Missing)
+            };
+        }
+        let token = one(headers, "authorization")?
+            .and_then(|a| a.strip_prefix("Bearer "))
+            .ok_or(Error::Unauthorized)?;
+        let credential = config::hash(token.as_bytes());
+        let route: Vec<_> = path[4..].split('/').collect();
+        if let ["nodes", p, _] = &route[..] {
+            self.policy.node(&credential, p)?;
+        } else {
+            let user = self.policy.user(&credential)?;
+            if let ["projects", p, ..] = &route[..] {
+                self.policy.member(user, p)?;
+            }
+        }
+        let key = one(headers, "idempotency-key")?;
+        let query = parts.uri.query();
+        if !matches!(&route[..], ["projects", _, "sessions", _]) {
+            check(query.is_none())?;
+        }
+        if !get {
+            if parts.method != Method::POST {
+                return Err(Error::Missing);
+            }
+            check(one(headers, "content-type")?.is_some_and(|s| {
+                s.split(';')
+                    .next()
+                    .is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json"))
+            }))?;
+        }
+        let data = tokio::time::timeout(Duration::from_secs(10), to_bytes(body, 2 << 20))
+            .await
+            .map_err(|_| Error::Invalid)?
+            .map_err(|_| Error::TooLarge)?;
+        check(!get || data.is_empty())?;
+        let answer = match &route[..] {
+            ["me"] if get => self.policy.me(self.policy.user(&credential)?),
+            ["projects", p, "space"] if get => {
+                self.transaction(|db, now| store::space(db, p, now, self.policy.has_runner(p)))?
+            }
+            ["projects", p, "sessions", id] if get => {
+                check(commands::uuid(id))?;
+                self.transaction(|db, _| store::detail(db, p, id, query))?
+            }
+            ["projects", p, "commands"] if !get => {
+                let user = self.policy.user(&credential)?;
+                let role = self.policy.member(user, p)?;
+                let scope = commands::Scope {
+                    project: p,
+                    user,
+                    role,
+                };
+                self.transaction(|db, now| {
+                    commands::apply(db, scope, key.ok_or(Error::Invalid)?, &data, now)
+                })?
+            }
+            ["nodes", p, "poll"] if !get => {
+                self.transaction(|db, now| node::poll(db, p, &data, now))?
+            }
+            ["nodes", p, action @ ("heartbeat" | "finish")] if !get => {
+                self.transaction(|db, now| node::report(db, p, &data, now, *action == "finish"))?
+            }
+            _ => return Err(Error::Missing),
+        };
+        Ok(Json(answer).into_response())
+    }
+}
+fn one<'a>(headers: &'a HeaderMap, key: &str) -> Result<Option<&'a str>> {
+    let mut values = headers.get_all(key).iter();
+    let value = values
+        .next()
+        .map(|h| h.to_str().map_err(|_| Error::Invalid))
+        .transpose()?;
+    check(values.next().is_none())?;
+    Ok(value)
+}
+async fn serve(State(host): State<Arc<Host>>, req: Request) -> Response {
+    // Bound the aggregate size of requests still arriving from local clients.
+    static IN_FLIGHT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(32);
+    let mut out = if let Ok(_slot) = IN_FLIGHT.try_acquire() {
+        host.handle(req)
+            .await
+            .unwrap_or_else(IntoResponse::into_response)
+    } else {
+        Error::Unavailable.into_response()
+    };
+    for (name, value) in [
+        ("cache-control", "no-store"),
+        ("x-content-type-options", "nosniff"),
+        ("referrer-policy", "no-referrer"),
+        (
+            "content-security-policy",
+            "default-src 'self'; connect-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        ),
+    ] {
+        out.headers_mut()
+            .insert(name, axum::http::HeaderValue::from_static(value));
+    }
+    out
+}
+fn app(host: Arc<Host>) -> Router {
+    Router::new().fallback(serve).with_state(host)
+}
+
+async fn run() -> Result<()> {
+    let listen: SocketAddr = env::var("CHAT_LISTEN")
+        .unwrap_or_else(|_| "127.0.0.1:4320".into())
+        .parse()
+        .map_err(|_| Error::Invalid)?;
+    let origin = env::var("CHAT_ORIGIN").unwrap_or_else(|_| format!("http://{listen}"));
+    let config = env::var_os("CHAT_CONFIG").ok_or(Error::Invalid)?;
+    let raw = fs::read(config).map_err(|_| Error::Invalid)?;
+    check(raw.len() <= 2 << 20)?;
+    let policy = Policy::load(&raw, origin, listen, |key| env::var(key).ok())?;
+    let web = env::var_os("CHAT_WEB")
+        .map(PathBuf::from)
+        .map(|p| Web::open(&p))
+        .transpose()?;
+    let path = PathBuf::from(env::var_os("CHAT_DB").ok_or(Error::Invalid)?);
+    let socket = TcpListener::bind(listen)
+        .await
+        .map_err(|_| Error::Unavailable)?;
+    let db = Mutex::new(store::open(&path, &policy)?);
+    let host = Arc::new(Host { policy, db, web });
+    let sweeper = host.clone();
+    tokio::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            if sweeper.transaction(|_, _| Ok(())).is_err() {
+                eprintln!("Could not check expired turns")
+            }
+        }
+    });
+    eprintln!("VibeOne local Host listening on {listen}");
+    axum::serve(socket, app(host))
+        .with_graceful_shutdown(shutdown())
+        .await
+        .map_err(|_| Error::Unavailable)
+}
+async fn shutdown() {
+    #[cfg(unix)]
+    if let Ok(mut term) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        tokio::select! {_=term.recv()=>(),_=tokio::signal::ctrl_c()=>()}
+        return;
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> std::process::ExitCode {
+    if run().await.is_err() {
+        eprintln!(
+            "Local Host could not start. Check CHAT_CONFIG, credentials, CHAT_DB, CHAT_WEB, CHAT_ORIGIN and CHAT_LISTEN."
+        );
+        return std::process::ExitCode::FAILURE;
+    }
+    std::process::ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,9 @@
+# Local conversation Host
+
+[简体中文](local-host.zh-CN.md) · [Host v1](host-v1.md) · [Architecture](../../adr/0004-chat-hosts.md)
+
+Preserve the [original project agents](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/protocol/src/space.rs) and [durable queue](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/protocol/src/session.rs). A standalone Rust executable serves a private loopback origin and the existing chat application. Browsers and desktop windows can disconnect independently. Local storage contains only chat data. No delivery installation or provider credential is required. With the optional execution node offline, conversations still accept queued messages.
+
+Use a single-thread Rust runtime, [Axum HTTP](https://docs.rs/axum/latest/axum/serve/fn.serve.html) and a private SQLite file with [WAL](https://www.sqlite.org/wal.html). Every mutation holds one short [immediate transaction](https://www.sqlite.org/lang_transaction.html). Persist its receipt, state and queue changes atomically. Select the earliest eligible head, enforce one live lease per project with a partial unique index and retain a digest of the random lease. On expiry interrupt and pause. Never reissue an expired turn. A context belongs to one project, conversation, agent and stable node instance. A replacement instance cannot inherit it. Explicit reset clears bindings and retains the transcript.
+
+Only serve approved static paths from CHAT_WEB. Verify the origin, Host, project, role and credential class before accessing chat state. Use fresh independent secrets from the environment. Never expose raw credentials, leases or context handles in browser projections, errors or logs. Run integration tests with temporary files and synthetic responses. Check simultaneous submissions, replay, pagination, cancellation, restart, expiry, authorization, filesystem isolation and recovery. No SDK invocation is part of these checks.
