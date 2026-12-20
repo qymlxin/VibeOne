@@ -24,7 +24,7 @@ class Guard extends Component<{ children: ReactNode }> {
 function Content({ render, params }: { render: AppComponent; params?: Record<string, Json> }) {
   return <>{render({ visible: true, params }) as ReactNode}</>
 }
-type View = 'apps' | 'commands' | 'share' | 'panel'
+type View = 'apps' | 'activity' | 'commands' | 'share' | 'panel'
 export function useApps(
   project: string,
   user: string,
@@ -109,6 +109,11 @@ export function useApps(
                   <small>正在运行 {current.bundle.manifest.version}，更新需重新授权。</small>
                 )}
                 <div className="actions">
+                  {current?.bundle.manifest.permissions[0] === 'activity.read' && (
+                    <button disabled={state.loading} onClick={() => next('activity')}>
+                      打开提醒设置
+                    </button>
+                  )}
                   {current && (
                     <button
                       disabled={state.loading}
@@ -146,6 +151,11 @@ export function useApps(
       )
     }
     const share = view === 'share'
+    const visible = share
+      ? sharing
+      : view === 'activity'
+        ? writing.filter((a) => a.bundle.manifest.permissions[0] === 'activity.read')
+        : writing
     return (
       <>
         {share && (
@@ -159,7 +169,7 @@ export function useApps(
             />
           </>
         )}
-        {(share ? sharing : writing).map(({ bundle: { manifest: m }, registration }) => (
+        {visible.map(({ bundle: { manifest: m }, registration }) => (
           <section className="app-info" key={m.id}>
             <strong>{m.name}</strong>
             {!share &&

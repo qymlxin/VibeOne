@@ -930,3 +930,20 @@ label.item:hover {
 .app-info button {
   align-self: flex-end;
 }
+.conversation-id {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.conversation-id summary {
+  cursor: pointer;
+}
+.conversation-id code {
+  user-select: all;
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+  background: var(--bg-subtle);
+  border-radius: 6px;
+  padding: 7px 10px;
+  margin-block: 6px;
+}

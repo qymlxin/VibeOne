@@ -49,6 +49,7 @@ const titles = {
   more: '管理对话',
   apps: '项目插件',
   commands: '插件命令',
+  activity: '执行提醒设置',
   share: '分享给插件',
   panel: '插件结果',
 }
@@ -391,6 +392,11 @@ export function Workspace({
               : '暂无待执行消息'}
       </small>
       {writable && !session.archived && pause(session)}
+      <details className="conversation-id">
+        <summary>会话标识</summary>
+        <code tabIndex={0}>{session.id}</code>
+        <small>供节点管理员绑定执行目录</small>
+      </details>
       <h4>消息导航 · {session.turnCount}</h4>
       {history.turns.map((t) => (
         <button key={t.id} title={t.text.slice(0, 140)} onClick={() => navigate(t.seq)}>
@@ -600,7 +606,11 @@ export function Workspace({
             error={error}
             busy={busy}
           >
-            {(modal === 'apps' || modal === 'commands' || modal === 'share' || modal === 'panel') &&
+            {(modal === 'apps' ||
+              modal === 'activity' ||
+              modal === 'commands' ||
+              modal === 'share' ||
+              modal === 'panel') &&
               apps.render(modal, dialog)}
             {modal === 'drawer' && sidebar}
             {modal === 'details' && inspector}

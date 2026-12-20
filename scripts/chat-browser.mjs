@@ -93,7 +93,8 @@ async function verifyApps(p, { tmp, kind, web }) {
     entry,
     "export default {apiVersion:'0.1', activate(ctx){ctx.scope.add(()=>document.body.dataset.cleaned='yes'); throw Error('test')}}",
   )
-  const publish = () => stage([candidate, 'examples/chat-plugins/excerpt'], 'VO', web)
+  const publish = () =>
+    stage([candidate, 'examples/chat-plugins/excerpt', 'examples/chat-plugins/notify'], 'VO', web)
   await publish()
   await click('刷新目录')
   await click('信任并更新 协作提纲')
@@ -247,6 +248,16 @@ export async function verifyBrowser(env) {
     await button(phone, '打开导航').click()
     await expect(button(phone, '新建对话')).toHaveCount(0)
     await phone.keyboard.press('Escape')
+    await button(phone, '对话详情').click()
+    await phone.locator('.conversation-id summary').click()
+    await expect(phone.locator('.conversation-id code')).toHaveText(group.id)
+    await phone.keyboard.press('Escape')
+    await button(phone, '打开导航').click()
+    await button(phone, '项目插件').click()
+    await button(phone, '信任并启用 执行提醒').click()
+    await button(phone, '打开提醒设置').click()
+    await expect(button(phone, '插入协作提纲')).toHaveCount(0)
+    await button(phone, '切换本页提醒').click()
     await phone.close()
     for (let i = 0; i < 41; i++) {
       const { id } = await command({

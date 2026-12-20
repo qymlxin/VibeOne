@@ -894,3 +894,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Nodes may bind up to 32 conversation IDs with CHAT_SESSION_ROOTS. Verified thirteen offline SDK checks including default routing, resets, invalid remapping, checkout replacement and removed configuration.
 - Designed a selectable conversation identifier and an independent reminder settings entry for read-only users. Verified the narrow keyboard prototype.
 - Designed metadata-only lists, on-demand bodies and explicit cleanup. Verified keyboard, deletion, retention and reassociation in 680 and 320 pixel prototypes.
+- Conversation details now expose the selected ID for operator binding. Reminder settings also work without a composer. Both narrow reader scenarios passed on Rust and Go, together with 27 chat tests and the native check suite.
