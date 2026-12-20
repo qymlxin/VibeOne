@@ -883,3 +883,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Designed optional reminders with opaque activity snapshots. Inspected narrow and wide light and dark prototypes, keyboard operation and simulated denial.
 - Give the shell up to 150 ms to propagate hangup during close. A new real PTY trap test passed with the other 15 native checks. Detached daemons are outside the shell lifecycle.
 - Report actual bytes of binary files, including staged and deleted objects. All 17 native tests passed.
+- The main Electron daemon stores v2 payloads separately from indexed v1 records. Designed explicit source selection, journal reconciliation, dry runs and an independently chosen future engine.
