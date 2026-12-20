@@ -1,67 +1,167 @@
-# VibeOne 设计文档
+# VibeOne documentation
 
-版本：0.4 · 2026-11-06。本文档集描述产品与技术设计；已实现范围以实施计划中的进度为准，图中运行记录、设备和数据均为界面示例。
+[简体中文](README.zh-CN.md) · [Architecture](adr/0004-chat-hosts.md) · [Build previews](guides/chat-build.md)
 
-| 文档 | 阅读目标 |
-| --- | --- |
-| [桌面资源与打包](desktop-bundle.md) | 包内ACP桥接器/CLI、资源路径与包外验证 |
-| [共享请求与回执类型](client-contracts.md) | Rust单一来源、Schema/TypeScript生成、客户端构造器及漂移检查 |
-| [原上下文恢复](upstream-context-resume.md) | 显式选择原生上下文、下一轮连接、失败处理及 ACP v2 服务流程 |
-| [CLI配置选择](cli-profiles.md) | 列出配置、按ID检查环境和创建会话，共享Host修订与权限 |
-| [Agent环境探测](provider-probe.md) | 初始化握手、版本能力、CLI登录状态及认证引导 |
-| [HTTP错误契约](http-errors.md) | 统一错误信封、领域错误、人工决定投递与配置断线处理 |
-| [插件后台操作回执](plugin-operations.md) | 202受理、幂等、持久结果、断线对账及重启中断 |
-| [游标增量同步](cursor-sync.md) | WS通知、HTTP授权增量、快照恢复与客户端去重 |
-| [持久会话历史](conversation-history.md) | 完整档案、分页、旧数据回填与阅读位置 |
-| [通知与系统授权](notifications.md) | 本设备开关、实际权限查询与事件基线 |
-| [原型逐项验收](prototype-audit.md) | 每个批准原型操作的实现落点、自动证据与实机缺口 |
-| [原型补齐清单](prototype-completion.md) | 批准原型功能的实际交付与待验状态 |
-| [附件与图片](attachments.md) | 上传、持久附件、媒体能力与ACP内容块链路 |
-| [停止执行与进程排空](cancellation.md) | 取消受理、进程清理与新上下文配置恢复 |
-| [停止与队列交接](execution-stop.md) | 接收后启动前的停止、空闲暂停/撤回及工作区租约释放 |
-| [补充信息表单](structured-input.md) | 按Agent字段回答、JSON回退、错误保留与提交状态 |
-| [输入框指令与引用](composer-interactions.md) | `/` 指令、`@` 文件引用、键盘操作与发送链路 |
-| [体验与验收](acceptance.md) | 当前可体验功能、自动验证、实机清单与已知边界 |
-| [插件作者指南](plugin-authoring.md) | JS/TS/TSX 创建、构建、打包、Context、扩展点与更新规则 |
-| [主要功能设计](core-functions.md) | 当前 UI 基线下的核心范围、用户操作、队列与执行规则、模块职责和开发切片 |
-| [插件机制设计](plugin-design.md) | JS/TS 作者体验、App 动态注册、Node/native Worker、SDK、生命周期和验收 |
-| [领域术语](../GLOSSARY.md) | Workspace、Session、Run、审批和队列的统一含义 |
-| [架构设计](architecture.md) | 系统分层、状态归属、协议边界、持久化和部署 |
-| [功能实现设计](functional-implementation.md) | 每项功能的操作、接口、流程、异常与验收 |
-| [UI 与交互设计](ui-specification.md) | 桌面和手机的信息架构、组件、状态与适配 |
-| [实施计划](implementation-plan.md) | 开发顺序、工作量、验证矩阵与阶段出口 |
-| [本地开发任务](../.scratch/mvp-delivery/spec.md) | 29 个执行任务、依赖、验收条件与逐功能提交切片 |
-| [ACP v2 兼容记录](acp-compatibility.md) | 锁定版本、真实 Codex 对话结果、Claude 认证缺口与当前桌面体验范围 |
-| [交互原型说明](../prototype/README.md) | 三种桌面布局、手机审批与模拟状态操作 |
+## Chat projects
 
-## 图示索引
+- [Personal Rust Host](design/chat/local-host.md) · [Team Go Host](design/chat/server-host.md) · [HTTPS deployment](../deploy/chat/README.md) · [Host v1](design/chat/host-v1.md)
+- [React workbench](design/chat/workbench.md) · [Desktop shell](../clients/desktop/README.md) · [Avatar settings](design/chat/avatar.md) · [Official SDK node](design/chat/execution-node.md)
+- [Chat Apps](design/chat/apps.md) · [Local files](design/chat/references.md) · [Inbox handoff](design/chat/intake-bridge.md)
+- [Legacy backups](design/chat/history-import.md) · [Read latency](design/chat/load.md)
 
-所有图均为可编辑 SVG，使用相对路径嵌入文档，无远程字体、脚本或外部图片依赖。
+## Delivery documentation
 
-| 图 | 内容 |
-| --- | --- |
-| [桌面资源结构](diagrams/desktop-resources.svg) | Tauri、Host、包内桥接器/Worker与本机认证 |
-| [持久历史链路](diagrams/conversation-history.svg) | 事务保存、分页、重连合并与阅读锚点 |
-| [通知权限](diagrams/notification-permission.svg) | 本设备偏好、Tauri IPC与系统授权 |
-| [系统架构](diagrams/system-architecture.svg) | 客户端、Host、Agent、插件和存储 |
-| [核心工作闭环](diagrams/core-workflow.svg) | 工作区、Agent 配置、会话、执行、人工决定和结果检查 |
-| [执行与下一轮队列](diagrams/run-control.svg) | 单会话串行、忙碌输入、人工等待、取消及异常后的队列暂停 |
-| [审批时序](diagrams/approval-sequence.svg) | 持久化、跨端处理、竞争提交和失效 |
-| [插件更新](diagrams/plugin-lifecycle.svg) | 声明包、可选 Worker、候选发布与旧代排空 |
-| [插件运行结构](diagrams/plugin-runtime.svg) | 插件控制通道、宿主可信内核、JS App、Node/native Worker 与独立 ACP 通道 |
-| [服务划分与通信协议](diagrams/plugin-service-boundaries.svg) | 客户端、Tauri 壳、Rust Host、Worker、Agent 与内嵌数据库的调用边界 |
-| [插件调用时序](diagrams/plugin-call-flow.svg) | HTTP 受理回执、Worker RPC、反向宿主调用、异步事件和最终结果 |
-| [断线恢复](diagrams/reconnect-flow.svg) | 身份校验、事件续传、快照切换与客户端投影 |
+[简体中文](README.zh-CN.md) · [VibeOne](../README.md) · [Glossary](../GLOSSARY.md) · [Decision](adr/0002-delivery-platform.md)
 
-## 设计约束
+Start with the scenario below. Each section pairs operating instructions with design decisions and test scope. For extension points, see the [plugin SDK](../packages/plugin-sdk/README.md).
 
-- Host 是运行事实的唯一权威，客户端 UI 不能自行批准或执行任务。
-- 状态变化必须有回执；运行中、等待审批、取消中和离线不混为一个状态。
-- 插件通过预置扩展点贡献功能，声明和逻辑执行分开；公共契约在原型后冻结。
-- 文档图示是设计示意，不表示功能已交付，也不表示按钮具备交互能力。
+[Engineering handoff and remaining work](guides/handoff-0.3.1.md) · [Follow one requirement from intake to incident recovery](guides/walkthrough.md)
 
-系统架构、审批、插件生命周期和重连图通过 [生成脚本](tools/generate_svgs.py)维护：在仓库根运行 `python3 docs/tools/generate_svgs.py`。修改后需同时检查 SVG XML、文档链接和实际渲染效果。
+## Distributed preview
 
-核心工作流、执行队列、插件运行结构、服务划分与调用时序由 [generate_core_diagrams.py](tools/generate_core_diagrams.py) 维护，运行 `python3 docs/tools/generate_core_diagrams.py` 生成。当前已确认紧凑 UI 原型作为阶段视觉基线，主要功能已经接入真实 Host；最新实现与待验状态以验收清单为准。
+- [Local demo](guides/cluster-demo.md) · [Compose and Kubernetes](guides/cluster-deploy.md) · [Capacity measurements](guides/cluster-capacity.md)
+- [Architecture](adr/0003-distributed-delivery.md) · [Rust and React](design/delivery/cluster-client.md) · [Go workflow and permissions](design/delivery/cluster-commands.md)
+- [App lifecycle](design/delivery/cluster-plugins.md) · [Catalog and permissions](design/delivery/cluster-catalog.md) · [Read-only review](design/delivery/cluster-review-assist.md) · [Intake and signed delivery](design/delivery/cluster-integrations.md)
 
-界面以 [交互原型](../prototype/README.md) 和 [UI 规范](ui-specification.md) 为准，不再维护早期静态界面图、比较调研或过程评审记录。
+The following 0.3.1 instructions use the pilot service and its own storage.
+
+## Receive and install a release
+
+- [VibeOne 0.3.1 · Release scope and open acceptance work](guides/release-0.3.md)
+- [Distribution review of component declarations](guides/distribution-review.md)
+- [0.3.1 verification results and digests](guides/release-0.3-verification.md) · [Offline verification supplement](../deploy/verification/README.md)
+- [Prepare a private release](guides/pilot.md)
+- [Verify the loaded service image](guides/image-verification.md)
+- [Record a private installation review](guides/offline-acceptance.md)
+- [Prepare a company deployment with Compose, Helm or a Linux service](guides/installer.md)
+- [Run the private workspace on Linux](guides/host-install.md)
+- [Publish a VibeOne host over HTTPS](guides/host-proxy.md)
+- [Install a VibeOne workspace](guides/install.md)
+
+**Design and verification**
+
+- [Company installations · release criteria](design/delivery/company.md) · [Private distribution and offline administration](design/delivery/distribution.md) · [Repeatable private pilot handoff](design/delivery/pilot.md)
+- [Offline acceptance of a private deployment](design/delivery/offline-acceptance.md) · [Prepare private deployment files before first sign-in](design/delivery/installer.md) · [Host the VibeOne workspace on a Linux machine](design/delivery/host-install.md)
+- [Private host HTTPS entry point for VibeOne](design/delivery/host-proxy.md) · [A repeatable company pilot](design/delivery/setup.md) · [Project readiness and installation evidence](design/delivery/readiness.md)
+- [Workspace loading and upgrades](design/delivery/loading.md)
+
+## People, projects and audit
+
+- [Configure project connections](guides/connections.md)
+- [Triage personal notifications](guides/notifications.md)
+- [Hand over project work when a member leaves](guides/ownership-handover.md)
+- [Retain project audit events](guides/audit.md)
+
+**Design and verification**
+
+- [Enterprise login and subject mapping](design/delivery/identity.md) · [Company sign-in handover](design/delivery/identity-setup.md) · [Adding a project to a company instance](design/delivery/projects.md)
+- [Project membership and invitations](design/delivery/directory.md) · [Project integration plans](design/delivery/connections.md) · [Personal notifications](design/delivery/notifications.md)
+- [Find my notifications across company projects](design/delivery/project-switcher.md) · [Assigned work and handover](design/delivery/ownership.md) · [Hand over active responsibilities](design/delivery/ownership-handover.md)
+- [Who can sign and close work](design/delivery/accountability.md) · [Export a project audit interval](design/delivery/audit-export.md)
+
+## Messages and tickets
+
+- [Connect a customer project](guides/integration.md)
+- [Bring historical tickets into the inbox](guides/ticket-imports.md)
+- [Review a draft from business messages](guides/intake-drafts.md)
+- [Review business replies](guides/source-replies.md)
+- [Ask one public Feishu question and review the reply](guides/feishu-questions.md)
+- [Receive WeCom text in the inbox](guides/wecom-intake.md)
+- [Verify GitLab comments for human review](guides/gitlab-replies.md)
+- [Check Jira Cloud intake before upgrading](guides/jira-visibility.md)
+
+**Design and verification**
+
+- [Offline enterprise integration lab](design/delivery/integration-lab.md) · [Import historical tickets into the inbox](design/delivery/ticket-imports.md) · [Reviewing a draft from business messages](design/delivery/intake-drafts.md)
+- [Choose what the draft service can read](design/delivery/draft-excerpts.md) · [Keep questions with the requirement](design/delivery/clarification.md) · [Business feedback on verified sources](design/delivery/feedback.md)
+- [Bring a reply back to a requirement](design/delivery/source-replies.md) · [Ask one clarification through the original Feishu message](design/delivery/feishu-questions.md) · [WeCom text intake over the official bot connection](design/delivery/wecom-intake.md)
+- [Signed GitLab tickets](design/delivery/gitlab.md) · [Verify a GitLab issue reply before intake](design/delivery/gitlab-replies.md) · [Jira Cloud intake and a channel filter](design/delivery/jira.md)
+- [Jira Cloud visibility and upgrade checks](design/delivery/jira-visibility.md)
+
+## Plan and deliver a requirement
+
+- [Deliver a requirement](guides/workflow.md)
+- [Plan an iteration and hand off unfinished requirements](guides/iterations.md)
+- [Review team workload in an iteration](guides/iteration-workload.md)
+- [Coordinate delivery across requirements](guides/requirement-dependencies.md)
+- [Withdraw a requirement and resume it later](guides/requirement-withdrawal.md)
+- [Review project delivery](guides/project-flow.md)
+
+**Design and verification**
+
+- [From business request to production evidence](design/delivery/product.md) · [Multi-role handoffs and evidence](design/delivery/collaboration.md) · [Plan delivery across requirements](design/delivery/iterations.md)
+- [Team workload in one iteration](design/delivery/iteration-workload.md) · [Delivery prerequisites between requirements](design/delivery/requirement-dependencies.md) · [Withdraw or restore a requirement](design/delivery/requirement-withdrawal.md)
+- [Project delivery measures](design/delivery/project-flow.md) · [Follow-up work from scope changes and incidents](design/delivery/follow-up.md)
+
+## Design, review and acceptance
+
+- [Link tasks to acceptance criteria](guides/criteria-map.md)
+- [Compare a revised design with the last review](guides/design-comparison.md)
+- [Know who can sign a design, code review or acceptance](guides/review-availability.md)
+- [Track review findings](guides/review-threads.md)
+- [Reopen tasks and check the previous evidence](guides/task-rework.md)
+- [Send a reviewed change as a draft](guides/review.md)
+
+**Design and verification**
+
+- [Interactive prototypes in a design revision](design/delivery/wireframes.md) · [Trace a frozen acceptance criterion to planned work](design/delivery/criteria-map.md) · [Compare two revisions during design review](design/delivery/design-comparison.md)
+- [Find a reviewer before and after submission](design/delivery/review-availability.md) · [Resolve findings before approval](design/delivery/review-threads.md) · [Explain the impact of reopening work](design/delivery/task-rework.md)
+- [Reviewing changes on the customer runner](design/delivery/code-review.md) · [Hand a verified patch to the company review system](design/delivery/review-drafts.md) · [Evidence for every acceptance criterion](design/delivery/acceptance.md)
+- [Delivery evidence at closure](design/delivery/evidence.md)
+
+## AI workers and build evidence
+
+- [Manage one coding worker with systemd](guides/worker-service.md)
+- [Verify a coding engine on a test host](guides/sdk-acceptance.md)
+
+**Design and verification**
+
+- [Commission a project worker](design/delivery/worker-setup.md) · [Install a reviewed worker on an isolated Linux host](design/delivery/worker-service.md) · [Offline SDK worker readiness](design/delivery/worker-check.md)
+- [Project limits for SDK work](design/delivery/runner-policy.md) · [Official SDK acceptance on an isolated host](design/delivery/sdk-acceptance.md) · [Project AI usage and limits](design/delivery/usage.md)
+- [Trusted builds between tasks and releases](design/delivery/builds.md) · [Checking CI source against a runner checkout](design/delivery/build-source.md) · [Verify a merged change before code submission](design/delivery/merge.md)
+
+## Release workloads and manage traffic
+
+- [Deploy services and change traffic](guides/runtimes.md)
+- [Reconcile an interrupted Docker or Podman deployment](guides/container-reconciliation.md)
+- [Manage traffic across multiple paths](guides/gateway-routes.md)
+- [Serve an upstream application under a public prefix](guides/gateway-prefix.md)
+- [Verify a business response before production delivery](guides/business-checks.md)
+- [Deliver a pinned application image](guides/kubernetes.md)
+- [Verify a Deployment rollout and rollback on disposable K3s](guides/k3s-deployment-lab.md)
+
+**Design and verification**
+
+- [Deployment receiver wizard](design/delivery/receiver.md) · [Host deployments and gateway traffic](design/delivery/runtimes.md) · [Additional process and gateway managers](design/delivery/host-extensions.md)
+- [Reconcile interrupted single-container deployments](design/delivery/container-reconciliation.md) · [Multi-path gateway releases](design/delivery/gateway-routes.md) · [Route a public prefix to an upstream root](design/delivery/gateway-prefix.md)
+- [Keep multi-path gateway verification inside its time budget](design/delivery/gateway-probe-budget.md) · [Require a verified business response for production](design/delivery/business-checks.md) · [An approved image on a single Kubernetes Deployment](design/delivery/kubernetes.md)
+- [Exercise the Deployment receiver on disposable K3s](design/delivery/k3s-deployment-lab.md) · [One release per deployment target](design/delivery/environments.md) · [Verify an artifact across environments](design/delivery/promotion.md)
+
+## Observe, respond and recover
+
+- [Deploy, observe and recover VibeOne](guides/operations.md)
+- [Workspace opening and TLS gateway measurements](guides/capacity-0.3.md)
+- [Monitor Linux memory and a writable volume](guides/node-capacity.md)
+- [Monitor a gateway certificate and DNS records](guides/domain-health.md)
+- [Monitor named Kubernetes resources](guides/kubernetes-objects.md)
+- [Verify continuous Prometheus samples after deployment](guides/prometheus-window.md)
+- [Respond to an incident and verify follow-up work](guides/incident-review.md)
+- [Monitor incident response without creating alert loops](guides/response-metrics.md)
+- [Back up and restore a Kubernetes instance](guides/claim-recovery.md)
+- [Collect a private support report](guides/support.md)
+
+**Design and verification**
+
+- [Operations and recovery design](design/delivery/operations.md) · [Resource dependencies and release impact](design/delivery/topology.md) · [Continuous read-only resource checks](design/delivery/monitor.md)
+- [Linux capacity checks for one mount](design/delivery/node-capacity.md) · [Certificate and DNS checks for gateway releases](design/delivery/domain-health.md) · [Inspect named Kubernetes objects](design/delivery/kubernetes-objects.md)
+- [Read-only checks for data services and traces](design/delivery/data-services.md) · [Continuous Prometheus acceptance](design/delivery/prometheus-window.md) · [Incident response, review and prevention](design/delivery/incident-review.md)
+- [Project metrics for incident response and corrective work](design/delivery/response-metrics.md) · [Operational evidence and service metrics](design/delivery/telemetry.md) · [Identity, continuity and isolation checks](design/delivery/continuity.md)
+- [Backup verification and recovery rehearsal](design/delivery/backup-check.md) · [Back up and recover a Kubernetes installation](design/delivery/claim-recovery.md) · [Local support diagnostics](design/delivery/support.md)
+- [Isolated mixed-load acceptance](design/delivery/load.md)
+
+## Architecture and research
+
+**Design and verification**
+
+- [What informed the delivery workspace](design/delivery/research.md) · [UI contract · Requirement workspace](design/delivery/interface.md) · [Service contract and recovery](design/delivery/service.md)
+- [Prototype release gate · passed](design/delivery/validation.md)

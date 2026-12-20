@@ -1,0 +1,206 @@
+import { execFile } from 'node:child_process'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { writeFileSync, unlinkSync } from 'node:fs'
+import { validId, readPrivate, saveJSON } from './roots.mjs'
+
+export function nativeRead(binary, root, action, body, signal) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(body)
+    if (Buffer.byteLength(data) > (action === 'save' ? 1048576 : 16384)) throw Error('请求过长')
+    const child = execFile(
+      binary,
+      [action, root.path, root.dev, root.ino],
+      {
+        env: { PATH: '/usr/bin:/bin', LANG: 'en_US.UTF-8' },
+        cwd: '/',
+        encoding: 'utf8',
+        timeout: 9000,
+        maxBuffer: 2 * 1024 * 1024,
+        signal,
+      },
+      (err, stdout) => {
+        let reply
+        try {
+          reply = JSON.parse(stdout)
+        } catch {}
+        if (err || !reply?.result) return reject(Error(reply?.error || '本机工具没有响应，请重试'))
+        resolve(reply.result)
+      },
+    )
+    child.stdin.on('error', () => {})
+    child.stdin.end(data)
+  })
+}
+
+const grants = {
+  files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
+  editor: ['file'],
+  changes: ['changes', 'file', 'diff', 'history'],
+}
+function summary({ key, path, created, bytes, truncated }) {
+  return { key, path, created, bytes, truncated }
+}
+
+// Storage paths contain only a root UUID and a separate, host-generated body UUID.
+// The relative source name never participates, including on deletion.
+function filename(roots, root, item) {
+  if (!validId(root.id) || !validId(item.id)) throw Error('本机产物标识无效')
+  return join(roots.dir, root.id + '.' + item.id + '.txt')
+}
+
+function saved(roots, root, item) {
+  try {
+    const text = readPrivate(filename(roots, root, item), 256 * 1024)
+    if (Buffer.byteLength(text) === item.bytes)
+      return {
+        ...summary(item),
+        content: {
+          path: item.path,
+          size: item.size,
+          truncated: item.truncated,
+          binary: false,
+          text,
+        },
+      }
+  } catch {}
+  throw Error('无法读取本机产物，请检查副本和权限')
+}
+
+function capture(roots, root, key, result) {
+  // In this main process the second receipt check and publication form
+  // one synchronous operation, even if concurrent native reads finish together.
+  const rows = roots.artifacts(root.id)
+  const prior = rows.find((item) => item.key === key)
+  if (prior) {
+    if (prior.path !== result.path) throw Error('产物请求冲突')
+    return saved(roots, root, prior)
+  }
+  if (rows.length >= 50) throw Error('每个目录最多保留 50 份本机产物')
+  if (
+    result.binary ||
+    typeof result.text !== 'string' ||
+    Buffer.byteLength(result.text) > 256 * 1024
+  )
+    throw Error('只能保存限长文本产物')
+  const item = {
+    id: randomUUID(),
+    key,
+    created: Date.now(),
+    path: result.path,
+    bytes: Buffer.byteLength(result.text),
+    size: result.size,
+    truncated: result.truncated,
+  }
+  const path = filename(roots, root, item)
+  try {
+    writeFileSync(path, result.text, { mode: 0o600, flag: 'wx' })
+    saveJSON(roots.index(root.id), [item, ...rows])
+  } catch (e) {
+    if (e.code !== 'EEXIST') {
+      try {
+        unlinkSync(path)
+      } catch {}
+    }
+    throw Error('本机产物保存失败，请检查磁盘和权限')
+  }
+  return { ...summary(item), content: result }
+}
+
+export class Requests {
+  constructor(binary, roots, confirmDelete) {
+    this.binary = binary
+    this.roots = roots
+    this.confirmDelete = confirmDelete
+    this.generation = 0
+    this.loading = new Set()
+  }
+  close() {
+    this.generation++
+    for (const controller of this.loading) controller.abort()
+  }
+  async run(plugin, id, endpoint, body) {
+    const root = this.roots.authorize(id, plugin)
+    const url = new URL(endpoint, 'https://local.invalid')
+    const action = url.pathname.split('/').at(-1)
+    if (
+      !Object.hasOwn(grants, plugin) ||
+      !grants[plugin].includes(action) ||
+      url.pathname !== '/sessions/' + id + '/' + action ||
+      url.origin !== 'https://local.invalid'
+    )
+      throw Error('工作区请求无权限')
+    if (['artifacts', 'saved', 'snapshot', 'forget'].includes(action)) {
+      this.roots.requireDirectory(root)
+      const rows = this.roots.artifacts(id)
+      if (action === 'saved') return rows.map(summary)
+      if (!validId(body?.key)) throw Error('本机产物标识无效')
+      const item = rows.find((x) => x.key === body.key)
+      // Check the receipt before opening the source. Replaying a capture
+      // after a source rename or removal must not create a new artifact.
+      if (action === 'artifacts') {
+        if (item && item.path !== body.path) throw Error('产物请求冲突')
+        if (item) return saved(this.roots, root, item)
+      } else {
+        if (!item) throw Error('本机产物已移除，请刷新列表')
+        if (action === 'snapshot') return saved(this.roots, root, item).content
+        return this.forget(root, item)
+      }
+    }
+    if (this.loading.size >= 8) throw Error('文件加载较多，请稍后重试')
+    const input = {
+      path: action === 'artifacts' ? body?.path : (url.searchParams.get('path') ?? '.'),
+      staged: url.searchParams.get('staged') === 'true',
+      query: url.searchParams.get('query') ?? '',
+      text: url.searchParams.get('text') === 'true',
+    }
+    const controller = new AbortController()
+    this.loading.add(controller)
+    try {
+      const result = await nativeRead(
+        this.binary,
+        root,
+        action === 'artifacts' ? 'file' : action,
+        input,
+        controller.signal,
+      )
+      controller.signal.throwIfAborted()
+      this.roots.authorize(id, plugin)
+      if (action !== 'artifacts') return result
+      this.roots.requireDirectory(root)
+      return capture(this.roots, root, body.key, result)
+    } finally {
+      this.loading.delete(controller)
+    }
+  }
+  async forget(root, item) {
+    if (!this.confirmDelete || this.confirming) throw Error('无法确认删除，请稍后重试')
+    const version = this.generation
+    this.confirming = true
+    try {
+      if ((await this.confirmDelete(summary(item))) !== true) return false
+      if (this.generation !== version) throw Error('当前会话已切换')
+      const active = this.roots.authorize(root.id, 'files')
+      this.roots.requireDirectory(active)
+      const rows = this.roots.artifacts(root.id)
+      const current = rows.find((x) => x.key === item.key)
+      if (current?.id !== item.id) throw Error('本机产物已变化，请刷新列表')
+      const index = this.roots.index(root.id)
+      saveJSON(
+        index,
+        rows.filter((x) => x.id !== item.id),
+      )
+      try {
+        unlinkSync(filename(this.roots, root, item))
+      } catch (e) {
+        if (e.code !== 'ENOENT') {
+          saveJSON(index, rows)
+          throw Error('本机副本未删除，请检查权限')
+        }
+      }
+      return true
+    } finally {
+      this.confirming = false
+    }
+  }
+}

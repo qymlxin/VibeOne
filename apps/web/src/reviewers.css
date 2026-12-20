@@ -1,0 +1,126 @@
+.rv-panel {
+  margin: 12px 0;
+  padding: 0 12px;
+  background: var(--soft);
+  color: var(--text);
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rv-panel p,
+.dialog .rv-panel p {
+  margin: 0;
+}
+.rv-panel button.link {
+  color: var(--blue);
+  font-size: inherit;
+}
+.rv-panel summary,
+.rv-copy,
+.rv-person,
+.rv-person > div,
+.rv-pages {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px 12px;
+}
+.rv-panel summary {
+  cursor: pointer;
+  padding: 10px 0;
+  gap: 8px;
+  list-style: none;
+}
+.rv-panel summary::-webkit-details-marker {
+  display: none;
+}
+.rv-copy,
+.rv-person > div {
+  flex-wrap: wrap;
+}
+.rv-copy {
+  flex: 1;
+}
+.rv-copy strong,
+.rv-person strong {
+  color: var(--ink);
+  font-weight: 550;
+}
+.rv-copy > span {
+  color: var(--dim);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.rv-panel svg {
+  flex-shrink: 0;
+  color: var(--dim);
+}
+.rv-panel details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.rv-panel summary:hover strong {
+  color: var(--blue);
+}
+.rv-panel.rv-warning summary svg:first-child,
+.rv-panel.rv-warning summary strong,
+.rv-panel.rv-warning[role='status'],
+.rv-person .rv-conflict {
+  color: var(--warn);
+}
+.rv-panel.rv-warning[role='status'] {
+  padding-block: 10px;
+}
+.rv-panel[role='status'] .link {
+  margin-left: 6px;
+}
+.rv-guide,
+.rv-roster {
+  color: var(--dim);
+  padding-bottom: 12px;
+}
+.rv-guide p + p,
+.rv-guide button {
+  margin-top: 4px;
+}
+.rv-roster input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: var(--bg);
+}
+.rv-panel .rv-rule {
+  margin-bottom: 8px;
+}
+.rv-person {
+  justify-content: space-between;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.rv-person > div {
+  gap: 0 8px;
+}
+.rv-person code {
+  font-size: 12px;
+  color: var(--dim);
+}
+.rv-person > span {
+  font-size: 12px;
+}
+.rv-eligible {
+  color: var(--ok);
+}
+.rv-pages {
+  justify-content: flex-end;
+  gap: 8px;
+}
+.rv-pages button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}

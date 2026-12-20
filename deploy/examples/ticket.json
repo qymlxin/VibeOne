@@ -1,0 +1,15 @@
+{
+  "specversion": "1.0",
+  "source": "urn:example:helpdesk",
+  "id": "SUP-458",
+  "subject": "tickets/SUP-458",
+  "type": "io.vibeone.intake.requested",
+  "time": "2026-11-11T08:00:00Z",
+  "datacontenttype": "application/json",
+  "data": {
+    "author": "Customer support",
+    "text": "Download filtered orders without exposing private telephone numbers.",
+    "origin": "Helpdesk SUP-458",
+    "url": "https://support.example/tickets/458"
+  }
+}

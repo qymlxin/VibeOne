@@ -1,0 +1,22 @@
+.plan-target {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.plan-summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.plan-summary .link {
+  margin-left: 6px;
+  font-size: 13px;
+  min-height: 26px;
+}
+.plan-target p[role='status'] {
+  margin: 4px 0;
+  color: var(--muted);
+  line-height: 1.55;
+}

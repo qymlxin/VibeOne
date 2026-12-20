@@ -1,0 +1,9 @@
+services:
+  api:
+    volumes:
+      - type: bind
+        source: ${VO_CHAT_WEB:?set VO_CHAT_WEB to an absolute reviewed web directory}
+        target: /web
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,17 @@
+{
+  "users": [
+    { "id": "owner", "name": "Owner", "key": "VO_CHAT_OWNER" },
+    { "id": "viewer", "name": "Viewer", "key": "VO_CHAT_VIEWER" }
+  ],
+  "projects": [
+    {
+      "id": "VO",
+      "name": "VibeOne",
+      "members": [
+        { "id": "owner", "role": "admin" },
+        { "id": "viewer", "role": "viewer" }
+      ],
+      "runnerKey": "VO_CHAT_NODE"
+    }
+  ]
+}

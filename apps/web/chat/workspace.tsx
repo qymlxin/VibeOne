@@ -1,0 +1,884 @@
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  Archive,
+  ArchiveRestore,
+  Check,
+  ChevronDown,
+  CircleX,
+  Ellipsis,
+  PanelsTopLeft,
+  Home as House,
+  Menu,
+  MessageSquare,
+  PanelLeft,
+  PanelRight,
+  Pause,
+  Pencil,
+  Pin,
+  Play,
+  Plus,
+  RotateCcw,
+  Search,
+  Settings,
+  SquarePen,
+  Users,
+} from 'lucide-react'
+import {
+  engineName,
+  HostError,
+  match,
+  type Agent,
+  type Host,
+  type Profile,
+  type Session,
+} from './host.ts'
+import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
+import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
+import { AgentForm, Rename, Roster, Start } from './forms.tsx'
+import { Home } from './home.tsx'
+import { useApps, AppButton } from './apps.tsx'
+import { Puzzle } from 'lucide-react'
+import { Composer, Drafts } from './composer.tsx'
+import { Transcript, goTo, useHistory } from './transcript.tsx'
+import { Brand, Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
+
+const titles = {
+  start: '新建对话',
+  agent: '创建成员',
+  edit: '编辑成员',
+  rename: '重命名对话',
+  members: '调整会话成员',
+  clear: '取消全部排队消息？',
+  reset: '重置上下文',
+  projects: '切换项目',
+  archive: '已归档对话',
+  search: '搜索',
+  settings: '设置',
+  drawer: '项目空间',
+  details: '对话详情',
+  more: '管理对话',
+  apps: '项目插件',
+  commands: '插件命令',
+  activity: '执行提醒设置',
+  share: '分享给插件',
+  panel: '插件结果',
+}
+type Modal = keyof typeof titles
+declare global {
+  interface Window {
+    vibeonePanel?: {
+      context(hint: {
+        user: string
+        project: string
+        session: string
+        revision: number
+        dark: boolean
+      }): void
+      clear(): void
+      toggle(): void
+    }
+  }
+}
+
+type Props = {
+  host: Host
+  profile: Profile
+  disconnect: () => void
+  theme: string
+  changeTheme: (s: string) => void
+  accent: string
+  changeAccent: (s: string) => void
+}
+export function Workspace({
+  host,
+  profile,
+  disconnect,
+  theme,
+  changeTheme,
+  accent,
+  changeAccent,
+}: Props) {
+  const cache = useQueryClient()
+  const [pid, chooseProject] = useState(profile.projects[0]!.id)
+  const project = profile.projects.find((p) => p.id === pid)!
+  const writable = project.role !== 'viewer',
+    admin = project.role === 'admin'
+  const [id, chooseSession] = useState(''),
+    [home, setHome] = useState(false)
+  const [modal, setModal] = useState<Modal>(),
+    [query, filter] = useState(''),
+    [subject, select] = useState<Agent>(),
+    [snapshot, manage] = useState<Session>()
+  const [error, warn] = useState(''),
+    [notice, notify] = useState(''),
+    [busy, wait] = useState(false)
+  const [rail, toggle] = usePref('rail', 'open'),
+    [details, show] = usePref('details', 'closed')
+  const [trajectory, changeTrajectory] = useTrajectoryDisplayMode()
+  const mobile = useNarrow(759),
+    narrow = useNarrow(999)
+  const follow = useRef(true)
+  const lock = useRef(false)
+  const [byProject] = useState(() => new Map(profile.projects.map((p) => [p.id, new Drafts()])))
+  const drafts = byProject.get(pid)!
+  const apps = useApps(pid, profile.user.id, drafts, notify)
+  const space = useQuery({
+    queryKey: ['space', pid],
+    refetchIntervalInBackground: apps.watching,
+    queryFn: ({ signal }) => host.space(pid, signal),
+    refetchInterval: (q) =>
+      q.state.data?.sessions.some((s) => s.active || s.queued) ? 2200 : 5500,
+  })
+  const agents = space.data?.agents ?? [],
+    sessions = space.data?.sessions ?? []
+  useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
+  const active = sessions.filter((s) => !s.archived)
+  const latest =
+    snapshot && (modal === 'more' || modal === 'members' || modal === 'clear')
+      ? sessions.find((s) => s.id === snapshot.id)
+      : undefined
+  // Opening an action freezes exactly what the user reviewed. Polling may
+  // reveal a conflict, but must not silently advance the mutation's guard.
+  const target = modal === 'more' ? latest : snapshot
+  const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
+  const sid = session?.id
+  const history = useHistory(host, pid, session)
+  const desktop = window.vibeonePanel
+  const revision = session && !session.active ? session.updatedAt : 0
+  useEffect(() => {
+    if (!desktop) return
+    const send = () =>
+      desktop.context({
+        user: profile.user.id,
+        project: pid,
+        session: sid ?? '@home',
+        revision,
+        dark: document.documentElement.classList.contains('dark'),
+      })
+    const observer = new MutationObserver(send)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    send()
+    return () => observer.disconnect()
+  }, [desktop, profile.user.id, pid, sid, revision])
+  useEffect(() => () => desktop?.clear(), [desktop])
+  const members =
+    session?.agentIds.map((i) => agents.find((a) => a.id === i)).filter((a): a is Agent => !!a) ??
+    []
+  useEffect(() => {
+    if (!home && sid && sid !== id) chooseSession(sid)
+  }, [home, sid, id])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(''), 2800)
+    return () => clearTimeout(timer)
+  }, [notice])
+  function dialog(next?: Modal) {
+    if (lock.current) return
+    if (!next || next === 'apps') apps.clear()
+    setModal(next)
+    filter('')
+    warn('')
+  }
+  function open(s: string, p = pid) {
+    if (lock.current) return
+    follow.current = true
+    chooseProject(p)
+    chooseSession(s)
+    setHome(false)
+    dialog()
+  }
+  function start(a?: Agent) {
+    select(a)
+    dialog('start')
+  }
+  function edit(a?: Agent) {
+    select(a)
+    dialog(a ? 'edit' : 'agent')
+  }
+  function more(s: Session, next: 'more' | 'members' | 'clear' | 'rename' | 'reset' = 'more') {
+    manage(s)
+    dialog(next)
+  }
+  function navigate(seq: number) {
+    dialog()
+    requestAnimationFrame(() => goTo(seq))
+  }
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (
+        e.isComposing ||
+        !(e.metaKey || e.ctrlKey) ||
+        e.altKey ||
+        modal ||
+        document.querySelector('[role=dialog]')
+      )
+        return
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        dialog('search')
+      }
+      if (e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        if (mobile) dialog('drawer')
+        else toggle(rail === 'open' ? 'closed' : 'open')
+      }
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  })
+  const apply: Apply = async (command, after) => {
+    if (lock.current) return
+    lock.current = true
+    wait(true)
+    warn('')
+    try {
+      const result = await host.command(pid, command)
+      await cache.invalidateQueries({ queryKey: ['space', pid] })
+      if (sid && command.type.startsWith('turn.'))
+        void cache.invalidateQueries({ queryKey: ['history', pid, sid] })
+      if (command.type === 'session.clear')
+        void cache.invalidateQueries({ queryKey: ['history', pid, command.id] })
+      lock.current = false
+      dialog()
+      after?.(result)
+    } catch (e) {
+      if (
+        e instanceof HostError &&
+        e.status === 409 &&
+        (command.type === 'session.members' || command.type === 'session.clear')
+      ) {
+        void cache.invalidateQueries({ queryKey: ['space', pid] })
+        warn(
+          command.type === 'session.members'
+            ? '调整未生效。请保留有历史记录的成员，并核对当前成员和执行状态。'
+            : '队列已变化，未取消任何消息。请返回重新核对。',
+        )
+      } else warn(e instanceof Error ? e.message : '操作失败，请重试。')
+    } finally {
+      lock.current = false
+      wait(false)
+    }
+  }
+  function pause(s: Session) {
+    return (
+      <button
+        disabled={busy}
+        onClick={() => void apply({ type: 'session.pause', id: s.id, value: !s.paused })}
+      >
+        {s.paused ? <Play /> : <Pause />}
+        {s.paused ? '继续队列' : '暂停队列'}
+      </button>
+    )
+  }
+  function restore(s: Session) {
+    return (
+      <button
+        disabled={busy}
+        onClick={() =>
+          void apply({ type: 'session.archive', id: s.id, value: false }, () => open(s.id))
+        }
+      >
+        <ArchiveRestore />
+        恢复对话
+      </button>
+    )
+  }
+  function list(pinned: boolean) {
+    const items = active.filter((s) => s.pinned === pinned)
+    if (!items.length) return null
+    return (
+      <>
+        <h4>{pinned ? '置顶' : '最近对话'}</h4>
+        {items.map((s) => (
+          <div
+            className={'row navitem ' + (s.id === sid ? 'selected' : '')}
+            key={s.id}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              more(s)
+            }}
+          >
+            <button
+              className="grow"
+              aria-current={s.id === sid ? 'page' : undefined}
+              onClick={() => open(s.id)}
+            >
+              {s.pinned ? <Pin /> : s.agentIds.length > 1 ? <Users /> : <MessageSquare />}
+              <span className="cut">{s.title}</span>
+              {(s.queued > 0 || s.active || s.paused) && (
+                <small>{s.paused ? '暂停' : s.active ? '执行中' : s.queued}</small>
+              )}
+            </button>
+            <button className="icon" aria-label={'管理 ' + s.title} onClick={() => more(s)}>
+              <Ellipsis />
+            </button>
+          </div>
+        ))}
+      </>
+    )
+  }
+  const sidebar = (
+    <nav aria-label="项目导航">
+      {!mobile && (
+        <div className="row between">
+          <Brand />
+          <button className="icon" aria-label="收起导航" onClick={() => toggle('closed')}>
+            <PanelLeft />
+          </button>
+        </div>
+      )}
+      <button
+        className={home ? 'selected' : ''}
+        onClick={() => {
+          if (!busy) {
+            dialog()
+            setHome(true)
+          }
+        }}
+      >
+        <House />
+        首页
+      </button>
+      {writable && (
+        <button onClick={() => start()}>
+          <SquarePen />
+          新建对话
+        </button>
+      )}
+      <button onClick={() => dialog('search')}>
+        <Search />
+        搜索
+        <span className="grow" />
+        <kbd>⌘ K</kbd>
+      </button>
+      <div className="navscroll">
+        <h4>
+          项目成员
+          {admin && (
+            <button className="icon" aria-label="创建成员" onClick={() => edit()}>
+              <Plus />
+            </button>
+          )}
+        </h4>
+        {agents.map((a) => (
+          <div className="row navitem" key={a.id}>
+            <button
+              className="grow"
+              title={a.role}
+              onClick={() => {
+                const solo = active.find((s) => s.agentIds.length === 1 && s.agentIds[0] === a.id)
+                if (solo) open(solo.id)
+                else if (writable) start(a)
+                else notify('暂无可查看的单聊')
+              }}
+            >
+              <Avatar agent={a} animated />
+              <span className="cut">{a.name}</span>
+            </button>
+            {admin && !a.fixed && (
+              <button className="icon" aria-label={'编辑 ' + a.name} onClick={() => edit(a)}>
+                <Pencil />
+              </button>
+            )}
+          </div>
+        ))}
+        {list(true)}
+        {list(false)}
+      </div>
+      <button onClick={() => dialog('apps')}>
+        <Puzzle />
+        项目插件
+      </button>
+      <button onClick={() => dialog('archive')}>
+        <Archive />
+        已归档对话
+      </button>
+      <button onClick={() => dialog('settings')}>
+        <Settings />
+        设置
+        <span className="grow" />
+        <small className="cut">{profile.user.name}</small>
+      </button>
+    </nav>
+  )
+  const inspector = session && (
+    <div className="inspect">
+      <h4>会话成员 · {members.length}</h4>
+      {members.map((a) => (
+        <div className="row item" title={a.role} key={a.id}>
+          <Avatar agent={a} />
+          <span className="grow cut">{a.name}</span>
+          <small>{engineName[a.engine]}</small>
+        </div>
+      ))}
+      <h4>执行队列 · {session.queued}</h4>
+      <small>
+        {session.active
+          ? '正在执行'
+          : session.paused
+            ? '暂停中'
+            : session.queued
+              ? '等待执行节点'
+              : '暂无待执行消息'}
+      </small>
+      {writable && !session.archived && pause(session)}
+      <details className="conversation-id">
+        <summary>会话标识</summary>
+        <code tabIndex={0}>{session.id}</code>
+        <small>供节点管理员绑定执行目录</small>
+      </details>
+      <h4>消息导航 · {session.turnCount}</h4>
+      {history.turns.map((t) => (
+        <button key={t.id} title={t.text.slice(0, 140)} onClick={() => navigate(t.seq)}>
+          <small>{t.seq}</small>
+          <span className="cut">{t.text}</span>
+        </button>
+      ))}
+    </div>
+  )
+  const peek = !narrow && details === 'open' && !!session
+  const search = (
+    <input
+      type="search"
+      value={query}
+      aria-label="搜索内容"
+      placeholder={modal === 'search' ? '搜索对话与已加载的消息' : '按名称搜索'}
+      onChange={(e) => filter(e.target.value)}
+    />
+  )
+  const rows = sessions.filter((s) => s.archived === (modal === 'archive') && match(s.title, query))
+  const hits = query.trim()
+    ? history.turns.filter((t) => match(t.text + ' ' + t.answer, query))
+    : []
+  const canSend = writable && !!session && !session.archived && !!members.length
+  return (
+    <AvatarProject userId={profile.user.id} projectId={pid}>
+      <div className="shell">
+        {!mobile && rail === 'open' && <aside>{sidebar}</aside>}
+        <main className="work">
+          <header>
+            <div className="row">
+              {(mobile || rail !== 'open') && (
+                <button
+                  className="icon"
+                  aria-label="打开导航"
+                  onClick={() => (mobile ? dialog('drawer') : toggle('open'))}
+                >
+                  {mobile ? <Menu /> : <PanelLeft />}
+                </button>
+              )}
+              <span className="caption cut">{home ? '首页' : (session?.title ?? '项目空间')}</span>
+            </div>
+            <button
+              className="project"
+              aria-label={'切换项目，当前 ' + project.name}
+              onClick={() => dialog('projects')}
+            >
+              <b style={{ background: PRESET_ACCENTS[tint(pid) % PRESET_ACCENTS.length]?.color }}>
+                {initials(project.name)}
+              </b>
+              <span className="cut">{project.name}</span>
+              <ChevronDown size={14} />
+            </button>
+            <div className="row">
+              {desktop && (
+                <button
+                  className="icon"
+                  aria-label="本机工具"
+                  title="本机工具 · ⌘/Ctrl J"
+                  onClick={() => desktop.toggle()}
+                >
+                  <PanelsTopLeft />
+                </button>
+              )}
+              {session && (
+                <>
+                  <button
+                    className="icon"
+                    aria-label="对话详情"
+                    aria-pressed={peek}
+                    onClick={() => (narrow ? dialog('details') : show(peek ? 'closed' : 'open'))}
+                  >
+                    <PanelRight />
+                  </button>
+                  <button className="icon" aria-label="管理对话" onClick={() => more(session)}>
+                    <Ellipsis />
+                  </button>
+                </>
+              )}
+            </div>
+          </header>
+          {space.isError && (
+            <div className="error" role="alert">
+              项目未同步，显示上次结果。<button onClick={() => void space.refetch()}>重试</button>
+            </div>
+          )}
+          {!modal && error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {home ? (
+            <Home
+              projects={profile.projects}
+              host={host}
+              start={writable ? () => start() : undefined}
+              open={(p, s) => open(s, p)}
+            />
+          ) : space.isPending ? (
+            <p className="center">正在加载项目…</p>
+          ) : !session ? (
+            <div className="welcome">
+              {agents[0] && <Avatar agent={agents[0]} animated />}
+              <h1>在 {project.name} 开始对话</h1>
+              <p>{writable ? '与管家聊聊，或邀请不同角色组成会话组。' : '暂无可查看的对话。'}</p>
+              {writable && space.data && (
+                <div className="row">
+                  <button className="primary" onClick={() => start()}>
+                    <SquarePen />
+                    新建对话
+                  </button>
+                  {admin && (
+                    <button onClick={() => edit()}>
+                      <Plus />
+                      创建成员
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {history.error && (
+                <div className="error">
+                  历史未同步 <button onClick={() => void history.refresh()}>重试</button>
+                </div>
+              )}
+              {session.paused && !session.archived && (
+                <div className="banner">队列已暂停。{writable && pause(session)}</div>
+              )}
+              <div className={'conversation' + (!session.turnCount ? ' empty' : '')}>
+                {history.pending ? (
+                  <p className="center">正在读取对话…</p>
+                ) : !session.turnCount ? (
+                  <div className="greeting">
+                    {members.map((a) => (
+                      <Avatar key={a.id} agent={a} animated />
+                    ))}
+                    <h1>{session.title}</h1>
+                    <p>
+                      {members.length > 1
+                        ? '用 @ 指定接收消息的成员，各自保留独立上下文。'
+                        : members[0]?.role}
+                    </p>
+                  </div>
+                ) : (
+                  <Transcript
+                    key={pid + ':' + session.id}
+                    {...{ history, agents: members, busy, drafts, notify, follow }}
+                    share={
+                      apps.canShare
+                        ? (text) => {
+                            apps.edit(text)
+                            dialog('share')
+                          }
+                        : undefined
+                    }
+                    apply={canSend ? apply : undefined}
+                  />
+                )}
+                {canSend ? (
+                  <Composer
+                    key={'input:' + pid + ':' + session.id}
+                    {...{ drafts, session, apply, busy }}
+                    extras={
+                      apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined
+                    }
+                    agents={members}
+                    local={profile.host === 'local'}
+                    engines={space.data?.engines ?? []}
+                    follow={() => {
+                      follow.current = true
+                    }}
+                  />
+                ) : (
+                  <div className="banner">
+                    {session.archived ? '已归档' : '只读访问'}
+                    {writable && session.archived && restore(session)}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </main>
+        {peek && (
+          <aside className="right">
+            <div className="row between">
+              <strong>对话详情</strong>
+              <button aria-label="关闭详情" className="icon" onClick={() => show('closed')}>
+                <PanelRight />
+              </button>
+            </div>
+            {inspector}
+          </aside>
+        )}
+        {notice && (
+          <div className="toast" role="status">
+            {notice}
+          </div>
+        )}
+        {modal && (
+          <Sheet
+            key={modal}
+            title={titles[modal]}
+            side={modal === 'drawer'}
+            close={() => dialog()}
+            error={error}
+            busy={busy}
+          >
+            {(modal === 'apps' ||
+              modal === 'activity' ||
+              modal === 'commands' ||
+              modal === 'share' ||
+              modal === 'panel') &&
+              apps.render(modal, dialog)}
+            {modal === 'drawer' && sidebar}
+            {modal === 'details' && inspector}
+            {modal === 'projects' && (
+              <>
+                {search}
+                {profile.projects
+                  .filter((p) => match(p.name, query))
+                  .map((p) => (
+                    <button key={p.id} onClick={() => open('', p.id)}>
+                      <span className="grow cut">{p.name}</span>
+                      <small>{p.id}</small>
+                      {p.id === pid && <Check />}
+                    </button>
+                  ))}
+              </>
+            )}
+            {(modal === 'search' || modal === 'archive') && (
+              <>
+                {search}
+                {rows.map((s) => (
+                  <div key={s.id} className="row">
+                    <button className="grow" onClick={() => open(s.id)}>
+                      <MessageSquare />
+                      <span className="cut">{s.title}</span>
+                    </button>
+                    {s.archived && writable && restore(s)}
+                  </div>
+                ))}
+                {modal === 'search' &&
+                  hits.map((t) => (
+                    <button key={t.id} onClick={() => navigate(t.seq)}>
+                      <small>#{t.seq}</small>
+                      <span className="cut">{match(t.text, query) ? t.text : t.answer}</span>
+                    </button>
+                  ))}
+                {!rows.length && (modal === 'archive' || !hits.length) && <small>暂无记录</small>}
+              </>
+            )}
+            {modal === 'start' && (
+              <Start initial={subject?.id ?? 'steward'} {...{ agents, apply, busy, open }} />
+            )}
+            {(modal === 'agent' || modal === 'edit') && (
+              <AgentForm agent={subject} {...{ apply, busy }} />
+            )}
+            {modal === 'rename' && target && <Rename session={target} {...{ apply, busy }} />}
+            {(modal === 'members' || modal === 'clear') &&
+              target &&
+              writable &&
+              (!latest || latest.archived ? (
+                <p role="alert">对话已归档或不可用。</p>
+              ) : modal === 'members' ? (
+                <Roster
+                  {...{ agents, apply, busy, latest }}
+                  session={target}
+                  acknowledge={() => {
+                    manage(latest)
+                    warn('')
+                  }}
+                />
+              ) : (
+                <>
+                  <p style={{ overflowWrap: 'anywhere' }}>
+                    将取消「{target.title}」中等待执行的 {target.queued}{' '}
+                    条消息。正在执行的任务、暂停状态和历史记录会保留。
+                  </p>
+                  {!busy && !error && latest.turnCount !== target.turnCount && (
+                    <small role="status">队列已变化，请返回重新核对。</small>
+                  )}
+                  <div className="actions">
+                    <button disabled={busy} onClick={() => more(latest)}>
+                      返回
+                    </button>
+                    <button
+                      className="danger"
+                      disabled={busy || latest.turnCount !== target.turnCount}
+                      onClick={() =>
+                        void apply(
+                          {
+                            type: 'session.clear',
+                            id: target.id,
+                            turnCount: target.turnCount,
+                          },
+                          () => notify('已取消排队消息'),
+                        )
+                      }
+                    >
+                      确认取消排队
+                    </button>
+                  </div>
+                </>
+              ))}
+            {modal === 'more' && !target && <p role="alert">对话已不可用。</p>}
+            {modal === 'more' && target && (
+              <>
+                <strong className="cut">{target.title}</strong>
+                <button onClick={() => open(target.id)}>
+                  <MessageSquare />
+                  打开对话
+                </button>
+                {writable &&
+                  (target.archived ? (
+                    restore(target)
+                  ) : (
+                    <>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          void apply({ type: 'session.pin', id: target.id, value: !target.pinned })
+                        }
+                      >
+                        <Pin />
+                        {target.pinned ? '取消置顶' : '置顶对话'}
+                      </button>
+                      <button onClick={() => more(target, 'rename')}>
+                        <Pencil />
+                        重命名
+                      </button>
+                      <button
+                        disabled={busy || target.active || !!target.queued}
+                        onClick={() => more(target, 'members')}
+                      >
+                        <Users />
+                        调整会话成员
+                      </button>
+                      {pause(target)}
+                      {target.queued > 0 && (
+                        <button
+                          className="danger"
+                          disabled={busy}
+                          onClick={() => more(target, 'clear')}
+                        >
+                          <CircleX />
+                          取消全部排队消息
+                        </button>
+                      )}
+                      <button
+                        disabled={target.active || !!target.queued}
+                        onClick={() => more(target, 'reset')}
+                      >
+                        <RotateCcw />
+                        重置上下文
+                      </button>
+                      <button
+                        disabled={target.active || !!target.queued}
+                        onClick={() =>
+                          void apply(
+                            { type: 'session.archive', id: target.id, value: true },
+                            () => {
+                              if (sid === target.id) open('')
+                            },
+                          )
+                        }
+                      >
+                        <Archive />
+                        归档对话
+                      </button>
+                      {(target.active || !!target.queued) && (
+                        <small>执行或排队中的对话暂时不能调整成员、重置或归档。</small>
+                      )}
+                    </>
+                  ))}
+              </>
+            )}
+            {modal === 'reset' && target && (
+              <>
+                <p>
+                  「{target.title}」的历史记录会保留。下次发送时，各成员将从全新的 SDK 上下文开始。
+                </p>
+                <div className="actions">
+                  <button onClick={() => dialog()}>取消</button>
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void apply({ type: 'session.reset', id: target.id }, () =>
+                        notify('已重置上下文'),
+                      )
+                    }
+                  >
+                    确认重置
+                  </button>
+                </div>
+              </>
+            )}
+            {modal === 'settings' && (
+              <>
+                <strong>
+                  {profile.user.name} · {profile.host === 'local' ? '本地 Host' : '服务端 Host'}
+                </strong>
+                <small>
+                  {location.host} · {project.name} ·{' '}
+                  {{ admin: '管理员', viewer: '只读成员', member: '成员' }[project.role]}
+                </small>
+                <label>
+                  外观
+                  <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
+                    <option value="system">跟随系统</option>
+                    <option value="light">浅色</option>
+                    <option value="dark">深色</option>
+                  </select>
+                </label>
+                <div className="row wrap">
+                  {PRESET_ACCENTS.map(({ name, color }) => (
+                    <button
+                      key={color}
+                      className="swatch"
+                      aria-label={name}
+                      aria-pressed={accent === color}
+                      style={{ background: color }}
+                      onClick={() => changeAccent(color)}
+                    >
+                      {accent === color && <Check />}
+                    </button>
+                  ))}
+                </div>
+                <AppearanceEditor agents={space.data?.agents} />
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={trajectory === 'expanded'}
+                    onChange={(e) => changeTrajectory(e.target.checked ? 'expanded' : 'collapsed')}
+                  />
+                  完成后展开执行步骤
+                </label>
+                <button onClick={() => dialog('archive')}>
+                  <Archive />
+                  已归档对话
+                </button>
+                <button className="danger" onClick={disconnect}>
+                  断开连接
+                </button>
+              </>
+            )}
+          </Sheet>
+        )}
+      </div>
+    </AvatarProject>
+  )
+}

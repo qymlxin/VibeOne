@@ -1,0 +1,53 @@
+/* Keep form controls out of the fixed header and action areas. */
+.dialog:has(> .form-frame) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.dialog:has(> .form-frame) > .row {
+  position: static;
+  flex: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.form-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.form-frame > .form-fields {
+  min-height: 0;
+  margin-inline: -7px;
+  padding: 5px 7px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 6px;
+}
+.form-fields > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.form-fields > fieldset > label:first-child {
+  margin-top: 0;
+}
+.form-fields > fieldset > label:last-child {
+  margin-bottom: 0;
+}
+.dialog > .form-frame > .actions {
+  position: static;
+  flex: none;
+  margin: 0;
+  padding: 14px 0 17px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 760px), (max-height: 480px) {
+  .dialog > .form-frame > .actions {
+    padding: 10px 0;
+  }
+  .dialog:has(> .form-frame) > .row {
+    margin-bottom: 8px;
+  }
+}

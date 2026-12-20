@@ -1,0 +1,37 @@
+.account-study {
+  max-width: 510px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 20px;
+  margin: 22px 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.account-study > strong svg {
+  vertical-align: middle;
+  color: var(--warn);
+}
+.account-study .cue {
+  color: var(--warn);
+  font-size: 13px;
+}
+.account-study label {
+  display: grid;
+  gap: 6px;
+  margin: 15px 0 0;
+}
+.account-study textarea,
+.account-study select {
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  padding: 9px 12px;
+  border-radius: 7px;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+.account-study h2 {
+  font-size: 17px;
+  margin: 0 0 16px;
+}

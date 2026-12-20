@@ -1,0 +1,16 @@
+{
+  "webhookEvent": "jira:issue_created",
+  "user": { "displayName": "叶筱" },
+  "issue": {
+    "id": "10317",
+    "key": "SHOP-217",
+    "self": "https://example.atlassian.net/rest/api/2/issue/10317",
+    "fields": {
+      "project": { "id": "10007", "key": "SHOP" },
+      "labels": ["delivery"],
+      "security": null,
+      "summary": "导出记录需要显示任务提交人",
+      "description": "导出历史中需同时展示创建时间，并允许按提交人筛选。"
+    }
+  }
+}

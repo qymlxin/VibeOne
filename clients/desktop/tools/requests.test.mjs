@@ -1,0 +1,178 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import {
+  statSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+  symlinkSync,
+  mkdtempSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { Roots } from './roots.mjs'
+import { Requests } from './requests.mjs'
+
+test('the real helper binds reads and replayable snapshots to an active grant', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'vo-check-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const project = join(dir, 'project')
+  mkdirSync(project)
+  const path = 'sample.txt'
+  const write = (text) => writeFileSync(join(project, path), text)
+  write('一')
+  const roots = new Roots(dir, 'https://host', { user: 'me', project: 'VO', session: 'one' })
+  const { current } = roots.add([project])
+  const jobs = new Requests(
+    fileURLToPath(
+      new URL('../../../crates/workspace-tools/target/debug/vibeone-tools', import.meta.url),
+    ),
+    roots,
+  )
+  const call = (action, data) =>
+    jobs.run('files', current, '/sessions/' + current + '/' + action, data)
+  await assert.rejects(call('tree'))
+  roots.enable('files', true)
+  await assert.rejects(call('history'))
+  await assert.rejects(call('file?path=..%2Ftest'))
+  assert.equal((await call('tree')).entries[0].name, path)
+  const body = { key: randomUUID(), path }
+  await call('artifacts', body)
+  write('二')
+  assert.equal((await call('artifacts', body)).content.text, '一')
+  assert.equal((await call('saved')).length, 1)
+  assert.equal((await call('file?path=' + path)).text, '二')
+  renameSync(project, project + '-moved')
+  mkdirSync(project)
+  await assert.rejects(call('tree'), /重新授权/)
+})
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'vo-copies-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const project = join(dir, 'project')
+  mkdirSync(project)
+  const name = 'sample.txt'
+  const file = join(project, name)
+  writeFileSync(file, '正文 abc')
+  const open = (user = 'alice') =>
+    new Roots(dir, 'https://host', { user, project: 'VO', session: 'one' })
+  const roots = open()
+  const { current } = roots.add([project])
+  roots.enable('files', true)
+  const jobs = new Requests(
+    fileURLToPath(
+      new URL('../../../crates/workspace-tools/target/debug/vibeone-tools', import.meta.url),
+    ),
+    roots,
+  )
+  const call = (action, data, id = current) =>
+    jobs.run('files', id, '/sessions/' + id + '/' + action, data)
+  const capture = (key = randomUUID()) => call('artifacts', { key, path: name })
+  return { project, file, roots, open, current, jobs, call, capture }
+}
+
+test('only individual bodies are fetched and receipts survive source removal', async (t) => {
+  const { file, roots, current, call, capture } = fixture(t)
+  const text = '测'.repeat(100000)
+  writeFileSync(file, text)
+  const { key } = await capture()
+  unlinkSync(file)
+  const list = await call('saved')
+  assert.equal(list.length, 1)
+  assert.deepEqual(Object.keys(list[0]).sort(), ['bytes', 'created', 'key', 'path', 'truncated'])
+  assert.equal(list[0].truncated, true)
+  assert.equal(list[0].bytes, 262143)
+  assert.equal((await capture(key)).content.text, text.slice(0, 87381))
+  assert.equal((await call('snapshot', { key })).text, text.slice(0, 87381))
+  assert.ok(statSync(roots.index(current)).size < 1024)
+  const [body] = readdirSync(roots.dir).filter((name) => name.endsWith('.txt'))
+  const source = join(roots.dir, body)
+  assert.equal(statSync(source).mode & 0o777, 0o600)
+  renameSync(source, source + '.moved')
+  assert.deepEqual(await call('saved'), list)
+  await assert.rejects(call('snapshot', { key }), /无法读取/)
+  symlinkSync(source + '.moved', source)
+  await assert.rejects(call('snapshot', { key }), /无法读取/)
+  await assert.rejects(call('artifacts', { key, path: 'other.txt' }), /冲突/)
+  await assert.rejects(call('snapshot', { key: '../roots.json' }), /无效/)
+  await assert.rejects(call('forget', { key: '../roots.json' }), /无效/)
+})
+
+test('concurrent capture, cancel, missing approval and delete one copy preserve other copies and sources', async (t) => {
+  const { file, roots, jobs, call, capture } = fixture(t)
+  const key = randomUUID()
+  const [, , second] = await Promise.all([capture(key), capture(key), capture()])
+  assert.equal((await call('saved')).length, 2)
+  await assert.rejects(call('forget', { key }), /无法确认/)
+  jobs.confirmDelete = async (record) => {
+    assert.equal(record.key, key)
+    assert.equal(record.content, undefined)
+    return false
+  }
+  assert.equal(await call('forget', { key }), false)
+  assert.equal((await call('saved')).length, 2)
+  jobs.confirmDelete = async () => true
+  assert.equal(await call('forget', { key }), true)
+  await assert.rejects(call('snapshot', { key }), /已移除/)
+  assert.equal((await call('saved')).length, 1)
+  assert.equal((await call('snapshot', second)).text, '正文 abc')
+  assert.equal(readFileSync(file, 'utf8'), '正文 abc')
+  assert.equal(readdirSync(roots.dir).filter((name) => name.endsWith('.txt')).length, 1)
+})
+
+test('stale confirmation cannot delete after a session switch or permission revocation', async (t) => {
+  const { roots, jobs, call, capture } = fixture(t)
+  const item = await capture()
+  let confirm
+  jobs.confirmDelete = () =>
+    new Promise((resolve) => {
+      confirm = resolve
+    })
+  const stale = call('forget', item)
+  await assert.rejects(call('forget', item), /无法确认/)
+  jobs.close()
+  confirm(true)
+  await assert.rejects(stale, /已切换/)
+  const denied = call('forget', item)
+  roots.enable('files', false)
+  confirm(true)
+  await assert.rejects(denied, /未授权/)
+  roots.enable('files', true)
+  assert.equal((await call('snapshot', item)).text, '正文 abc')
+})
+
+test('unlink retains copies only for a newly approved matching directory and account', async (t) => {
+  const { project, roots, current, open, call, capture } = fixture(t)
+  const item = await capture()
+  assert.equal(roots.artifactCount(current), 1)
+  assert.throws(() => roots.change('remove', current), /重新确认/)
+  await capture()
+  assert.throws(() => roots.change('remove', current, 1), /重新确认/)
+  roots.change('remove', current, 2)
+  assert.deepEqual(roots.view().roots, [])
+  await assert.rejects(call('saved'), /未授权/)
+  const other = open('bob')
+  assert.notEqual(other.add([project]).current, current)
+  renameSync(project, project + '-old')
+  mkdirSync(project)
+  const replacement = roots.add([project]).current
+  assert.notEqual(replacement, current)
+  assert.deepEqual(await call('saved', null, replacement), [])
+  await assert.rejects(call('snapshot', item, replacement), /已移除/)
+  roots.change('remove', replacement)
+  renameSync(project, project + '-new')
+  renameSync(project + '-old', project)
+  assert.equal(open().add([project]).current, current)
+  assert.equal((await call('snapshot', item)).text, '正文 abc')
+  renameSync(project, project + '-moved')
+  mkdirSync(project)
+  await assert.rejects(call('saved'), /重新授权/)
+  await assert.rejects(call('snapshot', item), /重新授权/)
+})

@@ -1,0 +1,65 @@
+.telemetry {
+  padding: 14px 16px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  background: var(--soft);
+  margin-block: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.telemetry label,
+.telemetry article,
+.scrape-row,
+.scrape-row span {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 7px;
+}
+.telemetry label {
+  font-weight: 600;
+}
+.telemetry label input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+}
+.telemetry p,
+.telemetry span {
+  color: var(--dim);
+  font-size: 13px;
+}
+.telemetry p {
+  margin: 6px 0;
+}
+.telemetry article {
+  border-top: 1px solid var(--line);
+  padding-block: 8px;
+  gap: 4px 12px;
+}
+.telemetry article span,
+.scrape-row span {
+  margin-left: auto;
+}
+.telemetry article p {
+  flex: 1 1 100%;
+  margin: 0;
+}
+.telemetry summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--blue);
+}
+.scrape-row {
+  padding: 12px;
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+}
+.scrape-row span {
+  color: var(--ok);
+}
+.group-study:has(.telemetry) > h2 {
+  margin: 28px 0 12px;
+}

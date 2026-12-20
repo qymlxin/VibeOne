@@ -1,20 +1,22 @@
 node_modules/
-packages/*/dist/
-examples/plugins/*/dist/
-dist-electron/
-apps/desktop/dist/
-apps/desktop/dist-electron/
+**/dist/
 target/
 *.tsbuildinfo
 .impeccable/review/
-
-# Platform-specific Impeccable engine; skill sources remain portable.
 .agents/skills/impeccable/scripts/bin/
-
-# Local credentials and generated caches.
 .DS_Store
 .env
 .env.*
 !.env.example
 __pycache__/
 *.py[cod]
+.data/
+.vibeone/
+*.setup.json
+!deploy/examples/*.setup.json
+vibeone.local.json
+*.sqlite*
+test-results/
+playwright-report/
+coverage/
+services/delivery/vibeone

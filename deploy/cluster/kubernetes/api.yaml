@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibeone-api
+  labels:
+    app.kubernetes.io/name: vibeone
+    app.kubernetes.io/component: api
+spec:
+  replicas: 2
+  minReadySeconds: 5
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibeone
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibeone
+        app.kubernetes.io/component: api
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: vibeone
+              app.kubernetes.io/component: api
+      containers:
+        - name: api
+          image: registry.example.org/vibeone:review
+          args: [serve]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          ports:
+            - name: http
+              containerPort: 4318
+          envFrom:
+            - secretRef:
+                name: vibeone-api
+          env:
+            - name: VIBEONE_ORIGIN
+              value: https://vibeone.example.org
+            - name: VIBEONE_DB_POOL
+              value: '12'
+            - name: VIBEONE_CONCURRENCY
+              value: '64'
+          volumeMounts:
+            - name: policy
+              mountPath: /config
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            timeoutSeconds: 2
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            timeoutSeconds: 3
+            periodSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: '2'
+              memory: 512Mi
+      volumes:
+        - name: policy
+          configMap:
+            name: vibeone-policy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vibeone-api
+spec:
+  type: ClusterIP
+  sessionAffinity: None
+  selector:
+    app.kubernetes.io/name: vibeone
+    app.kubernetes.io/component: api
+  ports:
+    - name: http
+      port: 4318
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: vibeone-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: vibeone
+      app.kubernetes.io/component: api

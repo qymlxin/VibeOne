@@ -1,0 +1,38 @@
+#!/bin/sh
+# Run from the repository root. Never point these checks at an existing DB.
+set -eu
+if [ -z "${PG_BIN:-}" ]; then
+  PG_BIN="$(pg_config --bindir)"
+fi
+dir="$(mktemp -d /tmp/vo-chat-ci.XXXXXXXX)"
+cleanup() {
+  if [ -f "$dir/data/postmaster.pid" ]; then
+    "$PG_BIN/pg_ctl" -D "$dir/data" -w -m fast stop
+  fi
+  rm -rf -- "$dir"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+"$PG_BIN/initdb" -D "$dir/data" --username=vo --encoding=UTF8 --no-locale --auth-local=trust --auth-host=reject >/dev/null
+"$PG_BIN/pg_ctl" -D "$dir/data" -l "$dir/server.log" -o "-c listen_addresses='' -k $dir -p 5432" -w start
+export CHAT_TEST_DATABASE_URL="host=$dir port=5432 dbname=postgres user=vo sslmode=disable"
+export VIBEONE_TEST_DSN="$CHAT_TEST_DATABASE_URL"
+(
+  cd services/chat
+  go mod verify
+  go vet ./...
+  go test -race -count=1 ./...
+)
+(
+  cd services/delivery
+  go vet ./cmd/chat-intake
+  go test -race -count=1 ./cmd/chat-intake
+)
+for project in local-host history-import workspace-tools chat-cli; do
+  (
+    cd "crates/$project"
+    cargo fmt --check
+    cargo clippy --locked --all-targets -- -D warnings
+    cargo test --locked
+  )
+done

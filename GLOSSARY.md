@@ -1,123 +1,38 @@
-# VibeOne
+# VibeOne glossary
 
-VibeOne connects coding agents to a shared desktop and phone workbench. These terms describe the user's work and its control across devices.
+- A **Host** owns project access, conversation history, queue and command receipts. The personal Rust process and the Go service implement [one protocol](docs/design/chat/host-v1.md).
+- An **access point** displays that state. Closing Electron or the browser leaves the Host running.
+- An **agent** is a named project role with a fixed engine. The **steward** is the permanent coordination agent. Each **conversation** has one to eight agents and is visible to all authorized project members. Each **turn** addresses exactly one agent. A session with one agent does not imply user privacy.
+- An **execution node** leases a turn and uses a single official SDK in its bound workspace. A **lease** temporarily grants exclusive execution. A **receipt** identifies a committed user command on retry.
+- A **chat App** is a reviewed same-origin extension with declared panels and actions. A business service owns its data, permissions and approvals.
 
-## Work and execution
+## Delivery glossary
 
-**Project (Workspace)**:
-A named collection of working directories and conversations. One project can contain several directories and several sessions.
-_Avoid_: Working Directory when referring to the whole project.
+- **Project** groups members, work and integrations in one company instance. A **member** is a human identity with one or more project permissions.
 
-**Working Directory**:
-An authorized filesystem directory selected for an agent's execution. A working directory belongs to one project; several sessions can use it.
-_Avoid_: Project when referring specifically to a filesystem path.
+- **Intake item** preserves one external message or issue. **Triage** links one or more items to a requirement, or records why they were dismissed.
 
-**Agent Provider**:
-A supported way of connecting a coding tool to VibeOne, including the capabilities that connection offers.
-_Avoid_: Model provider, plugin when referring to the coding tool connection itself.
+- An **import batch** contains the historical tickets added to a project inbox in one transaction. Each ticket keeps the declared source system, original key and file line. A historical source grants no return address.
 
-**Agent Profile**:
-A named configuration of an Agent Provider selected for a conversation.
-_Avoid_: Agent account, model when referring to the complete configuration.
+- **Requirement** is the unit of delivery. Its **revision** prevents stale writes. A **design** describes the solution and validation at a specific version. A **review** records a human decision against the proposed work.
 
-**Session**:
-A conversation in a Project, either an Agent personal conversation or a shared Session Group. A tool execution context is bound to one Working Directory and one Agent Profile. A Session contains successive Runs and their conversation history.
-_Avoid_: Task, Run, process when referring to the conversation.
+- An **iteration** groups project requirements under a goal and dates. A **milestone** is a one-day iteration. **Closure** preserves the outcome and records where unfinished requirements went.
+- [**Team workload**](docs/guides/iteration-workload.md) counts unfinished tasks by assignee in one iteration. A **reference count** highlights how many exceed the plan. It grants no permissions and leaves the AI budget unchanged.
 
-**Project Space**:
-The focused collaboration environment of one Project, containing its Agents, Session Groups and code tools.
+- A **prerequisite** is another requirement in the same project that must reach delivery before the **downstream requirement** can propose a release plan. The teams can work in parallel.
 
-**Agent**:
-A named project member with a role and a selected coding tool configuration. An Agent has a personal conversation and can participate in Session Groups.
+- **Withdrawal** preserves a requirement at its current stage and removes it from active work. **Restoration** resumes the same requirement outside all open iterations.
 
-**Steward**:
-The permanent coordinating Agent of a Project Space. Its identity remains fixed while it distributes work and collects results.
+- **Work handover** moves selected requirement or unfinished task responsibilities to an eligible project member. It preserves historical decisions and does not change account permissions.
 
-**Session Group**:
-A shared conversation among project Agents, opened by one conversation identity. Members retain separate tool contexts inside the group.
+- **Task** is one dependent piece of work. **Role** describes an assignment. An **agent run** is a single attempt by one SDK in a requirement's **working directory**. The **runner** is the project-authorized process executing it. The role grants no human permission.
 
-**Display Group**:
-A visual collection used to organize Agents and Session Groups. It has no execution or permission meaning.
+- [**Task coverage**](docs/guides/criteria-map.md) counts the distinct acceptance criteria explicitly linked to planned tasks. Test results are recorded separately for each submission.
 
-**Agent Preset**:
-A reusable template for creating Agents. Existing members remain independent of later template changes.
+- [**Reopening a task**](docs/guides/task-rework.md) resets it and its downstream dependants to pending. The **direct selection** contains only the tasks the operator explicitly chose.
 
-**Run**:
-One execution attempt triggered by an accepted user message in a Session. A Run may produce multiple messages, Tool Calls, and Approval Requests.
-_Avoid_: Session, tool invocation, successful change when referring to one execution attempt.
+- **Release** ties an artifact, target environment and fallback to a requirement. **Receipt** describes what an external pipeline observed. A **probe** checks a registered operational **resource**. An **incident** records impact and recovery.
 
-**Queued Message**:
-An accepted message waiting for the current Run to finish before it can start another Run in the same Session.
-_Avoid_: Draft, running task.
+- A **personal notification** highlights a current responsibility or the latest change by someone else on a followed requirement. A **read receipt** records that one member has seen that reminder in this project.
 
-**Draft**:
-Input being edited on a device that has not been accepted for execution or queueing.
-_Avoid_: Queued Message, sent message.
-
-**Tool Call**:
-An action reported by an agent during a Run, such as reading a file or running a command.
-_Avoid_: Run, Approval Request.
-
-## Human decisions
-
-**Approval Request**:
-An agent's request for a human decision about a specific action using the choices the agent offers.
-_Avoid_: General question, automatic authorization.
-
-**Approval Decision**:
-The single accepted choice for an Approval Request. A recorded decision and the resulting tool execution are separate facts.
-_Avoid_: Tool success, completed Run.
-
-**Input Request**:
-An agent's request for an answer or clarification, distinct from permission to perform an action.
-_Avoid_: Approval Request when no action authorization is involved.
-
-**Attention Item**:
-An unresolved Approval Request or Input Request requiring user action.
-_Avoid_: Error, running state when referring to a request for human input.
-
-## Devices and results
-
-**Host**:
-The execution authority that owns agent connections and work state on one computer.
-_Avoid_: Desktop window, client device.
-
-**Device**:
-A desktop or phone authorized to observe or control work through a Host.
-_Avoid_: Host when referring to a viewing or controlling endpoint.
-
-**Workspace Change**:
-A difference currently observed in the Workspace. It may include edits made by the user or other tools, not only the current Run.
-_Avoid_: Agent change without evidence of authorship.
-
-**Artifact**:
-A recorded output associated with work, such as a log, attachment, or change snapshot.
-_Avoid_: Workspace file when referring to a recorded result rather than the current file.
-
-**Plugin Contribution**:
-A named capability supplied through a supported extension point, such as an Agent Provider, notification channel, or settings panel.
-_Avoid_: Arbitrary application override.
-
-**Plugin Package**:
-A versioned installable bundle declaring Plugin Contributions and any required executable or display resources.
-_Avoid_: Plugin Instance when referring to the installed bundle.
-
-**App Plugin**:
-The client-facing part of a Plugin Package that supplies workbench interface and interaction contributions.
-_Avoid_: Plugin Worker when referring to client-side behavior.
-
-**Plugin Worker**:
-The Host-side execution part of a Plugin Package that handles background plugin operations.
-_Avoid_: Agent when referring to plugin background execution.
-
-**Plugin Instance**:
-An activated Plugin Package within a specific user, Workspace, or Session scope.
-_Avoid_: Installed version when referring to an active instance.
-
-**Plugin Generation**:
-A distinct activated revision of a Plugin Instance that existing consumers can retain while a replacement is prepared.
-_Avoid_: Package version when referring to the identity of an activation.
-
-**Provider Lease**:
-A Session's claim on the particular Agent Provider generation it uses until that claim is explicitly released or migrated.
-_Avoid_: Per-Run version selection when referring to a continuing Session.
+- **Plugin subscription** delivers selected CloudEvents to an operator-configured service. An **audit event** records an action within its project. See [the previous glossary](https://github.com/qymlxin/VibeOne/blob/2820a8a/GLOSSARY.md) for desktop terminology.

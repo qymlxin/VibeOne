@@ -1,0 +1,14 @@
+{
+  "object_kind": "issue",
+  "event_type": "issue",
+  "user": { "username": "ops" },
+  "project": { "id": 42, "web_url": "https://gitlab.example/orders/team/shop" },
+  "object_attributes": {
+    "project_id": 42,
+    "iid": 17,
+    "action": "open",
+    "title": "Review export permissions",
+    "description": "Restrict exports to the current shop.",
+    "confidential": false
+  }
+}

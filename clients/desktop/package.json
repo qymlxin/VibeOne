@@ -1,0 +1,39 @@
+{
+  "name": "@vibeone/chat-desktop",
+  "productName": "VibeOne",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A sandboxed access point for a VibeOne chat Host",
+  "type": "module",
+  "main": "main.mjs",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "runtime": "install-electron",
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "verify": "node verify.mjs",
+    "package": "node package.mjs",
+    "prestart": "node icon.mjs",
+    "build:tools": "node tools/build.mjs",
+    "start:tools": "node icon.mjs && node tools/build.mjs && VIBEONE_TOOLS=1 electron .",
+    "package:tools": "node tools/build.mjs --release && node package.mjs --tools",
+    "verify:tools": "node icon.mjs && node tools/build.mjs && node --test test/*.test.mjs tools/requests.test.mjs && node verify-tools.mjs && node verify-workbench.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@pierre/diffs": "1.6.4",
+    "@pierre/trees": "1.0.0-beta.6",
+    "@resvg/resvg-js": "2.6.2",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "lucide-react": "0.468.0",
+    "playwright": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vibeone-plugins": "https://codeload.github.com/qymlxin/VibeOnePlugin/tar.gz/ab413c5db3da6fc32f1cc04fd38821c76a94c413"
+  }
+}

@@ -1,0 +1,13 @@
+# Host v1 契约
+
+[English 与逐字段定义](host-v1.md) · [决策](../../adr/0004-chat-hosts.zh-CN.md)
+
+两个 Host 共享相同 JSON 结构。时间是 UTC 毫秒，键名使用 camelCase。CHAT_CONFIG 指向含 users、projects 的配置文件。成员与节点密钥独立，使用环境变量名引用，最少 32 个 ASCII 字符。CHAT_LISTEN 默认 127.0.0.1:4320，CHAT_ORIGIN 用于检查 Host 与来源。只在回环使用明文，禁止跨域，CHAT_WEB 提供静态入口及资源。Rust 的 vibeone-local 使用 CHAT_DB 指定 SQLite 文件，Go 的 cmd/chat-host 使用 CHAT_DATABASE_URL 指定 PostgreSQL，启动前完成迁移。健康检查 GET /healthz。
+
+GET /v1/me 提供用户、Host 类型和可用项目。Bearer 用户密钥只保存在浏览器内存。项目路径 /v1/projects/{project} 下的 GET /space 返回 Agent、会话和最近 45 秒有活动的执行引擎。GET /sessions/{id} 返回最后 40 轮，before 按序号向前翻页，每页最多 100 轮，页内升序。POST /commands 修改状态，带 UUID 幂等键，按项目和成员隔离，重复请求返回原编号，载荷不同返回 409。拒绝未知字段与超限输入。错误只返回 code 和 message，日志不含凭据或正文。
+
+每个项目初始化固定 Codex 管家。admin 管理 Agent，member 与 admin 可管理共享会话，viewer 只读。支持 Agent 增改删、1 至 8 人会话、新建、重命名、置顶、归档、暂停、恢复、重置、发送和取消。不能删除被引用的成员或编辑活动成员。名称、职责、标题、消息分别至多 64、2048、240、32000 字节，不能为空。会话首位成员负责默认回复，允许明确指定组员。每个会话至多 20 条排队消息，断线可排队，有未完成工作不能归档或重置。重置清除 SDK 上下文并保留本地历史。切换接入端后读取同一份记录。
+
+[成员和队列操作](roster.zh-CN.md)仅适用于未归档的会话。session.members {id,previous:string[],agentIds:string[]} 在空闲时核对完整的旧顺序，有历史的成员须保留。session.clear {id,turnCount:number} 核对轮次总数，只取消排队消息，保留历史、当前执行与暂停状态。过期请求返回 409。
+
+节点通过 /v1/nodes/{project} 下的 poll、heartbeat 和 finish 提交 POST 请求，只使用该项目的节点凭据。每个项目一次领取一条，按就绪顺序领取，同会话不得插队。同一节点保持稳定身份，按项目、会话和成员隔离 SDK 上下文。租约 60 秒、至少 32 字节随机数。心跳以完整快照更新回答和步骤。回答限 128 KiB，最多 80 条步骤，每条 1024 字节。取消优先于迟到的成功，失败、中断及取消正在执行的工作会暂停后续队列。过期不得自动重复执行。凭据、SDK 标识和租约不返回用户。精确字段、错误码及配置样例与英文接口表共用。

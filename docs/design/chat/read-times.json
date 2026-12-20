@@ -1,0 +1,266 @@
+{
+  "environment": "Apple M4, macOS arm64, Rust 1.97.1 release, Go 1.26.12, PostgreSQL 16.15, Node 22.22.0",
+  "history": "synthetic cancelled turns, loopback HTTP",
+  "runs": [
+    {
+      "kind": "local",
+      "replicas": 1,
+      "size": 25000,
+      "clients": 48,
+      "sessions": 64,
+      "pageSize": 40,
+      "seedMs": 6315.14,
+      "warmWaves": 5,
+      "firstWave": "after-process-readiness",
+      "report": {
+        "latestPage": {
+          "first": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 5.49,
+            "p95Ms": 9.77,
+            "p99Ms": 9.85
+          },
+          "warmup": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 3.38,
+            "p95Ms": 5.56,
+            "p99Ms": 5.78
+          },
+          "warm": {
+            "requests": 240,
+            "successes": 240,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 2.67,
+            "p95Ms": 5.21,
+            "p99Ms": 5.55
+          }
+        },
+        "space": {
+          "first": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 5.65,
+            "p95Ms": 9.32,
+            "p99Ms": 9.67
+          },
+          "warmup": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 3.82,
+            "p95Ms": 7.03,
+            "p99Ms": 7.33
+          },
+          "warm": {
+            "requests": 240,
+            "successes": 240,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 3.81,
+            "p95Ms": 6.92,
+            "p99Ms": 7.49
+          }
+        },
+        "healthz": {
+          "first": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 2.74,
+            "p95Ms": 2.81,
+            "p99Ms": 2.81
+          },
+          "warmup": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 3.68,
+            "p95Ms": 3.86,
+            "p99Ms": 3.86
+          },
+          "warm": {
+            "requests": 240,
+            "successes": 240,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 0.81,
+            "p95Ms": 2.82,
+            "p99Ms": 2.82
+          }
+        }
+      }
+    },
+    {
+      "kind": "server",
+      "replicas": 2,
+      "size": 25000,
+      "clients": 48,
+      "sessions": 64,
+      "pageSize": 40,
+      "seedMs": 56802.94,
+      "warmWaves": 5,
+      "firstWave": "after-process-readiness",
+      "report": {
+        "latestPage": {
+          "first": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 9.85,
+            "p95Ms": 21.81,
+            "p99Ms": 21.93
+          },
+          "warmup": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 4.01,
+            "p95Ms": 5.01,
+            "p99Ms": 5.26
+          },
+          "warm": {
+            "requests": 240,
+            "successes": 240,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 3.06,
+            "p95Ms": 4.84,
+            "p99Ms": 5.96
+          }
+        },
+        "space": {
+          "first": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 9.75,
+            "p95Ms": 19.04,
+            "p99Ms": 20.19
+          },
+          "warmup": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 3.3,
+            "p95Ms": 4.51,
+            "p99Ms": 4.69
+          },
+          "warm": {
+            "requests": 240,
+            "successes": 240,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 4.06,
+            "p95Ms": 5.13,
+            "p99Ms": 5.69
+          }
+        },
+        "healthz": {
+          "first": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 6.34,
+            "p95Ms": 14.7,
+            "p99Ms": 15.33
+          },
+          "warmup": {
+            "requests": 48,
+            "successes": 48,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 1.06,
+            "p95Ms": 1.13,
+            "p99Ms": 1.3
+          },
+          "warm": {
+            "requests": 240,
+            "successes": 240,
+            "errors": 0,
+            "errorsByType": {},
+            "p50Ms": 0.98,
+            "p95Ms": 3.03,
+            "p99Ms": 3.1
+          }
+        }
+      }
+    }
+  ],
+  "rustDebugIndexComparison": [
+    {
+      "first": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 376.49,
+        "p95Ms": 723.6,
+        "p99Ms": 754.68
+      },
+      "warmup": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 375.89,
+        "p95Ms": 717.78,
+        "p99Ms": 750.66
+      },
+      "warm": {
+        "requests": 240,
+        "successes": 240,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 375.72,
+        "p95Ms": 714.06,
+        "p99Ms": 745.41
+      }
+    },
+    {
+      "first": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 29.86,
+        "p95Ms": 53.49,
+        "p99Ms": 55.65
+      },
+      "warmup": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 25.85,
+        "p95Ms": 49.56,
+        "p99Ms": 51.69
+      },
+      "warm": {
+        "requests": 240,
+        "successes": 240,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 25.95,
+        "p95Ms": 49.24,
+        "p99Ms": 51.33
+      }
+    }
+  ]
+}

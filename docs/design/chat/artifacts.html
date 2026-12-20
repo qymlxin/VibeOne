@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibeOne · 本机文本产物</title>
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<link rel="stylesheet" href="../../../clients/desktop/tools/panel.css">
+<script>document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches)</script>
+<style>
+body{background:var(--rail-bg)}
+.review-app{margin:auto;max-width:540px;background:var(--bg);border-inline:1px solid var(--line)}
+.roots small{flex:1}
+.note{display:block;padding:8px 13px;background:var(--bg-subtle);border-bottom:1px solid var(--border)}
+summary{padding:2px 0}
+summary small{margin-left:15px}
+.match pre{background:var(--code-bg);color:var(--code-fg);border-radius:6px;padding:12px;max-height:36vh;white-space:pre-wrap;font:12px/1.65 'SF Mono',monospace}
+.remove{color:var(--destructive)}
+footer{display:flex;justify-content:end}
+dialog{color:inherit;background:var(--popover);border:1px solid var(--line);padding:18px;border-radius:12px;box-shadow:var(--popover-shadow);max-width:min(390px,92vw);overflow-wrap:anywhere}
+dialog::backdrop{background:#0005}
+dialog form{display:flex;gap:8px;flex-wrap:wrap;justify-content:end}
+dialog button{border:1px solid var(--line)}
+dialog b{font-size:14px}
+dialog p{color:var(--fg-muted)}
+</style>
+<div class="review-app">
+<header class="roots"><strong>本机</strong><small>VibeOne / chat</small><button id="unlink">解除目录关联</button></header>
+<nav class="tabs"><button>文件</button><button aria-pressed="true">产物</button></nav>
+<section class="supplement">
+<div class="path-line"><b>本机文本产物</b><button id="refresh">刷新</button></div>
+<small class="note" role="status"></small>
+<div id="list"></div>
+</section>
+<div class="context"><span>VO　/　chat</span><span>本机 · ⌘/Ctrl J</span></div>
+</div>
+<dialog aria-labelledby="question">
+<b id="question"></b><p id="detail"></p>
+<form method="dialog"><button value="cancel" autofocus>取消</button><button value="ok" id="confirm"></button></form>
+</dialog>
+<script>
+const get=id=>document.getElementById(id)
+let entries=['src/chat/queue.ts','docs/运行指南与账号权限.md','packages/plugin-sdk/src/features/attachments/records/attachment-metadata-summary.ts']
+const dialog=document.querySelector('dialog')
+let linked=true,pending
+function prompt(index){
+  pending=index
+  const remove=index!==null
+  get('question').textContent=remove?'删除这份本机产物？':'保留产物并解除目录关联？'
+  get('detail').textContent=remove?entries[index]+' · 2026/12/20 18:41\n只删除本机副本，源文件不受影响。此操作无法撤销。':'此目录仍有 '+entries.length+' 份本机产物。需要删除时，请先取消并在产物面板逐份删除。重新授权同一目录后可查看保留的副本。'
+  get('confirm').textContent=remove?'删除本机副本':'保留产物并解除关联'
+  get('confirm').classList.toggle('remove',remove)
+  dialog.showModal()
+}
+dialog.onclose=()=>{
+ if(dialog.returnValue!=='ok')return
+ if(pending===null)linked=false
+ else entries.splice(pending,1)
+ dialog.returnValue=''
+ render()
+ get('refresh').focus()
+}
+function render(){
+ document.querySelector('.note').textContent=linked?'已保存 '+entries.length+' / 50 份 · 明文仅存本机，展开时读取正文。':'目录已解除关联，源文件不受影响。'
+ get('unlink').textContent=linked?'解除目录关联':'重新关联目录'
+ get('list').innerHTML=''
+ if(!linked)return
+ if(!entries.length){get('list').innerHTML='<p class="empty">尚无产物。打开文件，在工作区菜单中选择“保存为文本产物”。</p>';return}
+ entries.forEach((entry,index)=>{
+ const row=document.createElement('details')
+ row.className='match'
+ row.name='snapshot'
+ row.innerHTML='<summary><b>'+entry+'</b><small>2026/12/20 18:'+(41-index)+' · '+(index===2?'256 KiB · 已截断':'482 B')+'</small></summary><div></div>'
+ row.ontoggle=()=>{
+  const area=row.lastChild
+  area.innerHTML=row.open?'<small role="status">正在读取…</small>':''
+  if(!row.open)return
+  setTimeout(()=>{
+    if(!row.open)return
+    area.innerHTML=(location.search.includes('error')?'<div role="alert">无法读取本机产物。<button>重试</button></div>':'<pre tabindex="0">export function nextTurn(queue) {\n  return queue.find(\n    turn => turn.status === \'queued\'\n  )\n}</pre>')+'<footer><button class="remove">删除本机副本</button></footer>'
+    area.querySelector('.remove').onclick=()=>prompt(index)
+  },120)
+ }
+ get('list').append(row)
+ })
+}
+get('refresh').onclick=render
+get('unlink').onclick=()=>{if(linked&&entries.length)prompt(null);else {linked=!linked;render()}}
+render()
+</script>
+</html>

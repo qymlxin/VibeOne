@@ -1,0 +1,11 @@
+{
+  "id": "dev.vibeone.references",
+  "name": "本地引用",
+  "description": "从自己选择的文件夹或文本文件中检索相对路径，预览并裁剪一段文字后插入草稿。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["composer.write"],
+  "commands": [{ "id": "run", "title": "插入引用" }],
+  "panels": [{ "id": "detail", "title": "选择本地文本" }]
+}

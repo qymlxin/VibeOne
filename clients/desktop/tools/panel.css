@@ -1,0 +1,397 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    13px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  --line: var(--border-strong);
+  --muted: var(--fg-muted);
+  --ink: var(--fg);
+  --hover: var(--surface-elevated);
+  --green: var(--success);
+  --diff-green: var(--success);
+  --diff-red: var(--destructive);
+}
+body {
+  margin: 0;
+  overflow: hidden;
+}
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+  outline-offset: -2px;
+  min-width: 0;
+  border-radius: 6px;
+  background: none;
+  border: none;
+  padding: 5px 8px;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+button:disabled {
+  opacity: 0.43;
+  cursor: default;
+}
+button:enabled:hover,
+select {
+  background: var(--hover);
+}
+button[aria-pressed='true'] {
+  color: var(--selected-fg);
+  background: var(--selected);
+}
+input {
+  border: 1px solid var(--line);
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+}
+svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.review-app {
+  --accent: var(--primary);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  border-left: 1px solid var(--line);
+  padding-left: 4px;
+}
+[role='separator'] {
+  width: 5px;
+  touch-action: none;
+  cursor: col-resize;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+}
+[role='separator']:hover,
+[role='separator']:active {
+  background: var(--primary);
+}
+.roots,
+.launch,
+.tabs,
+.context,
+.plugin,
+.path-line,
+.supplement form {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  padding: 6px 9px;
+  flex: none;
+}
+.roots {
+  height: 46px;
+  padding-left: 14px;
+}
+.roots select {
+  flex: 1;
+  margin: 0 4px;
+}
+.roots strong {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.launch,
+.tabs {
+  overflow: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+  font-size: 12px;
+  gap: 3px;
+}
+.launch {
+  height: 46px;
+}
+.launch button,
+.roots button,
+.tabs button {
+  flex: none;
+}
+.launch button:last-child {
+  margin-left: auto;
+}
+.tabs {
+  background: var(--bg-subtle);
+}
+.tabs span {
+  display: flex;
+  align-items: center;
+}
+.tabs button:first-child {
+  max-width: 150px;
+  overflow: hidden;
+  display: block;
+  text-overflow: ellipsis;
+}
+.tabs button + button {
+  padding: 5px;
+}
+.tabs svg {
+  width: 12px;
+  height: 12px;
+}
+.pane:not([hidden]),
+.manager,
+.supplement {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.pane {
+  overflow: hidden;
+}
+.manager,
+.supplement {
+  display: block;
+  overflow: auto;
+}
+.manager {
+  padding: 20px;
+}
+.manager h2 {
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  margin: 0 0 4px;
+}
+.manager p,
+small,
+.context,
+.empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+.manager p {
+  margin: 0 0 16px;
+}
+.start {
+  text-align: center;
+  padding: 16px 14px 26px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+.start svg {
+  height: 28px;
+  width: 28px;
+  color: var(--primary);
+  margin-bottom: 12px;
+}
+.start .add,
+.start .add:hover {
+  background: var(--primary);
+  color: white;
+  padding: 7px 14px;
+}
+.plugin {
+  gap: 12px;
+  padding: 13px 0;
+}
+.plugin > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.plugin span {
+  flex: 1;
+}
+.plugin small,
+.match small,
+.match code {
+  display: block;
+  margin-top: 3px;
+}
+.plugin button {
+  border: 1px solid var(--line);
+  font-size: 12px;
+  padding: 4px 12px;
+}
+.context,
+.path-line {
+  justify-content: space-between;
+}
+.context {
+  margin-top: auto;
+  font-size: 11px;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  white-space: nowrap;
+}
+.context span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.path-line {
+  font: 12px/1.5 system-ui;
+}
+.path-line button,
+.match {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: start;
+  text-align: left;
+}
+.path-line small {
+  white-space: nowrap;
+}
+.match {
+  padding: 13px;
+  border-bottom: 1px solid var(--border);
+  width: 100%;
+  display: block;
+}
+.match pre {
+  overflow: auto;
+  user-select: text;
+}
+.supplement form {
+  padding: 12px;
+}
+.supplement form input {
+  flex: 1;
+}
+.empty,
+.supplement > p,
+.explorer-empty {
+  padding: 20px;
+  color: var(--muted);
+}
+[role='alert'] {
+  padding: 8px 12px;
+  color: var(--destructive);
+  overflow-wrap: anywhere;
+}
+.explorer .panel-status {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+}
+.explorer .file-tree.pierre-tree-panel {
+  max-width: calc(100% - 165px);
+  max-height: none;
+  flex: 0 0 min(var(--file-tree-width), 45%);
+}
+.explorer .file-tree-resize {
+  display: block;
+}
+.explorer .file-workspace {
+  flex-direction: row;
+}
+.explorer .pierre-tree-panel > label {
+  display: flex;
+  align-items: center;
+  padding: 6px;
+}
+.explorer .pierre-tree-panel input {
+  flex: 1;
+}
+.explorer .file-panel-menu {
+  background: var(--bg-subtle);
+  font-size: 12px;
+}
+.explorer .file-toolbar button {
+  padding: 4px;
+  flex: none;
+}
+.explorer .file-tabbar > span {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.explorer .code-view:has(.pierre-change-stack) {
+  display: flex;
+  overflow: hidden;
+}
+@media (max-width: 460px) {
+  .roots,
+  .launch {
+    padding-inline: 6px;
+  }
+  .roots button {
+    padding: 6px;
+  }
+  .manager {
+    padding: 14px;
+  }
+  .plugin small {
+    font-size: 11px;
+  }
+  .explorer .file-workspace {
+    flex-direction: column-reverse;
+  }
+  .explorer .file-tree.pierre-tree-panel {
+    max-width: none;
+    width: 100%;
+    flex-basis: 36%;
+    border-bottom: 1px solid var(--border);
+  }
+  .explorer .file-tree-resize {
+    display: none;
+  }
+}
+.launch,
+.tabs {
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.launch button {
+  padding-inline: 5px;
+  gap: 3px;
+}
+.review-app .terminal-screen .xterm {
+  overflow: hidden;
+  background: var(--bg);
+}
+.app-context {
+  font: 11px/1.5 system-ui;
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.app-context span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .launch button {
+    flex: 1;
+    min-width: 32px;
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+    padding-block: 8px;
+  }
+  .launch button svg {
+    width: 16px;
+    height: 16px;
+  }
+}

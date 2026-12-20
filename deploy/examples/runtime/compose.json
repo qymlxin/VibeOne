@@ -1,0 +1,19 @@
+{
+  "project": "SHOP",
+  "environment": "canary",
+  "workspace": "https://delivery.example",
+  "package": "orders",
+  "port": 4321,
+  "rolloutSeconds": 180,
+  "profile": {
+    "kind": "compose",
+    "name": "orders",
+    "port": 8088,
+    "probe": "/healthz",
+    "repository": "registry.example/shop/orders",
+    "project": "shop",
+    "file": "/srv/shop/compose.yaml",
+    "checksum": "sha256:6e82d27de987acaff4f1748bed5c2d2e3de5b96b9e7c1f2d0afa470a9e8bd7b2",
+    "override": "/srv/shop/orders.version.yaml"
+  }
+}

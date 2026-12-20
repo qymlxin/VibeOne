@@ -1,0 +1,65 @@
+import { readPlan } from './plan.ts'
+import { limitedText } from '../../packages/contracts/http.ts'
+import { workerAccess } from '../../packages/contracts/worker-setup.ts'
+import { configured } from './sdk.ts'
+import { SettingsError } from './settings.ts'
+import { validateOptions, type WorkerOptions } from './worker.ts'
+
+// The independent host settings select the server and credentials. A downloaded
+// file can only constrain those settings. It can never supply a URL to fetch.
+export function reviewWorker(options: WorkerOptions, file: string, pin?: string): WorkerOptions {
+  let plan
+  try {
+    plan = readPlan(file, pin)
+  } catch {
+    throw new SettingsError('Check the reviewed worker file and its expected digest.')
+  }
+  if (plan.demo) throw new SettingsError('Demo files cannot authorize a worker.')
+  const engines = configured(options.keys)
+  if (
+    plan.project !== options.project ||
+    plan.origin !== new URL(options.url).origin ||
+    plan.engines.length !== engines.length ||
+    !engines.every((e) => plan.engines.includes(e))
+  )
+    throw new SettingsError(
+      'Worker plan mismatch. Verify project, origin and exact SDK selection independently.',
+    )
+  return { ...options, readOnly: plan.readOnly }
+}
+
+export async function checkAccess(options: WorkerOptions, signal: AbortSignal) {
+  validateOptions(options)
+  signal.throwIfAborted()
+  const origin = new URL(options.url).origin
+  const url = new URL('/api/runners/' + options.project + '/check', origin)
+  let access
+  try {
+    const res = await fetch(url, {
+      headers: { authorization: 'Bearer ' + options.token, accept: 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
+    })
+    if (
+      res.status !== 200 ||
+      res.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json'
+    ) {
+      await res.body?.cancel()
+      throw new SettingsError('Platform check failed. Verify the origin, project and runner token.')
+    }
+    access = workerAccess.parse(JSON.parse(await limitedText(res, 4096)))
+  } catch (error) {
+    if (error instanceof SettingsError) throw error
+    throw new SettingsError('Platform check failed. Verify TLS, service version and connectivity.')
+  }
+  if (
+    access.project !== options.project ||
+    access.origin !== origin ||
+    !configured(options.keys).every((e) => access.engines.includes(e)) ||
+    (options.readOnly !== undefined && access.readOnly !== options.readOnly)
+  )
+    throw new SettingsError(
+      'Platform policy mismatch. Review the current origin, project, SDKs and write policy.',
+    )
+  return { platform: 'verified', readOnly: access.readOnly }
+}

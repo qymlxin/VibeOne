@@ -1,0 +1,238 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "PersistentVolumeClaim",
+      "metadata": {
+        "name": "vo-data",
+        "namespace": "vo-object-lab"
+      },
+      "spec": {
+        "accessModes": ["ReadWriteOnce"],
+        "storageClassName": "local-path",
+        "resources": {
+          "requests": {
+            "storage": "64Mi"
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "vo-orders",
+        "namespace": "vo-object-lab"
+      },
+      "spec": {
+        "selector": {
+          "app": "vo-orders"
+        },
+        "clusterIP": "None",
+        "ports": [
+          {
+            "name": "fixture",
+            "port": 8080
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "StatefulSet",
+      "metadata": {
+        "name": "vo-orders",
+        "namespace": "vo-object-lab"
+      },
+      "spec": {
+        "replicas": 1,
+        "serviceName": "vo-orders",
+        "selector": {
+          "matchLabels": {
+            "app": "vo-orders"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "vo-orders"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "terminationGracePeriodSeconds": 1,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "fixture",
+                "image": "localhost/vo-lab:busybox",
+                "imagePullPolicy": "Never",
+                "command": ["/bin/busybox", "sleep", "7200"],
+                "resources": {
+                  "limits": {
+                    "cpu": "100m",
+                    "memory": "32Mi"
+                  },
+                  "requests": {
+                    "cpu": "1m",
+                    "memory": "4Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": ["ALL"]
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "claim",
+                    "mountPath": "/lab",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "claim",
+                "persistentVolumeClaim": {
+                  "claimName": "vo-data",
+                  "readOnly": true
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "apps/v1",
+      "kind": "DaemonSet",
+      "metadata": {
+        "name": "vo-collector",
+        "namespace": "vo-object-lab"
+      },
+      "spec": {
+        "selector": {
+          "matchLabels": {
+            "app": "vo-collector"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "vo-collector"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "terminationGracePeriodSeconds": 1,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "fixture",
+                "image": "localhost/vo-lab:busybox",
+                "imagePullPolicy": "Never",
+                "command": ["/bin/busybox", "sleep", "7200"],
+                "resources": {
+                  "limits": {
+                    "cpu": "100m",
+                    "memory": "32Mi"
+                  },
+                  "requests": {
+                    "cpu": "1m",
+                    "memory": "4Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": ["ALL"]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "batch/v1",
+      "kind": "Job",
+      "metadata": {
+        "name": "vo-verify",
+        "namespace": "vo-object-lab"
+      },
+      "spec": {
+        "backoffLimit": 0,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "vo-verify"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "enableServiceLinks": false,
+            "terminationGracePeriodSeconds": 1,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 10001,
+              "runAsGroup": 10001,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "restartPolicy": "Never",
+            "containers": [
+              {
+                "name": "fixture",
+                "image": "localhost/vo-lab:busybox",
+                "imagePullPolicy": "Never",
+                "command": ["/bin/busybox", "true"],
+                "resources": {
+                  "limits": {
+                    "cpu": "100m",
+                    "memory": "32Mi"
+                  },
+                  "requests": {
+                    "cpu": "1m",
+                    "memory": "4Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": ["ALL"]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# Copy only the required stanzas into the existing company configuration.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - orders.rules.yml
+
+alerting:
+  alertmanagers:
+    - scheme: https
+      static_configs:
+        - targets: ["alerts.example:443"]
+
+scrape_configs:
+  - job_name: vibeone-shop
+    scheme: https
+    follow_redirects: false
+    metrics_path: /api/metrics/SHOP
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/SHOP_METRICS
+    static_configs:
+      - targets: ["delivery.example:443"]
+  - job_name: orders
+    scheme: https
+    follow_redirects: false
+    static_configs:
+      - targets: ["orders.example:443"]

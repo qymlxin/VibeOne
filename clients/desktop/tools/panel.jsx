@@ -1,0 +1,292 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Pencil,
+  FolderPlus,
+  FolderOpen,
+  GitBranch,
+  TerminalSquare,
+  Globe,
+  Settings2,
+  PanelRightClose,
+  Sun,
+  Moon,
+  Search,
+  History,
+  Archive,
+  X,
+  Minus,
+} from 'lucide-react'
+import { catalog } from 'pinned-panels'
+import { AppTab, deliver } from './runtime.jsx'
+import { Supplement } from './supplements.jsx'
+import '../../../apps/web/chat/palette.css'
+import './panel.css'
+
+const tools = {
+  files: [FolderOpen, '文件', '浏览与搜索当前目录，手动保存文本产物'],
+  editor: [Pencil, '编辑', '逐次确认后替换已有的本机文本文件'],
+  changes: [GitBranch, '变更', '读取本地 Git 状态、补丁与历史'],
+  terminal: [TerminalSquare, '终端', '本机用户权限，可访问工作目录以外的文件'],
+  browser: [Globe, '网页', '访问 HTTP(S) 网页，使用独立浏览数据'],
+  search: [Search, '搜索'],
+  history: [History, '提交记录'],
+  saved: [Archive, '产物'],
+  manager: [Settings2, '本机插件'],
+}
+const extra = { search: 'files', history: 'changes', saved: 'files' }
+const api = window.localPanel
+function Divider() {
+  const drag = useRef()
+  const resize = (width) => api.call('width', null, width)
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="调整工具宽度"
+      tabIndex={0}
+      onDoubleClick={() => api.call('toggle')}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+          resize(innerWidth + (e.key === 'ArrowLeft' ? 32 : -32))
+        if (e.key === 'Enter') api.call('toggle')
+      }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = innerWidth + e.screenX
+      }}
+      onPointerMove={(e) => {
+        if (drag.current) resize(drag.current - e.screenX)
+      }}
+      onLostPointerCapture={() => {
+        drag.current = null
+      }}
+    />
+  )
+}
+function Desktop() {
+  const [state, set] = useState()
+  useEffect(() => {
+    let synced = false
+    const off = api.listen((kind, ...payload) => {
+      if (kind === 'stream') deliver(...payload)
+      if (kind === 'state') {
+        synced = true
+        set(payload[0])
+      }
+    })
+    api.call('state').then((v) => {
+      if (!synced) set(v)
+    })
+    return off
+  }, [])
+  if (!state) return <p role="status">正在连接本机工具…</p>
+  if (!state.hint)
+    return (
+      <div className="empty">
+        请先连接 VibeOne 并打开项目。<button onClick={() => api.call('toggle')}>收起</button>
+      </div>
+    )
+  return <Workspace state={state} key={state.epoch} />
+}
+function Workspace({ state }) {
+  const { roots, current, enabled, epoch, hint } = state
+  const [tabs, edit] = useState([])
+  const [active, show] = useState('manager')
+  const [failure, fail] = useState('')
+  const [theme, setTheme] = useState()
+  const [busy, wait] = useState(false)
+  const dark = theme ?? hint.dark
+  const root = roots.find((r) => r.id === current)
+  const bar = useRef()
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+  }, [dark])
+  useEffect(() => {
+    bar.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest' })
+  }, [active])
+  async function perform(action, plugin, id) {
+    if (busy) return
+    fail('')
+    wait(true)
+    try {
+      await api.call(action, epoch, plugin, id)
+      if (action === 'disable') {
+        edit((list) => list.filter((t) => (extra[t.name] ?? t.name) !== plugin))
+        show('manager')
+      }
+    } catch (e) {
+      fail(e.message.replace(/^.*Error: /, ''))
+    } finally {
+      wait(false)
+    }
+  }
+  function open(name, path) {
+    fail('')
+    if (name === 'manager') return show('manager')
+    if (tabs.length >= 16) return fail('最多同时打开 16 个标签')
+    const id = crypto.randomUUID()
+    edit((list) => [...list, { id, name, path }])
+    show(id)
+  }
+  function close(id) {
+    const left = tabs.filter((t) => t.id !== id)
+    if (id === active) show(left.at(-1)?.id ?? 'manager')
+    edit(left)
+  }
+  function launcher(name) {
+    const [Icon, label] = tools[name]
+    return (
+      <button
+        key={name}
+        data-local-terminal={name === 'terminal' ? 'start' : undefined}
+        title={'打开' + label}
+        aria-label={'打开' + label}
+        disabled={name !== 'browser' && !root}
+        onClick={() => open(name)}
+      >
+        <Icon />
+        {label}
+      </button>
+    )
+  }
+  return (
+    <div className={'review-app desktop-right-panel ' + (dark ? 'dark' : 'light')}>
+      <Divider />
+      <header className="roots">
+        <strong>本机</strong>
+        <select
+          aria-label="工作目录"
+          disabled={busy || !roots.length}
+          value={current}
+          onChange={(e) => perform('select', null, e.target.value)}
+        >
+          <option disabled value="">
+            选择工作目录
+          </option>
+          {roots.map((r, i) => (
+            <option value={r.id} key={r.id}>
+              {i + 1} · {r.name}
+            </option>
+          ))}
+        </select>
+        <button
+          title="添加目录"
+          aria-label="添加目录"
+          disabled={busy}
+          onClick={() => perform('add')}
+        >
+          <FolderPlus />
+        </button>
+        <button
+          title="解除目录关联，保留文件"
+          aria-label="移除目录"
+          disabled={!root || busy}
+          onClick={() => perform('remove', null, current)}
+        >
+          <Minus />
+        </button>
+        <button onClick={() => setTheme(!dark)} aria-label="切换本机外观">
+          {dark ? <Sun /> : <Moon />}
+        </button>
+        <button
+          onClick={() => api.call('toggle')}
+          aria-label="收起本机工具"
+          title="收起 · ⌘/Ctrl J"
+        >
+          <PanelRightClose />
+        </button>
+      </header>
+      <nav className="launch">
+        {catalog.filter((t) => enabled.includes(t.name)).map((t) => launcher(t.name))}
+        {Object.keys(extra)
+          .filter((t) => enabled.includes(extra[t]))
+          .map(launcher)}
+        <button
+          aria-label="本机插件"
+          title="本机插件"
+          aria-pressed={active === 'manager'}
+          onClick={() => open('manager')}
+        >
+          <Settings2 />
+          本机插件
+        </button>
+      </nav>
+      {tabs.length > 0 && (
+        <nav className="tabs" ref={bar}>
+          {tabs.map((t) => (
+            <span key={t.id}>
+              <button aria-pressed={t.id === active} onClick={() => show(t.id)}>
+                {t.title || tools[t.name][1]}
+              </button>
+              <button onClick={() => close(t.id)} aria-label={'关闭' + tools[t.name][1]}>
+                <X />
+              </button>
+            </span>
+          ))}
+        </nav>
+      )}
+      {failure && (
+        <div role="alert">
+          {failure}
+          <button onClick={() => fail('')}>关闭</button>
+        </div>
+      )}
+      {active === 'manager' && (
+        <section className="manager">
+          {!root && (
+            <div className="start">
+              <FolderOpen />
+              <h2>{roots.length ? '选择会话的本机目录' : '关联本机工作目录'}</h2>
+              <p>文件留在本机。切换目录会关闭当前工具标签，AI 节点继续使用原执行目录。</p>
+              <button className="add" disabled={busy} onClick={() => perform('add')}>
+                添加工作目录
+              </button>
+            </div>
+          )}
+          <h2>本机插件</h2>
+          <p>按项目启用，关闭插件会释放对应标签和进程。</p>
+          {catalog.map(({ name, manifest }) => {
+            const [Icon, , description] = tools[name]
+            const on = enabled.includes(name)
+            return (
+              <div className="plugin" key={name}>
+                <Icon />
+                <span>
+                  <b>{manifest.name}</b>
+                  <small>{description}</small>
+                </span>
+                <button
+                  disabled={busy}
+                  aria-label={(on ? '停用' : '启用') + manifest.name}
+                  onClick={() => perform(on ? 'disable' : 'enable', name)}
+                >
+                  {on ? '停用' : '启用'}
+                </button>
+              </div>
+            )
+          })}
+        </section>
+      )}
+      {tabs.map((tab) => {
+        const visible = tab.id === active
+        return (
+          <section className="pane" key={tab.id} hidden={!visible}>
+            {extra[tab.name] ? (
+              <Supplement state={state} mode={tab.name} open={open} />
+            ) : (
+              <AppTab state={state} tab={tab} active={visible} edit={edit} />
+            )}
+          </section>
+        )
+      })}
+      <footer className="context">
+        <span>
+          {hint.project}　/　{root?.name ?? '未选目录'}
+        </span>
+        <span>{busy ? '正在处理…' : '本机 · ⌘/Ctrl J'}</span>
+      </footer>
+    </div>
+  )
+}
+createRoot(document.getElementById('app')).render(<Desktop />)

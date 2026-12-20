@@ -1,0 +1,18 @@
+import type { Step, Usage } from './host.ts'
+
+// Only this narrow, public projection may pass from an SDK into a Host turn.
+export interface Input {
+  home: string
+  cwd: string
+  key: string
+  edit: boolean
+  controller: AbortController
+  context?: string
+  prompt: string
+}
+export interface Output {
+  bind(id: string): void
+  step(kind: Step['kind'], text: string): void
+  answer(text: string): void
+  usage(counts: Usage): void
+}

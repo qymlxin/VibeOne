@@ -1,0 +1,21 @@
+# Commission a project worker
+
+A project needs evidence at three boundaries. Can the host prepare a clean workspace, can its token reach exactly one project, and did an approved SDK task actually finish? [GitLab Runner verify](https://docs.gitlab.com/runner/commands/#gitlab-runner-verify) separates connectivity from job consumption. [GitHub's runner guide](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/monitor-and-troubleshoot) and [open source runner](https://github.com/actions/runner) distinguish an online worker from the result of a job.
+
+## Page and interaction
+
+Admins enter 执行器接入 from AI 执行. Keep the project breadcrumb, page title, back action and established typography. Use two checkable rows for Codex and Claude Code. Show the SDK name, whether the project permits it, live worker heartbeat, and the last successful SDK usage receipt from a lease started in the past 30 UTC days. Include a link to the real requirement. An unconfigured engine, a restricted engine, a stale connection and a missing receipt each need distinct wording. Do not infer availability from previous success. Make project policy changes invalidate stale choices.
+
+Below, show the project and independently verified server origin. The private host paths stay on the worker. A small local JSON download includes only the two identities, engine allowlist and protocol version. No text input for secrets or arbitrary commands. A missing connection has a direct setup action. Clearly label demo samples and block their use on a real host. Separate offline, service and billable steps, show the exact commands and give operators a cost warning before starting a polling process. Retry must preserve safe choices. Inspect the local prototype before wiring, including 320px width, both themes, keyboard operation, loading, empty, denied, error and stale data. Recheck real browser navigation and downloads.
+
+## Access and execution
+
+Use an admin-only member GET for project status and a separate read-only machine GET authenticated with the existing runner key. The latter returns the project, origin, allowed engines and write policy only. Never register presence or call poll from a check. Validate a bounded, regular JSON plan against the independently configured worker origin, project and exact configured engines. Reject redirects, wrong credentials, mismatched response data and oversized responses. The optional plan also gates normal startup before the first poll. Preserve existing environment-only startup.
+
+Run the normal [offline check](worker-check.md) first. Use `worker:probe` to check the service. No provider requests, prompt delivery, leases, quotas, or edits occur during these checks. The worker process may start paid work immediately. Use a reviewed read-only task with synthetic content for an actual service trial. Only a project-authenticated worker returning a successful result with both token counts contributes a receipt. This is operator evidence, not independent vendor billing verification. Use the same 30-day window and project isolation as [usage](usage.md).
+
+The execution boundary stays in `apps/runner/sdk.ts` through [Codex SDK streaming and output schemas](https://github.com/openai/codex/blob/main/sdk/typescript/README.md) and [Claude Agent SDK structured results](https://code.claude.com/docs/en/agent-sdk/structured-outputs) with [documented permissions](https://code.claude.com/docs/en/agent-sdk/permissions). No additional coding transport, executable discovery, user account import or fallback. A local test must prove the exact API call, failures without data disclosure, and that queued work, online status and ownership remain unchanged.
+
+## Lock the permission at handoff
+
+A worker can outlive the configuration it was installed against. Include the visible `readOnly` value in the non-secret plan. Confirm it during access verification and send it with every planned poll. If the project permission or allowed engines change incompatibly, reject that poll before registering or claiming. The worker independently refuses an editing role with a read-only plan. A user must review and download a new plan after permission changes. Existing environment-only clients keep their original poll shape. Recheck the read-only download and policy change in the prototype before implementation.

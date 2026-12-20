@@ -1,0 +1,97 @@
+.install-method.install-modes {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr 0.85fr;
+}
+.install-modes button {
+  font-size: 13px;
+  padding-inline: 10px;
+  min-width: 0;
+  gap: 6px;
+}
+.install-modes button svg {
+  flex: none;
+}
+.install-plan h3.host-pick {
+  margin-top: 18px;
+}
+.host-files {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 8px 0 10px;
+}
+.host-file-group {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.host-file-group > span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.host-file-group > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  border-radius: 9px;
+  background: var(--soft);
+  padding: 3px;
+  border: 1px solid var(--line);
+}
+.host-file-group button {
+  border: 1px solid transparent;
+  min-height: 32px;
+  padding: 5px 6px;
+  font-size: 13px;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--text);
+}
+.host-file-group button:hover {
+  color: var(--blue);
+}
+.host-file-group button[aria-pressed='true'] {
+  border-color: var(--blue);
+  background: var(--bg);
+  color: var(--blue);
+  font-weight: 600;
+}
+.install-plan .host-explain {
+  font-size: 12px;
+}
+.install-field > select {
+  color: var(--ink);
+  border-radius: 7px;
+  border: 1px solid var(--stroke);
+  padding: 6px 10px;
+  background: var(--bg);
+  font-family: 'JetBrains Mono', monospace;
+  min-height: 37px;
+  width: 100%;
+  font-size: 12.5px;
+}
+@container (max-width:970px) {
+  .install-modes button {
+    font-size: 12px;
+  }
+  .install-modes button svg {
+    display: none;
+  }
+}
+@container (max-width:570px) {
+  .install-method.install-modes {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .install-modes button {
+    font-size: 13px;
+    min-height: 38px;
+  }
+  .install-modes button svg {
+    display: block;
+  }
+  .host-files {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+}

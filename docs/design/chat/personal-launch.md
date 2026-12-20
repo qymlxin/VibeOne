@@ -1,0 +1,13 @@
+# Start the macOS personal workspace
+
+[简体中文](personal-launch.zh-CN.md) · [Original startup](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts#L124-L204) · [Rust Host](local-host.md) · [Desktop](../../../clients/desktop/README.md)
+
+## Package and lifecycle
+
+Offer a separate, unsigned macOS preview alongside the independent packages. A Finder double click on **Start.command** starts the bundled Rust Host and then the workspace desktop. The same Host also serves a browser. The startup script owns the child processes. Electron, the Host, and the offline workspace tools retain their current responsibilities. No changes to the chat UI, renderer privileges or SDK process. The package includes neither an execution node nor a model login.
+
+Use the existing login view and its light, dark and keyboard states. The terminal stays open, prints the local URL and owner key path, and explains how to stop. The user manually enters the owner key. Closing the desktop leaves the Host available until Ctrl+C in the launch terminal. To reopen after stopping, use the same command. Save editor drafts and finish active work before stopping. The terminal must never print the keys.
+
+## Validation
+
+Use an isolated home, a path containing spaces and an unused loopback port. Initialize a new private directory once at ~/VibeOne-personal-v1. Reject a bad existing directory, links and a busy port without falling back to an unrelated Host. Pass only an allowlist of environment values, give Electron a dedicated user data directory and use a stable loopback origin on port 4331. Require the bundled server's own readiness line and successful health response before opening the desktop. Shutting down targets only this run's children. A second launch cannot stop the existing Host. Exercise restart, retained state, failure, close and cleanup with a substitute window, then check the real packaged client separately. Verify the archive and checksum.

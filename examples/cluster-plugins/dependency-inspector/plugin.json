@@ -1,0 +1,14 @@
+{
+  "id": "dev.vibeone.dependency-inspector",
+  "name": "任务依赖分析",
+  "description": "检查仍被前置任务阻塞的工作，找出完成后能直接解除最多阻塞的任务。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["workspace.read"],
+  "panels": [{ "id": "dependencies", "title": "依赖分析" }],
+  "commands": [{ "id": "next", "title": "建议下一步" }],
+  "config": {
+    "showReady": { "type": "boolean", "title": "显示可以推进的任务数", "default": true }
+  }
+}

@@ -1,0 +1,44 @@
+.tree-check {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.tree-check summary {
+  cursor: pointer;
+  color: var(--warn);
+  font-weight: 650;
+}
+.tree-check.matched summary {
+  color: var(--ok);
+}
+.tree-check.different summary {
+  color: var(--bad);
+}
+.tree-check.pending summary {
+  color: var(--dim);
+}
+.tree-check dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+.tree-check dt {
+  color: var(--dim);
+}
+.tree-check dd {
+  margin: 0;
+}
+.tree-check code {
+  user-select: all;
+}
+@media (max-width: 440px) {
+  .tree-check dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .tree-check dd {
+    margin-bottom: 5px;
+  }
+}

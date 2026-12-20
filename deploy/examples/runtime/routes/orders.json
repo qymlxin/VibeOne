@@ -1,0 +1,6 @@
+{
+  "traffic": [
+    { "pool": "blue", "weight": 75 },
+    { "pool": "green", "weight": 25 }
+  ]
+}

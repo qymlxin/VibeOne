@@ -1,0 +1,35 @@
+{
+  "routes": [
+    {
+      "prefix": "/orders/",
+      "traffic": [
+        {
+          "pool": "blue",
+          "weight": 25
+        },
+        {
+          "pool": "green",
+          "weight": 75
+        }
+      ]
+    },
+    {
+      "prefix": "/orders/admin/",
+      "traffic": [
+        {
+          "pool": "internal",
+          "weight": 100
+        }
+      ]
+    },
+    {
+      "prefix": "/billing/",
+      "traffic": [
+        {
+          "pool": "blue",
+          "weight": 100
+        }
+      ]
+    }
+  ]
+}

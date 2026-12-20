@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibeOne · 执行提醒原型</title>
+<link rel="stylesheet" href="../../apps/web/chat/palette.css">
+<script>document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches)</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--rail-bg);color:var(--fg);font:14px/1.6 'PingFang SC','Microsoft YaHei',sans-serif;display:grid;min-height:100dvh;place-items:center}
+main{width:min(460px,calc(100vw - 28px));background:var(--popover);border:1px solid var(--border-strong);border-radius:16px;box-shadow:var(--popover-shadow);display:grid;gap:14px;padding:22px}
+main[hidden],button[hidden]{display:none}
+h2{font-size:17px;margin:0;font-weight:600}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+section{display:grid;gap:8px;border-top:1px solid var(--border);padding-top:15px}
+small{font-size:12px;color:var(--fg-muted)}
+button{font:inherit;line-height:1.55;cursor:pointer;padding:7px 10px;background:transparent;border:0;border-radius:8px;color:inherit}
+button:hover{background:var(--accent)}button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+#toggle,#open{background:var(--primary);color:var(--primary-fg);justify-self:end}
+#permit{border:1px solid var(--border-strong);font-size:13px}
+#state{display:grid;gap:5px;padding:12px;background:var(--bg-subtle);border-radius:10px}
+#current{color:var(--fg-muted);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+#current.enabled{color:var(--mint-fg)}
+#current::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.error{color:var(--destructive)}
+@media(max-width:570px){main{padding:16px}}
+</style>
+<main>
+<header><h2>插件命令</h2><button id="close" aria-label="关闭">✕</button></header>
+<section>
+<strong>执行提醒</strong>
+<div id="state" role="status">
+<div class="row"><span>本页提醒</span><span id="current">已关闭</span></div>
+<small id="activity">仅当前项目，刷新页面后自动关闭。</small>
+</div>
+<small>只在标签页位于后台时提醒执行结束，隐藏对话内容。</small>
+<div class="row">
+<span id="permission" role="status"></span>
+<button id="permit">请求浏览器权限</button>
+</div>
+<small id="note" role="status"></small>
+<button id="toggle">切换本页提醒</button>
+</section>
+</main>
+<button id="open" hidden>插件命令</button>
+<script>
+const byId=id=>document.getElementById(id)
+const params=new URLSearchParams(location.search)
+const labels={default:'未授权',waiting:'等待授权',granted:'已允许',denied:'已拒绝',unsupported:'不可用',failure:'申请失败'}
+let enabled=params.get('enabled')==='1',permission=params.get('permission')||'default'
+function render(){
+  byId('current').textContent=enabled?'已开启':'已关闭'
+  byId('current').classList.toggle('enabled',enabled)
+  byId('activity').textContent=enabled?({empty:'等待执行开始。',loading:'正在读取执行状态…',error:'读取失败，等待下一次更新。'}[params.get('activity')]||'正在观察执行状态。'):'仅当前项目，刷新页面后自动关闭。'
+  byId('permission').textContent='浏览器通知 · '+labels[permission]
+  byId('permit').textContent=permission==='waiting'?'等待授权…':['default','failure'].includes(permission)?'请求浏览器权限':'刷新权限'
+  byId('permit').disabled=permission==='waiting'
+  byId('note').textContent=permission==='granted'?'浏览器允许通知。授权不会自动开启提醒。':permission==='denied'?'将使用标签页标题。可在浏览器的站点设置中重新授权。':permission==='failure'?'授权请求未完成，将使用标签页标题。':'未获授权时，将使用标签页标题提醒。'
+  byId('note').classList.toggle('error',permission==='failure')
+}
+byId('toggle').onclick=()=>{enabled=!enabled;render()}
+byId('permit').onclick=()=>{
+  if(!['default','failure'].includes(permission))return
+  permission='waiting';render()
+  setTimeout(()=>{permission=params.get('result')||'granted';render()},500)
+}
+function closePanel(show){
+  document.querySelector('main').hidden=!show
+  byId('open').hidden=show
+  byId(show?'close':'open').focus()
+}
+byId('close').onclick=()=>closePanel(false)
+byId('open').onclick=()=>closePanel(true)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePanel(false)})
+render()
+</script>
+</html>

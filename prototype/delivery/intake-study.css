@@ -1,0 +1,34 @@
+.intake-study {
+  max-width: 860px;
+  padding: 26px 20px;
+  margin: auto;
+}
+.intake-study h1 {
+  margin-right: auto;
+}
+.intake-study .intake-test {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.intake-study .selected {
+  justify-content: space-between;
+  background: var(--tint);
+  padding: 10px;
+  border-radius: 8px;
+}
+.intake-study article {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.intake-study article p {
+  margin: 8px 0;
+}
+.intake-study small {
+  color: var(--dim);
+}

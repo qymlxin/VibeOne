@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>需求概览 · 只读辅助评审</title>
+<style>
+  :root {color-scheme: light dark}
+  body {font: 13px/1.65 system-ui; margin: 16px; color:light-dark(#252830,#e7ebf1)}
+  aside {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(194px,100%),1fr))}
+  section {border-block:1px solid light-dark(#e3e7ea,#353940);padding-block:14px;overflow-wrap:anywhere}
+  h3 {font-size:14px;margin:0 0 6px} small {color:light-dark(#636974,#b3bac6);font-size:12px}
+  button {font:inherit;background:transparent;color:light-dark(#2259c6,#8ab4ff);padding:6px 0;margin-right:9px;border:0;cursor:pointer}
+  button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+  p {margin:6px 0}
+</style>
+<aside>
+<section><h3>AI 辅助评审</h3><small>正在读取执行器状态…</small></section>
+<section><h3>AI 辅助评审</h3>执行器离线。可继续人工评审。<br><button>刷新状态</button></section>
+<section><h3>AI 辅助评审</h3><small>只读 · 今日剩余 3 / 5 次</small><p>仅提供建议，仍需人工审批。</p><button>请 Codex 评审</button><button>请 Claude Code 评审</button></section>
+<section><h3>AI 辅助评审</h3><small>Codex · 版本 4 · 评审中</small><p>正在处理</p><button>取消评审</button><button>刷新状态</button></section>
+<section><h3>AI 辅助评审</h3><small>Claude Code · 版本 4 · 已完成</small><p>建议补充通知发送失败时的重试和去重验证。</p><button>刷新状态</button></section>
+<section><h3>AI 辅助评审</h3><p role="alert">连接失败，请检查网络后重试</p><button>刷新状态</button></section>
+</aside>
+</html>

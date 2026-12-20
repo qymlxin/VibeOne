@@ -1,0 +1,69 @@
+.checkpoint {
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.65;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.checkpoint div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.checkpoint dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 15px;
+  row-gap: 3px;
+  margin: 10px 0;
+}
+.checkpoint dt,
+.checkpoint span {
+  color: var(--dim);
+}
+.checkpoint dd {
+  margin: 0;
+}
+.checkpoint code {
+  user-select: all;
+  word-break: break-all;
+  color: var(--ink);
+  font-size: 12px;
+}
+.checkpoint p {
+  font-size: 13px;
+  color: var(--dim);
+  margin: 8px 0;
+}
+.checkpoint details {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+  margin-top: 12px;
+}
+.checkpoint summary {
+  color: var(--blue);
+  cursor: pointer;
+  font-weight: 600;
+}
+.checkpoint .export {
+  display: block;
+  margin: 12px 0;
+  line-height: 1.8;
+}
+
+.review-ticket {
+  container-type: inline-size;
+}
+@container (max-width: 370px) {
+  .review-ticket dl {
+    display: block;
+  }
+  .review-ticket dd {
+    margin-bottom: 6px;
+  }
+}

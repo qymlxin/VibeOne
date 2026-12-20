@@ -1,163 +1,112 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { resolve, join } from "node:path";
-import { writeFile, readFile, mkdir } from "node:fs/promises";
-import { host } from "./helpers/host.ts";
-test(
-  "trusted plugin prepare/commit, scoped reverse RPC and failed candidate keep the active version",
-  { timeout: 25000 },
-  async (t) => {
-    const { call, wait, directory } = await host(t);
-    const workspace = await call("/workspaces", { path: directory });
-    const path = resolve("examples/plugins/workspace-tools");
-    await call("/plugins/prepare", { path, trusted: false }, false);
-    const inspected = await call("/plugins/inspect", { path });
-    const candidate = await call("/plugins/prepare", {
-      path,
-      trusted: true,
-      workspaces: [workspace.id],
-      expectedManifest: inspected,
-    });
-    assert.ok(candidate.app.source.includes("defineApp"));
-    await call("/plugins/commit", { ticket: candidate.ticket });
-    const id = candidate.plugin.id;
-    const scan = await call(`/plugins/${id}/invoke`, {
-      handler: "workspace.scan",
-      workspaceId: workspace.id,
-      input: { path: "." },
-    });
-    assert.ok(Array.isArray(scan.entries));
-    await call(
-      `/plugins/${id}/invoke`,
-      {
-        handler: "workspace.scan",
-        workspaceId: "unauthorized",
-        input: { path: "." },
-      },
-      false,
-    );
-    const bad = join(directory, "bad-package");
-    await mkdir(bad);
-    const manifest = {
-      ...inspected,
-      entrypoints: {
-        worker: { path: "worker.mjs", runtime: "node", protocolVersion: 1 },
-      },
-    };
-    await writeFile(join(bad, "plugin.json"), JSON.stringify(manifest));
-    await writeFile(
-      join(bad, "worker.mjs"),
-      "throw Error('broken candidate');",
-    );
-    await call(
-      "/plugins/prepare",
-      { path: bad, trusted: true, workspaces: [workspace.id] },
-      false,
-    );
-    await call(`/plugins/${id}/invoke`, {
-      handler: "workspace.scan",
-      workspaceId: workspace.id,
-      input: { path: "." },
-    });
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { event, signedRequest, verifyRequest } from '../packages/plugin-sdk/src/index.ts'
+import { Plugins } from '../apps/server/plugins.ts'
+import { Runs } from '../apps/server/runs.ts'
+import { fixture, loopback, testKey, scenario } from './fixtures.ts'
 
-    const providerPackage = join(directory, "provider-package");
-    await mkdir(providerPackage);
-    const providerManifest = {
-      ...inspected,
-      entrypoints: {
-        worker: { path: "worker.mjs", runtime: "node", protocolVersion: 1 },
-      },
-      contributions: [
-        {
-          id: "agent",
-          kind: "agent.provider",
-          kindVersion: 1,
-          binding: {
-            type: "declarative",
-            descriptor: {
-              name: "Plugin demo",
-              command: "$node",
-              args: [join(directory, "demo-agent.ts")],
-            },
-          },
-        },
-        {
-          id: "notify",
-          kind: "notification.channel",
-          kindVersion: 1,
-          binding: { type: "worker", handler: "notify" },
-        },
-      ],
-      hostRequirements: ["agent.spawn", "notifications.send"],
-    };
-    await writeFile(
-      join(providerPackage, "plugin.json"),
-      JSON.stringify(providerManifest),
-    );
-    await writeFile(
-      join(providerPackage, "worker.mjs"),
-      "export default {apiVersion:'0.1',setup(registrar){registrar.handle('notify',async(input,ctx)=>ctx.host.call('notifications.send','show',{message:'Run finished via plugin'}));}};",
-    );
-    const providerCandidate = await call("/plugins/prepare", {
-      path: providerPackage,
-      trusted: true,
-      workspaces: [workspace.id],
-    });
-    await call("/plugins/commit", { ticket: providerCandidate.ticket });
-    const providerId = `${id}:agent`;
-    assert.ok(
-      (await call("/snapshot")).providers.some(
-        (provider) => provider.id === providerId,
-      ),
-    );
-    const session = await call("/sessions", {
-      provider: providerId,
-      workspace: directory,
-    });
-    const notified = await call(`/sessions/${session.id}/messages`, {
-      text: "notification extension consumer",
-    });
-    await wait(session.id, (session) =>
-      session.runs.some(
-        (run) => run.id === notified.operationId && run.status === "completed",
-      ),
-    );
-    let found = false;
-    for (let i = 0; i < 100; i++) {
-      found = (await call("/snapshot")).notifications.some(
-        (item) => item.message === "Run finished via plugin",
-      );
-      if (found) break;
-      await new Promise((resolve) => setTimeout(resolve, 20));
+test('extension signatures bind the exact payload and timestamp', () => {
+  const key = testKey('SIGN')
+  const { body, headers } = signedRequest(
+    event('ONE', '1', 'test', 'record', new Date().toISOString(), { test: true }),
+    key,
+  )
+  const at = headers['x-vibeone-timestamp'],
+    sig = headers['x-vibeone-signature']
+  assert.ok(verifyRequest(Buffer.from(body), at, sig, key))
+  assert.equal(verifyRequest(body + ' ', at, sig, key), false)
+  assert.equal(verifyRequest(body, at, sig, key, Date.now() + 310000), false)
+  assert.equal(verifyRequest(body, at, 'wrong', key), false)
+})
+test('filtered CloudEvents leave transactionally, retry with a stable id and never include private notes', async (t) => {
+  let now = Date.now()
+  const received: string[] = []
+  const url = await loopback(t, async (req, res) => {
+    const chunks = []
+    for await (const part of req) chunks.push(part)
+    const raw = Buffer.concat(chunks)
+    const h = req.headers
+    if (
+      !verifyRequest(
+        raw,
+        String(h['x-vibeone-timestamp']),
+        String(h['x-vibeone-signature']),
+        testKey('SIGN'),
+      )
+    ) {
+      res.writeHead(401).end()
+      return
     }
-    assert.ok(found);
-    await call(`/plugins/${id}/disable`, {});
-    await call(
-      `/plugins/${id}/invoke`,
-      {
-        handler: "workspace.scan",
-        workspaceId: workspace.id,
-        input: { path: "." },
-      },
-      false,
-    );
-    assert.equal(
-      (await call("/snapshot")).plugins.find((plugin) => plugin.id === id)
-        .enabled,
-      false,
-    );
-    await call(
-      "/sessions",
-      { provider: providerId, workspace: directory },
-      false,
-    );
-    const pinned = await call(`/sessions/${session.id}/messages`, {
-      text: "pinned provider generation",
-    });
-    await wait(session.id, (session) =>
-      session.runs.some(
-        (run) => run.id === pinned.operationId && run.status === "completed",
-      ),
-    );
-  },
-);
+    received.push(raw.toString())
+    res.writeHead(received.length === 1 ? 503 : 204).end()
+  })
+  const { store, member, config } = fixture(
+    t,
+    { subscriptions: [{ id: 'ext', name: 'Example', events: ['task'], url, signingKey: 'SIGN' }] },
+    () => new Date(now).toISOString(),
+  )
+  const plugins = new Plugins(config, store)
+  const emit = (type: string) =>
+    store.event('ONE', member('operator'), { type, subject: 'ONE-1', note: 'sensitive' })
+  assert.throws(() =>
+    store.atomic(() => {
+      emit('task.move')
+      throw Error('abort')
+    }),
+  )
+  assert.equal(store.count('ONE', 'delivery'), 0)
+  store.atomic(() => {
+    emit('task.move')
+    emit('run.queued')
+  })
+  assert.equal(store.count('ONE', 'delivery'), 1)
+  await Promise.all([plugins.drain(), plugins.drain()])
+  assert.equal(store.count('ONE', 'delivery', 'queued'), 1)
+  await plugins.drain()
+  assert.equal(received.length, 1)
+  now += 15_000
+  await plugins.drain()
+  assert.equal(store.count('ONE', 'delivery', 'delivered'), 1)
+  assert.equal(received.length, 2)
+  assert.equal(received[0], received[1])
+  assert.equal(JSON.parse(received[0]!).type, 'io.vibeone.task.move')
+  assert.doesNotMatch(received[0]!, /sensitive/)
+})
+
+test('retiring a project does not break lease expiry, old audit history or live subscriptions', async (t) => {
+  let now = Date.now(),
+    hooks = 0
+  const url = await loopback(t, (_req, res) => {
+    hooks++
+    res.writeHead(204).end()
+  })
+  const configPatch = {
+    subscriptions: [{ id: 'bus', name: 'Service', events: ['run'], url, signingKey: 'SIGN' }],
+  }
+  const { store, config, project, id, ctx } = scenario(t, configPatch, () =>
+    new Date(now).toISOString(),
+  )
+  const runs = new Runs(store)
+  runs.claim(project, 'worker', ['claude'])
+  const run = store.atomic(() =>
+    runs.command(ctx(), { type: 'run.queue', id, version: 1, engine: 'claude', role: 'analyst' }),
+  )
+  assert.ok(runs.claim(project, 'worker', ['claude']))
+  config.projects = [{ ...project, id: 'NEXT' }]
+  const plugins = new Plugins(config, store)
+  now += 60_000
+  runs.sweep()
+  assert.equal(store.get('ONE', 'run', run.id).status, 'interrupted')
+  assert.equal(store.history('ONE')[0]?.type, 'run.interrupted')
+  assert.equal(store.count('ONE', 'delivery'), 0)
+  store.atomic(() =>
+    store.event(
+      'NEXT',
+      { id: 'worker', name: 'worker' },
+      { type: 'run.queued', subject: 'example', note: 'example' },
+    ),
+  )
+  await plugins.drain()
+  assert.equal(hooks, 1)
+  assert.equal(store.count('NEXT', 'delivery', 'delivered'), 1)
+})

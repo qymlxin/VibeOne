@@ -1,0 +1,15 @@
+# Checking CI source against a runner checkout
+
+A customer can apply the verified patch, review it and commit on a separate host. This creates a commit ID that the runner could not have predicted. Git’s [tree object](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects) identifies the committed file snapshot independently of the commit message and parent. The trusted job resolves the full commit and [its root tree](https://git-scm.com/docs/gitrevisions) from the revision it builds and sends both via [CDEvents customData](https://github.com/cdevents/spec/blob/v0.5.0/cloudevents-binding.md). This comparison complements the origin and review gates. It relies on a trustworthy CI job, workspace and checkout. It cannot prove which bytes were built, that dependencies were clean, or satisfy [SLSA provenance](https://slsa.dev/spec/v1.1/provenance) on its own.
+
+## Opt-in policy
+
+`quality.requireRunnerTree` is off by default. Enable only for projects that intend to build the exact cumulative [exported tree](code-review.md) with no independent edits, generated source or automatic merge changes. Existing manual projects keep their workflow. The optional field `customData.tree` uses the same Git object format as `commit`, 40 or 64 lowercase hexadecimal characters. It is a root tree, never a patch digest, repository URL or OCI digest. No model, provider interface, checkout path or repository credential is required on the server.
+
+For a gated final build, the server selects the most recently started editing role for this project and requirement, including failed or interrupted attempts. Exclude jobs cancelled before assignment and read-only roles. Require successful completion, at least one changed file and a valid checkpoint. Ignore client attempts to select an earlier run. Store the identity, expected tree and reported tree with that build. A missing checkpoint or missing report is incomplete. A different tree fails. Any failed CI check still fails. The most recent event for that requirement revision governs submission, even when it blocks an earlier pass. Replays preserve the original result.
+
+Recheck the active policy and the latest candidate at code submission. Preserve the frozen match through review, promotion and the allowlisted archive. A policy change cannot turn an older unchecked build into a verified one. Existing checks, human sign-off and deployment approvals still apply. Keep unrelated Git metadata, diff contents and filesystem locations out of reports.
+
+## UI study and acceptance
+
+Use the existing build panel. Gated projects see a one-line result with a native disclosure for run, expected tree, CI tree and recovery guidance. Long identifiers wrap and remain selectable. Verify missing report, missing successful edit, mismatched trees, equality with a failed check, a passing match and frozen state in #build with both themes, keyboard and 320–1280px widths. Keep the existing loading, error and retry states. Test configuration changes, tenant isolation, delayed retries, actual local Git patch application and the credentials-free plugin helper before release.
