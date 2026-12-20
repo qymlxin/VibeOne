@@ -13,3 +13,7 @@ The [desktop design](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/plugin
 ## Plugin center
 
 Reuse the original installed and discovery tabs, search, selectable rows and detail view. Show the name, version, enabled state and actions before the features, grant and configuration fields. Move generation, digest and ID into technical details. Show installation and update only after permission confirmation. Ask before uninstall. Keep disabled packages discoverable. On narrow screens stack list and details. In both themes show explicit empty, busy, failure, focus and retry states. Requirement panels receive a reduced snapshot and commands belong to the owning generation.
+
+## First independent packages
+
+The delivery checklist contributes completion counts, a configurable label and a command that identifies missing evidence. The dependency inspector identifies unfinished prerequisite tasks and estimates which next step unblocks the most work. Each panel and action comes from the installed package. The inspector receives only task IDs, dependency IDs and status alongside the counts. Removing either package leaves task editing, cycle rejection and all approval gates intact. External subscribers are configured separately for each project. Review every new feature for a suitable plugin boundary before adding host code.

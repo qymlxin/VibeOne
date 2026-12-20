@@ -811,3 +811,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Per-plugin delivery has bounded concurrency, lease recovery, redaction, signatures, target binding and filtering. Thirteen integration tests passed twelve race runs. Config resolves role-specific secrets.
 - Added independently staged App packages, project grants, enable, configure, update, disable and uninstall with compare-and-swap generation checks. Verified concurrent installs and stale candidates on PostgreSQL. Added indexed requirement projections.
 - Added the Go CLI, same-origin browser access, B2B hooks and authenticated reads and commands. Two independent API instances shared session revocation. Twenty-four concurrent replays produced one write. Go tests with race detection and vet passed.
+- Evaluate plugin boundaries first. Keep the lifecycle, authorization, transaction and audit path in the host. Delivery checks and dependency analysis are separate App packages.

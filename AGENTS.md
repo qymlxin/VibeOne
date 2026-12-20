@@ -27,3 +27,7 @@ For every UI-affecting feature, including small additions, define the layout, hi
 ## Delivery workspace
 
 Read MEMORY.md and the linked design before changing the delivery platform. Include the paired memory update in each small feature commit. Use only the public Codex and Claude Agent SDKs for coding agents. Do not add a fallback transport or a plugin that changes this boundary. Treat the intake bot as a separate, draft-only service.
+
+## Small kernel and extensions
+
+Prefer an independently installable plugin for a replaceable feature. During design, identify the extension point, requested permissions, settings, supported runtimes and what still works when the plugin is disabled. Reuse the App SDK, project catalog and signed event subscriptions. Keep feature-specific decisions out of the host. Test activation, update failure, disable and cleanup. Keep identity, authorization, human approval gates, validation, transactions, audit and plugin lifecycle in the trusted host. A plugin cannot add a coding provider, transport or approval bypass.
