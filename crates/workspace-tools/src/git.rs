@@ -370,7 +370,7 @@ pub fn diff(root: &Path, path: &str, staged: bool) -> Result<Value, String> {
         return Err(DENIED.into());
     }
     let repo = Repo::new(root, true)?;
-    lookup(&repo.dir, path).map_err(|_| DENIED)?;
+    let working = lookup(&repo.dir, path).map_err(|_| DENIED)?;
     let indexed = tracked(&repo, &["ls-files", "--stage", "-z", "--", path], path)?;
     let committed =
         staged && !repo.unborn && tracked(&repo, &["ls-tree", "-z", "HEAD", "--", path], path)?;
@@ -389,7 +389,22 @@ pub fn diff(root: &Path, path: &str, staged: bool) -> Result<Value, String> {
     {
         bytes.truncate(error.valid_up_to());
     }
-    let size = bytes.len();
+    // The preview labels binary files in bytes. Measure the selected version,
+    // not Git's “Binary files ... differ” marker. For deletions use the old side.
+    let size = if !staged && let Some(file) = working {
+        file.metadata().map_err(|_| DENIED)?.len()
+    } else {
+        let object = if indexed {
+            format!(":{path}")
+        } else {
+            format!("HEAD:{path}")
+        };
+        let (raw, _) = repo.query(&["cat-file", "-s", &object], 32)?;
+        std::str::from_utf8(&raw)
+            .ok()
+            .and_then(|s| s.trim_end().parse::<u64>().ok())
+            .ok_or(QUERY_FAILED)?
+    };
     let text = String::from_utf8(bytes).ok().filter(|s| {
         !s.chars()
             .any(|ch| ch.is_control() && !matches!(ch, '\t' | '\r' | '\n'))
@@ -656,6 +671,24 @@ mod tests {
         fs::remove_file(root.join(".git/objects/info/alternates")).unwrap();
         fs::write(root.join(".git/index"), "broken").unwrap();
         assert!(changes(root).is_err());
+    }
+
+    #[test]
+    fn binary_size_tracks_the_selected_side_including_deletions() {
+        let dir = setup();
+        let root = dir.path();
+        let path = "photo";
+        fs::write(root.join(path), b"\0old").unwrap();
+        commit(root, "base");
+        fs::write(root.join(path), b"\0staged").unwrap();
+        fixture(root, &["add", path]);
+        fs::write(root.join(path), b"\0modified").unwrap();
+        assert_eq!(diff(root, path, false).unwrap()["size"], 9);
+        assert_eq!(diff(root, path, true).unwrap()["size"], 7);
+        fs::remove_file(root.join(path)).unwrap();
+        assert_eq!(diff(root, path, false).unwrap()["size"], 7);
+        fixture(root, &["add", "-A"]);
+        assert_eq!(diff(root, path, true).unwrap()["size"], 4);
     }
 
     #[test]
