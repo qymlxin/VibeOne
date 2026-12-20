@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><title>VibeOne · 会话成员</title>
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<style>*{box-sizing:border-box;font:13px system-ui}body{display:grid;place-items:center;height:94vh;background:var(--sidebar);color:var(--fg)}main{padding:18px;max-width:410px;width:96%;border-radius:14px;background:var(--bg)}b{font-weight:600}p{line-height:1.6;color:var(--fg-muted);margin:12px 0}label,footer{display:flex;gap:8px;align-items:center;padding:7px 0}button,select{background:var(--hover,var(--bg-subtle));color:var(--fg);border:0;padding:7px;border-radius:6px}button{cursor:pointer}button:focus-visible,select:focus-visible{outline:2px solid var(--primary)}button:last-child{color:white;background:var(--primary)}select{flex:1}footer{justify-content:end}#clear button:last-child{background:var(--destructive)}</style>
+<main><section id="roster"><b>调整会话成员</b><p>选择 1 至 8 名成员。有历史记录的成员需保留。</p>
+<label><input type="checkbox" checked>管家</label><label><input type="checkbox" checked>架构师</label>
+<label>默认接收者<select><option>管家</option><option>架构师</option></select></label>
+<footer><button onclick="swap()">查看清空确认</button><button>保存成员</button></footer></section>
+<section id="clear" hidden><b>取消全部排队消息？</b><p>将取消「交付计划」中等待执行的 3 条消息。正在执行的任务、暂停状态和历史记录会保留。</p><footer><button onclick="swap()">返回</button><button>确认取消排队</button></footer></section></main>
+<script>function swap(){const r=document.querySelector('#roster');r.hidden=!r.hidden;document.querySelector('#clear').hidden=!r.hidden}
+document.documentElement.className=matchMedia('(prefers-color-scheme:dark)').matches?'dark':''</script></html>
