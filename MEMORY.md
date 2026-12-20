@@ -813,3 +813,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added the Go CLI, same-origin browser access, B2B hooks and authenticated reads and commands. Two independent API instances shared session revocation. Twenty-four concurrent replays produced one write. Go tests with race detection and vet passed.
 - Evaluate plugin boundaries first. Keep the lifecycle, authorization, transaction and audit path in the host. Delivery checks and dependency analysis are separate App packages.
 - React runs the distributed workflow with Rust dependency checks and a project App host. Chrome passed manual release, lost responses, keyboard navigation and project isolation.
+- Two optional App packages run without rebuilding the client. Chrome verified configuration, permissions, failed upgrade recovery, live upgrade, disabling and uninstall.

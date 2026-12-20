@@ -1,0 +1,15 @@
+{
+  "id": "dev.vibeone.delivery-checks",
+  "name": "交付核对",
+  "description": "在需求概览中汇总任务完成情况和逐项验收进度，指出当前还缺少的证据。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["workspace.read"],
+  "panels": [{ "id": "progress", "title": "交付进度" }],
+  "commands": [{ "id": "inspect", "title": "核对缺项" }],
+  "config": {
+    "showTasks": { "type": "boolean", "title": "显示任务完成数", "default": true },
+    "caption": { "type": "string", "title": "验收标签", "default": "验收标准" }
+  }
+}
