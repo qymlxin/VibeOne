@@ -129,6 +129,18 @@ impl Policy {
             host,
         })
     }
+    #[cfg(unix)]
+    pub fn personal(&self) -> bool {
+        self.users.len() == 1
+            && self
+                .users
+                .values()
+                .any(|u| u.id == "owner" && u.key == "CHAT_OWNER")
+            && self.projects.len() == 1
+            && self.projects[0].id == "VO"
+            && self.projects[0].runner_key.as_deref() == Some("CHAT_NODE")
+            && matches!(self.projects[0].members.as_slice(),[m] if m.id=="owner"&&m.role==Role::Admin)
+    }
     pub fn has_runner(&self, p: &str) -> bool {
         self.nodes.values().any(|id| id == p)
     }

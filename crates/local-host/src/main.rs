@@ -2,6 +2,8 @@ mod commands;
 mod config;
 mod error;
 mod node;
+#[cfg(unix)]
+mod personal;
 mod store;
 mod web;
 
@@ -166,21 +168,54 @@ fn app(host: Arc<Host>) -> Router {
     Router::new().fallback(serve).with_state(host)
 }
 
+const USAGE: &str = "usage: vibeone-local [init DIR | serve DIR]";
 async fn run() -> Result<()> {
+    let args = env::args_os().skip(1).collect::<Vec<_>>();
+    let directory: Option<PathBuf> = match args.as_slice() {
+        [] => None,
+        [help] if help == "--help" => {
+            println!("{USAGE}");
+            return Ok(());
+        }
+        #[cfg(unix)]
+        [op, path] if op == "init" => {
+            personal::init(path.as_ref())?;
+            println!(
+                "Personal Host initialized. Use owner.key for the browser and node.key for the execution node."
+            );
+            return Ok(());
+        }
+        #[cfg(unix)]
+        [op, path] if op == "serve" => Some(PathBuf::from(path)),
+        _ => {
+            eprintln!("{USAGE}");
+            return Err(Error::Invalid);
+        }
+    };
     let listen: SocketAddr = env::var("CHAT_LISTEN")
         .unwrap_or_else(|_| "127.0.0.1:4320".into())
         .parse()
         .map_err(|_| Error::Invalid)?;
     let origin = env::var("CHAT_ORIGIN").unwrap_or_else(|_| format!("http://{listen}"));
-    let config = env::var_os("CHAT_CONFIG").ok_or(Error::Invalid)?;
-    let raw = fs::read(config).map_err(|_| Error::Invalid)?;
-    check(raw.len() <= 2 << 20)?;
-    let policy = Policy::load(&raw, origin, listen, |key| env::var(key).ok())?;
+    let (policy, path) = match directory {
+        #[cfg(unix)]
+        Some(dir) => personal::load(&dir, origin, listen)?,
+        #[cfg(not(unix))]
+        Some(_) => return Err(Error::Invalid),
+        None => {
+            let config = env::var_os("CHAT_CONFIG").ok_or(Error::Invalid)?;
+            let raw = fs::read(config).map_err(|_| Error::Invalid)?;
+            check(raw.len() <= 2 << 20)?;
+            let policy = Policy::load(&raw, origin, listen, |key| env::var(key).ok())?;
+            let path = PathBuf::from(env::var_os("CHAT_DB").ok_or(Error::Invalid)?);
+            (policy, path)
+        }
+    };
     let web = env::var_os("CHAT_WEB")
         .map(PathBuf::from)
         .map(|p| Web::open(&p))
         .transpose()?;
-    let path = PathBuf::from(env::var_os("CHAT_DB").ok_or(Error::Invalid)?);
+
     let socket = TcpListener::bind(listen)
         .await
         .map_err(|_| Error::Unavailable)?;
@@ -214,7 +249,7 @@ async fn shutdown() {
 async fn main() -> std::process::ExitCode {
     if run().await.is_err() {
         eprintln!(
-            "Local Host could not start. Check CHAT_CONFIG, credentials, CHAT_DB, CHAT_WEB, CHAT_ORIGIN and CHAT_LISTEN."
+            "Local Host could not start. Check the personal directory, file permissions, configuration, credentials, database and listener."
         );
         return std::process::ExitCode::FAILURE;
     }
