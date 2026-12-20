@@ -838,3 +838,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - React now restores project navigation, the original appearance and animated agent avatars, groups, queue controls, search, archive, paged Markdown, per-tab drafts and keyboard routing. Verified Chrome against the Rust Host at 1350px and dark 360px, including group creation and offline queuing.
 - The optional Go chat-intake tool checks a reviewed CloudEvent offline, then requires a matching confirmation and an intake key. Verified route isolation, replay and pending-only intake in four race runs.
 - Split the shared Rust WebAssembly lifecycle adapter from the delivery planner. All four original client ABI tests still pass.
+- Rendered catalog trust and editable excerpt dialogs in dark 375px Chrome. Only approved same-origin Apps are supported, with a public catalog and explicit consent.
