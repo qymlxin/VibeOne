@@ -827,3 +827,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Use npm run demo:cluster for three synthetic requirements and two reviewed Apps. A single Go API runs on loopback. Private keys and the temporary database were cleaned on both SIGINT and SIGTERM.
 - Added an independent CI workflow for Rust, WebAssembly, Go with PostgreSQL, Chrome, recovery and Compose. Local commands and workflow lint passed. GitHub Actions was not triggered.
 - Kept the pilot limits and added an isolated cluster option for up to 128 cycles per client. The short comparison and the longer run are reported separately.
+- At 25k requirements and 48 clients, Traefik opening P95 medians were 3914.05 ms on the pilot and 45.38 ms on two Go APIs. The 73,728 request run checked 6,145 receipt sets. Compare the tested operations only.
