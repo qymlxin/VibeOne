@@ -79,3 +79,11 @@
 参考 [CycloneDX 格式](https://cyclonedx.org/docs/1.6/json/)、[CycloneDX CLI](https://github.com/CycloneDX/cyclonedx-cli)、[Syft](https://github.com/anchore/syft)、[SPDX 表达式](https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/)和 [npm 包字段](https://docs.npmjs.com/cli/v10/configuring-npm/package-json/#license)，整理离线技术核对表。要求完整产品提交、Linux 架构和独立获批的 `SHA256SUMS` 文件摘要。先复用 v3 整包核验，再逐一有界读取七份文档，解析前再次比对内容摘要。禁止联网、执行包内代码、签发、推断许可或自动批准。
 
 将六份依赖清单与服务镜像扫描分开。每份扁平 `components` 数组单独统计文件项，其他项区分字段缺失、含自由名称、含表达式及仅含标识符四种情况。为人工复核保留数组位置、组件身份和字段计数。不输出任意路径、引用网址、许可全文或清单属性。遇到格式错误或嵌套组件时失败，避免漏计。字段缺失无法判定实际许可状态。以样例、错误指纹、错误架构及两份真实安装包验证。页面与安装包均不变更。
+
+## 可供代码评审下载的构建产物
+
+通过 [GitHub 制品上传操作](https://github.com/actions/upload-artifact)保留构建结果，用[下载与摘要核验](https://github.com/actions/download-artifact)验证实际传输。[托管运行器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)可原生构建两种 Linux 架构。按照 [Docker 的 containerd 镜像存储配置](https://docs.docker.com/build/ci/github-actions/multi-platform/)保留可复核的 OCI 内容链。
+
+保留拉取请求、手动触发和主分支构建。需求平台分支推送时也执行，方便提交评审前复核。全程使用实际检出的完整提交号。拉取请求通常验证 GitHub 预合并提交，可能与分支推送不同。仓库令牌只读，检出后不保存凭据，固定所用操作和扫描工具。在托管机器上使用合成数据。流程不签名、不推送镜像、不创建标签、不发布 Release、不部署。
+
+保留纯源码打包路径和已有测试。另按各原生架构生成带服务镜像和清单的 v3 包。只保留选定文件，名称包含运行尝试编号，七天后过期。仓库公开，构建产物仅供评审，尚未签发。重新下载至空目录，与上传前的摘要和预期提交比对。核对外部压缩包、内部清单、镜像内容链和架构。使用前确认所有任务均通过。页面无变更。

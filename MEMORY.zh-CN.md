@@ -795,3 +795,4 @@
 - 两份服务镜像报告各含 257 个非文件组件，其中 6 个缺少声明、66 个包含自由名称。执行器清单的 10 个组件缺少声明。本机 Claude Agent SDK 另附 LICENSE.md。产品分发权和供应商条款待独立核准。定位与报告见 docs/guides/distribution-review.zh-CN.md。
 - 按责任方整理未完成项、后续性能排查和基于 2820a8a 恢复开发分支的流程。已从独立基线仓库演练恢复。1f87578 的纯源码演练已通过 847 项 Node 测试、本地 Kustomize、Helm 3 和 4、离线安装向导及归档完整性检查。
 - 按用户要求在 07:20 前停工。干净解出的 1f87578 通过全部 193 项 Chrome 测试，重建网页文件逐一相同。已复核 847 项 Node 测试、21 个本机入口和原始标识。两份产品包与核验附件保持不变。未使用客户环境或付费服务。续接见 docs/guides/handoff-0.3.1.zh-CN.md，优先处理首轮并发等待、分发权及签发审核、客户接入、实际 SDK 验收和生产恢复演练。
+- 对历史做脱敏扫描后，已将截至 c040f83 的原有 784 个提交推送至 feat/requirements-platform。已设计 GitHub 只读流水线，提供源码与两种原生 Linux 评审包的下载、回读与复核，不执行发布。见 docs/design/delivery/distribution.zh-CN.md。
