@@ -72,6 +72,12 @@ function fixture(t: TestContext) {
   return { cfg, root, env, job, control, receipts, beats, host }
 }
 
+// Let the fake SDK advance after a real heartbeat, independent of runner load.
+async function observed(beats: Snapshot[], expected: string) {
+  const end = performance.now() + 3000
+  while (!beats.some((b) => b.answer === expected) && performance.now() < end) await delay(5)
+}
+
 function fakeCodex(stream: (signal: AbortSignal) => AsyncGenerator<ThreadEvent>) {
   const calls: { client: CodexOptions; options: ThreadOptions; context?: string }[] = []
   const codex: CodexFactory = (client) => {
@@ -107,7 +113,7 @@ test('Codex resumes the same SDK home after restart and refuses changed or unrel
         phase: 'partial_answer',
       },
     }
-    await delay(18)
+    await observed(beats, 'partial ')
     yield {
       type: 'item.completed',
       item: {
@@ -184,7 +190,10 @@ test('Claude streams text only, persists sessions, scopes file tools and closes 
         } as SDKMessage
         yield {
           type: 'stream_event',
-          event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'visible' } },
+          event: {
+            type: 'content_block_delta',
+            delta: { type: 'text_delta', text: 'visible ' + id.slice(0, 12) },
+          },
         } as SDKMessage
         yield {
           type: 'assistant',
@@ -192,7 +201,7 @@ test('Claude streams text only, persists sessions, scopes file tools and closes 
             content: [{ type: 'tool_use', name: 'Read', input: { file_path: 'private' } }],
           },
         } as SDKMessage
-        await delay(18)
+        await observed(beats, 'visible ')
         yield {
           type: 'result',
           subtype: 'success',
@@ -216,7 +225,10 @@ test('Claude streams text only, persists sessions, scopes file tools and closes 
   assert.deepEqual(opts.tools, ['Read', 'Glob', 'Grep'])
   assert.equal(opts.env?.HOME, calls[1]?.env?.HOME)
   assert.equal(calls[1]?.resume, id)
-  assert.ok(beats.some((b) => b.answer === 'visible'))
+  // A trailing 'e' alone may also be the start of a random context UUID.
+  // Give the adapter a deterministic partial secret and require it to withhold it.
+  assert.ok(beats.some((b) => b.answer === 'visible '))
+  assert.ok(beats.every((b) => !b.answer.includes(id.slice(0, 12))))
   assert.doesNotMatch(JSON.stringify({ beats, receipts }), /private/)
   assert.deepEqual(receipts.at(-1)?.usage, { input: 23, output: 10 })
   assert.equal(receipts.at(-1)?.status, 'succeeded')
