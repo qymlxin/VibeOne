@@ -596,3 +596,285 @@ fn no_foreign_databases_or_unsafe_configuration() {
         .is_err()
     );
 }
+
+fn members(id: &str, previous: Value, next: Value) -> Value {
+    json!({"type":"session.members","id":id,"previous":previous,"agentIds":next})
+}
+fn clear(id: &str, count: i32) -> Value {
+    json!({"type":"session.clear","id":id,"turnCount":count})
+}
+async fn agent(h: &Arc<Host>, name: &str) -> String {
+    cmd(
+        h,
+        json!({"type":"agent.create","name":name,"role":"评审","engine":"claude"}),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn roster_validation_scope_and_noops() {
+    let (_tmp, h) = fresh();
+    let current = json!(["steward"]);
+    let sid = session(&h, current.clone()).await;
+    let same = members(&sid, current.clone(), current.clone());
+    let empty = clear(&sid, 0);
+    let before = detail(&h, &sid).await;
+    for body in [&same, &empty] {
+        post(&h, COMMAND, "VIEWER", body.clone(), 403).await;
+        response(
+            &h,
+            request(
+                "/v1/projects/X/commands",
+                "ADMIN",
+                &body.to_string(),
+                &key(),
+            ),
+            404,
+        )
+        .await;
+        assert_eq!(
+            post(&h, COMMAND, "MEMBER", body.clone(), 200).await["id"],
+            sid
+        );
+    }
+    assert_eq!(detail(&h, &sid).await, before);
+    for bad in [
+        json!([]),
+        json!(["steward", "steward"]),
+        json!(["bad"]),
+        json!(null),
+        json!([null]),
+        json!((0..9).map(|_| key()).collect::<Vec<_>>()),
+    ] {
+        post(
+            &h,
+            COMMAND,
+            "MEMBER",
+            members(&sid, bad.clone(), current.clone()),
+            400,
+        )
+        .await;
+        post(
+            &h,
+            COMMAND,
+            "MEMBER",
+            members(&sid, current.clone(), bad),
+            400,
+        )
+        .await;
+    }
+    for value in [
+        json!(-1),
+        json!(2147483648_i64),
+        json!(1.5),
+        json!(null),
+        json!("0"),
+    ] {
+        post(
+            &h,
+            COMMAND,
+            "MEMBER",
+            json!({"type":"session.clear","id":sid,"turnCount":value}),
+            400,
+        )
+        .await;
+    }
+    post(
+        &h,
+        COMMAND,
+        "MEMBER",
+        json!({"type":"session.clear","id":sid}),
+        400,
+    )
+    .await;
+    post(&h, COMMAND, "ADMIN", clear(&sid, i32::MAX), 409).await;
+    let other = response(
+        &h,
+        request(
+            "/v1/projects/X/commands",
+            "ADMIN",
+            r#"{"type":"agent.create","name":"Other","role":"local","engine":"claude"}"#,
+            &key(),
+        ),
+        200,
+    )
+    .await;
+    post(
+        &h,
+        COMMAND,
+        "MEMBER",
+        members(&sid, current.clone(), json!([other["id"]])),
+        409,
+    )
+    .await;
+    assert_eq!(detail(&h, &sid).await, before);
+    cmd(&h, json!({"type":"session.archive","id":sid,"value":true})).await;
+    for body in [same, empty] {
+        post(&h, COMMAND, "ADMIN", body, 409).await;
+    }
+}
+
+#[tokio::test]
+async fn reorder_members_preserves_bindings_and_committed_history() {
+    let (tmp, h) = fresh();
+    let new = agent(&h, "新成员").await;
+    let unused = agent(&h, "未参与").await;
+    let initial = json!(["steward", unused]);
+    let updated = json!([new, "steward"]);
+    let sid = session(&h, initial.clone()).await;
+    let change = members(&sid, initial.clone(), updated.clone());
+    cmd(&h, send(&sid, "已有上下文")).await;
+    post(&h, COMMAND, "MEMBER", change.clone(), 409).await;
+    let first = claim(&h).await;
+    post(&h, COMMAND, "MEMBER", change.clone(), 409).await;
+    let mut result = finish(&first);
+    result["context"] = json!("retained-context");
+    post(&h, FINISH, "NODE", result, 200).await;
+    cmd(&h, json!({"type":"session.pause","id":sid,"value":true})).await;
+
+    let views = [h.clone(), host(tmp.path())];
+    let receipt = key();
+    let replay = race(&views, COMMAND, "MEMBER", &change.to_string(), &receipt);
+    assert!(replay.iter().all(|r| r["id"] == sid));
+    post(&h, COMMAND, "MEMBER", change, 409).await;
+    let reversed = json!(["steward", new]);
+    // An out-of-order precondition and an invalid removal must both be atomic.
+    post(
+        &h,
+        COMMAND,
+        "MEMBER",
+        members(&sid, reversed.clone(), updated.clone()),
+        409,
+    )
+    .await;
+    post(
+        &h,
+        COMMAND,
+        "MEMBER",
+        members(&sid, updated.clone(), json!([new])),
+        409,
+    )
+    .await;
+    post(
+        &h,
+        COMMAND,
+        "MEMBER",
+        members(&sid, updated.clone(), json!(["steward", key()])),
+        409,
+    )
+    .await;
+    let state = detail(&h, &sid).await;
+    assert_eq!(state["session"]["agentIds"], updated);
+    assert_eq!(state["session"]["paused"], true);
+    assert_eq!(state["turns"][0]["agentId"], "steward");
+    assert!(!state.to_string().contains("retained-context"));
+    cmd(&h, json!({"type":"agent.remove","id":unused})).await;
+    cmd(&h, json!({"type":"session.pause","id":sid,"value":false})).await;
+    cmd(&h, send(&sid, "新默认成员")).await;
+    let second = claim(&h).await;
+    assert_eq!(second["agentId"], new);
+    assert!(second.get("context").is_none());
+    post(&h, FINISH, "NODE", finish(&second), 200).await;
+    cmd(&h, members(&sid, updated, reversed.clone())).await;
+    drop(views);
+    drop(h);
+    let h = host(tmp.path());
+    assert_eq!(detail(&h, &sid).await["session"]["agentIds"], reversed);
+    cmd(&h, send(&sid, "恢复原默认成员")).await;
+    let next = claim(&h).await;
+    assert_eq!(next["agentId"], "steward");
+    assert_eq!(next["context"], "retained-context");
+}
+
+#[tokio::test]
+async fn clear_cancels_only_waiting_turns_and_cannot_consume_later_sends() {
+    let (tmp, h) = fresh();
+    let a = agent(&h, "等待成员").await;
+    let group = json!(["steward", a]);
+    let sid = session(&h, group.clone()).await;
+    let other = session(&h, json!(["steward"])).await;
+    cmd(&h, send(&sid, "运行中")).await;
+    let job = claim(&h).await;
+    cmd(&h, send(&other, "其他会话")).await;
+    cmd(
+        &h,
+        json!({"type":"turn.send","id":sid,"agentId":a,"text":"等待一"}),
+    )
+    .await;
+    cmd(&h, send(&sid, "等待二")).await;
+    post(&h, COMMAND, "MEMBER", clear(&sid, 2), 409).await;
+    assert_eq!(detail(&h, &sid).await["session"]["queued"], 2);
+    let body = clear(&sid, 3).to_string();
+    let token = key();
+    let views = [h.clone(), host(tmp.path())];
+    let replies = race(&views, COMMAND, "MEMBER", &body, &token);
+    assert!(replies.iter().all(|r| r["id"] == sid));
+    let page = detail(&h, &sid).await;
+    assert_eq!(page["session"]["queued"], 0);
+    assert_eq!(page["session"]["turnCount"], 3);
+    assert_eq!(page["session"]["active"], true);
+    assert_eq!(page["session"]["paused"], false);
+    assert_eq!(page["turns"][0]["status"], "running");
+    assert_eq!(page["turns"][1]["status"], "cancelled");
+    assert_eq!(page["turns"][1]["text"], "等待一");
+    assert_eq!(page["turns"][2]["status"], "cancelled");
+    assert_eq!(detail(&h, &other).await["session"]["queued"], 1);
+    cmd(&h, json!({"type":"turn.cancel","id":job["id"]})).await;
+    cmd(&h, send(&sid, "随后加入")).await;
+    // A lost-response retry acknowledges the existing receipt. A separate client
+    // with the same stale count must refresh before clearing the new entry.
+    response(&h, request(COMMAND, "MEMBER", &body, &token), 200).await;
+    post(&h, COMMAND, "ADMIN", clear(&sid, 3), 409).await;
+    assert_eq!(detail(&h, &sid).await["session"]["queued"], 1);
+    cmd(&h, clear(&sid, 4)).await;
+    let page = detail(&h, &sid).await;
+    assert_eq!(page["session"]["paused"], true);
+    assert_eq!(page["session"]["turnCount"], 4);
+    assert_eq!(page["turns"][0]["status"], "cancelling");
+    let remove = members(&sid, group.clone(), json!(["steward"]));
+    post(
+        &h,
+        COMMAND,
+        "ADMIN",
+        members(&sid, group.clone(), group),
+        409,
+    )
+    .await;
+    post(&h, FINISH, "NODE", finish(&job), 200).await;
+    post(&h, COMMAND, "ADMIN", remove, 409).await;
+    assert_eq!(claim(&h).await["sessionId"], other);
+}
+
+#[tokio::test]
+async fn a_concurrent_send_is_never_part_of_an_earlier_clear() {
+    let (tmp, h) = fresh();
+    let sid = session(&h, json!(["steward"])).await;
+    cmd(&h, send(&sid, "已确认")).await;
+    let peer = host(tmp.path());
+    let request = request(COMMAND, "MEMBER", &clear(&sid, 1).to_string(), &key());
+    let start = Arc::new(std::sync::Barrier::new(2));
+    let gate = start.clone();
+    let other = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        gate.wait();
+        runtime
+            .block_on(app(peer).oneshot(request))
+            .unwrap()
+            .status()
+            .as_u16()
+    });
+    start.wait();
+    let latest = cmd(&h, send(&sid, "新加入")).await;
+    let status = other.join().unwrap();
+    let page = detail(&h, &sid).await;
+    assert_eq!(page["turns"][1]["id"], latest);
+    assert_eq!(page["turns"][1]["status"], "queued");
+    match status {
+        200 => assert_eq!(page["session"]["queued"], 1),
+        409 => assert_eq!(page["session"]["queued"], 2),
+        _ => panic!("unexpected clear status {status}"),
+    }
+}

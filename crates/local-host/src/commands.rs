@@ -30,6 +30,14 @@ enum Command {
         title: String,
         agent_ids: Vec<String>,
     },
+    #[serde(rename = "session.members")]
+    Members {
+        id: String,
+        previous: Vec<String>,
+        agent_ids: Vec<String>,
+    },
+    #[serde(rename = "session.clear")]
+    Clear { id: String, turn_count: i32 },
     #[serde(rename = "session.rename")]
     SessionRename { id: String, title: String },
     #[serde(rename = "session.pin")]
@@ -59,6 +67,81 @@ pub fn uuid(id: &str) -> bool {
 fn agent(id: &str) -> bool {
     id == "steward" || uuid(id)
 }
+fn valid_members(ids: &[String]) -> bool {
+    (1..=8).contains(&ids.len())
+        && ids
+            .iter()
+            .enumerate()
+            .all(|(i, id)| agent(id) && !ids[..i].contains(id))
+}
+
+fn write_members(db: &Connection, project: &str, session: &str, ids: &[String]) -> Result<()> {
+    let mut put = db.prepare_cached(
+        "INSERT INTO members(project,session,agent,position) VALUES(?1,?2,?3,?4)
+         ON CONFLICT(project,session,agent) DO UPDATE SET position=excluded.position",
+    )?;
+    for (position, id) in ids.iter().enumerate() {
+        put.execute(params![project, session, id, position as i64])?;
+    }
+    Ok(())
+}
+
+fn change_members(
+    db: &Connection,
+    project: &str,
+    session: &str,
+    previous: &[String],
+    ids: &[String],
+    now: i64,
+) -> Result<()> {
+    check(uuid(session) && valid_members(previous) && valid_members(ids))?;
+    let archived = db.query_row(
+        "SELECT archived FROM sessions WHERE project=?1 AND id=?2",
+        params![project, session],
+        |r| r.get(0),
+    )?;
+    conflict_if(archived)?;
+    require_idle(db, project, session)?;
+    let mut query = db.prepare_cached(
+        "SELECT agent FROM members WHERE project=?1 AND session=?2 ORDER BY position",
+    )?;
+    let current = query
+        .query_map(params![project, session], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    conflict_if(previous != current)?;
+    if previous == ids {
+        return Ok(());
+    }
+
+    // Keep each row's node binding and context while swapping positions. Move
+    // existing positions outside 0..7 first to preserve the unique constraint.
+    db.execute(
+        "UPDATE members SET position=position+8 WHERE project=?1 AND session=?2",
+        params![project, session],
+    )?;
+    write_members(db, project, session, ids)?;
+    // The non-cascading turns FK protects all history, including cancellations.
+    // A missing project agent or referenced removal rolls back the whole command.
+    db.execute(
+        "DELETE FROM members WHERE project=?1 AND session=?2 AND position>=8",
+        params![project, session],
+    )?;
+    touch(db, project, session, now)
+}
+
+fn require_idle(db: &Connection, project: &str, session: &str) -> Result<()> {
+    // Use the two partial indexes even when the transcript is very long.
+    let busy = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM turns INDEXED BY heads
+            WHERE project=?1 AND session=?2 AND status='queued')
+         OR EXISTS(SELECT 1 FROM turns INDEXED BY single_lease
+            WHERE project=?1 AND session=?2 AND lease IS NOT NULL)",
+        params![project, session],
+        |r| r.get(0),
+    )?;
+    conflict_if(busy)
+}
+
 fn new_id() -> String {
     Uuid::new_v4().to_string()
 }
@@ -147,18 +230,38 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             id
         }
         Command::SessionCreate { title, agent_ids } => {
-            check(valid(&title, 240) && (1..=8).contains(&agent_ids.len()))?;
+            check(valid(&title, 240) && valid_members(&agent_ids))?;
             let id = new_id();
             db.execute(
                 "INSERT INTO sessions(project,id,title,updated) VALUES(?1,?2,?3,?4)",
                 params![p, id, title.trim(), now],
             )?;
-            for (i, a) in agent_ids.iter().enumerate() {
-                check(agent(a) && !agent_ids[..i].contains(a))?;
-                db.execute(
-                    "INSERT INTO members(project,session,agent,position) VALUES(?1,?2,?3,?4)",
-                    params![p, id, a, i as i64],
-                )?;
+            write_members(db, p, &id, &agent_ids)?;
+            id
+        }
+        Command::Members {
+            id,
+            previous,
+            agent_ids,
+        } => {
+            change_members(db, p, &id, &previous, &agent_ids, now)?;
+            id
+        }
+        Command::Clear { id, turn_count } => {
+            check(uuid(&id) && turn_count >= 0)?;
+            let (archived, count): (bool, i64) = db.query_row(
+                "SELECT archived,count FROM sessions WHERE project=?1 AND id=?2",
+                params![p, id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )?;
+            conflict_if(archived || count != i64::from(turn_count))?;
+            if db.execute(
+                "UPDATE turns INDEXED BY heads SET status='cancelled',updated=?3
+                 WHERE project=?1 AND session=?2 AND status='queued'",
+                params![p, id, now],
+            )? > 0
+            {
+                touch(db, p, &id, now)?;
             }
             id
         }
@@ -245,13 +348,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
                 action,
                 Command::Reset { .. } | Command::Archive { value: true, .. }
             ) {
-                let active: bool = db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM turns WHERE project=?1 AND session=?2
-                     AND status IN ('queued','running','cancelling'))",
-                    params![p, id],
-                    |r| r.get(0),
-                )?;
-                conflict_if(active)?;
+                require_idle(db, p, id)?;
             }
             match action {
                 Command::SessionRename { title, .. } => {

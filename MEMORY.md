@@ -907,3 +907,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Verified prototypes for editing idle groups and cancelling queued work. Host contracts preserve referenced members, execution contexts, pause state and already running work.
 - Added bounded updates of existing regular text files, preserving executable bits. All 21 native checks passed, including races, conflict handling and symlink rejection. Non-cooperating external writers may still race the final rename.
 - Bundled a separately activated Editor. Verified the actual desktop against an external rewrite, cancellation, draft preservation, explicit reload and confirmed save. Native dialog responses were simulated.
+- Rust Host validates the previous roster and reviewed turn count. Sixteen tests passed including concurrent SQLite connections, retry, restart and context retention.
