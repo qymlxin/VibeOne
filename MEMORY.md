@@ -856,3 +856,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added an isolated Compose example with NGINX, PostgreSQL, two Go replicas and optional external Web assets. Both configuration variants and the native TLS smoke test passed. Docker daemon unavailable here, container runtime validation remains in CI.
 - npm run package:chat produces separate personal, server and utility archives with a clean App catalog. All three native macOS arm64 archive checksum checks passed. Signing and distribution remain release work.
 - Added independent CI jobs for Linux Host packages, the macOS desktop shell and a real two-replica Compose trial. Executed the native database, race, import, Rust and Clippy checks locally. Remote CI has not been triggered.
+- Restored the original eight colors, six avatar shapes, private local preferences and animated preview. Verified desktop and narrow themes, keyboard, reset and isolation between projects and accounts.

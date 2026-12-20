@@ -856,3 +856,4 @@
 - 增加 NGINX、PostgreSQL、两个 Go 副本及可外置 Web 的独立 Compose 示例。两种编排配置及原生 TLS 冒烟通过。本机 Docker 守护进程不可用，实际容器运行留待 CI 验证。
 - npm run package:chat 生成独立个人、服务端和工具归档，默认空插件目录。macOS arm64 的三个包均通过校验和检查，正式签名和分发另行处理。
 - 独立 CI 覆盖 Linux Host 包、macOS 桌面和双副本 Compose 实跑。本地已执行隔离库、竞态、迁移、Rust 和 Clippy 检查，未触发远端流水线。
+- 恢复原版八色、六种头像形状、设备偏好与动态预览。已验证明暗宽窄屏、键盘、重置和不同项目账号之间的隔离。

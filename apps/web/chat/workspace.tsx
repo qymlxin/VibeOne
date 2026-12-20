@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { engineName, match, type Agent, type Host, type Profile, type Session } from './host.ts'
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
-import { Avatar, initials, tint } from './avatar.tsx'
+import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Start } from './forms.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
@@ -379,346 +379,354 @@ export function Workspace({
     : []
   const canSend = writable && !!session && !session.archived && !!members.length
   return (
-    <div className="shell">
-      {!mobile && rail === 'open' && <aside>{sidebar}</aside>}
-      <main className="work">
-        <header>
-          <div className="row">
-            {(mobile || rail !== 'open') && (
-              <button
-                className="icon"
-                aria-label="打开导航"
-                onClick={() => (mobile ? dialog('drawer') : toggle('open'))}
-              >
-                {mobile ? <Menu /> : <PanelLeft />}
-              </button>
-            )}
-            <span className="caption cut">{home ? '首页' : (session?.title ?? '项目空间')}</span>
-          </div>
-          <button
-            className="project"
-            aria-label={'切换项目，当前 ' + project.name}
-            onClick={() => dialog('projects')}
-          >
-            <b style={{ background: PRESET_ACCENTS[tint(pid) % PRESET_ACCENTS.length]?.color }}>
-              {initials(project.name)}
-            </b>
-            <span className="cut">{project.name}</span>
-            <ChevronDown size={14} />
-          </button>
-          <div className="row">
-            {session && (
-              <>
+    <AvatarProject userId={profile.user.id} projectId={pid}>
+      <div className="shell">
+        {!mobile && rail === 'open' && <aside>{sidebar}</aside>}
+        <main className="work">
+          <header>
+            <div className="row">
+              {(mobile || rail !== 'open') && (
                 <button
                   className="icon"
-                  aria-label="对话详情"
-                  aria-pressed={peek}
-                  onClick={() => (narrow ? dialog('details') : show(peek ? 'closed' : 'open'))}
+                  aria-label="打开导航"
+                  onClick={() => (mobile ? dialog('drawer') : toggle('open'))}
                 >
-                  <PanelRight />
+                  {mobile ? <Menu /> : <PanelLeft />}
                 </button>
-                <button className="icon" aria-label="管理对话" onClick={() => more(session)}>
-                  <Ellipsis />
-                </button>
-              </>
-            )}
-          </div>
-        </header>
-        {space.isError && (
-          <div className="error" role="alert">
-            项目未同步，显示上次结果。<button onClick={() => void space.refetch()}>重试</button>
-          </div>
-        )}
-        {!modal && error && (
-          <div className="error" role="alert">
-            {error}
-          </div>
-        )}
-        {home ? (
-          <Home
-            projects={profile.projects}
-            host={host}
-            start={writable ? () => start() : undefined}
-            open={(p, s) => open(s, p)}
-          />
-        ) : space.isPending ? (
-          <p className="center">正在加载项目…</p>
-        ) : !session ? (
-          <div className="welcome">
-            {agents[0] && <Avatar agent={agents[0]} animated />}
-            <h1>在 {project.name} 开始对话</h1>
-            <p>{writable ? '与管家聊聊，或邀请不同角色组成会话组。' : '暂无可查看的对话。'}</p>
-            {writable && space.data && (
-              <div className="row">
-                <button className="primary" onClick={() => start()}>
-                  <SquarePen />
-                  新建对话
-                </button>
-                {admin && (
-                  <button onClick={() => edit()}>
-                    <Plus />
-                    创建成员
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        ) : (
-          <>
-            {history.error && (
-              <div className="error">
-                历史未同步 <button onClick={() => void history.refresh()}>重试</button>
-              </div>
-            )}
-            {session.paused && !session.archived && (
-              <div className="banner">队列已暂停。{writable && pause(session)}</div>
-            )}
-            <div className={'conversation' + (!session.turnCount ? ' empty' : '')}>
-              {history.pending ? (
-                <p className="center">正在读取对话…</p>
-              ) : !session.turnCount ? (
-                <div className="greeting">
-                  {members.map((a) => (
-                    <Avatar key={a.id} agent={a} animated />
-                  ))}
-                  <h1>{session.title}</h1>
-                  <p>
-                    {members.length > 1
-                      ? '用 @ 指定接收消息的成员，各自保留独立上下文。'
-                      : members[0]?.role}
-                  </p>
-                </div>
-              ) : (
-                <Transcript
-                  key={pid + ':' + session.id}
-                  {...{ history, agents: members, busy, drafts, notify, follow }}
-                  share={
-                    apps.canShare
-                      ? (text) => {
-                          apps.edit(text)
-                          dialog('share')
-                        }
-                      : undefined
-                  }
-                  apply={canSend ? apply : undefined}
-                />
               )}
-              {canSend ? (
-                <Composer
-                  key={'input:' + pid + ':' + session.id}
-                  {...{ drafts, session, apply, busy }}
-                  extras={apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined}
-                  agents={members}
-                  local={profile.host === 'local'}
-                  engines={space.data?.engines ?? []}
-                  follow={() => {
-                    follow.current = true
-                  }}
-                />
-              ) : (
-                <div className="banner">
-                  {session.archived ? '已归档' : '只读访问'}
-                  {writable && session.archived && restore(session)}
+              <span className="caption cut">{home ? '首页' : (session?.title ?? '项目空间')}</span>
+            </div>
+            <button
+              className="project"
+              aria-label={'切换项目，当前 ' + project.name}
+              onClick={() => dialog('projects')}
+            >
+              <b style={{ background: PRESET_ACCENTS[tint(pid) % PRESET_ACCENTS.length]?.color }}>
+                {initials(project.name)}
+              </b>
+              <span className="cut">{project.name}</span>
+              <ChevronDown size={14} />
+            </button>
+            <div className="row">
+              {session && (
+                <>
+                  <button
+                    className="icon"
+                    aria-label="对话详情"
+                    aria-pressed={peek}
+                    onClick={() => (narrow ? dialog('details') : show(peek ? 'closed' : 'open'))}
+                  >
+                    <PanelRight />
+                  </button>
+                  <button className="icon" aria-label="管理对话" onClick={() => more(session)}>
+                    <Ellipsis />
+                  </button>
+                </>
+              )}
+            </div>
+          </header>
+          {space.isError && (
+            <div className="error" role="alert">
+              项目未同步，显示上次结果。<button onClick={() => void space.refetch()}>重试</button>
+            </div>
+          )}
+          {!modal && error && (
+            <div className="error" role="alert">
+              {error}
+            </div>
+          )}
+          {home ? (
+            <Home
+              projects={profile.projects}
+              host={host}
+              start={writable ? () => start() : undefined}
+              open={(p, s) => open(s, p)}
+            />
+          ) : space.isPending ? (
+            <p className="center">正在加载项目…</p>
+          ) : !session ? (
+            <div className="welcome">
+              {agents[0] && <Avatar agent={agents[0]} animated />}
+              <h1>在 {project.name} 开始对话</h1>
+              <p>{writable ? '与管家聊聊，或邀请不同角色组成会话组。' : '暂无可查看的对话。'}</p>
+              {writable && space.data && (
+                <div className="row">
+                  <button className="primary" onClick={() => start()}>
+                    <SquarePen />
+                    新建对话
+                  </button>
+                  {admin && (
+                    <button onClick={() => edit()}>
+                      <Plus />
+                      创建成员
+                    </button>
+                  )}
                 </div>
               )}
             </div>
-          </>
-        )}
-      </main>
-      {peek && (
-        <aside className="right">
-          <div className="row between">
-            <strong>对话详情</strong>
-            <button aria-label="关闭详情" className="icon" onClick={() => show('closed')}>
-              <PanelRight />
-            </button>
-          </div>
-          {inspector}
-        </aside>
-      )}
-      {notice && (
-        <div className="toast" role="status">
-          {notice}
-        </div>
-      )}
-      {modal && (
-        <Sheet
-          key={modal}
-          title={titles[modal]}
-          side={modal === 'drawer'}
-          close={() => dialog()}
-          error={error}
-          busy={busy}
-        >
-          {(modal === 'apps' || modal === 'commands' || modal === 'share' || modal === 'panel') &&
-            apps.render(modal, dialog)}
-          {modal === 'drawer' && sidebar}
-          {modal === 'details' && inspector}
-          {modal === 'projects' && (
+          ) : (
             <>
-              {search}
-              {profile.projects
-                .filter((p) => match(p.name, query))
-                .map((p) => (
-                  <button key={p.id} onClick={() => open('', p.id)}>
-                    <span className="grow cut">{p.name}</span>
-                    <small>{p.id}</small>
-                    {p.id === pid && <Check />}
-                  </button>
-                ))}
-            </>
-          )}
-          {(modal === 'search' || modal === 'archive') && (
-            <>
-              {search}
-              {rows.map((s) => (
-                <div key={s.id} className="row">
-                  <button className="grow" onClick={() => open(s.id)}>
-                    <MessageSquare />
-                    <span className="cut">{s.title}</span>
-                  </button>
-                  {s.archived && writable && restore(s)}
+              {history.error && (
+                <div className="error">
+                  历史未同步 <button onClick={() => void history.refresh()}>重试</button>
                 </div>
-              ))}
-              {modal === 'search' &&
-                hits.map((t) => (
-                  <button key={t.id} onClick={() => navigate(t.seq)}>
-                    <small>#{t.seq}</small>
-                    <span className="cut">{match(t.text, query) ? t.text : t.answer}</span>
-                  </button>
-                ))}
-              {!rows.length && (modal === 'archive' || !hits.length) && <small>暂无记录</small>}
-            </>
-          )}
-          {modal === 'start' && (
-            <Start initial={subject?.id ?? 'steward'} {...{ agents, apply, busy, open }} />
-          )}
-          {(modal === 'agent' || modal === 'edit') && (
-            <AgentForm agent={subject} {...{ apply, busy }} />
-          )}
-          {modal === 'rename' && target && <Rename session={target} {...{ apply, busy }} />}
-          {modal === 'more' && target && (
-            <>
-              <strong className="cut">{target.title}</strong>
-              <button onClick={() => open(target.id)}>
-                <MessageSquare />
-                打开对话
-              </button>
-              {writable &&
-                (target.archived ? (
-                  restore(target)
+              )}
+              {session.paused && !session.archived && (
+                <div className="banner">队列已暂停。{writable && pause(session)}</div>
+              )}
+              <div className={'conversation' + (!session.turnCount ? ' empty' : '')}>
+                {history.pending ? (
+                  <p className="center">正在读取对话…</p>
+                ) : !session.turnCount ? (
+                  <div className="greeting">
+                    {members.map((a) => (
+                      <Avatar key={a.id} agent={a} animated />
+                    ))}
+                    <h1>{session.title}</h1>
+                    <p>
+                      {members.length > 1
+                        ? '用 @ 指定接收消息的成员，各自保留独立上下文。'
+                        : members[0]?.role}
+                    </p>
+                  </div>
                 ) : (
-                  <>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        void apply({ type: 'session.pin', id: target.id, value: !target.pinned })
-                      }
-                    >
-                      <Pin />
-                      {target.pinned ? '取消置顶' : '置顶对话'}
-                    </button>
-                    <button onClick={() => dialog('rename')}>
-                      <Pencil />
-                      重命名
-                    </button>
-                    {pause(target)}
-                    <button
-                      disabled={target.active || !!target.queued}
-                      onClick={() => dialog('reset')}
-                    >
-                      <RotateCcw />
-                      重置上下文
-                    </button>
-                    <button
-                      disabled={target.active || !!target.queued}
-                      onClick={() =>
-                        void apply({ type: 'session.archive', id: target.id, value: true }, () => {
-                          if (sid === target.id) open('')
-                        })
-                      }
-                    >
-                      <Archive />
-                      归档对话
-                    </button>
-                    {(target.active || !!target.queued) && (
-                      <small>执行或排队中的对话暂时不能重置或归档。</small>
-                    )}
-                  </>
-                ))}
+                  <Transcript
+                    key={pid + ':' + session.id}
+                    {...{ history, agents: members, busy, drafts, notify, follow }}
+                    share={
+                      apps.canShare
+                        ? (text) => {
+                            apps.edit(text)
+                            dialog('share')
+                          }
+                        : undefined
+                    }
+                    apply={canSend ? apply : undefined}
+                  />
+                )}
+                {canSend ? (
+                  <Composer
+                    key={'input:' + pid + ':' + session.id}
+                    {...{ drafts, session, apply, busy }}
+                    extras={
+                      apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined
+                    }
+                    agents={members}
+                    local={profile.host === 'local'}
+                    engines={space.data?.engines ?? []}
+                    follow={() => {
+                      follow.current = true
+                    }}
+                  />
+                ) : (
+                  <div className="banner">
+                    {session.archived ? '已归档' : '只读访问'}
+                    {writable && session.archived && restore(session)}
+                  </div>
+                )}
+              </div>
             </>
           )}
-          {modal === 'reset' && target && (
-            <>
-              <p>
-                「{target.title}」的历史记录会保留。下次发送时，各成员将从全新的 SDK 上下文开始。
-              </p>
-              <div className="actions">
-                <button onClick={() => dialog()}>取消</button>
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() =>
-                    void apply({ type: 'session.reset', id: target.id }, () =>
-                      notify('已重置上下文'),
-                    )
-                  }
-                >
-                  确认重置
+        </main>
+        {peek && (
+          <aside className="right">
+            <div className="row between">
+              <strong>对话详情</strong>
+              <button aria-label="关闭详情" className="icon" onClick={() => show('closed')}>
+                <PanelRight />
+              </button>
+            </div>
+            {inspector}
+          </aside>
+        )}
+        {notice && (
+          <div className="toast" role="status">
+            {notice}
+          </div>
+        )}
+        {modal && (
+          <Sheet
+            key={modal}
+            title={titles[modal]}
+            side={modal === 'drawer'}
+            close={() => dialog()}
+            error={error}
+            busy={busy}
+          >
+            {(modal === 'apps' || modal === 'commands' || modal === 'share' || modal === 'panel') &&
+              apps.render(modal, dialog)}
+            {modal === 'drawer' && sidebar}
+            {modal === 'details' && inspector}
+            {modal === 'projects' && (
+              <>
+                {search}
+                {profile.projects
+                  .filter((p) => match(p.name, query))
+                  .map((p) => (
+                    <button key={p.id} onClick={() => open('', p.id)}>
+                      <span className="grow cut">{p.name}</span>
+                      <small>{p.id}</small>
+                      {p.id === pid && <Check />}
+                    </button>
+                  ))}
+              </>
+            )}
+            {(modal === 'search' || modal === 'archive') && (
+              <>
+                {search}
+                {rows.map((s) => (
+                  <div key={s.id} className="row">
+                    <button className="grow" onClick={() => open(s.id)}>
+                      <MessageSquare />
+                      <span className="cut">{s.title}</span>
+                    </button>
+                    {s.archived && writable && restore(s)}
+                  </div>
+                ))}
+                {modal === 'search' &&
+                  hits.map((t) => (
+                    <button key={t.id} onClick={() => navigate(t.seq)}>
+                      <small>#{t.seq}</small>
+                      <span className="cut">{match(t.text, query) ? t.text : t.answer}</span>
+                    </button>
+                  ))}
+                {!rows.length && (modal === 'archive' || !hits.length) && <small>暂无记录</small>}
+              </>
+            )}
+            {modal === 'start' && (
+              <Start initial={subject?.id ?? 'steward'} {...{ agents, apply, busy, open }} />
+            )}
+            {(modal === 'agent' || modal === 'edit') && (
+              <AgentForm agent={subject} {...{ apply, busy }} />
+            )}
+            {modal === 'rename' && target && <Rename session={target} {...{ apply, busy }} />}
+            {modal === 'more' && target && (
+              <>
+                <strong className="cut">{target.title}</strong>
+                <button onClick={() => open(target.id)}>
+                  <MessageSquare />
+                  打开对话
                 </button>
-              </div>
-            </>
-          )}
-          {modal === 'settings' && (
-            <>
-              <strong>
-                {profile.user.name} · {profile.host === 'local' ? '本地 Host' : '服务端 Host'}
-              </strong>
-              <small>
-                {location.host} · {project.name} ·{' '}
-                {{ admin: '管理员', viewer: '只读成员', member: '成员' }[project.role]}
-              </small>
-              <label>
-                外观
-                <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
-                  <option value="system">跟随系统</option>
-                  <option value="light">浅色</option>
-                  <option value="dark">深色</option>
-                </select>
-              </label>
-              <div className="row wrap">
-                {PRESET_ACCENTS.map(({ name, color }) => (
+                {writable &&
+                  (target.archived ? (
+                    restore(target)
+                  ) : (
+                    <>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          void apply({ type: 'session.pin', id: target.id, value: !target.pinned })
+                        }
+                      >
+                        <Pin />
+                        {target.pinned ? '取消置顶' : '置顶对话'}
+                      </button>
+                      <button onClick={() => dialog('rename')}>
+                        <Pencil />
+                        重命名
+                      </button>
+                      {pause(target)}
+                      <button
+                        disabled={target.active || !!target.queued}
+                        onClick={() => dialog('reset')}
+                      >
+                        <RotateCcw />
+                        重置上下文
+                      </button>
+                      <button
+                        disabled={target.active || !!target.queued}
+                        onClick={() =>
+                          void apply(
+                            { type: 'session.archive', id: target.id, value: true },
+                            () => {
+                              if (sid === target.id) open('')
+                            },
+                          )
+                        }
+                      >
+                        <Archive />
+                        归档对话
+                      </button>
+                      {(target.active || !!target.queued) && (
+                        <small>执行或排队中的对话暂时不能重置或归档。</small>
+                      )}
+                    </>
+                  ))}
+              </>
+            )}
+            {modal === 'reset' && target && (
+              <>
+                <p>
+                  「{target.title}」的历史记录会保留。下次发送时，各成员将从全新的 SDK 上下文开始。
+                </p>
+                <div className="actions">
+                  <button onClick={() => dialog()}>取消</button>
                   <button
-                    key={color}
-                    className="swatch"
-                    aria-label={name}
-                    aria-pressed={accent === color}
-                    style={{ background: color }}
-                    onClick={() => changeAccent(color)}
+                    className="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void apply({ type: 'session.reset', id: target.id }, () =>
+                        notify('已重置上下文'),
+                      )
+                    }
                   >
-                    {accent === color && <Check />}
+                    确认重置
                   </button>
-                ))}
-              </div>
-              <label className="row">
-                <input
-                  type="checkbox"
-                  checked={trajectory === 'expanded'}
-                  onChange={(e) => changeTrajectory(e.target.checked ? 'expanded' : 'collapsed')}
-                />
-                完成后展开执行步骤
-              </label>
-              <button onClick={() => dialog('archive')}>
-                <Archive />
-                已归档对话
-              </button>
-              <button className="danger" onClick={disconnect}>
-                断开连接
-              </button>
-            </>
-          )}
-        </Sheet>
-      )}
-    </div>
+                </div>
+              </>
+            )}
+            {modal === 'settings' && (
+              <>
+                <strong>
+                  {profile.user.name} · {profile.host === 'local' ? '本地 Host' : '服务端 Host'}
+                </strong>
+                <small>
+                  {location.host} · {project.name} ·{' '}
+                  {{ admin: '管理员', viewer: '只读成员', member: '成员' }[project.role]}
+                </small>
+                <label>
+                  外观
+                  <select value={theme} onChange={(e) => changeTheme(e.target.value)}>
+                    <option value="system">跟随系统</option>
+                    <option value="light">浅色</option>
+                    <option value="dark">深色</option>
+                  </select>
+                </label>
+                <div className="row wrap">
+                  {PRESET_ACCENTS.map(({ name, color }) => (
+                    <button
+                      key={color}
+                      className="swatch"
+                      aria-label={name}
+                      aria-pressed={accent === color}
+                      style={{ background: color }}
+                      onClick={() => changeAccent(color)}
+                    >
+                      {accent === color && <Check />}
+                    </button>
+                  ))}
+                </div>
+                <AppearanceEditor agents={space.data?.agents} />
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={trajectory === 'expanded'}
+                    onChange={(e) => changeTrajectory(e.target.checked ? 'expanded' : 'collapsed')}
+                  />
+                  完成后展开执行步骤
+                </label>
+                <button onClick={() => dialog('archive')}>
+                  <Archive />
+                  已归档对话
+                </button>
+                <button className="danger" onClick={disconnect}>
+                  断开连接
+                </button>
+              </>
+            )}
+          </Sheet>
+        )}
+      </div>
+    </AvatarProject>
   )
 }
