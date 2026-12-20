@@ -822,3 +822,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The original App API remains compatible with an optional activation timeout, refresh and element creation. Ten lifecycle tests passed. Synchronous loops still require trusted package review.
 - Web Apps receive the approved review bridge only with an explicit grant. Async activation is bounded and enabling restores saved settings across reloads.
 - The optional review App handles offline workers, consent, queue, cancellation and plain-text advice. Browser tests used simulated receipts and verified that approval stays manual.
+- Linux arm64 Docker and Compose passed API failover, shared logout, worker permissions and byte-identical plugin export. Six Kubernetes objects passed static validation only. Schema upgrades need a maintenance window.
