@@ -21,6 +21,8 @@ Project IDs use [A-Za-z][A-Za-z0-9_-]{0,47}. Member roles admin, member and view
 {type:"agent.edit",id,name,role}
 {type:"agent.remove",id}
 {type:"session.create",title,agentIds}
+{type:"session.members",id,previous:string[],agentIds:string[]}
+{type:"session.clear",id,turnCount:number}
 {type:"session.rename",id,title}
 {type:"session.pin",id,value:boolean}
 {type:"session.archive",id,value:boolean}
@@ -29,6 +31,8 @@ Project IDs use [A-Za-z][A-Za-z0-9_-]{0,47}. Member roles admin, member and view
 {type:"turn.send",id:sessionId,text,agentId}
 {type:"turn.cancel",id:turnId}
 ```
+[Session controls](roster.md) require an unarchived session. Membership updates compare the previous ordered IDs and require an idle session. Keep agents with history. Clearing compares the total turn count, cancels waiting turns and preserves history, active work and pause state. Stale requests return 409.
+
 Agent names 1..64 bytes, roles 1..2048 bytes, titles 1..240 bytes, all nonblank. Agents cannot be removed while referenced. Refuse editing/removing the steward. Refuse editing agents in active sessions. 1..8 distinct agent IDs per session. Do not archive or reset with active or queued work. Reject sends on archived sessions and unknown agents, cap waiting turns at 20. Cancel queued directly or request cancellation of running work and pause its session. Failure and interruption pause the queue. Reset removes all provider contexts in that session but retains the transcript. Reads reflect committed writes from any client. UI uses polling with bounded pages and refresh on focus.
 - POST /v1/nodes/{project}/poll using that project's node bearer, body {instance:string,engines:string[]} with 1..2 distinct engines; returns null or {id:turnId,lease,sessionId,agentId,agentName,role,engine,text,context?:string}. No Idempotency-Key for node routes. One active lease per project initially, FIFO among eligible heads, never skip a queued turn within a session. Context is an opaque SDK identifier scoped by project/session/agent. Keep work with the same node identity across restarts. Instance is a stable machine name (1..64 ASCII letters/digits, underscore or hyphen). A different node must not take over a live instance.
 - POST /v1/nodes/{project}/heartbeat → {cancel:boolean}. Body {id,lease,answer?,steps?,context?}. Partial answer and steps are cumulative replacements. POST /v1/nodes/{project}/finish → {status:string}. Body {id,lease,status:"succeeded"|"failed"|"cancelled",answer,steps,context?,usage?,error?}. Error is one of sdk_error, context_error, cancelled, limit, offline. Only persist an SDK context for the same binding. Random lease of at least 32 bytes, check with current owner and deadline. Revoke on finish. Cancellation dominates late success. Recover expired leases (60 s) as interrupted and pause instead of replaying. All errors {code,message}, HTTP 400/401/403/404/409/413/429/503. Logs omit payloads and credentials.

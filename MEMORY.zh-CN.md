@@ -6,7 +6,7 @@
 
 用户已对齐并授权回到聊天优先的架构。Electron、网页、后续移动端及聊天渠道都是独立接入端。Rust 单线程 Host 与私有 SQLite 负责个人场景。Go 副本通过 PostgreSQL 共享团队项目。Host v1 保证关闭接入端后队列仍保留。SDK 节点单独接入，只用官方 Codex 和 Claude Agent SDK。不接 ACP、不代登、不降级传输、不在展示层放模型凭据。保留四横条、项目空间与经审核的 App 扩展。业务流程、凭据和审批由各独立产品负责。
 
-用 npm run demo:chat 隔离演示，npm run verify:chat 验证双端协议与浏览器。已验证未企业签名的 macOS arm64 预览、本地 SQLite、Go 双副本、临时 PostgreSQL、NGINX TLS 和 SDK 模拟流。下一步核验 CI 容器路径、经授权的真实模型及旧备份副本。原生移动端、IM 直连、多目录开发面板、自动编排和业务项目最终拆分尚未完成。下方试点交接属于上一阶段。
+用 npm run demo:chat 隔离演示，npm run verify:chat 验证双端协议与浏览器。已验证未企业签名的 macOS arm64 预览、本地 SQLite、Go 双副本、临时 PostgreSQL、NGINX TLS 和 SDK 模拟流。CI 已验证容器试验。可选桌面工具版及 Rust CLI 单独检查。核验经授权的真实模型及旧备份副本前请先查看[桌面迁移清单](docs/guides/main-parity.zh-CN.md)。原生移动端、IM 直连、自动编排和业务项目最终拆分尚未完成。下方试点交接属于上一阶段。
 
 先读最近记录和当前决策。交付产品另见[方案](docs/design/delivery/product.zh-CN.md)。每个功能提交同步更新这两个文件。提交遵循英文 ASCII Conventional Commits。不要写入凭据、本机路径和客户数据。
 
@@ -909,3 +909,4 @@
 - 安装独立启用的编辑 App。桌面实测外部改写冲突、取消、保留草稿、主动重载和确认保存。原生对话框响应由测试替身提供。
 - Rust Host 核对原有名单与轮次总数。16 项检查通过，覆盖 SQLite 多连接并发、重试、重启和上下文保留。
 - Go 端按项目锁串行化相同命令，13 项 PostgreSQL 竞态检查通过，4 项定向测试另连续 6 轮通过。无需改表。
+- 工作台调整成员和批量取消时复核成员顺序和轮次总数。保留显式接收者，原成员离开时阻止误投。两种 Host 与窄屏 Chrome 已用模拟引擎验证。

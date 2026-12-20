@@ -100,6 +100,40 @@ export function AgentForm({ agent, apply, busy }: { agent?: Agent; apply: Apply;
     </form>
   )
 }
+function MemberChoices({
+  agents,
+  ids,
+  setIds,
+  busy,
+}: {
+  agents: Agent[]
+  ids: string[]
+  setIds: (ids: string[]) => void
+  busy: boolean
+}) {
+  return (
+    <div className="choices">
+      {agents.map((a) => (
+        <label className="row item" key={a.id}>
+          <input
+            type="checkbox"
+            checked={ids.includes(a.id)}
+            disabled={busy || (!ids.includes(a.id) && ids.length >= 8)}
+            onChange={(e) =>
+              setIds(e.target.checked ? [...ids, a.id] : ids.filter((id) => id !== a.id))
+            }
+          />
+          <Avatar agent={a} />
+          <span className="cut">{a.name}</span>
+          <small>
+            {ids[0] === a.id ? '首位 · ' : ''}
+            {engineName[a.engine]}
+          </small>
+        </label>
+      ))}
+    </div>
+  )
+}
 export function Start({
   agents,
   initial,
@@ -133,30 +167,102 @@ export function Start({
         />
       </label>
       <small>首位成员默认接收消息，可用 @ 切换。各成员独立保留上下文。</small>
-      <div className="choices">
-        {agents.map((a) => (
-          <label className="row item" key={a.id}>
-            <input
-              type="checkbox"
-              checked={ids.includes(a.id)}
-              disabled={!ids.includes(a.id) && ids.length >= 8}
-              onChange={(e) =>
-                setIds(e.target.checked ? [...ids, a.id] : ids.filter((id) => id !== a.id))
-              }
-            />
-            <Avatar agent={a} />
-            <span className="cut">{a.name}</span>
-            <small>
-              {ids[0] === a.id ? '首位 · ' : ''}
-              {engineName[a.engine]}
-            </small>
-          </label>
-        ))}
-      </div>
+      <MemberChoices {...{ agents, ids, setIds, busy }} />
       <div className="actions">
         <small>{bytes(text) > 240 ? '名称超过 240 字节' : ids.length + ' / 8 名成员'}</small>
         <button className="primary" disabled={busy || !ids.length || !text || bytes(text) > 240}>
           {ids.length > 1 ? '创建会话组' : '创建对话'}
+        </button>
+      </div>
+    </form>
+  )
+}
+const sameMembers = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i])
+
+export function Roster({
+  agents,
+  session,
+  latest,
+  acknowledge,
+  apply,
+  busy,
+}: {
+  agents: Agent[]
+  session: Session
+  latest: Session
+  acknowledge: () => void
+  apply: Apply
+  busy: boolean
+}) {
+  const [ids, setIds] = useState(session.agentIds)
+  const name = (id: string) => agents.find((a) => a.id === id)?.name
+  const missing = ids.filter((id) => !name(id))
+  const stale = !sameMembers(latest.agentIds, session.agentIds)
+  const blocked = latest.active || latest.queued > 0
+  const disabled =
+    busy ||
+    blocked ||
+    stale ||
+    !ids.length ||
+    ids.length > 8 ||
+    !!missing.length ||
+    sameMembers(ids, session.agentIds)
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!disabled)
+          void apply({
+            type: 'session.members',
+            id: session.id,
+            previous: session.agentIds,
+            agentIds: ids,
+          })
+      }}
+    >
+      <strong className="cut">{session.title}</strong>
+      <small>选择 1 至 8 名成员。有历史记录的成员需保留，包括已取消的消息。</small>
+      <MemberChoices {...{ agents, ids, setIds, busy }} />
+      <label>
+        默认接收者
+        <select
+          disabled={busy || !ids.length}
+          value={ids[0] ?? ''}
+          onChange={(e) => setIds([e.target.value, ...ids.filter((id) => id !== e.target.value)])}
+        >
+          {!ids.length && <option value="">请先选择成员</option>}
+          {ids.map((id) => (
+            <option key={id} value={id}>
+              {name(id) ?? '已移除的成员'}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!!missing.length && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setIds(ids.filter((id) => !!name(id)))}
+        >
+          从选择中移除已离开项目的成员
+        </button>
+      )}
+      {!busy && stale && (
+        <>
+          <small role="status">
+            成员已变化。当前顺序为{latest.agentIds.map(name).join('、')}。请核对后再保存。
+          </small>
+          <button type="button" onClick={acknowledge}>
+            已核对，保留我的选择
+          </button>
+        </>
+      )}
+      {blocked && <small>执行或排队中的对话暂时不能调整成员。</small>}
+      <div className="actions">
+        <small>{ids.length} / 8 名成员</small>
+        <button className="primary" disabled={disabled}>
+          保存成员
         </button>
       </div>
     </form>

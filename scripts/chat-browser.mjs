@@ -124,6 +124,158 @@ async function verifyApps(p, { tmp, kind, web }) {
   await expect(input).toHaveValue(/第二版模板/)
   await input.fill('')
 }
+async function verifyRoster(p, { command, space, poll, call, node, group }) {
+  const click = (name) => button(p, name).click()
+  const sheet = p.getByRole('dialog')
+  const editor = p.getByLabel('消息', { exact: true })
+  const select = sheet.getByRole('combobox', { name: '默认接收者' })
+  const architect = sheet.getByRole('checkbox', { name: /架构师/ })
+  const steward = sheet.getByRole('checkbox', { name: /管家/ })
+  const save = button(sheet, '保存成员')
+  const manage = async () => {
+    await click('管理对话')
+    await click('调整会话成员')
+    await expect(save).toBeDisabled()
+  }
+  const fits = async () => {
+    assert.ok(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth))
+  }
+  const finish = (job) =>
+    call(
+      'nodes/VO/finish',
+      {
+        id: job.id,
+        lease: job.lease,
+        status: 'succeeded',
+        answer: '已完成测试',
+        steps: [],
+      },
+      node,
+    )
+  // A prior author cannot be removed, even when that turn is outside the latest page.
+  await manage()
+  await architect.uncheck()
+  await save.click()
+  await expect(sheet.getByRole('alert')).toContainText('历史记录')
+  await expect(architect).not.toBeChecked()
+  await p.keyboard.press('Escape')
+
+  const title = '队列复核'
+  await click('新建对话')
+  await sheet.getByLabel('对话名称').fill(title)
+  await button(sheet, '创建对话').click()
+  await expect(p.locator('header .caption')).toHaveText(title)
+  const { id } = (await space()).sessions.find((s) => s.title === title)
+  const history = () => call('projects/VO/sessions/' + id)
+  await p.setViewportSize({ width: 570, height: 720 })
+  await editor.fill('默认接收者草稿')
+  await manage()
+  await steward.uncheck()
+  await expect(save).toBeDisabled()
+  await expect(select).toBeDisabled()
+  await steward.check()
+  await architect.check()
+  await select.selectOption({ label: '架构师' })
+  await fits()
+  // Make the other client win *after* the local review, before the Host commits.
+  await p.route(
+    '**/commands',
+    async (route) => {
+      await command({
+        type: 'session.members',
+        id,
+        previous: ['steward'],
+        agentIds: group.agentIds,
+      })
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await save.click()
+  await expect(sheet.getByRole('alert')).toContainText('调整未生效')
+  await expect(select).toHaveValue(group.agentIds[1])
+  await click('已核对，保留我的选择')
+  await save.click()
+  await expect(sheet).toHaveCount(0)
+  await expect(editor).toHaveValue('默认接收者草稿')
+  await button(p, '选择成员，当前 架构师').waitFor()
+  await click('发送')
+  await expect(editor).toHaveValue('')
+  const first = await poll()
+  assert.equal(first.engine, 'claude')
+  assert.equal(first.text, '默认接收者草稿')
+  await finish(first)
+  await p.locator('article').getByText('已完成测试').waitFor()
+
+  // An explicit mention of even the old default must survive a default change.
+  await editor.fill('@架构师')
+  await editor.press('Enter')
+  await editor.fill('指定成员的草稿')
+  await p.emulateMedia({ colorScheme: 'dark' })
+  await p.setViewportSize({ width: 320, height: 690 })
+  await manage()
+  await select.selectOption({ label: '管家' })
+  await fits()
+  await save.click()
+  await expect(sheet).toHaveCount(0)
+  await expect(editor).toHaveValue('指定成员的草稿')
+  await button(p, '选择成员，当前 架构师').waitFor()
+  await editor.fill('@管家')
+  await editor.press('Enter')
+  await editor.fill('保留草稿，不得改投')
+  await manage()
+  await steward.uncheck()
+  await save.click()
+  await expect(sheet).toHaveCount(0)
+  await expect(editor).toHaveValue('保留草稿，不得改投')
+  await expect(button(p, '发送')).toBeDisabled()
+  await click('重新选择成员')
+  await p.getByRole('option', { name: /架构师/ }).click()
+  await click('发送')
+  await expect(editor).toHaveValue('')
+  const running = await poll()
+  assert.equal(running.text, '保留草稿，不得改投')
+  await click('管理对话')
+  await click('暂停队列')
+  await expect(sheet).toHaveCount(0)
+  await editor.fill('排队一')
+  await click('发送')
+  await expect(editor).toHaveValue('')
+  await click('管理对话')
+  await expect(button(sheet, '调整会话成员')).toBeDisabled()
+  await click('取消全部排队消息')
+  await expect(sheet).toContainText('「队列复核」中等待执行的 1 条消息')
+  await fits()
+  await click('返回')
+  assert.equal((await history()).session.queued, 1)
+  await click('取消全部排队消息')
+  await p.route(
+    '**/commands',
+    async (route) => {
+      await command({ type: 'turn.send', id, text: '排队二' })
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  await click('确认取消排队')
+  await expect(sheet.getByRole('alert')).toContainText('队列已变化')
+  await expect(button(sheet, '确认取消排队')).toBeDisabled()
+  assert.equal((await history()).session.queued, 2)
+  await click('返回')
+  await click('取消全部排队消息')
+  await expect(sheet).toContainText('等待执行的 2 条消息')
+  await click('确认取消排队')
+  await expect(sheet).toHaveCount(0)
+  await expect(button(p, '取消排队')).toHaveCount(0)
+  const cleared = await history()
+  assert.deepEqual(
+    cleared.turns.map((t) => t.status),
+    ['succeeded', 'running', 'cancelled', 'cancelled'],
+  )
+  assert.ok(cleared.session.paused && cleared.session.active)
+  assert.equal(cleared.session.queued, 0)
+  await finish(running)
+}
 export async function verifyBrowser(env) {
   const { origin, peer, admin, viewer, node } = env
   const browser = await chromium.launch({ channel: process.env.VIBEONE_BROWSER || undefined })
@@ -228,6 +380,10 @@ export async function verifyBrowser(env) {
     await login(phone, peer, viewer)
     await phone.getByText('正在生成', { exact: true }).waitFor()
     await expect(phone.locator('.box')).toHaveCount(0)
+    await button(phone, '管理对话').click()
+    await expect(button(phone, '调整会话成员')).toHaveCount(0)
+    await expect(button(phone, '取消全部排队消息')).toHaveCount(0)
+    await phone.keyboard.press('Escape')
     await call(
       'nodes/VO/finish',
       {
@@ -293,6 +449,7 @@ export async function verifyBrowser(env) {
     await button(again, '恢复对话').click()
     await again.locator('.box textarea').waitFor()
     assert.equal((await space()).sessions.find((s) => s.id === group.id).archived, false)
+    await verifyRoster(again, { command, space, poll, call, node, group })
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

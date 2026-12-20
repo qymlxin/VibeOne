@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   Check,
   ChevronDown,
+  CircleX,
   Ellipsis,
   PanelsTopLeft,
   Home as House,
@@ -23,10 +24,18 @@ import {
   SquarePen,
   Users,
 } from 'lucide-react'
-import { engineName, match, type Agent, type Host, type Profile, type Session } from './host.ts'
+import {
+  engineName,
+  HostError,
+  match,
+  type Agent,
+  type Host,
+  type Profile,
+  type Session,
+} from './host.ts'
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
-import { AgentForm, Rename, Start } from './forms.tsx'
+import { AgentForm, Rename, Roster, Start } from './forms.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
 import { Puzzle } from 'lucide-react'
@@ -39,6 +48,8 @@ const titles = {
   agent: '创建成员',
   edit: '编辑成员',
   rename: '重命名对话',
+  members: '调整会话成员',
+  clear: '取消全部排队消息？',
   reset: '重置上下文',
   projects: '切换项目',
   archive: '已归档对话',
@@ -98,7 +109,7 @@ export function Workspace({
   const [modal, setModal] = useState<Modal>(),
     [query, filter] = useState(''),
     [subject, select] = useState<Agent>(),
-    [target, manage] = useState<Session>()
+    [snapshot, manage] = useState<Session>()
   const [error, warn] = useState(''),
     [notice, notify] = useState(''),
     [busy, wait] = useState(false)
@@ -123,6 +134,13 @@ export function Workspace({
     sessions = space.data?.sessions ?? []
   useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
   const active = sessions.filter((s) => !s.archived)
+  const latest =
+    snapshot && (modal === 'more' || modal === 'members' || modal === 'clear')
+      ? sessions.find((s) => s.id === snapshot.id)
+      : undefined
+  // Opening an action freezes exactly what the user reviewed. Polling may
+  // reveal a conflict, but must not silently advance the mutation's guard.
+  const target = modal === 'more' ? latest : snapshot
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id
   const history = useHistory(host, pid, session)
@@ -178,9 +196,9 @@ export function Workspace({
     select(a)
     dialog(a ? 'edit' : 'agent')
   }
-  function more(s: Session) {
+  function more(s: Session, next: 'more' | 'members' | 'clear' | 'rename' | 'reset' = 'more') {
     manage(s)
-    dialog('more')
+    dialog(next)
   }
   function navigate(seq: number) {
     dialog()
@@ -219,11 +237,24 @@ export function Workspace({
       await cache.invalidateQueries({ queryKey: ['space', pid] })
       if (sid && command.type.startsWith('turn.'))
         void cache.invalidateQueries({ queryKey: ['history', pid, sid] })
+      if (command.type === 'session.clear')
+        void cache.invalidateQueries({ queryKey: ['history', pid, command.id] })
       lock.current = false
       dialog()
       after?.(result)
     } catch (e) {
-      warn(e instanceof Error ? e.message : '操作失败，请重试。')
+      if (
+        e instanceof HostError &&
+        e.status === 409 &&
+        (command.type === 'session.members' || command.type === 'session.clear')
+      ) {
+        void cache.invalidateQueries({ queryKey: ['space', pid] })
+        warn(
+          command.type === 'session.members'
+            ? '调整未生效。请保留有历史记录的成员，并核对当前成员和执行状态。'
+            : '队列已变化，未取消任何消息。请返回重新核对。',
+        )
+      } else warn(e instanceof Error ? e.message : '操作失败，请重试。')
     } finally {
       lock.current = false
       wait(false)
@@ -657,6 +688,53 @@ export function Workspace({
               <AgentForm agent={subject} {...{ apply, busy }} />
             )}
             {modal === 'rename' && target && <Rename session={target} {...{ apply, busy }} />}
+            {(modal === 'members' || modal === 'clear') &&
+              target &&
+              writable &&
+              (!latest || latest.archived ? (
+                <p role="alert">对话已归档或不可用。</p>
+              ) : modal === 'members' ? (
+                <Roster
+                  {...{ agents, apply, busy, latest }}
+                  session={target}
+                  acknowledge={() => {
+                    manage(latest)
+                    warn('')
+                  }}
+                />
+              ) : (
+                <>
+                  <p style={{ overflowWrap: 'anywhere' }}>
+                    将取消「{target.title}」中等待执行的 {target.queued}{' '}
+                    条消息。正在执行的任务、暂停状态和历史记录会保留。
+                  </p>
+                  {!busy && !error && latest.turnCount !== target.turnCount && (
+                    <small role="status">队列已变化，请返回重新核对。</small>
+                  )}
+                  <div className="actions">
+                    <button disabled={busy} onClick={() => more(latest)}>
+                      返回
+                    </button>
+                    <button
+                      className="danger"
+                      disabled={busy || latest.turnCount !== target.turnCount}
+                      onClick={() =>
+                        void apply(
+                          {
+                            type: 'session.clear',
+                            id: target.id,
+                            turnCount: target.turnCount,
+                          },
+                          () => notify('已取消排队消息'),
+                        )
+                      }
+                    >
+                      确认取消排队
+                    </button>
+                  </div>
+                </>
+              ))}
+            {modal === 'more' && !target && <p role="alert">对话已不可用。</p>}
             {modal === 'more' && target && (
               <>
                 <strong className="cut">{target.title}</strong>
@@ -678,14 +756,31 @@ export function Workspace({
                         <Pin />
                         {target.pinned ? '取消置顶' : '置顶对话'}
                       </button>
-                      <button onClick={() => dialog('rename')}>
+                      <button onClick={() => more(target, 'rename')}>
                         <Pencil />
                         重命名
                       </button>
+                      <button
+                        disabled={busy || target.active || !!target.queued}
+                        onClick={() => more(target, 'members')}
+                      >
+                        <Users />
+                        调整会话成员
+                      </button>
                       {pause(target)}
+                      {target.queued > 0 && (
+                        <button
+                          className="danger"
+                          disabled={busy}
+                          onClick={() => more(target, 'clear')}
+                        >
+                          <CircleX />
+                          取消全部排队消息
+                        </button>
+                      )}
                       <button
                         disabled={target.active || !!target.queued}
-                        onClick={() => dialog('reset')}
+                        onClick={() => more(target, 'reset')}
                       >
                         <RotateCcw />
                         重置上下文
@@ -705,7 +800,7 @@ export function Workspace({
                         归档对话
                       </button>
                       {(target.active || !!target.queued) && (
-                        <small>执行或排队中的对话暂时不能重置或归档。</small>
+                        <small>执行或排队中的对话暂时不能调整成员、重置或归档。</small>
                       )}
                     </>
                   ))}

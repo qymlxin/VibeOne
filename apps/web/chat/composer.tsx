@@ -12,7 +12,9 @@ import {
 } from './host.ts'
 import { Avatar } from './avatar.tsx'
 import type { Apply } from './ui.tsx'
-type Draft = { text: string; agentId: string }
+// Only explicit mentions and handoffs pin the recipient. Plain drafts follow
+// a change of the session default, including while this composer is unmounted.
+type Draft = { text: string; agentId?: string }
 export class Drafts {
   readonly data = new Map<string, Draft>()
   insert?: (text: string, recipient?: string) => void
@@ -62,17 +64,22 @@ export function Composer({
   follow: () => void
 }) {
   const saved = drafts.data.get(session.id)
-  const [draft, set] = useState<Draft>(saved ?? { text: '', agentId: agents[0]!.id })
+  const [draft, set] = useState<Draft>(saved ?? { text: '' })
   const [suggest, show] = useState<Trigger>(),
     [index, pick] = useState(0),
     [problem, warn] = useState('')
-  const current = agents.find((a) => a.id === draft.agentId) ?? agents[0]!
-  const online = engines.includes(current.engine)
+  const current = draft.agentId ? agents.find((a) => a.id === draft.agentId) : agents[0]
+  const online = current && engines.includes(current.engine)
   const input = useRef<HTMLTextAreaElement>(null),
     file = useRef<HTMLInputElement>(null)
   const length = bytes(draft.text.trim())
   const valid =
-    length > 0 && length <= 32000 && !busy && !draft.text.includes('\0') && session.queued < 20
+    !!current &&
+    length > 0 &&
+    length <= 32000 &&
+    !busy &&
+    !draft.text.includes('\0') &&
+    session.queued < 20
   const options: Option[] = !suggest
     ? []
     : (suggest.kind === '@'
@@ -107,7 +114,7 @@ export function Composer({
     if (!suggest) return
     change({
       text: draft.text.slice(0, suggest.from) + option.text + draft.text.slice(suggest.to),
-      agentId: option.agent?.id ?? current.id,
+      agentId: option.agent?.id ?? draft.agentId,
     })
     show(undefined)
     focus(suggest.from + option.text.length)
@@ -158,7 +165,7 @@ export function Composer({
       { type: 'turn.send', id: session.id, text: draft.text.trim(), agentId: current.id },
       () => {
         if (drafts.data.get(session.id) === draft) {
-          const cleared = { text: '', agentId: current.id }
+          const cleared = { text: '', agentId: draft.agentId }
           change(cleared)
           show(undefined)
           follow()
@@ -279,12 +286,12 @@ export function Composer({
           </button>
           <button
             className="target"
-            aria-label={'选择成员，当前 ' + current.name}
+            aria-label={current ? '选择成员，当前 ' + current.name : '重新选择成员'}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => menu('@')}
           >
             <AtSign />
-            <span className="cut">{current.name}</span>
+            <span className="cut">{current?.name ?? '请选择成员'}</span>
             <ChevronDown size={13} />
           </button>
           {extras}
@@ -311,11 +318,17 @@ export function Composer({
           </button>
         </div>
       )}
-      <small className="foot">
-        {local ? '本地' : '服务端'} Host · {engineName[current.engine]}{' '}
-        {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
-        {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
-      </small>
+      {current ? (
+        <small className="foot">
+          {local ? '本地' : '服务端'} Host · {engineName[current.engine]}{' '}
+          {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
+          {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
+        </small>
+      ) : (
+        <small className="foot danger" role="alert">
+          原接收者已离开这场对话，请用 @ 重新选择成员。
+        </small>
+      )}
     </div>
   )
 }
