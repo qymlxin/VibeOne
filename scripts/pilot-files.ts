@@ -31,6 +31,7 @@ export const productPaths = [
   'crates/client-core',
   'crates/history-import',
   'crates/local-host',
+  'crates/workspace-tools',
   'deploy',
   'docs/README.md',
   'docs/README.zh-CN.md',
