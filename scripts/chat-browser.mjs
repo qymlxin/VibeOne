@@ -346,11 +346,29 @@ export async function verifyBrowser(env) {
     await input.fill('输入法编辑')
     await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
     await expect(input).toHaveValue('输入法编辑')
+    // Select the whole draft on the very first frame containing the attachment.
+    // A late caret reset must not turn a replacement into an accidental append.
+    const attached = '输入法编辑\n附件「notes.md」\n本地引用\n'
+    await input.evaluate((el, text) => {
+      const select = () => {
+        if (el.value === text) el.select()
+        else if (el.isConnected) requestAnimationFrame(select)
+      }
+      requestAnimationFrame(select)
+    }, attached)
     await p
       .locator('.box input[type=file]')
       .setInputFiles({ name: 'notes.md', mimeType: 'text/plain', buffer: Buffer.from('本地引用') })
-    await expect(input).toHaveValue(/本地引用/)
+    await expect(input).toHaveValue(attached)
+    const selection = await input.evaluate(
+      (el) =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => resolve([el.selectionStart, el.selectionEnd])),
+        ),
+    )
+    assert.deepEqual(selection, [0, attached.length])
     await input.fill('接续测试')
+    await expect(input).toHaveValue('接续测试')
     let drop = true
     await p.route('**/commands', async (route) => {
       if (!drop) return route.continue()

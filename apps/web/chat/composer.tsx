@@ -72,6 +72,7 @@ export function Composer({
   const online = current && engines.includes(current.engine)
   const input = useRef<HTMLTextAreaElement>(null),
     file = useRef<HTMLInputElement>(null)
+  const pendingCaret = useRef<{ draft: Draft; position: number } | undefined>(undefined)
   const length = bytes(draft.text.trim())
   const valid =
     !!current &&
@@ -91,7 +92,8 @@ export function Composer({
           }))
         : templates
       ).filter((o) => match(o.label + ' ' + o.detail, suggest.query))
-  function change(next: Draft) {
+  function change(next: Draft, position?: number) {
+    pendingCaret.current = position === undefined ? undefined : { draft: next, position }
     drafts.data.set(session.id, next)
     set(next)
     warn('')
@@ -101,23 +103,16 @@ export function Composer({
     pick(0)
     show(trigger(text, caret))
   }
-  function focus(position: number) {
-    requestAnimationFrame(() => {
-      const el = input.current
-      if (el) {
-        el.focus()
-        el.setSelectionRange(position, position)
-      }
-    })
-  }
   function choose(option: Option) {
     if (!suggest) return
-    change({
-      text: draft.text.slice(0, suggest.from) + option.text + draft.text.slice(suggest.to),
-      agentId: option.agent?.id ?? draft.agentId,
-    })
+    change(
+      {
+        text: draft.text.slice(0, suggest.from) + option.text + draft.text.slice(suggest.to),
+        agentId: option.agent?.id ?? draft.agentId,
+      },
+      suggest.from + option.text.length,
+    )
     show(undefined)
-    focus(suggest.from + option.text.length)
   }
   function menu(kind: '/' | '@') {
     const at = input.current?.selectionStart ?? draft.text.length
@@ -129,14 +124,21 @@ export function Composer({
     const el = input.current!
     el.style.height = '0px'
     el.style.height = Math.max(54, Math.min(180, el.scrollHeight + 3)) + 'px'
+    // Set the caret with the matching value commit. A later animation frame
+    // could overwrite a fresh user selection just before replacement input.
+    if (pendingCaret.current?.draft === draft) {
+      const { position } = pendingCaret.current
+      pendingCaret.current = undefined
+      el.focus()
+      el.setSelectionRange(position, position)
+    }
     drafts.insert = (chunk: string, recipient?: string) => {
       const d = drafts.data.get(session.id) ?? draft
       const text = d.text + (d.text ? '\n' : '') + chunk
       if (bytes(text) > 32000 || text.includes('\0'))
         throw Error('合并草稿超过 32,000 字节或含无效字符，请缩短或修改正文。')
-      change({ text, agentId: recipient ?? d.agentId })
+      change({ text, agentId: recipient ?? d.agentId }, text.length)
       show(undefined)
-      focus(text.length)
     }
     return () => {
       drafts.insert = undefined
@@ -166,10 +168,9 @@ export function Composer({
       () => {
         if (drafts.data.get(session.id) === draft) {
           const cleared = { text: '', agentId: draft.agentId }
-          change(cleared)
+          change(cleared, 0)
           show(undefined)
           follow()
-          focus(0)
         }
       },
     )
