@@ -833,3 +833,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Reviewed the original desktop project and composer behavior, rendered the light 1400px and dark 360px chat prototype in Chrome and verified narrow navigation. Keep the original four bars.
 - The typed same-origin chat client holds its key in memory, reuses ambiguous operation IDs and guards transcript page joins. Three targeted tests passed.
 - The optional TypeScript node runs independently of either Host. Isolate workspaces and credentials and bind SDK sessions to the actor, conversation and node. Six offline SDK adapter tests passed without live model requests.
+- Go Host uses PostgreSQL transactions for command receipts, queue ownership and isolated SDK bindings. Six race-detector passes on a disposable PostgreSQL 16 database covered two replicas, duplicate submissions and concurrent claims.
