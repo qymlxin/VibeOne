@@ -30,14 +30,18 @@ try {
   for (const [name, programs] of Object.entries({
     personal: ['vibeone-local'],
     server: ['chat-host'],
-    tools: ['vibeone-history-import', 'chat-intake'],
+    tools: ['vibeone-history-import', 'vibeone-chat', 'chat-intake'],
   })) {
     const dir = join(build, name)
     mkdirSync(dir)
     for (const program of programs) {
       const output = join(dir, program)
       if (program.startsWith('vibeone-')) {
-        const root = program === 'vibeone-local' ? 'crates/local-host' : 'crates/history-import'
+        const root = {
+          'vibeone-local': 'crates/local-host',
+          'vibeone-chat': 'crates/chat-cli',
+          'vibeone-history-import': 'crates/history-import',
+        }[program]
         run(root, 'cargo', ['build', '--locked', '--release', '--target-dir', 'target'])
         cpSync(join(root, 'target', 'release', program), output)
       } else {

@@ -28,6 +28,7 @@ export const productPaths = [
   'assets/brand',
   'compose.yaml',
   'clients/desktop',
+  'crates/chat-cli',
   'crates/client-core',
   'crates/history-import',
   'crates/local-host',

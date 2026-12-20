@@ -28,7 +28,7 @@ export VIBEONE_TEST_DSN="$CHAT_TEST_DATABASE_URL"
   go vet ./cmd/chat-intake
   go test -race -count=1 ./cmd/chat-intake
 )
-for project in local-host history-import workspace-tools; do
+for project in local-host history-import workspace-tools chat-cli; do
   (
     cd "crates/$project"
     cargo fmt --check
