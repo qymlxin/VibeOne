@@ -95,10 +95,17 @@ fn stored(r: &Row<'_>, i: usize) -> rusqlite::Result<Value> {
     serde_json::from_str(&json).map_err(|_| rusqlite::Error::InvalidQuery)
 }
 
-const SESSIONS:&str="SELECT s.id,s.title,s.pinned,s.archived,s.paused,s.updated,s.count,
- (SELECT json_group_array(agent ORDER BY position) FROM members m WHERE m.project=s.project AND m.session=s.id),
- (SELECT count(*) FROM turns t WHERE t.project=s.project AND t.session=s.id AND status='queued'),
- EXISTS(SELECT 1 FROM turns t WHERE t.project=s.project AND t.session=s.id AND lease IS NOT NULL)
+// There is at most one live turn per project. Resolve it once through the
+// partial index. A correlated project/session lookup visits every old turn
+// when no work is running, even though no transcript is being requested.
+const SESSIONS: &str = "
+ SELECT s.id,s.title,s.pinned,s.archived,s.paused,s.updated,s.count,
+   (SELECT json_group_array(agent ORDER BY position)
+      FROM members m WHERE m.project=s.project AND m.session=s.id),
+   (SELECT count(*) FROM turns t INDEXED BY heads
+      WHERE t.project=s.project AND t.session=s.id AND status='queued'),
+   COALESCE(s.id=(SELECT session FROM turns INDEXED BY single_lease
+      WHERE project=?1 AND lease IS NOT NULL),0)
  FROM sessions s WHERE s.project=?1";
 fn session(row: &Row<'_>) -> rusqlite::Result<Value> {
     Ok(
@@ -195,4 +202,22 @@ pub fn touch(db: &Connection, p: &str, id: &str, now: i64) -> Result<()> {
         params![p, id, now],
     )?;
     Ok(())
+}
+
+#[test]
+fn listing_sessions_never_walks_terminal_turns() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch(include_str!("schema.sql")).unwrap();
+    let mut query = db
+        .prepare(&format!("EXPLAIN QUERY PLAN {SESSIONS}"))
+        .unwrap();
+    let plan = query
+        .query_map(["VO"], |row| row.get::<_, String>(3))
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap()
+        .join("\n");
+    assert!(plan.contains("single_lease"), "{plan}");
+    assert!(plan.contains("heads"), "{plan}");
+    assert!(!plan.contains("sqlite_autoindex_turns"), "{plan}");
 }
