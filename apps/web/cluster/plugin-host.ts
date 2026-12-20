@@ -6,6 +6,8 @@ import {
 import type { Json } from '../../../packages/plugin-sdk/src/protocol.ts'
 import type { Requirement } from '../../../packages/contracts/model.ts'
 import { acceptanceProgress } from '../../../packages/contracts/model.ts'
+import { createElement, type ReactNode } from 'react'
+import { reviewer } from './reviewer.ts'
 import { createRegistry } from './core.ts'
 export type Settings = Record<string, string | boolean>
 type Contribution = { id: string; title: string }
@@ -40,8 +42,18 @@ type Active = { entry: Entry; registration: AppRegistration }
 async function load(bundle: Bundle): Promise<AppDefinition> {
   if (!/^[a-f0-9]{64}$/.test(bundle.digest)) throw Error('无效的包摘要')
   const url = '/extensions/' + bundle.digest + '/app.mjs'
-  const module = await import(/* @vite-ignore */ url)
-  return module.default
+  let timer: number | undefined
+  try {
+    const module = await Promise.race([
+      import(/* @vite-ignore */ url),
+      new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(Error('插件加载超时')), 8000)
+      }),
+    ])
+    return module.default
+  } finally {
+    window.clearTimeout(timer)
+  }
 }
 
 // The host lasts for one signed-in project, independent of the current tab.
@@ -112,14 +124,19 @@ export class ProjectHost {
     registry.disable(id, registry.active(id))
     this.active.delete(id)
     this.publish()
-    await this.runtime.unload(id)
+    void this.runtime.unload(id).catch(() => this.notify('插件清理失败'))
   }
   private async activate(next: Entry, commit?: () => Promise<void>) {
     const { id, generation, installed } = next
     if (!installed) throw Error('缺少插件包')
     const m = installed.manifest
     if (this.active.get(id)?.entry.generation === generation && !commit) return
-    if (m.id !== id || m.permissions.length !== 1 || m.permissions[0] !== 'workspace.read')
+    const review = m.permissions.length === 2 && m.permissions[1] === 'review.assist'
+    if (
+      m.id !== id ||
+      (!review && m.permissions.length !== 1) ||
+      m.permissions[0] !== 'workspace.read'
+    )
       throw Error('不支持该插件权限')
     const registry = await (this.registry ??= createRegistry())
     const local = Math.max(generation, registry.highest(id) + 1)
@@ -149,17 +166,25 @@ export class ProjectHost {
             },
           },
           ui: {
+            element: (tag, props, ...children) =>
+              createElement(tag, props, ...(children as ReactNode[])),
+            refresh: () => {
+              if (current()) this.publish()
+            },
             notify: (text) => {
               if (current()) this.notify(String(text).slice(0, 240))
             },
             getTheme: () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'),
           },
-          invokeWorker: async () => {
-            throw Error('该插件没有工作进程权限')
-          },
+          invokeWorker: review
+            ? reviewer(this.project, () => (current() ? this.current : null))
+            : async () => {
+                throw Error('该插件没有工作进程权限')
+              },
         },
         [...panels, ...commands],
         next.config,
+        5000,
       )
       if (panels.length !== candidate.panels.size || commands.length !== candidate.commands.size)
         throw Error('已声明的面板或命令未完成注册')
@@ -167,13 +192,14 @@ export class ProjectHost {
       await commit?.()
       if (this.closed || !next.enabled) {
         registry.abort(id, local)
-        await candidate.scope.dispose()
+        void candidate.scope.dispose().catch(() => this.notify('插件清理失败'))
         return
       }
       registry.commit(id, local)
       this.runtime.publish(candidate)
       live = true
       this.active.set(id, { entry: next, registration: candidate })
+      if (this.current) this.runtime.emit('requirement.changed', structuredClone(this.current))
       this.publish()
     } catch (e) {
       if (registry.active(id) !== local) {
@@ -182,9 +208,11 @@ export class ProjectHost {
         } catch {
           /* Already aborted while closing. */
         }
-        await candidate?.scope.dispose().catch(() => {})
+        void candidate?.scope.dispose().catch(() => {})
       }
-      if (e instanceof Error && /^(Undeclared|Duplicate)/.test(e.message))
+      if (e instanceof Error && e.message === 'App activation timed out')
+        throw Error('插件激活超时，未应用更改')
+      if (e instanceof Error && /^(Undeclared|Invalid or duplicate)/.test(e.message))
         throw Error('插件注册与声明不一致，未应用更改')
       throw e
     }
@@ -220,7 +248,7 @@ export class ProjectHost {
         installed: replace ? entry.candidate : entry.installed,
         enabled: action === 'install' || action === 'enable' || entry.enabled,
         generation: entry.generation + 1,
-        config,
+        config: action === 'enable' ? entry.config : config,
       }
       await this.activate(next, commit)
     })

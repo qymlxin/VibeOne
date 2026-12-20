@@ -211,6 +211,9 @@ function Inspector({
       ))}
       <h3>项目权限</h3>
       <p>读取当前需求编号、阶段、任务依赖与验收计数</p>
+      {m.permissions.includes('review.assist') && (
+        <p>查看授权范围内的辅助评审，按需发起或取消只读评审。调用模型可能产生费用。</p>
+      )}
       {admin && Object.keys(m.config ?? {}).length > 0 && (
         <fieldset disabled={locked}>
           <legend>项目设置</legend>

@@ -20,3 +20,9 @@ Compute SHA-256 over the original manifest bytes, a zero byte, then the original
 4. Installation state, audit and pending events commit together. No settings, source text or raw validation input enter event summaries. The client publishes only its prepared generation and disposes prior registrations through the SDK.
 
 Isolated tests cover malformed manifests, missing approval, stale candidate digests, competing installations, project isolation, failed updates, reinstalls, immutable module integrity and rejected filesystem entries.
+
+## Browser services
+
+A read-only panel can use `workspace.read` to obtain a copied snapshot of the selected requirement ID, stage, revision, task graph and acceptance counts. The two [local examples](../../../examples/cluster-plugins/) use no other permission. The optional [review App](cluster-review-assist.md) declares `["workspace.read","review.assist"]` in this order. It can also request a projection, a review or cancellation using `review.status`, `review.queue` and `review.cancel`. The project policy, member roles and server grant remain authoritative.
+
+The host waits up to eight seconds for module import and five seconds for asynchronous activation. A late completion cannot replace the active generation. Unloading removes contributions immediately and starts cleanup. Re-enabling uses saved project settings. These timers cannot preempt synchronous JavaScript. Use `ctx.scope.add` to register cleanup and `ctx.hooks.on('requirement.changed', ...)` to discard stale work on navigation. The optional `ui.element` and `ui.refresh` use the host's rendering environment.
