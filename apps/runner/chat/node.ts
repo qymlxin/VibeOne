@@ -51,6 +51,7 @@ export async function runTurn(
     usage: Usage | undefined,
     error: Problem | undefined
   let lost = false
+  let verifyRoot: (() => void) | undefined
   const snapshot = (final = false): Snapshot => ({
     id: job.id,
     lease: job.lease,
@@ -71,6 +72,13 @@ export async function runTurn(
       lost = true
       interrupt('offline')
     }
+    if (!controller.signal.aborted) {
+      try {
+        verifyRoot?.()
+      } catch (cause) {
+        interrupt(cause instanceof Failure ? cause.code : 'offline')
+      }
+    }
   }
   async function monitor() {
     while (!stop.signal.aborted && !controller.signal.aborted) {
@@ -89,16 +97,26 @@ export async function runTurn(
     if (signal.aborted) shutdown()
     const key = settings.keys[job.engine]
     if (!key) throw new Failure('offline')
+    await heartbeat()
+    controller.signal.throwIfAborted()
+    // Inspect after the network round trip. A changed checkout must not pass
+    // admission based on a scan made before the Host answered.
+    const scan = performance.now()
     try {
-      checkWorkspace(settings.workspace)
+      const selected = settings.selectRoot(job.sessionId)
+      selected.verify()
+      checkWorkspace(selected.path)
     } catch {
       throw new Failure('offline')
     }
-    await heartbeat()
-    controller.signal.throwIfAborted()
+    if (performance.now() - scan > 10_000) {
+      await heartbeat()
+      controller.signal.throwIfAborted()
+    }
     const local = session(settings, job)
+    verifyRoot = local.verify
     const input: Input = {
-      cwd: settings.workspace,
+      cwd: local.workspace,
       home: local.home,
       key,
       controller,
@@ -129,6 +147,7 @@ export async function runTurn(
     if (job.engine === 'codex') await codex(input, output, providers.codex)
     else if (job.engine === 'claude') await claude(input, output, providers.claude)
     else throw new Failure('offline')
+    local.verify()
     if (!answer.trim() || !context || !usage) throw new Failure('sdk_error')
   } catch (cause) {
     error ??=

@@ -3,7 +3,6 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   readdirSync,
   realpathSync,
   writeFileSync,
@@ -11,6 +10,7 @@ import {
 import { homedir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 import type { Claim, Engine, Problem } from './host.ts'
+import { directoryId, pinRoot, privateFile, sessionRoots, within } from './session-roots.ts'
 
 export class Failure extends Error {
   readonly code: Problem
@@ -27,13 +27,10 @@ export type Settings = {
   nodeKey: string
   state: string
   workspace: string
+  selectRoot: ReturnType<typeof sessionRoots>
+  stateIdentity: string
   edit: boolean
   keys: Partial<Record<Engine, string>>
-}
-
-function within(base: string, path: string) {
-  const rel = relative(base, path)
-  return !isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep)
 }
 
 const sensitive =
@@ -116,31 +113,56 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
     throw new Failure('offline')
   const workspace = realpathSync(work)
   const location = join(realpathSync(dirname(storage)), parse(storage).base)
-  if (
-    workspace === parse(workspace).root ||
-    workspace === homedir() ||
-    [workspace, location].some((path) =>
-      path.split(sep).some((part) => sensitive.test(part) || part.toLowerCase() === '.git'),
-    ) ||
-    location === homedir() ||
-    within(workspace, location) ||
-    within(location, workspace)
-  )
+  const prohibited = (path: string) =>
+    path === parse(path).root ||
+    path === homedir() ||
+    path.split(sep).some((part) => sensitive.test(part) || part.toLowerCase() === '.git')
+  if (prohibited(location)) throw new Failure('offline')
+  let selectRoot: Settings['selectRoot']
+  try {
+    selectRoot = sessionRoots(workspace, location, env.CHAT_SESSION_ROOTS, (path) => {
+      if (prohibited(path)) throw new Failure('offline')
+      checkWorkspace(path)
+    })
+  } catch {
     throw new Failure('offline')
-  checkWorkspace(workspace)
+  }
   try {
     mkdirSync(location, { mode: 0o700 })
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
   }
   const state = privateDir(location)
-  return { origin, project, instance, nodeKey, workspace, state, keys, edit: env.CHAT_EDIT === '1' }
+  return {
+    origin,
+    project,
+    instance,
+    nodeKey,
+    workspace,
+    selectRoot,
+    state,
+    stateIdentity: directoryId(state),
+    keys,
+    edit: env.CHAT_EDIT === '1',
+  }
 }
 
 // A binding is node-owned metadata. Never parse SDK session files. A reset starts
 // a fresh private home instead of sharing state with the previous conversation.
 export function session(settings: Settings, job: Claim) {
-  const { state, origin, project, workspace, instance } = settings
+  const { state, origin, project, instance } = settings
+  const root = settings.selectRoot(job.sessionId)
+  const workspace = root.path
+  function verifyStorage() {
+    try {
+      if (privateDir(state) !== state || directoryId(state) !== settings.stateIdentity)
+        throw new Failure('offline')
+      root.verify()
+    } catch {
+      throw new Failure('offline')
+    }
+  }
+  verifyStorage()
   const prefix = [
     origin,
     project,
@@ -159,23 +181,47 @@ export function session(settings: Settings, job: Claim) {
         .digest('hex'),
     )
   let context = job.context
+  let existing: string | undefined
+  if (context !== undefined) {
+    try {
+      const local = privateFile(index(context), 64).text
+      if (!/^sdk-[a-zA-Z0-9]{6}$/.test(local)) throw new Failure('context_error')
+      existing = privateDir(join(state, local))
+    } catch {
+      throw new Failure('context_error')
+    }
+  }
+  // A failed legacy resume must not pin the wrong directory.
+  let verifyPin: () => void
+  try {
+    verifyPin = pinRoot(
+      state,
+      [origin, project, instance, job.sessionId.toLowerCase()],
+      root.fingerprint,
+    )
+  } catch {
+    throw new Failure('context_error')
+  }
   let home: string
   try {
-    if (privateDir(state) !== state) throw new Failure('offline')
-    if (context !== undefined) {
-      const file = index(context)
-      const info = lstatSync(file)
-      if (!info.isFile() || info.size > 64 || info.nlink !== 1) throw new Failure('context_error')
-      const local = readFileSync(file, 'utf8')
-      if (!/^sdk-[a-zA-Z0-9]{6}$/.test(local)) throw new Failure('context_error')
-      home = privateDir(join(state, local))
-    } else home = mkdtempSync(join(state, 'sdk-'))
+    home = existing ?? mkdtempSync(join(state, 'sdk-'))
   } catch {
-    throw new Failure(context ? 'context_error' : 'offline')
+    throw new Failure('offline')
+  }
+  const verify = () => {
+    verifyStorage()
+    try {
+      verifyPin()
+    } catch {
+      throw new Failure('context_error')
+    }
   }
   return {
     home,
+    workspace,
+    verify,
     bind(id: string) {
+      verify()
       if (
         typeof id !== 'string' ||
         !/^[A-Za-z0-9][A-Za-z0-9_-]{0,1023}$/.test(id) ||
