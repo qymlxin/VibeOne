@@ -808,3 +808,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Restored generation-aware activation with isolated Rust registries, prepare, commit, abort and disable. Nine Rust tests, Clippy and browser WASM checks passed. Validated the plugin management prototype at four widths in both themes.
 - Reused the 2820a8a AppRuntime with the original Scope, kept the delivery event SDK and exposed a browser-only App entry. The SDK build and all five focused tests pass.
 - Ported the core human workflow with row locks, role and revision checks, independent review, test evidence and single manual environment occupancy. Seven tests passed under PostgreSQL contention, race checking and vet.
+- Per-plugin delivery has bounded concurrency, lease recovery, redaction, signatures, target binding and filtering. Thirteen integration tests passed twelve race runs. Config resolves role-specific secrets.
