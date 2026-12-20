@@ -1,0 +1,91 @@
+name: Chat hosts
+on:
+  push:
+    branches: [main, feat/chat-hosts]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: chat-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  hosts:
+    name: Personal Rust and dual Go hosts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+      VIBEONE_BROWSER: chrome
+      GOTOOLCHAIN: go1.26.12
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: npm
+      - name: Prepare tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-16 fonts-noto-cjk
+          google-chrome --version
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+          npm ci --ignore-scripts
+      - run: sh scripts/chat-check.sh
+      - run: npm run typecheck
+      - run: npm run verify:chat
+      - run: npm run verify:chat:load
+      - name: Package independent native previews
+        run: |
+          npm run package:chat
+          cd dist/chat/linux-x64-*
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chat-linux-x64-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/chat/
+          if-no-files-found: error
+          retention-days: 7
+
+  compose:
+    name: Two replicas behind HTTPS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: docker compose version
+      - run: python3 deploy/chat/verify.py
+
+  desktop:
+    name: Isolated desktop shell
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: clients/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: clients/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run runtime
+      - run: npm test
+      - run: npx playwright install chromium
+      - run: npm run verify
+      - run: npm run package
