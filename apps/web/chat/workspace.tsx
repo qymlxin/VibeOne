@@ -113,12 +113,14 @@ export function Workspace({
   const apps = useApps(pid, profile.user.id, drafts, notify)
   const space = useQuery({
     queryKey: ['space', pid],
+    refetchIntervalInBackground: apps.watching,
     queryFn: ({ signal }) => host.space(pid, signal),
     refetchInterval: (q) =>
       q.state.data?.sessions.some((s) => s.active || s.queued) ? 2200 : 5500,
   })
   const agents = space.data?.agents ?? [],
     sessions = space.data?.sessions ?? []
+  useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
   const active = sessions.filter((s) => !s.archived)
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id

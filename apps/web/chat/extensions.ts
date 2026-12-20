@@ -51,8 +51,27 @@ export class Extensions {
   private readonly drafts: Drafts
   private command?: { id: string; selection?: string; panel?: Panel; insert?: Drafts['insert'] }
   private closed = false
+  private activity: Json = null
+  private observers = new Set<() => void>()
+  observe = (rows?: readonly { id: string; active: boolean }[]) => {
+    if (this.closed || !rows) return
+    this.activity = { sessions: rows.map(({ id, active }) => ({ id, active })) }
+    for (const fn of this.observers) {
+      try {
+        fn()
+      } catch {
+        this.notify('插件未能读取执行状态')
+      }
+    }
+  }
   private readonly listeners = new Set<() => void>()
-  private state = { apps: [] as Bundle[], active: [] as Live[], loading: false, error: '' }
+  private state = {
+    watching: false,
+    apps: [] as Bundle[],
+    active: [] as Live[],
+    loading: false,
+    error: '',
+  }
   readonly subscribe = (fn: () => void) => {
     this.listeners.add(fn)
     return () => {
@@ -71,7 +90,12 @@ export class Extensions {
   }
   private update(patch: Partial<typeof this.state> = {}) {
     if (this.closed) return
-    this.state = { ...this.state, ...patch, active: [...this.current.values()] }
+    this.state = {
+      ...this.state,
+      ...patch,
+      watching: this.observers.size > 0,
+      active: [...this.current.values()],
+    }
     this.listeners.forEach((f) => f())
   }
   private async change(action: () => Promise<void>) {
@@ -108,10 +132,23 @@ export class Extensions {
         {
           workbench: {
             snapshot: () =>
-              invoking() && m.permissions[0] === 'selection.read' && this.command?.selection
-                ? { project: this.project, text: this.command.selection }
-                : null,
-            subscribe: () => () => {},
+              active() && m.permissions[0] === 'activity.read'
+                ? structuredClone(this.activity)
+                : invoking() && m.permissions[0] === 'selection.read' && this.command?.selection
+                  ? { project: this.project, text: this.command.selection }
+                  : null,
+            subscribe: (listener) => {
+              if (!active() || m.permissions[0] !== 'activity.read') return () => {}
+              const invoke = () => {
+                if (active()) listener()
+              }
+              this.observers.add(invoke)
+              this.update()
+              return () => {
+                this.observers.delete(invoke)
+                this.update()
+              }
+            },
           },
           composer:
             m.permissions[0] === 'composer.write'
@@ -250,6 +287,8 @@ export class Extensions {
     this.closed = true
     for (const id of this.current.keys()) void this.runtime.unload(id)
     this.current.clear()
+    this.observers.clear()
+    this.activity = null
     this.listeners.clear()
     this.command = undefined
   }

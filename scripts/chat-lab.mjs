@@ -163,6 +163,7 @@ try {
     } else throw Error('Unknown Host')
     await stage(
       [
+        'examples/chat-plugins/notify',
         'examples/chat-plugins/brief',
         'examples/chat-plugins/excerpt',
         'examples/chat-plugins/references',

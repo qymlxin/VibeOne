@@ -18,7 +18,7 @@ export const manifest = z.strictObject({
     .regex(/^\d+\.\d+\.\d+$/),
   author: z.string().trim().min(1).max(80),
   app: z.literal('app.mjs'),
-  permissions: z.tuple([z.enum(['selection.read', 'composer.write'])]),
+  permissions: z.tuple([z.enum(['selection.read', 'composer.write', 'activity.read'])]),
   commands: z.array(contribution).min(1).max(10).refine(unique),
   panels: z.array(contribution).max(8).refine(unique),
 })

@@ -62,7 +62,7 @@ export function useApps(
     }
   }
   const sharing = state.active.filter((a) => a.bundle.manifest.permissions[0] === 'selection.read')
-  const writing = state.active.filter((a) => a.bundle.manifest.permissions[0] === 'composer.write')
+  const writing = state.active.filter((a) => a.bundle.manifest.permissions[0] !== 'selection.read')
   function render(view: View, next: (v?: View) => void) {
     if (view === 'apps')
       return (
@@ -92,7 +92,14 @@ export function useApps(
                 <p>{m.description}</p>
                 <small>
                   {m.author} ·{' '}
-                  {m.permissions[0] === 'selection.read' ? '读取确认后的片段' : '插入草稿'} · {m.id}
+                  {
+                    {
+                      'selection.read': '读取确认后的片段',
+                      'composer.write': '插入草稿',
+                      'activity.read': '读取会话标识和执行状态',
+                    }[m.permissions[0]]
+                  }{' '}
+                  · {m.id}
                 </small>
                 <details>
                   <summary>SHA-256 · {b.digest.slice(0, 12)}</summary>
@@ -181,7 +188,15 @@ export function useApps(
       </>
     )
   }
-  return { render, clear, edit, canShare: !!sharing.length, canWrite: !!writing.length }
+  return {
+    render,
+    clear,
+    edit,
+    observe: host.observe,
+    watching: state.watching,
+    canShare: !!sharing.length,
+    canWrite: !!writing.length,
+  }
 }
 export function AppButton({ open }: { open: () => void }) {
   return (
