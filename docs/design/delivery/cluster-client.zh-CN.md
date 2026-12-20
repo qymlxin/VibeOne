@@ -20,3 +20,15 @@
 ## 验证
 
 先用独立样例在桌面、平板、390 和 320 像素、深浅主题下检查导航、选中、空列表、错误、任务依赖提示与焦点恢复，再实现真实页面。验证原生与浏览器的边界图、重复计算和错误恢复。使用临时项目验证前后端契约、独立签署及回执，构建产物只需静态文件和 Go 服务。
+
+## Rust 宿主中的插件代次
+
+沿用[原插件管理器](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/plugin-host/src/manager.rs)、[工作区工具](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/workspace-tool-extensions.md)和[配套插件](https://github.com/qymlxin/VibeOnePlugin)的生命周期。项目导航保留插件中心，需求详情提供面板位置。仅允许受信任的 App 代码。宿主管理项目和会话的生命周期、SDK Scope 资源清理和数据边界。过期的激活回调不能发布到其他项目。注册 App 不提供 ACP、命令行、后台 Worker 或第三方编码通道。
+
+单线程 Rust 注册表为每个实例管理插件身份、历史最高代次、当前代次与候选代次。每个注册表独享 WebAssembly 实例。JavaScript 适配器为本次生命周期的字符串标识分配稳定且不重复的整数，不回收编号。一个注册表最多包含 1,024 个逻辑实例。代次是 1 至 2,147,483,647 的整数。零表示无代次。
+
+- `prepare(instance, plugin, generation)` 保留严格递增的新代次，当前路由继续可用。拒绝重复、过时、同实例并行准备和插件身份变更。
+- 宿主准备独立的 SDK Scope。成功后 `commit(instance, generation)` 发布对应候选。失败时 `abort(instance, generation)` 只撤销该候选。已失败的代次不得复用。
+- `disable(instance, expectedActive)` 要求与当前活动代次匹配，同时取消待发布的替换。停用后保留身份和最高代次。`active` 与 `highest` 同步读取。过期发布或清理均应拒绝，现有路由保持不变。
+
+原生库和浏览器实际 ABI 都需验证同插件多实例、候选失败、身份替换、重复准备、停用、延迟回调与注册表隔离。

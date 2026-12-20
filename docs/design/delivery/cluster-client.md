@@ -20,3 +20,15 @@ Use a [Rust library and the wasm32-unknown-unknown target](https://doc.rust-lang
 ## Verification
 
 Before implementation, exercise a standalone fixture at desktop, tablet, 390 and 320 px in both themes. Check navigation, selection, empty queues, errors, dependency feedback and focus restoration. Cover boundary graphs, repeated computations and recovery natively and in the browser. Verify API interaction, independent decisions and receipts on a temporary project. Deployment requires only static assets and the Go service.
+
+## Plugin generations in the Rust host
+
+Use the [original manager](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/plugin-host/src/manager.rs), [workspace tools](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/workspace-tool-extensions.md) and [companion plugins](https://github.com/qymlxin/VibeOnePlugin) as the lifecycle reference. The project navigation adds the plugin center. A requirement detail supplies a panel slot. Only trusted App code is eligible. The host owns project and session lifetime, SDK Scope cleanup and allowed data. A late plugin activation cannot publish into a different project. No ACP, local shell, background worker or third-party coding transport is implied by App registration.
+
+The single-threaded Rust registry owns the plugin identity, highest attempted generation, optional active generation and optional candidate per instance. A WebAssembly instance is private to each registry. The JavaScript adapter assigns stable, collision-free integers to string identifiers for that lifetime and never reuses them. The limit is 1,024 logical instances per registry. Generations are integers from 1 to 2,147,483,647. Zero denotes no generation.
+
+- `prepare(instance, plugin, generation)` reserves a strictly newer generation and retains the active route. Reject duplicates, stale versions, concurrent preparation for the same instance and changes to the plugin identity.
+- The host prepares a fresh SDK Scope. On success `commit(instance, generation)` publishes the exact candidate. On failure `abort(instance, generation)` drops only that candidate. A failed attempt consumes its generation.
+- `disable(instance, expectedActive)` requires the currently published generation and invalidates any pending replacement. A disabled instance retains its identity and highest generation. `active` and `highest` read those values synchronously. Stale publication and stale cleanup must fail without changing routes.
+
+Test distinct instances of a plugin, failed replacements, identity changes, duplicate preparation, disabled instances, stale callbacks and registry disposal. Test both the Rust library and the actual browser ABI.

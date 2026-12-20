@@ -802,3 +802,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - ADR 0003 defines independent Go API and worker replicas, PostgreSQL per company and a React browser with a single-threaded Rust core. Keep the old pilot isolated during verification.
 - Defined cluster commands, intake, outgoing subscriptions and the browser layout. Checked the prototype at five widths in both themes before implementing the client.
 - Added a Rust task analysis module for native and web clients. Five native tests, Clippy and a browser WASM call passed. It has no server permissions.
+- Revisited the original plugin manager and App runtime. Keep prepare, publish, cleanup, ownership by generation and independent subscription queues.
