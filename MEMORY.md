@@ -914,3 +914,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Parallel workspace tests exposed intermittent false save conflicts in 12 of 40 runs. Explicit unlock on scope exit handles inherited descriptors. A duplicate-descriptor regression and all 40 repeat runs passed with the lock held through publication.
 - Checked original group snapshots and event types. Recover the ordered transcript separately because asynchronous replies lack reliable parent links.
 - Validated readiness and duplicate launch behavior on a temporary Rust Host. Plan a separate macOS starter package with its own data directory and unchanged login view.
+- Added a macOS launcher with a private profile and fixed loopback origin. Verified independent shutdown, credential isolation, duplicate launches, restart and closed window behavior on a disposable Host with a window double.
