@@ -13,7 +13,7 @@
   "scripts": {
     "demo:chat": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo local",
     "demo:chat:server": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo server",
-    "verify:chat": "npm run build:chat && node --experimental-strip-types --test tests/chat-*.test.ts apps/web/cluster/core.test.mjs && node --experimental-strip-types scripts/chat-lab.mjs verify",
+    "verify:chat": "npm run build:chat && node --experimental-strip-types --test tests/chat-*.test.ts scripts/chat-references.test.mjs apps/web/cluster/core.test.mjs && node --experimental-strip-types scripts/chat-lab.mjs verify",
     "verify:chat:load": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs load",
     "package:chat": "npm run build:chat && node scripts/chat-package.mjs",
     "build:chat": "node --experimental-strip-types apps/web/chat/build.mjs",

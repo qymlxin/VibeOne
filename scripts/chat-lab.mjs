@@ -161,7 +161,15 @@ try {
       run('go', ['build', '-mod=readonly', '-o', bin, './cmd/chat-host'], { cwd: 'services/chat' })
       startDatabase()
     } else throw Error('Unknown Host')
-    await stage(['examples/chat-plugins/brief', 'examples/chat-plugins/excerpt'], 'VO', web)
+    await stage(
+      [
+        'examples/chat-plugins/brief',
+        'examples/chat-plugins/excerpt',
+        'examples/chat-plugins/references',
+      ],
+      'VO',
+      web,
+    )
     const origin = await start(bin),
       peer = local || demo ? origin : await start(bin)
     if (demo) {
