@@ -903,3 +903,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Saved text is read one item at a time, with explicit delete and retention prompts. Tested reauthorization, delayed confirmation, concurrent capture and preservation of source files.
 - Packaged a separate Rust CLI with project and history navigation, explicit sending and retry. Four tests, a disposable Host with a PTY, viewer denial and redirect checks passed. Unix numeric loopback HTTP only.
 - Designed separately enabled editing of existing UTF-8 files. Checked keyboard, cancellation, CRLF and conflicting writes in narrow and wide light and dark prototypes.
+- Restored desktop launch, preparation, test and bundle commands. Both development and packaged React clients opened local tools on a live temporary Rust Host and left the conversation intact on exit. The desktop test ran 18 checks.

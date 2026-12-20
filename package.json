@@ -11,6 +11,12 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "desktop:prepare": "npm --prefix clients/desktop ci && npm --prefix clients/desktop run runtime",
+    "desktop": "npm --prefix clients/desktop run start:tools",
+    "desktop:dev": "npm run desktop",
+    "desktop:bundle": "npm --prefix clients/desktop run package:tools",
+    "desktop:build": "npm run desktop:bundle",
+    "desktop:test": "npm run build:chat && cargo build --locked --manifest-path crates/local-host/Cargo.toml && npm --prefix clients/desktop run verify:tools",
     "demo:chat": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo local",
     "demo:chat:server": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo server",
     "verify:chat": "npm run build:chat && node --experimental-strip-types --test tests/chat-*.test.ts tests/chat-notify.test.mjs scripts/chat-references.test.mjs scripts/chat-registry.test.mjs && node --experimental-strip-types scripts/chat-lab.mjs verify",
