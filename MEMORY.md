@@ -830,3 +830,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - At 25k requirements and 48 clients, Traefik opening P95 medians were 3914.05 ms on the pilot and 45.38 ms on two Go APIs. The 73,728 request run checked 6,145 receipt sets. Compare the tested operations only.
 - Verified nine Rust tests, four WebAssembly checks, Go vet and race on eight tested packages, Chrome workflows and all 859 Node tests. The distributed preview still needs pilot channel, automation and history migration, customer identity and production recovery verification.
 - Restore chat-first project spaces. Rust local and Go server Hosts expose the same independent v1 contract. No client owns the process or requires the delivery application.
+- Reviewed the original desktop project and composer behavior, rendered the light 1400px and dark 360px chat prototype in Chrome and verified narrow navigation. Keep the original four bars.
