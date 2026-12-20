@@ -805,3 +805,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Revisited the original plugin manager and App runtime. Keep prepare, publish, cleanup, ownership by generation and independent subscription queues.
 - Added the Go module, serialized PostgreSQL migrations, indexed project data, session and deduplication tables, separate plugin queues and strict JSON checks. Parallel migration and race checks passed against disposable PostgreSQL 16.
 - Verified intake under 24 concurrent requests, duplicate delivery after triage, project isolation and signed GitHub issue handling with the race detector.
+- Restored generation-aware activation with isolated Rust registries, prepare, commit, abort and disable. Nine Rust tests, Clippy and browser WASM checks passed. Validated the plugin management prototype at four widths in both themes.

@@ -1,5 +1,6 @@
 //! Single-threaded plan analysis shared by native clients and the web workspace.
 //! Input is a local snapshot. Only the server may authorize or commit work.
+pub mod plugins;
 
 pub const MAX_TASKS: usize = 100;
 pub const MAX_DEPENDENCIES: u32 = 50;
