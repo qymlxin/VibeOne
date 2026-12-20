@@ -17,6 +17,8 @@ struct Request {
     query: String,
     #[serde(default)]
     text: bool,
+    #[serde(default)]
+    staged: bool,
 }
 
 fn root(path: PathBuf, dev: &str, ino: &str) -> Result<PathBuf, String> {
@@ -56,6 +58,9 @@ fn run() -> Result<Option<Value>, String> {
     let req: Request = serde_json::from_slice(&body).map_err(|_| "请求格式错误")?;
     let root = root(path.into(), dev, ino)?;
     let value = match action.as_str() {
+        "changes" => git::changes(&root),
+        "history" => git::history(&root),
+        "diff" => git::diff(&root, &req.path, req.staged),
         "tree" => files::tree(&root, &req.path),
         "file" => files::file(&root, &req.path),
         "search" => files::search(&root, &req.query, req.text),
@@ -75,6 +80,7 @@ fn main() {
     }
 }
 mod files;
+mod git;
 mod terminal;
 
 #[test]

@@ -60,6 +60,7 @@ export class Requests {
     if (this.loading.size >= 8) throw Error('文件加载较多，请稍后重试')
     const input = {
       path: action === 'artifacts' ? body?.path : (url.searchParams.get('path') ?? '.'),
+      staged: url.searchParams.get('staged') === 'true',
       query: url.searchParams.get('query') ?? '',
       text: url.searchParams.get('text') === 'true',
     }
