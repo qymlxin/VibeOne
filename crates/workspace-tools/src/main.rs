@@ -21,6 +21,14 @@ struct Request {
     staged: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Save {
+    path: String,
+    original: String,
+    text: String,
+}
+
 fn root(path: PathBuf, dev: &str, ino: &str) -> Result<PathBuf, String> {
     let meta = fs::symlink_metadata(&path).map_err(|_| "无法打开工作目录")?;
     if !path.is_absolute()
@@ -47,16 +55,23 @@ fn run() -> Result<Option<Value>, String> {
         root(path.into(), dev, ino)?;
         return Ok(Some(json!({"ready":true})));
     }
+    let limit = if action == "save" { 1_048_576 } else { 16384 };
     let mut body = Vec::new();
     io::stdin()
-        .take(16385)
+        .take(limit + 1)
         .read_to_end(&mut body)
         .map_err(|_| "读取失败")?;
-    if body.len() > 16384 {
+    if body.len() as u64 > limit {
         return Err("请求过长".into());
     }
-    let req: Request = serde_json::from_slice(&body).map_err(|_| "请求格式错误")?;
     let root = root(path.into(), dev, ino)?;
+    if action == "save" {
+        let req: Save = serde_json::from_slice(&body).map_err(|_| "保存请求格式错误")?;
+        let value = files::save(&root, &req.path, &req.original, &req.text)?;
+        crate::root(root, dev, ino)?;
+        return Ok(Some(value));
+    }
+    let req: Request = serde_json::from_slice(&body).map_err(|_| "请求格式错误")?;
     let value = match action.as_str() {
         "changes" => git::changes(&root),
         "history" => git::history(&root),

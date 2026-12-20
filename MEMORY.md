@@ -905,3 +905,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Designed separately enabled editing of existing UTF-8 files. Checked keyboard, cancellation, CRLF and conflicting writes in narrow and wide light and dark prototypes.
 - Restored desktop launch, preparation, test and bundle commands. Both development and packaged React clients opened local tools on a live temporary Rust Host and left the conversation intact on exit. The desktop test ran 18 checks.
 - Verified prototypes for editing idle groups and cancelling queued work. Host contracts preserve referenced members, execution contexts, pause state and already running work.
+- Added bounded updates of existing regular text files, preserving executable bits. All 21 native checks passed, including races, conflict handling and symlink rejection. Non-cooperating external writers may still race the final rename.
