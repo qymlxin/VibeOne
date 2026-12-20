@@ -6,11 +6,11 @@
 
 ## 接入与会话
 
-[Host v1](../design/chat/host-v1.zh-CN.md) 由个人 Rust Host 或团队 Go Host 提供相同的 React 工作台。需单独启动 Host。浏览器与 Electron 共享该 Host 的历史和队列。关闭客户端后已接收的任务仍由 Host 管理。切换 Host 不会复制数据。
+[Host v1](../design/chat/host-v1.zh-CN.md) 由个人 Rust Host 或团队 Go Host 提供相同的 React 工作台。[macOS 个人包](../design/chat/personal-launch.zh-CN.md)可同时启动两个进程。其他接入端需单独启动 Host。浏览器与 Electron 共享该 Host 的历史和队列。关闭客户端后已接收的任务仍由 Host 管理。切换 Host 不会复制数据。
 
 | 范围                                       | 当前能力                                                                                                                                                                                                       | 相对 main 的差异                                                                                                                   |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 桌面入口                                   | 在仓库根目录执行 `npm run desktop:prepare`，再用 `CHAT_ORIGIN=http://127.0.0.1:4320 npm run desktop` 启动工具版。[启动与打包脚本](../../package.json)还包括 `desktop:dev`、`desktop:bundle`、`desktop:build`。 | 暂无自动发现、启动或重启守护进程的控件。                                                                                           |
+| 桌面入口                                   | 在仓库根目录执行 `npm run desktop:prepare`，再用 `CHAT_ORIGIN=http://127.0.0.1:4320 npm run desktop` 启动工具版。[启动与打包脚本](../../package.json)还包括 `desktop:dev`、`desktop:bundle`、`desktop:build`。 | 暂无自动发现和重启外部 Host 的控件。                                                                                               |
 | [命令行](../design/chat/cli.zh-CN.md)      | 工具包包含 `vibeone-chat`，可列出项目和成员、创建会话、分页查看历史、发送、附着和用原请求 UUID 重试。交互发送需指定成员并输入 `/send`。                                                                        | 限 Unix、数字回环地址 HTTP 和私有用户密钥文件。附着通过轮询刷新。暂不支持远程 HTTPS、插件管理或审批命令。                          |
 | 项目和会话                                 | 可切换项目、管理具名成员、创建单聊和群聊、重命名、置顶、归档、恢复和重置。[头像偏好](../design/chat/avatar.zh-CN.md)保存在本机。                                                                               | 项目和权限由 Host 配置。缺少同等项目管理、预设、把会话提升为成员及彻底删除功能。单聊仍对获授权的项目成员可见。                     |
 | [会话成员](../design/chat/roster.zh-CN.md) | 两种 Host 均会核对原成员顺序，允许在空闲且未归档的会话调整 1–8 位成员。首位为默认接收者，保留成员的 SDK 上下文不变。                                                                                           | 有历史记录的成员无法移除，已取消的消息也计入历史。每轮只发给一位成员，可将审核过的引用加入草稿，暂不自动分发给多人。               |
@@ -31,7 +31,7 @@
 
 ## 迁移与发布核验
 
-1. 只在备份上操作。[桌面 v2 导入](../design/chat/history-v2.zh-CN.md)仅接收 `vibeone_v2.sqlite3` 中有匹配起止事件的完整、独立、空闲会话。须明确选择后续引擎，历史作者和引擎仍标为未核验。另一套格式使用[索引版导入器](../design/chat/history-import.zh-CN.md)。群聊、执行中的任务、附件、工具数据、供应商状态及无法核验的记录保留在原始备份中。
+1. 只在备份上操作。[桌面 v2 导入](../design/chat/history-v2.zh-CN.md)仅接收 `vibeone_v2.sqlite3` 中有匹配起止事件的完整、独立、空闲会话。须明确选择后续引擎，历史作者和引擎仍标为未核验。另一套格式使用[索引版导入器](../design/chat/history-import.zh-CN.md)。[群聊记录](../design/chat/group-archive.zh-CN.md)可单独核验并导出 JSON 归档，不能导入 Host 或续接。群聊原始数据、执行中的任务、附件、工具数据、供应商状态及无法核验的记录保留在原始备份中。
 2. 先用 [v2 样例](../../crates/history-import/tests/desktop.rs)和[索引版样例](../../crates/history-import/tests/import.rs)演练预览、确认过期、重复拒绝、回滚和重启，再用获授权的副本复测。
 3. 运行 `sh scripts/chat-check.sh`、`npm run typecheck`、`npm run verify:chat`、`npm run verify:chat:load` 和 `npm run desktop:test`。[桌面检查](../../clients/desktop/verify-workbench.mjs)使用临时 Host，原生弹窗使用测试替身。[延迟数据](../design/chat/load.zh-CN.md)仅适用于记录的工作负载。
 4. 对拟合并的提交核验[聊天流水线](../../.github/workflows/chat.yml)、两种 macOS 包和容器试运行。上线前另行验证签名、公证、升级和恢复。
