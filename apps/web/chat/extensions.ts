@@ -5,10 +5,16 @@ import {
   type AppRegistration,
 } from '../../../packages/plugin-sdk/src/app.ts'
 import type { Json } from '../../../packages/plugin-sdk/src/protocol.ts'
-import { createRegistry } from '../shared/registry.ts'
+import { createRegistry, moduleLoader } from '../shared/registry.ts'
 import { catalog, type Bundle } from './catalog.ts'
 import type { Drafts } from './composer.tsx'
 
+const core = moduleLoader(
+  new URL(
+    '../../../crates/client-core/target/chat/wasm32-unknown-unknown/release/vibeone_client_core.wasm',
+    import.meta.url,
+  ),
+)
 type Live = { bundle: Bundle; registration: AppRegistration }
 export type Panel = { id: string; key: string; params?: Record<string, Json> }
 const label = (b: Bundle) => JSON.stringify(b)
@@ -82,7 +88,7 @@ export class Extensions {
   private async activate(bundle: Bundle) {
     const { manifest: m } = bundle,
       id = m.id
-    const registry = await (this.registry ??= createRegistry())
+    const registry = await (this.registry ??= createRegistry(core))
     if (this.closed) return
     const generation = registry.highest(id) + 1
     registry.prepare(id, id, generation)

@@ -15,8 +15,9 @@ execFileSync(
     '--locked',
     '--target',
     'wasm32-unknown-unknown',
+    '--no-default-features',
     '--target-dir',
-    'target',
+    'target/chat',
   ],
   { cwd: core, stdio: 'inherit' },
 )

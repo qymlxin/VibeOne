@@ -5,6 +5,10 @@ publish = false
 edition = "2024"
 rust-version = "1.85"
 
+[features]
+default = ["planner"]
+planner = []
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

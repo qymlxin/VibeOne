@@ -1,11 +1,6 @@
 // Compile once. Mutable snapshots and plugin routes are per WebAssembly instance.
 
-type Native = {
-  reset(count: number): number
-  set_state(index: number, state: number): number
-  depends_on(index: number, prerequisite: number): number
-  summarize(): number
-  is_ready(index: number): number
+export type PluginABI = {
   plugin_prepare(instance: number, plugin: number, generation: number): number
   plugin_commit(instance: number, generation: number): number
   plugin_abort(instance: number, generation: number): number
@@ -14,24 +9,21 @@ type Native = {
   plugin_highest(instance: number): number
 }
 
-let compiled: Promise<WebAssembly.Module> | undefined
-async function compile() {
-  const url = new URL(
-    '../../../crates/client-core/target/wasm32-unknown-unknown/release/vibeone_client_core.wasm',
-    import.meta.url,
-  )
-  const response = await fetch(url, { mode: 'same-origin', redirect: 'error' })
-  if (!response.ok) throw Error('客户端内核加载失败')
-  return WebAssembly.compile(await response.arrayBuffer())
-}
-
-export async function core() {
-  compiled ??= compile().catch((cause) => {
-    compiled = undefined
-    throw cause
-  })
-  const instance = await WebAssembly.instantiate(await compiled)
-  return instance.exports as unknown as Native
+export function moduleLoader<T extends PluginABI = PluginABI>(url: URL) {
+  let compiled: Promise<WebAssembly.Module> | undefined
+  async function compile() {
+    const response = await fetch(url, { mode: 'same-origin', redirect: 'error' })
+    if (!response.ok) throw Error('客户端内核加载失败')
+    return WebAssembly.compile(await response.arrayBuffer())
+  }
+  return async () => {
+    compiled ??= compile().catch((cause) => {
+      compiled = undefined
+      throw cause
+    })
+    const instance = await WebAssembly.instantiate(await compiled)
+    return instance.exports as unknown as T
+  }
 }
 
 const pluginErrors = [
@@ -70,12 +62,12 @@ function identifier(key: string) {
   return key
 }
 
-export async function createRegistry() {
+export async function createRegistry(core: () => Promise<PluginABI>) {
   const native = await core()
   const instances = new Map<string, number>()
   const plugins = new Map<string, number>()
   const handle = (instance: string) => instances.get(identifier(instance)) ?? 0
-  function operation(call: Native['plugin_commit']) {
+  function operation(call: PluginABI['plugin_commit']) {
     return (instance: string, generation: number) => {
       checked(call(handle(instance), generationNumber(generation)), pluginErrors)
     }

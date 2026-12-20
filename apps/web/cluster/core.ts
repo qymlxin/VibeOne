@@ -1,6 +1,28 @@
 import type { Task } from '../../../packages/contracts/model.ts'
-import { core, checked } from '../shared/registry.ts'
-export { createRegistry, type PluginRegistry } from '../shared/registry.ts'
+
+import {
+  moduleLoader,
+  checked,
+  createRegistry as create,
+  type PluginABI,
+} from '../shared/registry.ts'
+export { type PluginRegistry } from '../shared/registry.ts'
+
+type DeliveryABI = PluginABI & {
+  reset(count: number): number
+  set_state(index: number, state: number): number
+  depends_on(index: number, prerequisite: number): number
+  summarize(): number
+  is_ready(index: number): number
+}
+
+const core = moduleLoader<DeliveryABI>(
+  new URL(
+    '../../../crates/client-core/target/wasm32-unknown-unknown/release/vibeone_client_core.wasm',
+    import.meta.url,
+  ),
+)
+export const createRegistry = () => create(core)
 
 const planErrors = [
   '',
