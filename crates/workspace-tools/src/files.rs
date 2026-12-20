@@ -322,6 +322,23 @@ impl Drop for Replacement<'_> {
     }
 }
 
+// A concurrent fork can keep the descriptor alive until exec, even with
+// CLOEXEC. Explicitly release the shared lock on every exit from save.
+struct DirectoryLock<'a>(&'a File);
+
+impl<'a> DirectoryLock<'a> {
+    fn acquire(parent: &'a File) -> Result<Self, String> {
+        parent.try_lock().map_err(|_| CONFLICT)?;
+        Ok(Self(parent))
+    }
+}
+
+impl Drop for DirectoryLock<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 /// Called only by the separately authorized Editor after native confirmation.
 /// Compare full bytes twice, keeping original and parent descriptors pinned.
 pub fn save(root: &Path, path: &str, original: &str, text: &str) -> Result<Value, String> {
@@ -344,7 +361,7 @@ pub fn save(root: &Path, path: &str, original: &str, text: &str) -> Result<Value
     let parent = resolve(root, dir, true)?;
     // The directory lock survives replacement of a file's inode. A stale
     // second Editor must never win by acquiring a lock on the old inode.
-    parent.try_lock().map_err(|_| CONFLICT)?;
+    let _lock = DirectoryLock::acquire(&parent)?;
     let source = child(&parent, name, false).map_err(|_| DENIED)?;
     let before = editable(&source, original)?;
     if original != text {
@@ -722,6 +739,20 @@ mod tests {
             .is_err()
         );
         assert_eq!(search(root, "example", true).unwrap()["matches"], json!([]));
+    }
+
+    #[test]
+    fn a_duplicate_descriptor_cannot_delay_the_next_save() {
+        let tmp = tempdir().unwrap();
+        let other = File::open(tmp.path()).unwrap();
+        let duplicate = {
+            let parent = File::open(tmp.path()).unwrap();
+            let _lock = DirectoryLock::acquire(&parent).unwrap();
+            assert!(DirectoryLock::acquire(&other).is_err());
+            parent.try_clone().unwrap()
+        };
+        let _next = DirectoryLock::acquire(&other).unwrap();
+        drop(duplicate);
     }
 
     #[test]

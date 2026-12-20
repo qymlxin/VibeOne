@@ -15,7 +15,7 @@
 ## Rust 边界
 
 1. 原生主进程校验调用方、启用状态、目录标识、设备和 inode。通过有上限的私有请求传入相对路径、完整原文和新文本。JSON 输入序列化后至多 1 MiB，拒绝字段缺失或歧义。Rust 提供 `save(root, path, original, text)`，按预览形状返回 `{path,text,size,binary,truncated}`，大小按 UTF-8 字节计。
-2. 沿用预览排除规则、每份文本 256 KiB 限制、私钥标记和控制字符检查。不回退到上层 Git 仓库。排除 Git 元数据、隐藏或敏感名字、符号链接、多硬链接、非常规文件、只读或特殊权限、他人所有的文件。通过 [openat](https://docs.rs/rustix/latest/rustix/fs/fn.openat.html) 禁止逐层跟随链接，持有父目录文件描述符。在目录上加非阻塞[协作锁](https://man7.org/linux/man-pages/man2/flock.2.html)，串行化本工具的保存。
+2. 沿用预览排除规则、每份文本 256 KiB 限制、私钥标记和控制字符检查。不回退到上层 Git 仓库。排除 Git 元数据、隐藏或敏感名字、符号链接、多硬链接、非常规文件、只读或特殊权限、他人所有的文件。通过 [openat](https://docs.rs/rustix/latest/rustix/fs/fn.openat.html) 禁止逐层跟随链接，持有父目录文件描述符。在目录上加非阻塞[协作锁](https://man7.org/linux/man-pages/man2/flock.2.html)，串行化本工具的保存。无论成功还是失败，在保存结束时显式释放锁。验证时保留另一个文件描述符，模拟并行创建子进程后尚未执行新程序的状态，确保后续保存不会被误判为冲突。
 3. 全文逐字节比较。匹配后在同目录独占创建私有临时文件，写入、保留普通权限和执行位、同步，复查目录与文件身份、权限、原文和临时目录项。通过同目录单次 [renameat](https://docs.rs/rustix/latest/rustix/fs/fn.renameat.html) 发布。普通失败只清理本工具自己的临时文件。无变化时不替换。
 4. 只授权可信的本机源码目录。名称过滤仅作辅助。[原子替换](https://man7.org/linux/man-pages/man2/rename.2.html) 避免读取到写了一半的文件。忽略协作锁的外部程序仍可能在最后一次检查后竞争。内容比较无法识别修改后又逐字节还原的版本。替换会改变 inode 和时间戳，不保证延续扩展属性、ACL 或崩溃后恢复草稿。进程遭强制终止可能遗留隐藏临时文件。重要文件请保留备份。
 
