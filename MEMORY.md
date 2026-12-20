@@ -892,3 +892,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added the native helper to Linux checks, exercised plain and workspace macOS clients, and configured upload of the tested workspace zip and checksum. Local packaged checks passed.
 - Added the original Electron daemon backup reader with explicit format and journal checks. Eleven tests and a simulated v2 archive read through Rust Host passed. Incomplete, bound, group and attachment histories stay excluded.
 - Nodes may bind up to 32 conversation IDs with CHAT_SESSION_ROOTS. Verified thirteen offline SDK checks including default routing, resets, invalid remapping, checkout replacement and removed configuration.
+- Designed a selectable conversation identifier and an independent reminder settings entry for read-only users. Verified the narrow keyboard prototype.

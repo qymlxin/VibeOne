@@ -26,3 +26,7 @@ Store a private fingerprint of the canonical path, device and inode per Host, pr
 Reject invalid settings at startup. A missing or changed operator file or unsafe tree blocks execution. An incompatible binding or unresolvable continuation returns `context_error`. Never silently substitute a checkout or start another SDK session. No Host, UI, plugin or SDK contract changes. Only the selected directory is supplied to the SDK. Keep mappings and private records out of the environment passed to providers and out of Host diagnostics.
 
 Verify offline using disposable directories and injected SDK boundaries. Cover default routing, distinct Codex and Claude roots, shared conversation membership, restarts, unassigned agents, resets, tampered settings, removed assignments, directory replacement and denied resumes.
+
+### Finding the identifier
+
+[Prototype](session-identity.html). Add a collapsed, keyboard-accessible identifier below the execution queue in conversation details. Let people select the complete value in a wrapping code field in either theme. Omit this area while no conversation is selected. Follow existing history loading and failure states. Project plugins also offer a shortcut to the active reminder settings when the composer is absent. Keep the same command panel and withhold write actions in the read-only view. The prototype was inspected in a 340-pixel dark viewport with keyboard navigation.

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<title>VibeOne · Context</title>
+<style>
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:13px/1.55 system-ui;display:flex;flex-wrap:wrap;gap:24px;padding:12px}
+section{width:min(285px,100%);padding:16px;border:1px solid var(--border-strong);border-radius:12px}
+small,summary{color:var(--fg-muted)}
+summary,button{cursor:pointer}button,code{background:var(--bg-subtle);color:inherit;display:block;margin-top:8px;font-size:12px;border:0;border-radius:6px;padding:7px 10px;overflow-wrap:anywhere}
+code{user-select:all}
+:focus-visible{outline:2px solid var(--primary)}
+</style>
+<section>
+<b>执行队列 · 0</b><p>暂无待执行消息</p>
+<details><summary>会话标识</summary><code tabindex="0">b310b94f-92a5-4541-b005-34704acda2c0</code><small>供节点管理员绑定执行目录</small></details>
+</section>
+<section><b>执行提醒</b><p>读取会话标识和执行状态</p><button onclick="this.nextElementSibling.hidden=false">打开提醒设置</button>
+<small hidden>仅当前项目，刷新页面后自动关闭。</small></section>
+<script>if(matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.className='dark'</script>
+</html>
