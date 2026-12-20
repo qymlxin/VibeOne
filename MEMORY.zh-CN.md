@@ -825,3 +825,4 @@
 - Linux arm64 Docker 与 Compose 已验证 API 切换、共享注销、工作进程权限及三个插件逐字节导出。六份 Kubernetes 资源仅静态验证，跨版本迁移需要维护窗口。
 - 源码包纳入 Rust、Go 与独立插件源码，排除 Cargo 产物及敏感路径。旧版试点打包与分布式镜像分开。
 - npm run demo:cluster 启动单个本地 Go API、三条模拟需求及两个可选插件。临时登录密钥仅写入私有文件。已验证两种正常退出信号均清理数据库和密钥。
+- 新增独立流水线，覆盖 Rust、WebAssembly、Go、PostgreSQL、Chrome、重启恢复和 Compose。本地命令和工作流语法检查通过，未触发远程 Actions。

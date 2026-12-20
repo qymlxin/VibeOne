@@ -825,3 +825,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Linux arm64 Docker and Compose passed API failover, shared logout, worker permissions and byte-identical plugin export. Six Kubernetes objects passed static validation only. Schema upgrades need a maintenance window.
 - Release source archives include reviewed native and plugin sources and exclude Cargo output and sensitive paths. Existing pilot packaging stays separate from the distributed image.
 - Use npm run demo:cluster for three synthetic requirements and two reviewed Apps. A single Go API runs on loopback. Private keys and the temporary database were cleaned on both SIGINT and SIGTERM.
+- Added an independent CI workflow for Rust, WebAssembly, Go with PostgreSQL, Chrome, recovery and Compose. Local commands and workflow lint passed. GitHub Actions was not triggered.
