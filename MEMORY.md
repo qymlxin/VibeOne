@@ -852,3 +852,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The Unix init and serve commands create a new private project with independent owner and node keys. Concurrent initialization has one winner. Twelve Rust tests, Clippy and formatting passed. Environment mode remains available.
 - Load checks now use an optimized Rust executable. P95 first-wave project space was 9.32 ms locally and 19.04 ms across two Go replicas. All 2016 loopback reads succeeded. See read-times.json for individual samples by scenario and build profile.
 - Inspected the narrow handoff prototype in Chrome. A user selects another member, edits a quote and confirms before adding to a draft. No implied context sharing.
+- Handoff selects only another member of the current session. Append a reviewed quote without sending, enforce combined byte limits and close plugin selection scopes. Both native Host browser suites verified draft preservation and unchanged turn counts.

@@ -44,6 +44,7 @@ export function useApps(
     return () => host.close()
   }, [host])
   function clear() {
+    host.clearSelection()
     edit('')
     show(undefined)
     warn('')

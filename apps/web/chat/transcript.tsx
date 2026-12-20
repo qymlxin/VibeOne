@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDown, Copy, MessageSquareQuote, Share2, Square } from 'lucide-react'
+import { Handoff, quote } from './handoff.tsx'
+import { ArrowRightLeft, ArrowDown, Copy, MessageSquareQuote, Share2, Square } from 'lucide-react'
 import {
   active,
   engineName,
@@ -167,7 +168,8 @@ export function Transcript({
       notify('无法复制，请手动选择文本。')
     }
   }
-  function actions(text: string) {
+  const [handoff, route] = useState<{ from: Agent; answer: string }>()
+  function actions(text: string, from?: Agent) {
     return (
       <div className="row tools">
         <button onClick={() => void copy(text)}>
@@ -176,17 +178,22 @@ export function Transcript({
         </button>
         {apply && (
           <button
-            onClick={() =>
-              drafts.insert?.(
-                text
-                  .split('\n')
-                  .map((line) => '> ' + line)
-                  .join('\n') + '\n',
-              )
-            }
+            onClick={() => {
+              try {
+                drafts.insert?.(quote(text))
+              } catch (e) {
+                notify((e as Error).message)
+              }
+            }}
           >
             <MessageSquareQuote />
             引用
+          </button>
+        )}
+        {apply && from && agents.length > 1 && (
+          <button onClick={() => route({ from, answer: text })}>
+            <ArrowRightLeft />
+            转交成员
           </button>
         )}
         {share && (
@@ -200,6 +207,17 @@ export function Transcript({
   }
   return (
     <div className="transcript">
+      {handoff && (
+        <Handoff
+          {...handoff}
+          recipients={agents.filter((a) => a.id !== handoff.from.id)}
+          drafts={drafts}
+          done={(target) => {
+            route(undefined)
+            if (target) notify('已转为给' + target.name + '的草稿')
+          }}
+        />
+      )}
       <div
         ref={viewport}
         className="scroll"
@@ -279,7 +297,7 @@ export function Transcript({
                     输入 {t.usage.input} · 输出 {t.usage.output} tokens
                   </small>
                 )}
-                {t.answer && actions(t.answer)}
+                {t.answer && actions(t.answer, t.status === 'succeeded' ? a : undefined)}
               </article>
             )
           })}

@@ -15,7 +15,7 @@ import type { Apply } from './ui.tsx'
 type Draft = { text: string; agentId: string }
 export class Drafts {
   readonly data = new Map<string, Draft>()
-  insert?: (text: string) => void
+  insert?: (text: string, recipient?: string) => void
 }
 const templates = [
   {
@@ -122,10 +122,12 @@ export function Composer({
     const el = input.current!
     el.style.height = '0px'
     el.style.height = Math.max(54, Math.min(180, el.scrollHeight + 3)) + 'px'
-    drafts.insert = (chunk: string) => {
+    drafts.insert = (chunk: string, recipient?: string) => {
       const d = drafts.data.get(session.id) ?? draft
       const text = d.text + (d.text ? '\n' : '') + chunk
-      change({ ...d, text })
+      if (bytes(text) > 32000 || text.includes('\0'))
+        throw Error('合并草稿超过 32,000 字节或含无效字符，请缩短或修改正文。')
+      change({ text, agentId: recipient ?? d.agentId })
       show(undefined)
       focus(text.length)
     }

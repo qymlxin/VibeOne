@@ -119,6 +119,7 @@ export class Extensions {
                       text.length <= 32000
                     )
                       this.command.insert(text)
+                    else throw Error('无法插入草稿，请检查长度与当前会话。')
                   },
                 }
               : undefined,
@@ -229,10 +230,15 @@ export class Extensions {
     this.command = command
     try {
       await fn()
-      if (!this.closed && this.current.get(id) === live) return command.panel
+      if (!this.closed && this.current.get(id) === live && this.command === command)
+        return command.panel
     } finally {
-      this.command = undefined
+      if (this.command === command) this.command = undefined
     }
+  }
+  clearSelection() {
+    this.command = undefined
+    this.runtime.emit('chat.commands.closed', null)
   }
   close() {
     this.closed = true

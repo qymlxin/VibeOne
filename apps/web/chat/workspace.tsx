@@ -150,7 +150,14 @@ export function Workspace({
   }
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (e.isComposing || !(e.metaKey || e.ctrlKey) || e.altKey || modal) return
+      if (
+        e.isComposing ||
+        !(e.metaKey || e.ctrlKey) ||
+        e.altKey ||
+        modal ||
+        document.querySelector('[role=dialog]')
+      )
+        return
       if (e.key.toLowerCase() === 'k') {
         e.preventDefault()
         dialog('search')
@@ -484,7 +491,7 @@ export function Workspace({
               ) : (
                 <Transcript
                   key={pid + ':' + session.id}
-                  {...{ history, agents, busy, drafts, notify, follow }}
+                  {...{ history, agents: members, busy, drafts, notify, follow }}
                   share={
                     apps.canShare
                       ? (text) => {
