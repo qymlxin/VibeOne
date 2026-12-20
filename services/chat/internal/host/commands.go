@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -44,6 +45,91 @@ func (t txProject) command(ctx context.Context, u user, role, key string, raw []
 }
 
 func validAgent(id string) bool { return id == "steward" || uuid.MatchString(id) }
+
+func (t txProject) requireAgents(ctx context.Context, ids []string) error {
+	var count int
+	if err := t.QueryRow(ctx, "SELECT count(*) FROM chat_agents WHERE project=$1 AND id=ANY($2)", t.project, ids).Scan(&count); err != nil {
+		return err
+	}
+	if count != len(ids) {
+		return conflict
+	}
+	return nil
+}
+
+// The project row is locked through the receipt write. Order is significant:
+// turn.send selects the first member when no explicit agent is requested.
+func (t txProject) changeMembers(ctx context.Context, id string, f fields) error {
+	var previous, ids []string
+	if !uuid.MatchString(id) || !f.allowed("type", "id", "previous", "agentIds") ||
+		json.Unmarshal(f["previous"], &previous) != nil || !unique(previous, 8, validAgent) ||
+		json.Unmarshal(f["agentIds"], &ids) != nil || !unique(ids, 8, validAgent) {
+		return invalid
+	}
+	s, err := t.session(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.Archived || s.Active || s.Queued != 0 || !slices.Equal(s.AgentIDs, previous) {
+		return conflict
+	}
+	if err := t.requireAgents(ctx, ids); err != nil {
+		return err
+	}
+	if slices.Equal(previous, ids) {
+		return nil
+	}
+	var removed []string
+	for _, id := range previous {
+		if !slices.Contains(ids, id) {
+			removed = append(removed, id)
+		}
+	}
+	if len(removed) > 0 {
+		var history bool
+		if err := t.QueryRow(ctx, `SELECT EXISTS (SELECT FROM chat_turns
+ WHERE project=$1 AND session=$2 AND agent=ANY($3))`, t.project, s.ID, removed).Scan(&history); err != nil {
+			return err
+		}
+		if history {
+			return conflict
+		}
+	}
+	_, err = t.Exec(ctx, "UPDATE chat_sessions SET agents=$3, updated=$4 WHERE project=$1 AND id=$2", t.project, s.ID, ids, t.now)
+	return err
+}
+
+func (t txProject) clearQueue(ctx context.Context, id string, f fields) error {
+	count, err := strconv.ParseUint(string(f["turnCount"]), 10, 31)
+	if err != nil || !uuid.MatchString(id) || !f.allowed("type", "id", "turnCount") {
+		return invalid
+	}
+	s, err := t.session(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.Archived || int(count) != s.TurnCount {
+		return conflict
+	}
+	if s.Queued == 0 {
+		return nil
+	}
+	// Match the projected count to the rows actually cancelled. A mismatch
+	// fails the transaction, including the command receipt.
+	tag, err := t.Exec(ctx, `WITH cancelled AS (
+ UPDATE chat_turns SET status='cancelled', updated=$3
+ WHERE project=$1 AND session=$2 AND status='queued' RETURNING 1)
+ UPDATE chat_sessions SET queued=0, updated=$3
+ WHERE project=$1 AND id=$2 AND queued=(SELECT count(*) FROM cancelled)`, t.project, s.ID, t.now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return conflict
+	}
+	return nil
+}
+
 func (t txProject) apply(ctx context.Context, author string, f fields, kind string) (string, error) {
 	id, p := f.str("id"), t.project
 	name, role, title := strings.TrimSpace(f.str("name")), strings.TrimSpace(f.str("role")), strings.TrimSpace(f.str("title"))
@@ -86,12 +172,8 @@ func (t txProject) apply(ctx context.Context, author string, f fields, kind stri
 		if !f.allowed("type", "title", "agentIds") || !label(f.str("title"), 240) || json.Unmarshal(f["agentIds"], &ids) != nil || !unique(ids, 8, validAgent) {
 			return "", invalid
 		}
-		var count int
-		if err = t.QueryRow(ctx, "SELECT count(*) FROM chat_agents WHERE project=$1 AND id=ANY($2)", p, ids).Scan(&count); err != nil {
+		if err = t.requireAgents(ctx, ids); err != nil {
 			return "", err
-		}
-		if count != len(ids) {
-			return "", conflict
 		}
 		err = t.QueryRow(ctx, "INSERT INTO chat_sessions(project,title,agents,updated) VALUES($1,$2,$3,$4) RETURNING id", p, title, ids, t.now).Scan(&id)
 	case "turn.cancel":
@@ -114,6 +196,10 @@ func (t txProject) apply(ctx context.Context, author string, f fields, kind stri
 		if err == nil {
 			_, err = t.Exec(ctx, `UPDATE chat_sessions SET queued=queued-$4::bool::int,paused=paused OR NOT $4,updated=$3 WHERE project=$1 AND id=$2`, p, sid, t.now, queued)
 		}
+	case "session.members":
+		err = t.changeMembers(ctx, id, f)
+	case "session.clear":
+		err = t.clearQueue(ctx, id, f)
 	case "session.rename", "session.reset", "session.pin", "session.archive", "session.pause", "turn.send":
 		if !uuid.MatchString(id) {
 			return "", invalid
