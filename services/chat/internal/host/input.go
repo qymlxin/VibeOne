@@ -212,6 +212,7 @@ type config struct {
 	Projects    []project `json:"projects"`
 	credentials map[[32]byte]user
 	runners     map[[32]byte]string
+	configured  map[string]bool
 	roles       map[string]map[string]string
 }
 
@@ -228,6 +229,7 @@ func load(path string) (config, error) {
 	}
 	c.credentials = make(map[[32]byte]user)
 	c.runners = make(map[[32]byte]string)
+	c.configured = make(map[string]bool)
 	c.roles = make(map[string]map[string]string)
 	known := map[string]bool{}
 	lookup := func(k string) ([32]byte, error) {
@@ -263,6 +265,7 @@ func load(path string) (config, error) {
 				return config{}, invalid
 			}
 			c.runners[hash] = p.ID
+			c.configured[p.ID] = true
 		}
 	}
 	return c, nil

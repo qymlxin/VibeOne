@@ -144,7 +144,7 @@ func collect[T any](ctx context.Context, t txProject, sql string, params ...any)
 	return result, err
 }
 
-func (t txProject) space(ctx context.Context) (object, error) {
+func (t txProject) space(ctx context.Context, runnerConfigured bool) (object, error) {
 	agents, err := collect[agent](ctx, t, "SELECT id,name,role,engine,id='steward' FROM chat_agents WHERE project=$1 ORDER BY ordinal", t.project)
 	if err != nil {
 		return nil, err
@@ -153,9 +153,11 @@ func (t txProject) space(ctx context.Context) (object, error) {
 	if err != nil {
 		return nil, err
 	}
-	var engines []string
-	if err = t.QueryRow(ctx, `SELECT CASE WHEN seen_at>statement_timestamp()-interval '45 seconds' THEN engines ELSE '{}' END FROM chat_projects WHERE project=$1`, t.project).Scan(&engines); err != nil {
-		return nil, err
+	engines := []string{}
+	if runnerConfigured {
+		if err = t.QueryRow(ctx, `SELECT CASE WHEN seen_at>statement_timestamp()-interval '45 seconds' THEN engines ELSE '{}' END FROM chat_projects WHERE project=$1`, t.project).Scan(&engines); err != nil {
+			return nil, err
+		}
 	}
 	return object{"agents": agents, "sessions": sessions, "engines": engines}, nil
 }

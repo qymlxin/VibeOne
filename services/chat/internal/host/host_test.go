@@ -257,3 +257,33 @@ func TestPermissionsAndReceipts(t *testing.T) {
 		t.Fatal("session projections wrong")
 	}
 }
+
+func TestAPIOnlyAndRemovedRunner(t *testing.T) {
+	dsn := isolated(t)
+	file, _ := configure(t)
+	start := func() *Server {
+		h, err := Open(t.Context(), dsn, file, "", origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	h := start()
+	call(t, h, "", "/healthz", nil, 200)
+	call(t, h, "", "/", nil, 404)
+	call(t, h, "", "/assets/apps/catalog.json", nil, 404)
+	poll(t, h, "lab", "codex")
+	if got := call(t, h, "VIEWER", base+"space", nil, 200)["engines"].([]any); len(got) != 1 {
+		t.Fatal("missing active engine")
+	}
+	h.Close()
+	if err := os.WriteFile(file, []byte(strings.Replace(policyJSON, `"runnerKey":"CHAT_TEST_NODE",`, "", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h = start()
+	defer h.Close()
+	if got := call(t, h, "VIEWER", base+"space", nil, 200)["engines"].([]any); len(got) != 0 {
+		t.Fatal("removed runner still advertised")
+	}
+	call(t, h, "NODE", nodePath+"poll", object{"instance": "lab", "engines": []string{"codex"}}, 401)
+}

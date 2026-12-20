@@ -840,3 +840,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Split the shared Rust WebAssembly lifecycle adapter from the delivery planner. All four original client ABI tests still pass.
 - Rendered catalog trust and editable excerpt dialogs in dark 375px Chrome. Only approved same-origin Apps are supported, with a public catalog and explicit consent.
 - Run the same conformance checks on Rust and a pair of Go replicas. Verified receipts, isolation, the 20-message limit, expiry boundaries, queue control and node context privacy on disposable databases.
+- Both Hosts can run without static assets. A removed execution credential now immediately hides previously advertised engines. Three Go race runs passed.

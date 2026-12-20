@@ -66,7 +66,7 @@ func originHost(origin string) (string, error) {
 
 func Open(ctx context.Context, dsn, path, web, origin string) (*Server, error) {
 	h, err := originHost(origin)
-	if err != nil || dsn == "" || web == "" {
+	if err != nil || dsn == "" {
 		return nil, invalid
 	}
 	policy, err := load(path)
@@ -81,13 +81,18 @@ func Open(ctx context.Context, dsn, path, web, origin string) (*Server, error) {
 	cfg.ConnConfig.ConnectTimeout = 4 * time.Second
 	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "10000"
 	cfg.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = "15000"
-	root, err := openWeb(web)
-	if err != nil {
-		return nil, invalid
+	var root *os.Root
+	if web != "" {
+		root, err = openWeb(web)
+		if err != nil {
+			return nil, invalid
+		}
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		root.Close()
+		if root != nil {
+			root.Close()
+		}
 		return nil, unavailable
 	}
 	s := &Server{db: pool, web: root, policy: policy, origin: origin, authority: h, slots: make(chan struct{}, 128)}
@@ -101,7 +106,12 @@ func Open(ctx context.Context, dsn, path, web, origin string) (*Server, error) {
 	return s, nil
 }
 
-func (s *Server) Close() { s.db.Close(); s.web.Close() }
+func (s *Server) Close() {
+	s.db.Close()
+	if s.web != nil {
+		s.web.Close()
+	}
+}
 func (s *Server) Cleanup(ctx context.Context) {
 	tick := time.NewTicker(10 * time.Second)
 	defer tick.Stop()
@@ -156,6 +166,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !strings.HasPrefix(r.URL.Path, "/v1/") {
+		if s.web == nil {
+			send(w, nil, missing)
+			return
+		}
 		if err := s.static(w, r); err != nil {
 			send(w, nil, err)
 		}
@@ -275,7 +289,7 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 			t := txProject{Tx: tx, project: p}
 			var e error
 			if op == "space" {
-				out, e = t.space(ctx)
+				out, e = t.space(ctx, s.policy.configured[p])
 			} else {
 				out, e = t.page(ctx, parts[3], before, limit)
 			}
