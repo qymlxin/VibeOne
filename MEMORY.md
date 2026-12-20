@@ -878,3 +878,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Locked the original VibeOnePlugin source and reviewed panel tools. Catalog checks reject provider adapters, duplicate packages and extra permissions.
 - Added one local PTY process per tab with capped frames, a clean environment and resize. Eight native checks covered real shell input, Unicode, resize, exit and cleanup.
 - Read status, index and working patches, branch and the latest 20 commits without running repository filters. All 15 Rust checks passed. Ordinary standalone repositories only, linked worktrees and submodules excluded.
+- Ported the Browser App bridge with disposable partitions and HTTP(S) navigation. Five checks and an Electron loopback trial covered origin blocking, resize and disposal. External opening used a double.
