@@ -1,0 +1,103 @@
+.runtime-target {
+  min-width: 0;
+  padding: 13px 15px;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.runtime-target header,
+.runtime-preview,
+.runtime-pools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+.runtime-target header svg,
+.runtime-target summary {
+  color: var(--blue);
+}
+.runtime-target header strong {
+  color: var(--ink);
+}
+.runtime-target header span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.runtime-scope {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.runtime-diff {
+  border-block: 1px solid var(--line);
+  margin: 11px 0;
+  padding: 7px 0;
+}
+.runtime-version {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px 0;
+  align-items: baseline;
+}
+.runtime-version > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+}
+.runtime-pools {
+  gap: 5px 12px;
+}
+.runtime-pools b {
+  font-weight: 550;
+  color: var(--ink);
+}
+.runtime-target code {
+  font:
+    12px/1.6 'JetBrains Mono',
+    monospace;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.runtime-version:last-child code {
+  color: var(--blue);
+}
+.runtime-preview {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.runtime-preview button[aria-busy='true'] {
+  cursor: wait;
+}
+.runtime-preview > span {
+  flex: 1 1 170px;
+}
+.runtime-target details {
+  font-size: 12px;
+}
+.runtime-target summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.runtime-target details[open] > * + * {
+  display: block;
+  margin-top: 6px;
+}
+@media (max-width: 460px) {
+  .runtime-target {
+    padding: 12px;
+  }
+  .runtime-target header span {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+  .runtime-preview button {
+    min-height: 38px;
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": "io.vibeone.connections.v1",
+  "project": "SHOP",
+  "revision": "new",
+  "changes": [
+    {
+      "key": "metrics",
+      "kind": "metrics",
+      "action": "add",
+      "values": {}
+    }
+  ]
+}

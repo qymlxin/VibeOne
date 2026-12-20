@@ -1,0 +1,15 @@
+{
+  "project": "SHOP",
+  "environment": "canary",
+  "workspace": "https://delivery.example",
+  "package": "orders",
+  "port": 4321,
+  "rolloutSeconds": 180,
+  "profile": {
+    "kind": "systemd",
+    "name": "orders",
+    "port": 8088,
+    "probe": "/healthz",
+    "home": "/srv/shop"
+  }
+}

@@ -1,0 +1,243 @@
+.worker-actions {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.worker-setup {
+  container-type: inline-size;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 36px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.worker-setup strong,
+.worker-setup h2 {
+  font-weight: 600;
+  color: var(--ink);
+}
+.worker-setup p,
+.worker-setup small,
+.worker-none {
+  color: var(--dim);
+  margin: 0;
+}
+.worker-setup small {
+  display: block;
+  font-size: 12px;
+}
+.worker-setup .worker-caution {
+  color: var(--warn);
+}
+.worker-setup p[role='alert'] {
+  color: var(--bad);
+}
+.worker-top,
+.worker-top > div,
+.worker-sub,
+.worker-sub > span,
+.worker-note,
+.worker-handoff,
+.worker-row label,
+.worker-status,
+.worker-setup .link,
+.worker-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.worker-top,
+.worker-sub,
+.worker-handoff {
+  justify-content: space-between;
+  row-gap: 6px;
+}
+.worker-top {
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0 14px;
+  margin-bottom: 10px;
+}
+.worker-top > div {
+  min-width: 0;
+  gap: 4px 12px;
+}
+.worker-top span,
+.worker-steps code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+.worker-top .outline {
+  min-height: 32px;
+}
+.worker-sub {
+  margin: 18px 0 3px;
+}
+.worker-sub > span {
+  font-size: 12px;
+  color: var(--dim);
+  gap: 5px;
+}
+.worker-setup h2 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+.worker-note {
+  padding: 10px 12px;
+  background: var(--soft);
+  border-radius: 6px;
+  margin-top: 10px;
+}
+.worker-setup .link {
+  gap: 4px;
+  min-height: 24px;
+  min-width: 0;
+}
+.worker-options {
+  border-block: 1px solid var(--line);
+  margin-top: 14px;
+}
+.worker-row {
+  display: grid;
+  grid-template-columns: minmax(176px, 1.1fr) minmax(100px, 0.8fr) minmax(194px, 1fr);
+  align-items: center;
+  gap: 15px;
+  padding: 13px 0;
+}
+.worker-row + .worker-row,
+.worker-steps li + li {
+  border-top: 1px solid var(--line);
+}
+.worker-row label {
+  cursor: pointer;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.worker-row label:has(:disabled) {
+  cursor: default;
+}
+.worker-row input[type='checkbox'] {
+  margin: 0;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.worker-row strong {
+  font-size: 14px;
+}
+.worker-status {
+  color: var(--dim);
+  gap: 7px;
+  font-size: 12px;
+}
+.worker-status i {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--stroke);
+}
+.worker-status[data-online='true'] {
+  color: var(--ok);
+}
+.worker-status[data-online='true'] i {
+  background: currentColor;
+}
+.worker-success,
+.worker-none {
+  justify-self: end;
+  text-align: right;
+}
+.worker-success button {
+  margin-left: auto;
+}
+.worker-handoff {
+  padding: 16px 0 8px;
+}
+.worker-handoff p {
+  font-size: 12px;
+}
+.worker-handoff .primary {
+  min-height: 34px;
+}
+.worker-result {
+  margin-bottom: 23px;
+  color: var(--ok);
+}
+.worker-steps {
+  padding: 0;
+  margin: 10px 0;
+  list-style: none;
+}
+.worker-steps li {
+  gap: 8px 13px;
+  padding: 12px 0;
+}
+.worker-steps li > svg {
+  color: var(--quiet);
+}
+.worker-steps p,
+.worker-foot {
+  font-size: 12px;
+}
+.worker-steps code {
+  display: block;
+  white-space: normal;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--soft);
+  margin-left: auto;
+  max-width: 100%;
+  line-height: 1.7;
+}
+.worker-setup .worker-foot {
+  border-left: 2px solid var(--stroke);
+  padding-left: 12px;
+}
+@container (max-width: 720px) {
+  .worker-steps code {
+    width: 100%;
+  }
+  .worker-steps li > div {
+    flex: 1;
+  }
+  .worker-handoff {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
+@container (max-width: 540px) {
+  .worker-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 7px;
+  }
+  .worker-row label {
+    gap: 8px;
+  }
+  .worker-row small {
+    font-size: 11px;
+  }
+  .worker-success,
+  .worker-none {
+    font-size: 12px;
+    justify-self: start;
+    grid-column: 1/-1;
+    margin-left: 25px;
+    text-align: left;
+  }
+  .worker-success button {
+    margin-left: 0;
+  }
+  .worker-top > div {
+    flex-basis: 100%;
+  }
+  .worker-sub > span {
+    margin-bottom: 5px;
+  }
+  .worker-handoff button.primary {
+    width: 100%;
+  }
+}

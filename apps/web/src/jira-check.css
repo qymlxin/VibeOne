@@ -1,0 +1,61 @@
+.integration .wide-row:has(> .jira-guide) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.jira-guide {
+  flex: 1 1 100%;
+  padding-inline-start: 34px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.jira-guide summary {
+  width: fit-content;
+  max-width: 100%;
+  cursor: pointer;
+  color: var(--blue);
+  padding-block: 4px;
+}
+.jira-guide summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.jira-guide > div {
+  max-width: 690px;
+  padding: 10px 12px;
+  margin: 4px 0 2px;
+  background: var(--soft);
+  border-radius: 8px;
+}
+.wide-row .jira-guide p {
+  margin: 0;
+}
+.wide-row .jira-guide p + p {
+  margin-top: 6px;
+}
+.wide-row .jira-guide code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 12px;
+}
+.wide-row .jira-guide .jira-local {
+  display: block;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  border-radius: 5px;
+  margin: 8px 0;
+  user-select: all;
+}
+.jira-local span {
+  white-space: nowrap;
+}
+.integration .wide-row:has(> .jira-guide) > .badge {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .jira-guide {
+    padding-inline-start: 0;
+  }
+}

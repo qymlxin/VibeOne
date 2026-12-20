@@ -1,0 +1,29 @@
+# Jira Cloud visibility and upgrade checks
+
+[简体中文](jira-visibility.zh-CN.md) · [Upgrade guide](../../guides/jira-visibility.md) · [Original issue intake](jira.md) · [Business replies](source-replies.md)
+
+## Why comments stay disabled
+
+[Administrator webhooks](https://developer.atlassian.com/cloud/jira/platform/webhooks/) support `comment_created` and signed payloads. A signature authenticates the delivered bytes. It does not prove that a particular Jira reader can redistribute the body to every member of a VibeOne project. [Mattermost’s Jira integration](https://github.com/mattermost/mattermost-plugin-jira/issues/626) documents a similar visibility gap on webhook deliveries.
+
+The [Jira v3 comment operation](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/) checks the requesting user’s access. A successful fetch for a configured account cannot prove the whole audience. The published [v3 OpenAPI](https://dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json) `Comment` schema does not require a visibility field or identify the parent comment. [Children inherit restrictions from their parent](https://community.developer.atlassian.com/t/important-update-restriction-on-changing-child-comment-visibility-in-jira-cloud/91548). A missing restriction cannot be treated as proof of an unrestricted, top-level comment. `jsdPublic` concerns service desk visibility and can default to true outside service desk projects. [Service Management request comments](https://developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/) have their own customer audience. These are separate from Jira group and role restrictions.
+
+Keep all Jira comments outside intake and business replies, including apparently public examples. Do not infer authorization from candidate issue IDs, account IDs, names, labels, a service account read, missing metadata or a pasted URL. Do not add a reader credential, a subscription, a lookup or an outbound post. Existing separately authorized manual feedback remains independent. Reconsider only with documented positive evidence of the original issue, member, project audience, current effective restrictions, public audience and unchanged comment type.
+
+## Fix confirmed on the creation event
+
+The old condition `security != null` admitted a labeled creation when the signed body omitted `issue.fields.security`. A synthetic signed example with the field deleted reproduced this. [Jira issue security](https://support.atlassian.com/jira-cloud-administration/docs/grant-users-access-to-security-levels-in-a-work-item-security-scheme/) can exclude users who otherwise have access to the project. For the restricted intake contract, require an explicit JSON null from the provider and keep the separate business requirement to approve a shared project. Null alone cannot attest to the real audience.
+
+Authenticate the raw payload before decoding. Preserve the existing exact site, project, key, numeric issue ID and label checks. Ignore other events, unrelated labels and explicitly restricted items. For a matching labeled creation missing the security field, return a minimal `422 jira_security_missing` before extracting any text. This makes missing evidence visible to the sender without retaining customer content or triggering audit subscriptions. Atlassian does not list 422 among retryable statuses. Keep existing configuration, credentials, stored originals and deduplication unchanged. No database changes or network requests.
+
+## Local compatibility check
+
+Offer `npm run --silent jira:check -- --dir DIR --project SHOP --sample FILE` from the source distribution before upgrade. Read the named project’s Jira binding from `project.json` (up to 8 MiB) and one to 32 samples (up to the 512 KiB webhook limit each). Reuse live classification and shape checks without accepting any sample into an actual project. Check bounded regular files, reject links and detect changes during reads. Do not open secret references, contact Jira or touch a database. Print only fixed status codes, input ordinals and counts. Exit zero for compatible shapes, one for samples needing review and two for usage or binding errors. This check does not validate a signature, live delivery or permission. Document secure recovery through the existing approved CloudEvents or manual intake flow if an instance cannot supply the required field. Never manufacture or rewrite the field.
+
+## Interface and verification
+
+In the configured Jira row on Integrations, show an administrator-only, keyboard-operable disclosure with the requirement, failure consequence and local command. Keep the status badge aligned and allow the command to wrap at 320 px. Surface the same constraint and command name in the existing Jira connection editor. Do not request a browser upload or a credential. This is static guidance with no background check. Validate the standalone prototype first using both themes, keyboard, Axe and screenshots at 1440, 930, 390 and 320 px. Test signed requests, missing versus null, unrelated events, comments, invalid or conflicting identifiers, project isolation, bounded files, existing configurations, no disclosure or side effects, and current operator flows.
+
+## Catch invalid Jira targets at entry
+
+The first editor screenshot also showed generic loopback guidance on the Jira site field. An offline draft accepted a loopback site, project ID 0, a lowercase project key and a spaced label, each already invalid on the server. Share the four existing host restrictions with local plan preparation and the checker. Preserve the project configuration schema. Show the exact HTTPS site format and use the existing focused alert to explain a mismatch while retaining edits. Keep command options with their values on narrow lines. Exercise each invalid input and a corrected plan in the prototype and browser.

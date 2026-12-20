@@ -1,0 +1,48 @@
+{
+  "format": "io.vibeone.connections.v1",
+  "project": "CHECK",
+  "revision": "new",
+  "changes": [
+    {
+      "kind": "http",
+      "key": "resource/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "name": "Orders readiness",
+        "environment": "live",
+        "owner": "Platform",
+        "url": "https://orders.example/readyz",
+        "auth": "no",
+        "assertion": "json",
+        "pointer": "/status",
+        "valueType": "string",
+        "jsonValue": "UP"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "interval": "60",
+        "failures": "2",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "webhook",
+      "key": "environment/live",
+      "action": "add",
+      "values": {
+        "id": "live",
+        "name": "Orders production",
+        "url": "https://pipeline.example/orders/deploy",
+        "production": "yes",
+        "checks": "orders-ready"
+      }
+    }
+  ]
+}

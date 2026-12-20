@@ -1,0 +1,46 @@
+{
+  "format": "io.vibeone.traffic.v1",
+  "project": "SHOP",
+  "environment": "canary",
+  "target": {
+    "kind": "traefik",
+    "name": "orders",
+    "scope": "shop.example /",
+    "package": "orders",
+    "profile": "sha256:2ed4f80c6b9c60aa7d016f881c94da49ea793a54d1d9ca466ae71b04d0043853"
+  },
+  "paths": [
+    {
+      "prefix": "/orders/",
+      "stripPrefix": true,
+      "pools": ["blue", "green"],
+      "traffic": [
+        {
+          "pool": "blue",
+          "weight": 100
+        }
+      ]
+    },
+    {
+      "prefix": "/orders/admin/",
+      "pools": ["internal"],
+      "traffic": [
+        {
+          "pool": "internal",
+          "weight": 100
+        }
+      ]
+    },
+    {
+      "prefix": "/billing/",
+      "stripPrefix": true,
+      "pools": ["blue", "green"],
+      "traffic": [
+        {
+          "pool": "green",
+          "weight": 100
+        }
+      ]
+    }
+  ]
+}

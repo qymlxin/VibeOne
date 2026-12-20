@@ -1,0 +1,74 @@
+.install-shell {
+  margin: auto;
+  max-width: 1120px;
+  padding: 0 clamp(16px, 4vw, 44px) 48px;
+}
+.install-shell > header {
+  height: 72px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.install-shell .install-draft > h1 {
+  margin-bottom: 5px;
+  font-size: 23px;
+  letter-spacing: -0.4px;
+  font-weight: 650;
+}
+.install-desc {
+  font-size: 13px;
+  color: var(--dim);
+}
+.install-shell .icon {
+  border: 1px solid var(--line);
+}
+@media (max-width: 600px) {
+  .install-shell > header {
+    height: 57px;
+    margin-bottom: 20px;
+  }
+}
+
+.install-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 3px;
+}
+.install-tools button {
+  padding: 6px 14px;
+  border-radius: 6px;
+  color: var(--dim);
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.install-tools button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 3px #171f351e;
+}
+.install-tools button:hover {
+  color: var(--blue);
+}
+.install-shell > header:has(.install-tools) {
+  height: auto;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 15px 0;
+}
+@media (max-width: 520px) {
+  .install-tools {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .install-tools button {
+    flex: 1;
+    min-height: 36px;
+  }
+}

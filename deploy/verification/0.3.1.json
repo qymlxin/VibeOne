@@ -1,0 +1,38 @@
+{
+  "format": "io.vibeone.verification-subjects.v1",
+  "version": "0.3.1",
+  "revision": "9e6d190a280d79cc30179e3733d76f4d839d325b",
+  "source": {
+    "file": "VibeOne.tar.gz",
+    "sha256": "2d43811eead2d13a22da4ba41d5256956eff7ded2ff7194bc30ba24233bfcbd6",
+    "files": 1273
+  },
+  "artifacts": [
+    {
+      "file": "VibeOne-0.3.1-linux-amd64.tar.gz",
+      "bytes": 88556978,
+      "downloadSha256": "dab98db06e34c92d6fdd9ec7a507af3011f76aaa3de8a865f9c9cc20b3e0e281",
+      "sha256SumsSha256": "f6505ac4cc218c1150ed8d1cbcd3c8e26558eb078f594c48a917f32f379a0e6b",
+      "platform": "linux/amd64",
+      "tag": "vibeone:0.3.1-9e6d190a280d-amd64",
+      "chain": {
+        "manifest": "sha256:0d305fd0a104692f84bdea4764805b331c3de32be6ac9c00f1f2463c5611baf0",
+        "config": "sha256:8e7b08bdc29f41f351c262ca3724b67cb09bf521d95e5643574bb18b2cb51568"
+      },
+      "layers": 12
+    },
+    {
+      "file": "VibeOne-0.3.1-linux-arm64.tar.gz",
+      "bytes": 88193439,
+      "downloadSha256": "e9633f22e4cacdacf162c580f1fa02122ca16bd0a930d78ceb599e43debbdacf",
+      "sha256SumsSha256": "896af7230b719992074c1b541b2fc144c8bbd4a4f373db825a12bd3d9bb5590b",
+      "platform": "linux/arm64",
+      "tag": "vibeone:0.3.1-9e6d190a280d-arm64",
+      "chain": {
+        "manifest": "sha256:d017cd6945c2df922d3b7a75cb70614f293a51506d61ef49b424a19dab93fa68",
+        "config": "sha256:63089f4bfe1db59d31f4d05051060dbed68b303f703d341f17bb31476abbaf06"
+      },
+      "layers": 12
+    }
+  ]
+}

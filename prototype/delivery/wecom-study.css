@@ -1,0 +1,50 @@
+/* The independent study mirrors the live inbox and integration row spacing. */
+#wc-sample {
+  margin-block: 28px;
+}
+#wc-sample h2 {
+  font-size: 15px;
+  margin: 18px 0 8px;
+}
+#wc-sample .badge {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+#wc-sample .good {
+  color: var(--ok);
+}
+#wc-sample .bad {
+  color: var(--bad);
+}
+#wc-sample .grow {
+  min-width: 0;
+  flex: 1;
+}
+#wc-sample .record + .record {
+  border-top: 1px solid var(--line);
+}
+#wc-sample .record,
+.wc-source {
+  padding: 16px 4px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+#wc-sample .message {
+  text-align: left;
+  margin-block: 7px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+#wc-sample .clusters,
+.wc-source .clusters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}

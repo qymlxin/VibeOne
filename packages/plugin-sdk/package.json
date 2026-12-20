@@ -1,54 +1,14 @@
 {
   "name": "@vibeone/plugin-sdk",
-  "version": "0.1.0",
-  "description": "Official SDK, schema and CLI tooling for building VibeOne plugins (panels, tools, models and custom agent loops).",
-  "license": "MIT",
+  "version": "0.3.1",
+  "private": true,
   "type": "module",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/qymlxin/VibeOne.git",
-    "directory": "packages/plugin-sdk"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "bin": {
-    "vibeone-plugin": "./dist/cli.js"
-  },
-  "files": [
-    "dist",
-    "schema",
-    "README.md"
-  ],
+  "license": "MIT",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./worker": {
-      "types": "./dist/worker.d.ts",
-      "default": "./dist/worker.js"
-    },
-    "./protocol": {
-      "types": "./dist/protocol.d.ts",
-      "default": "./dist/protocol.js"
-    },
-    "./app": {
-      "types": "./dist/app.d.ts",
-      "default": "./dist/app.js"
-    },
-    "./manifest": {
-      "types": "./dist/manifest.d.ts",
-      "default": "./dist/manifest.js"
-    },
-    "./validate": {
-      "types": "./dist/validate.d.ts",
-      "default": "./dist/validate.js"
-    },
-    "./schema/plugin.schema.json": "./schema/plugin.schema.json"
-  },
-  "dependencies": {
-    "esbuild": "^0.25.12"
+    }
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"

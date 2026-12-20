@@ -23,3 +23,7 @@ Maintain repository READMEs, guides, architecture docs, and functional design do
 ## UI delivery
 
 For every UI-affecting feature, including small additions, define the layout, hierarchy, styling, and interaction states before implementation. Use the approved prototype code and established visual language. Deliver the designed interface with the feature, including light/dark mode, loading, empty, error, and keyboard-focus states. Inspect the rendered result and use focused checks; do not add a separate user approval gate or run broad regressions for routine UI changes.
+
+## Delivery workspace
+
+Read MEMORY.md and the linked design before changing the delivery platform. Include the paired memory update in each small feature commit. Use only the public Codex and Claude Agent SDKs for coding agents. Do not add a fallback transport or a plugin that changes this boundary. Treat the intake bot as a separate, draft-only service.

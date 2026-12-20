@@ -1,0 +1,11 @@
+# Set both before rendering. Use the registry manifest digest, never a local image ID.
+hostname: ""
+image: ""
+# Existing objects in the release namespace. This chart owns none of these.
+settings: vibeone-settings
+credentials: vibeone-credentials
+claim: vibeone-data
+revision: v1
+pullSecret: ""
+route:
+  kind: internal
