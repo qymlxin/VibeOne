@@ -1,5 +1,13 @@
 import { packager } from '@electron/packager'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,10 +27,27 @@ try {
   )
   for (const item of ['main.mjs', 'policy.mjs']) copyFileSync(join(root, item), join(dir, item))
   copyFileSync(join(out, 'vibeone.png'), join(dir, 'vibeone.png'))
+  const tools = process.argv.includes('--tools')
+  if (tools) {
+    mkdirSync(join(dir, 'tools'))
+    for (const item of [
+      'browser.mjs',
+      'chat.cjs',
+      'local.cjs',
+      'pty.mjs',
+      'requests.mjs',
+      'roots.mjs',
+      'window.mjs',
+    ]) {
+      copyFileSync(join(root, 'tools', item), join(dir, 'tools', item))
+    }
+    cpSync(join(out, 'tools'), join(dir, 'tools'), { recursive: true })
+  }
   const paths = await packager({
+    extraResource: tools ? [join(out, 'vibeone-tools')] : undefined,
     name: productName,
     dir,
-    out,
+    out: tools ? join(out, 'workspace') : out,
     asar: true,
     prune: false,
     overwrite: true,

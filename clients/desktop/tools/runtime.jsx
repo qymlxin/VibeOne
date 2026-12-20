@@ -1,0 +1,168 @@
+import React, { useEffect, useState, useRef } from 'react'
+import { AppRuntime } from '../../../packages/plugin-sdk/src/app.ts'
+import { catalog } from 'pinned-panels'
+
+const streams = new Map()
+export function deliver(id, event) {
+  streams.get(id)?.onmessage?.(event)
+}
+export function request(state, name, endpoint, body) {
+  return window.localPanel.call('request', state.epoch, name, state.current, endpoint, body)
+}
+function services({ epoch, current }, name, describe) {
+  const listeners = new Set()
+  const channels = new Set()
+  let snapshot = { sessions: [{ workspace: current, id: current }] }
+  const desktop = {
+    available: true,
+    streamChannel() {
+      const events = { id: crypto.randomUUID() }
+      streams.set(events.id, events)
+      channels.add(events.id)
+      return {
+        events,
+        dispose() {
+          streams.delete(events.id)
+          channels.delete(events.id)
+        },
+      }
+    },
+    invoke(action, args = {}) {
+      const wire = { ...args }
+      if (args.events) {
+        if (!channels.has(args.events.id)) return Promise.reject(Error('通道已关闭'))
+        wire.events = { id: args.events.id }
+      }
+      return window.localPanel.call('desktop', epoch, name, current, action, wire)
+    },
+  }
+  return {
+    value: {
+      desktop,
+      workbench: {
+        snapshot: () => snapshot,
+        subscribe: (cb) => {
+          listeners.add(cb)
+          return () => listeners.delete(cb)
+        },
+        request: async (endpoint, ...args) => {
+          const result = await request({ epoch, current }, name, endpoint, ...args)
+          if (endpoint.endsWith('/changes') || endpoint.includes('/tree?'))
+            describe({ branch: result.branch, truncated: result.truncated })
+          return result
+        },
+      },
+      invokeWorker: async () => {
+        throw Error('无执行权限')
+      },
+    },
+    update(revision) {
+      snapshot = {
+        sessions: [{ workspace: current, id: current, runs: [{ finishedAt: revision }] }],
+      }
+      for (const cb of listeners) cb()
+    },
+    close() {
+      for (const id of channels) streams.delete(id)
+      channels.clear()
+      listeners.clear()
+    },
+  }
+}
+class Boundary extends React.Component {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? (
+      <p role="alert">插件已停止，请关闭并重新打开。</p>
+    ) : (
+      this.props.children
+    )
+  }
+}
+
+// Each tab has a distinct SDK lifetime, including two instances of the same App.
+export function AppTab({ tab, state, active, title }) {
+  const { name, path } = tab
+  const [meta, describe] = useState()
+  const [local] = useState(() => services(state, name, describe))
+  const [component, set] = useState()
+  const [failure, fail] = useState(false)
+  const [retry, again] = useState(0)
+  const target = useRef(path ? { path } : undefined)
+  useEffect(() => {
+    const { manifest: m, load } = catalog.find((item) => item.name === name)
+    const runtime = new AppRuntime()
+    let closed = false
+    const activate = async () => {
+      const app = await load()
+      if (closed) return
+      const config = Object.fromEntries(
+        Object.entries(m.config ?? {}).map(([k, v]) => [k, v.default]),
+      )
+      const prepared = await runtime.prepare(
+        { pluginId: m.id, generation: 1, version: m.version },
+        app.default,
+        local.value,
+        m.panels.map(({ id }) => ({ kind: 'app.panel', id })),
+        config,
+        5000,
+      )
+      if (closed) {
+        await prepared.scope.dispose()
+        return
+      }
+      prepared.scope.add(local.close)
+      runtime.publish(prepared)
+      const Panel = prepared.panels.get(name)
+      if (!Panel) throw Error()
+      set(() => Panel)
+    }
+    activate().catch(() => {
+      if (!closed) fail(true)
+    })
+    return () => {
+      closed = true
+      local.close()
+      void runtime.unload(m.id)
+    }
+  }, [name, retry, local])
+  useEffect(() => local.update(state.hint.revision), [local, state.hint.revision])
+  const Panel = component
+  if (failure)
+    return (
+      <p role="alert">
+        插件未能加载。
+        <button
+          onClick={() => {
+            fail(false)
+            again(retry + 1)
+          }}
+        >
+          重试
+        </button>
+      </p>
+    )
+  if (!Panel) return <p role="status">正在打开插件…</p>
+  return (
+    <Boundary>
+      {meta && (name === 'changes' || meta.truncated) && (
+        <div className="app-context">
+          <span>{name === 'changes' ? '⑂ ' + (meta.branch || '分离 HEAD') : ''}</span>
+          {meta.truncated && <b>列表不完整，已过滤或截断</b>}
+        </div>
+      )}
+      <Panel
+        workspaceId={state.current}
+        sessionId={state.current}
+        panelId={name}
+        theme={state.hint.dark ? 'dark' : 'light'}
+        visible={active && state.visible}
+        fileTarget={target.current}
+        onTitle={title}
+      />
+    </Boundary>
+  )
+}

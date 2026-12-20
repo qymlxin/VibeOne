@@ -15,7 +15,10 @@
     "test": "node --test test/*.test.mjs",
     "verify": "node verify.mjs",
     "package": "node package.mjs",
-    "prestart": "node icon.mjs"
+    "prestart": "node icon.mjs",
+    "build:tools": "node tools/build.mjs",
+    "start:tools": "node icon.mjs && node tools/build.mjs && VIBEONE_TOOLS=1 electron .",
+    "package:tools": "node tools/build.mjs --release && node package.mjs --tools"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

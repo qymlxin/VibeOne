@@ -1,0 +1,207 @@
+import { app, BaseWindow, WebContentsView, dialog, ipcMain, session } from 'electron'
+import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { preferences } from '../policy.mjs'
+import { Roots } from './roots.mjs'
+import { Requests } from './requests.mjs'
+import { terminalTools } from './pty.mjs'
+import { browserTools } from './browser.mjs'
+
+const local = 'vo-local://panel/index.html'
+const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html' }
+function offline(dir) {
+  const guest = session.fromPartition('tools-' + randomUUID(), { cache: false })
+  guest.setPermissionCheckHandler(() => false)
+  guest.setPermissionRequestHandler((_c, _p, answer) => answer(false))
+  guest.webRequest.onBeforeRequest((req, cb) =>
+    cb({ cancel: !req.url.startsWith('vo-local://panel/') }),
+  )
+  guest.protocol.handle('vo-local', async (request) => {
+    const name = new URL(request.url).pathname.slice(1)
+    if (!/^[a-zA-Z0-9_.+-]+\.(js|css|html)$/.test(name)) return new Response(null, { status: 404 })
+    try {
+      return new Response(await readFile(join(dir, name)), {
+        headers: { 'Content-Type': mime[name.split('.').at(-1)] + '; charset=utf-8' },
+      })
+    } catch {
+      return new Response(null, { status: 404 })
+    }
+  })
+  return guest
+}
+const label = (s) => typeof s === 'string' && /^[\w.@:-]{1,128}$/.test(s)
+const source = (event, contents) =>
+  !contents.isDestroyed() && event.sender === contents && event.senderFrame === contents.mainFrame
+export async function openTools(options, origin, chatSession) {
+  const base = app.getAppPath()
+  const dir = join(base, app.isPackaged ? '' : 'dist', 'tools')
+  const binary = join(app.isPackaged ? process.resourcesPath : join(base, 'dist'), 'vibeone-tools')
+  const catalog = JSON.parse(readFileSync(join(dir, 'catalog.json')))
+  const win = new BaseWindow(options)
+  const view = (name, guest) =>
+    new WebContentsView({
+      webPreferences: {
+        ...preferences,
+        session: guest,
+        preload: join(base, 'tools', name + '.cjs'),
+      },
+    })
+  const chat = view('chat', chatSession)
+  const panel = view('local', offline(dir))
+  const wc = panel.webContents
+  let epoch = randomUUID(),
+    hint,
+    roots,
+    requests,
+    width = 540,
+    visible = false
+  const send = (...args) => {
+    if (!wc.isDestroyed()) wc.send('vo:update', ...args)
+  }
+  const emit = (channel, event) => send('stream', channel, event)
+  const term = terminalTools({ binary, emit })
+  const web = browserTools({ win, origin, emit })
+  function release() {
+    requests?.close()
+    term.close()
+    web.close()
+    epoch = randomUUID()
+  }
+  function snapshot() {
+    return { epoch, hint, visible, ...roots?.view() }
+  }
+  function layout() {
+    if (win.isDestroyed()) return
+    const [w, h] = win.getContentSize()
+    const right = visible ? (w < 820 ? w : Math.max(390, Math.min(width, w - 400))) : 0
+    const bounds = { x: w - right, y: 0, width: right, height: h }
+    panel.setVisible(visible)
+    chat.setVisible(right < w)
+    if (right < w) chat.setBounds({ x: 0, y: 0, width: w - right, height: h })
+    if (visible) panel.setBounds(bounds)
+    web.layout(bounds, visible)
+  }
+  function toggle() {
+    visible = !visible
+    layout()
+    send('state', snapshot())
+    ;(visible ? wc : chat.webContents).focus()
+  }
+  function reset() {
+    release()
+    roots = requests = hint = undefined
+    visible = false
+    layout()
+    send('state', snapshot())
+  }
+  function context(event, data) {
+    if (!source(event, chat.webContents) || !event.senderFrame.url.startsWith(origin + '/')) return
+    if (!data || ![data.user, data.project, data.session].every(label)) return reset()
+    const { user, project, session } = data
+    if (!hint || user !== hint.user || project !== hint.project || session !== hint.session) {
+      release()
+      roots = new Roots(join(app.getPath('userData'), 'local-projects'), origin, data)
+      requests = new Requests(binary, roots)
+    }
+    hint = {
+      user,
+      project,
+      session,
+      revision: Number.isSafeInteger(data.revision) ? data.revision : 0,
+      dark: data.dark === true,
+    }
+    try {
+      send('state', snapshot())
+    } catch {
+      reset()
+    }
+  }
+  function remoteToggle(event) {
+    if (source(event, chat.webContents)) toggle()
+  }
+  async function dispatch(event, action, key, ...args) {
+    if (!source(event, wc) || event.senderFrame.url !== local) throw Error('拒绝访问本机工具')
+    if (action === 'state') return snapshot()
+    if (action === 'toggle') return toggle()
+    if (action === 'width' && Number.isFinite(args[0])) {
+      width = Math.max(390, Math.min(2600, args[0]))
+      layout()
+      return
+    }
+    if (key !== epoch || !roots) throw Error('当前会话已切换')
+    const [plugin, id, command, params] = args
+    if (action === 'add') {
+      const result = await dialog.showOpenDialog(win, {
+        title: '仅选择受信任的本机项目目录',
+        properties: ['openDirectory', 'multiSelections', 'createDirectory'],
+      })
+      if (key !== epoch || result.canceled) return
+      roots.add(result.filePaths)
+      release()
+    } else if (action === 'select' || action === 'remove') {
+      roots.change(action, id)
+      release()
+    } else {
+      if (!catalog.some((item) => item.name === plugin)) throw Error('插件未安装')
+      if (action === 'enable' || action === 'disable') {
+        if (action === 'enable' && plugin === 'terminal') {
+          const { response } = await dialog.showMessageBox(win, {
+            type: 'warning',
+            message: '允许在本机启动交互终端？',
+            detail: '终端拥有当前系统用户的权限，可以离开工作目录。仅在信任本机项目时启用。',
+            buttons: ['取消', '启用终端'],
+            defaultId: 0,
+            cancelId: 0,
+          })
+          if (key !== epoch || response !== 1) return
+        }
+        roots.enable(plugin, action === 'enable')
+        if (action === 'disable') {
+          if (plugin === 'browser') web.close()
+          if (plugin === 'terminal') term.close()
+        }
+      } else if (action === 'request') {
+        return requests.run(plugin, id, command, params)
+      } else if (action === 'desktop') {
+        if (plugin === 'browser' && roots.read().enabled.includes(plugin))
+          return web.invoke(command, params)
+        if (plugin === 'terminal') {
+          if (!visible && command === 'terminal_open') throw Error('请展开工具区后打开终端')
+          return term.invoke(command, params, roots.authorize(id, plugin))
+        }
+        throw Error('插件无此权限')
+      } else throw Error('未知操作')
+    }
+    send('state', snapshot())
+  }
+  win.contentView.addChildView(chat)
+  win.contentView.addChildView(panel)
+  layout()
+  win.on('resize', layout)
+  for (const contents of [wc, chat.webContents]) {
+    contents.on('before-input-event', (event, key) => {
+      if ((key.meta || key.control) && key.key?.toLowerCase() === 'j' && key.type === 'keyDown') {
+        event.preventDefault()
+        if (!key.isAutoRepeat) toggle()
+      }
+    })
+    contents.on('render-process-gone', reset)
+  }
+  chat.webContents.on('did-start-navigation', (_event, _url, inPlace, isMain) => {
+    if (isMain && !inPlace) reset()
+  })
+  ipcMain.on('vo:hint', context)
+  ipcMain.on('vo:toggle', remoteToggle)
+  ipcMain.handle('vo:tools', dispatch)
+  win.on('closed', () => {
+    release()
+    ipcMain.removeHandler('vo:tools')
+    ipcMain.off('vo:hint', context)
+    ipcMain.off('vo:toggle', remoteToggle)
+    for (const item of [wc, chat.webContents]) if (!item.isDestroyed()) item.close()
+  })
+  await wc.loadURL(local)
+  return { window: win, page: chat.webContents }
+}

@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   Ellipsis,
+  PanelsTopLeft,
   Home as House,
   Menu,
   MessageSquare,
@@ -52,6 +53,22 @@ const titles = {
   panel: '插件结果',
 }
 type Modal = keyof typeof titles
+declare global {
+  interface Window {
+    vibeonePanel?: {
+      context(hint: {
+        user: string
+        project: string
+        session: string
+        revision: number
+        dark: boolean
+      }): void
+      clear(): void
+      toggle(): void
+    }
+  }
+}
+
 type Props = {
   host: Host
   profile: Profile
@@ -106,6 +123,24 @@ export function Workspace({
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id
   const history = useHistory(host, pid, session)
+  const desktop = window.vibeonePanel
+  const revision = session && !session.active ? session.updatedAt : 0
+  useEffect(() => {
+    if (!desktop) return
+    const send = () =>
+      desktop.context({
+        user: profile.user.id,
+        project: pid,
+        session: sid ?? '@home',
+        revision,
+        dark: document.documentElement.classList.contains('dark'),
+      })
+    const observer = new MutationObserver(send)
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    send()
+    return () => observer.disconnect()
+  }, [desktop, profile.user.id, pid, sid, revision])
+  useEffect(() => () => desktop?.clear(), [desktop])
   const members =
     session?.agentIds.map((i) => agents.find((a) => a.id === i)).filter((a): a is Agent => !!a) ??
     []
@@ -408,6 +443,16 @@ export function Workspace({
               <ChevronDown size={14} />
             </button>
             <div className="row">
+              {desktop && (
+                <button
+                  className="icon"
+                  aria-label="本机工具"
+                  title="本机工具 · ⌘/Ctrl J"
+                  onClick={() => desktop.toggle()}
+                >
+                  <PanelsTopLeft />
+                </button>
+              )}
               {session && (
                 <>
                   <button

@@ -1,12 +1,34 @@
-import { app, BrowserWindow, Menu, session, dialog, nativeImage, nativeTheme } from 'electron'
+import {
+  app,
+  protocol,
+  BrowserWindow,
+  Menu,
+  session,
+  dialog,
+  nativeImage,
+  nativeTheme,
+} from 'electron'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchOrigin, preferences, restrictContents, restrictSession } from './policy.mjs'
 
+const withTools = app.isPackaged
+  ? Boolean(process.resourcesPath && existsSync(join(process.resourcesPath, 'vibeone-tools')))
+  : process.env.VIBEONE_TOOLS === '1'
+let preview = () => false
+if (withTools) {
+  protocol.registerSchemesAsPrivileged([
+    { scheme: 'vo-local', privileges: { secure: true, standard: true, supportFetchAPI: true } },
+  ])
+  preview = (await import('./tools/browser.mjs')).isPreviewSession
+}
 app.enableSandbox()
 app.setName('VibeOne')
 app.on('window-all-closed', () => app.quit())
-app.on('web-contents-created', (_event, contents) => restrictContents(contents))
+app.on('web-contents-created', (_event, contents) => {
+  if (!preview(contents.session)) restrictContents(contents)
+})
 app.on('login', (event, _contents, _request, _auth, callback) => {
   event.preventDefault()
   callback()
@@ -26,7 +48,7 @@ async function open(origin) {
     join(app.getAppPath(), app.isPackaged ? '' : 'dist', 'vibeone.png'),
   )
   if (!icon.isEmpty()) app.dock?.setIcon(icon)
-  mainWindow = new BrowserWindow({
+  const options = {
     title: 'VibeOne',
     width: 1280,
     height: 840,
@@ -36,12 +58,24 @@ async function open(origin) {
     icon,
     autoHideMenuBar: true,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#181818' : '#ffffff',
-    webPreferences: { ...preferences, session: isolated },
-  })
-  mainWindow.removeMenu()
+  }
+  let page
+  if (withTools) {
+    const tools = await import('./tools/window.mjs')
+    const host = await tools.openTools(options, origin, isolated)
+    mainWindow = host.window
+    page = host.page
+  } else {
+    mainWindow = new BrowserWindow({
+      ...options,
+      webPreferences: { ...preferences, session: isolated },
+    })
+    mainWindow.removeMenu()
+    page = mainWindow.webContents
+  }
   while (!mainWindow.isDestroyed()) {
     try {
-      await mainWindow.loadURL(origin + '/')
+      await page.loadURL(origin + '/')
       if (!mainWindow.isDestroyed()) mainWindow.show()
       return
     } catch {

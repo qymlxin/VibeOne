@@ -1,0 +1,209 @@
+import { strict as assert } from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { setTimeout as wait } from 'node:timers/promises'
+import { _electron } from 'playwright'
+import binary from 'electron'
+
+const root = fileURLToPath(new URL('./', import.meta.url))
+const dir = mkdtempSync(join(tmpdir(), 'vo-tool-check-'))
+const packaged = process.argv.includes('--packaged')
+const packageDir = join(root, 'dist/workspace', 'VibeOne-' + process.platform + '-' + process.arch)
+const executablePath = packaged
+  ? join(
+      packageDir,
+      process.platform === 'darwin' ? 'VibeOne.app/Contents/MacOS/VibeOne' : 'VibeOne',
+    )
+  : binary
+const project = join(dir, '工程 one'),
+  second = join(dir, 'two')
+const server = createServer((_, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  res.end(
+    '<title>Host</title><button onclick="vibeonePanel.toggle()">Local</button><script>vibeonePanel.context({user:"tester",project:"VO",session:"one",revision:1,dark:false})</script>',
+  )
+})
+const preview = createServer((_, res) => res.end('<title>Preview</title><p>sample</p>'))
+async function start(server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return 'http://127.0.0.1:' + server.address().port
+}
+let app, panel
+async function shot(name) {
+  if (process.env.VO_SCREEN)
+    await panel.screenshot({ path: join(process.env.VO_SCREEN, name + '.png') })
+}
+const env = {
+  PATH: process.env.PATH,
+  HOME: dir,
+  TMPDIR: dir,
+  LANG: 'en_US.UTF-8',
+  VIBEONE_TOOLS: '1',
+}
+let errors = []
+try {
+  mkdirSync(project)
+  mkdirSync(second)
+  const git = (...args) => execFileSync('/usr/bin/git', args, { cwd: project, env })
+  git('init', '-q', '-b', 'main')
+  const file = join(project, 'README.md')
+  writeFileSync(file, 'first line\n')
+  git('add', 'README.md')
+  git(
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=demo@example.invalid',
+    'commit',
+    '-qm',
+    'sample baseline',
+  )
+  writeFileSync(file, 'index change\n')
+  git('add', 'README.md')
+  writeFileSync(file, 'working change\n')
+  writeFileSync(join(project, 'manual.txt'), 'new file\n')
+  const origin = await start(server)
+  const site = await start(preview)
+  app = await _electron.launch({
+    executablePath,
+    chromiumSandbox: true,
+    args: ['--user-data-dir=' + join(dir, 'profile'), ...(packaged ? [] : [root])],
+    env: { ...env, CHAT_ORIGIN: origin },
+    timeout: 18000,
+  })
+  await app.evaluate(
+    ({ dialog }, paths) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths })
+      dialog.showMessageBox = async () => ({ response: 1 })
+    },
+    [project, second],
+  )
+  const pages = () => app.context().pages()
+  for (let i = 0; i < 80 && !pages().some((p) => p.url() === origin + '/'); i++) await wait(100)
+  const chat = pages().find((p) => p.url() === origin + '/')
+  panel = pages().find((p) => p.url().startsWith('vo-local:'))
+  assert.ok(chat && panel, 'Missing views ' + pages().map((p) => p.url()))
+  panel.setDefaultTimeout(4500)
+  panel.on('pageerror', (e) => errors.push(e.message))
+  panel.on('console', (m) => {
+    if (m.type() === 'error') console.error(m.text().slice(0, 200))
+  })
+  assert.deepEqual(
+    await chat.evaluate(() => [
+      typeof window.localPanel,
+      typeof window.require,
+      Object.keys(window.vibeonePanel).sort(),
+    ]),
+    ['undefined', 'undefined', ['clear', 'context', 'toggle']],
+  )
+  await chat.getByText('Local').click()
+  const click = (label) => panel.getByRole('button', { name: label, exact: true }).click()
+  const visible = (label) => panel.getByText(label, { exact: true }).first().waitFor()
+  await click('添加工作目录')
+  await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })
+  for (const appName of ['文件浏览', '变更审阅', '交互终端', '网页预览'])
+    await click('启用' + appName)
+  await shot('tools-manager')
+  await click('打开搜索')
+  await panel.getByLabel('搜索工作目录').fill('readme')
+  await panel.getByLabel('搜索工作目录').press('Enter')
+  await click('README.md')
+  await visible('文件结束')
+  await click('工作区')
+  await click('保存为文本产物')
+  await visible('已保存文本产物：README.md')
+  await click('打开产物')
+  await panel.locator('summary').click()
+  await visible('working change')
+  await click('打开变更')
+  await visible('工作树')
+  await panel.locator('.pierre-diff').first().waitFor()
+  await shot('tools-git')
+  await click('暂存区')
+  await visible('已暂存')
+  await click('打开提交记录')
+  await visible('sample baseline')
+  await click('打开终端')
+  await panel.locator('.xterm-helper-textarea').waitFor({ state: 'attached' })
+  await wait(450)
+  await panel.keyboard.type('printf "native-%s\\n" OK')
+  await panel.keyboard.press('Enter')
+  await panel.waitForFunction(() =>
+    document.querySelector('.xterm-rows')?.textContent.includes('native-OK'),
+  )
+  await shot('tools-terminal')
+  await click('打开终端')
+  await panel.locator('.xterm-rows').nth(1).waitFor({ state: 'attached' })
+  await click('收起本机工具')
+  await chat.getByText('Local').click()
+  assert.equal(await panel.locator('.xterm-rows').count(), 2)
+  await click('打开网页')
+  await panel.getByLabel('预览网址').fill(site)
+  await click('打开网址预览')
+  await visible('加载完成')
+  const child = pages().find((p) => p.url() === site + '/')
+  assert.ok(child)
+  assert.deepEqual(
+    await child.evaluate(() => [
+      typeof window.localPanel,
+      typeof window.vibeonePanel,
+      typeof window.require,
+    ]),
+    ['undefined', 'undefined', 'undefined'],
+  )
+  await click('关闭网页')
+  await click('本机插件')
+  await click('停用交互终端')
+  await panel.locator('.xterm-rows').first().waitFor({ state: 'detached' })
+  await click('切换本机外观')
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(460, 680))
+  await wait(200)
+  assert.ok(await panel.evaluate(() => document.body.scrollWidth <= innerWidth))
+  await shot('tools-narrow')
+  const select = panel.getByLabel('工作目录', { exact: true })
+  const first = await select.inputValue()
+  await select.selectOption({ index: 2 })
+  await panel.waitForFunction((id) => document.querySelector('select').value !== id, first)
+  await click('移除目录')
+  await panel.locator('option').nth(2).waitFor({ state: 'detached' })
+  assert.ok(existsSync(second))
+  await select.selectOption(first)
+  await panel.waitForFunction((id) => document.querySelector('select').value === id, first)
+  await chat.evaluate(() =>
+    window.vibeonePanel.context({ user: 'tester', project: 'VO', session: 'two' }),
+  )
+  await panel.waitForFunction(() => !document.querySelector('select').value)
+  await chat.evaluate(() =>
+    window.vibeonePanel.context({ user: 'tester', project: 'VO', session: 'one' }),
+  )
+  await panel.waitForFunction((id) => document.querySelector('select').value === id, first)
+  assert.deepEqual(errors, [])
+  console.log('Desktop tools verified', { packaged })
+} catch (e) {
+  if (panel) {
+    console.error(
+      (
+        await panel
+          .locator('body')
+          .innerText({ timeout: 1000 })
+          .catch(() => '')
+      ).slice(-540),
+      errors,
+    )
+    await shot('tools-error').catch(() => {})
+  }
+  throw e
+} finally {
+  await app?.close().catch(() => {})
+  for (const s of [server, preview]) {
+    s.closeAllConnections()
+    s.close()
+  }
+  rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
+}
