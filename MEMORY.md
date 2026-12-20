@@ -831,3 +831,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Verified nine Rust tests, four WebAssembly checks, Go vet and race on eight tested packages, Chrome workflows and all 859 Node tests. The distributed preview still needs pilot channel, automation and history migration, customer identity and production recovery verification.
 - Restore chat-first project spaces. Rust local and Go server Hosts expose the same independent v1 contract. No client owns the process or requires the delivery application.
 - Reviewed the original desktop project and composer behavior, rendered the light 1400px and dark 360px chat prototype in Chrome and verified narrow navigation. Keep the original four bars.
+- The typed same-origin chat client holds its key in memory, reuses ambiguous operation IDs and guards transcript page joins. Three targeted tests passed.
