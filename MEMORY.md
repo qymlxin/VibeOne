@@ -832,3 +832,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Restore chat-first project spaces. Rust local and Go server Hosts expose the same independent v1 contract. No client owns the process or requires the delivery application.
 - Reviewed the original desktop project and composer behavior, rendered the light 1400px and dark 360px chat prototype in Chrome and verified narrow navigation. Keep the original four bars.
 - The typed same-origin chat client holds its key in memory, reuses ambiguous operation IDs and guards transcript page joins. Three targeted tests passed.
+- The optional TypeScript node runs independently of either Host. Isolate workspaces and credentials and bind SDK sessions to the actor, conversation and node. Six offline SDK adapter tests passed without live model requests.

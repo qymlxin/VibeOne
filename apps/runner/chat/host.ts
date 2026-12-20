@@ -1,0 +1,100 @@
+import { z } from 'zod'
+import type { Settings } from './settings.ts'
+
+const identifier = z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i)
+const text = (max: number) =>
+  z.string().refine((v) => !!v.trim() && !v.includes('\0') && Buffer.byteLength(v) <= max)
+const engine = z.enum(['codex', 'claude'])
+const claim = z.strictObject({
+  id: identifier,
+  lease: z.string().regex(/^[a-f0-9]{64}$/i),
+  sessionId: identifier,
+  agentId: z.union([identifier, z.literal('steward')]),
+  agentName: text(64),
+  role: text(2048),
+  engine,
+  text: text(32000),
+  context: text(1024).optional(),
+})
+const state = z.strictObject({ cancel: z.boolean() })
+const receipt = z.strictObject({ status: z.enum(['succeeded', 'failed', 'cancelled']) })
+export type Claim = z.infer<typeof claim>
+export type Engine = z.infer<typeof engine>
+export type Problem = 'context_error' | 'sdk_error' | 'limit' | 'offline' | 'cancelled'
+export type Step = { kind: 'notice' | 'tool' | 'plan'; text: string }
+export type Usage = { input: number; output: number }
+export type Snapshot = {
+  id: string
+  lease: string
+  answer: string
+  steps: Step[]
+  context?: string
+}
+export type Finish = Snapshot & {
+  status: 'succeeded' | 'failed' | 'cancelled'
+  usage?: Usage
+  error?: Problem
+}
+export interface Host {
+  poll(signal: AbortSignal): Promise<Claim | null>
+  heartbeat(body: Snapshot): Promise<{ cancel: boolean }>
+  finish(body: Finish): Promise<void>
+}
+
+export class HostError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super('Host request failed')
+    this.status = status
+  }
+}
+
+// VibeOne Host requests only. No redirects, ambient credentials, third-party
+// model traffic or raw errors from the network enter logs.
+export function connect({ origin, project, instance, keys, nodeKey }: Settings): Host {
+  const engines = Object.keys(keys)
+  const base = origin + '/v1/nodes/' + project + '/'
+  async function post(route: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
+    const timeout = AbortSignal.timeout(8000)
+    const res = await fetch(base + route, {
+      method: 'POST',
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nodeKey },
+      body: JSON.stringify(body),
+    })
+    if (res.status !== 200 || !res.body) {
+      await res.body?.cancel()
+      throw new HostError(res.status)
+    }
+    const chunks: Uint8Array[] = []
+    let bytes = 0
+    const reader = res.body.getReader()
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > 256 * 1024) {
+        await reader.cancel()
+        throw new HostError(413)
+      }
+      chunks.push(value)
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  }
+  return {
+    async poll(signal) {
+      const item = claim.nullable().parse(await post('poll', { instance, engines }, signal))
+      if (item && !keys[item.engine]) throw new HostError(409)
+      return item
+    },
+    async heartbeat(body) {
+      return state.parse(await post('heartbeat', body))
+    },
+    async finish(body) {
+      receipt.parse(await post('finish', body))
+    },
+  }
+}
