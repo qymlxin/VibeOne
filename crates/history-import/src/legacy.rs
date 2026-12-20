@@ -1,5 +1,6 @@
 //! Read only the 2820a8a session projection and indexed history. No event
 //! reconstruction, account lookup, hidden thought, tool body or attachment.
+pub mod desktop;
 use super::*;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,7 @@ pub struct Turn<'a> {
 }
 pub struct Source {
     pub identity: String,
+    pub desktop_proof: Option<String>,
     pub revision: i64,
     pub engine: String,
     pub messages: Vec<Message>,
@@ -228,6 +230,7 @@ pub fn read(path: &Path, id: &str) -> Result<Source> {
     )?;
     no_sidecars(path)?;
     Ok(Source {
+        desktop_proof: None,
         identity: digest(&[b"vibeone-2820a8a", id.as_bytes()]),
         revision,
         engine: view.provider,
@@ -238,6 +241,15 @@ pub fn read(path: &Path, id: &str) -> Result<Source> {
 }
 
 impl Source {
+    // The receipt remains stable across backup copies. A v2 confirmation also
+    // covers the selected snapshot, including the original IDs and chronology.
+    pub fn confirmation_source(&self) -> &[u8] {
+        self.desktop_proof
+            .as_ref()
+            .unwrap_or(&self.identity)
+            .as_bytes()
+    }
+
     pub fn pairs(&self) -> Result<Vec<Turn<'_>>> {
         require(
             matches!(self.engine.as_str(), "codex" | "claude")

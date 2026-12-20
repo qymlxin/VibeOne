@@ -133,7 +133,7 @@ impl Archive {
         let plan = digest(&[
             file_id.as_bytes(),
             b"archive-v1",
-            source.identity.as_bytes(),
+            source.confirmation_source(),
             &source.revision.to_be_bytes(),
             source.engine.as_bytes(),
             self.target.as_os_str().as_encoded_bytes(),
@@ -160,9 +160,20 @@ impl Archive {
         tx.execute_batch(RECEIPTS).map_err(|_| TARGET)?;
         let session = id();
         let agent = id();
-        let name = format!("历史档案-{}", &plan[..12]);
-        tx.execute("INSERT INTO agents(project,id,name,role,engine) VALUES(?1,?2,?3,'旧会话档案，无原始执行上下文',?4)",
-    params![self.project,agent,name,source.engine]).map_err(|_|TARGET)?;
+        let (label, role) = if source.desktop_proof.is_some() {
+            (
+                "历史引擎未核验",
+                "旧版档案，所选引擎仅供恢复后发送的新消息使用",
+            )
+        } else {
+            ("历史档案", "旧会话档案，无原始执行上下文")
+        };
+        let name = format!("{label}-{}", &plan[..12]);
+        tx.execute(
+            "INSERT INTO agents(project,id,name,role,engine) VALUES(?1,?2,?3,?4,?5)",
+            params![self.project, agent, name, role, source.engine],
+        )
+        .map_err(|_| TARGET)?;
         tx.execute("INSERT INTO sessions(project,id,title,updated,count,archived,paused) VALUES(?1,?2,?3,?4,?5,1,1)",
     params![self.project,session,self.title,latest,turns.len() as i64]).map_err(|_|TARGET)?;
         tx.execute(

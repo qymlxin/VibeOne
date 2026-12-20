@@ -890,3 +890,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - A one-use, five-second intent from the isolated preload gates each PTY start. The desktop test rejected a programmatic open and then opened two real terminals with user gestures.
 - Stabilized the Files App title callback and skipped identical title writes. Rechecked all four tools with a real Electron window.
 - Added the native helper to Linux checks, exercised plain and workspace macOS clients, and configured upload of the tested workspace zip and checksum. Local packaged checks passed.
+- Added the original Electron daemon backup reader with explicit format and journal checks. Eleven tests and a simulated v2 archive read through Rust Host passed. Incomplete, bound, group and attachment histories stay excluded.

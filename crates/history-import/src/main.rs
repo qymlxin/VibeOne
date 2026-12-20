@@ -15,7 +15,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, &'static str>;
-const USAGE: &str = "vibeone-history-import --backup FILE --session ID (--target CHAT_DB --config FILE --project ID --owner ID --title TITLE | --export NEW_FILE) [--apply --confirm SHA256]";
+const USAGE: &str = "vibeone-history-import [--source desktop-v2] --backup FILE --session ID (--target CHAT_DB --config FILE --project ID --owner ID --title TITLE [--archive-engine codex|claude] | --export NEW_FILE) [--apply --confirm SHA256]\nDesktop v2 archives require --archive-engine for future messages only.";
 const INVALID: &str = "无法验证旧版备份中所选会话的完整性，未导入。";
 const TARGET: &str = "请检查离线目标库的版本、项目、权限和本地私人配置。";
 const FILE: &str = "请检查文件权限和独立备份，不能使用链接或含附属文件的数据库。";
@@ -106,9 +106,14 @@ fn database(path: &Path, write: bool) -> Result<Connection> {
 
 struct Options {
     backup: PathBuf,
+    format: Format,
     session: String,
     destination: Destination,
     confirmation: Option<String>,
+}
+enum Format {
+    Indexed,
+    Desktop { engine: Option<String> },
 }
 enum Destination {
     Archive(target::Archive),
@@ -168,9 +173,25 @@ impl Options {
                 title: options.remove("--title").ok_or(USAGE)?,
             })
         };
+        let format = match options.remove("--source").as_deref() {
+            None => Format::Indexed,
+            Some("desktop-v2") => {
+                let engine = match destination {
+                    Destination::Archive(_) => {
+                        let value = options.remove("--archive-engine").ok_or(USAGE)?;
+                        require(matches!(value.as_str(), "codex" | "claude"), USAGE)?;
+                        Some(value)
+                    }
+                    Destination::Export(_) => None,
+                };
+                Format::Desktop { engine }
+            }
+            _ => return Err(USAGE),
+        };
         require(options.is_empty(), USAGE)?;
         Ok(Self {
             backup,
+            format,
             session,
             destination,
             confirmation,
@@ -178,8 +199,18 @@ impl Options {
     }
 }
 fn run(opts: Options) -> Result<Value> {
-    let source = legacy::read(&opts.backup, &opts.session)?;
+    let source = match opts.format {
+        Format::Indexed => legacy::read(&opts.backup, &opts.session)?,
+        Format::Desktop { engine } => legacy::desktop::read(&opts.backup, &opts.session, engine)?,
+    };
     let mut result = json!({"messages":source.messages.len(),"omitted":source.omitted,"applied":opts.confirmation.is_some()});
+    if source.desktop_proof.is_some() {
+        result["source"] = json!("desktop-v2");
+        result["historicalEngineVerified"] = json!(false);
+        if matches!(opts.destination, Destination::Archive(_)) {
+            result["archiveEngine"] = json!(source.engine);
+        }
+    }
     match opts.destination {
         Destination::Archive(dst) => dst.import(&source, opts.confirmation, &mut result)?,
         Destination::Export(path) => {
@@ -189,7 +220,7 @@ fn run(opts: Options) -> Result<Value> {
             .map_err(|_| INVALID)?;
             let fingerprint = digest(&[
                 b"export-v1",
-                source.identity.as_bytes(),
+                source.confirmation_source(),
                 path.as_os_str().as_encoded_bytes(),
                 &bytes,
             ]);
