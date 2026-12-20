@@ -315,7 +315,8 @@ export function Modal({
   children: ReactNode
   busy?: boolean
   wide?: boolean
-  focusAfterClose?: () => HTMLElement | null | undefined
+  // Return false when the destination view will place focus after its data is ready.
+  focusAfterClose?: () => HTMLElement | null | undefined | false
 }) {
   const origin = useRef(
     document.activeElement instanceof HTMLElement ? document.activeElement : null,
@@ -335,7 +336,7 @@ export function Modal({
           onCloseAutoFocus={(e) => {
             e.preventDefault()
             const target = focusAfterClose?.() ?? origin.current
-            target?.focus()
+            if (target) target.focus()
           }}
         >
           <div className="row">

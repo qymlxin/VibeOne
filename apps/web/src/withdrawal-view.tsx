@@ -148,6 +148,7 @@ export function WithdrawalDialog({
   const [failed, report] = useState('')
   const [retry, allowRetry] = useState(false)
   const saving = useRef(false)
+  const committed = useRef(false)
   const request = useRef<string>(undefined)
   const fields = useFormFocus(failed)
   const { id, version, stage, iteration, withdrawal, pending, recheck } = target
@@ -176,6 +177,7 @@ export function WithdrawalDialog({
             },
         request.current,
       )
+      committed.current = true
     } catch (error) {
       allowRetry(error instanceof TypeError)
       report(
@@ -191,7 +193,12 @@ export function WithdrawalDialog({
     }
   }
   return (
-    <Modal title={action + '需求'} busy={busy} close={dismiss}>
+    <Modal
+      title={action + '需求'}
+      busy={busy}
+      close={dismiss}
+      focusAfterClose={() => (committed.current ? false : undefined)}
+    >
       <form className="form-frame rw-form" onSubmit={commit}>
         <div className="form-fields" ref={fields}>
           <div className="rw-ref">

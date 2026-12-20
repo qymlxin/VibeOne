@@ -388,7 +388,17 @@ test('a retry after another member restored the request shows the current work a
   const { button, click, dialog } = desk(page)
   const item = await create(page, '高峰时段订单限流')
   await login(page, 'PRODUCT', item.id)
-  await click('撤回需求')
+  const trigger = button('撤回需求')
+  await trigger.press('Enter')
+  await click('取消')
+  await expect(trigger).toBeFocused()
+  // A replay can leave the original trigger mounted. It must not regain focus on success.
+  const focus = await trigger.evaluateHandle((button) => {
+    const state = { returned: false }
+    button.addEventListener('focus', () => (state.returned = true), { once: true })
+    return state
+  })
+  await trigger.press('Enter')
   await dialog.getByLabel('撤回原因').fill('暂时降低优先级')
   let key: string | undefined
   await page.route(api + 'commands', async (route) => {
@@ -414,6 +424,8 @@ test('a retry after another member restored the request shows the current work a
   await expect(page.locator('.rw-notice')).toHaveCount(0)
   await expect(page.getByText('操作已记录，需求已有后续变更', { exact: true })).toBeVisible()
   await page.screenshot({ path: info.outputPath('withdraw-replay.png') })
+  expect(await focus.jsonValue()).toEqual({ returned: false })
+  await focus.dispose()
   await click('动态')
   const timeline = page.locator('.timeline')
   await expect(timeline.getByText('撤回需求', { exact: true })).toHaveCount(1)

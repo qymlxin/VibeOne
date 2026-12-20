@@ -22,3 +22,9 @@ Use a focused dialog showing project, key, version, stage, open task count, iter
 ## Distinguish an unsent cancellation from a dispatch
 
 Keep the existing release and withdrawal states. A rejected webhook plan can contain a single deployment cancelled before a network call by [business verification](business-checks.md). Treat this as unsent only when the attempt matches the exact pre-send shape, has a valid cancellation time, and the same project, requirement and attempt have the pipeline cancellation event. Exclude manual delivery, an ambiguous start, any evidence of sending or receipt, subsequent rollback or observation, missing audit data and unrecognized fields. A second attempt or any real dispatch anywhere in history still blocks withdrawal. The release stage still requires explicit reviewer return. Reuse the existing state-specific controls without adding a new action. Exercise both paths using the migration fixture, including withdrawal, restoration and damaged records.
+
+## Focus after closing the dialog
+
+Keep the existing summary, reason, actions, inline error, progress label and focus outline in both themes at desktop and phone widths. Cancel and Escape restore the launching button. While saving, keep the dialog open. On failure, keep the reason and alert available for review. Retrying a lost response uses the original request key.
+
+After a successful withdrawal or restoration, the refreshed detail page owns focus. Use [Radix Dialog's close event](https://www.radix-ui.com/primitives/docs/components/dialog) to skip returning to the launcher on that path. Its [focus scope](https://github.com/radix-ui/primitives/blob/main/packages/react/focus-scope/src/focus-scope.tsx) may finish closing after the title has received focus. Verify the launcher never takes focus again on success, including when a teammate has already restored the same requirement. Retain the existing loading, empty, history and permission states.
