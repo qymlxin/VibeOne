@@ -273,14 +273,7 @@ function Workspace({ state }) {
             {extra[tab.name] ? (
               <Supplement state={state} mode={tab.name} open={open} />
             ) : (
-              <AppTab
-                state={state}
-                tab={tab}
-                active={visible}
-                title={(title) =>
-                  edit((list) => list.map((t) => (t.id === tab.id ? { ...t, title } : t)))
-                }
-              />
+              <AppTab state={state} tab={tab} active={visible} edit={edit} />
             )}
           </section>
         )

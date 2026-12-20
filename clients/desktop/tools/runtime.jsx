@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useCallback, useEffect, useState, useRef } from 'react'
 import { AppRuntime } from '../../../packages/plugin-sdk/src/app.ts'
 import { catalog } from 'pinned-panels'
 
@@ -84,7 +84,17 @@ class Boundary extends React.Component {
 }
 
 // Each tab has a distinct SDK lifetime, including two instances of the same App.
-export function AppTab({ tab, state, active, title }) {
+export function AppTab({ tab, state, active, edit }) {
+  // The Files App reports its selected path in an effect keyed by this callback.
+  // Keep it stable when other tabs render or the activity snapshot changes.
+  const title = useCallback(
+    (value) =>
+      edit((list) => {
+        if (!list.some((t) => t.id === tab.id && t.title !== value)) return list
+        return list.map((t) => (t.id === tab.id ? { ...t, title: value } : t))
+      }),
+    [edit, tab.id],
+  )
   const { name, path } = tab
   const [meta, describe] = useState()
   const [local] = useState(() => services(state, name, describe))
