@@ -10,11 +10,15 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/qymlxin/VibeOne/services/delivery/internal/catalog"
 	"github.com/qymlxin/VibeOne/services/delivery/internal/integration"
 )
 
 //go:embed schema.sql
 var schema string
+
+//go:embed projections.sql
+var projections string
 
 func Open(ctx context.Context, dsn string, size int32) (*pgxpool.Pool, error) {
 	if dsn == "" || size < 1 || size > 128 {
@@ -32,7 +36,7 @@ func Open(ctx context.Context, dsn string, size int32) (*pgxpool.Pool, error) {
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 
-func migrations() []string { return []string{schema + integration.Schema} }
+func migrations() []string { return []string{schema + integration.Schema, projections, catalog.Schema} }
 
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
