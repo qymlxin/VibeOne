@@ -159,13 +159,33 @@ for (const [kind, width, theme] of [
       await expect(choice).not.toBeChecked()
       await dialog.getByLabel('允许 green').check()
       await dialog.getByLabel('green 权重 %').fill('100')
+      const nav = dialog.getByLabel('编辑路径')
+      // Record focus as each set of options becomes available, before the next paint.
+      const focus = await nav.evaluateHandle((picker) => {
+        const targets: (Element | null)[] = []
+        const observer = new MutationObserver(() => {
+          targets.push(document.activeElement)
+          if (targets.length === 2) observer.disconnect()
+        })
+        observer.observe(picker, { childList: true })
+        return targets
+      })
+      await button('添加路径').press('Enter')
+      await expect(prefix).toBeFocused()
+      expect(await prefix.evaluate((el, targets) => targets[0] === el, focus)).toBe(true)
+      await button('移除当前路径').press('Enter')
+      await expect(nav).toBeFocused()
+      expect(await nav.evaluate((el, targets) => targets[1] === el, focus)).toBe(true)
+      await focus.dispose()
       await click('添加路径')
       await prefix.fill('/billing/')
       await choice.press('Space')
+      await expect(choice).toBeChecked()
+      await expect(choice).toBeFocused()
+      await expect(prefix).toHaveValue('/billing/')
       await dialog.getByLabel('允许 blue').check()
       await dialog.getByLabel('blue 权重 %').fill('100')
       await expect(paths).toHaveText(['/billing/private-health', '/private-health'])
-      const nav = dialog.getByLabel('编辑路径')
       await nav.selectOption('1')
       await expect(paths).toHaveText([
         '/orders/admin/private-health',

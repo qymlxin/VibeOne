@@ -56,6 +56,13 @@ export function PathMatrix({
   const row = paths[i]!
   const prefixField = useRef<HTMLInputElement>(null)
   const nav = useRef<HTMLSelectElement>(null)
+  const focusAfterResize = useRef<'prefix' | 'selector'>(undefined)
+  useLayoutEffect(() => {
+    if (!focusAfterResize.current) return
+    const target = focusAfterResize.current === 'prefix' ? prefixField : nav
+    focusAfterResize.current = undefined
+    target.current?.focus()
+  }, [paths.length])
   const active = useId()
   const editable = !!collapse
   const valid = acceptable(row)
@@ -72,9 +79,9 @@ export function PathMatrix({
       collapse?.(remaining[0]!)
       return
     }
+    focusAfterResize.current = 'selector'
     adjust(remaining)
     select(Math.max(0, i - 1))
-    requestAnimationFrame(() => nav.current?.focus())
   }
   return (
     <section className="gt-matrix" aria-label="逐路径分流">
@@ -86,9 +93,9 @@ export function PathMatrix({
             className="link"
             disabled={paths.length >= maxPaths}
             onClick={() => {
+              focusAfterResize.current = 'prefix'
               adjust([...paths, { prefix: '', weights: aliases.map(() => null) }])
               select(paths.length)
-              requestAnimationFrame(() => prefixField.current?.focus())
             }}
           >
             <Plus size={14} />

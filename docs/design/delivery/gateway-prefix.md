@@ -34,3 +34,9 @@ Before application changes, render an independent prototype at 1440, 1280, 390 a
 Before implementation, verified the standalone prototype with both themes at 1440, 1280, 390 and 320 px, including keyboard correction and rollback. After implementation, typecheck, build, 74 focused Node tests, 18 Chrome scenarios and five related prototype suites passed. The browser downloads were checked with the native packager. Both sample revisions also passed staging, rendering, export and repackaging using the CLI.
 
 The [isolated Linux lab](../../guides/gateway-prefix.md) passed 16 cases on Debian 13 with NGINX 1.26.3, Traefik 3.8.3, Caddy 2.11.9 and HAProxy 3.0.11. Each engine covered the original single and multi-path profiles, one stripped route and a mixed deployment. Acceptance included signed deployment and rollback, actual request targets, route markers, spoofed headers, weighted traffic and authenticated receipts. The lab uses HTTP on loopback and does not exercise a customer ingress.
+
+## Keyboard focus when changing paths
+
+Keep the current path selector, prefix, checkbox and two-line preview in the same order and style at all widths and in both themes. When adding a path, focus the new prefix as the updated fields become available. When removing a path, focus the selector, or the remaining prefix if the form returns to a single path. Consume the request once, before paint, with [React's layout effect](https://react.dev/reference/react/useLayoutEffect). Ordinary edits and validation keep their existing focus behavior.
+
+An empty or invalid prefix leaves forwarding unavailable. As soon as the user enters `/billing/`, Tab and Space must operate the checkbox without inserting a trailing space. The two preview lines should show `/billing/private-health` and `/private-health`. Verify focus on the first render of the added row and after a keypress. Keep the four gateway implementations and their generated files unchanged.
