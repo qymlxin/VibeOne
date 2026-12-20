@@ -151,13 +151,20 @@ export function Supplement({ state, mode, open }) {
       {(!search || query) && <Status data={data} retry={retry} />}
       {search &&
         data?.matches?.map((x, i) => (
-          <button key={i} className="match" onClick={() => open('files', x.path)}>
-            <b>
-              {x.path}
-              {x.line ? ' · ' + x.line : ''}
-            </b>
-            {!!x.line && <code>{x.text}</code>}
-          </button>
+          <div className="match-actions" key={i}>
+            <button className="match" onClick={() => open('files', x.path)}>
+              <b>
+                {x.path}
+                {x.line ? ' · ' + x.line : ''}
+              </b>
+              {!!x.line && <code>{x.text}</code>}
+            </button>
+            {state.enabled.includes('editor') && (
+              <button onClick={() => open('editor', x.path)} aria-label={'编辑 ' + x.path}>
+                编辑
+              </button>
+            )}
+          </div>
         ))}
       {history &&
         data?.commits?.map((x) => (

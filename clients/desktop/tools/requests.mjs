@@ -7,7 +7,7 @@ import { validId, readPrivate, saveJSON } from './roots.mjs'
 export function nativeRead(binary, root, action, body, signal) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body)
-    if (Buffer.byteLength(data) > 16384) throw Error('请求过长')
+    if (Buffer.byteLength(data) > (action === 'save' ? 1048576 : 16384)) throw Error('请求过长')
     const child = execFile(
       binary,
       [action, root.path, root.dev, root.ino],
@@ -35,6 +35,7 @@ export function nativeRead(binary, root, action, body, signal) {
 
 const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
+  editor: ['file'],
   changes: ['changes', 'file', 'diff', 'history'],
 }
 function summary({ key, path, created, bytes, truncated }) {

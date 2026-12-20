@@ -381,7 +381,7 @@ small,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-@media (max-width: 525px) {
+@media (max-width: 600px) {
   .launch button {
     flex: 1;
     min-width: 32px;

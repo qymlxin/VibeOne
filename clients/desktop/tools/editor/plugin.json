@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.editor",
+  "name": "源码编辑",
+  "version": "0.1.0",
+  "permissions": ["workspace.read", "workspace.edit"],
+  "panels": [{ "id": "editor", "title": "编辑" }]
+}

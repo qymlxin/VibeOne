@@ -21,17 +21,28 @@ copyFileSync(
   join(dir, 'dist/vibeone-tools'),
 )
 const names = selected(process.env.VIBEONE_APPS)
+const source = (name) =>
+  name === 'editor' ? './tools/editor/' : 'vibeone-plugins/' + name + '/src/'
 const catalog = names.map((name) =>
   checked(
     name,
-    JSON.parse(readFileSync(join(dir, 'node_modules/vibeone-plugins', name, 'plugin.json'))),
+    JSON.parse(
+      readFileSync(
+        join(
+          dir,
+          name === 'editor' ? 'tools' : 'node_modules/vibeone-plugins',
+          name,
+          'plugin.json',
+        ),
+      ),
+    ),
   ),
 )
 writeFileSync(join(out, 'catalog.json'), JSON.stringify(catalog))
 copyFileSync(join(dir, 'tools/index.html'), join(out, 'index.html'))
 // Isolated offline origin. Each panel module is loaded on demand and shares React.
 const generated = catalog.map(({ name, manifest }) => {
-  const path = 'vibeone-plugins/' + name + '/src/'
+  const path = source(name)
   return (
     '{name:' +
     JSON.stringify(name) +
@@ -42,9 +53,7 @@ const generated = catalog.map(({ name, manifest }) => {
     'app.jsx")}'
   )
 })
-const styles = names
-  .map((name) => 'import "vibeone-plugins/' + name + '/src/styles.css"')
-  .join('\n')
+const styles = names.map((name) => 'import "' + source(name) + 'styles.css"').join('\n')
 const result = await build({
   absWorkingDir: dir,
   entryPoints: ['tools/panel.jsx'],

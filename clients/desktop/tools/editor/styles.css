@@ -1,0 +1,52 @@
+.source-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.source-editor form {
+  display: flex;
+  padding: 10px;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.source-editor input {
+  flex: 1;
+}
+.source-editor b {
+  overflow-wrap: anywhere;
+}
+.source-editor textarea {
+  flex: 1;
+  min-height: 96px;
+  resize: none;
+  white-space: pre;
+  tab-size: 2;
+  overflow: auto;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font:
+    13px/1.65 ui-monospace,
+    Menlo,
+    monospace;
+  border: 0;
+  padding: 12px;
+}
+.source-editor > small,
+.source-editor > p {
+  padding: 6px 12px;
+  margin: 0;
+}
+.source-editor .save-local:enabled {
+  background: var(--primary);
+  color: white;
+}
+.source-editor .path-line {
+  flex-wrap: wrap;
+}
+.match-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}

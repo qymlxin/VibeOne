@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -117,6 +117,38 @@ try {
     /请点击本机工具区/,
   )
   await shot('tools-manager')
+  await click('启用源码编辑')
+  await click('打开编辑')
+  await panel.getByLabel('相对文件路径').fill('manual.txt')
+  await click('读取文件')
+  const editor = panel.getByLabel('文件内容', { exact: true })
+  await editor.fill('shared draft')
+  const manual = join(project, 'manual.txt')
+  writeFileSync(manual, 'outside')
+  await click('保存文件')
+  await panel.getByText(/文件已更改/).waitFor()
+  assert.equal(await editor.inputValue(), 'shared draft')
+  assert.equal(readFileSync(manual, 'utf8'), 'outside')
+  await click('取消编辑')
+  await click('放弃草稿并重新读取')
+  await panel.waitForFunction(
+    () => document.querySelector('.source-editor textarea').value === 'outside',
+  )
+  await editor.fill('confirmed content')
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 0 })
+  })
+  await click('保存文件')
+  await panel.getByText(/已取消保存/).waitFor()
+  assert.equal(readFileSync(manual, 'utf8'), 'outside')
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async () => ({ response: 1 })
+  })
+  await click('保存文件')
+  await panel.getByText(/已保存 · /).waitFor()
+  assert.equal(readFileSync(manual, 'utf8'), 'confirmed content')
+  await shot('tools-editor')
+  await click('关闭编辑')
   await click('打开搜索')
   await panel.getByLabel('搜索工作目录').fill('readme')
   await panel.getByLabel('搜索工作目录').press('Enter')

@@ -9,7 +9,9 @@ test('only reviewed panel declarations and permissions may ship', () => {
     assert.throws(() => selected(value))
   for (const name of selected()) {
     const path = new URL(
-      '../node_modules/vibeone-plugins/' + name + '/plugin.json',
+      (name === 'editor' ? '../tools/' : '../node_modules/vibeone-plugins/') +
+        name +
+        '/plugin.json',
       import.meta.url,
     )
     const manifest = JSON.parse(readFileSync(path))

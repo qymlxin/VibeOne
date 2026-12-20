@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { preferences } from '../policy.mjs'
 import { Roots } from './roots.mjs'
-import { Requests } from './requests.mjs'
+import { Requests, nativeRead } from './requests.mjs'
 import { terminalTools } from './pty.mjs'
 import { browserTools } from './browser.mjs'
 
@@ -203,6 +203,37 @@ export async function openTools(options, origin, chatSession) {
           }
         }
       } else if (action === 'request') {
+        if (plugin === 'editor' && command === '/sessions/' + id + '/save') {
+          const root = roots.authorize(id, plugin)
+          if (
+            !visible ||
+            !params ||
+            !['path', 'original', 'text'].every((k) => typeof params[k] === 'string') ||
+            params.path.length > 1024 ||
+            Buffer.byteLength(params.text) > 262144 ||
+            Buffer.byteLength(params.original) > 262144
+          )
+            throw Error('保存请求不符合要求')
+          const checked = await nativeRead(binary, root, 'file', { path: params.path })
+          if (checked.binary || checked.truncated || checked.text !== params.original)
+            throw Error('文件已更改，请先保留草稿并重新读取')
+          if (key !== epoch || !visible) throw Error('当前会话已切换')
+          const { response } = await dialog.showMessageBox(win, {
+            type: 'warning',
+            message: '替换本机文件？',
+            detail:
+              join(root.path, params.path) +
+              '\n\n将写入 ' +
+              Buffer.byteLength(params.text) +
+              ' 字节。此操作会替换原文件，可能改变扩展属性和访问控制列表。',
+            buttons: ['取消', '确认保存'],
+            defaultId: 0,
+            cancelId: 0,
+          })
+          if (response !== 1) throw Error('已取消保存，修改仍在本页')
+          if (key !== epoch || !visible) throw Error('请返回原会话并重新确认')
+          return nativeRead(binary, roots.authorize(id, plugin), 'save', params)
+        }
         return requests.run(plugin, id, command, params)
       } else if (action === 'desktop') {
         if (plugin === 'browser' && roots.read().enabled.includes(plugin))

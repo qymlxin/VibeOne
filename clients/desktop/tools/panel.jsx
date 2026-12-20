@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Pencil,
   FolderPlus,
   FolderOpen,
   GitBranch,
@@ -24,6 +25,7 @@ import './panel.css'
 
 const tools = {
   files: [FolderOpen, '文件', '浏览与搜索当前目录，手动保存文本产物'],
+  editor: [Pencil, '编辑', '逐次确认后替换已有的本机文本文件'],
   changes: [GitBranch, '变更', '读取本地 Git 状态、补丁与历史'],
   terminal: [TerminalSquare, '终端', '本机用户权限，可访问工作目录以外的文件'],
   browser: [Globe, '网页', '访问 HTTP(S) 网页，使用独立浏览数据'],
