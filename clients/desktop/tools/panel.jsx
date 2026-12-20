@@ -137,6 +137,7 @@ function Workspace({ state }) {
     return (
       <button
         key={name}
+        data-local-terminal={name === 'terminal' ? 'start' : undefined}
         title={'打开' + label}
         aria-label={'打开' + label}
         disabled={name !== 'browser' && !root}

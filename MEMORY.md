@@ -887,3 +887,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Designed optional CHAT_SESSION_ROOTS operator bindings and persistent directory identity per conversation. Desktop selection cannot direct the SDK.
 - Mounted the original Apps via scoped SDK runtimes in a separate offline renderer. Verified the macOS arm64 package against a disposable checkout, two real terminals, index and working patches, search, saved text, preview, session change and revocation. The picker and confirmation used test doubles.
 - Opt-in activity.read provides session IDs and busy flags only. Scoped observers enable background polling until unsubscribe. Twenty checks plus browser and SDK contract runs on both Hosts passed. Notification prompts were simulated.
+- A one-use, five-second intent from the isolated preload gates each PTY start. The desktop test rejected a programmatic open and then opened two real terminals with user gestures.

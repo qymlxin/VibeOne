@@ -63,7 +63,13 @@ export async function openTools(options, origin, chatSession) {
   const emit = (channel, event) => send('stream', channel, event)
   const term = terminalTools({ binary, emit })
   const web = browserTools({ win, origin, emit })
+  let terminalDeadline = 0
+  function gesture(event) {
+    if (visible && source(event, wc) && event.senderFrame.url === local)
+      terminalDeadline = performance.now() + 5000
+  }
   function release() {
+    terminalDeadline = 0
     requests?.close()
     term.close()
     web.close()
@@ -84,6 +90,7 @@ export async function openTools(options, origin, chatSession) {
     web.layout(bounds, visible)
   }
   function toggle() {
+    terminalDeadline = 0
     visible = !visible
     layout()
     send('state', snapshot())
@@ -160,7 +167,10 @@ export async function openTools(options, origin, chatSession) {
         roots.enable(plugin, action === 'enable')
         if (action === 'disable') {
           if (plugin === 'browser') web.close()
-          if (plugin === 'terminal') term.close()
+          if (plugin === 'terminal') {
+            terminalDeadline = 0
+            term.close()
+          }
         }
       } else if (action === 'request') {
         return requests.run(plugin, id, command, params)
@@ -168,7 +178,11 @@ export async function openTools(options, origin, chatSession) {
         if (plugin === 'browser' && roots.read().enabled.includes(plugin))
           return web.invoke(command, params)
         if (plugin === 'terminal') {
-          if (!visible && command === 'terminal_open') throw Error('请展开工具区后打开终端')
+          if (command === 'terminal_open') {
+            const approved = visible && performance.now() < terminalDeadline
+            terminalDeadline = 0
+            if (!approved) throw Error('请点击本机工具区中的终端按钮')
+          }
           return term.invoke(command, params, roots.authorize(id, plugin))
         }
         throw Error('插件无此权限')
@@ -192,12 +206,14 @@ export async function openTools(options, origin, chatSession) {
   chat.webContents.on('did-start-navigation', (_event, _url, inPlace, isMain) => {
     if (isMain && !inPlace) reset()
   })
+  ipcMain.on('vo:terminal-intent', gesture)
   ipcMain.on('vo:hint', context)
   ipcMain.on('vo:toggle', remoteToggle)
   ipcMain.handle('vo:tools', dispatch)
   win.on('closed', () => {
     release()
     ipcMain.removeHandler('vo:tools')
+    ipcMain.off('vo:terminal-intent', gesture)
     ipcMain.off('vo:hint', context)
     ipcMain.off('vo:toggle', remoteToggle)
     for (const item of [wc, chat.webContents]) if (!item.isDestroyed()) item.close()

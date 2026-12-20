@@ -109,6 +109,13 @@ try {
   await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })
   for (const appName of ['文件浏览', '变更审阅', '交互终端', '网页预览'])
     await click('启用' + appName)
+  await assert.rejects(
+    panel.evaluate(async () => {
+      const { epoch, current } = await localPanel.call('state')
+      await localPanel.call('desktop', epoch, 'terminal', current, 'terminal_open', {})
+    }),
+    /请点击本机工具区/,
+  )
   await shot('tools-manager')
   await click('打开搜索')
   await panel.getByLabel('搜索工作目录').fill('readme')
