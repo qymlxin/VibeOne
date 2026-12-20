@@ -11,6 +11,10 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "demo:cluster": "npm run build:cluster && node apps/web/cluster/demo.mjs",
+    "build:cluster": "node --experimental-strip-types apps/web/cluster/build.mjs",
+    "verify:cluster": "npm run build:cluster && node --experimental-strip-types --test apps/web/cluster/core.test.mjs && node apps/web/cluster/verify.mjs && node apps/web/cluster/verify-plugins.mjs && node apps/web/cluster/verify-review.mjs",
+    "verify:cluster:load": "node --experimental-strip-types scripts/load-lab.ts --cluster",
     "build:sdk": "npm run build -w @vibeone/plugin-sdk",
     "typecheck": "tsc -p tsconfig.json",
     "build": "npm run build:sdk && npm run build -w @vibeone/web",
