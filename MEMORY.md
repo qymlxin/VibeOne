@@ -844,3 +844,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Built an unsigned macOS arm64 desktop client. Verified the packaged window submitted a turn to a disposable Rust Host, then a new independent Chrome session read it after the app closed and cancelled only that turn. No Host lifecycle or provider access in the shell.
 - Allow the new shared registry in the delivery image context. The existing delivery renderer builds separately.
 - The actual node HTTP client and turn loop ran with injected test doubles against both native Hosts. Four passes covered partial output, two SDK continuations, private group bindings, lost state, cancellation and recovery.
+- Optional Rust import previews a selected backup session, verifies roles and ordering, then archives without jobs or provider bindings after digest confirmation. Ambiguous pairings can be exported only when order is reliable. Seven synthetic tests passed, no personal databases accessed.
