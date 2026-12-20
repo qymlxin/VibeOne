@@ -14,6 +14,10 @@ Start with one conversation, bring in a designer or reviewer and decide what to 
 | Agent execution | An optional separate [TypeScript node](docs/design/chat/execution-node.md) invokes only the official Codex and Claude Agent SDKs. Until connected, accepted messages stay queued. |
 | Apps | [Install reviewed extensions](docs/design/chat/apps.md) to insert planning briefs, select local text and [hand a reviewed excerpt](docs/design/chat/intake-bridge.md) to a separate inbox. |
 
+## Desktop development tools
+
+The [workspace edition](clients/desktop/README.md) offers multi-root browsing and search, editing, Git changes, interactive terminals and isolated web previews. Open with Cmd/Ctrl J. Terminal and editor are separate grants. See the [local CLI](docs/design/chat/cli.md), [execution directory bindings](docs/design/chat/session-roots.md) and [execution reminders](docs/design/chat/notify.md). Existing desktop users should review [migration differences](docs/guides/main-parity.md) and rehearse the [v2 importer](docs/design/chat/history-v2.md) on backups.
+
 ## Try chat
 
 Use Node.js 22.18+, npm 10, a C toolchain and Rust via rustup. From the root run the following.
@@ -110,4 +114,4 @@ The integration exercise uses temporary loopback endpoints and a simulated pipel
 
 ## Legacy desktop history
 
-The original source is preserved at [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). Use the [offline importer](docs/design/chat/history-import.md) on a private backup for eligible individual chats. It brings over verified messages as paused archives. There is no background migration, ACP bridge or login transfer. Existing executable plugins need an explicit port to the App SDK.
+The original source is preserved at [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). On a private backup, use the [desktop v2 importer](docs/design/chat/history-v2.md) for vibeone_v2.sqlite3 or the [indexed importer](docs/design/chat/history-import.md) for the indexed format. Check [migration coverage](docs/guides/main-parity.md) before switching. It brings over verified messages as paused archives. There is no background migration, ACP bridge or login transfer. Existing executable plugins need an explicit port to the App SDK.

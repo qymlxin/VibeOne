@@ -14,6 +14,10 @@
 | Agent 执行 | 独立可选的 [TypeScript 节点](docs/design/chat/execution-node.zh-CN.md) 仅使用官方 Codex 和 Claude Agent SDK。未接入时已受理的消息留在队列。 |
 | 插件 | [安装经过审核的扩展](docs/design/chat/apps.zh-CN.md)，插入协作提纲、选择本地片段、[向独立收件箱交接](docs/design/chat/intake-bridge.zh-CN.md)。 |
 
+## 桌面开发工具
+
+[工作区版](clients/desktop/README.zh-CN.md)可选择安装多目录浏览与搜索、源码编辑、Git 变更、交互终端和独立网页预览。按 ⌘/Ctrl J 打开，终端与编辑权限单独启用。另有[本机命令行](docs/design/chat/cli.zh-CN.md)、[执行目录绑定](docs/design/chat/session-roots.zh-CN.md)和[执行提醒](docs/design/chat/notify.zh-CN.md)。旧桌面用户先读[迁移差异与合并验收](docs/guides/main-parity.zh-CN.md)，使用备份演练 [v2 导入](docs/design/chat/history-v2.zh-CN.md)。
+
 ## 体验聊天
 
 准备 Node.js 22.18 以上、npm 10、C 工具链和 rustup 管理的 Rust，在根目录执行以下命令。
@@ -24,7 +28,7 @@ rustup target add wasm32-unknown-unknown
 npm run demo:chat
 ```
 
-打开终端输出的回环地址，使用提示的临时文件内的访问密钥。演示包含三个可选插件，可逐个启用。按 Ctrl+C 退出会删除演示数据。持久使用请看[个人目录初始化和启动](docs/design/chat/local-host.zh-CN.md)。要单独体验服务端，另装 Go 1.26 和 PostgreSQL 16 工具，运行 `npm run demo:chat:server`。必要时将 PG_BIN 指向 PostgreSQL 的 bin 目录。
+打开终端输出的回环地址，使用提示的临时文件内的访问密钥。演示包含四个可选插件，可逐个启用。按 Ctrl+C 退出会删除演示数据。持久使用请看[个人目录初始化和启动](docs/design/chat/local-host.zh-CN.md)。要单独体验服务端，另装 Go 1.26 和 PostgreSQL 16 工具，运行 `npm run demo:chat:server`。必要时将 PG_BIN 指向 PostgreSQL 的 bin 目录。
 
 新建成员，邀请 1 至 8 个角色进入会话，用 @ 选择接收人。各自的模型上下文隔离。共享项目中只有一个 Agent 参加的对话也对授权项目成员可见。可将回复转交另一位组员，编辑后手动发送。节点上线后可能执行此前排队的消息并产生费用，连接前请检查队列。每个项目同时只发放一个执行租约。
 
@@ -110,4 +114,4 @@ VIBEONE_BROWSER=chromium npm run test:ui
 
 ## 旧版桌面历史
 
-原始源码保留于 [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)。使用[离线导入工具](docs/design/chat/history-import.zh-CN.md)从私有备份导入满足条件的个人对话，已核验消息以暂停归档方式保留。无后台自动迁移、ACP 桥接或登录态转移。原有可执行插件需要明确适配 App SDK。
+原始源码保留于 [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)。请先核对[迁移清单](docs/guides/main-parity.zh-CN.md)。使用私有备份，通过[桌面 v2 导入](docs/design/chat/history-v2.zh-CN.md)读取 vibeone_v2.sqlite3，索引版数据使用[对应导入工具](docs/design/chat/history-import.zh-CN.md)。符合条件的个人对话以暂停归档方式保留。无后台自动迁移、ACP 桥接或登录态转移。原有可执行插件需要明确适配 App SDK。

@@ -2,7 +2,32 @@
 
 [English](README.md) · [Host 决策](../../docs/adr/0004-chat-hosts.zh-CN.md) · [工作台与原型](../../docs/design/chat/workbench.zh-CN.md)
 
-## 窗口与信任边界
+## 本机工作区版
+
+从仓库根目录运行下列命令。先按[个人 Host 指南](../../docs/design/chat/local-host.zh-CN.md)或[团队 Host 指南](../../docs/design/chat/server-host.zh-CN.md)启动当前版本并提供聊天 Web 页面。Rust、Git 和 Electron 需要 Unix 环境。本机已验收 macOS arm64。请使用已知可信的 Host 和不含模型凭据的启动环境。
+
+```sh
+npm run desktop:prepare
+CHAT_ORIGIN=http://127.0.0.1:4320 npm run desktop
+npm run desktop:test
+npm run desktop:bundle
+```
+
+登录后按 ⌘/Ctrl J 或点页头「本机工具」。先在会话下通过系统选择器添加受信目录，再按项目启用插件。会话之间会分别记住本机目录。收起面板保留标签，退出、停用插件、切换目录或会话会释放对应工具，未保存的修改请先处理。
+
+| 工具 | 权限与限制 |
+| --- | --- |
+| 文件 | 每次读取一个目录，搜索相对路径或文本，预览上限 256 KiB。[文本产物](../../docs/design/chat/artifacts.zh-CN.md)以私有明文保存在本机。仅在可信个人系统账号使用。 |
+| 变更 | 查看普通独立 Git 仓库的分支、暂存和工作树补丁及近期提交。隐藏文件、生成目录和疑似机密名称会过滤。 |
+| [编辑](../../docs/design/chat/edit.zh-CN.md) | 单独启用。输入相对路径或从搜索进入，每次替换已有文本前须原生确认。文件冲突时先保留草稿。 |
+| 终端 | 每个标签一个 Shell，最多八个。用户权限可越出目录。禁用登录脚本，环境受限。关闭标签后自行脱离的守护进程仍可能运行。 |
+| 网页 | 独立临时浏览会话，仅限 HTTP(S)。不共享聊天登录，系统浏览器打开另需确认。 |
+
+离线工具视图与网络聊天视图分开。聊天页能发送会话和外观提示以及面板切换请求，收不到本机数据。打包的本机插件共享一个可信视图，不能互相隔离。只允许构建时审核过的包。可通过 `VIBEONE_APPS=files,changes npm run desktop:bundle` 只构建选定插件。完整名称为 files、changes、editor、terminal、browser。普通桌面壳不含本机工具。网页和手机不因连接同一 Host 获得这些权限。AI 执行目录由[独立节点配置](../../docs/design/chat/session-roots.zh-CN.md)控制。
+
+macOS arm64 输出在 `clients/desktop/dist/workspace/VibeOne-darwin-arm64/VibeOne.app`。通过显式 CHAT_ORIGIN 启动。构建当前 Web 和调试版 Rust Host 后，可在本目录执行 `node verify-tools.mjs --packaged` 与 `node verify-workbench.mjs --packaged`。测试以临时目录和模拟的系统确认运行。
+
+## 基础桌面壳和窗口边界
 
 窗口行为参考[原桌面主进程](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts)。桌面端与浏览器使用同一套 React 工作台，页面由独立运行的 Rust 或 Go 聊天 Host 提供。保留原生标题栏，窗口初始尺寸为 1280 × 840。窄屏沿用工作台的紧凑侧栏、键盘编辑、主题与无障碍设计。登录凭据只留在内存。使用已确认的[四条形图标](../../assets/brand/README.zh-CN.md)。首次连接失败时可在系统对话框重试。关窗退出客户端，Host 继续处理收到的任务。
 

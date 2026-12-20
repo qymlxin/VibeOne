@@ -910,3 +910,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Rust Host validates the previous roster and reviewed turn count. Sixteen tests passed including concurrent SQLite connections, retry, restart and context retention.
 - Go replicas serialize the matching commands under project locks. Thirteen PostgreSQL race checks passed and four targeted tests passed six more runs. No schema change.
 - The workbench checks the reviewed roster and turn count before changes. Preserve explicit recipients across edits and block sends to removed agents. Verified with both Hosts and narrow Chrome windows using simulated engines.
+- Updated the bilingual migration matrix, plugin catalog and build instructions. Exercised both packaged workspace checks and verified the unsigned macOS arm64 ZIP. Host and access point still launch independently.

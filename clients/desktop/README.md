@@ -2,7 +2,32 @@
 
 [简体中文](README.zh-CN.md) · [Host decision](../../docs/adr/0004-chat-hosts.md) · [Workbench and prototype](../../docs/design/chat/workbench.md)
 
-## Window and trust boundary
+## Desktop workspace edition
+
+Run these commands at the repository root. First serve the current chat Web build from a [personal Host](../../docs/design/chat/local-host.md) or [team Host](../../docs/design/chat/server-host.md). Use Unix with Rust, Git and Electron. The local package was exercised on macOS arm64. Use a trusted Host and a launch environment free of model credentials.
+
+```sh
+npm run desktop:prepare
+CHAT_ORIGIN=http://127.0.0.1:4320 npm run desktop
+npm run desktop:test
+npm run desktop:bundle
+```
+
+After login, press Cmd/Ctrl J or use 本机工具 in the header. In a conversation add trusted roots with the native picker, then enable plugins per project. Directory selection is remembered separately per conversation. Collapsing keeps tabs alive. Save pending edits before closing the app, disabling a plugin, switching roots or changing conversations. Those actions release the affected tools.
+
+| Tool | Permission and limits |
+| --- | --- |
+| Files | Browse one directory at a time, search names or text and preview up to 256 KiB. [Artifacts](../../docs/design/chat/artifacts.md) are private local plaintext. Use a trusted individual OS account. |
+| Changes | Inspect branch, staged and working patches and recent commits in a standalone Git checkout. Hidden files, generated directories and suspected secret names are filtered. |
+| [Editor](../../docs/design/chat/edit.md) | Enable separately. Enter a relative path or open a search result. Confirm each replacement of existing text in a native dialog. Keep a copy of your draft on conflict. |
+| Terminal | Each tab starts a shell, up to eight. The shell runs as the OS user and can leave the directory. It has a reduced environment and skips login scripts. Detached daemons may survive closure. |
+| Browser | Isolated temporary HTTP(S) browsing. Chat login is separate. Opening the system browser requires confirmation. |
+
+The offline tool view and network chat view are separate. Chat can send session and appearance hints and request panel visibility. It gets no local data. All packaged local Apps share one trusted view. Only bundle reviewed sources. Select a subset with `VIBEONE_APPS=files,changes npm run desktop:bundle`. The names are files, changes, editor, terminal and browser. The plain shell has no local tools. Browsers and phones gain no native privileges by connecting to the same Host. [Node settings](../../docs/design/chat/session-roots.md) separately control where agents execute.
+
+On macOS arm64 the workspace bundle is `clients/desktop/dist/workspace/VibeOne-darwin-arm64/VibeOne.app`. Launch with an explicit CHAT_ORIGIN. With the current Web build and debug Rust Host built, run `node verify-tools.mjs --packaged` and `node verify-workbench.mjs --packaged` from this directory. Tests use disposable profiles and simulate the native confirmation dialogs.
+
+## Plain shell and window boundary
 
 The original [desktop main process](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts) informs window behavior. This access point presents the same React workbench served to browsers by an independently running Rust or Go chat Host. Use a native title bar, a 1280 × 840 initial window, a compact sidebar on narrow screens, native keyboard editing and the Host's theme, accessibility and in-memory login. Retain the [approved four-bar icon](../../assets/brand/README.md). Retry a failed initial connection in a native dialog. Closing the window exits the client and leaves accepted work with the Host.
 

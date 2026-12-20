@@ -2,6 +2,8 @@
 
 [简体中文](chat-status.zh-CN.md) · [Architecture](../adr/0004-chat-hosts.md) · [Original desktop](https://github.com/qymlxin/VibeOne/tree/2820a8a) · [Build previews](chat-build.md)
 
+The [desktop workspace](../../clients/desktop/README.md) adds five optional tools for multi-root files, editing, Git, terminal and Web previews. Both Hosts support [membership edits and clearing waiting turns](../design/chat/roster.md). See the [main comparison](main-parity.md) for limitations.
+
 ## Verified in the development environment
 
 - A native Rust Host on loopback and a separate pair of Go processes on PostgreSQL expose the same [HTTP contract](../design/chat/host-v1.md). Both can run without web assets. Use different storage for each deployment. Keys in configuration identify people and nodes separately.
@@ -14,7 +16,7 @@
 ## Remaining work
 
 1. Compare against real projects with an approved test checkout, budget and official SDK credentials. Test continuation after provider updates, billable failures, edits and cancellation. There is one live lease per project. Clients poll while visible. Validate large responses, many simultaneous projects and long outages before setting capacity commitments.
-2. For existing personal data, rehearse the [strict offline importer](../design/chat/history-import.md) on copies. It excludes groups, attachments, ambiguous turns and provider state. There is no transparent local-to-server sync. Native mobile, chat-channel clients, desktop-specific multi-root file management, terminal and Git panels and automatic role orchestration are outside this build. The existing channel intake pilot remains independent.
+2. Rehearse the [desktop v2](../design/chat/history-v2.md) or [indexed](../design/chat/history-import.md) importer on backup copies. Groups, attachments, ambiguous turns and provider state stay in the original backup. Local and server data do not sync automatically. Native mobile, direct messaging access points and automatic role orchestration remain open. The channel intake pilot runs independently.
 3. Reviewed Apps execute as trusted same-origin scripts. Evaluate isolation before accepting third-party code. Existing native executables require a port. The delivery, operations and administration code remains in the repository. Complete their independent product release and permission boundaries separately. The older 0.3.1 Node.js service is available only as a separate pilot.
 4. Before enterprise rollout, complete identity federation, credential rotation, audit retention and redaction, backup and restore exercises, abuse controls, recovery procedures and per-customer access review. Add user-level isolation if the organization expects private direct messages.
-5. The native TLS test and Compose configuration passed. The local Docker daemon was unavailable. Execute the [container trial](../../deploy/chat/README.md) in CI. Validate other operating systems, dependency redistribution, signing, notarization and the update process before distributing artifacts.
+5. The native TLS test and the [Compose trial](../../deploy/chat/README.md) passed, the latter on GitHub Actions. Validate other operating systems, dependency redistribution, signing, notarization and updates before distribution.
