@@ -27,6 +27,8 @@ import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Start } from './forms.tsx'
 import { Home } from './home.tsx'
+import { useApps, AppButton } from './apps.tsx'
+import { Puzzle } from 'lucide-react'
 import { Composer, Drafts } from './composer.tsx'
 import { Transcript, goTo, useHistory } from './transcript.tsx'
 import { Brand, Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
@@ -44,6 +46,10 @@ const titles = {
   drawer: '项目空间',
   details: '对话详情',
   more: '管理对话',
+  apps: '项目插件',
+  commands: '插件命令',
+  share: '分享给插件',
+  panel: '插件结果',
 }
 type Modal = keyof typeof titles
 type Props = {
@@ -87,6 +93,7 @@ export function Workspace({
   const lock = useRef(false)
   const [byProject] = useState(() => new Map(profile.projects.map((p) => [p.id, new Drafts()])))
   const drafts = byProject.get(pid)!
+  const apps = useApps(pid, profile.user.id, drafts, notify)
   const space = useQuery({
     queryKey: ['space', pid],
     queryFn: ({ signal }) => host.space(pid, signal),
@@ -112,6 +119,7 @@ export function Workspace({
   }, [notice])
   function dialog(next?: Modal) {
     if (lock.current) return
+    if (!next || next === 'apps') apps.clear()
     setModal(next)
     filter('')
     warn('')
@@ -302,6 +310,10 @@ export function Workspace({
         {list(true)}
         {list(false)}
       </div>
+      <button onClick={() => dialog('apps')}>
+        <Puzzle />
+        项目插件
+      </button>
       <button onClick={() => dialog('archive')}>
         <Archive />
         已归档对话
@@ -473,6 +485,14 @@ export function Workspace({
                 <Transcript
                   key={pid + ':' + session.id}
                   {...{ history, agents, busy, drafts, notify, follow }}
+                  share={
+                    apps.canShare
+                      ? (text) => {
+                          apps.edit(text)
+                          dialog('share')
+                        }
+                      : undefined
+                  }
                   apply={canSend ? apply : undefined}
                 />
               )}
@@ -480,6 +500,7 @@ export function Workspace({
                 <Composer
                   key={'input:' + pid + ':' + session.id}
                   {...{ drafts, session, apply, busy }}
+                  extras={apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined}
                   agents={members}
                   local={profile.host === 'local'}
                   engines={space.data?.engines ?? []}
@@ -522,6 +543,8 @@ export function Workspace({
           error={error}
           busy={busy}
         >
+          {(modal === 'apps' || modal === 'commands' || modal === 'share' || modal === 'panel') &&
+            apps.render(modal, dialog)}
           {modal === 'drawer' && sidebar}
           {modal === 'details' && inspector}
           {modal === 'projects' && (

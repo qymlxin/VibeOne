@@ -1,0 +1,21 @@
+{
+  "id": "dev.vibeone.excerpt",
+  "name": "交接片段",
+  "description": "将明确选取的文字导出为 CloudEvents JSON 文件，供独立收件工具复核。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["selection.read"],
+  "commands": [
+    {
+      "id": "run",
+      "title": "导出交接文件"
+    }
+  ],
+  "panels": [
+    {
+      "id": "detail",
+      "title": "交接文件"
+    }
+  ]
+}

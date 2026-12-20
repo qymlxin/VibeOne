@@ -1,0 +1,21 @@
+{
+  "id": "dev.vibeone.brief",
+  "name": "协作提纲",
+  "description": "把设计、拆解、评审与验收模板插入当前草稿，发送前仍可编辑。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["composer.write"],
+  "commands": [
+    {
+      "id": "run",
+      "title": "插入协作提纲"
+    }
+  ],
+  "panels": [
+    {
+      "id": "detail",
+      "title": "使用说明"
+    }
+  ]
+}

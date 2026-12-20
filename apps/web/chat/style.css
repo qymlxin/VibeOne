@@ -911,3 +911,22 @@ label.item:hover {
 .project b {
   font-family: Manrope, system-ui, sans-serif;
 }
+.app-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 15px;
+  overflow-wrap: anywhere;
+}
+.app-info p,
+.app-info details {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.app-info summary {
+  cursor: pointer;
+}
+.app-info button {
+  align-self: flex-end;
+}

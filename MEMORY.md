@@ -845,3 +845,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Allow the new shared registry in the delivery image context. The existing delivery renderer builds separately.
 - The actual node HTTP client and turn loop ran with injected test doubles against both native Hosts. Four passes covered partial output, two SDK continuations, private group bindings, lost state, cancellation and recovery.
 - Optional Rust import previews a selected backup session, verifies roles and ordering, then archives without jobs or provider bindings after digest confirmation. Ambiguous pairings can be exported only when order is reliable. Seven synthetic tests passed, no personal databases accessed.
+- Enable separately staged SDK Apps per project and user. Tested browser integrity loading, draft insertion, editable CloudEvents export, failed update cleanup, live replacement and disable on both Hosts. Defaults to an empty catalog.

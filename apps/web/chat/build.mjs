@@ -34,3 +34,6 @@ const notices = browserNotices(
 )
 checkBrowserNotices(notices, licenses)
 await writeFile(root + 'dist/' + fileName, JSON.stringify(notices, null, 2) + '\n')
+
+const { stage } = await import('./stage.mjs')
+await stage([])

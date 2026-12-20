@@ -11,6 +11,9 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "build:chat": "node --experimental-strip-types apps/web/chat/build.mjs",
+    "chat:apps": "node --experimental-strip-types apps/web/chat/stage.mjs",
+    "chat:node": "node --experimental-strip-types apps/runner/chat/main.ts",
     "demo:cluster": "npm run build:cluster && node apps/web/cluster/demo.mjs",
     "build:cluster": "node --experimental-strip-types apps/web/cluster/build.mjs",
     "verify:cluster": "npm run build:cluster && node --experimental-strip-types --test apps/web/cluster/core.test.mjs && node apps/web/cluster/verify.mjs && node apps/web/cluster/verify-plugins.mjs && node apps/web/cluster/verify-review.mjs",
