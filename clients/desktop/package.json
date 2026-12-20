@@ -19,8 +19,17 @@
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",
+    "@pierre/diffs": "1.6.4",
+    "@pierre/trees": "1.0.0-beta.6",
     "@resvg/resvg-js": "2.6.2",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
     "electron": "45.8.2",
-    "playwright": "1.66.1"
+    "esbuild": "0.28.2",
+    "lucide-react": "0.468.0",
+    "playwright": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vibeone-plugins": "https://codeload.github.com/qymlxin/VibeOnePlugin/tar.gz/ab413c5db3da6fc32f1cc04fd38821c76a94c413"
   }
 }
