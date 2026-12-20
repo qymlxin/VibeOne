@@ -13,16 +13,22 @@ import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { demoConfig, seedDemo } from '../apps/server/demo.ts'
 import { loadConfig } from '../apps/server/config.ts'
+import { availableWork } from '../apps/server/iteration-views.ts'
 import { createServer } from '../apps/server/server.ts'
 import { Store } from '../apps/server/store.ts'
+import { page, pageQuery } from '../apps/server/views.ts'
 import type { Requirement } from '../packages/contracts/model.ts'
+import type { Page, Workspace } from '../packages/contracts/views.ts'
+import { startCluster } from './cluster-load.ts'
 import { origin as proxyOrigin, site, startProxy } from './host-proxy-lab.ts'
 import { localLab } from './local-lab.ts'
 
 const project = 'LOAD',
   origin = 'http://127.0.0.1'
+const scopes = ['active', 'mine', 'reviews', 'releases', 'search']
 const round = (v: number) => Math.round(v * 100) / 100
 type Options = {
+  cluster?: boolean
   size: number
   clients: number
   cycles: number
@@ -42,6 +48,7 @@ function options(): Options {
   const { values, tokens } = parseArgs({
     tokens: true,
     options: {
+      cluster: { type: 'boolean' },
       size: option,
       clients: option,
       cycles: option,
@@ -71,6 +78,7 @@ function options(): Options {
   if (cycles === 1 && values['subsequent-p95-ms'] !== undefined)
     throw Error('Subsequent budget requires at least two cycles')
   return {
+    cluster: values.cluster,
     start,
     gateway,
     size: number(values.size, 2500, 100, 25000),
@@ -122,11 +130,9 @@ function seed(store: Store, { root, size, clients }: Lab) {
     }
   })
 }
-async function service(settings: Lab) {
-  const { clients, cycles, root, tokens, key } = settings
-  const file = join(root, 'delivery.sqlite')
+function policy({ tokens, key }: Lab) {
   const members = tokens.map((_, i) => ({ id: 'user' + i, name: 'Example ' + i, roles: ['admin'] }))
-  const config = loadConfig(
+  return loadConfig(
     {
       users: members.map(({ id }, i) => ({ id, key: 'USER_' + i })),
       projects: [
@@ -135,6 +141,29 @@ async function service(settings: Lab) {
     },
     (name) => (name === 'INTAKE' ? key : tokens[Number(name.slice(5))]!),
   )
+}
+
+// Compute the legacy pages from the very same records copied into PostgreSQL.
+// The first client replays these reads on both fresh processes outside timing.
+function referencePages(store: Store, settings: Lab) {
+  const project = policy(settings).projects[0]!
+  const ctx = { project, store, member: project.members[0]! }
+  const pages = new Map<string, Page<{ id: string }>>()
+  for (const scope of scopes) {
+    const query = pageQuery.parse({
+      kind: 'requirement',
+      limit: 40,
+      ...(scope === 'search' ? { q: 'scope' } : { scope }),
+    })
+    pages.set(scope, JSON.parse(JSON.stringify(page(ctx, query))))
+  }
+  pages.set('backlog', JSON.parse(JSON.stringify(availableWork(ctx, { offset: 0, q: '' }))))
+  return { pages, item: store.get(project.id, 'requirement', project.id + '-1') }
+}
+async function service(settings: Lab) {
+  const { clients, cycles, root } = settings
+  const file = join(root, 'delivery.sqlite')
+  const config = policy(settings)
   const store = new Store(file)
   const lag = monitorEventLoopDelay({ resolution: 10 })
   const accepted: number[] = [],
@@ -218,26 +247,49 @@ async function run(settings: Lab) {
   const { clients, cycles, tokens, key, size, budget } = settings
   const { gateway } = settings
   const agent = new (gateway ? HttpsAgent : Agent)({ keepAlive: true, maxSockets: clients })
-  const send = gateway ? httpsRequest : request
   let lab: ReturnType<typeof localLab> | undefined
+  let cluster: Awaited<ReturnType<typeof startCluster>> | undefined
   const samples = new Map<string, number[]>()
+  const warmupBodyBytes: Record<string, number> = {}
+  let reference: ReturnType<typeof referencePages> | undefined
   const opening: number[] = [],
     subsequent: number[] = []
   const pool = new Set<Socket>()
   const poolHits = new Set<Socket>()
   let preparationMs = 0
-  const worker = new Worker(new URL(import.meta.url), { workerData: settings })
+  const worker = settings.cluster
+    ? undefined
+    : new Worker(new URL(import.meta.url), { workerData: settings })
   const advance = async () => {
+    assert.ok(worker)
     const value = once(worker, 'message')
     worker.postMessage('next')
     return (await value)[0]
   }
   try {
-    const [port] = await once(worker, 'message')
+    if (settings.cluster) {
+      cluster = await startCluster(
+        { ...settings, origin: gateway ? proxyOrigin : origin, project },
+        (store) => {
+          seed(store, settings)
+          reference = referencePages(store, settings)
+        },
+      )
+    }
+    const ports = cluster?.ports ?? [Number((await once(worker!, 'message'))[0])]
     lab = gateway ? localLab() : undefined
-    const proxy = lab && gateway ? await startProxy(lab, gateway, port) : undefined
-    const target = proxy ? proxy.tls : { port }
-    async function client(index: number, cycle: number, preparePool = false) {
+    const proxy = lab && gateway ? await startProxy(lab, gateway, ports[0]!, ports[1]) : undefined
+    async function client(
+      index: number,
+      cycle: number,
+      preparePool = false,
+      recoveryPort?: number,
+    ) {
+      const viaProxy = recoveryPort === undefined && proxy
+      const send = viaProxy ? httpsRequest : request
+      const target = viaProxy
+        ? viaProxy.tls
+        : { port: recoveryPort ?? ports[index % ports.length]! }
       const token = tokens[index]!,
         id = project + '-' + (1 + ((index + Math.max(0, cycle) * clients) % size))
       const api = '/api/projects/' + project
@@ -250,10 +302,11 @@ async function run(settings: Lab) {
       ): Promise<T> {
         const start = performance.now()
         const data = body === undefined ? undefined : JSON.stringify(body)
+        let text = ''
         const value = await new Promise<T>((accept, reject) => {
           const req = send(
             {
-              agent,
+              agent: recoveryPort === undefined ? agent : false,
               host: '127.0.0.1',
               ...target,
               path,
@@ -272,7 +325,6 @@ async function run(settings: Lab) {
             },
             (res) => {
               res.setEncoding('utf8')
-              let text = ''
               res.on('data', (chunk) => {
                 text += chunk
               })
@@ -305,21 +357,34 @@ async function run(settings: Lab) {
             if (cycle === 0) opening.push(elapsed)
             else subsequent.push(elapsed)
           }
-        }
+        } else if (!preparePool && recoveryPort === undefined)
+          warmupBodyBytes[name] = Buffer.byteLength(text)
         return value
       }
       if (preparePool) {
         assert.deepEqual(await call('health', '/healthz'), { status: 'ok' })
         return
       }
-      const ws = await call<{ member: { id: string } }>('workspace', api + '/workspace')
+      const ws = await call<Workspace>('workspace', api + '/workspace')
       assert.equal(ws.member.id, 'user' + index)
-      for (const scope of ['active', 'mine', 'reviews', 'releases', 'search']) {
+      if (cycle < 0) {
+        const prior = recoveryPort === undefined ? 0 : 1 + clients * cycles
+        assert.equal(ws.project.id, project)
+        assert.equal(ws.members.length, clients)
+        assert.equal(ws.separateReviews, true)
+        assert.equal(ws.counts.pending, prior)
+        assert.equal(ws.latest, size + 2 * prior)
+      }
+      for (const scope of scopes) {
         const query = scope === 'search' ? 'q=scope' : 'scope=' + scope
-        const result = await call<{ total: number; items: { id: string }[] }>(
+        const result = await call<Page<{ id: string }>>(
           scope,
           api + '/queue?kind=requirement&limit=40&' + query,
         )
+        if (cycle < 0) assert.equal(result.items.length, Math.min(40, result.total))
+        if (recoveryPort !== undefined)
+          assert.deepEqual(result, reference!.pages.get(scope), scope + ' differs from reference')
+        if (cycle < 0 && scope === 'reviews') assert.equal(result.total, ws.counts.reviews)
         assert.ok(
           result.items.length <= 40 &&
             result.items.every((item) => item.id.startsWith(project + '-')),
@@ -328,15 +393,15 @@ async function run(settings: Lab) {
         if (scope === 'active')
           assert.equal(result.total, Math.floor(size / 10) * 4 + Math.max(0, (size % 10) - 6))
       }
-      const backlog = await call<{ total: number; items: { id: string }[] }>(
-        'backlog',
-        api + '/iterations/backlog',
-      )
+      const backlog = await call<Page<{ id: string }>>('backlog', api + '/iterations/backlog')
       assert.equal(backlog.total, Math.floor(size / 10) * 4 + Math.max(0, (size % 10) - 6))
       assert.equal(backlog.items.length, 20)
+      if (recoveryPort !== undefined)
+        assert.deepEqual(backlog, reference!.pages.get('backlog'), 'backlog differs from reference')
       assert.ok(backlog.items.every((item) => item.id.startsWith(project + '-')))
       const detail = await call<{ item: { id: string } }>('detail', api + '/requirements/' + id)
       assert.equal(detail.item.id, id)
+      if (recoveryPort !== undefined) assert.deepEqual(detail.item, reference!.item)
       const comment = { type: 'comment.add', id, text: 'Synthetic ' + serial }
       const saved = await call<{ id: string }>('write', api + '/commands', comment)
       assert.ok(saved.id)
@@ -350,20 +415,22 @@ async function run(settings: Lab) {
       }
       const route = '/api/hooks/' + project + '/intake'
       const received = await call<{ id: string; duplicate: boolean }>('intake', route, event, true)
-      assert.equal(received.duplicate, false)
+      if (cycle < 0) assert.ok(received.id)
+      assert.equal(received.duplicate, recoveryPort !== undefined)
       assert.deepEqual(await call('duplicate', route, event, true), {
         ...received,
         duplicate: true,
       })
+      return { ticket: received.id, comment: saved.id }
     }
-    await client(0, -1)
+    const warmup = await client(0, -1)
     if (settings.start === 'pooled') {
       const before = performance.now()
       await Promise.all(tokens.map((_, i) => client(i, -1, true)))
       preparationMs = performance.now() - before
       assert.equal(pool.size, clients, 'Could not prepare the requested connection pool')
     }
-    await advance()
+    if (worker) await advance()
     const start = performance.now()
     await Promise.all(
       tokens.map(async (_, i) => {
@@ -372,13 +439,17 @@ async function run(settings: Lab) {
     )
     const finished = performance.now()
     const seconds = (finished - start) / 1000
-    assert.equal(await advance(), 'draining')
+    if (worker) assert.equal(await advance(), 'draining')
     // Release all upstream owners before closing the server. A proxy can still
     // hold connections that have not sent an HTTP request on this socket.
     agent.destroy()
     await lab?.close()
     lab = undefined
-    const details = await advance()
+    const details = cluster
+      ? await cluster.verify(async (port) =>
+          assert.deepEqual(await client(0, -1, false, port), warmup),
+        )
+      : await advance()
     const shutdownAndVerificationMs = round(performance.now() - finished)
     const all = distribution([...samples.values()].flat())
     assert.equal(all.count, clients * cycles * 12)
@@ -411,6 +482,10 @@ async function run(settings: Lab) {
           operations: Object.fromEntries(
             [...samples].map(([name, times]) => [name, distribution(times)]),
           ),
+          warmupBodyBytes,
+          verifiedQueues:
+            reference &&
+            Object.fromEntries([...reference.pages].map(([scope, rows]) => [scope, rows.total])),
           ...details,
           budget,
         },
@@ -432,9 +507,13 @@ async function run(settings: Lab) {
   } finally {
     agent.destroy()
     try {
-      await worker.terminate()
+      await worker?.terminate()
     } finally {
-      await lab?.close()
+      try {
+        await lab?.close()
+      } finally {
+        await cluster?.close()
+      }
     }
   }
 }

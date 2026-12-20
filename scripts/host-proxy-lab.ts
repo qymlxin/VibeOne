@@ -27,7 +27,31 @@ export type Visit = (
 type Lab = ReturnType<typeof localLab>
 export const origin = 'https://' + site.hostname
 
-export async function startProxy(lab: Lab, proxy: Input['proxy'], port: number) {
+// Expand only the isolated lab's copy of the host routing policy.
+export function labRoutes(proxy: Input['proxy'], port: number, second?: number) {
+  const route = prepareHostProxy({ ...site, proxy, port: String(port) })
+  if (second === undefined) return route
+  assert.ok(Number.isInteger(second) && second >= 1024 && second <= 65535 && second !== port)
+  const address = '127.0.0.1:' + port
+  const alternate = '127.0.0.1:' + second
+  if (proxy === 'nginx') {
+    const directive = 'proxy_pass http://' + address + ';'
+    assert.ok(route.content.includes(directive))
+    const group = 'upstream vo_load { server ' + address + '; server ' + alternate + '; }\n'
+    return {
+      ...route,
+      content: group + route.content.replaceAll(directive, 'proxy_pass http://vo_load;'),
+    }
+  }
+  const server = (value: string) => '          - url: "http://' + value + '"'
+  assert.ok(route.content.includes(server(address)))
+  return {
+    ...route,
+    content: route.content.replace(server(address), server(address) + '\n' + server(alternate)),
+  }
+}
+
+export async function startProxy(lab: Lab, proxy: Input['proxy'], port: number, second?: number) {
   const { host, scratch, env, save } = lab
   assert.match(scratch, /^\/[a-zA-Z0-9._/-]+$/)
   const opts = { cwd: scratch, env, stdio: 'pipe' } as const
@@ -58,7 +82,7 @@ export async function startProxy(lab: Lab, proxy: Input['proxy'], port: number) 
   const isNginx = proxy === 'nginx'
   // Darwin does not bind 127.0.0.2 by default. Its second NGINX loopback listener uses ::1.
   const ipv6 = isNginx && process.platform === 'darwin'
-  const { file, content } = prepareHostProxy({ ...site, proxy, port: String(port) })
+  const { file, content } = labRoutes(proxy, port, second)
   const relocate = (value: string) =>
     value
       .replaceAll('/etc/vibeone/tls/shop/', scratch + '/')
