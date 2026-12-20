@@ -17,6 +17,7 @@ services/delivery/**/*_test.go
 !apps/web/src/*.tsx
 !apps/web/src/*.ts
 !apps/web/src/*.css
+!apps/web/shared/*.ts
 !apps/web/cluster/*.tsx
 !apps/web/cluster/*.ts
 !apps/web/cluster/*.css
