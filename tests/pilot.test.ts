@@ -45,11 +45,16 @@ test('only regular product files in the selected revision are eligible for archi
   assert.equal(
     trackedFiles(
       base +
+        line('clients/desktop/package-lock.json') +
+        line('crates/history-import/Cargo.toml') +
+        line('crates/local-host/Cargo.toml') +
+        line('services/chat/go.mod') +
+        line('examples/chat-plugins/brief/app.mjs') +
         line('crates/client-core/Cargo.toml') +
         line('services/delivery/go.mod') +
         line('examples/cluster-plugins/app/plugin.json'),
     ),
-    5,
+    10,
   )
   for (const path of [
     'crates/client-core/target/debug/build',
