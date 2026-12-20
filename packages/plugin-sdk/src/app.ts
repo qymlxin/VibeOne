@@ -5,6 +5,9 @@ export type PluginThemeMode = 'dark' | 'light'
 export type PluginPanelParams = Readonly<Record<string, Json>>
 
 export interface PluginUiServices {
+  /** Browser hosts can supply their own element factory and request a panel refresh. */
+  element?(tag: string, props: Record<string, unknown> | null, ...children: unknown[]): unknown
+  refresh?(): void
   /** 在宿主界面的右下角或操作条展示轻量提示 */
   notify?(message: string, tone?: 'info' | 'success' | 'warning' | 'error'): void
   /** 请求宿主打开指定扩展面板（可附带自定义参数） */
@@ -94,7 +97,14 @@ export class AppRuntime {
   #snapshot: readonly AppRegistration[] = []
   readonly report: (error: unknown) => void
   constructor(report: (error: unknown) => void = () => {}) {
-    this.report = report
+    // Reporting a background cleanup failure must not create another rejection.
+    this.report = (error) => {
+      try {
+        void Promise.resolve(report(error)).catch(() => {})
+      } catch {
+        // A throwing host reporter cannot interrupt cleanup.
+      }
+    }
   }
   readonly subscribe = (listener: () => void): Disposer => {
     const subscription = () => listener()
@@ -114,9 +124,16 @@ export class AppRuntime {
     services: AppContext['services'],
     declarations: readonly { id: string; kind: string }[],
     config: Readonly<Record<string, Json>> = {},
+    /** Bounds asynchronous activation and failure cleanup. Omit to wait indefinitely. */
+    timeoutMs?: number,
   ): Promise<AppRegistration> {
     if (definition?.apiVersion !== '0.1' || typeof definition.activate !== 'function')
       throw Error('App must export defineApp() as default')
+    if (
+      timeoutMs !== undefined &&
+      (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 0x7fff_ffff)
+    )
+      throw new RangeError('Invalid App activation timeout')
     const scope = new Scope()
     const candidate: AppRegistration = {
       identity,
@@ -135,53 +152,83 @@ export class AppRuntime {
         throw Error(`Invalid or duplicate registration: ${id}`)
       registry.set(id, value)
     }
-    try {
-      const cleanup = await definition.activate(
-        Object.freeze({
-          identity: Object.freeze({ ...identity }),
-          scope,
-          config: Object.freeze(structuredClone(config)),
-          panels: {
-            register: (id: string, value: AppComponent) =>
-              register('app.panel', candidate.panels, id, value),
-          },
-          commands: {
-            register: (id: string, value: () => void | Promise<void>) =>
-              register('app.command', candidate.commands, id, value),
-          },
-          settings: {
-            register: (id: string, value: AppComponent) =>
-              register('settings.section', candidate.settings, id, value),
-          },
-          services: {
-            ...services,
-            workbench: {
-              ...services.workbench,
-              snapshot: services.workbench.snapshot,
-              subscribe: (listener: () => void) =>
-                scope.add(services.workbench.subscribe(listener)),
-            },
-          },
-          hooks: {
-            on: (event: string, listener: (payload: Json) => void | Promise<void>) => {
-              if (!registering || typeof listener !== 'function') throw Error('Invalid hook')
-              const listeners = candidate.hooks.get(event) ?? new Set()
-              listeners.add(listener)
-              candidate.hooks.set(event, listeners)
-              scope.add(() => {
-                listeners.delete(listener)
-              })
-            },
-          },
-        }),
-      )
-      if (typeof cleanup === 'function') scope.add(cleanup)
-      return candidate
-    } catch (error) {
-      await scope.dispose().catch(this.report)
-      throw error
-    } finally {
+    let disposal: Promise<void> | undefined
+    const abandon = () => {
       registering = false
+      return (disposal ??= scope.dispose().catch(this.report))
+    }
+    const activate = async () => {
+      try {
+        const cleanup = await definition.activate(
+          Object.freeze({
+            identity: Object.freeze({ ...identity }),
+            scope,
+            config: Object.freeze(structuredClone(config)),
+            panels: {
+              register: (id: string, value: AppComponent) =>
+                register('app.panel', candidate.panels, id, value),
+            },
+            commands: {
+              register: (id: string, value: () => void | Promise<void>) =>
+                register('app.command', candidate.commands, id, value),
+            },
+            settings: {
+              register: (id: string, value: AppComponent) =>
+                register('settings.section', candidate.settings, id, value),
+            },
+            services: {
+              ...services,
+              workbench: {
+                ...services.workbench,
+                snapshot: services.workbench.snapshot,
+                subscribe: (listener: () => void) => {
+                  // Check the scope before attaching a listener to the host.
+                  let unsubscribe: Disposer | undefined
+                  const release = scope.add(() => unsubscribe?.())
+                  unsubscribe = services.workbench.subscribe(listener)
+                  return release
+                },
+              },
+            },
+            hooks: {
+              on: (event: string, listener: (payload: Json) => void | Promise<void>) => {
+                if (!registering || typeof listener !== 'function') throw Error('Invalid hook')
+                const listeners = candidate.hooks.get(event) ?? new Set()
+                listeners.add(listener)
+                candidate.hooks.set(event, listeners)
+                scope.add(() => {
+                  listeners.delete(listener)
+                })
+              },
+            },
+          }),
+        )
+        if (typeof cleanup === 'function') {
+          if (registering) scope.add(cleanup)
+          // A late disposer must run even when another disposer is still pending.
+          else void Promise.resolve().then(cleanup).catch(this.report)
+        }
+        return candidate
+      } catch (error) {
+        if (registering) await abandon()
+        else this.report(error)
+        throw error
+      } finally {
+        registering = false
+      }
+    }
+    if (timeoutMs === undefined) return activate()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        void abandon()
+        reject(Error('App activation timed out'))
+      }, timeoutMs)
+    })
+    try {
+      return await Promise.race([activate(), deadline])
+    } finally {
+      clearTimeout(timer)
     }
   }
   publish(candidate: AppRegistration): void {

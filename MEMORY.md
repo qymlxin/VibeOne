@@ -819,3 +819,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Read-only review jobs use PostgreSQL leases, expiry, authorized summaries and project budgets. Concurrent tests and worker:probe passed with temporary credentials and no model calls.
 - Reviewed light and dark prototypes at 1280 and 320 px. Human confirmation, offline status, recovery and project grants are explicit.
 - Project review needs both runner policy and a granted App. Spending limits, leases and manual decisions remain server-side. Cross-replica queue, cancellation, expiry and disable races passed on PostgreSQL with Go race detection.
+- The original App API remains compatible with an optional activation timeout, refresh and element creation. Ten lifecycle tests passed. Synchronous loops still require trusted package review.
