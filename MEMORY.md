@@ -881,3 +881,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Ported the Browser App bridge with disposable partitions and HTTP(S) navigation. Five checks and an Electron loopback trial covered origin blocking, resize and disposal. External opening used a double.
 - Added the Electron terminal bridge with UUID and root checks, byte framing, bounded buffers and cleanup. Focused checks covered channel ownership, disable and reactivation.
 - Designed optional reminders with opaque activity snapshots. Inspected narrow and wide light and dark prototypes, keyboard operation and simulated denial.
+- Give the shell up to 150 ms to propagate hangup during close. A new real PTY trap test passed with the other 15 native checks. Detached daemons are outside the shell lifecycle.

@@ -190,6 +190,17 @@ impl Terminal {
                 libc::kill(-shell, libc::SIGHUP);
             }
         }
+        // Interactive shells relay HUP to their jobs before exiting. Give the
+        // shell a bounded chance to do so before forcibly reaping it.
+        for _ in 0..15 {
+            // Darwin can wait for pending terminal output during teardown.
+            // Consume the last prompt or job-control notices after disconnect.
+            let _ = self.master.read(&mut [0; 4096]);
+            std::thread::sleep(Duration::from_millis(10));
+            if let Some(status) = self.child.try_wait()? {
+                return Ok(status);
+            }
+        }
         let _ = self.child.kill();
         self.child.wait()
     }
@@ -481,18 +492,34 @@ mod tests {
     }
 
     #[test]
+    fn close_allows_shell_hangup_handlers_to_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let (mut user, worker) = start(dir.path());
+        let command = "trap 'echo done > hup.marker; exit 23' HUP; printf '\\122EADY\\n'\r";
+        send_msg(user.get_ref(), json!({"type":"input","data":command}));
+        collect_until(&mut user, "READY");
+        send_msg(user.get_ref(), json!({"type":"close"}));
+        while read_msg(&mut user)["type"] != "exit" {}
+        worker.join().unwrap().unwrap();
+        assert_eq!(
+            std::fs::read(dir.path().join("hup.marker")).unwrap(),
+            b"done\n"
+        );
+    }
+
+    #[test]
     fn close_and_input_eof_reap_the_shell() {
         let dir = tempfile::tempdir().unwrap();
         for eof in [false, true] {
             let (mut user, worker) = start(dir.path());
-            let command = "printf '\\120ID=%s!\\n' $$; exec /bin/sleep 60\r";
+            let command = "printf '\\120ID=%s\\037\\n' $$; exec /bin/sleep 60\r";
             send_msg(user.get_ref(), json!({"type":"input","data":command}));
-            let output = collect_until(&mut user, "PID=");
+            let output = collect_until(&mut user, "\x1f");
             let pid: i32 = output
                 .split_once("PID=")
                 .unwrap()
                 .1
-                .split_once('!')
+                .split_once('\x1f')
                 .unwrap()
                 .0
                 .parse()
