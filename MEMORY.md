@@ -841,3 +841,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Rendered catalog trust and editable excerpt dialogs in dark 375px Chrome. Only approved same-origin Apps are supported, with a public catalog and explicit consent.
 - Run the same conformance checks on Rust and a pair of Go replicas. Verified receipts, isolation, the 20-message limit, expiry boundaries, queue control and node context privacy on disposable databases.
 - Both Hosts can run without static assets. A removed execution credential now immediately hides previously advertised engines. Three Go race runs passed.
+- Built an unsigned macOS arm64 desktop client. Verified the packaged window submitted a turn to a disposable Rust Host, then a new independent Chrome session read it after the app closed and cancelled only that turn. No Host lifecycle or provider access in the shell.

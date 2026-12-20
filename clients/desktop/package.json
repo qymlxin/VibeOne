@@ -1,0 +1,26 @@
+{
+  "name": "@vibeone/chat-desktop",
+  "productName": "VibeOne",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A sandboxed access point for a VibeOne chat Host",
+  "type": "module",
+  "main": "main.mjs",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "runtime": "install-electron",
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs",
+    "verify": "node verify.mjs",
+    "package": "node package.mjs",
+    "prestart": "node icon.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.8.2",
+    "playwright": "1.66.1"
+  }
+}
