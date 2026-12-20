@@ -804,3 +804,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added a Rust task analysis module for native and web clients. Five native tests, Clippy and a browser WASM call passed. It has no server permissions.
 - Revisited the original plugin manager and App runtime. Keep prepare, publish, cleanup, ownership by generation and independent subscription queues.
 - Added the Go module, serialized PostgreSQL migrations, indexed project data, session and deduplication tables, separate plugin queues and strict JSON checks. Parallel migration and race checks passed against disposable PostgreSQL 16.
+- Verified intake under 24 concurrent requests, duplicate delivery after triage, project isolation and signed GitHub issue handling with the race detector.
