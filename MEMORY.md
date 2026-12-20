@@ -874,3 +874,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Audited main 2820a8a and VibeOnePlugin ab413c5. Designed a separately packaged local panel with Rust tools. Inspected the interactive light and dark prototype at 1180 and 360 pixels.
 - The desktop registry stores canonical roots and one explicit selection per conversation. Tested overlap, duplicate aliases, Host and account isolation, revocation and preservation of removed directories.
 - Added an optional local helper for bounded tree, file, filename and content search. Five native tests and strict Clippy passed, including sensitive paths, non-regular files, root identity and Unicode truncation.
+- Connected scoped reads and private text snapshots to the Rust helper. Exercised denied calls, changing contents, idempotent capture and replacement of a formerly authorized directory.
