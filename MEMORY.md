@@ -889,3 +889,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Opt-in activity.read provides session IDs and busy flags only. Scoped observers enable background polling until unsubscribe. Twenty checks plus browser and SDK contract runs on both Hosts passed. Notification prompts were simulated.
 - A one-use, five-second intent from the isolated preload gates each PTY start. The desktop test rejected a programmatic open and then opened two real terminals with user gestures.
 - Stabilized the Files App title callback and skipped identical title writes. Rechecked all four tools with a real Electron window.
+- Added the native helper to Linux checks, exercised plain and workspace macOS clients, and configured upload of the tested workspace zip and checksum. Local packaged checks passed.

@@ -67,7 +67,9 @@ jobs:
       - run: python3 deploy/chat/verify.py
 
   desktop:
-    name: Isolated desktop shell
+    name: Isolated shell and desktop workspace
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
     runs-on: macos-15
     timeout-minutes: 25
     defaults:
@@ -83,9 +85,26 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: clients/desktop/package-lock.json
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
       - run: npm ci
       - run: npm run runtime
       - run: npm test
       - run: npx playwright install chromium
       - run: npm run verify
       - run: npm run package
+
+      - name: Exercise the native workspace and both packaged clients
+        run: |
+          npm run verify -- --packaged
+          cargo build --manifest-path ../../crates/workspace-tools/Cargo.toml --locked
+          node --test tools/requests.test.mjs
+          npm run package:tools
+          node verify-tools.mjs --packaged
+          ditto -c -k --keepParent dist/workspace/VibeOne-darwin-*/VibeOne.app dist/VibeOne-workspace-mac.zip
+          cd dist && shasum -a 256 VibeOne-workspace-mac.zip > VibeOne-workspace-mac.zip.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workspace-mac-${{ github.sha }}-${{ github.run_attempt }}
+          path: clients/desktop/dist/VibeOne-workspace-mac.zip*
+          if-no-files-found: error
+          retention-days: 7
