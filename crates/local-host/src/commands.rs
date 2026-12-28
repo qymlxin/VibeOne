@@ -13,13 +13,37 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewAgent {
+    name: String,
+    role: String,
+    engine: String,
+}
+impl NewAgent {
+    fn valid(&self) -> bool {
+        valid(&self.name, 64)
+            && valid(&self.role, 2048)
+            && matches!(self.engine.as_str(), "codex" | "claude")
+    }
+    fn insert(&self, db: &Connection, project: &str) -> Result<String> {
+        let id = new_id();
+        db.execute(
+            "INSERT INTO agents VALUES (?1,?2,?3,?4,?5)",
+            params![project, id, self.name.trim(), self.role.trim(), self.engine],
+        )?;
+        Ok(id)
+    }
+}
+
+#[derive(Deserialize)]
 #[serde(tag = "type", deny_unknown_fields, rename_all_fields = "camelCase")]
 enum Command {
     #[serde(rename = "agent.create")]
-    AgentCreate {
-        name: String,
-        role: String,
-        engine: String,
+    AgentCreate(NewAgent),
+    #[serde(rename = "team.create")]
+    TeamCreate {
+        title: String,
+        members: Vec<NewAgent>,
     },
     #[serde(rename = "agent.edit")]
     AgentEdit {
@@ -104,6 +128,22 @@ fn valid_members(ids: &[String]) -> bool {
             .iter()
             .enumerate()
             .all(|(i, id)| agent(id) && !ids[..i].contains(id))
+}
+
+fn new_session(
+    db: &Connection,
+    project: &str,
+    title: &str,
+    agents: &[String],
+    now: i64,
+) -> Result<String> {
+    let id = new_id();
+    db.execute(
+        "INSERT INTO sessions(project,id,title,updated) VALUES(?1,?2,?3,?4)",
+        params![project, id, title.trim(), now],
+    )?;
+    write_members(db, project, &id, agents)?;
+    Ok(id)
 }
 
 fn write_members(db: &Connection, project: &str, session: &str, ids: &[String]) -> Result<()> {
@@ -196,7 +236,10 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
     let cmd: Command = decode(raw)?;
     if matches!(
         cmd,
-        Command::AgentCreate { .. } | Command::AgentEdit { .. } | Command::AgentRemove { .. }
+        Command::AgentCreate(_)
+            | Command::TeamCreate { .. }
+            | Command::AgentEdit { .. }
+            | Command::AgentRemove { .. }
     ) && permission != Role::Admin
     {
         return Err(Error::Forbidden);
@@ -215,18 +258,21 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
     }
 
     let id = match cmd {
-        Command::AgentCreate { name, role, engine } => {
+        Command::AgentCreate(member) => {
+            check(member.valid())?;
+            member.insert(db, p)?
+        }
+        Command::TeamCreate { title, members } => {
             check(
-                valid(&name, 64)
-                    && valid(&role, 2048)
-                    && matches!(engine.as_str(), "codex" | "claude"),
+                valid(&title, 240)
+                    && (2..=8).contains(&members.len())
+                    && members.iter().all(NewAgent::valid),
             )?;
-            let id = new_id();
-            db.execute(
-                "INSERT INTO agents VALUES (?1,?2,?3,?4,?5)",
-                params![p, id, name.trim(), role.trim(), engine],
-            )?;
-            id
+            let ids = members
+                .iter()
+                .map(|member| member.insert(db, p))
+                .collect::<Result<Vec<_>>>()?;
+            new_session(db, p, &title, &ids, now)?
         }
         Command::AgentEdit { id, name, role } => {
             check(agent(&id) && valid(&name, 64) && valid(&role, 2048))?;
@@ -262,13 +308,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
         }
         Command::SessionCreate { title, agent_ids } => {
             check(valid(&title, 240) && valid_members(&agent_ids))?;
-            let id = new_id();
-            db.execute(
-                "INSERT INTO sessions(project,id,title,updated) VALUES(?1,?2,?3,?4)",
-                params![p, id, title.trim(), now],
-            )?;
-            write_members(db, p, &id, &agent_ids)?;
-            id
+            new_session(db, p, &title, &agent_ids, now)?
         }
         Command::Members {
             id,

@@ -220,6 +220,7 @@ func TestPermissionsAndReceipts(t *testing.T) {
 	call(t, a, "ADMIN", nodePath+"poll", object{}, 401)
 	call(t, a, "VIEWER", commands, object{"type": "session.create"}, 403)
 	call(t, a, "MEMBER", commands, object{"type": "agent.create"}, 403)
+	call(t, a, "MEMBER", commands, object{"type": "team.create", "title": "A", "members": []object{{"name": "X", "engine": "claude", "role": "x"}, {"name": "Y", "engine": "codex", "role": "y"}}}, 403)
 	call(t, a, "ADMIN", commands, object{"type": "agent.remove", "id": "steward"}, 409)
 	agent := object{"type": "agent.create", "name": "Developer", "role": "Engineer", "engine": "claude"}
 	developer := command(t, a, agent)

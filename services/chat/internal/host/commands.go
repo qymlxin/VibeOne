@@ -16,7 +16,7 @@ import (
 
 func (t txProject) command(ctx context.Context, u user, role, key string, raw []byte, f fields) (object, error) {
 	kind := f.str("type")
-	if role == "viewer" || strings.HasPrefix(kind, "agent.") && role != "admin" {
+	if role == "viewer" || (strings.HasPrefix(kind, "agent.") || kind == "team.create") && role != "admin" {
 		return nil, forbidden
 	}
 	digest := sha256.Sum256(raw)
@@ -130,16 +130,54 @@ func (t txProject) clearQueue(ctx context.Context, id string, f fields) error {
 	return nil
 }
 
+func validAgentFields(f fields) bool {
+	return label(f.str("name"), 64) && label(f.str("role"), 2048) && engine(f.str("engine"))
+}
+func (t txProject) addAgent(ctx context.Context, f fields) (string, error) {
+	var id string
+	err := t.QueryRow(ctx, "INSERT INTO chat_agents(project,id,name,role,engine) VALUES($1,gen_random_uuid()::text,$2,$3,$4) RETURNING id", t.project, strings.TrimSpace(f.str("name")), strings.TrimSpace(f.str("role")), f.str("engine")).Scan(&id)
+	return id, err
+}
+func (t txProject) addSession(ctx context.Context, title string, ids []string) (string, error) {
+	var id string
+	err := t.QueryRow(ctx, "INSERT INTO chat_sessions(project,title,agents,updated) VALUES($1,$2,$3,$4) RETURNING id", t.project, title, ids, t.now).Scan(&id)
+	return id, err
+}
+func (t txProject) createTeam(ctx context.Context, f fields, title string) (string, error) {
+	var members []fields
+	if !f.allowed("type", "title", "members") || !label(f.str("title"), 240) || json.Unmarshal(f["members"], &members) != nil || len(members) < 2 || len(members) > 8 {
+		return "", invalid
+	}
+	for _, m := range members {
+		if !m.allowed("name", "role", "engine") || !validAgentFields(m) {
+			return "", invalid
+		}
+	}
+	// t is the same project transaction that will write the receipt. Never
+	// resolve duplicate names to existing agents or commit a partial roster.
+	ids := make([]string, 0, len(members))
+	for _, m := range members {
+		id, err := t.addAgent(ctx, m)
+		if err != nil {
+			return "", err
+		}
+		ids = append(ids, id)
+	}
+	return t.addSession(ctx, title, ids)
+}
+
 func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (string, error) {
 	id, p := f.str("id"), t.project
 	name, role, title := strings.TrimSpace(f.str("name")), strings.TrimSpace(f.str("role")), strings.TrimSpace(f.str("title"))
 	var err error
 	switch kind {
 	case "agent.create":
-		if !f.allowed("type", "name", "role", "engine") || !label(f.str("name"), 64) || !label(f.str("role"), 2048) || !engine(f.str("engine")) {
+		if !f.allowed("type", "name", "role", "engine") || !validAgentFields(f) {
 			return "", invalid
 		}
-		err = t.QueryRow(ctx, "INSERT INTO chat_agents(project,id,name,role,engine) VALUES($1,gen_random_uuid()::text,$2,$3,$4) RETURNING id", p, name, role, f.str("engine")).Scan(&id)
+		return t.addAgent(ctx, f)
+	case "team.create":
+		return t.createTeam(ctx, f, title)
 	case "agent.edit", "agent.remove":
 		if !validAgent(id) {
 			return "", invalid
@@ -175,7 +213,7 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 		if err = t.requireAgents(ctx, ids); err != nil {
 			return "", err
 		}
-		err = t.QueryRow(ctx, "INSERT INTO chat_sessions(project,title,agents,updated) VALUES($1,$2,$3,$4) RETURNING id", p, title, ids, t.now).Scan(&id)
+		return t.addSession(ctx, title, ids)
 	case "turn.respond":
 		err = t.respond(ctx, u.ID, id, f)
 	case "turn.revise":

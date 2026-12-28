@@ -139,6 +139,7 @@ async fn authentication_project_scope_and_validation() {
     let create = json!({"type":"agent.create","engine":"claude","name":"QA","role":"质量"});
     for token in ["VIEWER", "MEMBER"] {
         post(&h, COMMAND, token, create.clone(), 403).await;
+        post(&h, COMMAND, token, json!({"type":"team.create","title":"A","members":[{"name":"X","engine":"claude","role":"x"},{"name":"Y","engine":"codex","role":"y"}]}),403).await;
     }
     let id = cmd(&h, create.clone()).await;
     post(&h, COMMAND, "ADMIN", create, 409).await;
