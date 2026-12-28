@@ -35,6 +35,7 @@ try {
       'chat.cjs',
       'local.cjs',
       'operations.mjs',
+      'preferences.mjs',
       'pty.mjs',
       'requests.mjs',
       'roots.mjs',

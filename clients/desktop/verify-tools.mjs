@@ -116,6 +116,16 @@ try {
   await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })
   await click('目录自检')
   await visible('本机工具可用，目录身份一致')
+  await panel.getByLabel('筛选本机插件').fill('desktop.terminal')
+  assert.equal(await panel.locator('.plugin').count(), 1)
+  await panel.getByLabel('筛选本机插件').fill('')
+  await panel.getByText('本机偏好设置', { exact: true }).click()
+  await panel.getByLabel('终端字号').fill('14')
+  await panel.getByLabel('强调色').selectOption('teal')
+  await click('保存偏好')
+  await visible('已保存偏好')
+  await shot('tools-preferences')
+  await panel.getByText('本机偏好设置', { exact: true }).click()
   await assert.rejects(
     panel.evaluate(async () => {
       const { epoch, roots } = await localPanel.call('state')
@@ -267,6 +277,17 @@ try {
     document.querySelector('.xterm-rows')?.textContent.includes('native-OK'),
   )
   await shot('tools-terminal')
+  assert.equal(
+    await panel.locator('.xterm-rows').evaluate((el) => getComputedStyle(el).fontSize),
+    '14px',
+  )
+  await click('本机插件')
+  await panel.getByText('本机偏好设置', { exact: true }).click()
+  await click('恢复默认')
+  await click('保存偏好')
+  await visible('已保存偏好')
+  await panel.locator('.tabs span').last().locator('button').first().click()
+  assert.ok((await panel.locator('.xterm-rows').textContent()).includes('native-OK'))
   await click('并排显示')
   const grip = panel.getByRole('separator', { name: '调整分栏比例' })
   assert.equal(await panel.locator('.pane:visible').count(), 2)
@@ -293,6 +314,13 @@ try {
   assert.ok((await panel.locator('.xterm-rows').textContent()).includes('native-OK'))
   await click('打开终端')
   await panel.locator('.xterm-rows').nth(1).waitFor({ state: 'attached' })
+  assert.equal(
+    await panel
+      .locator('.xterm-rows')
+      .nth(1)
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    '12px',
+  )
   await click('收起本机工具')
   await chat.getByText('Local').click()
   assert.equal(await panel.locator('.xterm-rows').count(), 2)
@@ -346,6 +374,7 @@ try {
   const first = await select.inputValue()
   await select.selectOption({ index: 2 })
   await panel.waitForFunction((id) => document.querySelector('select').value !== id, first)
+  assert.equal(await panel.locator('html').getAttribute('class'), 'dark')
   await click('打开变更')
   await click('关联主仓库')
   await visible('⑂ review')
@@ -354,7 +383,7 @@ try {
   await click('解除主仓库关联')
   await panel.getByRole('button', { name: '关联主仓库', exact: true }).waitFor()
   await click('移除目录')
-  await panel.locator('option').nth(2).waitFor({ state: 'detached' })
+  await select.locator('option').nth(2).waitFor({ state: 'detached' })
   assert.ok(existsSync(second))
   await select.selectOption(first)
   await panel.waitForFunction((id) => document.querySelector('select').value === id, first)

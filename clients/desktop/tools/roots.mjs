@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { preferences } from './preferences.mjs'
 import { basename, dirname, join, sep } from 'node:path'
 import {
   mkdirSync,
@@ -106,6 +107,7 @@ export class Roots {
     return {
       roots: roots.map(({ id, name }) => ({ id, name })),
       current: current?.id ?? '',
+      preferences: preferences(state.preferences),
       enabled,
       ...(repository && enabled.includes('changes')
         ? {
@@ -113,6 +115,11 @@ export class Roots {
           }
         : {}),
     }
+  }
+  configure(changes, installed) {
+    const data = this.read()
+    data.preferences = { ...preferences(data.preferences), ...preferences(changes, installed) }
+    saveJSON(this.file, data)
   }
   add(paths) {
     const data = this.read()

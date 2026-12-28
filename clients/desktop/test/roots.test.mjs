@@ -43,3 +43,44 @@ test('canonical roots, explicit per-session selection and revocation across relo
   r.enable('files', false)
   assert.throws(() => r.authorize(current, 'files'))
 })
+
+test('local preferences follow the project owner, validate ranges and never accept launch parameters', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'vo-prefs-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const open = (user = 'owner', project = 'VO', origin = 'https://one', session = 'one') =>
+    new Roots(dir, origin, { project, user, session })
+  const local = open()
+  const installed = new Set(['terminal', 'files'])
+  const defaults = local.view().preferences
+  assert.equal(defaults.theme, 'follow')
+  const updates = {
+    theme: 'dark',
+    accent: 'teal',
+    fontSize: 14,
+    scrollback: 2400,
+    cursorBlink: false,
+    filesTree: false,
+    width: 740,
+  }
+  local.configure(updates, installed)
+  assert.deepEqual(open('owner', 'VO', 'https://one', 'other').view().preferences, {
+    ...defaults,
+    ...updates,
+  })
+  for (const owner of [open('other'), open('owner', 'other'), open('owner', 'VO', 'https://two')])
+    assert.deepEqual(owner.view().preferences, defaults)
+  for (const data of [
+    { homeUrl: 'https://example.org/' },
+    { command: 'shell' },
+    { changesTree: false },
+    { theme: 'system' },
+    { fontSize: 35 },
+    { fontSize: '13' },
+    { cursorBlink: 0 },
+    { scrollback: 1000000 },
+    { width: 2 },
+  ]) {
+    assert.throws(() => local.configure(data, installed))
+  }
+  assert.deepEqual(local.view().preferences, { ...defaults, ...updates })
+})

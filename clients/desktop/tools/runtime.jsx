@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState, useRef } from 'react'
 import { AppRuntime } from '../../../packages/plugin-sdk/src/app.ts'
 import { catalog } from 'pinned-panels'
+import { configuration } from './preferences.mjs'
 
 const streams = new Map()
 export function deliver(id, event) {
@@ -102,6 +103,8 @@ export function AppTab({ tab, state, active, edit, dark }) {
     [edit, tab.id],
   )
   const { name, path } = tab
+  // Preferences apply to new tabs. Never restart an active PTY on a setting change.
+  const [overrides] = useState(() => configuration(name, state.preferences))
   const [meta, describe] = useState()
   const [local] = useState(() => services(state, name, describe))
   const [component, set] = useState()
@@ -118,6 +121,7 @@ export function AppTab({ tab, state, active, edit, dark }) {
       const config = Object.fromEntries(
         Object.entries(m.config ?? {}).map(([k, v]) => [k, v.default]),
       )
+      Object.assign(config, overrides)
       const prepared = await runtime.prepare(
         { pluginId: m.id, generation: 1, version: m.version },
         app.default,
@@ -144,7 +148,7 @@ export function AppTab({ tab, state, active, edit, dark }) {
       local.close()
       void runtime.unload(m.id)
     }
-  }, [name, retry, local])
+  }, [name, retry, local, overrides])
   useEffect(() => local.update(state.hint.revision), [local, state.hint.revision])
   const { Panel, Accessory } = component ?? {}
   if (failure)

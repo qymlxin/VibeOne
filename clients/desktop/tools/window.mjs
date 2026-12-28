@@ -176,6 +176,12 @@ export async function openTools(options, origin, chatSession) {
     }
     if (key !== epoch || !roots) throw Error('当前会话已切换')
     const [plugin, id, command, params] = args
+    if (action === 'preferences') {
+      if (!visible) throw Error('请先打开本机工具')
+      roots.configure(args[0], requests.installed)
+      send('state', snapshot())
+      return
+    }
     if (action === 'check') {
       const data = roots.read()
       const root = data.roots.find((r) => r.id === id && id === data.selection[roots.key])

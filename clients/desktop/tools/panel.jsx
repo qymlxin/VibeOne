@@ -26,6 +26,7 @@ import {
 import { catalog } from 'pinned-panels'
 import { AppTab, deliver } from './runtime.jsx'
 import { Supplement } from './supplements.jsx'
+import { Preferences } from './Preferences.jsx'
 import '../../../apps/web/chat/palette.css'
 import './panel.css'
 
@@ -187,14 +188,22 @@ function Workspace({ state }) {
   const [share, resize] = useState(50)
   const split = active !== 'manager' && !!companion
   const [failure, fail] = useState('')
-  const [theme, setTheme] = useState()
+  const [filter, find] = useState('')
   const [busy, wait] = useState(false)
-  const dark = theme ?? hint.dark
+  const { theme, accent } = state.preferences
+  const dark = theme === 'follow' ? hint.dark : theme === 'dark'
   const root = roots.find((r) => r.id === current)
+  const filtered = catalog.filter(({ name, manifest }) =>
+    [manifest.name, manifest.id, tools[name][2], ...manifest.permissions]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  )
   const bar = useRef()
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
-  }, [dark])
+    document.documentElement.dataset.accent = accent
+  }, [dark, accent])
   useEffect(() => {
     bar.current
       ?.querySelector('[aria-pressed="true"]')
@@ -213,6 +222,7 @@ function Workspace({ state }) {
         pin(undefined)
         show('manager')
       }
+      return true
     } catch (e) {
       fail(e.message.replace(/^.*Error: /, ''))
     } finally {
@@ -295,7 +305,11 @@ function Workspace({ state }) {
         >
           <Minus />
         </button>
-        <button onClick={() => setTheme(!dark)} aria-label="切换本机外观">
+        <button
+          disabled={busy}
+          onClick={() => perform('preferences', { theme: dark ? 'light' : 'dark' })}
+          aria-label="切换本机外观"
+        >
           {dark ? <Sun /> : <Moon />}
         </button>
         <button
@@ -308,6 +322,7 @@ function Workspace({ state }) {
       </header>
       <nav className="launch-bar">
         <div className="launch">
+          {!enabled.length && <small>先在本机插件中启用工具</small>}
           {catalog.filter((t) => enabled.includes(t.name)).map((t) => launcher(t.name))}
           {Object.keys(extra)
             .filter((t) => enabled.includes(extra[t]))
@@ -371,7 +386,21 @@ function Workspace({ state }) {
           <h2>本机插件</h2>
           <p>按项目启用，关闭插件会释放对应标签和进程。</p>
           {root && <Diagnostics state={state} />}
-          {catalog.map(({ name, manifest }) => {
+          <Preferences
+            initial={state.preferences}
+            busy={busy}
+            save={(changes) => perform('preferences', changes)}
+          />
+          <input
+            className="plugin-filter"
+            type="search"
+            aria-label="筛选本机插件"
+            placeholder="筛选插件或权限…"
+            value={filter}
+            onChange={(e) => find(e.target.value)}
+          />
+          {!filtered.length && <p role="status">没有匹配的本机插件。</p>}
+          {filtered.map(({ name, manifest }) => {
             const [Icon, , description] = tools[name]
             const on = enabled.includes(name)
             return (
