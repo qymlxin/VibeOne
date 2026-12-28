@@ -51,3 +51,24 @@ async fn activity_filters_before_counting_and_keeps_pages_stable() {
     response(&h, request(FIRST, "NODE", "", ""), 401).await;
     response(&h, request(FIRST, "MEMBER", "", &key()), 400).await;
 }
+
+#[test]
+fn empty_read_bursts_cannot_consume_the_incoming_body_budget() {
+    let budget = Admission::new();
+    let read = request(FIRST, "ADMIN", "", "");
+    let write = request(COMMAND, "MEMBER", "{}", &key());
+    let body = HttpRequest::builder()
+        .method("GET")
+        .header("content-length", "0")
+        .body(Body::from("data"))
+        .unwrap();
+    let reads: Vec<_> = (0..64).map(|_| budget.enter(&read).unwrap()).collect();
+    assert!(budget.enter(&read).is_none());
+    let writes: Vec<_> = (0..32).map(|_| budget.enter(&write).unwrap()).collect();
+    assert!(budget.enter(&write).is_none());
+    drop(reads);
+    assert!(budget.enter(&read).is_some());
+    assert!(budget.enter(&body).is_none());
+    drop(writes);
+    assert!(budget.enter(&body).is_some());
+}

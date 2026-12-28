@@ -20,7 +20,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    body::to_bytes,
+    body::{HttpBody, to_bytes},
     extract::{Request, State},
     http::{HeaderMap, Method},
     response::{IntoResponse, Response},
@@ -251,10 +251,31 @@ fn one<'a>(headers: &'a HeaderMap, key: &str) -> Result<Option<&'a str>> {
     check(values.next().is_none())?;
     Ok(value)
 }
+struct Admission {
+    reads: tokio::sync::Semaphore,
+    incoming: tokio::sync::Semaphore,
+}
+impl Admission {
+    const fn new() -> Self {
+        Self {
+            reads: tokio::sync::Semaphore::const_new(64),
+            incoming: tokio::sync::Semaphore::const_new(32),
+        }
+    }
+    fn enter(&self, req: &Request) -> Option<tokio::sync::SemaphorePermit<'_>> {
+        // Only a completed GET stream is known not to need a body buffer.
+        // Never rely on Content-Length or the declared method alone.
+        let slots = if req.method() == Method::GET && req.body().is_end_stream() {
+            &self.reads
+        } else {
+            &self.incoming
+        };
+        slots.try_acquire().ok()
+    }
+}
 async fn serve(State(host): State<Arc<Host>>, req: Request) -> Response {
-    // Bound the aggregate size of requests still arriving from local clients.
-    static IN_FLIGHT: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(32);
-    let mut out = if let Ok(_slot) = IN_FLIGHT.try_acquire() {
+    static BUDGET: Admission = Admission::new();
+    let mut out = if let Some(_slot) = BUDGET.enter(&req) {
         host.handle(req)
             .await
             .unwrap_or_else(IntoResponse::into_response)

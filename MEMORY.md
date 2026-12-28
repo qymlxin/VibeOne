@@ -1118,3 +1118,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Rust reads bounded activity from the existing read-only connection with current personal membership. All 41 enabled local Host tests and Clippy passed, including empty and stale pages and viewer scope.
 - Go activity reads use the shared history budget with a repeatable read, scoped counters, deterministic ordering and empty-page totals. Replica tests, vet and Go race checks passed.
 - Recorded 85 local HTTP 503s in 336 concurrent overview reads, including 14 in the first 48. Keep the body ceiling intact and split admission for verified empty GETs before rerunning.
+- After separating 64 completed read streams from the unchanged 32 incoming bodies, the same 25k/48 run went from 85 to zero rejected overview requests out of 336. The first P95 was 11.81 ms. Tests hold both quotas and check misleading body headers.
