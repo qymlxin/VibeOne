@@ -923,3 +923,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Inspected public workspace interactions, compared the original desktop and verified the VibeOne prototype in four window sizes and both themes. Preserve isolated SDK processes, no account sharing or alternative provider access.
 - Designed an isolated read-only personal device flow with an independent credential, confirmation on both screens, one project, expiry and revocation. Verified the interactive prototype in Chrome at four widths, including 320 px, light and dark, keyboard and failed confirmation.
 - Defined optional on-demand resources, bounded image dispatch, recoverable queue changes and one-time SDK questions. Validated archive pagination across two synthetic owners.
+- Validated local recovery, compare, split layouts and ephemeral web notes with simulated data at 340 and 980 pixels in both themes. New tools must remain isolated from network chat.

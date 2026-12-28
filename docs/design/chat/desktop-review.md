@@ -1,0 +1,40 @@
+# Local workspace tools and recovery
+
+[简体中文](desktop-review.zh-CN.md) · [Interactive prototype](desktop-review.html) · [Original panels](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/context-tabs-and-changes.md) · [Approval boundaries](tools.md)
+
+## Layout and interactions
+
+Keep the four bars, existing palette, 13 px UI type, monospaced code and cobalt keyboard focus. The project and local directory occupy the first line. A horizontally scrolling launcher sits above a strip of tabs. Keep the manager reachable on narrow displays. A short status line shows the active directory and local scope. Tool errors stay in the tool, have retry controls, and never echo process output outside the terminal.
+
+- The tab strip offers a second pane when two tools are open. Keep the pinned companion mounted when changing the main tab. Choose side by side on wide panels and top/bottom on narrow ones. Support keyboard resize, pointer drag, double-click reset, a single-pane recovery action and the existing panel collapse shortcut. Resize a PTY when its layout changes. Keep Shell startup bound to a fresh local gesture. Hiding the panel preserves tabs. Changing conversation or directory releases the old tools.
+- The manager lists installed Apps, description, activation, version and capabilities. Show a compact local status summary with a directory check and retry. No absolute path, environment, server secret, process list, logs or executable discovery. Enabling or disabling Apps is per project. A missing App disappears from its launchers and search actions.
+- Use grouped action rows, plain language and a focused input in the selected tool. Empty, busy, conflict, permission-denied and retry states keep related work visible. Native dialogs show the exact operation and affected local path. Default to cancel. Recheck the selected directory, epoch and plugin after waiting.
+- Web preview can display a folded note area. Notes are local to the current tab, show the associated page identity, never inspect its DOM or storage, never go to chat, and disappear when the tab is closed. No automatic screenshots or third-party scripts.
+
+## Optional Apps
+
+The macOS and Linux workspace edition uses the [same App SDK](../../../packages/plugin-sdk/src/app.ts), lazy React entry points and a build-time manifest allowlist. Keep the plain shell, network chat view, mobile and both Hosts independent. All bundled tools share one trusted offline view. Do not install unreviewed code there. Only React UI, the native owner and the local Rust helper are involved. All capabilities below are optional. No new SDK or model access is permitted.
+
+| Tool                 | Permissions and controls                                                                                                                                                   | If disabled                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| File operations      | Read approved UTF-8 text, create one file, move it into private local recovery, restore it and explicitly open a known text editor. Dedicated grant, separate from Editor. | Existing reading and editing still work. Recovery entries remain private and can be restored after reactivation. |
+| Compare              | Read and write private text snapshots and compare a complete copy to a live file. Allow confirmed replacement of that one file.                                            | Existing snapshot browsing and source editing still work.                                                        |
+| Image                | Read a bounded, validated raster from an explicitly selected directory. Zoom, fit and reopen. Exclude SVG, scripts and network images.                                     | Text previews still work.                                                                                        |
+| Changes              | Existing read-only Git permissions. A separate system picker grants linked metadata only. Forget the grant independently.                                                  | No Git metadata reads. The original working tree and local files stay intact.                                    |
+| Browser and Terminal | Keep original browser and terminal permissions. Notes stay in the Browser tab. Two visible panes share neither browser state nor terminal streams.                         | Disable releases that App's tabs, browser sessions and child shells.                                             |
+
+## Files and recovery
+
+Keep Editor restricted to existing files. Creation in an existing directory and moving a source to recovery are separate actions. Apply the [same file exclusions](edit.md) and 256 KiB complete-text limit. Reject links, special files and blocked names. A rejected action, expired grant or conflict must not overwrite data. Require explicit confirmation per mutation, including restoring a prior snapshot. Never send commands supplied by a tool to a shell. For external editing, allow a fixed set of text editors via absolute paths and argument arrays only. Do not use the file's default application.
+
+Publish new files without replacement. Keep private recovery entries outside project source and bind them to the project, directory identity and original path. Refuse cross-device moves where atomic rename is unavailable. Never overwrite a new file on restore. Retain entries through restart and require explicit retention before detaching a directory with local copies. No automatic purge or permanent-delete UI. Users should back up their data and save other drafts before disk operations. External writers ignoring advisory locks can still race a final rename. Neither a snapshot nor a missing file proves a model made that change.
+
+The Compare App uses the same per-directory private snapshots as the artifact view. Read content on demand, display the exact copied and current text in a local diff, block truncated or binary files, compare current bytes once more after confirmation, and retain the pre-restore version before publication. Refuse restoration if there is no capacity for the recovery copy. Never write the Git index, refs or commit history.
+
+## Git metadata and verification
+
+In a linked checkout, authorize the main repository separately. Verify the checkout marker and matching repository metadata against pinned directory identities and Git's backlink conventions. No automatic traversal into unrelated metadata. Use the checkout's own HEAD and index, common objects and approved refs, with the existing private Git directory. Reject external object databases, symlinks, ambiguous paths and inconsistent metadata. No repository hooks, helpers, credential discovery, network operations or arbitrary config.
+
+Check the interactive prototype at narrow and wide widths in both themes, including cancellation, conflicts, empty states and keyboard focus. Then test the permission checks on disposable local directories and run the Electron fixture in an isolated user data directory. It substitutes the system picker and confirmation responses. External editor launches use doubles. Check invalid inputs, collisions, changed files, symlink rejection, stale dialogs, disposal on disable and restart, retained data and partial builds. Inspect the actual packaged window before distribution.
+
+References include [Git worktree internals](https://git-scm.com/docs/git-worktree#_details), [Git repository layout](https://git-scm.com/docs/gitrepository-layout), [no-replacement rename](https://docs.rs/rustix/latest/rustix/fs/fn.renameat_with.html), [Electron security](https://www.electronjs.org/docs/latest/tutorial/security) and [Mira's workspace](https://mira.pro/). The prototype uses invented fixtures and observes only ordinary UI interactions.

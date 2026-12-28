@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 本机工具交互原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font:
+        13px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        system-ui,
+        sans-serif;
+      margin: 0;
+      background: var(--bg-subtle);
+      color: var(--fg);
+    }
+    main {
+      margin: 0 auto;
+      max-width: 1040px;
+      background: var(--bg);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      border-inline: 1px solid var(--border-strong);
+    }
+    button,
+    input,
+    select,
+    textarea {
+      color: inherit;
+      background: none;
+      font: inherit;
+      min-width: 0;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 6px 9px;
+    }
+    button {
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    button:hover,
+    select {
+      background: var(--surface-elevated);
+    }
+    input,
+    textarea {
+      border-color: var(--border-strong);
+    }
+    :focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+    button[aria-pressed='true'] {
+      background: var(--selected);
+      color: var(--selected-fg);
+    }
+    .primary {
+      background: var(--primary);
+      color: white;
+    }
+    .danger {
+      color: var(--destructive);
+    }
+    .row,
+    nav,
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 10px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+    header select,
+    .grow {
+      flex: 1;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      height: 22px;
+      width: 23px;
+    }
+    .logo i {
+      width: 3px;
+      background: var(--fg);
+      height: 18px;
+      border-radius: 3px;
+    }
+    .logo i:first-child,
+    .logo i:last-child {
+      height: 10px;
+    }
+    header {
+      padding: 8px 14px;
+    }
+    nav {
+      flex-wrap: nowrap;
+      overflow: auto;
+      scrollbar-width: thin;
+      flex: none;
+      gap: 4px;
+    }
+    nav:last-of-type {
+      background: var(--bg-subtle);
+      padding-block: 4px;
+    }
+    .tabfix {
+      margin-left: auto;
+      position: sticky;
+      right: 0;
+      background: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+    .panes:not(.split) .second {
+      display: none;
+    }
+    .panes {
+      min-height: 0;
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 0;
+    }
+    .panes.split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    section {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+    }
+    .second {
+      border-left: 2px solid var(--border-strong);
+      background: var(--code-bg);
+      font:
+        12px/1.8 Menlo,
+        monospace;
+    }
+    .second p {
+      font: 13px/1.5 system-ui;
+    }
+    .good {
+      color: var(--success);
+    }
+    .sample {
+      background: var(--surface-elevated);
+      height: 180px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      letter-spacing: 0.04em;
+    }
+    .media {
+      display: grid;
+      place-items: center;
+      background: var(--surface-elevated);
+      height: 180px;
+      margin: 18px;
+      border-radius: 10px;
+      background-image: radial-gradient(var(--border-strong) 1px, transparent 1px);
+      background-size: 8px 8px;
+      overflow: hidden;
+    }
+    .media svg {
+      transition: transform 0.15s ease;
+    }
+    .tag {
+      font-size: 11px;
+      color: var(--success);
+      background: var(--mint-bg);
+      border-radius: 4px;
+      padding: 3px 6px;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+    }
+    p,
+    pre,
+    h3 {
+      padding: 0 14px;
+    }
+    p,
+    small,
+    footer {
+      color: var(--fg-muted);
+      font-size: 12px;
+    }
+    pre {
+      font:
+        12px/1.9 Menlo,
+        monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    pre.del {
+      background: color-mix(in srgb, var(--destructive) 9%, transparent);
+      color: var(--destructive);
+      margin: 0;
+    }
+    pre.add {
+      background: var(--mint-bg);
+      color: var(--success);
+      margin: 0;
+    }
+    textarea {
+      flex: 1;
+      min-height: 90px;
+      display: block;
+      resize: vertical;
+    }
+    .card {
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card span {
+      flex: 1;
+      min-width: 0;
+      word-break: break-word;
+    }
+    .card small {
+      display: block;
+    }
+    .card b {
+      font-size: 13px;
+    }
+    dialog {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--popover-shadow);
+      border-radius: 14px;
+      width: min(90%, 380px);
+      padding: 18px;
+    }
+    dialog::backdrop {
+      background: #1318264d;
+    }
+    dialog div {
+      text-align: right;
+    }
+    #notice {
+      padding: 10px 14px;
+      background: var(--selected);
+      color: var(--selected-fg);
+    }
+    #notice:empty {
+      display: none;
+    }
+    #notice[role='alert'] {
+      background: var(--bg);
+      color: var(--destructive);
+    }
+    @media (max-width: 740px) {
+      .panes.split {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .second {
+        border: 0;
+        border-top: 3px solid var(--border-strong);
+      }
+    }
+    @media (max-width: 450px) {
+      header strong {
+        display: none;
+      }
+      header {
+        padding-inline: 9px;
+      }
+      nav button {
+        padding: 5px 8px;
+      }
+      .row button {
+        padding: 5px 7px;
+      }
+      .row {
+        gap: 4px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <span class="logo" aria-label="VibeOne"><i></i><i></i><i></i><i></i></span
+      ><strong>本机</strong
+      ><select aria-label="工作目录">
+        <option>1 · 示例目录</option></select
+      ><button id="theme">切换外观</button>
+    </header>
+    <nav aria-label="工具">
+      <button>操作</button><button>对比</button><button>图片</button><button>变更</button
+      ><button>网页</button><button>本机插件</button>
+    </nav>
+    <nav aria-label="标签">
+      <button id="title" aria-pressed="true">README.md</button
+      ><button id="split" class="tabfix" aria-pressed="false">并排终端</button>
+    </nav>
+    <div role="status" id="notice"></div>
+    <div class="panes">
+      <section id="view"></section>
+      <section class="second">
+        <p>终端 · zsh　仅作展示</p>
+        <pre><span class="good">example</span> % git status --short
+ M README.md
+?? notes.txt
+<span class="good">example</span> % ▍</pre>
+      </section>
+    </div>
+    <footer><span class="grow">VO　/　示例目录</span>本机原型 · 不读写真实文件</footer>
+  </main>
+  <dialog id="check">
+    <form method="dialog">
+      <b id="question"></b>
+      <p>示例目录 / README.md</p>
+      <p>取消后会保留当前内容。</p>
+      <div>
+        <button value="cancel" autofocus>取消</button>
+        <button class="primary" value="ok">确认</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    const $ = (selector) => document.querySelector(selector)
+    const nav = document.querySelectorAll('nav:first-of-type button')
+    const status = (message, error = false) => {
+      $('#notice').setAttribute('role', error ? 'alert' : 'status')
+      $('#notice').textContent = message
+    }
+    let recycled = false,
+      hasChanged = false,
+      restored = false,
+      notes = []
+    const pages = [
+      () =>
+        '<div class="row"><input class="grow" aria-label="相对文件路径" value="README.md"><button data-go="read">读取</button><button data-go="create">新建</button></div><div class="card"><span><b>README.md</b><small>完整文本 · UTF-8</small></span><button data-go="open">外部打开</button><button class="danger" data-go="trash">移入回收区</button></div><pre># 示例工作区\n\n准备发布桌面预览版。</pre><div class="row"><b class="grow">本机回收区</b><button data-go="refresh">刷新</button></div>' +
+        (recycled
+          ? '<div class="card"><span><b>README.md</b><small>今天 · 18:20</small></span><button data-go="restore">恢复原位</button></div>'
+          : '<p>没有待恢复的文件。</p>'),
+      () =>
+        '<div class="row"><input class="grow" aria-label="快照路径" value="README.md"><button data-go="copy">记录快照</button></div><div class="card"><span><b>README.md</b><small>今天 · 17:58 · 43 B</small></span><button data-go="reload">重新对比</button></div><div class="row"><span class="grow">快照 → 现有文件</span><button data-go="conflict">模拟外部修改</button><button data-go="revert" class="primary">还原快照</button></div>' +
+        (restored
+          ? '<p>文件与快照一致。</p>'
+          : '<pre># 示例工作区</pre><pre class="del">– 准备发布。</pre><pre class="add">+ 准备发布桌面预览版。</pre><p>还原前会保留当前版本。Git 的暂存区与提交不受影响。</p>'),
+      () =>
+        '<div class="row"><input class="grow" value="logo.png" aria-label="图片路径"><button data-go="read">预览</button></div><div class="row"><b class="grow">logo.png</b><button data-go="fit">适应</button><button data-go="zoom">放大</button></div><div class="media"><svg width="70" height="60" viewBox="0 0 70 60" fill="none"><path d="M10 19v22M26 9v42M42 9v42M58 19v22" stroke="#3564f5" stroke-width="9" stroke-linecap="round"/></svg></div><p>PNG · 70 × 60　仅在本机显示。</p>',
+      () =>
+        '<div class="row"><b class="grow">Git 元数据</b><button data-go="link">关联主仓库</button></div><p>仅当目录是关联工作树或子模块时，才需单独选择主仓库。不会授权读取其他工作目录。</p><div class="row"><b>工作树</b><small>1 个文件</small></div><pre>README.md　+1 −1</pre>',
+      () =>
+        '<div class="row"><small class="grow">https://example.test</small><button data-go="note">网页批注</button></div><div id="editor" hidden><div class="row"><textarea aria-label="临时批注" placeholder="仅在当前网页标签内保留。"></textarea><button data-go="save">记录</button></div><div id="notes"></div></div><div class="sample">示例页面</div>',
+      () =>
+        '<h3>本机插件</h3><div class="row"><span class="grow">1 个目录 · 2 个标签</span><button data-go="health">检查目录</button></div>' +
+        [
+          ['文件操作', '新建、移入回收区、恢复和外部打开'],
+          ['快照对比', '逐一比较和还原文本'],
+          ['图片预览', '只读位图'],
+          ['网页预览', '独立浏览会话与临时批注'],
+        ]
+          .map(
+            (x) =>
+              '<div class="card"><span><b>' +
+              x[0] +
+              '</b><small>' +
+              x[1] +
+              '</small></span><button data-go="toggle">启用</button></div>',
+          )
+          .join(''),
+    ]
+    let current = 0
+    function show(i) {
+      current = i
+      status('')
+      nav.forEach((b, k) => b.setAttribute('aria-pressed', k === i))
+      $('#title').textContent = nav[i].textContent
+      $('#view').innerHTML = pages[i]()
+    }
+    nav.forEach((b, i) => (b.onclick = () => show(i)))
+    show(0)
+    $('#theme').onclick = () => document.documentElement.classList.toggle('dark')
+    $('#split').onclick = () => {
+      let paired = $('.panes').classList.toggle('split')
+      $('#split').setAttribute('aria-pressed', paired)
+      $('#split').textContent = paired ? '恢复单栏' : '并排终端'
+    }
+    $('#view').onclick = (e) => {
+      const act = e.target.dataset.go
+      if (!act) return
+      const ask = {
+        create: '新建此文件？',
+        open: '用指定文本编辑器打开？',
+        trash: '移入本机回收区？',
+        restore: '恢复到原路径？',
+        revert: '保留当前版本并还原快照？',
+        link: '允许读取关联仓库元数据？',
+      }
+      if (ask[act]) {
+        if (act === 'revert' && hasChanged) return status('文件已变化，请重新对比。', true)
+        $('#question').textContent = ask[act]
+        $('#check').onclose = () => {
+          if ($('#check').returnValue !== 'ok') return status('已取消，原内容保留。')
+          if (act === 'trash') recycled = true
+          if (act === 'restore') recycled = false
+          if (act === 'revert') restored = true
+          show(current)
+          status('确认完成 · 原型演练')
+        }
+        $('#check').returnValue = 'cancel'
+        $('#check').showModal()
+        return
+      }
+      if (act === 'conflict') {
+        hasChanged = true
+        status('已模拟外部修改。')
+      } else if (act === 'reload') {
+        hasChanged = false
+        status('已重新读取当前版本。')
+      } else if (act === 'zoom') $('.media svg').style.transform = 'scale(2)'
+      else if (act === 'fit') $('.media svg').style.transform = ''
+      else if (act === 'note') {
+        $('#editor').hidden = !$('#editor').hidden
+        if (!$('#editor').hidden) $('textarea').focus()
+      } else if (act === 'save') {
+        const p = document.createElement('p')
+        p.textContent = $('textarea').value
+        $('#notes').appendChild(p)
+        $('textarea').value = ''
+      } else if (act === 'toggle')
+        e.target.textContent = e.target.textContent === '启用' ? '停用' : '启用'
+      else {
+        status('正在检查…')
+        setTimeout(() => status('已就绪。'), 150)
+      }
+    }
+  </script>
+</html>
