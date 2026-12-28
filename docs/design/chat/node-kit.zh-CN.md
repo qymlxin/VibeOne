@@ -16,7 +16,7 @@
 
 - `README.md` 和 `README.zh-CN.md` 提供双语运维说明。
 - 私有 `package.json` 声明 ES 模块、Node 版本和与[执行器](../../../apps/runner/package.json)完全一致的三个固定版本直接依赖。无生命周期或启动脚本。
-- 独立 [npm 第三版锁文件](https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json/)保留[仓库锁文件](../../../package-lock.json)中可达的条目。从 `@openai/codex-sdk`、`@anthropic-ai/claude-agent-sdk` 和 `zod` 出发，先解析嵌套依赖，再解析提升到上层的依赖。包含必需的对等依赖、普通依赖及所有平台的可选包。仅被可选对等依赖引用的包不主动引入。保留原有下载地址和 SHA-512 完整性值。拒绝不一致、工作区链接、其他注册表、缺失依赖和不支持的锁文件结构。更新依赖时复核源码和分发边界。
+- 独立 [npm 第三版锁文件](https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json/)保留[仓库锁文件](../../../package-lock.json)中可达的条目。从 `@openai/codex-sdk`、`@anthropic-ai/claude-agent-sdk` 和 `zod` 出发，先解析嵌套依赖，再解析提升到上层的依赖。包含必需的对等依赖、普通依赖及所有平台的可选包。仅被可选对等依赖引用的包不主动引入。保留原有下载地址和 SHA-512 完整性值。拒绝不一致、工作区链接、其他注册表、缺失依赖和不支持的锁文件结构。检查可选对等依赖的引用地址，拒绝指向包内 `bin/` 目录以外的命令入口。检查两个 SDK 是否均有 macOS 和 Linux 的 arm64、x64 平台锁项。更新依赖时复核源码和分发边界。
 - 逐字节复制[原文件](../../../apps/runner/chat)到 `chat/` 下，文件名限定为 `claude.ts`、`codex.ts`、`decisions.ts`、`host.ts`、`main.ts`、`node.ts`、`public.ts`、`session-roots.ts` 和 `settings.ts`。引入新模块时复核并测试此清单。禁止搜索用户、运行时或供应商目录。
 
 ## 验证

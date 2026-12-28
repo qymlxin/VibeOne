@@ -19,6 +19,8 @@ const source = [
 ]
 const direct = ['@anthropic-ai/claude-agent-sdk', '@openai/codex-sdk', 'zod']
 const version = /^\d+\.\d+\.\d+$/
+// Permit only the numeric registry range forms used by the reviewed lock.
+const rangeSpec = /^[<>=^~]{0,2} ?[0-9][<>=.0-9^~| -]*$/
 const fields = new Set([
   'version',
   'resolved',
@@ -71,14 +73,28 @@ async function input(root, name, limit = 1024 * 1024) {
   }
 }
 
+function checkCommands(bin) {
+  if (bin === undefined) return
+  if (!bin || typeof bin !== 'object' || Array.isArray(bin)) throw Error('Invalid npm bin')
+  for (const [command, file] of Object.entries(bin)) {
+    if (
+      !/^[a-z0-9][a-z0-9_-]*$/i.test(command) ||
+      typeof file !== 'string' ||
+      !/^bin\/[a-z0-9][a-z0-9._-]*$/i.test(file)
+    )
+      throw Error('Invalid npm command path')
+  }
+}
+
 function checkPackage(id, spec, entry) {
+  checkCommands(entry.bin)
   const name = entry.name ?? id
   const tarball = name.split('/').at(-1) + '-' + entry.version + '.tgz'
   const expected = 'https://registry.npmjs.org/' + name + '/-/' + tarball
   // The official Codex launcher uses npm aliases for platform tarballs.
   const supported =
     name === id
-      ? /^[<>=.0-9^~*x| -]+$/i.test(spec) &&
+      ? rangeSpec.test(spec) &&
         version.test(entry.version) &&
         (!version.test(spec) || spec === entry.version)
       : name === '@openai/codex' &&
@@ -114,9 +130,14 @@ function manifests(runner, lock) {
 
   // Follow the repository's nested placements, then walk up to hoisted packages.
   const selected = new Set()
-  function visit(parent, id, spec) {
+  function visit(parent, id, spec, optionalPeer = false) {
     if (!/^(?:@[a-z0-9_-]+\/)?[a-z0-9_-][a-z0-9._-]*$/i.test(id) || typeof spec !== 'string')
       throw Error('Invalid node dependency')
+    // Optional peers remain in the metadata but never introduce a new package.
+    if (optionalPeer) {
+      if (!rangeSpec.test(spec)) throw Error('Invalid optional peer')
+      return
+    }
     let path
     for (;;) {
       path = (parent ? parent + '/' : '') + 'node_modules/' + id
@@ -130,12 +151,20 @@ function manifests(runner, lock) {
     selected.add(path)
     for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
       for (const [child, range] of Object.entries(entry[field] ?? {})) {
-        if (field === 'peerDependencies' && entry.peerDependenciesMeta?.[child]?.optional) continue
-        visit(path, child, range)
+        const optional =
+          field === 'peerDependencies' && entry.peerDependenciesMeta?.[child]?.optional === true
+        visit(path, child, range, optional)
       }
     }
   }
   for (const id of direct) visit('', id, dependencies[id])
+  // Keep all release targets even when assembling on a different platform.
+  for (const sdk of ['@openai/codex', '@anthropic-ai/claude-agent-sdk']) {
+    for (const target of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64']) {
+      if (!selected.has('node_modules/' + sdk + '-' + target))
+        throw Error('Missing SDK platform lock')
+    }
+  }
   const name = '@vibeone/chat-node-source'
   const root = { name, version: runner.version, dependencies, engines: { node: '>=22.18.0' } }
   const entries = [...selected].sort().map((path) => [path, packages[path]])

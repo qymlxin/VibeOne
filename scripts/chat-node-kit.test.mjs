@@ -123,10 +123,21 @@ test('standalone kit contains only reviewed source and guides and a reproducible
     '@anthropic-ai/sdk',
     '@modelcontextprotocol/sdk',
     'express/node_modules/content-type',
-    '@openai/codex-linux-x64',
-    '@anthropic-ai/claude-agent-sdk-darwin-arm64',
   ]) {
     assert.ok(lock.packages['node_modules/' + name], name)
+  }
+  for (const sdk of ['@openai/codex', '@anthropic-ai/claude-agent-sdk']) {
+    const prefix = 'node_modules/' + sdk + '-'
+    const targets = [
+      'darwin-arm64',
+      'darwin-x64',
+      'linux-arm64',
+      'linux-x64',
+      'win32-arm64',
+      'win32-x64',
+    ]
+    if (sdk === '@anthropic-ai/claude-agent-sdk') targets.push('linux-arm64-musl', 'linux-x64-musl')
+    for (const target of targets) assert.ok(lock.packages[prefix + target]?.optional, target)
   }
   for (const name of ['react', 'typescript', 'electron', 'esbuild', '@vibeone/runner', 'vite']) {
     assert.ok(!lock.packages['node_modules/' + name])
@@ -177,6 +188,14 @@ test('rejects divergent manifest, missing dependencies and untrusted lock entrie
     (p) => (p[sdk].hasInstallScript = true),
     (p) => (p[sdk].integrity = 'sha512-short'),
     (p) => (p[sdk].dependencies['@openai/codex'] = 'file:../cli'),
+    (p) =>
+      (p['node_modules/@anthropic-ai/sdk'].peerDependencies.zod = 'https://example.invalid/hidden'),
+    (p) =>
+      (p['node_modules/@modelcontextprotocol/sdk'].peerDependencies['@cfworker/json-schema'] =
+        'file:./synthetic'),
+    (p) => (p['node_modules/@anthropic-ai/sdk'].peerDependencies.zod = '..'),
+    (p) => (p['node_modules/@openai/codex'].bin.codex = '../route'),
+    (p) => delete p['node_modules/@openai/codex'].optionalDependencies['@openai/codex-linux-arm64'],
     (p) => delete p['node_modules/@openai/codex-linux-x64'],
     (p) => delete p['node_modules/@anthropic-ai/sdk'],
   ]) {
