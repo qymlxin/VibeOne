@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeOne · 工作台交互验证</title>
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 system-ui,'PingFang SC',sans-serif;background:var(--sidebar);color:var(--fg);height:100dvh;display:flex}
+button,input,textarea,select{font:inherit;color:inherit;background:none;border:0;border-radius:8px;min-width:0}
+button{padding:8px 10px;text-align:left;cursor:pointer}button:hover{background:var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ring)}
+nav{width:54px;background:var(--rail-bg);display:flex;flex-direction:column;align-items:center;gap:9px;padding:16px 4px;flex:none}
+nav img{width:26px;margin-bottom:14px}nav button,.icon{width:38px;height:38px;display:grid;place-content:center;font-size:20px;line-height:1}
+nav button:last-child{margin-top:auto}aside{width:264px;flex:none;padding:14px;overflow:auto}header,footer,.row{display:flex;gap:6px;align-items:center}h1,h2,h3,p{margin:0}h1{font-size:25px}h2{font-size:18px}h3{font-size:14px}.grow{flex:1}small,.sub{display:block;font-size:12px;color:var(--fg-muted)}small{margin-top:3px}aside input{background:var(--accent);padding:9px 12px;margin:17px 0;width:100%}
+.row button{font-size:13px}aside>button{display:block;width:100%;margin-top:6px}.sel,button[aria-pressed=true]{background:var(--selected);color:var(--selected-fg)}hr{border:0;border-bottom:1px solid var(--border);margin:17px auto}
+main{flex:1;min-width:0;margin:6px 0;display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--border-strong);border-radius:14px;overflow:hidden}
+header{height:63px;padding:0 16px;border-bottom:1px solid var(--border);flex:none}
+section{flex:1;min-height:0;overflow:auto;padding:20px;align-content:safe center}
+article{margin:auto;max-width:710px;display:grid;gap:18px}.hero{width:42px;height:42px;display:grid;place-content:center;color:white;background:#315cec;border-radius:15px;font-size:18px}.chip{background:var(--bg-subtle);padding:6px 10px;width:fit-content;border:1px solid var(--border);border-radius:20px;font-size:12px}em{color:var(--success);font-style:normal}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(3,1fr)}
+.cards button,.card{border:1px solid var(--border-strong);padding:16px;border-radius:13px;overflow-wrap:anywhere}
+.cards i{font:600 12px monospace;display:block;width:30px;line-height:30px;border-radius:9px;text-align:center;margin-bottom:15px;background:var(--selected);color:var(--selected-fg)}
+.cards button:nth-child(2) i{background:var(--mint-bg);color:var(--mint-fg)}
+.cards button:last-child i{background:#ffad3220;color:var(--warning)}
+form{margin:0 16px 16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:16px;padding:11px;box-shadow:var(--card-shadow)}textarea{resize:none;width:100%;padding:5px;height:54px}form.large textarea{height:36dvh}
+footer button{padding:6px}.go{background:var(--primary);color:white;padding:7px 14px}.go:hover{filter:brightness(.95);background:var(--primary)}
+nav:last-of-type{width:44px;background:none}dialog{padding:24px;color:var(--fg);background:var(--surface);border:1px solid var(--border-strong);width:min(440px,94vw);border-radius:15px}dialog::backdrop{background:#1115}dialog label{display:block;margin:12px 0}dialog footer{margin-top:20px;justify-content:flex-end}
+.dark nav img{content:url(../../../assets/brand/vibeone-stacked-mark-dark.svg)}[hidden]{display:none!important}.menu{display:none}
+@media(max-width:800px){nav,aside,nav:last-of-type{display:none}.menu{display:grid}main{margin:0;border:0;border-radius:0}header,section{padding:12px}form{margin:9px}.cards{grid-template-columns:1fr}.cards i{float:left;margin:0 12px 3px 0}.cards button{padding:11px}article{gap:10px}.hide{display:none}aside.drawer{display:block;background:var(--sidebar);position:fixed;inset:0 auto 0 0;box-shadow:0 0 0 100vw #0004;z-index:1}footer{flex-wrap:wrap}h1{font-size:21px}}
+</style>
+<nav><img src="../../../assets/brand/vibeone-stacked-mark.svg" alt="VibeOne"><button aria-label="对话" class="sel">◯</button><button aria-label="成员">♧</button><button aria-label="我的资料" data-panel="archive">▤</button><button aria-label="事项" data-panel="tasks">☷</button><button aria-label="切换主题" id="theme">◐</button></nav>
+<aside><div class="row"><h2 class="grow">对话</h2><button class="icon" aria-label="新建">＋</button><button class="icon" id="fold" aria-label="收起列表">◧</button></div><small><em>●</em> 个人工作区</small>
+<input type="search" placeholder="搜索对话" aria-label="搜索对话"><div class="row" id="filters"><button class="sel">全部</button><button>单聊</button><button>群聊</button></div>
+<button class="sel">项目管家<small>梳理目标，确认下一步</small></button><hr><small>最近</small>
+<button>发布前检查<small>设计评审组 · 2 条排队</small></button><button>接口规范<small>后端工程师 · 等待确认</small></button></aside>
+<main><header><button class="icon" id="list" aria-label="对话列表">☰</button><div class="grow"><h3>项目管家</h3><small>个人工作区 · Codex</small></div><button class="icon" aria-label="查找">⌕</button><button aria-label="待处理" data-panel="decision">待确认 1</button></header>
+<section><article><div class="row"><span class="hero">管</span><h1>从一个目标开始</h1></div><p>先选一个起点，补充项目背景，再决定交给谁。</p>
+<div class="chip"><em>●</em> Codex · 默认强度</div>
+<div class="row" id="modes"><button class="sel">全部</button><button>产品</button><button>研发</button><button>运维</button></div>
+<div class="cards"><button><i>▤</i><b>梳理需求</b><small>整理目标、用户故事和验收条件。</small></button><button><i>&lt;/&gt;</i><b>审查变更</b><small>逐项核对改动与缺失的测试。</small></button><button><i>↗</i><b>准备上线</b><small>列出发布步骤、观察指标和回退方案。</small></button></div>
+</article></section>
+<form><textarea aria-label="消息" placeholder="输入消息，@ 选择成员，/ 使用模板"></textarea><footer><button type="button" data-panel="members" id="who">管家</button><button type="button" data-panel="image">图片</button><span class="grow"></span><button aria-label="展开" type="button" id="expand">⤢</button><button class="go" type="submit">发送</button></footer></form></main>
+<nav><button aria-label="收件箱" data-panel="decision">▣</button><button aria-label="资料" data-panel="archive">▤</button><button aria-label="队列" data-panel="queue">☷</button><button aria-label="工具箱" data-panel="tasks">◫</button><button aria-label="帮助">?</button></nav>
+<dialog><h2></h2><p></p><div></div><footer><button id="cancel">取消</button><button class="go" id="ok">确认</button></footer></dialog>
+<script>
+const $=q=>document.querySelector(q), dialog=$('dialog'),box=$('textarea')
+const views={
+ archive:['旧版资料','按原始顺序查阅。仅将选中段落加入草稿。','发布评审 · 群聊 · 12 条','引用到草稿'],
+ decision:['等待你的决定','Claude Code 请求编辑 src/app.tsx。只处理此次请求。','核对目录与操作范围','允许一次'],
+ tasks:['我的事项','草稿与待办仅保存在此设备。','验收交付 · 进行中','查看事项'],
+ queue:['执行队列','正在执行的任务会继续。','第二轮 · 整理评审清单','暂停排队'],
+ image:['图片预览','预览压缩后的图像，确认后随草稿发送。','原型示意 · 1280 × 720','保留图片'],
+ members:['选择接收者','每位成员分别执行，可能分别计费。','架构师','确认选择'],
+ review:['确认发送','按所选成员顺序排队。','将发送给已选成员','确认发送']
+}
+function panel(id){let [title,copy,line,ok]=views[id];$('dialog h2').textContent=title;$('dialog p').textContent=copy;$('dialog div').innerHTML='<label><input type="checkbox"> '+line+'</label>';$('#ok').textContent=ok;$('#cancel').textContent=id==='decision'?'拒绝':'取消';dialog.dataset.page=id;dialog.showModal()}
+document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>panel(b.dataset.panel))
+$('#ok').onclick=()=>{if(dialog.dataset.page==='members'&&$('dialog input').checked)$('#who').textContent='管家、架构师';if(dialog.dataset.page==='archive'&&$('dialog input').checked)box.value+='评审资料摘录';dialog.close()}
+$('#cancel').onclick=()=>dialog.close()
+$('#expand').onclick=()=>$('form').classList.toggle('large')
+$('#theme').onclick=()=>document.documentElement.classList.toggle('dark')
+$('#fold').onclick=()=>{if(matchMedia('(max-width:800px)').matches)$('aside').classList.remove('drawer');else $('aside').hidden=true}
+$('#list').onclick=()=>{$('aside').hidden=false;$('aside').classList.toggle('drawer')}
+$('.cards').onclick=e=>{const el=e.target.closest('button');if(el){box.value=el.querySelector('small').textContent;box.focus()}}
+$('form').onsubmit=e=>{e.preventDefault();panel('review')}
+for (const id of ['#filters','#modes']) $(id).onclick=e=>{if(e.target.tagName!=='BUTTON')return;$(id+' .sel').classList.remove('sel');e.target.classList.add('sel');const n=Array.from($(id).children).indexOf(e.target);if(id==='#modes')document.querySelectorAll('.cards button').forEach((b,i)=>b.hidden=n&&i!==n-1)}
+if(matchMedia('(prefers-color-scheme:dark)').matches) document.documentElement.classList.add('dark')
+</script></html>
