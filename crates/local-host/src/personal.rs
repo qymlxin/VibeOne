@@ -108,7 +108,7 @@ pub fn init(path: &Path) -> Result<()> {
     result
 }
 
-fn read(root: &File, name: &str, limit: u64) -> Result<String> {
+fn private_file(root: &File, name: &str, limit: u64) -> Result<File> {
     let file = File::from(
         openat(
             root,
@@ -120,6 +120,11 @@ fn read(root: &File, name: &str, limit: u64) -> Result<String> {
     );
     let meta = file.metadata().map_err(|_| Error::Invalid)?;
     check(valid_file(&meta) && meta.len() <= limit)?;
+    Ok(file)
+}
+
+fn read(root: &File, name: &str, limit: u64) -> Result<String> {
+    let file = private_file(root, name, limit)?;
     let mut text = String::new();
     file.take(limit + 1)
         .read_to_string(&mut text)
@@ -132,11 +137,34 @@ fn read(root: &File, name: &str, limit: u64) -> Result<String> {
 }
 
 pub fn load(path: &Path, origin: String, listen: SocketAddr) -> Result<(Policy, PathBuf)> {
+    load_as(path, origin, listen, None)
+}
+
+// Keep the advisory lock on the already checked directory descriptor for the
+// lifetime of the policy. A second listener on another port must not inherit
+// or modify the desktop queue. Ordinary launches still coexist with each other.
+pub fn load_as(
+    path: &Path,
+    origin: String,
+    listen: SocketAddr,
+    desktop_owner: Option<&str>,
+) -> Result<(Policy, PathBuf)> {
     let dir = directory(path)?;
     let root = dir_handle(&dir)?;
+    let (owner, node) = if let Some(owner) = desktop_owner {
+        root.try_lock().map_err(|_| Error::Conflict)?;
+        // Verify the installation without loading either persistent key.
+        private_file(&root, "owner.key", 4097)?;
+        private_file(&root, "node.key", 4097)?;
+        (owner.to_owned(), fresh_key()?.trim_end().to_owned())
+    } else {
+        root.try_lock_shared().map_err(|_| Error::Conflict)?;
+        (
+            read(&root, "owner.key", 4097)?,
+            read(&root, "node.key", 4097)?,
+        )
+    };
     let config = read(&root, "host.json", 2 << 20)?;
-    let owner = read(&root, "owner.key", 4097)?;
-    let node = read(&root, "node.key", 4097)?;
     let mut policy = Policy::load(config.as_bytes(), origin, listen, |k| match k {
         "CHAT_OWNER" => Some(owner.clone()),
         "CHAT_NODE" => Some(node.clone()),
@@ -217,5 +245,55 @@ pub fn check_node_key(root: &File, id: &str, credential: &[u8; 32]) -> Result<()
         Ok(())
     } else {
         Err(Error::Unauthorized)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::hash;
+
+    #[test]
+    fn desktop_launch_excludes_other_personal_hosts_and_uses_fresh_identity() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("test");
+        init(&root).unwrap();
+        let load = |owner| {
+            load_as(
+                &root,
+                "http://127.0.0.1:4331".to_owned(),
+                "127.0.0.1:4331".parse().unwrap(),
+                owner,
+            )
+        };
+        let read_hash = |name| {
+            hash(
+                fs::read_to_string(root.join(name))
+                    .unwrap()
+                    .trim_end()
+                    .as_bytes(),
+            )
+        };
+        let durable = read_hash("owner.key");
+        let worker = read_hash("node.key");
+        let ephemeral = "a".repeat(64);
+        {
+            let (a, _) = load(None).unwrap();
+            let (b, _) = load(None).unwrap();
+            assert!(a.user(&durable).is_ok() && b.node(&worker, "VO").is_ok());
+            assert!(matches!(load(Some(&ephemeral)), Err(Error::Conflict)));
+        }
+        {
+            let (desktop, _) = load(Some(&ephemeral)).unwrap();
+            assert!(matches!(load(None), Err(Error::Conflict)));
+            assert!(matches!(load(Some(&ephemeral)), Err(Error::Conflict)));
+            assert!(desktop.user(&durable).is_err() && desktop.node(&worker, "VO").is_err());
+            let user = desktop.user(&hash(ephemeral.as_bytes())).unwrap();
+            assert_eq!(user.id, "owner");
+            desktop.solo_admin(user, "VO").unwrap();
+        }
+        let (normal, _) = load(None).unwrap();
+        assert!(normal.user(&durable).is_ok() && normal.node(&worker, "VO").is_ok());
+        assert!(normal.user(&hash(ephemeral.as_bytes())).is_err());
     }
 }
