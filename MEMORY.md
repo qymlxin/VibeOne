@@ -1082,3 +1082,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Isolate optional panels and Markdown formatting. Two-host 503 simulations preserved editing, escaped plain text, details and navigation despite four missing resources.
 - The offline parser rejected the shorthand API version. Switched to the required literal. All eight Apps pass syntax checks and the two-host diagnostics flow still passes.
 - Linux checks build and test the optional CLI parser and preflight every repository App without running it. Verified all eight sources and both default and optional separation.
+- Rehearsed deterministic staging in two isolated roots. Personal archives can include eight disabled Apps while web and server builds stay empty. Operators review and sign separately.
