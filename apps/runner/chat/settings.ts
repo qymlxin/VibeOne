@@ -198,7 +198,7 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
 
 // A binding is node-owned metadata. Never parse SDK session files. A reset starts
 // a fresh private home instead of sharing state with the previous conversation.
-export function session(settings: Settings, job: Claim) {
+export function session(settings: RunnerSettings, job: Claim) {
   const { state, origin, project, instance } = settings
   const root = settings.selectRoot(job.sessionId)
   const workspace = root.path
@@ -221,6 +221,8 @@ export function session(settings: Settings, job: Claim) {
     job.sessionId,
     job.agentId,
     job.engine,
+    // Never let a manual node adopt an SDK binding created for the desktop.
+    ...(settings.personal ? ['personal', settings.personal.home] : []),
   ]
   const index = (id: string) =>
     join(

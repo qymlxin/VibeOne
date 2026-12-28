@@ -12,7 +12,7 @@ import {
   type Step,
 } from './host.ts'
 import type { Input, Output } from './public.ts'
-import { checkWorkspace, session, Failure, type Settings } from './settings.ts'
+import { checkWorkspace, enginesFor, session, Failure, type RunnerSettings } from './settings.ts'
 
 type Providers = { codex?: CodexFactory; claude?: ClaudeFactory }
 
@@ -36,7 +36,7 @@ function visible(value: string, secrets: string[], final: boolean) {
 }
 
 export async function runTurn(
-  settings: Settings,
+  settings: RunnerSettings,
   job: Claim,
   host: Host,
   signal: AbortSignal,
@@ -106,8 +106,8 @@ export async function runTurn(
   signal.addEventListener('abort', shutdown, { once: true })
   try {
     if (signal.aborted) shutdown()
-    const key = settings.keys[job.engine]
-    if (!key) throw new Failure('offline')
+    if (!enginesFor(settings).includes(job.engine)) throw new Failure('offline')
+    if (settings.personal) controller.signal.throwIfAborted()
     await heartbeat()
     controller.signal.throwIfAborted()
     // Inspect after the network round trip. A changed checkout must not pass
@@ -126,8 +126,9 @@ export async function runTurn(
     }
     const local = session(settings, job)
     verifyRoot = local.verify
-    if (decisions) secrets.push(local.workspace, local.home)
-    const input: Input = {
+    if (decisions || settings.personal) secrets.push(local.workspace, local.home)
+    if (settings.personal) secrets.push(settings.state, settings.personal.home)
+    const input: Omit<Input, 'key'> = {
       ask: decisions
         ? async (prompt, signal) => {
             local.verify()
@@ -138,7 +139,6 @@ export async function runTurn(
         : undefined,
       cwd: local.workspace,
       home: local.home,
-      key,
       controller,
       edit: settings.edit,
       context: job.context,
@@ -179,9 +179,19 @@ export async function runTurn(
       },
     }
     running = monitor()
-    if (job.engine === 'codex') await codex(input, output, providers.codex)
-    else if (job.engine === 'claude') await claude(input, output, providers.claude)
-    else throw new Failure('offline')
+    if (job.engine === 'codex' && settings.personal?.codex) {
+      await codex(
+        { ...input, localHome: settings.personal.home, edit: false },
+        output,
+        providers.codex,
+      )
+    } else {
+      const key = settings.keys[job.engine]
+      if (!key) throw new Failure('offline')
+      if (job.engine === 'codex') await codex({ ...input, key }, output, providers.codex)
+      else if (job.engine === 'claude') await claude({ ...input, key }, output, providers.claude)
+      else throw new Failure('offline')
+    }
     local.verify()
     if (!answer.trim() || !context || !usage) throw new Failure('sdk_error')
   } catch (cause) {
@@ -198,6 +208,8 @@ export async function runTurn(
     await running
     signal.removeEventListener('abort', shutdown)
   }
+  if (settings.personal && signal.aborted) return
+  if (settings.personal && lost) throw new Failure('offline')
   if (lost) return
   await host.finish({
     ...snapshot(!error),
@@ -208,7 +220,7 @@ export async function runTurn(
 }
 
 export async function serve(
-  settings: Settings,
+  settings: RunnerSettings,
   host: Host,
   signal: AbortSignal,
   providers: Providers = {},
@@ -225,6 +237,7 @@ export async function serve(
       backoff = 1000
     } catch (error) {
       if (signal.aborted) return
+      if (settings.personal) throw error
       if (error instanceof HostError && (error.status === 401 || error.status === 403)) throw error
       if (backoff === 1000) console.error('Chat Host unavailable or busy. Retrying.')
       wait = backoff
