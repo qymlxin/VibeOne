@@ -1,0 +1,56 @@
+# Terminal access to personal and server Hosts
+
+[简体中文](portable-cli.zh-CN.md) · [Client setup](cli.md) · [Host v1](host-v1.md) · [Operations](operations.md) · [Earlier commands](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/cli/src/main.rs)
+
+## Terminal design
+
+The optional Rust client stays independent. Use [vibeone-local serve](local-host.md) for a foreground personal Host. The terminal never starts a daemon, talks to model services, reads provider credentials or runs code from an App. The Host applies project roles, queue capacity, idempotency, process isolation and permission checks on every request. Keep approval decisions in the originating review UI.
+
+A read prints neutralized terminal text. Control characters, directional formatting and nested lines cannot produce terminal commands. Use the UUID for each object, never a label. Uppercase placeholders below denote values supplied by the operator.
+
+```text
+$ vibeone-chat status VO
+host=local  project=VO  role=admin
+agents=2  sessions=1  queued=2  active=0
+$ vibeone-chat list VO
+@steward  管家  codex
+@AGENT  Tester  claude
+SESSION  Check  [steward,AGENT]  turns=2  queued=2  pinned paused
+$ vibeone-chat queue VO SESSION
+1  FIRST  #1  steward  locked  Draft
+2  SECOND  #2  AGENT    locked  Draft
+```
+
+Use `status` for the connected Host and project count. Use `history PROJECT SESSION [BEFORE]` or `attach PROJECT SESSION [AGENT]` for turns, steps, usage, failure state and available dispatch metadata. In writable interactive attachment, explicitly use `/send message`, `/cancel TURN`, `/pause` or `/resume`. Use `/retry` only for the pending request. Exit with `/quit`. Use `plugins list` to inspect the public staged App catalog. The catalog describes available packages and requested permissions. Installation, review, activation and removal remain local to each App client. Never send a bearer credential to static assets or fetch executable bundles from the terminal.
+
+## Commands
+
+The project ID follows the command. A comma list preserves order. Use the current ordered IDs shown by `list` or `queue`. Each write prints its request UUID to stderr and the affected UUID to stdout on success. After an uncertain write, prepend `--retry REQUEST_UUID` and repeat the identical request and input. Never replay a changed payload or retry automatically. Re-read state after conflicts. Older Hosts may reject newer commands or resources. Keep the existing requests intact and never simulate atomic operations through multiple sends.
+
+| Command | Effect and guards |
+| --- | --- |
+| `rename PROJECT SESSION TITLE`, `pin`, `unpin`, `archive`, `restore` | The four switches take `PROJECT SESSION` only. Archiving requires an idle conversation. |
+| `members PROJECT SESSION CURRENT NEW` | Compare ordered lists of 1–8 different agents. The Host protects existing history. |
+| `reset PROJECT SESSION --forget-context` | Explicitly discard SDK bindings for this idle conversation. Retain the transcript. |
+| `agent-new PROJECT ENGINE NAME`, `agent-edit PROJECT AGENT NAME` | Administrators supply the role on stdin. Choose `codex` or `claude` on creation. |
+| `agent-remove PROJECT AGENT --confirm-remove` | Administrators can remove an unreferenced, non-fixed agent. |
+| `pause PROJECT SESSION`, `resume PROJECT SESSION` | Pause waiting work or let eligible jobs run. Resuming may incur costs. |
+| `cancel PROJECT TURN`, `clear PROJECT SESSION TURN_COUNT` | Cancel a turn or clear waiting work after reviewing total history count. No history deletion. |
+| `dispatch PROJECT SESSION AGENTS [low\|medium\|high]` | Read one text prompt from stdin. Submit a single atomic command with 1–8 recipients. Each recipient can incur separate costs. Images require the preview UI. |
+| `queue PROJECT SESSION`, `order PROJECT SESSION CURRENT NEW` | Show actual execution order or reorder the same complete set of waiting UUIDs. No active lease changes. |
+| `revise PROJECT TURN` | Read a JSON object containing exact `previous` and `text` strings from stdin. Only editable, pending, single-recipient work belonging to the caller can change. |
+| `library PROJECT [OFFSET]`, `document PROJECT DOCUMENT [OFFSET]` | Read pages of [private imported records](portable-library.md) on the personal Host, starting at offset zero. Imported names are unverified labels. No context, prompt or execution is created. |
+
+## Transport and review
+
+The default [numeric loopback connection](cli.md) uses only `CHAT_KEY_FILE`. For a server, unset that variable. Set `CHAT_ORIGIN` to the exact lower-case HTTPS origin, for example `https://chat.example.org`. Set `CHAT_SERVER_FILE` to an absolute owner-only JSON file in a private directory (0600 file, 0700 directory). Provision a separate human VibeOne key there. Keep this file outside the checkout, static files, logs and shell history. Never supply an Agent credential, execution-node key or personal owner key.
+
+```json
+{"origin":"https://chat.example.org","key":"REPLACE_WITH_A_SERVER_USER_KEY"}
+```
+
+Require the profile and environment origins to agree. Reject credentials in a URL, path, query, fragment, port zero, redirects, mixed local/server settings and credential-file links. Use [tokio-rustls](https://docs.rs/tokio-rustls/latest/tokio_rustls/) with [certificate and server name verification](https://docs.rs/rustls/latest/rustls/client/struct.ClientConfig.html), then [Hyper HTTP/1](https://hyper.rs/guides/1/client/basic/). Use [Mozilla roots](https://docs.rs/webpki-roots/latest/webpki_roots/) by default. An optional `caPem` string in the same file specifies one PEM certificate for a private issuer, replacing public trust for this profile. Always validate the server name. Never retry in plaintext or consult proxy settings. Enforce a deadline and bounded response.
+
+## Validation
+
+Before implementation a disposable personal Host with no execution node accepted creation, roster comparison, pin, pause and one two-member dispatch. A stale clear returned conflict. Cancelling one turn, clearing the other and resetting, archiving, restoring and resuming preserved two cancelled turns. Test message bounds, per-role denials, stale orders, invalid edits, retries, escaped output, private records, catalog isolation and old pages without dispatch metadata. Test HTTPS using synthetic credentials and an ephemeral local certificate, including wrong origin, unknown issuer, wrong name and redirect refusal. Run `cargo test --locked --manifest-path crates/chat-cli/Cargo.toml`.
