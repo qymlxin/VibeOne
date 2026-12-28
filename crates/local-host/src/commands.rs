@@ -1,6 +1,7 @@
 pub mod decisions;
 mod dispatch;
 pub mod images;
+mod retention;
 use crate::{
     config::{Role, User, hash},
     error::{Error, Result, check, conflict_if, decode},
@@ -80,6 +81,13 @@ enum Command {
     Pause { id: String, value: bool },
     #[serde(rename = "session.archive")]
     Archive { id: String, value: bool },
+    #[serde(rename = "session.delete")]
+    Delete {
+        id: String,
+        title: String,
+        updated_at: i64,
+        turn_count: i32,
+    },
     #[serde(rename = "session.reset")]
     Reset { id: String },
     #[serde(rename = "turn.send")]
@@ -218,12 +226,14 @@ fn new_id() -> String {
 }
 
 pub struct Scope<'a> {
+    pub same_origin: bool,
     pub project: &'a str,
     pub user: &'a User,
     pub role: Role,
 }
 pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64) -> Result<Value> {
     let Scope {
+        same_origin,
         project: p,
         user,
         role: permission,
@@ -234,9 +244,13 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
     check(uuid(key))?;
     let key = key.to_ascii_lowercase();
     let cmd: Command = decode(raw)?;
+    if matches!(cmd, Command::Delete { .. }) && !same_origin {
+        return Err(Error::Forbidden);
+    }
     if matches!(
         cmd,
         Command::AgentCreate(_)
+            | Command::Delete { .. }
             | Command::TeamCreate { .. }
             | Command::AgentEdit { .. }
             | Command::AgentRemove { .. }
@@ -258,6 +272,15 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
     }
 
     let id = match cmd {
+        Command::Delete {
+            id,
+            title,
+            updated_at,
+            turn_count,
+        } => {
+            retention::delete(db, p, &id, &title, updated_at, turn_count)?;
+            id
+        }
         Command::AgentCreate(member) => {
             check(member.valid())?;
             member.insert(db, p)?
@@ -453,7 +476,12 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
                 )?,
                 _ => unreachable!(),
             };
-            touch(db, p, id, now)?;
+            // A restore and re-archive can happen within the same millisecond.
+            // Invalidate any confirmation against the earlier archive.
+            db.execute(
+                "UPDATE sessions SET updated=max(?3,updated+1) WHERE project=?1 AND id=?2",
+                params![p, id, now],
+            )?;
             id.clone()
         }
     };

@@ -68,8 +68,9 @@ impl Host {
         let (parts, body) = req.into_parts();
         let headers = &parts.headers;
         let host = one(headers, "host")?.ok_or(Error::Forbidden)?;
+        let origin = one(headers, "origin")?;
         if !host.eq_ignore_ascii_case(&self.policy.host)
-            || one(headers, "origin")?.is_some_and(|o| o != self.policy.origin)
+            || origin.is_some_and(|o| o != self.policy.origin)
         {
             return Err(Error::Forbidden);
         }
@@ -126,10 +127,7 @@ impl Host {
         }
         let management = route == ["personal", "projects"];
         let lookup = matches!(&route[..], ["projects", _, "lookup"]);
-        if (management || lookup)
-            && !get
-            && one(headers, "origin")? != Some(self.policy.origin.as_str())
-        {
+        if (management || lookup) && !get && origin != Some(self.policy.origin.as_str()) {
             return Err(Error::Forbidden);
         }
         let max = if lookup {
@@ -212,6 +210,7 @@ impl Host {
                         }
                         ["commands"] if !get => {
                             let scope = commands::Scope {
+                                same_origin: origin == Some(self.policy.origin.as_str()),
                                 project: p,
                                 user,
                                 role,
