@@ -270,6 +270,14 @@
         >
         <input type="checkbox" id="codex" aria-label="启用 Codex" checked />
       </label>
+      <details class="extra">
+        <summary>如何登录 Codex？</summary>
+        <p>
+          在官方 Codex 中先完成登录。使用终端时可运行
+          <code>codex login</code
+          >。这里不读取凭据，也不检查余额。未检测到命令时仍可使用内置官方运行时。
+        </p>
+      </details>
       <div class="line">
         <span class="tile neutral" aria-hidden="true">C</span>
         <div class="fill">
@@ -279,15 +287,26 @@
         <button class="link" id="expand" aria-expanded="false">设置</button>
       </div>
       <div hidden class="extra" id="details">
-        <p>按需安装官方 Claude Agent SDK。当前为交互原型，不会联网。</p>
-        <button id="install" class="link">安装组件</button>
+        <div id="install-prompt">
+          <p>
+            通过 npm 公共仓库安装官方 Claude Agent SDK 及依赖。请预留 1.5 GB 空间。使用前请确认适用
+            Anthropic 商业条款。原型不会联网。
+          </p>
+          <button id="install" class="link">联网安装组件</button>
+        </div>
+        <p id="progress" role="status" hidden>
+          正在下载和校验…<button class="link" id="cancel">取消安装</button>
+        </p>
         <label id="fields" hidden
           >本次运行的 API Key<input
             id="key"
             type="password"
             autocomplete="off"
             placeholder="仅模拟，不要输入真实密钥"
-        /></label>
+          />
+          <p>只接受开发者 API Key，不要粘贴登录凭据。填写后本次启用 Claude。</p>
+          <button type="button" id="remove" class="link">移除组件</button></label
+        >
       </div>
     </section>
     <h2>工作目录</h2>
@@ -328,11 +347,43 @@
       el('expand').setAttribute('aria-expanded', 'true')
       el('expand').textContent = '收起'
     }
-    el('install').onclick = () => {
-      el('install').hidden = true
-      el('fields').hidden = false
-      el('key').focus()
+    let installing,
+      remove = false
+    const idleInstall = () => {
+      clearTimeout(installing)
+      el('progress').hidden = true
+      for (const x of ['expand', 'refresh', 'choose', 'codex']) el(x).disabled = false
+      sync()
     }
+    el('install').onclick = () => {
+      el('install-prompt').hidden = true
+      el('progress').hidden = false
+      for (const x of ['expand', 'refresh', 'choose', 'codex', 'enable']) el(x).disabled = true
+      el('cancel').focus()
+      installing = setTimeout(() => {
+        idleInstall()
+        el('fields').hidden = false
+        el('key').focus()
+      }, 350)
+    }
+    el('cancel').onclick = () => {
+      idleInstall()
+      el('install-prompt').hidden = false
+      el('install').focus()
+    }
+    el('remove').onclick = () => {
+      if (!remove) {
+        remove = true
+        el('remove').textContent = '确认移除'
+        return
+      }
+      remove = false
+      el('remove').textContent = '移除组件'
+      el('fields').hidden = true
+      el('key').value = ''
+      el('cancel').click()
+    }
+    document.querySelector('summary').tabIndex = 0
     el('key').oninput = sync
     el('codex').onchange = sync
     el('refresh').onclick = () => {
@@ -352,6 +403,7 @@
           : '专用空白目录'
     }
     el('skip').onclick = () => {
+      if (!el('progress').hidden) el('cancel').click()
       reset()
       el('summary').textContent = enabled ? '工作台 · 本机执行已启用' : '工作台 · 本机执行已关闭'
       el('skip').focus()
