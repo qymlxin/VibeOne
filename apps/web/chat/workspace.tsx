@@ -57,6 +57,7 @@ import { Composer, Drafts } from './composer.tsx'
 import { Transcript, goTo, useHistory } from './transcript.tsx'
 import { Retention } from './retention.tsx'
 import { ChatTabs } from './tabs.tsx'
+import { excerpt, Excerpts, type Excerpt } from './excerpts.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
@@ -143,6 +144,8 @@ export function Workspace({
   const [id, chooseSession] = useState(''),
     [home, setHome] = useState(false)
   const [quotation, quote] = useState('')
+  const [source, setSource] = useState<Excerpt>()
+  const quotationField = useRef<HTMLTextAreaElement>(null)
   const personal = admin && profile.host === 'local'
   const [modal, setModal] = useState<Modal>(),
     [query, filter] = useState(''),
@@ -252,6 +255,7 @@ export function Workspace({
     if (lock.current) return
     if (!next || next === 'apps') apps.clear()
     if (next !== 'fork' && next !== 'kickoff') quote('')
+    if (next !== 'fork') setSource(undefined)
     setModal(next)
     filter('')
     warn('')
@@ -285,11 +289,17 @@ export function Workspace({
     replaceProfile(next)
     if (select) open('', select)
   }
-  function fork(text: string) {
+  function fork(text: string, seq?: number, answer = false) {
+    if (lock.current) return
+    setSource(sid && seq ? excerpt(sid, seq, answer, history.turns) : undefined)
     quote(text)
     dialog('fork')
   }
-  const canQuote = !!quotation.trim() && !quotation.includes('\0') && bytes(quotation) <= 32000
+  const canQuote =
+    !source?.selected.length &&
+    !!quotation.trim() &&
+    !quotation.includes('\0') &&
+    bytes(quotation) <= 32000
   function start(a?: Agent) {
     select(a)
     dialog('start')
@@ -1033,20 +1043,40 @@ export function Workspace({
                   </>
                 ) : (
                   <>
+                    {source && (
+                      <Excerpts
+                        source={source}
+                        change={setSource}
+                        busy={busy}
+                        text={quotation}
+                        insert={(value) => {
+                          quote(value)
+                          requestAnimationFrame(() => {
+                            const field = quotationField.current
+                            field?.focus()
+                            field?.setSelectionRange(0, 0)
+                            if (field) field.scrollTop = 0
+                          })
+                        }}
+                      />
+                    )}
                     <label>
                       核对引用
                       <textarea
+                        ref={quotationField}
                         rows={mobile ? 2 : 5}
                         value={quotation}
                         disabled={busy}
                         onChange={(e) => quote(e.target.value)}
                       />
                     </label>
-                    <small className={canQuote ? '' : 'danger'}>
+                    <small className={canQuote || source?.selected.length ? '' : 'danger'}>
                       {bytes(quotation)} / 32000 字节 ·{' '}
-                      {canQuote
-                        ? '新对话使用独立上下文。确认成员后，引用将放入新草稿。'
-                        : '请填写有效内容并检查长度。'}
+                      {source?.selected.length
+                        ? '请先插入或取消上方所选的片段。'
+                        : canQuote
+                          ? '新对话使用独立上下文。确认成员后，引用将放入新草稿。'
+                          : '请填写有效内容并检查长度。'}
                     </small>
                   </>
                 )}

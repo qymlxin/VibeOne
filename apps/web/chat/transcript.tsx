@@ -137,7 +137,7 @@ export function Transcript({
   drafts: Drafts
   notify: (s: string) => void
   share?: (text: string) => void
-  fork?: (text: string) => void
+  fork?: (text: string, seq: number, answer: boolean) => void
   follow: { current: boolean }
 }) {
   const { turns } = history
@@ -181,7 +181,7 @@ export function Transcript({
   }
   const [restore, recover] = useState<Turn>()
   const [handoff, route] = useState<{ from: Agent; answer: string }>()
-  function actions(text: string, from?: Agent) {
+  function actions(text: string, seq: number, answer: boolean, from?: Agent) {
     return (
       <div className="row wrap tools">
         <button onClick={() => void copy(text)}>
@@ -203,7 +203,7 @@ export function Transcript({
           </button>
         )}
         {fork && text.trim() && (
-          <button disabled={busy} onClick={() => fork(quote(text))}>
+          <button disabled={busy} onClick={() => fork(quote(text), seq, answer)}>
             <MessageSquarePlus />
             引用新建
           </button>
@@ -288,7 +288,7 @@ export function Transcript({
                   {!!t.dispatch?.images && (
                     <ImageHistory host={host} pid={pid} id={t.id} count={t.dispatch.images} />
                   )}
-                  {actions(t.text)}
+                  {actions(t.text, t.seq, false)}
                 </div>
                 <div className="row wrap byline">
                   {a && <Avatar agent={a} animated={t.status === 'running'} />}
@@ -342,7 +342,8 @@ export function Transcript({
                     输入 {t.usage.input} · 输出 {t.usage.output} tokens
                   </small>
                 )}
-                {t.answer && actions(t.answer, t.status === 'succeeded' ? a : undefined)}
+                {t.answer &&
+                  actions(t.answer, t.seq, true, t.status === 'succeeded' ? a : undefined)}
               </article>
             )
           })}

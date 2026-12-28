@@ -245,6 +245,7 @@ try {
         await (await import('./chat-shortcuts.mjs')).verifyShortcuts(env)
         await (await import('./chat-folders.mjs')).verifyFolders(env)
         await (await import('./chat-overview.mjs')).verifyOverview(env)
+        await (await import('./chat-excerpts.mjs')).verifyExcerpts(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)

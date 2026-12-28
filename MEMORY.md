@@ -1128,3 +1128,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The excerpt prototype passed chronological selection, keyboard insertion, draft review, return and cancel in Chrome at 320, 393, 1040 and 1320 px. Transfers cover user-reviewed text only.
 - Reproduced the three-tab fixture at equal timestamps. Create the pinned target last and assert its initial title. Ten passes on each Host kept Delete, focus, eviction and compact checks intact.
 - Completed questions can be edited and appended to a single recipient after review. Cancel and viewer restrictions, draft focus and unchanged history passed in Chrome on both Hosts.
+- Quote up to eight passages from forty loaded completed turns in chronological order. The 320px dark and desktop checks cover byte bounds, Esc, no later answers, no automatic dispatch and unchanged source history on both Hosts.
