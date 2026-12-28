@@ -73,6 +73,7 @@ const titles = {
   compare: '选择对照对话',
   team: '团队预设',
   start: '新建对话',
+  firstMember: '新建对话',
   fork: '从引用新建对话',
   kickoff: '从模板新建对话',
   library: '个人资料库',
@@ -191,6 +192,8 @@ export function Workspace({
     sessions = space.data?.sessions ?? []
   useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
   const engines = space.isError ? [] : (space.data?.engines ?? [])
+  const claudeOnly = !!personalApp && engines.length === 1 && engines[0] === 'claude'
+  const preferred = claudeOnly ? agents.find((a) => a.engine === 'claude') : undefined
   const active = sessions.filter((s) => !s.archived)
   const latest =
     snapshot && (modal === 'more' || modal === 'members' || modal === 'clear' || modal === 'queue')
@@ -355,8 +358,9 @@ export function Workspace({
     !quotation.includes('\0') &&
     bytes(quotation) <= 32000
   function start(a?: Agent) {
-    select(a)
-    dialog('start')
+    const choice = a ?? preferred
+    select(choice)
+    dialog(!choice && admin && claudeOnly ? 'firstMember' : 'start')
   }
   function edit(a?: Agent) {
     select(a)
@@ -764,7 +768,13 @@ export function Workspace({
             writable && space.data ? (
               <Starter
                 title={'在 ' + project.name + ' 开始对话'}
-                members={agents.filter((a) => a.fixed).slice(0, 1)}
+                members={
+                  preferred
+                    ? [preferred]
+                    : claudeOnly
+                      ? []
+                      : agents.filter((a) => a.fixed).slice(0, 1)
+                }
                 engines={engines}
                 insert={(text) => {
                   quote(text)
@@ -1174,7 +1184,7 @@ export function Workspace({
                   </>
                 )}
                 <Start
-                  initial="steward"
+                  initial={preferred?.id ?? 'steward'}
                   {...{ agents, apply, busy }}
                   blocked={!canQuote}
                   open={(newId) => {
@@ -1182,6 +1192,25 @@ export function Workspace({
                     if (source) drafts.sources.set(newId, { id: source.id, seq: source.seq })
                     open(newId)
                   }}
+                />
+              </>
+            )}
+            {modal === 'firstMember' && personalApp && admin && (
+              <>
+                <small>当前仅启用了 Claude Code。先添加一位成员，再确认对话。</small>
+                <button data-initial-focus disabled={busy} onClick={() => dialog('start')}>
+                  选择已有成员
+                </button>
+                <AgentForm
+                  initialEngine="claude"
+                  onCreate={(id) => {
+                    const member = cache
+                      .getQueryData<Space>(['space', pid])
+                      ?.agents.find((a) => a.id === id)
+                    if (member) start(member)
+                    else notify('成员已创建。请刷新后选择新成员。')
+                  }}
+                  {...{ agents, apply, busy }}
                 />
               </>
             )}
@@ -1202,7 +1231,10 @@ export function Workspace({
                   project={project.name}
                   {...{ agents, apply, open, busy }}
                   engines={engines}
-                  existing={() => start()}
+                  existing={() => {
+                    select(preferred)
+                    dialog('start')
+                  }}
                 />
               </Feature>
             )}
@@ -1210,6 +1242,7 @@ export function Workspace({
               <AgentForm
                 agent={modal === 'edit' ? subject : undefined}
                 seed={modal === 'clone' ? subject : undefined}
+                initialEngine={claudeOnly ? 'claude' : undefined}
                 {...{ agents, apply, busy }}
               />
             )}

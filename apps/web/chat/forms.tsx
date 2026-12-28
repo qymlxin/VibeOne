@@ -11,19 +11,25 @@ const presets = [
 export function AgentForm({
   agent,
   seed,
+  initialEngine,
+  onCreate,
   agents,
   apply,
   busy,
 }: {
   agent?: Agent
   seed?: Agent
+  initialEngine?: Engine
+  onCreate?: (id: string) => void
   agents: Agent[]
   apply: Apply
   busy: boolean
 }) {
   const [name, setName] = useState(agent?.name ?? ''),
     [role, setRole] = useState(agent?.role ?? seed?.role ?? ''),
-    [engine, setEngine] = useState<Engine>(agent?.engine ?? seed?.engine ?? 'codex')
+    [engine, setEngine] = useState<Engine>(
+      agent?.engine ?? seed?.engine ?? initialEngine ?? 'codex',
+    )
   const [confirm, setConfirm] = useState(false)
   const duplicate = agents.some((a) => a.id !== agent?.id && a.name === name.trim())
   const blocked =
@@ -53,6 +59,7 @@ export function AgentForm({
           agent
             ? { type: 'agent.edit', id: agent.id, name: name.trim(), role: role.trim() }
             : { type: 'agent.create', name: name.trim(), role: role.trim(), engine },
+          agent ? undefined : onCreate,
         )
       }}
     >
@@ -117,7 +124,7 @@ export function AgentForm({
           </button>
         )}
         <button className="primary" disabled={blocked}>
-          {agent ? '保存' : '创建成员'}
+          {agent ? '保存' : onCreate ? '创建并选择成员' : '创建成员'}
         </button>
       </div>
     </form>

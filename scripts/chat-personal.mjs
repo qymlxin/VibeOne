@@ -27,6 +27,7 @@ export async function verifyPersonal(browser, web) {
     let profiles = 0
     let draft = false,
       online = false,
+      claudeOnly = false,
       submissions = 0
     const session = {
       id: 'e1ef117c-ea34-43ae-b9da-75b09aab0a8d',
@@ -73,7 +74,7 @@ export async function verifyPersonal(browser, web) {
         return reply({
           agents,
           sessions: draft ? [session] : [],
-          engines: online ? ['codex'] : [],
+          engines: claudeOnly ? ['claude'] : online ? ['codex'] : [],
           inputs: [],
         })
       if (path === '/v1/projects/VO/sessions/' + session.id)
@@ -97,6 +98,13 @@ export async function verifyPersonal(browser, web) {
           ],
         })
       if (path === '/v1/projects/VO/commands') {
+        if (claudeOnly && request.postDataJSON()?.type === 'agent.create') {
+          const { name, role, engine } = request.postDataJSON()
+          if (engine !== 'claude' || name !== '架构师') errors.push('unexpected member')
+          const id = '1c2fcc97-c4b3-4e31-a846-bcf988c4d14a'
+          agents.push({ id, name, role, engine, fixed: false })
+          return reply({ id })
+        }
         submissions++
         online = false
         return route.fulfill({ status: 412 })
@@ -142,6 +150,30 @@ export async function verifyPersonal(browser, web) {
         ),
         false,
       )
+      claudeOnly = true
+      await page.reload()
+      const start = page.locator('.starter').getByRole('button', { name: '新建对话', exact: true })
+      await start.click()
+      const newChat = page.getByRole('dialog', { name: '新建对话' })
+      await expect(button('选择已有成员')).toBeFocused()
+      await button('选择已有成员').press('Enter')
+      await expect(newChat.locator('input:checked')).toHaveCount(1)
+      await expect(newChat).toContainText('首位 · Codex')
+      await page.keyboard.press('Escape')
+      await start.click()
+      await expect(newChat.getByLabel('执行引擎')).toHaveValue('claude')
+      await expect(button('创建并选择成员')).toBeDisabled()
+      await button('架构师').press('Enter')
+      await expect(button('创建并选择成员')).toBeEnabled()
+      await button('创建并选择成员').press('Enter')
+      await expect(newChat).toContainText('首位 · Claude Code')
+      await expect(newChat.locator('input:checked')).toHaveCount(1)
+      await page.keyboard.press('Escape')
+      await start.click()
+      await expect(newChat).toContainText('首位 · Claude Code')
+      await page.keyboard.press('Escape')
+      assert.equal(submissions, 0)
+      claudeOnly = false
       draft = true
       online = true
       await page.reload()
