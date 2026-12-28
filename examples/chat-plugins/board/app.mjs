@@ -31,7 +31,7 @@ const normalize = (s) => s.normalize('NFKC').toLowerCase()
 const validTitle = (s) => text(s, 100) && s.trim() && !/[\r\n]/.test(s)
 const common = (item) =>
   typeof item.id === 'string' &&
-  /^[0-9a-f-]{36}$/.test(item.id) &&
+  /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(item.id) &&
   validTitle(item.title) &&
   Number.isSafeInteger(item.updated) &&
   item.updated > 0 &&
@@ -178,7 +178,8 @@ export default {
         return
       }
       const value = { version: 1, items }
-      if (new TextEncoder().encode(JSON.stringify(value)).length > 512 * 1024) {
+      const raw = JSON.stringify(value)
+      if (new TextEncoder().encode(raw).length > 512 * 1024) {
         s.error = '本应用最多保存 512 KiB，请精简内容后重试。'
         refresh()
         return
@@ -188,6 +189,9 @@ export default {
       try {
         const result = await request('storage.write', { expected: s.revision, value })
         if (!active(s)) return
+        // Retire the draft only after the store acknowledges the reviewed bytes.
+        if (result?.revision === s.revision || JSON.stringify(result?.value) !== raw)
+          throw Error('receipt')
         s.items = decode(result)
         s.revision = result.revision
         s.draft = s.initial = undefined

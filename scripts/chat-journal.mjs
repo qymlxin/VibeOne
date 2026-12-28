@@ -45,6 +45,7 @@ export async function fixture(name) {
         assert.equal(key, 'storage.write')
         assert.deepEqual(Object.keys(body).sort(), ['expected', 'value'])
         if (state.offline) throw Error('synthetic-private-failure')
+        if (state.invalid) return { revision: 'wrong', value: { version: 1, items: [] } }
         if (state.record.revision !== body.expected) throw Error('其他窗口已修改记录。')
         state.record = { revision: String(++state.writes), value: structuredClone(body.value) }
         return structuredClone(state.record)
@@ -88,14 +89,32 @@ export async function fixture(name) {
   }
   const close = () => runtime.emit('chat.commands.closed', null)
   const disable = () => runtime.unload(meta.id)
+  async function rejectReplacement() {
+    await assert.rejects(
+      runtime.prepare(
+        { ...registration.identity, generation: 2 },
+        {
+          apiVersion: '0.1',
+          activate() {
+            throw Error('damaged update')
+          },
+        },
+        host,
+        [],
+      ),
+      /damaged update/,
+    )
+    assert.equal(runtime.snapshot()[0], registration)
+  }
   const output = () => JSON.stringify(render())
   assert.equal(state.reads, 0)
   assert.equal(render(), null)
-  return { state, find, click, fill, run, close, disable, output, render }
+  return { state, find, click, fill, run, close, disable, output, render, rejectReplacement }
 }
 
 export async function checkLocalApp(name, create, body, save) {
-  const { state, run, find, click, fill, close, disable, render, output } = await fixture(name)
+  const { state, run, find, click, fill, close, disable, render, output, rejectReplacement } =
+    await fixture(name)
   const first = Promise.withResolvers()
   state.read = first.promise
   await run()
@@ -123,6 +142,12 @@ export async function checkLocalApp(name, create, body, save) {
   assert.doesNotMatch(output(), /synthetic-private-failure/)
   assert.equal(find('标题').value, '我的输入')
   state.offline = false
+  state.invalid = true
+  await click(save)
+  assert.equal(find('标题').value, '我的输入')
+  await rejectReplacement()
+  assert.equal(find('标题').value, '我的输入')
+  state.invalid = false
   await click(save)
   assert.equal(state.writes, 1)
   const prior = structuredClone(state.record)
@@ -146,10 +171,22 @@ export async function checkLocalApp(name, create, body, save) {
   stale()
   await flush()
   assert.equal(state.writes, 2)
+  // Fill the 512 KiB local record using synthetic multibyte text. The
+  // overflowing draft stays intact without invoking another storage write.
+  const value = '字'.repeat(16000)
+  for (let n = 0; n < 11; n++) {
+    await click(create)
+    fill('标题', '空间测试 ' + n)
+    fill(body, value)
+    await click(save)
+  }
+  assert.match(output(), /512 KiB/)
+  assert.equal(find(body).value, value)
+  assert.equal(state.writes, 12)
   await disable()
   assert.equal(render(), null)
   stale()
-  assert.equal(state.writes, 2)
+  assert.equal(state.writes, 12)
 }
 
 export async function verifyJournalModule() {
