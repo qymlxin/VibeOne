@@ -1089,3 +1089,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Verified the switcher and display groups prototype at 320, 393, 1040 and 1320 px in Chrome, including keyboard expansion and the label length guard.
 - Verified the interactive splitter prototype in both themes at 320, 760, 1024 and 1280 px before implementation. Preserve fixed rails, pointer reversal, Escape, keyboard controls, responsive sheets and separate widths for navigation, details and comparison.
 - Project switcher uses profile-only rows and scoped, bounded device order. Verified both Hosts, ID filtering, cross-account isolation, keyboard focus after moves, denied storage and 320 px dark layout.
+- Verified a source-only node package against the existing lock in a private macOS arm64 install. Four synthetic configuration checks made no Host connections or session files. See [the archive design](docs/design/chat/node-kit.md).
