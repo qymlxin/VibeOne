@@ -336,3 +336,6 @@ mod queue;
 
 #[path = "cases/library.rs"]
 mod library;
+
+#[path = "cases/catalog.rs"]
+mod catalog;

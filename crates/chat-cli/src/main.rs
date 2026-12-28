@@ -1,4 +1,5 @@
 //! Independent terminal access point for a running Host v1.
+mod catalog;
 mod commands;
 mod host;
 mod library;
@@ -22,6 +23,7 @@ const READ_ONLY: &str = "This project is read-only.";
 const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   status [PROJECT]
   projects
+  plugins list
   list PROJECT
   new PROJECT AGENT[,AGENT] TITLE
   rename PROJECT SESSION TITLE
@@ -191,6 +193,9 @@ async fn run(args: &[String]) -> Result<()> {
     }
     let host = Host::load()?;
     let me: Me = host.get("/v1/me").await?;
+    if cmd == "plugins" && params == ["list"] {
+        return catalog::show(&host, &me).await;
+    }
     if cmd == "status" && params.is_empty() {
         println!("host={}  projects={}", clean(&me.host), me.projects.len());
         return Ok(());

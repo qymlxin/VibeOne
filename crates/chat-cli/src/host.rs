@@ -1,5 +1,5 @@
 mod tls;
-use crate::{INVALID, Result};
+use crate::{INVALID, Result, catalog};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::{Request, body::Bytes, client::conn::http1, header::HeaderValue};
 use hyper_util::rt::TokioIo;
@@ -144,12 +144,17 @@ impl Host {
         post: Option<(Uuid, &[u8])>,
     ) -> Result<T> {
         timeout(Duration::from_secs(12), async {
+            let public = path == catalog::PATH && post.is_none();
             let mut req = Request::builder()
                 .uri(path)
                 .header("Host", self.origin.split_once("://").ok_or(ORIGIN)?.1)
                 .header("Origin", &self.origin)
-                .header("Authorization", self.auth.clone())
                 .header("Connection", "close");
+            if path.starts_with("/v1/") {
+                req = req.header("Authorization", self.auth.clone());
+            } else if !public {
+                return Err(INVALID);
+            }
             let body = if let Some((key, bytes)) = post {
                 req = req
                     .method("POST")
@@ -170,12 +175,14 @@ impl Host {
                 200 => {}
                 301..=399 => return Err("Host redirect refused."),
                 401 | 403 => return Err("Access denied. Check your user key and project role."),
+                404 if public => return Err(catalog::MISSING),
                 404 => return Err("Project or conversation unavailable."),
                 409 => return Err("Conflict. Check the queue, conversation or retry UUID."),
                 429 => return Err("Host busy. Retry later."),
                 _ => return Err("Host rejected the request."),
             }
-            let bytes = Limited::new(response.into_body(), 16 * 1024 * 1024)
+            let limit = if public { 1 << 20 } else { 16 << 20 };
+            let bytes = Limited::new(response.into_body(), limit)
                 .collect()
                 .await
                 .map_err(|_| RESPONSE)?
