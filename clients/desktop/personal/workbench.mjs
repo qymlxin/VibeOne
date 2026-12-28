@@ -112,11 +112,11 @@ export async function verifyRetained({ root, runtime, executablePath }) {
     }
     return { page, click, login }
   }
-  async function close() {
+  async function close(status = 0) {
     const ended = once(desktop.process(), 'exit')
     await desktop.close()
     desktop = undefined
-    assert.deepEqual(await ended, [0, null])
+    assert.deepEqual(await ended, [status, null])
   }
   async function temporary() {
     const child = spawn(local, ['serve', data], {
@@ -254,6 +254,25 @@ export async function verifyRetained({ root, runtime, executablePath }) {
     const last = readFileSync(file, 'utf8')
     assert.ok(!last.includes('合成笔记') && last.includes('下次核对'))
     assert.equal(JSON.parse(last).data.records.length, 1)
+    // Either loss of the storage view or invalid data in an approved field
+    // must fail the entire save, including unrelated valid setting changes.
+    for (const mode of ['lost-view', 'bad-value']) {
+      const { page } = await open()
+      await page.evaluate(() => localStorage.setItem('vo:theme', 'light'))
+      if (mode === 'lost-view') {
+        await desktop.evaluate(({ webContents }, origin) => {
+          const helper = webContents
+            .getAllWebContents()
+            .find((w) => w.getURL() === origin + '/healthz')
+          helper.close()
+        }, origin)
+      } else {
+        await page.evaluate(() => localStorage.setItem('vo:accent', 'invalid'))
+      }
+      await close(1)
+      await released()
+      assert.equal(readFileSync(file, 'utf8'), last)
+    }
     const { page } = await open()
     await page.evaluate(() => localStorage.setItem('vo:theme', 'light'))
     const exited = once(desktop.process(), 'exit')

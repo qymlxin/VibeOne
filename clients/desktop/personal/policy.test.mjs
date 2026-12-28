@@ -36,8 +36,8 @@ test('only the helper may load a single first-party health document and it has n
   for (const req of [
     [origin + '/'],
     [health + '?x=1'],
-    [health, 'xhr'],
-    [health, 'mainFrame', 'POST'],
+    ...['xhr', 'script', 'image', 'subFrame'].map((type) => [health, type]),
+    ...['POST', 'PUT', 'DELETE'].map((method) => [health, 'mainFrame', method]),
     [origin + '/v1/me', 'xhr'],
     ['https://example.invalid/healthz'],
   ]) {
