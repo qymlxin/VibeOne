@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Activity, RunningLabel } from './activity.tsx'
 import { Handoff, quote, RestoreDraft } from './handoff.tsx'
 import {
   MessageSquarePlus,
@@ -293,10 +294,14 @@ export function Transcript({
                   <small>
                     {a && engineName[a.engine]} · {date(t.updatedAt, true)}
                   </small>
-                  {t.status !== 'succeeded' && (
-                    <small className={active(t) ? 'highlight' : 'danger'}>
-                      {statuses[t.status]}
-                    </small>
+                  {t.status === 'running' ? (
+                    <RunningLabel />
+                  ) : (
+                    t.status !== 'succeeded' && (
+                      <small className={active(t) ? 'highlight' : 'danger'}>
+                        {statuses[t.status]}
+                      </small>
+                    )
                   )}
                   {apply && ['failed', 'interrupted', 'cancelled'].includes(t.status) && (
                     <button className="chip" disabled={busy} onClick={() => recover(t)}>
@@ -314,16 +319,7 @@ export function Transcript({
                     </button>
                   )}
                 </div>
-                {!!t.steps.length && (
-                  <details open={trajectory === 'expanded' || active(t)}>
-                    <summary>执行步骤 · {t.steps.length}</summary>
-                    {t.steps.map((s, i) => (
-                      <p key={i}>
-                        <b>{{ tool: '工具', plan: '计划', notice: '提示' }[s.kind]}</b> {s.text}
-                      </p>
-                    ))}
-                  </details>
-                )}
+                <Activity turn={t} expanded={trajectory === 'expanded'} />
                 {t.answer && (
                   <Suspense fallback={<p>{t.answer}</p>}>
                     <Answer text={t.answer} />

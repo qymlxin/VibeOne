@@ -234,6 +234,7 @@ try {
         await (await import('./chat-retention.mjs')).verifyRetention(env)
         await (await import('./chat-reference.mjs')).verifyReference(env)
         await (await import('./chat-recovery.mjs')).verifyRecovery(env)
+        await (await import('./chat-activity.mjs')).verifyActivity(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)
