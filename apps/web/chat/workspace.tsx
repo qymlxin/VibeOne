@@ -42,6 +42,7 @@ import { Avatar, AvatarProject, AppearanceEditor } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
 import { DecisionPanel, useInbox } from './decisions.tsx'
 import { Organize, useOrganization } from './organize.tsx'
+import { useWorkspaceResize } from './resize.tsx'
 import { ProjectRows, useProjectOrder } from './switcher.tsx'
 import { PersonalProjects } from './projects.tsx'
 import { NodeOptions } from './node-options.tsx'
@@ -450,7 +451,20 @@ export function Workspace({
       </button>
     )
   }
-  const expanded = mobile || rail === 'open'
+  const resize = useWorkspaceResize({
+    user: profile.user.id,
+    project: pid,
+    session: sid,
+    reference: reference?.id,
+    mobile,
+    narrow,
+    overlay,
+    expanded: rail === 'open',
+    details: details === 'open',
+    setExpanded: (open) => toggle(open ? 'open' : 'closed'),
+    setDetails: (open) => show(open ? 'open' : 'closed'),
+  })
+  const { expanded, peek } = resize
   const utility = { writable, personal, pending: !!pending, dialog }
   const sidebar = (
     <Navigation
@@ -532,7 +546,6 @@ export function Workspace({
       ))}
     </div>
   )
-  const peek = !reference && !narrow && details === 'open' && !!session
   const search = (
     <input
       type="search"
@@ -556,10 +569,16 @@ export function Workspace({
   const canSend = writable && !!session && !session.archived && !!members.length
   return (
     <AvatarProject userId={profile.user.id} projectId={pid}>
-      <div className="shell">
+      <div className="shell" ref={resize.root}>
         {!mobile && (
-          <aside className={'workspace-navigation' + (expanded ? '' : ' compact')}>{sidebar}</aside>
+          <aside
+            id="vo-navigation"
+            className={'workspace-navigation' + (expanded ? '' : ' compact')}
+          >
+            {sidebar}
+          </aside>
         )}
+        {resize.left}
         <main className="work">
           <header className="vo-conversation-header">
             <div className="row">
@@ -785,7 +804,8 @@ export function Workspace({
             </>
           )}
         </main>
-        {reference && (!overlay || !modal) && (
+        {resize.right}
+        {reference && (!overlay || (!modal && !resize.folded)) && (
           <Feature
             loading={<small role="status">加载对照…</small>}
             unavailable={
@@ -815,7 +835,7 @@ export function Workspace({
           </Feature>
         )}
         {peek && (
-          <aside className="right">
+          <aside className="right" id="vo-details">
             <div className="row between">
               <strong>对话详情</strong>
               <button aria-label="关闭详情" className="icon" onClick={() => show('closed')}>
@@ -831,8 +851,10 @@ export function Workspace({
             session={session}
             desktop={desktop ? () => desktop.toggle() : undefined}
             peek={peek}
-            compare={() => (reference ? closeReference() : dialog('compare'))}
-            comparing={!!reference}
+            compare={() =>
+              resize.folded ? resize.reveal() : reference ? closeReference() : dialog('compare')
+            }
+            comparing={!!reference && !resize.folded}
             details={() => {
               compare(undefined)
               if (narrow) dialog('details')
@@ -884,6 +906,7 @@ export function Workspace({
                       disabled={busy || !sid || session?.archived}
                       onClick={() => {
                         if (!sid || session?.archived) return
+                        resize.reveal()
                         compare({ project: pid, main: sid, other: s.id })
                         dialog()
                       }}

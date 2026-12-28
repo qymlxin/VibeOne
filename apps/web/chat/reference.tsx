@@ -88,6 +88,7 @@ export function Reference({
   const body = (
     <section
       aria-label="对照阅读"
+      id="vo-reference"
       className="reference-reader"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !overlay) close()
