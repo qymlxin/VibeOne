@@ -1080,3 +1080,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Extended the bilingual v1 contract and verified alternating polls, authorization, fallback and replica visibility. Both Hosts passed the existing HTTP and SDK-double suites plus old Rust CLI list/status. An isolated personal Host also retained safe offline import and restart.
 - The combined lab checks live, legacy and changed input declarations on the drained node, then restores the fixture for client verification.
 - Isolate optional panels and Markdown formatting. Two-host 503 simulations preserved editing, escaped plain text, details and navigation despite four missing resources.
+- The offline parser rejected the shorthand API version. Switched to the required literal. All eight Apps pass syntax checks and the two-host diagnostics flow still passes.

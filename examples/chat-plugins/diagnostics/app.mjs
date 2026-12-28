@@ -1,4 +1,3 @@
-const apiVersion = '0.1'
 const invalid = '诊断汇总不可用，请检查权限和 Host 版本后重试。'
 
 function count(value) {
@@ -25,7 +24,7 @@ function projectReport({ schemaVersion, agents, sessions, archived, node, total 
     throw Error(invalid)
   return {
     formatVersion: 1,
-    appApiVersion: apiVersion,
+    appApiVersion: '0.1',
     schemaVersion: 1,
     agents: count(agents),
     sessions,
@@ -56,7 +55,7 @@ const row = {
 const button = { type: 'button', style: { minHeight: 42 } }
 
 export default {
-  apiVersion,
+  apiVersion: '0.1',
   activate({ commands, panels, services, scope }) {
     const { element: h, openPanel, notify } = services.ui
     let active = true
