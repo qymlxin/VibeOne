@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   CircleX,
+  CornerUpLeft,
   Columns2,
   Ellipsis,
   PanelsTopLeft,
@@ -187,6 +188,8 @@ export function Workspace({
   const target = modal === 'more' ? latest : snapshot
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id
+  const origin = sid && !session?.archived ? drafts.sources.get(sid) : undefined
+  const original = origin && active.find((s) => s.id === origin.id)
   const reference =
     comparison && comparison.project === pid && comparison.main === sid && !session?.archived
       ? active.find((s) => s.id === comparison.other && s.id !== sid)
@@ -374,7 +377,7 @@ export function Workspace({
               sessions: space.sessions.filter((s) => s.id !== command.id),
             },
         )
-        drafts.data.delete(command.id)
+        drafts.forget(command.id)
         for (const key of ['history', 'window', 'queue', 'reference'])
           cache.removeQueries({ queryKey: [key, pid, command.id] })
         cache.removeQueries({ queryKey: ['inbox', pid] })
@@ -753,6 +756,32 @@ export function Workspace({
               {session.paused && !session.archived && (
                 <div className="banner">队列已暂停。{writable && pause(session)}</div>
               )}
+              {origin && original && !reading.point && (
+                <div className="excerpt-origin">
+                  <button
+                    disabled={busy}
+                    title={original.title + ' · 第 ' + origin.seq + ' 轮'}
+                    aria-label="回到引用原文"
+                    onClick={() => locate(original.id, origin.seq)}
+                  >
+                    <CornerUpLeft />
+                    <span className="cut">{original.title}</span>
+                    <span>第 {origin.seq} 轮</span>
+                  </button>
+                  <button
+                    className="icon"
+                    disabled={busy}
+                    aria-label="关闭来源提示"
+                    onClick={() => {
+                      drafts.sources.delete(session.id)
+                      notify('已关闭来源提示')
+                      drafts.focus?.()
+                    }}
+                  >
+                    <CircleX />
+                  </button>
+                </div>
+              )}
               <WindowBar reading={reading} />
               <div
                 id="chat-panel"
@@ -1086,6 +1115,7 @@ export function Workspace({
                   blocked={!canQuote}
                   open={(newId) => {
                     drafts.data.set(newId, { text: quotation })
+                    if (source) drafts.sources.set(newId, { id: source.id, seq: source.seq })
                     open(newId)
                   }}
                 />

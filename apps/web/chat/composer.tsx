@@ -44,6 +44,12 @@ type Draft = {
 }
 export class Drafts {
   readonly data = new Map<string, Draft>()
+  readonly sources = new Map<string, { id: string; seq: number }>()
+  forget(id: string) {
+    this.data.delete(id)
+    this.sources.delete(id)
+    for (const [fork, source] of this.sources) if (source.id === id) this.sources.delete(fork)
+  }
   focus?: () => boolean
   insert?: (text: string, recipient?: string) => void
 }
