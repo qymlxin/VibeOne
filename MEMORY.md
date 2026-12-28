@@ -1002,3 +1002,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Expose paged lookup to the main client with no query data in URLs, no cookie identity and no mutation receipt. Four browser-client unit tests passed.
 - The reading-window prototype exercised focus, previous and next, unavailable entries, draft retention and latest at 320, 393, 1040 and 1320 px before implementation.
 - The CLI searches private POST bodies as a reader, caps empty windows, validates cursors and suggests an exact history command. A disposable Rust Host returned 20 + 1 hits. All 38 CLI tests and Clippy passed.
+- Validated the menu and close behavior at 340 and 980 px in both themes before implementation. Only the workspace edition can opt in through native approval. Keep notification permission denied and the Host lifecycle separate.

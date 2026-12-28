@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 关闭工作区窗口</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body {
+      margin: 0;
+      font: 13px/1.55 system-ui;
+      color: var(--fg);
+      background: var(--bg-subtle);
+    }
+    header,
+    .controls,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      padding: 8px 12px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border-strong);
+    }
+    header b,
+    .stretch {
+      flex: 1;
+    }
+    h2 {
+      font-size: 15px;
+      margin: 0;
+    }
+    main {
+      margin: 24px auto;
+      display: grid;
+      grid-template-columns: minmax(0, 480px) minmax(242px, 280px);
+      justify-content: center;
+      align-items: start;
+      gap: 18px;
+      padding: 0 12px;
+    }
+    article {
+      background: var(--bg);
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    article p {
+      margin: 4px 0 10px;
+    }
+    small,
+    p,
+    output,
+    footer {
+      color: var(--fg-muted);
+      font-size: 12px;
+    }
+    button {
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      font: inherit;
+      color: inherit;
+      padding: 6px 10px;
+      background: transparent;
+    }
+    button:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    button:hover,
+    .secondary {
+      background: var(--surface-elevated);
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .controls {
+      padding: 6px 0;
+    }
+    .details {
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      margin-top: 6px;
+    }
+    .primary,
+    .primary:hover {
+      color: white;
+      background: var(--primary);
+    }
+    footer {
+      justify-content: center;
+    }
+    menu {
+      background: var(--popover);
+      border-radius: 11px;
+      box-shadow: var(--popover-shadow);
+      padding: 7px;
+      margin: 0;
+    }
+    menu button {
+      display: block;
+      width: 100%;
+      text-align: left;
+    }
+    menu small {
+      display: block;
+      padding: 6px 10px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border-strong);
+    }
+    dialog {
+      width: min(342px, 92vw);
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--fg);
+      border-radius: 12px;
+      box-shadow: var(--popover-shadow);
+    }
+    dialog::backdrop {
+      background: #16172044;
+    }
+    dialog p {
+      white-space: pre-line;
+    }
+    dialog form {
+      display: flex;
+      justify-content: end;
+      gap: 8px;
+    }
+    @media (max-width: 680px) {
+      main {
+        grid-template-columns: minmax(0, 480px);
+        margin-top: 12px;
+      }
+      article {
+        padding: 12px;
+      }
+    }
+  </style>
+  <header>
+    <img src="../../../assets/brand/vibeone-app-icon.svg" width="22" height="22" alt="" /><b
+      >VibeOne</b
+    ><button id="theme">切换外观</button><button id="close">关闭窗口</button>
+  </header>
+  <main>
+    <article id="manager">
+      <h2>本机插件</h2>
+      <p>按项目启用，关闭插件会释放对应标签和进程。</p>
+      <details open>
+        <summary>本机偏好设置</summary>
+        <div class="controls"><span class="stretch">本机外观</span><span>跟随聊天</span></div>
+        <div class="details">
+          <div class="controls">
+            <b class="stretch">关闭时收起</b><button id="switch" class="secondary">启用收起</button>
+          </div>
+          <output id="status">当前关闭即退出。退出桌面后，独立 Host 继续运行。</output>
+          <div class="controls"><button id="info">查看桌面诊断</button></div>
+        </div>
+      </details>
+    </article>
+    <article id="folded" hidden>
+      <h2>桌面已收起</h2>
+      <p>会话与终端保留。可从系统菜单恢复。</p>
+    </article>
+    <article id="exit" hidden>
+      <h2>桌面已退出</h2>
+      <p>独立 Host 继续运行。</p>
+      <button id="restart" class="secondary">重新启动</button>
+    </article>
+    <menu id="menu" hidden>
+      <small id="window">VibeOne · 窗口已打开</small><button id="restore">打开 VibeOne</button
+      ><button id="hide">收起窗口</button><button id="diag">桌面诊断…</button>
+      <hr />
+      <button id="quit">退出桌面（Host 继续运行）</button>
+    </menu>
+  </main>
+  <footer>
+    <label><input type="checkbox" id="bad" /> 模拟托盘不可用</label>交互原型 · 不创建系统托盘
+  </footer>
+  <dialog id="prompt">
+    <h2 id="heading"></h2>
+    <p id="detail"></p>
+    <form method="dialog">
+      <button value="cancel" id="cancel" autofocus>取消</button
+      ><button value="yes" class="primary" id="yes">启用</button>
+    </form>
+  </dialog>
+  <script>
+    const el = (id) => document.getElementById(id)
+    let enabled = false,
+      hidden = false,
+      ended = false
+    const host = '退出桌面后，独立 Host 继续运行。'
+    function render(error) {
+      el('manager').hidden = hidden || ended
+      el('folded').hidden = !hidden || ended
+      el('exit').hidden = !ended
+      el('close').hidden = hidden || ended
+      el('menu').hidden = !enabled || ended
+      el('hide').hidden = hidden
+      el('switch').textContent = enabled ? '停用收起' : '启用收起'
+      el('status').textContent = error
+        ? '托盘不可用，仍将关闭即退出。请重试。'
+        : (enabled ? '仅当前账号和项目，本次运行有效。' : '当前关闭即退出。') + host
+      el('window').textContent = 'VibeOne · 窗口已' + (hidden ? '收起' : '打开')
+    }
+    const dialog = el('prompt')
+    function ask(title, detail, button, done) {
+      el('heading').textContent = title
+      el('detail').textContent = detail
+      el('yes').textContent = button
+      el('cancel').hidden = !done
+      dialog.returnValue = ''
+      dialog.onclose = () => {
+        if (done) done(dialog.returnValue === 'yes')
+      }
+      dialog.showModal()
+    }
+    el('theme').onclick = () => document.documentElement.classList.toggle('dark')
+    el('switch').onclick = () => {
+      if (enabled) {
+        enabled = false
+        render()
+        return
+      }
+      const control = el('switch')
+      control.disabled = true
+      el('status').textContent = '等待本机确认…'
+      ask(
+        '关闭窗口时收起到系统托盘？',
+        '本次运行中保留登录和终端，收起不会锁定。可从托盘打开或退出。' + host,
+        '启用',
+        (ok) => {
+          control.disabled = false
+          enabled = ok && !el('bad').checked
+          render(ok && !enabled)
+          control.focus()
+        },
+      )
+    }
+    const info = () =>
+      ask(
+        '桌面诊断',
+        'VibeOne 0.1.0 · Electron 45.8.2\n' +
+          el('window').textContent +
+          '\n可用插件 9 · 终端 1 · 网页 0\n' +
+          host,
+        '知道了',
+      )
+    el('info').onclick = el('diag').onclick = info
+    el('hide').onclick = () => {
+      hidden = true
+      render()
+      el('restore').focus()
+    }
+    el('restore').onclick = () => {
+      hidden = false
+      render()
+      el('switch').focus()
+    }
+    const quit = () => {
+      ended = true
+      enabled = false
+      render()
+      el('restart').focus()
+    }
+    el('close').onclick = () => (enabled ? el('hide').click() : quit())
+    el('quit').onclick = () =>
+      ask('退出桌面？', '请先保存草稿。窗口与本机终端将关闭。' + host, '退出桌面', (ok) => {
+        if (ok) quit()
+      })
+    el('restart').onclick = () => {
+      ended = false
+      hidden = false
+      render()
+      el('switch').focus()
+    }
+    render()
+  </script>
+</html>
