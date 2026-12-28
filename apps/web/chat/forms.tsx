@@ -160,12 +160,14 @@ function MemberChoices({
 export function Start({
   agents,
   initial,
+  blocked = false,
   apply,
   open,
   busy,
 }: {
   agents: Agent[]
   initial: string
+  blocked?: boolean
   apply: Apply
   open: (id: string) => void
   busy: boolean
@@ -178,6 +180,7 @@ export function Start({
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        if (blocked) return
         void apply({ type: 'session.create', title: text, agentIds: ids }, open)
       }}
     >
@@ -193,7 +196,10 @@ export function Start({
       <MemberChoices {...{ agents, ids, setIds, busy }} />
       <div className="actions">
         <small>{bytes(text) > 240 ? '名称超过 240 字节' : ids.length + ' / 8 名成员'}</small>
-        <button className="primary" disabled={busy || !ids.length || !text || bytes(text) > 240}>
+        <button
+          className="primary"
+          disabled={busy || blocked || !ids.length || !text || bytes(text) > 240}
+        >
           {ids.length > 1 ? '创建会话组' : '创建对话'}
         </button>
       </div>

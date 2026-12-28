@@ -1,7 +1,15 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Handoff, quote } from './handoff.tsx'
-import { ArrowRightLeft, ArrowDown, Copy, MessageSquareQuote, Share2, Square } from 'lucide-react'
+import {
+  MessageSquarePlus,
+  ArrowRightLeft,
+  ArrowDown,
+  Copy,
+  MessageSquareQuote,
+  Share2,
+  Square,
+} from 'lucide-react'
 import {
   active,
   statuses,
@@ -114,6 +122,7 @@ export function Transcript({
   drafts,
   notify,
   share,
+  fork,
   follow,
 }: {
   host: Host
@@ -125,6 +134,7 @@ export function Transcript({
   drafts: Drafts
   notify: (s: string) => void
   share?: (text: string) => void
+  fork?: (text: string) => void
   follow: { current: boolean }
 }) {
   const { turns } = history
@@ -169,7 +179,7 @@ export function Transcript({
   const [handoff, route] = useState<{ from: Agent; answer: string }>()
   function actions(text: string, from?: Agent) {
     return (
-      <div className="row tools">
+      <div className="row wrap tools">
         <button onClick={() => void copy(text)}>
           <Copy />
           复制
@@ -186,6 +196,12 @@ export function Transcript({
           >
             <MessageSquareQuote />
             引用
+          </button>
+        )}
+        {fork && text.trim() && (
+          <button disabled={busy} onClick={() => fork(quote(text))}>
+            <MessageSquarePlus />
+            引用新建
           </button>
         )}
         {apply && from && agents.length > 1 && (

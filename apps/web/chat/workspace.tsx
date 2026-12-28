@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import {
   engineName,
+  bytes,
   HostError,
   match,
   type Agent,
@@ -273,6 +274,11 @@ export function Workspace({
     replaceProfile(next)
     if (select) open('', select)
   }
+  function fork(text: string) {
+    quote(text)
+    dialog('fork')
+  }
+  const canQuote = !!quotation.trim() && !quotation.includes('\0') && bytes(quotation) <= 32000
   function start(a?: Agent) {
     select(a)
     dialog('start')
@@ -732,6 +738,7 @@ export function Workspace({
                           }
                         : undefined
                     }
+                    fork={writable ? fork : undefined}
                     apply={canSend ? apply : undefined}
                   />
                 )}
@@ -955,13 +962,10 @@ export function Workspace({
                   drafts.insert(text)
                   dialog()
                 }}
-                fork={(text) => {
-                  quote(text)
-                  dialog('fork')
-                }}
+                fork={fork}
               />
             )}
-            {(modal === 'fork' || modal === 'kickoff') && writable && quotation && (
+            {(modal === 'fork' || modal === 'kickoff') && writable && (
               <>
                 {modal === 'kickoff' ? (
                   <>
@@ -969,11 +973,28 @@ export function Workspace({
                     <p className="outgoing-text">{quotation}</p>
                   </>
                 ) : (
-                  <small>新对话使用独立上下文。确认成员后，引用将放入新草稿。</small>
+                  <>
+                    <label>
+                      核对引用
+                      <textarea
+                        rows={mobile ? 2 : 5}
+                        value={quotation}
+                        disabled={busy}
+                        onChange={(e) => quote(e.target.value)}
+                      />
+                    </label>
+                    <small className={canQuote ? '' : 'danger'}>
+                      {bytes(quotation)} / 32000 字节 ·{' '}
+                      {canQuote
+                        ? '新对话使用独立上下文。确认成员后，引用将放入新草稿。'
+                        : '请填写有效内容并检查长度。'}
+                    </small>
+                  </>
                 )}
                 <Start
                   initial="steward"
                   {...{ agents, apply, busy }}
+                  blocked={!canQuote}
                   open={(newId) => {
                     drafts.data.set(newId, { text: quotation })
                     open(newId)

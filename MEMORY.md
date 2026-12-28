@@ -1060,3 +1060,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Run the destructive-action checks inside disposable databases for every browser lab. The read-only role, exact Unicode text, guard conflicts and lost receipts passed on both Hosts.
 - A lazy read-only pane replaces details and becomes a dialog below 1180px. Verified page replacement, retries, dismissal, archive, viewer mode and manual quotes on both Hosts with 42 turns.
 - The prototype now checks destination review, cancellation, edits, blank content and explicit confirmation in light and dark modes.
+- Any readable turn can supply a quote for a new ordinary draft with a fresh SDK context. Both Hosts passed blank, oversize, cancel, mobile, viewer and no-send checks.
