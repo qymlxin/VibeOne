@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { _electron } from 'playwright'
 import binary from 'electron'
+import { Resvg } from '@resvg/resvg-js'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
 const dir = mkdtempSync(join(tmpdir(), 'vo-tool-check-'))
@@ -70,6 +71,10 @@ try {
   git('add', 'README.md')
   writeFileSync(file, 'working change\n')
   writeFileSync(join(project, 'manual.txt'), 'new file\n')
+  const sample = new Resvg(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="112"><rect x="0" y="0" width="180" height="112" fill="#2960ff" rx="12"/><circle cx="90" cy="56" r="25" fill="#eef3ff"/></svg>',
+  )
+  writeFileSync(join(project, 'sample.png'), sample.render().asPng())
   const origin = await start(server)
   const site = await start(preview)
   app = await _electron.launch({
@@ -131,6 +136,7 @@ try {
     /请点击本机工具区/,
   )
   await shot('tools-manager')
+  await click('启用图片预览')
   await click('启用文件操作')
   await click('打开操作')
   await panel.getByLabel('操作文件路径').fill('notes.txt')
@@ -185,6 +191,17 @@ try {
   await shot('tools-editor')
   await click('关闭编辑')
   await click('打开搜索')
+  await panel.getByLabel('搜索工作目录').fill('sample.png')
+  await panel.getByLabel('搜索工作目录').press('Enter')
+  await click('预览图片 sample.png')
+  await panel.waitForFunction(
+    () => document.querySelector('.raster-preview img')?.naturalWidth === 180,
+  )
+  await click('放大预览')
+  await visible('125%')
+  await shot('tools-image')
+  await click('适应窗口')
+  await click('关闭图片')
   await panel.getByLabel('搜索工作目录').fill('readme')
   await panel.getByLabel('搜索工作目录').press('Enter')
   await click('README.md')

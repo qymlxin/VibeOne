@@ -164,6 +164,11 @@ export function Supplement({ state, mode, open }) {
               </b>
               {!!x.line && <code>{x.text}</code>}
             </button>
+            {state.enabled.includes('image') && /\.(?:png|jpe?g|gif|webp)$/i.test(x.path) && (
+              <button onClick={() => open('image', x.path)} aria-label={'预览图片 ' + x.path}>
+                图片
+              </button>
+            )}
             {state.enabled.includes('editor') && (
               <button onClick={() => open('editor', x.path)} aria-label={'编辑 ' + x.path}>
                 编辑

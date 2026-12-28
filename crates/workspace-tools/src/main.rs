@@ -104,6 +104,7 @@ fn run() -> Result<Option<Value>, String> {
         "diff" => git::diff(&root, &req.path, req.staged, grant.as_deref()),
         "tree" => files::tree(&root, &req.path),
         "file" => files::file(&root, &req.path),
+        "image" => files::image(&root, &req.path),
         "search" => files::search(&root, &req.query, req.text),
         _ => Err("不支持此操作".into()),
     }?;

@@ -22,6 +22,8 @@ const CONFLICT: &str = "文件已更改或正在保存，请保留草稿并重�
 const CANNOT_SAVE: &str = "无法保存，请检查文件权限和磁盘空间";
 const INVALID_TEXT: &str = "只能编辑完整的 UTF-8 文本，最大 256 KiB";
 pub mod operations;
+mod raster;
+pub use raster::image;
 
 fn ambiguous(c: char) -> bool {
     c.is_control()

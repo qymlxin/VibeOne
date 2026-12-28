@@ -18,7 +18,7 @@ export function nativeRead(binary, root, action, body, signal) {
         cwd: '/',
         encoding: 'utf8',
         timeout: 9000,
-        maxBuffer: 2 * 1024 * 1024,
+        maxBuffer: (action === 'image' ? 6 : 2) * 1024 * 1024,
         signal,
       },
       (err, stdout) => {
@@ -38,6 +38,7 @@ export function nativeRead(binary, root, action, body, signal) {
 const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
+  image: ['image'],
   fileops: ['file', 'create', 'trash', 'recovery', 'recover', 'external'],
   compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
   changes: ['changes', 'file', 'diff', 'history'],
@@ -122,6 +123,7 @@ export class Requests {
     this.confirmChange = confirmChange
     this.generation = 0
     this.loading = new Set()
+    this.images = 0
   }
   revoke() {
     this.generation++
@@ -200,6 +202,7 @@ export class Requests {
       }
     }
     if (this.loading.size >= 8) throw Error('文件加载较多，请稍后重试')
+    if (action === 'image' && this.images >= 2) throw Error('图片正在加载，请稍后重试')
     const input = {
       path: action === 'artifacts' ? body?.path : (url.searchParams.get('path') ?? '.'),
       staged: url.searchParams.get('staged') === 'true',
@@ -210,6 +213,7 @@ export class Requests {
       input.repository = reference(root.repository)
     const controller = new AbortController()
     this.loading.add(controller)
+    if (action === 'image') this.images++
     try {
       const result = await nativeRead(
         this.binary,
@@ -229,6 +233,7 @@ export class Requests {
       return capture(this.roots, root, body.key, result)
     } finally {
       this.loading.delete(controller)
+      if (action === 'image') this.images--
     }
   }
   // Serialize the complete review, prompt and publication. Revalidate after

@@ -457,3 +457,16 @@ test('linked Git metadata uses an explicit main-directory grant without granting
   assert.equal(roots.view().repository, undefined)
   await assert.rejects(request('history'), /主仓库/)
 })
+
+test('image previews do not confer file, Git or mutation grants', async (t) => {
+  const { project, roots, current, jobs, call } = fixture(t)
+  const request = (action) => jobs.run('image', current, '/sessions/' + current + '/' + action)
+  await assert.rejects(request('image?path=sample.txt'), /未授权/)
+  roots.enable('image', true)
+  writeFileSync(join(project, 'example.png'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+  await assert.rejects(call('image?path=example.png'), /无权限/)
+  for (const action of ['file?path=sample.txt', 'tree', 'changes', 'create', 'trash']) {
+    await assert.rejects(request(action), /无权限/)
+  }
+  await assert.rejects(request('image?path=example.png'), /有效/)
+})
