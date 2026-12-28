@@ -5,6 +5,21 @@ const identifier = z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12
 const text = (max: number) =>
   z.string().refine((v) => !!v.trim() && !v.includes('\0') && Buffer.byteLength(v) <= max)
 const engine = z.enum(['codex', 'claude'])
+const jpeg = z
+  .string()
+  .min(8)
+  .max(699052)
+  .refine((value) => {
+    const data = Buffer.from(value, 'base64')
+    return (
+      data.length <= 512 * 1024 &&
+      data.toString('base64') === value &&
+      data[0] === 255 &&
+      data[1] === 216 &&
+      data.at(-2) === 255 &&
+      data.at(-1) === 217
+    )
+  })
 const claim = z.strictObject({
   id: identifier,
   lease: z.string().regex(/^[a-f0-9]{64}$/i),
@@ -15,6 +30,7 @@ const claim = z.strictObject({
   engine,
   text: text(32000),
   context: text(1024).optional(),
+  images: z.array(jpeg).min(1).max(2).optional(),
   effort: z.enum(['low', 'medium', 'high']).optional(),
 })
 const state = z.strictObject({ cancel: z.boolean() })
@@ -77,7 +93,7 @@ export function connect({ origin, project, instance, keys, nodeKey }: Settings):
       const { value, done } = await reader.read()
       if (done) break
       bytes += value.byteLength
-      if (bytes > 256 * 1024) {
+      if (bytes > (route === 'poll' ? 2 * 1024 * 1024 : 256 * 1024)) {
         await reader.cancel()
         throw new HostError(413)
       }
@@ -89,7 +105,7 @@ export function connect({ origin, project, instance, keys, nodeKey }: Settings):
     async poll(signal) {
       const item = claim
         .nullable()
-        .parse(await post('poll', { instance, engines, inputs: ['effort'] }, signal))
+        .parse(await post('poll', { instance, engines, inputs: ['effort', 'jpeg'] }, signal))
       if (item && !keys[item.engine]) throw new HostError(409)
       return item
     },

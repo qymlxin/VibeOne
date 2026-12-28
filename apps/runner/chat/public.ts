@@ -10,6 +10,7 @@ export interface Input {
   context?: string
   prompt: string
   effort?: Claim['effort']
+  images?: Claim['images']
 }
 export interface Output {
   bind(id: string): void

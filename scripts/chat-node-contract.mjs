@@ -3,10 +3,19 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readFileSync,
+  statSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { imageFixture } from './chat-fixture.mjs'
 import { connect } from '../apps/runner/chat/host.ts'
 import { runTurn } from '../apps/runner/chat/node.ts'
 import { settings } from '../apps/runner/chat/settings.ts'
@@ -68,7 +77,17 @@ function doubles(privateValues) {
         yield { type: 'turn.completed', usage }
       }
       return {
-        async runStreamed(_prompt, { signal }) {
+        async runStreamed(prompt, { signal }) {
+          if (Array.isArray(prompt)) {
+            assert.equal(prompt[0].type, 'text')
+            record.files = prompt.slice(1).map((part) => {
+              assert.equal(part.type, 'local_image')
+              assert.ok(part.path.startsWith(record.home + '/vo-input-'))
+              assert.equal(statSync(part.path).mode & 0o777, 0o600)
+              assert.equal(readFileSync(part.path, 'base64'), imageFixture)
+              return part.path
+            })
+          }
           return { events: stream(signal) }
         },
       }
@@ -78,7 +97,7 @@ function doubles(privateValues) {
       resumeThread: (id, options) => open(options, id),
     }
   }
-  function claude({ options }) {
+  function claude({ options, prompt }) {
     const record = opening(
       'claude',
       options.env.HOME,
@@ -91,6 +110,16 @@ function doubles(privateValues) {
         record.closed = true
       },
       async *[Symbol.asyncIterator]() {
+        if (typeof prompt !== 'string') {
+          const items = await Array.fromAsync(prompt)
+          assert.equal(items.length, 1)
+          const blocks = items[0].message.content
+          assert.equal(blocks[0].type, 'text')
+          record.images = blocks.slice(1).map((b) => b.source)
+          assert.deepEqual(record.images, [
+            { type: 'base64', media_type: 'image/jpeg', data: imageFixture },
+          ])
+        }
         yield { type: 'system', subtype: 'init', session_id: record.id }
         yield {
           type: 'assistant',
@@ -272,14 +301,30 @@ export async function verifyNode({ origin, peer, admin, viewer, node, kind }) {
       )
       assert.equal(next.effort, effort)
     }
-    const failed = await send(group)
+    privateValues.add(imageFixture)
+    const picture = (agentId) =>
+      command({
+        type: 'turn.dispatch',
+        id: group,
+        agentIds: [agentId],
+        text: '查看测试色块',
+        images: [imageFixture],
+      })
+    const codexImage = await execute(group, await picture('steward'))
+    assert.equal(codexImage.files.length, 1)
+    assert.ok(!existsSync(codexImage.files[0]))
+    const claudeImage = await execute(group, await picture(claude))
+    assert.equal(claudeImage.images.length, 1)
+    const failed = await picture('steward')
     const held = await send(group)
-    await execute(group, failed, 'failure')
+    const failure = await execute(group, failed, 'failure')
+    assert.ok(!existsSync(failure.files[0]))
     assert.ok((await fresh().host.poll(AbortSignal.timeout(8000))) === null)
     await command({ type: 'session.pause', id: group, value: false })
     const resumed = await execute(group, held)
     assert.ok(resumed.resumed === steward.id)
-    await execute(group, await send(group), 'cancel')
+    const cancelled = await execute(group, await picture('steward'), 'cancel')
+    assert.ok(!existsSync(cancelled.files[0]))
     await execute(personal, await send(personal), 'missing')
     assert.ok(fake.calls.filter((c) => c.engine === 'claude').every((c) => c.closed))
     for (const id of [group, personal]) await command({ type: 'session.archive', id, value: true })

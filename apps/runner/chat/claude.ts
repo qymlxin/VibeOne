@@ -3,13 +3,14 @@ import {
   type HookCallback,
   type Options,
   type SDKMessage,
+  type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import { isAbsolute } from 'node:path'
 import { allowedPath, environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
 export type ClaudeFactory = (args: {
-  prompt: string
+  prompt: string | AsyncIterable<SDKUserMessage>
   options: Options
 }) => AsyncIterable<SDKMessage> & { close(): void }
 export function options(input: Input): Options {
@@ -58,8 +59,29 @@ export function options(input: Input): Options {
     maxTurns: 32,
   }
 }
+async function* withImages(input: Input): AsyncGenerator<SDKUserMessage> {
+  input.controller.signal.throwIfAborted()
+  yield {
+    type: 'user',
+    parent_tool_use_id: null,
+    message: {
+      role: 'user',
+      content: [
+        { type: 'text', text: input.prompt },
+        ...(input.images ?? []).map((data) => ({
+          type: 'image' as const,
+          source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data },
+        })),
+      ],
+    },
+  }
+}
+
 export async function claude(input: Input, output: Output, run: ClaudeFactory = query) {
-  const stream = run({ prompt: input.prompt, options: options(input) })
+  const stream = run({
+    prompt: input.images ? withImages(input) : input.prompt,
+    options: options(input),
+  })
   let started = false,
     completed = false,
     partial = ''

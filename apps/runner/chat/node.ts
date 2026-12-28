@@ -123,6 +123,7 @@ export async function runTurn(
       edit: settings.edit,
       context: job.context,
       effort: job.effort,
+      images: job.images,
       prompt: 'Agent: ' + job.agentName + '\nRole: ' + job.role + '\n\n' + job.text,
     }
     const output: Output = {

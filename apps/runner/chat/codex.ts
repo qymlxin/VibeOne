@@ -1,10 +1,18 @@
-import { Codex, type CodexOptions, type ThreadEvent, type ThreadOptions } from '@openai/codex-sdk'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import {
+  Codex,
+  type Input as CodexInput,
+  type CodexOptions,
+  type ThreadEvent,
+  type ThreadOptions,
+} from '@openai/codex-sdk'
 import { environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
 type Stream = {
   runStreamed(
-    prompt: string,
+    prompt: CodexInput,
     options: { signal: AbortSignal },
   ): Promise<{ events: AsyncIterable<ThreadEvent> }>
 }
@@ -34,7 +42,28 @@ export async function codex(
   }
   const thread = input.context ? sdk.resumeThread(input.context, options) : sdk.startThread(options)
   const { signal } = input.controller
-  const { events } = await thread.runStreamed(input.prompt, { signal })
+  signal.throwIfAborted()
+  if (!input.images) return consume(thread, input.prompt, input, output)
+  // The SDK accepts local paths. Never use a user-supplied name or write to the checkout.
+  const dir = await mkdtemp(join(input.home, 'vo-input-'))
+  try {
+    const prompt: CodexInput = [{ type: 'text', text: input.prompt }]
+    for (const [i, data] of input.images.entries()) {
+      signal.throwIfAborted()
+      const path = join(dir, String(i) + '.jpg')
+      await writeFile(path, Buffer.from(data, 'base64'), { flag: 'wx', mode: 0o600 })
+      prompt.push({ type: 'local_image', path })
+    }
+    await consume(thread, prompt, input, output)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+async function consume(thread: Stream, prompt: CodexInput, input: Input, output: Output) {
+  const { signal } = input.controller
+  signal.throwIfAborted()
+  const { events } = await thread.runStreamed(prompt, { signal })
   let started = false,
     completed = false,
     final = false
