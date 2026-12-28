@@ -6,8 +6,10 @@ export function verifyTabs(env) {
     const a = await agent('claude')
     const ids = []
     const name = (n) => '规划 ' + (n + 1) + (n === 9 ? ' · 移动端栏目导航与文字截断验证' : '')
-    for (let n = 0; n < 10; n++)
-      ids.push(
+    // The Host breaks same-millisecond updates by descending creation order.
+    // Create the expected landing session last so login never opens a third tab.
+    for (let n = 9; n >= 0; n--)
+      ids.unshift(
         await command({
           type: 'session.create',
           title: name(n),
@@ -24,6 +26,7 @@ export function verifyTabs(env) {
       await expect(page.locator('header .caption')).toHaveText(name(n))
     }
     const input = page.getByLabel('消息', { exact: true })
+    await expect(page.locator('header .caption')).toHaveText(name(0))
     await select(0)
     await input.fill('规划的草稿')
     await select(1)
