@@ -68,6 +68,9 @@ pub fn resource(db: &Connection, p: &str, kind: &str, id: &str, user: &User) -> 
             let (record, skip) = id.split_once('.').ok_or(Error::Invalid)?;
             library(db, p, &user.id, Some(record), offset(skip)?)
         }
+        "inbox" if id == "current" => {
+            crate::commands::decisions::inbox(db, p, &user.id, crate::store::clock()?)
+        }
         "images" => Ok(json!({"images":crate::commands::images::read(db,p,id)?})),
         "queue" => {
             check(uuid(id))?;

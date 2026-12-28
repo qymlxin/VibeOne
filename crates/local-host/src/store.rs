@@ -71,6 +71,7 @@ pub fn open(path: &Path, policy: &Policy) -> Result<Connection> {
         check(app == 1448035121 && version == 1)?;
     }
     tx.execute_batch(include_str!("dispatch.sql"))?;
+    tx.execute_batch(include_str!("decisions.sql"))?;
     for p in policy.projects() {
         tx.execute("INSERT INTO agents VALUES (?1,'steward','管家','项目协调','codex') ON CONFLICT(project,id) DO NOTHING",[p])?;
     }
@@ -81,6 +82,17 @@ pub fn open(path: &Path, policy: &Policy) -> Result<Connection> {
 }
 
 pub fn expire(db: &Connection, now: i64) -> Result<()> {
+    db.execute(
+        "UPDATE tool_requests SET state='expired',prompt=NULL,response=NULL,updated=?1
+        WHERE prompt IS NOT NULL AND expires<=?1",
+        [now],
+    )?;
+    db.execute(
+        "UPDATE tool_requests SET state='cancelled',prompt=NULL,response=NULL,updated=?1
+        WHERE prompt IS NOT NULL AND (project,turn) IN
+        (SELECT project,id FROM turns WHERE expires<=?1)",
+        [now],
+    )?;
     db.execute(
         "UPDATE sessions SET paused=1,updated=?1 WHERE (project,id) IN
  (SELECT project,session FROM turns WHERE expires<=?1)",

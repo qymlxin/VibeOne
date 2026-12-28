@@ -144,6 +144,7 @@ struct Report {
     status: Option<String>,
     usage: Option<Usage>,
     error: Option<String>,
+    request: Option<crate::commands::decisions::Prompt>,
 }
 impl Report {
     fn validate(&self, finish: bool) -> Result<()> {
@@ -174,6 +175,7 @@ impl Report {
             )?;
         }
         if finish {
+            check(self.request.is_none())?;
             check(
                 self.answer.is_some()
                     && self.steps.is_some()
@@ -219,8 +221,17 @@ pub fn report(db: &Connection, p: &str, raw: &[u8], now: i64, finish: bool) -> R
     if !finish {
         db.execute("UPDATE turns SET answer=coalesce(?3,answer),steps=coalesce(?4,steps),expires=?5,updated=?6
  WHERE project=?1 AND id=?2",params![p,v.id,v.answer,steps,now+60_000,now])?;
-        return Ok(json!({"cancel":cancel}));
+        let mut result = json!({"cancel":cancel});
+        if !cancel && let Some(prompt) = v.request {
+            if let Some(answer) = crate::commands::decisions::observe(db, p, &v.id, prompt, now)? {
+                result["decision"] = answer;
+            }
+        } else {
+            crate::commands::decisions::retire(db, p, &v.id, now)?;
+        }
+        return Ok(result);
     }
+    crate::commands::decisions::retire(db, p, &v.id, now)?;
     let status = if cancel {
         "cancelled"
     } else {

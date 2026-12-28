@@ -1,3 +1,4 @@
+pub mod decisions;
 mod dispatch;
 pub mod images;
 use crate::{
@@ -70,6 +71,13 @@ enum Command {
         id: String,
         text: String,
         agent_ids: Vec<String>,
+    },
+    #[serde(rename = "turn.respond")]
+    Respond {
+        id: String,
+        request_id: String,
+        allow: bool,
+        answers: Option<Vec<decisions::Answer>>,
     },
     #[serde(rename = "turn.revise")]
     Revise {
@@ -296,6 +304,18 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             }
             id
         }
+        Command::Respond {
+            id,
+            request_id,
+            allow,
+            answers,
+        } => decisions::Reply {
+            turn: id,
+            request_id,
+            allow,
+            answers,
+        }
+        .commit(db, p, &user.id, now)?,
         Command::Revise { id, previous, text } => {
             dispatch::revise(db, p, user, &id, &previous, &text, now)?;
             id
@@ -310,6 +330,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             let next = match status.as_str() {
                 "queued" => "cancelled",
                 "running" => {
+                    decisions::retire(db, p, &id, now)?;
                     db.execute(
                         "UPDATE sessions SET paused=1 WHERE project=?1 AND id=?2",
                         params![p, session],
