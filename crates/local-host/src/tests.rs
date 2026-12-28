@@ -1,4 +1,5 @@
 mod decisions;
+mod insights;
 mod search;
 use super::*;
 use axum::{

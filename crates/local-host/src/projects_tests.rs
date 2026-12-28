@@ -200,11 +200,16 @@ async fn nodes_history_and_devices_stay_in_one_active_project() {
         .owner(&path(&a, "devices"), json!({"action":"start"}), 200)
         .await;
     let peer = open(&f.dir);
+    let report = path(&a, "resources/insights/current");
+    let metrics = f.owner(&report, Value::Null, 200).await;
+    assert_eq!(metrics["members"], 1);
+    assert_eq!(metrics["total"]["turns"], 1);
     let lookup = path(&a, "lookup");
     let result = f.owner(&lookup, json!({"query":"complete"}), 200).await;
     assert_eq!(result["items"][0]["sessionId"], s);
     f.owner(MANAGE, archive, 200).await;
     call(&peer, &f.owner, &lookup, json!({"query":"complete"}), 403).await;
+    call(&peer, &f.owner, &report, Value::Null, 403).await;
     call(&peer, &ka, &poll(&a), work.clone(), 401).await;
     for op in ["space", &history, "resources/library/0", "devices"] {
         call(&peer, &f.owner, &path(&a, op), Value::Null, 403).await;

@@ -91,6 +91,18 @@ impl Reader {
                 && before.as_deref().is_none_or(commands::uuid),
         )?;
         let needle = query.to_ascii_lowercase();
+        self.snapshot(project, owner, move |db, p, stop| {
+            scan(db, p, &needle, before.as_deref(), stop)
+        })
+        .await
+    }
+
+    pub async fn snapshot(
+        &self,
+        project: &str,
+        owner: Option<String>,
+        read: impl FnOnce(&Connection, &str, &dyn Fn() -> bool) -> Result<Value> + Send + 'static,
+    ) -> Result<Value> {
         let p = project.to_owned();
         let stop = Stop(Arc::new(AtomicBool::new(false)));
         let cancelled = stop.0.clone();
@@ -104,9 +116,11 @@ impl Reader {
                 if let Some(owner) = owner {
                     projects::name(&tx, &owner, &p)?;
                 }
-                let value = scan(&tx, &p, &needle, before.as_deref(), || {
-                    cancelled.load(Ordering::Relaxed) || Instant::now() >= deadline
-                })?;
+                let stopped = || cancelled.load(Ordering::Relaxed) || Instant::now() >= deadline;
+                if stopped() {
+                    return Err(Error::Unavailable);
+                }
+                let value = read(&tx, &p, &stopped)?;
                 tx.commit()?;
                 Ok(value)
             })

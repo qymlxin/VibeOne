@@ -167,6 +167,16 @@ impl Policy {
             .map(|m| m.role)
             .ok_or(Error::Forbidden)
     }
+    pub fn member_count(&self, p: &str) -> Result<usize> {
+        if self.managed(p) {
+            return Ok(1);
+        }
+        self.projects
+            .iter()
+            .find(|project| project.id == p)
+            .map(|project| project.members.len())
+            .ok_or(Error::Forbidden)
+    }
     pub fn solo_admin(&self, u: &User, p: &str) -> Result<()> {
         if self.projects.iter().any(|project| {
             project.id == p

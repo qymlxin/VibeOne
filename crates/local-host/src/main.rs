@@ -3,6 +3,7 @@ mod commands;
 mod config;
 mod devices;
 mod error;
+mod insights;
 mod node;
 #[cfg(unix)]
 mod personal;
@@ -163,6 +164,24 @@ impl Host {
                     None
                 };
                 self.reader.lookup(p, owner, &data).await?
+            }
+            ["projects", p, "resources", "insights", id] if get => {
+                if *id != "current" {
+                    return Err(Error::Missing);
+                }
+                let managed = self.policy.managed(p);
+                let owner = if managed {
+                    Some(self.policy.user(&credential)?.id.clone())
+                } else {
+                    None
+                };
+                let members = self.policy.member_count(p)?;
+                let configured = managed || self.policy.has_runner(p);
+                self.reader
+                    .snapshot(p, owner, move |db, p, stop| {
+                        insights::read(db, p, members, configured, store::clock()?, stop)
+                    })
+                    .await?
             }
             ["projects", p, tail @ ..] => {
                 let user = self.policy.user(&credential)?;
