@@ -1,0 +1,62 @@
+.chat-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 4px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scroll-padding-inline: 10px;
+}
+.chat-tabs > div {
+  display: flex;
+  flex: none;
+  max-width: min(190px, 68%);
+  color: var(--fg-muted);
+  border-radius: 8px;
+  align-items: center;
+}
+.chat-tabs > div:hover {
+  background: var(--accent);
+  color: var(--fg);
+}
+.chat-tabs > div.current {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.chat-tabs button {
+  font-size: 12px;
+  padding: 5px 6px 5px 10px;
+  height: 30px;
+}
+.chat-tabs [role='tab']:hover {
+  background: none;
+}
+.chat-tabs button:last-child {
+  flex: none;
+  height: 24px;
+  padding: 5px;
+  margin-right: 3px;
+}
+.chat-tabs i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  flex: none;
+}
+@media (max-width: 759px) {
+  .chat-tabs {
+    padding: 3px 8px 4px;
+    scrollbar-width: none;
+  }
+  .chat-tabs button {
+    height: 34px;
+  }
+  .chat-tabs button:last-child {
+    padding: 8px;
+    height: 30px;
+  }
+}

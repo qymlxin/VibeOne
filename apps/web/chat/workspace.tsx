@@ -48,6 +48,7 @@ import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
 import { Composer, Drafts } from './composer.tsx'
 import { Transcript, goTo, useHistory } from './transcript.tsx'
+import { ChatTabs } from './tabs.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
@@ -565,6 +566,12 @@ export function Workspace({
               )}
             </div>
           </header>
+          <ChatTabs
+            project={pid}
+            sessions={space.data?.sessions}
+            selected={sid}
+            {...{ open, busy }}
+          />
           {space.isError && (
             <div className="error" role="alert">
               项目未同步，显示上次结果。<button onClick={() => void space.refetch()}>重试</button>
@@ -637,7 +644,12 @@ export function Workspace({
                 <div className="banner">队列已暂停。{writable && pause(session)}</div>
               )}
               <WindowBar reading={reading} />
-              <div className={'conversation' + (!session.turnCount ? ' empty' : '')}>
+              <div
+                id="chat-panel"
+                role="region"
+                aria-label={session.title}
+                className={'conversation' + (!session.turnCount ? ' empty' : '')}
+              >
                 {history.pending ? (
                   <p className="center">正在读取对话…</p>
                 ) : !session.turnCount && !reading.point ? (
