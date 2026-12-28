@@ -19,7 +19,9 @@ export type Session = {
   active: boolean
 }
 export type Space = { agents: Agent[]; sessions: Session[]; engines: Engine[] }
+export type Effort = 'low' | 'medium' | 'high'
 export type Turn = {
+  dispatch?: { id: string; index: number; total: number; images: number; effort?: Effort }
   id: string
   seq: number
   text: string
@@ -45,6 +47,14 @@ export type Command =
   | { type: 'session.pin' | 'session.archive' | 'session.pause'; id: string; value: boolean }
   | { type: 'session.order'; id: string; previous: string[]; turnIds: string[] }
   | { type: 'turn.revise'; id: string; previous: string; text: string }
+  | {
+      type: 'turn.dispatch'
+      id: string
+      text: string
+      agentIds: string[]
+      effort?: Effort
+      images?: string[]
+    }
   | { type: 'turn.send'; id: string; text: string; agentId: string }
 
 export const engineName = { codex: 'Codex', claude: 'Claude Code' }

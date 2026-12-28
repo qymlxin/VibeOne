@@ -53,6 +53,64 @@ async function queueScenario({ page, click, command, request }) {
   await command({ type: 'session.clear', id, turnCount: 4 })
   await command({ type: 'session.archive', id, value: true })
 }
+async function dispatchScenario({ page, click, command, request }) {
+  const agent = await command({
+    type: 'agent.create',
+    name: '多人验证成员',
+    engine: 'claude',
+    role: '测试',
+  })
+  const id = await command({
+    type: 'session.create',
+    agentIds: ['steward', agent],
+    title: '协同评审',
+  })
+  await command({ type: 'session.pause', id, value: true })
+  await page.locator('nav').getByText('协同评审', { exact: true }).click()
+  const msg = page.getByLabel('消息', { exact: true })
+  await msg.fill('检验评审顺序')
+  await click('展开输入区')
+  assert.ok((await msg.boundingBox()).height > 170)
+  await click('收起输入区')
+  await page.getByLabel('推理强度').selectOption('high')
+  await click('选择多位接收者')
+  await page.getByRole('checkbox', { name: /多人验证成员/ }).check()
+  await click('应用选择')
+  await page.setViewportSize({ width: 320, height: 615 })
+  await button(page, '打开导航').waitFor()
+  const fits = () =>
+    page.evaluate(() =>
+      Array.from(document.querySelectorAll('.box,.compose-actions,.sheet')).every(
+        (e) => e.scrollWidth <= e.clientWidth + 1,
+      ),
+    )
+  await expect.poll(fits).toBe(true)
+  await click('发送')
+  const sheet = page.getByRole('dialog')
+  await expect(sheet).toContainText('多人验证成员')
+  await expect(sheet).toContainText('分别计费')
+  await expect.poll(fits).toBe(true)
+  await click('返回修改')
+  assert.equal((await request('sessions/' + id)).session.turnCount, 0)
+  await expect(msg).toHaveValue('检验评审顺序')
+  await msg.press('Enter')
+  await click('确认并排队')
+  await expect(msg).toHaveValue('')
+  const { turns } = await request('sessions/' + id)
+  assert.deepEqual(
+    turns.map((t) => t.agentId),
+    ['steward', agent],
+  )
+  assert.deepEqual(
+    turns.map((t) => t.dispatch.effort),
+    ['high', 'high'],
+  )
+  await expect(page.locator('#turn-2')).toContainText('指派 2/2')
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await command({ type: 'session.clear', id, turnCount: 2 })
+  await command({ type: 'session.archive', id, value: true })
+}
+
 export async function verifyWorkbenchUI({ origin, peer, admin }) {
   const browser = await chromium.launch({ channel: process.env.VIBEONE_BROWSER || undefined })
   try {
@@ -80,6 +138,7 @@ export async function verifyWorkbenchUI({ origin, peer, admin }) {
     await click('连接')
     await page.locator('header').waitFor()
     await queueScenario({ page, click, command, request })
+    await dispatchScenario({ page, click, command, request })
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

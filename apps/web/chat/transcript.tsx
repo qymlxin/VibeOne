@@ -11,6 +11,7 @@ import {
   type Session,
   type Turn,
 } from './host.ts'
+import { effortLabels } from './dispatch.tsx'
 import { Avatar } from './avatar.tsx'
 import { date, type Apply } from './ui.tsx'
 import type { Drafts } from './composer.tsx'
@@ -250,6 +251,10 @@ export function Transcript({
                 <div className="question">
                   <small>
                     {t.author} · {date(t.createdAt)}
+                    {t.dispatch &&
+                      t.dispatch.total > 1 &&
+                      ' · 指派 ' + t.dispatch.index + '/' + t.dispatch.total}
+                    {t.dispatch?.effort && ' · 强度 ' + effortLabels[t.dispatch.effort]}
                   </small>
                   <div className="bubble">{t.text}</div>
                   {actions(t.text)}

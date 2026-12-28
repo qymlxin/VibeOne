@@ -1,5 +1,15 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUp, AtSign, ChevronDown, Paperclip, Slash, X } from 'lucide-react'
+import {
+  UsersRound,
+  Maximize2,
+  Minimize2,
+  ArrowUp,
+  AtSign,
+  ChevronDown,
+  Paperclip,
+  Slash,
+  X,
+} from 'lucide-react'
 import {
   bytes,
   engineName,
@@ -7,14 +17,16 @@ import {
   trigger,
   type Agent,
   type Engine,
+  type Effort,
   type Session,
   type Trigger,
 } from './host.ts'
+import { Recipients, ConfirmDispatch, EffortSelect } from './dispatch.tsx'
 import { Avatar } from './avatar.tsx'
 import type { Apply } from './ui.tsx'
 // Only explicit mentions and handoffs pin the recipient. Plain drafts follow
 // a change of the session default, including while this composer is unmounted.
-type Draft = { text: string; agentId?: string }
+type Draft = { text: string; agentId?: string; recipients?: string[]; effort?: Effort }
 export class Drafts {
   readonly data = new Map<string, Draft>()
   insert?: (text: string, recipient?: string) => void
@@ -65,22 +77,29 @@ export function Composer({
 }) {
   const saved = drafts.data.get(session.id)
   const [draft, set] = useState<Draft>(saved ?? { text: '' })
+  const [panel, display] = useState<'choose' | 'confirm'>()
+  const [expanded, expand] = useState(false)
   const [suggest, show] = useState<Trigger>(),
     [index, pick] = useState(0),
     [problem, warn] = useState('')
   const current = draft.agentId ? agents.find((a) => a.id === draft.agentId) : agents[0]
-  const online = current && engines.includes(current.engine)
+  const ids = draft.recipients ?? (current ? [current.id] : [])
+  const receivers = ids.map((id) => agents.find((a) => a.id === id)).filter((a): a is Agent => !!a)
+  const matched = ids.length === receivers.length && !!current
+  const online = matched && receivers.every((a) => engines.includes(a.engine))
+  const multi = ids.length > 1
+  const capacity = 20 - session.queued
   const input = useRef<HTMLTextAreaElement>(null),
     file = useRef<HTMLInputElement>(null)
   const pendingCaret = useRef<{ draft: Draft; position: number } | undefined>(undefined)
   const length = bytes(draft.text.trim())
   const valid =
-    !!current &&
+    matched &&
     length > 0 &&
     length <= 32000 &&
     !busy &&
     !draft.text.includes('\0') &&
-    session.queued < 20
+    capacity >= ids.length
   const options: Option[] = !suggest
     ? []
     : (suggest.kind === '@'
@@ -107,6 +126,8 @@ export function Composer({
     if (!suggest) return
     change(
       {
+        ...draft,
+        recipients: option.agent ? undefined : draft.recipients,
         text: draft.text.slice(0, suggest.from) + option.text + draft.text.slice(suggest.to),
         agentId: option.agent?.id ?? draft.agentId,
       },
@@ -123,7 +144,7 @@ export function Composer({
   useLayoutEffect(() => {
     const el = input.current!
     el.style.height = '0px'
-    el.style.height = Math.max(54, Math.min(180, el.scrollHeight + 3)) + 'px'
+    el.style.height = expanded ? '42dvh' : Math.max(54, Math.min(180, el.scrollHeight + 3)) + 'px'
     // Set the caret with the matching value commit. A later animation frame
     // could overwrite a fresh user selection just before replacement input.
     if (pendingCaret.current?.draft === draft) {
@@ -137,7 +158,15 @@ export function Composer({
       const text = d.text + (d.text ? '\n' : '') + chunk
       if (bytes(text) > 32000 || text.includes('\0'))
         throw Error('合并草稿超过 32,000 字节或含无效字符，请缩短或修改正文。')
-      change({ text, agentId: recipient ?? d.agentId }, text.length)
+      change(
+        {
+          ...d,
+          text,
+          recipients: recipient ? undefined : d.recipients,
+          agentId: recipient ?? d.agentId,
+        },
+        text.length,
+      )
       show(undefined)
     }
     return () => {
@@ -163,11 +192,21 @@ export function Composer({
   }
   function send() {
     if (!valid) return
+    if (multi) display('confirm')
+    else submit()
+  }
+  function submit() {
+    if (!valid || !current) return
+    display(undefined)
+    const text = draft.text.trim()
     void apply(
-      { type: 'turn.send', id: session.id, text: draft.text.trim(), agentId: current.id },
+      multi || draft.effort
+        ? { type: 'turn.dispatch', id: session.id, text, agentIds: ids, effort: draft.effort }
+        : { type: 'turn.send', id: session.id, text, agentId: current.id },
       () => {
         if (drafts.data.get(session.id) === draft) {
-          const cleared = { text: '', agentId: draft.agentId }
+          const cleared = { text: '', agentId: draft.agentId, effort: draft.effort }
+          expand(false)
           change(cleared, 0)
           show(undefined)
           follow()
@@ -177,8 +216,32 @@ export function Composer({
   }
   return (
     <div className="compose read">
+      {panel === 'choose' && (
+        <Recipients
+          {...{ agents, ids, engines, busy, capacity }}
+          close={() => display(undefined)}
+          choose={(next) => {
+            display(undefined)
+            change(
+              { ...draft, agentId: next[0], recipients: next.length > 1 ? next : undefined },
+              draft.text.length,
+            )
+          }}
+        />
+      )}
+      {panel === 'confirm' && (
+        <ConfirmDispatch
+          agents={receivers}
+          {...{ busy, engines, valid }}
+          text={draft.text.trim()}
+          effort={draft.effort}
+          images={0}
+          close={() => display(undefined)}
+          send={submit}
+        />
+      )}
       <div
-        className="box"
+        className={'box' + (expanded ? ' expanded' : '')}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault()
@@ -209,6 +272,17 @@ export function Composer({
             {!options.length && <small>无匹配项，按 Esc 继续输入</small>}
           </div>
         )}
+        <button
+          className="icon compose-expand"
+          aria-label={expanded ? '收起输入区' : '展开输入区'}
+          title={expanded ? '收起输入区' : '展开输入区'}
+          onClick={() => {
+            expand(!expanded)
+            input.current?.focus()
+          }}
+        >
+          {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+        </button>
         <textarea
           aria-label="消息"
           ref={input}
@@ -258,7 +332,7 @@ export function Composer({
             }
           }}
         />
-        <div className="row">
+        <div className="row compose-actions">
           <input
             hidden
             type="file"
@@ -287,14 +361,34 @@ export function Composer({
           </button>
           <button
             className="target"
-            aria-label={current ? '选择成员，当前 ' + current.name : '重新选择成员'}
+            aria-label={
+              multi
+                ? '选择单人，当前 ' + ids.length + ' 人'
+                : current
+                  ? '选择成员，当前 ' + current.name
+                  : '重新选择成员'
+            }
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => menu('@')}
           >
             <AtSign />
-            <span className="cut">{current?.name ?? '请选择成员'}</span>
+            <span className="cut">
+              {multi ? ids.length + ' 人' : (current?.name ?? '请选择成员')}
+            </span>
             <ChevronDown size={13} />
           </button>
+          {(agents.length > 1 || multi) && (
+            <button
+              className="icon multiple"
+              title="多人指派"
+              aria-label="选择多位接收者"
+              aria-pressed={multi}
+              onClick={() => display('choose')}
+            >
+              <UsersRound />
+            </button>
+          )}
+          <EffortSelect effort={draft.effort} onChange={(effort) => change({ ...draft, effort })} />
           {extras}
           <span className="grow" />
           {length > 25000 && (
@@ -319,9 +413,15 @@ export function Composer({
           </button>
         </div>
       )}
-      {current ? (
+      {ids.length > capacity && (
+        <small role="status">
+          还可排队 {capacity} 条，当前需要 {ids.length} 条。
+        </small>
+      )}
+      {matched && current ? (
         <small className="foot">
-          {local ? '本地' : '服务端'} Host · {engineName[current.engine]}{' '}
+          {local ? '本地' : '服务端'} Host ·{' '}
+          {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
           {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
           {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
         </small>
