@@ -5,7 +5,7 @@ import { tree } from './integrity.mjs'
 import { privateDirectory } from './lifecycle.mjs'
 
 let bundled
-function release() {
+export function release() {
   // The file inventory is in the trusted app archive, never in the writable
   // component directory or supplied by a web page.
   return (bundled ??= JSON.parse(readFileSync(new URL('./release.json', import.meta.url), 'utf8')))
