@@ -149,6 +149,24 @@ export async function verifyLoad(input) {
       },
     },
     space: { route: () => project + 'space', valid: validSpace },
+    overview: {
+      route: () => '/v1/me/activity/all/0',
+      valid: (data) =>
+        data.counts.active === 0 &&
+        data.counts.waiting === 0 &&
+        data.counts.recent === count &&
+        data.items.length === Math.min(count, 24) &&
+        new Set(data.items.map((s) => s.id)).size === data.items.length &&
+        data.items.every(
+          (s) =>
+            s.project === 'TEST' &&
+            counts.has(s.id) &&
+            !s.active &&
+            !s.paused &&
+            s.queued === 0 &&
+            Object.keys(s).length === 7,
+        ),
+    },
     healthz: { route: () => '/healthz', valid: (data) => data.status === 'ok' },
   }
   async function sample(scenario, client, wave) {

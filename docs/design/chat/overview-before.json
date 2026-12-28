@@ -1,0 +1,135 @@
+{
+  "kind": "local",
+  "replicas": 1,
+  "size": 25000,
+  "clients": 48,
+  "sessions": 64,
+  "pageSize": 40,
+  "seedMs": 8659.49,
+  "warmWaves": 5,
+  "firstWave": "after-process-readiness",
+  "report": {
+    "latestPage": {
+      "first": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 8.07,
+        "p95Ms": 11.56,
+        "p99Ms": 11.93
+      },
+      "warmup": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 6.58,
+        "p95Ms": 10.09,
+        "p99Ms": 10.32
+      },
+      "warm": {
+        "requests": 240,
+        "successes": 240,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 4.43,
+        "p95Ms": 8.19,
+        "p99Ms": 8.7
+      }
+    },
+    "space": {
+      "first": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 6.81,
+        "p95Ms": 10.96,
+        "p99Ms": 11.35
+      },
+      "warmup": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 3.83,
+        "p95Ms": 7.21,
+        "p99Ms": 7.5
+      },
+      "warm": {
+        "requests": 240,
+        "successes": 240,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 5.66,
+        "p95Ms": 10.14,
+        "p99Ms": 10.55
+      }
+    },
+    "overview": {
+      "first": {
+        "requests": 48,
+        "successes": 34,
+        "errors": 14,
+        "errorsByType": {
+          "HTTP_503": 14
+        },
+        "p50Ms": 7.84,
+        "p95Ms": 9.65,
+        "p99Ms": 9.77
+      },
+      "warmup": {
+        "requests": 48,
+        "successes": 37,
+        "errors": 11,
+        "errorsByType": {
+          "HTTP_503": 11
+        },
+        "p50Ms": 3.85,
+        "p95Ms": 6.4,
+        "p99Ms": 6.43
+      },
+      "warm": {
+        "requests": 240,
+        "successes": 180,
+        "errors": 60,
+        "errorsByType": {
+          "HTTP_503": 60
+        },
+        "p50Ms": 3.62,
+        "p95Ms": 6.06,
+        "p99Ms": 6.69
+      }
+    },
+    "healthz": {
+      "first": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 3.19,
+        "p95Ms": 3.9,
+        "p99Ms": 3.91
+      },
+      "warmup": {
+        "requests": 48,
+        "successes": 48,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 1.67,
+        "p95Ms": 2.1,
+        "p99Ms": 2.11
+      },
+      "warm": {
+        "requests": 240,
+        "successes": 240,
+        "errors": 0,
+        "errorsByType": {},
+        "p50Ms": 1.21,
+        "p95Ms": 3.7,
+        "p99Ms": 4.05
+      }
+    }
+  }
+}
