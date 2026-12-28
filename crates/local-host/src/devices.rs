@@ -85,21 +85,23 @@ pub async fn handle(host: &Host, route: &[&str], parts: &Parts, body: Body) -> R
             .and_then(|s| s.strip_prefix("Bearer "))
             .ok_or(Error::Unauthorized)?;
         let user = host.policy.user(&hash(primary.as_bytes()))?;
-        host.policy.member(user, project)?;
-        let (binding, _) = host.policy.device_identity(&user.id, project)?;
-        let owner = Owner {
-            project,
-            user: &user.id,
-            binding,
-        };
-        if get {
-            check(key.is_none())?;
-            host.transaction(|db, now| owner.list(db, now))?
-        } else {
-            let key = key.filter(|v| commands::uuid(v)).ok_or(Error::Invalid)?;
-            let action: Action = decode(&data)?;
-            host.transaction(|db, now| owner.update(db, now, key, action))?
-        }
+        host.transaction(|db, now| {
+            host.policy.project_role(db, user, project)?;
+            let (binding, _) = host.policy.device_identity(db, &user.id, project)?;
+            let owner = Owner {
+                project,
+                user: &user.id,
+                binding,
+            };
+            if get {
+                check(key.is_none())?;
+                owner.list(db, now)
+            } else {
+                let key = key.filter(|v| commands::uuid(v)).ok_or(Error::Invalid)?;
+                let action: Action = decode(&data)?;
+                owner.update(db, now, key, action)
+            }
+        })?
     } else if !get && route == ["devices", "claim"] {
         check(auth.is_none() && key.is_none())?;
         let input: Claim = decode(&data)?;
@@ -242,8 +244,8 @@ impl Record {
         .filter(|r| r.expires > now)
         .ok_or(Error::Unauthorized)
     }
-    fn project_name<'a>(&self, policy: &'a Policy) -> Result<&'a str> {
-        let (binding, name) = policy.device_identity(&self.owner, &self.project)?;
+    fn project_name(&self, policy: &Policy, db: &Connection) -> Result<String> {
+        let (binding, name) = policy.device_identity(db, &self.owner, &self.project)?;
         if binding != self.binding.as_slice() {
             return Err(Error::Unauthorized);
         }
@@ -252,7 +254,7 @@ impl Record {
 }
 fn claim(policy: &Policy, db: &Connection, now: i64, input: Claim) -> Result<Value> {
     let record = Record::load(db, &hash(input.code.as_bytes()), true, now)?;
-    record.project_name(policy)?;
+    record.project_name(policy, db)?;
     let token = secret::<32>()?;
     let verification = secret::<4>()?;
     db.execute(
@@ -274,7 +276,7 @@ fn access(
     route: &[&str],
 ) -> Result<Value> {
     let record = Record::load(db, digest, false, now)?;
-    let name = record.project_name(policy)?;
+    let name = record.project_name(policy, db)?;
     let p = record.project.as_str();
     match route {
         ["devices", "leave"] => {

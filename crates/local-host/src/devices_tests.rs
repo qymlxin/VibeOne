@@ -78,6 +78,14 @@ async fn pair(h: &Arc<Host>) -> (Value, Value, String) {
 async fn approval_restricts_reads_to_one_project_until_revoked() {
     let dir = TempDir::new().unwrap();
     let h = host(dir.path(), OWNER);
+    call(
+        &h,
+        READER,
+        "/v1/projects/VO/resources/inbox/current",
+        Value::Null,
+        403,
+    )
+    .await;
     let (issue, pending, auth) = pair(&h).await;
     assert_eq!(issue["expiresAt"], pending["expiresAt"]);
     assert_eq!(

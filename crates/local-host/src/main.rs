@@ -6,6 +6,7 @@ mod error;
 mod node;
 #[cfg(unix)]
 mod personal;
+mod projects;
 mod store;
 mod web;
 
@@ -76,14 +77,22 @@ impl Host {
             .and_then(|a| a.strip_prefix("Bearer "))
             .ok_or(Error::Unauthorized)?;
         let credential = config::hash(token.as_bytes());
-        if let ["nodes", p, _] = &route[..] {
-            self.policy.node(&credential, p)?;
+        // Static configuration is immutable. Personal projects can be archived
+        // while the body arrives, so resolve their membership inside the transaction.
+        let static_role = if let ["nodes", p, _] = &route[..] {
+            if !self.policy.managed(p) {
+                self.policy.node(&credential, p)?;
+            }
+            None
         } else {
             let user = self.policy.user(&credential)?;
-            if let ["projects", p, ..] = &route[..] {
-                self.policy.member(user, p)?;
+            match &route[..] {
+                ["projects", p, ..] if !self.policy.managed(p) => {
+                    Some(self.policy.member(user, p)?)
+                }
+                _ => None,
             }
-        }
+        };
         let key = one(headers, "idempotency-key")?;
         let query = parts.uri.query();
         if !matches!(&route[..], ["projects", _, "sessions", _]) {
@@ -99,45 +108,77 @@ impl Host {
                     .is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json"))
             }))?;
         }
-        let data = tokio::time::timeout(Duration::from_secs(10), to_bytes(body, 2 << 20))
+        let management = route == ["personal", "projects"];
+        if management && !get && one(headers, "origin")? != Some(self.policy.origin.as_str()) {
+            return Err(Error::Forbidden);
+        }
+        let max = if management { 4096 } else { 2 << 20 };
+        let data = tokio::time::timeout(Duration::from_secs(10), to_bytes(body, max))
             .await
             .map_err(|_| Error::Invalid)?
             .map_err(|_| Error::TooLarge)?;
         check(!get || data.is_empty())?;
         let answer = match &route[..] {
-            ["me"] if get => self.policy.me(self.policy.user(&credential)?),
-            ["projects", p, "space"] if get => {
-                self.transaction(|db, now| store::space(db, p, now, self.policy.has_runner(p)))?
-            }
-            ["projects", p, "sessions", id] if get => {
-                check(commands::uuid(id))?;
-                self.transaction(|db, _| store::detail(db, p, id, query))?
-            }
-            ["projects", p, "resources", kind, id] if get => {
+            ["me"] if get => {
                 let user = self.policy.user(&credential)?;
-                if matches!(*kind, "library" | "archive") {
-                    self.policy.solo_admin(user, p)?;
+                if self.policy.personal_root.is_some() {
+                    self.transaction(|db, _| projects::profile(db, &self.policy, user))?
+                } else {
+                    self.policy.me(user)
                 }
-                self.transaction(|db, _| additions::resource(db, p, kind, id, user))?
             }
-            ["projects", p, "commands"] if !get => {
+            ["personal", "projects"] => {
+                projects::manage(self, self.policy.user(&credential)?, key, &data, get)?
+            }
+            ["projects", p, tail @ ..] => {
                 let user = self.policy.user(&credential)?;
-                let role = self.policy.member(user, p)?;
-                let scope = commands::Scope {
-                    project: p,
-                    user,
-                    role,
-                };
                 self.transaction(|db, now| {
-                    commands::apply(db, scope, key.ok_or(Error::Invalid)?, &data, now)
+                    let role = match static_role {
+                        Some(role) => role,
+                        None => self.policy.project_role(db, user, p)?,
+                    };
+                    match tail {
+                        ["space"] if get => store::space(
+                            db,
+                            p,
+                            now,
+                            self.policy.has_runner(p) || self.policy.managed(p),
+                        ),
+                        ["sessions", id] if get => {
+                            check(commands::uuid(id))?;
+                            store::detail(db, p, id, query)
+                        }
+                        ["resources", kind, id] if get => {
+                            if *kind == "inbox" && role == config::Role::Viewer {
+                                return Err(Error::Forbidden);
+                            }
+                            if matches!(*kind, "library" | "archive") && !self.policy.managed(p) {
+                                self.policy.solo_admin(user, p)?;
+                            }
+                            additions::resource(db, p, kind, id, user)
+                        }
+                        ["commands"] if !get => {
+                            let scope = commands::Scope {
+                                project: p,
+                                user,
+                                role,
+                            };
+                            commands::apply(db, scope, key.ok_or(Error::Invalid)?, &data, now)
+                        }
+                        _ => Err(Error::Missing),
+                    }
                 })?
             }
-            ["nodes", p, "poll"] if !get => {
-                self.transaction(|db, now| node::poll(db, p, &data, now))?
-            }
-            ["nodes", p, action @ ("heartbeat" | "finish")] if !get => {
-                self.transaction(|db, now| node::report(db, p, &data, now, *action == "finish"))?
-            }
+            ["nodes", p, action] if !get => self.transaction(|db, now| {
+                if self.policy.managed(p) {
+                    projects::node(db, &self.policy, p, &credential)?;
+                }
+                match *action {
+                    "poll" => node::poll(db, p, &data, now),
+                    "heartbeat" | "finish" => node::report(db, p, &data, now, *action == "finish"),
+                    _ => Err(Error::Missing),
+                }
+            })?,
             _ => return Err(Error::Missing),
         };
         Ok(Json(answer).into_response())
@@ -233,6 +274,7 @@ async fn run() -> Result<()> {
         .map_err(|_| Error::Unavailable)?;
     let connection = store::open(&path, &policy)?;
     connection.execute_batch(include_str!("devices.sql"))?;
+    projects::install(&connection, &policy)?;
     let db = Mutex::new(connection);
     let host = Arc::new(Host { policy, db, web });
     let sweeper = host.clone();

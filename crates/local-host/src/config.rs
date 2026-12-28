@@ -51,6 +51,7 @@ pub struct Policy {
     users: HashMap<[u8; 32], User>,
     nodes: HashMap<[u8; 32], String>,
     projects: Vec<Project>,
+    pub personal_root: Option<std::fs::File>,
     pub origin: String,
     pub host: String,
 }
@@ -125,6 +126,7 @@ impl Policy {
             users,
             nodes,
             projects: cfg.projects,
+            personal_root: None,
             origin,
             host,
         })
@@ -175,23 +177,50 @@ impl Policy {
             Err(Error::Forbidden)
         }
     }
-    pub fn device_identity(&self, owner: &str, p: &str) -> Result<([u8; 32], &str)> {
+    pub fn default_name(&self) -> &str {
+        &self.projects[0].name
+    }
+    pub fn managed(&self, p: &str) -> bool {
+        self.personal_root.is_some() && crate::projects::valid_id(p)
+    }
+    pub fn project_role(&self, db: &rusqlite::Connection, user: &User, p: &str) -> Result<Role> {
+        if self.managed(p) {
+            crate::projects::name(db, &user.id, p)?;
+            Ok(Role::Admin)
+        } else {
+            self.member(user, p)
+        }
+    }
+    pub fn device_identity(
+        &self,
+        db: &rusqlite::Connection,
+        owner: &str,
+        p: &str,
+    ) -> Result<([u8; 32], String)> {
         let (credential, _) = self
             .users
             .iter()
             .find(|(_, u)| u.id == owner)
             .ok_or(Error::Unauthorized)?;
-        let project = self
-            .projects
-            .iter()
-            .find(|x| x.id == p)
-            .ok_or(Error::Unauthorized)?;
-        let role = project
-            .members
-            .iter()
-            .find(|m| m.id == owner)
-            .ok_or(Error::Unauthorized)?
-            .role;
+        let (name, role) = if self.managed(p) {
+            (
+                crate::projects::name(db, owner, p).map_err(|_| Error::Unauthorized)?,
+                Role::Admin,
+            )
+        } else {
+            let project = self
+                .projects
+                .iter()
+                .find(|x| x.id == p)
+                .ok_or(Error::Unauthorized)?;
+            let role = project
+                .members
+                .iter()
+                .find(|m| m.id == owner)
+                .ok_or(Error::Unauthorized)?
+                .role;
+            (project.name.clone(), role)
+        };
         let role = match role {
             Role::Admin => "admin",
             Role::Member => "member",
@@ -202,7 +231,7 @@ impl Policy {
             .chain_update(format!("{}\0{p}\0{owner}\0{role}\0", self.origin))
             .chain_update(credential)
             .finalize();
-        Ok((binding.into(), &project.name))
+        Ok((binding.into(), name))
     }
     pub fn me(&self, u: &User) -> Value {
         let projects: Vec<_> = self

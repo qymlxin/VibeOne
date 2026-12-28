@@ -137,7 +137,7 @@ pub fn load(path: &Path, origin: String, listen: SocketAddr) -> Result<(Policy, 
     let config = read(&root, "host.json", 2 << 20)?;
     let owner = read(&root, "owner.key", 4097)?;
     let node = read(&root, "node.key", 4097)?;
-    let policy = Policy::load(config.as_bytes(), origin, listen, |k| match k {
+    let mut policy = Policy::load(config.as_bytes(), origin, listen, |k| match k {
         "CHAT_OWNER" => Some(owner.clone()),
         "CHAT_NODE" => Some(node.clone()),
         _ => None,
@@ -155,5 +155,67 @@ pub fn load(path: &Path, origin: String, listen: SocketAddr) -> Result<(Policy, 
             Err(_) => return Err(Error::Invalid),
         }
     }
+    policy.personal_root = Some(root);
     Ok((policy, dir.join("chat.sqlite")))
+}
+
+// A prepared key belongs to exactly one project registration. A failed
+// database transaction removes the new file; no existing file is replaced.
+pub struct PreparedKey<'a> {
+    root: &'a File,
+    name: String,
+    pub digest: [u8; 32],
+    published: bool,
+}
+impl PreparedKey<'_> {
+    pub fn publish(mut self) {
+        self.published = true;
+    }
+}
+impl Drop for PreparedKey<'_> {
+    fn drop(&mut self) {
+        if !self.published {
+            let _ = unlinkat(self.root, self.name.as_str(), AtFlags::empty());
+        }
+    }
+}
+
+pub fn prepare_key<'a>(root: &'a File, id: &str) -> Result<PreparedKey<'a>> {
+    check(crate::projects::valid_id(id))?;
+    check(owned(&root.metadata().map_err(|_| Error::Invalid)?, 0o700))?;
+    let name = format!("node.{id}.key");
+    let raw = fresh_key()?;
+    let digest = crate::config::hash(raw.trim_end().as_bytes());
+    let fd = openat(
+        root,
+        name.as_str(),
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::RUSR | Mode::WUSR,
+    )
+    .map_err(|_| Error::Unavailable)?;
+    let key = PreparedKey {
+        root,
+        name,
+        digest,
+        published: false,
+    };
+    let mut file = File::from(fd);
+    check(valid_file(&file.metadata().map_err(|_| Error::Invalid)?))?;
+    file.write_all(raw.as_bytes())
+        .and_then(|_| file.sync_all())
+        .map_err(|_| Error::Unavailable)?;
+    rustix::fs::fsync(root).map_err(|_| Error::Unavailable)?;
+    Ok(key)
+}
+
+pub fn check_node_key(root: &File, id: &str, credential: &[u8; 32]) -> Result<()> {
+    if crate::projects::valid_id(id)
+        && root.metadata().is_ok_and(|m| owned(&m, 0o700))
+        && read(root, &format!("node.{id}.key"), 65)
+            .is_ok_and(|text| crate::config::hash(text.as_bytes()) == *credential)
+    {
+        Ok(())
+    } else {
+        Err(Error::Unauthorized)
+    }
 }
