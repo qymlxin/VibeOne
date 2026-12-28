@@ -1,3 +1,4 @@
+import { personalApp } from './personal.ts'
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   UsersRound,
@@ -128,6 +129,7 @@ export function Composer({
   const length = bytes(draft.text.trim())
   const valid =
     matched &&
+    (!personalApp || (online && !warning)) &&
     length > 0 &&
     length <= 32000 &&
     !busy &&
@@ -528,9 +530,11 @@ export function Composer({
               className="send icon"
               aria-label="发送"
               title={
-                warning || !online || session.paused
-                  ? 'Enter 排队 · Shift+Enter 换行'
-                  : 'Enter 发送 · Shift+Enter 换行'
+                personalApp && (!online || warning)
+                  ? '请先连接对应的本机智能体并核对输入'
+                  : warning || !online || session.paused
+                    ? 'Enter 排队 · Shift+Enter 换行'
+                    : 'Enter 发送 · Shift+Enter 换行'
               }
               disabled={!valid}
               onClick={send}
@@ -559,18 +563,33 @@ export function Composer({
         )}
         {matched && current ? (
           <small className="foot">
-            {local ? '本地' : '服务端'} Host ·{' '}
-            {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
-            {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
-            {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
-            {!online && setup && (
+            <span role="status">
+              {personalApp ? '个人版' : local ? '本地 Host' : '服务端 Host'} ·{' '}
+              {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
+              {personalApp && !online ? (
+                '尚未连接，草稿会保留在当前窗口。'
+              ) : (
+                <>
+                  {session.paused
+                    ? '队列暂停'
+                    : online
+                      ? personalApp
+                        ? '已连接'
+                        : '在线'
+                      : '离线，上线后执行'}{' '}
+                  · {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
+                </>
+              )}
+            </span>
+            {(personalApp || !online) && setup && (
               <button
                 className="setup-link"
+                data-personal={personalApp ? '' : undefined}
                 disabled={busy}
-                aria-label="接入执行节点"
+                aria-label={personalApp ? '本机智能体' : '接入执行节点'}
                 onClick={setup}
               >
-                如何接入
+                {personalApp ? '本机智能体' : '如何接入'}
               </button>
             )}
           </small>

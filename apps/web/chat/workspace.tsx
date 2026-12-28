@@ -439,7 +439,10 @@ export function Workspace({
       dialog()
       after?.(result)
     } catch (e) {
-      if (
+      if (personalApp && e instanceof HostError && e.status === 412) {
+        void space.refetch()
+        warn('智能体连接已变化，未发送。请检查本机智能体后重试。')
+      } else if (
         command.type === 'session.delete' &&
         e instanceof HostError &&
         (e.status === 409 || e.status === 404)

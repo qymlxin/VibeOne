@@ -25,6 +25,21 @@ export async function verifyPersonal(browser, web) {
         }
       })
     let profiles = 0
+    let draft = false,
+      online = false,
+      submissions = 0
+    const session = {
+      id: 'e1ef117c-ea34-43ae-b9da-75b09aab0a8d',
+      title: '项目规划',
+      agentIds: ['steward'],
+      pinned: false,
+      archived: false,
+      paused: false,
+      updatedAt: Date.now(),
+      turnCount: 1,
+      queued: 0,
+      active: false,
+    }
     const profile = {
       host: 'local',
       personalProjects: true,
@@ -55,7 +70,37 @@ export async function verifyPersonal(browser, web) {
         return reply(profile)
       }
       if (path === '/v1/projects/VO/space')
-        return reply({ agents, sessions: [], engines: [], inputs: [] })
+        return reply({
+          agents,
+          sessions: draft ? [session] : [],
+          engines: online ? ['codex'] : [],
+          inputs: [],
+        })
+      if (path === '/v1/projects/VO/sessions/' + session.id)
+        return reply({
+          session,
+          hasMore: false,
+          turns: [
+            {
+              id: 't',
+              seq: 1,
+              text: '合成消息',
+              author: '本地用户',
+              agentId: 'steward',
+              status: 'failed',
+              answer: '',
+              steps: [],
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              error: 'sdk_error',
+            },
+          ],
+        })
+      if (path === '/v1/projects/VO/commands') {
+        submissions++
+        online = false
+        return route.fulfill({ status: 412 })
+      }
       errors.push(path)
       return route.abort()
     })
@@ -97,6 +142,23 @@ export async function verifyPersonal(browser, web) {
         ),
         false,
       )
+      draft = true
+      online = true
+      await page.reload()
+      const composer = page.locator('.box textarea')
+      await expect(page.locator('.transcript')).toContainText('官方 Codex')
+      await composer.fill('保留这份草稿')
+      await expect(button('发送')).toBeEnabled()
+      await composer.press('Enter')
+      await expect(page.getByText(/智能体连接已变化/)).toBeVisible()
+      await expect(button('发送')).toBeDisabled()
+      await expect(page.locator('.foot')).toContainText('尚未连接')
+      await expect(composer).toHaveValue('保留这份草稿')
+      await composer.press('Enter')
+      await button('本机智能体').press('Enter')
+      assert.equal(submissions, 1)
+      assert.deepEqual(await page.evaluate(() => window.events), ['VO'])
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       assert.deepEqual(errors, [])
     } finally {
       await page.close()

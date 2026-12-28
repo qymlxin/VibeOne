@@ -16,6 +16,8 @@ export function inputWarning(
   const missing: OptionalInput[] = []
   if (effort && (!online || !inputs?.includes('effort'))) missing.push('effort')
   if (images && (!online || !inputs?.includes('jpeg'))) missing.push('jpeg')
+  if (personalApp && missing.length)
+    return online ? '当前智能体尚不支持' + names(missing) + '，请调整输入再发送。' : ''
   return missing.length
     ? '节点尚未确认支持' + names(missing) + '。消息可先排队，等待支持的节点。'
     : ''

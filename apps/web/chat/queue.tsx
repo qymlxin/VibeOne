@@ -1,3 +1,4 @@
+import { personalApp } from './personal.ts'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, GripVertical, Pencil, X } from 'lucide-react'
@@ -65,6 +66,11 @@ export function QueuePanel({
           {current.length} / 20
         </small>
       </div>
+      {personalApp && current.length > 0 && (
+        <small>
+          本次启用前排队的消息不会自动执行。若旧消息挡在队首，可核对并取消，或新建对话。
+        </small>
+      )}
       {queue.isPending && <p role="status">载入队列…</p>}
       {queue.isError && (
         <p role="alert">

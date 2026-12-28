@@ -41,6 +41,10 @@
   color: var(--warning);
   text-align: center;
 }
+.foot .setup-link[data-personal] {
+  min-height: 26px;
+  font-size: 13px;
+}
 .foot .setup-link {
   display: inline;
   font: inherit;
