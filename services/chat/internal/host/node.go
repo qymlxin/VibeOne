@@ -16,14 +16,14 @@ import (
 
 // Filter by engine and binding only after finding each session's head.
 const nextTurn = `
- SELECT q.id,q.session,q.agent,a.name,a.role,a.engine,q.prompt,coalesce(c.handle,''),coalesce(meta.effort,'')
+ SELECT q.id,q.session,q.agent,a.name,a.role,a.engine,q.prompt,coalesce(c.handle,''),coalesce(meta.effort,''),coalesce(meta.image_count,0)
  FROM chat_turns q JOIN chat_sessions s ON (s.project,s.id)=(q.project,q.session)
  JOIN chat_agents a ON (a.project,a.id)=(q.project,q.agent)
  LEFT JOIN chat_turn_meta meta ON meta.project=q.project AND meta.turn=q.id
  LEFT JOIN chat_turn_order moved ON moved.project=q.project AND moved.turn=q.id
  LEFT JOIN chat_contexts c ON (c.project,c.session,c.agent)=(q.project,q.session,q.agent)
  WHERE q.project=$1 AND q.status='queued' AND NOT s.archived AND NOT s.paused AND NOT s.active
- AND ($4 OR coalesce(meta.effort,'')='')
+ AND ($4 OR coalesce(meta.effort,'')='') AND ($5 OR coalesce(meta.image_count,0)=0)
  AND a.engine=ANY($2) AND (c.instance IS NULL OR c.instance=$3)
  AND NOT EXISTS (SELECT FROM chat_turns prior LEFT JOIN chat_turn_order pos ON pos.project=prior.project AND pos.turn=prior.id WHERE prior.project=q.project
   AND prior.session=q.session AND prior.status='queued' AND coalesce(pos.place,prior.seq)<coalesce(moved.place,q.seq))
@@ -33,7 +33,7 @@ func (t txProject) poll(ctx context.Context, f fields) (any, error) {
 	p, instance := t.project, f.str("instance")
 	var engines []string
 	var inputs []string
-	if f["inputs"] != nil && (json.Unmarshal(f["inputs"], &inputs) != nil || !unique(inputs, 1, func(v string) bool { return v == "effort" })) {
+	if f["inputs"] != nil && (json.Unmarshal(f["inputs"], &inputs) != nil || !unique(inputs, 2, func(v string) bool { return v == "effort" || v == "jpeg" })) {
 		return nil, invalid
 	}
 	if !f.allowed("instance", "engines", "inputs") || !instanceName.MatchString(instance) || json.Unmarshal(f["engines"], &engines) != nil || !unique(engines, 2, engine) {
@@ -59,8 +59,9 @@ func (t txProject) poll(ctx context.Context, f fields) (any, error) {
 	if busy {
 		return nil, nil
 	}
+	var imageCount int
 	var id, sid, aid, name, role, engine, text, handle, effort string
-	err = t.QueryRow(ctx, nextTurn, p, engines, instance, slices.Contains(inputs, "effort")).Scan(&id, &sid, &aid, &name, &role, &engine, &text, &handle, &effort)
+	err = t.QueryRow(ctx, nextTurn, p, engines, instance, slices.Contains(inputs, "effort"), slices.Contains(inputs, "jpeg")).Scan(&id, &sid, &aid, &name, &role, &engine, &text, &handle, &effort, &imageCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -76,6 +77,13 @@ func (t txProject) poll(ctx context.Context, f fields) (any, error) {
 	}
 	_, err = t.Exec(ctx, `UPDATE chat_sessions SET active=true,queued=queued-1,updated=$3 WHERE project=$1 AND id=$2`, p, sid, t.now)
 	result := object{"id": id, "lease": lease, "sessionId": sid, "agentId": aid, "agentName": name, "role": role, "engine": engine, "text": text}
+	if imageCount > 0 {
+		data, e := t.images(ctx, id)
+		if e != nil {
+			return nil, e
+		}
+		result["images"] = data
+	}
 	if effort != "" {
 		result["effort"] = effort
 	}

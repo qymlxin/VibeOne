@@ -20,3 +20,11 @@ CREATE TABLE IF NOT EXISTS chat_turn_order (
     PRIMARY KEY (project,turn),
     FOREIGN KEY(project,turn) REFERENCES chat_turns(project,id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS chat_turn_images (
+    project TEXT NOT NULL,
+    batch TEXT NOT NULL,
+    payload jsonb NOT NULL,
+    PRIMARY KEY(project,batch),
+    FOREIGN KEY(project,batch) REFERENCES chat_turns(project,id) ON DELETE CASCADE
+);

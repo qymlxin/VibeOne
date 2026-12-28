@@ -20,3 +20,11 @@ CREATE TABLE IF NOT EXISTS turn_order (
     PRIMARY KEY (project,turn),
     FOREIGN KEY(project,turn) REFERENCES turns(project,id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS turn_images (
+    project TEXT NOT NULL,
+    batch TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY(project,batch),
+    FOREIGN KEY(project,batch) REFERENCES turns(project,id) ON DELETE CASCADE
+);

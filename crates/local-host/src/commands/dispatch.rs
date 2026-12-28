@@ -8,6 +8,7 @@ use rusqlite::{Connection, params};
 pub(super) struct Submission {
     pub id: String,
     pub text: String,
+    pub images: Option<Vec<String>>,
     pub effort: Option<String>,
     pub agents: Vec<String>,
 }
@@ -17,6 +18,7 @@ impl Submission {
         Self {
             id,
             text,
+            images: None,
             effort: None,
             agents: vec![recipient.unwrap_or_default()],
         }
@@ -54,14 +56,18 @@ impl Submission {
         if count + total > 20 {
             return Err(Error::Full);
         }
+        if let Some(ref images) = self.images {
+            super::images::validate(images)?;
+        }
+        let images = self.images.unwrap_or_default();
         let batch = new_id();
         let mut insert = db.prepare_cached(
             "INSERT INTO turns(project,session,id,seq,agent,author,text,status,created,updated)
              VALUES (?1,?2,?3,?4,?5,?6,?7,'queued',?8,?8)",
         )?;
         let mut meta = db.prepare_cached(
-            "INSERT INTO turn_meta(project,turn,actor,batch,position,total,effort)
-             VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            "INSERT INTO turn_meta(project,turn,actor,batch,position,total,effort,image_count)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
         )?;
         for (index, chosen) in self.agents.iter().enumerate() {
             let turn = if index == 0 { batch.clone() } else { new_id() };
@@ -82,8 +88,16 @@ impl Submission {
                 batch,
                 index as i64 + 1,
                 total,
-                self.effort.as_deref().unwrap_or_default()
+                self.effort.as_deref().unwrap_or_default(),
+                images.len() as i64
             ])?;
+        }
+        if !images.is_empty() {
+            let data = serde_json::to_string(&images).map_err(|_| Error::Unavailable)?;
+            db.execute(
+                "INSERT INTO turn_images(project,batch,payload) VALUES (?1,?2,?3)",
+                params![p, batch, data],
+            )?;
         }
         db.execute(
             "UPDATE sessions SET count=count+?3,updated=?4 WHERE project=?1 AND id=?2",

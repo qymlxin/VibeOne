@@ -22,9 +22,15 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
         inputs,
     } = decode(raw)?;
     if let Some(types) = &inputs {
-        check(types.len() == 1 && types[0] == "effort")?;
+        check(
+            (1..=2).contains(&types.len())
+                && types.first() != types.get(1)
+                && types
+                    .iter()
+                    .all(|s| matches!(s.as_str(), "effort" | "jpeg")),
+        )?;
     }
-    let effort = inputs.is_some();
+    let supports = |name: &str| inputs.as_ref().is_some_and(|a| a.iter().any(|s| s == name));
     check(
         (1..=64).contains(&instance.len())
             && instance
@@ -60,20 +66,20 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
     // Select eligible heads across sessions. Never overtake an earlier turn in
     // the same session even when only its successor's engine is online.
     let candidate = db.query_row(
-        "SELECT t.id,t.session,t.agent,a.name,a.role,a.engine,t.text,m.context,coalesce(meta.effort,'')
+        "SELECT t.id,t.session,t.agent,a.name,a.role,a.engine,t.text,m.context,coalesce(meta.effort,''),coalesce(meta.image_count,0)
  FROM turns t JOIN sessions s ON s.project=t.project AND s.id=t.session
  JOIN members m ON m.project=t.project AND m.session=t.session AND m.agent=t.agent
  JOIN agents a ON a.project=t.project AND a.id=t.agent
  LEFT JOIN turn_meta meta ON meta.project=t.project AND meta.turn=t.id
  LEFT JOIN turn_order moved ON moved.project=t.project AND moved.turn=t.id
  WHERE t.project=?1 AND t.status='queued' AND s.paused=0 AND s.archived=0
- AND (?5 OR coalesce(meta.effort,'')='')
+ AND (?5 OR coalesce(meta.effort,'')='') AND (?6 OR coalesce(meta.image_count,0)=0)
  AND a.engine IN (?2,?3) AND (m.instance IS NULL OR m.instance=?4)
  AND NOT EXISTS(SELECT 1 FROM turns q LEFT JOIN turn_order prior
      ON prior.project=q.project AND prior.turn=q.id WHERE q.project=t.project AND q.session=t.session
      AND q.status='queued' AND coalesce(prior.place,q.seq)<coalesce(moved.place,t.seq))
  ORDER BY t.ordinal LIMIT 1",
-        params![p, engines[0], engines.get(1), instance,effort],
+        params![p, engines[0], engines.get(1), instance,supports("effort"),supports("jpeg")],
         |r| {
  let mut order = json!({
             "id": r.get::<_,String>(0)?,
@@ -87,11 +93,15 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
  if let Some(context)=r.get::<_,Option<String>>(7)?{order["context"]=Value::String(context);}
  let effort:String=r.get(8)?;
  if !effort.is_empty(){order["effort"]=Value::String(effort);}
- Ok(order)
+ Ok((order,r.get::<_,i64>(9)?))
  }).optional()?;
-    let Some(mut job) = candidate else {
+    let Some((mut job, images)) = candidate else {
         return Ok(Value::Null);
     };
+    if images > 0 {
+        job["images"] =
+            crate::commands::images::read(db, p, job["id"].as_str().ok_or(Error::Unavailable)?)?;
+    }
     let mut random = [0u8; 32];
     getrandom::fill(&mut random).map_err(|_| Error::Unavailable)?;
     let lease = random

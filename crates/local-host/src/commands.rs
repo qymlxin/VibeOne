@@ -1,4 +1,5 @@
 mod dispatch;
+pub mod images;
 use crate::{
     config::{Role, User, hash},
     error::{Error, Result, check, conflict_if, decode},
@@ -65,6 +66,7 @@ enum Command {
     #[serde(rename = "turn.dispatch")]
     Dispatch {
         effort: Option<String>,
+        images: Option<Vec<String>>,
         id: String,
         text: String,
         agent_ids: Vec<String>,
@@ -327,6 +329,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             Submission::single(id, text, agent_id).queue(db, p, user, now)?
         }
         Command::Dispatch {
+            images,
             effort,
             id,
             text,
@@ -337,6 +340,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
                 id,
                 text,
                 agents: agent_ids,
+                images,
                 effort,
             }
             .queue(db, p, user, now)?

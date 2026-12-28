@@ -13,6 +13,9 @@ type waitingTurn struct {
 // The desktop-only archive is deliberately absent on team deployments.
 func (t txProject) resource(ctx context.Context, kind, id, actor string) (object, error) {
 	switch kind {
+	case "images":
+		images, err := t.images(ctx, id)
+		return object{"images": images}, err
 	case "queue":
 		if !uuid.MatchString(id) {
 			return nil, invalid

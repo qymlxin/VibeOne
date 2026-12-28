@@ -1,6 +1,7 @@
 // End-to-end against one Rust Host or two Go replicas. The parent harness
 // also checks response shapes and guards every user read against secret leaks.
 import assert from 'node:assert/strict'
+import { imageFixture } from './chat-fixture.mjs'
 import { randomUUID } from 'node:crypto'
 
 export async function verifyWorkbench(h) {
@@ -126,7 +127,7 @@ export async function verifyWorkbench(h) {
     h.request('/v1/nodes/VO/poll', {
       at: peer,
       token: h.node,
-      body: { instance: 'lab', engines: ['codex'], inputs },
+      body: { instance: 'lab', engines: ['codex', 'claude'], inputs },
       status,
     })
   await capable(['effort', 'effort'], 400)
@@ -135,6 +136,45 @@ export async function verifyWorkbench(h) {
   assert.equal(advanced.effort, 'medium')
   assert.equal(advanced.id, strict)
   await finish(advanced)
+  const bytes = Buffer.from(imageFixture, 'base64')
+  const oversized = Buffer.from(bytes)
+  oversized.writeUInt16BE(1601, bytes.indexOf(Buffer.from([0xff, 0xc0])) + 7)
+  const exif = Buffer.concat([
+    bytes.subarray(0, 2),
+    Buffer.from([0xff, 0xe1, 0, 2]),
+    bytes.subarray(2),
+  ])
+  for (const images of [
+    [],
+    [imageFixture, imageFixture, imageFixture],
+    ['abc'],
+    ['bad!'],
+    [imageFixture + '\n'],
+    [bytes.subarray(0, -5).toString('base64')],
+    [oversized.toString('base64')],
+    [exif.toString('base64')],
+    [Buffer.concat([bytes, bytes]).toString('base64')],
+    [Buffer.alloc(512 * 1024 + 1).toString('base64')],
+  ])
+    await command({ ...dispatch, images }, { status: 400 })
+  const images = [imageFixture, imageFixture]
+  const pictured = await command({ ...dispatch, images, effort: 'high' })
+  assert.equal(await capable(['effort']), null)
+  assert.equal(await capable(['jpeg']), null)
+  const details = await page(id)
+  assert.ok(!JSON.stringify(details).includes(imageFixture))
+  const children = details.turns.slice(-2)
+  assert.equal(children[0].id, pictured)
+  for (const t of children) {
+    assert.equal(t.dispatch.images, 2)
+    const path = '/v1/projects/VO/resources/images/' + t.id
+    assert.deepEqual(await h.request(path, { token: viewer, at: peer }), { images })
+    await h.request(path.replace('/VO/', '/TEST/'), { status: 404 })
+    const withImages = await capable(['jpeg', 'effort'])
+    assert.equal(withImages.id, t.id)
+    assert.deepEqual(withImages.images, images)
+    await finish(withImages)
+  }
   await control('archive', id, true)
   await command(dispatch, { at: peer, status: 409 })
   assert.equal(await poll(peer), null)

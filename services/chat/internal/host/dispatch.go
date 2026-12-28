@@ -25,7 +25,7 @@ func (t txProject) dispatch(ctx context.Context, u user, s session, f fields, ki
 			id = s.AgentIDs[0]
 		}
 		ids = []string{id}
-	} else if !f.allowed("type", "id", "text", "agentIds", "effort") || json.Unmarshal(f["agentIds"], &ids) != nil {
+	} else if !f.allowed("type", "id", "text", "agentIds", "effort", "images") || json.Unmarshal(f["agentIds"], &ids) != nil {
 		return "", invalid
 	}
 	effort := f.str("effort")
@@ -46,6 +46,10 @@ func (t txProject) dispatch(ctx context.Context, u user, s session, f fields, ki
 	if s.Queued+len(ids) > 20 {
 		return "", full
 	}
+	var images []string
+	if f["images"] != nil && (json.Unmarshal(f["images"], &images) != nil || !validImages(images)) {
+		return "", invalid
+	}
 	var batch string
 	for i, agent := range ids {
 		var id string
@@ -57,8 +61,13 @@ func (t txProject) dispatch(ctx context.Context, u user, s session, f fields, ki
 		if i == 0 {
 			batch = id
 		}
-		if _, err = t.Exec(ctx, `INSERT INTO chat_turn_meta(project,turn,actor,batch,position,total,effort)
-        VALUES($1,$2,$3,$4,$5,$6,$7)`, t.project, id, u.ID, batch, i+1, len(ids), effort); err != nil {
+		if _, err = t.Exec(ctx, `INSERT INTO chat_turn_meta(project,turn,actor,batch,position,total,effort,image_count)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, t.project, id, u.ID, batch, i+1, len(ids), effort, len(images)); err != nil {
+			return "", err
+		}
+	}
+	if len(images) > 0 {
+		if _, err := t.Exec(ctx, "INSERT INTO chat_turn_images(project,batch,payload) VALUES($1,$2,$3)", t.project, batch, images); err != nil {
 			return "", err
 		}
 	}
