@@ -4,9 +4,9 @@ use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{Read, Write},
+    io::{Read, Seek, Write},
     net::{SocketAddr, TcpListener, TcpStream},
-    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+    os::unix::fs::{FileExt, MetadataExt, PermissionsExt, symlink},
     path::Path,
     process::{Child, Command, Output, Stdio},
     thread,
@@ -49,6 +49,7 @@ fn socket() -> SocketAddr {
 struct Running {
     addr: SocketAddr,
     child: Option<Child>,
+    diagnostics: fs::File,
 }
 impl Drop for Running {
     fn drop(&mut self) {
@@ -60,30 +61,52 @@ impl Drop for Running {
 }
 impl Running {
     fn start(mut command: Command, ok: bool) -> Self {
+        // Keep the reservation-to-bind window exclusive across this test binary.
+        static START: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = START.lock().unwrap();
         let addr = socket();
+        let diagnostics = tempfile::tempfile().unwrap();
         let child = command
             .env("CHAT_LISTEN", addr.to_string())
             .env("CHAT_ORIGIN", format!("http://{addr}"))
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
+            .stderr(diagnostics.try_clone().unwrap())
             .spawn()
             .unwrap();
         let mut server = Self {
             addr,
             child: Some(child),
+            diagnostics,
         };
         for _ in 0..200 {
             if let Some(status) = server.child.as_mut().unwrap().try_wait().unwrap() {
-                assert!(!ok && !status.success(), "unexpected startup result");
+                assert!(!ok, "unexpected startup failure");
+                assert_eq!(status.code(), Some(1));
+                let mut diagnostic = String::new();
+                server.diagnostics.rewind().unwrap();
+                server.diagnostics.read_to_string(&mut diagnostic).unwrap();
+                assert!(
+                    diagnostic
+                        .lines()
+                        .any(|line| line == "Personal Host private directory validation failed."),
+                    "the child did not reject the unsafe personal directory"
+                );
                 return server;
             }
-            if TcpStream::connect(addr).is_ok() {
-                assert!(ok, "unsafe directory was accepted");
+            // Never probe a port until this exact child has reported readiness.
+            let mut buffer = [0u8; 512];
+            let n = server.diagnostics.read_at(&mut buffer, 0).unwrap();
+            if ok
+                && String::from_utf8_lossy(&buffer[..n])
+                    .lines()
+                    .any(|s| s == format!("VibeOne local Host listening on {addr}"))
+            {
                 assert_eq!(server.request("/healthz", "", None, 200)["status"], "ok");
                 return server;
             }
             thread::sleep(Duration::from_millis(15));
         }
+        assert!(ok, "unsafe directory was accepted or validation timed out");
         panic!("local host startup timeout")
     }
     fn directory(path: &Path, ok: bool) -> Self {
@@ -113,7 +136,9 @@ impl Running {
     fn stop(mut self, secrets: &[&str]) {
         let child = self.child.take().unwrap();
         kill_process(Pid::from_raw(child.id() as i32).unwrap(), Signal::TERM).unwrap();
-        let output = child.wait_with_output().unwrap();
+        let mut output = child.wait_with_output().unwrap();
+        self.diagnostics.rewind().unwrap();
+        self.diagnostics.read_to_end(&mut output.stderr).unwrap();
         assert!(output.status.success());
         safe_log(&output, secrets);
     }

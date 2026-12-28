@@ -252,7 +252,9 @@ async fn run() -> Result<()> {
     let origin = env::var("CHAT_ORIGIN").unwrap_or_else(|_| format!("http://{listen}"));
     let (policy, path) = match directory {
         #[cfg(unix)]
-        Some(dir) => personal::load(&dir, origin, listen)?,
+        Some(dir) => personal::load(&dir, origin, listen).inspect_err(|_| {
+            eprintln!("Personal Host private directory validation failed.");
+        })?,
         #[cfg(not(unix))]
         Some(_) => return Err(Error::Invalid),
         None => {
