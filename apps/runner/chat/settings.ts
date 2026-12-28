@@ -20,7 +20,7 @@ export class Failure extends Error {
   }
 }
 
-export type Settings = {
+type CommonSettings = {
   origin: string
   project: string
   instance: string
@@ -29,13 +29,44 @@ export type Settings = {
   workspace: string
   selectRoot: ReturnType<typeof sessionRoots>
   stateIdentity: string
+}
+
+export type Settings = CommonSettings & {
+  personal?: never
   edit: boolean
   interactive: boolean
   keys: Partial<Record<Engine, string>>
 }
 
+// The desktop builds this separate variant through its private launch channel.
+// Environment variables and Host jobs cannot select local authentication.
+export type PersonalSettings = CommonSettings & {
+  origin: 'http://127.0.0.1:4331'
+  instance: 'personal-desktop'
+  personal: { home: string; codex: boolean }
+  edit: false
+  interactive: false
+  keys: { claude?: string; codex?: never }
+}
+export type RunnerSettings = Settings | PersonalSettings
+
+export function enginesFor(config: RunnerSettings): Engine[] {
+  const engines: Engine[] = []
+  if (config.personal ? config.personal.codex : config.keys.codex) engines.push('codex')
+  if (config.keys.claude) engines.push('claude')
+  return engines
+}
+
 const sensitive =
   /^(?:\.env.*|\.claude|\.codex|\.ssh|\.aws|\.kube|\.npmrc|\.netrc|\.pypirc|\.mcp\.json|id_rsa|id_ed25519|credentials(?:\.json)?|.*\.(?:pem|key|p12|pfx|jks))$/i
+
+export function prohibitedDirectory(path: string, home: string) {
+  return (
+    path === parse(path).root ||
+    path === home ||
+    path.split(sep).some((part) => sensitive.test(part) || part.toLowerCase() === '.git')
+  )
+}
 
 // Reject links before the SDK can traverse them. Use an isolated account and
 // a reviewed tree. This check cannot confine arbitrary programs on a host.
@@ -134,15 +165,11 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
     throw new Failure('offline')
   const workspace = realpathSync(work)
   const location = join(realpathSync(dirname(storage)), parse(storage).base)
-  const prohibited = (path: string) =>
-    path === parse(path).root ||
-    path === homedir() ||
-    path.split(sep).some((part) => sensitive.test(part) || part.toLowerCase() === '.git')
-  if (prohibited(location)) throw new Failure('offline')
+  if (prohibitedDirectory(location, homedir())) throw new Failure('offline')
   let selectRoot: Settings['selectRoot']
   try {
     selectRoot = sessionRoots(workspace, location, env.CHAT_SESSION_ROOTS, (path) => {
-      if (prohibited(path)) throw new Failure('offline')
+      if (prohibitedDirectory(path, homedir())) throw new Failure('offline')
       checkWorkspace(path)
     })
   } catch {
