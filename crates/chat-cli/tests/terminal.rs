@@ -333,3 +333,6 @@ async fn administrators_manage_only_supported_nonfixed_agents() {
 
 #[path = "cases/queue.rs"]
 mod queue;
+
+#[path = "cases/library.rs"]
+mod library;

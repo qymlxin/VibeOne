@@ -132,6 +132,9 @@ impl Host {
             auth,
         })
     }
+    pub fn local(&self) -> bool {
+        matches!(self.endpoint, Endpoint::Local(_))
+    }
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
         self.request(path, None).await
     }

@@ -1,6 +1,7 @@
 //! Independent terminal access point for a running Host v1.
 mod commands;
 mod host;
+mod library;
 mod view;
 use view::{Me, Page, Space, clean};
 
@@ -36,6 +37,8 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   agent-new PROJECT codex|claude NAME < role.txt
   agent-edit PROJECT AGENT NAME < role.txt
   agent-remove PROJECT AGENT --confirm-remove
+  library PROJECT [OFFSET]
+  document PROJECT DOCUMENT [OFFSET]
   history PROJECT SESSION [BEFORE]
   send PROJECT SESSION AGENT < draft.txt
   attach PROJECT SESSION [AGENT]
@@ -227,6 +230,9 @@ async fn run(args: &[String]) -> Result<()> {
             } else {
                 space.show()
             }
+        }
+        (cmd @ ("library" | "document"), args) => {
+            return library::read(&client, &me.host, &access.role, cmd, args).await;
         }
         ("queue", [id]) => return commands::queue::show(&client, id).await,
         ("history", [id, tail @ ..]) if tail.len() <= 1 => {
