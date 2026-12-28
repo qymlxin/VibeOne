@@ -83,35 +83,54 @@ function privateDir(path: string) {
   return realpathSync(path)
 }
 
-export function settings(env: NodeJS.ProcessEnv): Settings {
+// Keep static checks independent of filesystem access and state initialization.
+function inspectInputs(env: NodeJS.ProcessEnv, target: URL | null) {
   const origin = env.CHAT_ORIGIN ?? ''
-  const target = new URL(origin)
   const project = env.CHAT_PROJECT ?? '',
     instance = env.CHAT_INSTANCE ?? '',
     nodeKey = env.CHAT_NODE ?? ''
   const secure =
-    target.protocol === 'https:' ||
-    (target.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname))
+    target !== null &&
+    (target.protocol === 'https:' ||
+      (target.protocol === 'http:' &&
+        ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)))
   const token = /^[\x21-\x7e]{32,4096}$/
   const keys: Settings['keys'] = {}
   if (env.OPENAI_API_KEY) keys.codex = env.OPENAI_API_KEY
   if (env.ANTHROPIC_API_KEY) keys.claude = env.ANTHROPIC_API_KEY
   const secrets = [nodeKey, ...Object.values(keys)]
-  if (
-    !secure ||
-    target.origin !== origin ||
-    !/^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(project) ||
-    !/^[A-Za-z0-9_-]{1,64}$/.test(instance) ||
-    secrets.length < 2 ||
-    secrets.some((k) => !token.test(k)) ||
-    new Set(secrets).size !== secrets.length ||
-    !['0', '1'].includes(env.CHAT_INTERACTIVE ?? '0') ||
-    !['0', '1'].includes(env.CHAT_EDIT ?? '0')
-  )
-    throw new Failure('offline')
   const work = env.CHAT_WORKSPACE ?? '',
-    storage = env.CHAT_STATE ?? ''
-  if (!isAbsolute(work) || !isAbsolute(storage) || !lstatSync(work).isDirectory())
+    storage = env.CHAT_STATE ?? '',
+    routing = env.CHAT_SESSION_ROOTS
+  const checks = {
+    origin: secure && target.origin === origin,
+    project: /^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(project),
+    instance: /^[A-Za-z0-9_-]{1,64}$/.test(instance),
+    credentials:
+      secrets.length >= 2 &&
+      secrets.every((k) => token.test(k)) &&
+      new Set(secrets).size === secrets.length,
+    flags:
+      ['0', '1'].includes(env.CHAT_INTERACTIVE ?? '0') && ['0', '1'].includes(env.CHAT_EDIT ?? '0'),
+    paths:
+      isAbsolute(work) &&
+      isAbsolute(storage) &&
+      (routing === undefined || (isAbsolute(routing) && routing === resolve(routing))),
+  }
+  return { origin, project, instance, nodeKey, keys, work, storage, checks }
+}
+
+// Return only booleans. Invalid URLs must not hide the other diagnostic results.
+export function settingsChecks(env: NodeJS.ProcessEnv) {
+  return inspectInputs(env, URL.parse(env.CHAT_ORIGIN ?? '')).checks
+}
+
+export function settings(env: NodeJS.ProcessEnv): Settings {
+  const { origin, project, instance, nodeKey, keys, work, storage, checks } = inspectInputs(
+    env,
+    new URL(env.CHAT_ORIGIN ?? ''),
+  )
+  if (!Object.values(checks).every(Boolean) || !lstatSync(work).isDirectory())
     throw new Failure('offline')
   const workspace = realpathSync(work)
   const location = join(realpathSync(dirname(storage)), parse(storage).base)
