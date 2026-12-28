@@ -37,3 +37,10 @@ Neither command launches a process, opens credentials, contacts a Host, accesses
 ## Prototype and verification
 
 A synthetic draft template passed TypeScript strict JavaScript checking and staging into a disposable root. The parser accepted the four existing sample modules. A development macOS release binary increased from 5,405,328 to 5,935,488 bytes in a parser-only experiment. Keep those eight additional dependencies, including compilation of the C grammar, outside the default build. Check ordinary and feature builds, invalid manifests, malformed sources, links, failed publication, concurrent creation, control characters and code that would have effects if executed. Use only fresh test directories. No third-party script may be loaded to inspect it.
+
+The optional checker caps traversal at depth 128 and 100,000 syntax nodes, with a two-second parsing and traversal budget. It accepted six repository Apps and the generated template in the integration check. Inputs with 100,000 nested parentheses, 200,000 unmatched braces, 120,000 statements or NUL bytes failed without producing a report. Recheck both builds with the following commands.
+
+```sh
+cargo test --locked --manifest-path crates/chat-cli/Cargo.toml
+cargo test --locked --features app-syntax --manifest-path crates/chat-cli/Cargo.toml
+```

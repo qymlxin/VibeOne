@@ -1,6 +1,6 @@
 # 从终端连接个人和服务端 Host
 
-[English](portable-cli.md) · [客户端设置](cli.zh-CN.md) · [Host v1](host-v1.zh-CN.md) · [工作台操作](operations.zh-CN.md) · [旧版命令](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/cli/src/main.rs)
+[English](portable-cli.md) · [App 源码检查](portable-author.zh-CN.md) · [客户端设置](cli.zh-CN.md) · [Host v1](host-v1.zh-CN.md) · [工作台操作](operations.zh-CN.md) · [旧版命令](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/cli/src/main.rs)
 
 ## 终端设计
 

@@ -282,3 +282,84 @@ fn competing_creation_has_one_winner_and_no_partial_files() {
     );
     assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
 }
+
+#[cfg(not(feature = "app-syntax"))]
+#[test]
+fn a_missing_parser_never_falls_back_to_a_marker_check() {
+    let tmp = fixture();
+    let out = invoke("check", tmp.path(), &["--syntax"]).output().unwrap();
+    assert!(!out.status.success() && out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("app-syntax"));
+}
+
+#[cfg(feature = "app-syntax")]
+#[test]
+fn syntax_checks_match_declared_ids_without_interpreting_the_source() {
+    let tmp = fixture();
+    let path = tmp.path().join("app.mjs");
+    let strict = |ok| run(&mut invoke("check", tmp.path(), &["--syntax"]), ok);
+    for accepted in [
+        SOURCE.to_owned(),
+        format!("// import('must-never-run')\nconst unused='export default'\n{SOURCE}"),
+        SOURCE.replace("commands.register", "/* controls */ commands.register"),
+        SOURCE.replace("activate({", "async activate({"),
+        format!("throw new Error('must-never-run')\n{SOURCE}"),
+    ] {
+        fs::write(&path, accepted).unwrap();
+        let outcome = strict(true);
+        assert_eq!(outcome["syntaxChecked"], true);
+        assert_eq!(outcome["executed"], false);
+    }
+    for invalid in [
+        format!("/* {SOURCE} */"),
+        format!("{SOURCE}\nexport default 1"),
+        format!("import fs from 'node:fs'\n{SOURCE}"),
+        format!("export {{x}} from './elsewhere'\n{SOURCE}"),
+        format!("const deferred=()=>import('must-never-run')\n{SOURCE}"),
+        format!("const f=require('must-never-run')\n{SOURCE}"),
+        format!("const bad=eval('must-never-run')\n{SOURCE}"),
+        format!("const bad=new Function('must-never-run')\n{SOURCE}"),
+        format!("const p=<div />\n{SOURCE}"),
+        format!("{SOURCE}\nif("),
+        format!(
+            "const depth={}true{}\n{SOURCE}",
+            "(".repeat(150),
+            ")".repeat(150)
+        ),
+        SOURCE.replace("apiVersion:", "apiVersion: '0.1',apiVersion:"),
+        SOURCE.replace("apiVersion:", "wrong:"),
+        SOURCE.replace("'0.1'", "'0.2'/* '0.1' */"),
+        SOURCE.replace("activate({", "not_activate({"),
+        SOURCE.replace("'draft'", "'undeclared'"),
+        SOURCE.replace("'guide'", "dynamic"),
+        SOURCE.replace(
+            "commands.register",
+            "commands.register('draft',()=>{});commands.register",
+        ),
+        SOURCE.replace("commands.register", "other.register"),
+        SOURCE.replace("commands.register", "commands['register']"),
+        SOURCE.replace("panels.register", "panels.add"),
+        SOURCE.replace("commands.register", "settings.register"),
+        SOURCE.replace(
+            "panels.register",
+            "import /* x */ ('module');panels.register",
+        ),
+    ] {
+        fs::write(&path, invalid).unwrap();
+        strict(false);
+    }
+}
+
+#[cfg(feature = "app-syntax")]
+#[test]
+fn generated_template_passes_static_inspection() {
+    let tmp = scratch();
+    let path = tmp.path().join("app");
+    run(
+        &mut invoke("create", &path, &["org.example.synthetic"]),
+        true,
+    );
+    let report = run(&mut invoke("check", &path, &["--syntax"]), true);
+    assert_eq!(report["syntaxChecked"], true);
+    assert_eq!(report["executed"], false);
+}

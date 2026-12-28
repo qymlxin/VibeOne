@@ -37,3 +37,10 @@ crates/chat-cli/target/debug/vibeone-chat plugins check "$NEW_DIRECTORY" --synta
 ## 原型及验证
 
 合成草稿模板通过 TypeScript 严格 JavaScript 检查，并在独立目录使用已有打包工具成功生成目录。解析器能读取仓库四个示例模块。在 macOS 开发机上仅加入解析器的体积实验中，优化构建从 5,405,328 增至 5,935,488 字节。八项附加依赖及 C 语法编译不进入默认构建。使用全新临时目录测试普通和可选构建、非法清单、畸形源码、链接、发布失败、并发创建、控制字符和一旦执行就会产生副作用的代码。禁止为检查第三方脚本而加载执行它。
+
+可选检查器限制遍历深度为 128、语法节点为 100,000 个，解析和遍历总预算为两秒。联测覆盖仓库六个 App 及生成的示例。含 100,000 层嵌套圆括号、200,000 个未匹配花括号、120,000 条语句或空字符的输入均被拒绝，不会产生报告。可用以下命令复测两种构建。
+
+```sh
+cargo test --locked --manifest-path crates/chat-cli/Cargo.toml
+cargo test --locked --features app-syntax --manifest-path crates/chat-cli/Cargo.toml
+```

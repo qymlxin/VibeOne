@@ -1,6 +1,6 @@
 # Terminal access to personal and server Hosts
 
-[简体中文](portable-cli.zh-CN.md) · [Client setup](cli.md) · [Host v1](host-v1.md) · [Operations](operations.md) · [Earlier commands](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/cli/src/main.rs)
+[简体中文](portable-cli.zh-CN.md) · [App source checks](portable-author.md) · [Client setup](cli.md) · [Host v1](host-v1.md) · [Operations](operations.md) · [Earlier commands](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/cli/src/main.rs)
 
 ## Terminal design
 

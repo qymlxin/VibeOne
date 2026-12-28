@@ -5,6 +5,9 @@ edition = "2024"
 rust-version = "1.90"
 publish = false
 
+[features]
+app-syntax = ["dep:tree-sitter", "dep:tree-sitter-javascript"]
+
 [dependencies]
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1"] }
@@ -17,6 +20,8 @@ tempfile = "3"
 tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time", "io-util"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 webpki-roots = "1"
+tree-sitter = { version = "0.27.3", optional = true }
+tree-sitter-javascript = { version = "0.25.0", optional = true }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]

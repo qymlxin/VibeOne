@@ -1,6 +1,8 @@
 //! Inspect only fixed App source files. Never import, execute, bundle or
 //! publish unreviewed code here. Staging and signed release are separate.
 mod create;
+#[cfg(feature = "app-syntax")]
+mod syntax;
 use super::{Manifest, files::Directory};
 use crate::{INVALID, Result, digest, view};
 pub(crate) use create::create;
@@ -37,18 +39,30 @@ fn manifest(raw: &[u8]) -> Result<Manifest> {
 }
 
 pub(crate) fn check(args: &[String]) -> Result<()> {
-    let [path] = args else { return Err(INVALID) };
+    let (path, strict) = match args {
+        [path] => (path, false),
+        [path, flag] if flag == "--syntax" => (path, true),
+        _ => return Err(INVALID),
+    };
+    #[cfg(not(feature = "app-syntax"))]
+    if strict {
+        return Err("Syntax checks require the optional app-syntax build feature.");
+    }
     let dir = Directory::open(Path::new(path))?;
     let raw = dir.source("plugin.json", 16 << 10)?;
     let m = manifest(&raw)?;
     let bytes = dir.source("app.mjs", 256 << 10)?;
-    source(&bytes)?;
+    let module = source(&bytes)?;
+    #[cfg(feature = "app-syntax")]
+    if strict {
+        syntax::validate(module, &m)?;
+    }
     let report = json!({
         "mode":"check","id":m.id,"version":m.version,"permission":m.permissions[0],
         "commands":m.commands.iter().map(|item| &item.id).collect::<Vec<_>>(),
         "panels":m.panels.iter().map(|item| &item.id).collect::<Vec<_>>(),
-        "sourceBytes":bytes.len(),"sourceSha256":digest(&bytes),"manifestSha256":digest(&raw),
-        "syntaxChecked":false,"executed":false
+        "sourceBytes":module.len(),"sourceSha256":digest(&bytes),"manifestSha256":digest(&raw),
+        "syntaxChecked":strict,"executed":false
     });
     println!("{report}");
     Ok(())
