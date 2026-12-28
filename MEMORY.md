@@ -919,3 +919,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Reproduced a stale animation callback overwriting a new selection on Linux. Move the cursor during the matching React commit. Kept exact replay and sent-text assertions and verified Chrome against Rust and Go.
 - The export-group subcommand previews a desktop v2 group and writes an ordered private JSON transcript after confirmation. No Host or model state is created. All 18 synthetic history tests passed, including reordered events, size bounds and refusal to overwrite.
 - Updated the main comparison with the additional macOS launcher and verified group export. Resumable group import, device pairing and interactive provider prompts remain open.
+- Defined offline personal library records and atomic selection manifests. A disposable SQLite prototype with both journal modes validated ownership, pagination, duplicate rejection and rollback without adding executable work.
