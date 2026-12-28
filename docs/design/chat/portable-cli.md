@@ -4,7 +4,7 @@
 
 ## Terminal design
 
-The optional Rust client stays independent. Use [vibeone-local serve](local-host.md) for a foreground personal Host. The terminal never starts a daemon, talks to model services, reads provider credentials or runs code from an App. The Host applies project roles, queue capacity, idempotency, process isolation and permission checks on every request. Keep approval decisions in the originating review UI.
+The optional Rust client stays independent. Use [vibeone-local serve](local-host.md) for a foreground personal Host. The terminal never starts a daemon, talks to model services, reads provider credentials or runs code from an App. The Host applies project roles, queue capacity, idempotency, process isolation and permission checks on every request. Review individual requests only in the originating user’s primary interface or [foreground terminal](portable-decisions.md).
 
 A read prints neutralized terminal text. Control characters, directional formatting and nested lines cannot produce terminal commands. Use the UUID for each object, never a label. Uppercase placeholders below denote values supplied by the operator.
 
