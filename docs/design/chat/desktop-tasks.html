@@ -80,21 +80,6 @@
       background: var(--primary);
       color: white;
     }
-    strong {
-      display: flex;
-      gap: 2px;
-      align-items: center;
-    }
-    i {
-      width: 3px;
-      height: 18px;
-      border-radius: 2px;
-      background: var(--fg);
-    }
-    i:first-child,
-    i:last-child {
-      height: 10px;
-    }
     p,
     pre {
       padding: 10px 12px;
@@ -138,8 +123,12 @@
   </style>
   <main>
     <header>
-      <strong><i></i><i></i><i></i><i></i></strong><span>本机 · 示例</span
-      ><button id="theme">切换外观</button><button id="wide">展开</button>
+      <img
+        src="../../../assets/brand/vibeone-app-icon.svg"
+        width="22"
+        height="22"
+        alt="VibeOne"
+      /><span>本机 · 示例</span><button id="theme">切换外观</button><button id="wide">展开</button>
     </header>
     <nav>
       <button id="launch" aria-label="查找本机工具">＋</button>

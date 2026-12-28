@@ -81,23 +81,6 @@
     .grow {
       flex: 1;
     }
-    .logo {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-      height: 22px;
-      width: 23px;
-    }
-    .logo i {
-      width: 3px;
-      background: var(--fg);
-      height: 18px;
-      border-radius: 3px;
-    }
-    .logo i:first-child,
-    .logo i:last-child {
-      height: 10px;
-    }
     header {
       padding: 8px 14px;
     }
@@ -295,8 +278,8 @@
   </style>
   <main>
     <header>
-      <span class="logo" aria-label="VibeOne"><i></i><i></i><i></i><i></i></span
-      ><strong>本机</strong
+      <img src="../../../assets/brand/vibeone-app-icon.svg" width="22" height="22" alt="VibeOne" />
+      <strong>本机</strong
       ><select aria-label="工作目录">
         <option>1 · 示例目录</option></select
       ><button id="theme">切换外观</button>
@@ -356,7 +339,7 @@
           ? '<p>文件与快照一致。</p>'
           : '<pre># 示例工作区</pre><pre class="del">– 准备发布。</pre><pre class="add">+ 准备发布桌面预览版。</pre><p>还原前会保留当前版本。Git 的暂存区与提交不受影响。</p>'),
       () =>
-        '<div class="row"><input class="grow" value="logo.png" aria-label="图片路径"><button data-go="read">预览</button></div><div class="row"><b class="grow">logo.png</b><button data-go="fit">适应</button><button data-go="zoom">放大</button></div><div class="media"><svg width="70" height="60" viewBox="0 0 70 60" fill="none"><path d="M10 19v22M26 9v42M42 9v42M58 19v22" stroke="#3564f5" stroke-width="9" stroke-linecap="round"/></svg></div><p>PNG · 70 × 60　仅在本机显示。</p>',
+        '<div class="row"><input class="grow" value="sample.png" aria-label="图片路径"><button data-go="read">预览</button></div><div class="row"><b class="grow">sample.png</b><button data-go="fit">适应</button><button data-go="zoom">放大</button></div><div class="media"><svg width="90" height="56" viewBox="0 0 180 112"><rect width="180" height="112" fill="#2960ff" rx="12"/><circle cx="90" cy="56" r="25" fill="#eef3ff"/></svg></div><p>PNG · 180 × 112　仅在本机显示。</p>',
       () =>
         '<div class="row"><b class="grow">Git 元数据</b><button data-go="link">关联主仓库</button></div><p>仅当目录是关联工作树或子模块时，才需单独选择主仓库。不会授权读取其他工作目录。</p><div class="row"><b>工作树</b><small>1 个文件</small></div><pre>README.md　+1 −1</pre>',
       () =>
