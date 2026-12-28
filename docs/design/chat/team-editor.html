@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 团队预设</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font: 14px/1.55 system-ui;
+      margin: 0;
+      padding: 14px;
+    }
+    main {
+      max-width: 480px;
+      margin: auto;
+      background: var(--surface);
+      border-radius: 16px;
+      box-shadow: var(--popover-shadow);
+      padding: 18px;
+    }
+    h1 {
+      font-size: 17px;
+      margin: 0 0 12px;
+    }
+    section {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 10px 0;
+      padding: 12px;
+    }
+    small {
+      color: var(--fg-muted);
+    }
+    header,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    footer {
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+    input,
+    select,
+    textarea {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 8px;
+      font: inherit;
+      margin: 5px 0;
+    }
+    .row > * {
+      flex: 1 1 116px;
+    }
+    button {
+      font: inherit;
+      color: inherit;
+      background: var(--bg-subtle);
+      cursor: pointer;
+      padding: 6px 10px;
+      border: none;
+      border-radius: 8px;
+    }
+    button[aria-pressed='true'] {
+      background: var(--selected);
+      color: var(--selected-fg);
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    .main {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    strong {
+      margin-right: auto;
+    }
+    [role='alert'] {
+      color: var(--destructive);
+    }
+  </style>
+  <main>
+    <h1>团队预设</h1>
+    <small>示例项目 · 创建新角色和空对话</small>
+    <div id="edit">
+      <header><button aria-pressed="true">研发测试</button><button>全栈协同</button></header>
+      <label>对话名称<input value="研发测试协同群" /></label>
+      <section>
+        <header><strong>1 · 默认接收者</strong><button>下移</button></header>
+        <div class="row">
+          <input id="name" aria-label="姓名" value="研发助手" /><select aria-label="引擎">
+            <option>Codex</option>
+            <option>Claude Code</option>
+          </select>
+        </div>
+        <textarea rows="2" aria-label="职责">代码分析、实现与问题排查</textarea>
+        <small role="alert" hidden>当前项目已有同名角色</small>
+      </section>
+      <section>
+        <header><strong>2</strong><button>上移</button></header>
+        <div class="row">
+          <input value="测试验证" aria-label="姓名 2" /><select aria-label="引擎 2">
+            <option>Claude Code</option>
+          </select>
+        </div>
+        <textarea rows="2" aria-label="职责 2">编写并执行自动化回归测试</textarea>
+      </section>
+      <footer><button>添加成员</button><button class="main" id="next">核对团队</button></footer>
+    </div>
+    <div id="check" hidden>
+      <h2>研发测试协同群</h2>
+      <p>将新建 2 名项目角色，不会发送消息。</p>
+      <section>
+        <strong>1 · 研发助手</strong>Codex · 默认接收者
+        <p>代码分析、实现与问题排查</p>
+      </section>
+      <section>
+        <strong>2 · 测试验证</strong>Claude Code
+        <p>编写并执行自动化回归测试</p>
+      </section>
+      <footer>
+        <button id="back">返回修改</button><button class="main" id="go">确认创建团队</button>
+      </footer>
+    </div>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    if (matchMedia('(prefers-color-scheme:dark)').matches)
+      document.documentElement.classList.add('dark')
+    const el = (id) => document.getElementById(id)
+    el('name').oninput = () => {
+      const conflict = el('name').value === '管家'
+      el('next').disabled = conflict
+      document.querySelector('[role=alert]').hidden = !conflict
+    }
+    function review(show) {
+      el('check').hidden = !show
+      el('edit').hidden = show
+      el(show ? 'back' : 'next').focus()
+    }
+    el('next').onclick = () => review(true)
+    el('back').onclick = () => review(false)
+    el('go').onclick = () => {
+      el('status').textContent = '已创建团队'
+      el('check').hidden = true
+    }
+  </script>
+</html>

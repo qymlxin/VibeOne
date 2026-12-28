@@ -1023,3 +1023,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Updated the desktop guides with temporary tray mode, independent Host lifetime, permission limits and the three packaged client checks. All 60 local links resolved.
 - Report only aggregate statuses, UTC trends, anonymous node health and lossless token totals. Keep the owner check in the read snapshot. Tests covered archived personal projects, pending writes, missing and zero counters and 25,000 large reports with a response below 16 KiB.
 - Exercise malformed and duplicate fields, mid-batch conflicts, viewer rejection, ordered binding, a shared receipt across four calls and zero SDK turns in disposable Rust and Go Hosts.
+- Four display sizes passed pre-implementation checks for conflicts and cancel-first team confirmation. A single-role fork will keep only a public responsibility and engine.
