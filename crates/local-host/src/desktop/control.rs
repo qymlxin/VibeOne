@@ -165,7 +165,7 @@ enum Action {
     Disable {},
 }
 
-pub(super) fn command(host: &Host, frame: &[u8]) -> Result<Value> {
+pub(crate) fn command(host: &Host, frame: &[u8]) -> Result<Value> {
     check(host.policy.desktop && host.policy.personal_root.is_some())?;
     match decode(frame)? {
         Action::Disable {} => host.transaction(|db, now| {

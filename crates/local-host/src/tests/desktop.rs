@@ -1,5 +1,8 @@
 use super::*;
-use crate::{desktop::INSTANCE, personal};
+use crate::{
+    desktop::{INSTANCE, control},
+    personal,
+};
 use rusqlite::params;
 
 const OWNER: &str = "desktop-owner";
@@ -208,31 +211,34 @@ async fn a_delayed_request_cannot_cross_activation_boundaries() {
     assert_eq!(available(&h).await["sessions"][0]["queued"], 0);
 }
 
-fn authorize(h: &Host, name: &str) {
-    h.transaction(|db, _| {
-        db.execute(
-            "INSERT INTO temp.vo_desktop_grant(slot,project,generation,credential,engines)
-             VALUES(1,'VO',?1,?2,?3)",
-            params![
-                key(),
-                config::hash(name.repeat(9).as_bytes()),
-                json!(["codex", "claude"]).to_string()
-            ],
-        )?;
-        Ok(())
-    })
-    .unwrap()
+fn enable(project: &str) -> Vec<u8> {
+    serde_json::to_vec(&json!({"action":"enable","project":project,"engines":["codex","claude"]}))
+        .unwrap()
+}
+
+fn authorize(h: &Host, project: &str) -> String {
+    control::command(h, &enable(project)).unwrap()["worker"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn credential(path: &str, secret: &str, body: &str) -> Request {
+    let mut req = local(path, "", body, "");
+    req.headers_mut()
+        .insert("authorization", format!("Bearer {secret}").parse().unwrap());
+    req
 }
 
 async fn node_request(h: &Arc<Host>, route: &str, secret: &str, body: Value, status: u16) -> Value {
-    let mut req = local(route, secret, &body.to_string(), "");
+    let mut req = credential(route, secret, &body.to_string());
     req.headers_mut().remove("origin");
     response(h, req, status).await
 }
 
 fn disable(h: &Host) {
-    h.transaction(|db, now| crate::desktop::revoke(db, None, now))
-        .unwrap()
+    let reply = control::command(h, br#"{"action":"disable"}"#).unwrap();
+    assert_eq!(reply, json!({"type":"disabled"}));
 }
 
 #[tokio::test]
@@ -240,23 +246,23 @@ async fn grant_only_claims_new_heads_and_interrupts_its_own_lease() {
     let (_tmp, h) = fixture();
     let one = create(&h, json!(["steward"])).await;
     let two = create(&h, json!(["steward"])).await;
-    authorize(&h, "first");
+    let first = authorize(&h, "VO");
     let request = poll(INSTANCE);
-    node_request(&h, POLL, OWNER, request.clone(), 401).await;
-    node_request(&h, "/v1/nodes/other/poll", "first", request.clone(), 401).await;
-    node_request(&h, POLL, "first", poll("elsewhere"), 403).await;
+    node_request(&h, POLL, &OWNER.repeat(9), request.clone(), 401).await;
+    node_request(&h, "/v1/nodes/other/poll", &first, request.clone(), 401).await;
+    node_request(&h, POLL, &first, poll("elsewhere"), 403).await;
     node_request(
         &h,
         POLL,
-        "first",
+        &first,
         json!({"instance":INSTANCE,"engines":["claude"]}),
         403,
     )
     .await;
-    response(&h, local(POLL, "first", &request.to_string(), ""), 403).await;
+    response(&h, credential(POLL, &first, &request.to_string()), 403).await;
     assert_eq!(available(&h).await["engines"], json!([]));
     assert_eq!(
-        node_request(&h, POLL, "first", request.clone(), 200).await,
+        node_request(&h, POLL, &first, request.clone(), 200).await,
         Value::Null
     );
     assert_eq!(available(&h).await["engines"], request["engines"]);
@@ -264,34 +270,34 @@ async fn grant_only_claims_new_heads_and_interrupts_its_own_lease() {
     let prior = send(&one, "old");
     let old = action(&h, prior.clone(), &receipt, 200).await;
     disable(&h);
-    node_request(&h, POLL, "first", request.clone(), 401).await;
+    node_request(&h, POLL, &first, request.clone(), 401).await;
     assert_eq!(available(&h).await["engines"], json!([]));
-    authorize(&h, "second");
+    let second = authorize(&h, "VO");
     assert_eq!(
-        node_request(&h, POLL, "second", request.clone(), 200).await,
+        node_request(&h, POLL, &second, request.clone(), 200).await,
         Value::Null
     );
     assert_eq!(action(&h, prior, &receipt, 200).await, old);
     let behind = action(&h, send(&one, "blocked"), &key(), 200).await;
     let free = action(&h, send(&two, "free"), &key(), 200).await;
-    let claim = node_request(&h, POLL, "second", request.clone(), 200).await;
+    let claim = node_request(&h, POLL, &second, request.clone(), 200).await;
     assert_eq!(claim["id"], free["id"]);
     assert_eq!(
-        node_request(&h, POLL, "second", request.clone(), 200).await,
+        node_request(&h, POLL, &second, request.clone(), 200).await,
         Value::Null
     );
-    node_request(&h, FINISH, "first", finish(&claim), 401).await;
+    node_request(&h, FINISH, &first, finish(&claim), 401).await;
     node_request(
         &h,
         BEAT,
-        "second",
+        &second,
         json!({"id":claim["id"],"lease":"0".repeat(64)}),
         409,
     )
     .await;
-    node_request(&h, FINISH, "second", finish(&claim), 200).await;
+    node_request(&h, FINISH, &second, finish(&claim), 200).await;
     assert_eq!(
-        node_request(&h, POLL, "second", request.clone(), 200).await,
+        node_request(&h, POLL, &second, request.clone(), 200).await,
         Value::Null
     );
     action(
@@ -301,15 +307,15 @@ async fn grant_only_claims_new_heads_and_interrupts_its_own_lease() {
         200,
     )
     .await;
-    let job = node_request(&h, POLL, "second", request, 200).await;
+    let job = node_request(&h, POLL, &second, request, 200).await;
     assert_eq!(job["id"], behind["id"]);
     let beat = json!({"id":job["id"],"lease":job["lease"]});
-    node_request(&h, BEAT, "second", beat.clone(), 200).await;
+    node_request(&h, BEAT, &second, beat.clone(), 200).await;
     disable(&h);
     disable(&h);
-    node_request(&h, FINISH, "second", finish(&job), 401).await;
-    authorize(&h, "third");
-    node_request(&h, BEAT, "third", beat, 409).await;
+    node_request(&h, FINISH, &second, finish(&job), 401).await;
+    let third = authorize(&h, "VO");
+    node_request(&h, BEAT, &third, beat, 409).await;
     let detail = response(
         &h,
         local(&format!("/v1/projects/VO/sessions/{one}"), OWNER, "", ""),
@@ -319,4 +325,132 @@ async fn grant_only_claims_new_heads_and_interrupts_its_own_lease() {
     assert_eq!(detail["session"]["paused"], true);
     assert_eq!(detail["turns"][1]["status"], "interrupted");
     assert_eq!(detail["turns"][0]["status"], "cancelled");
+}
+
+async fn manage(h: &Arc<Host>, body: Value, status: u16) -> Value {
+    response(
+        h,
+        local("/v1/personal/projects", OWNER, &body.to_string(), &key()),
+        status,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn archive_and_restore_never_restore_a_worker_grant() {
+    let (tmp, h) = fixture();
+    let record = manage(&h, json!({"action":"create","name":"Second"}), 200).await;
+    let p = record["id"].as_str().unwrap();
+    let path = format!("/v1/nodes/{p}/poll");
+    let space = format!("/v1/projects/{p}/space");
+    let durable =
+        std::fs::read_to_string(tmp.path().join("personal").join(format!("node.{p}.key"))).unwrap();
+    let worker = authorize(&h, p);
+    response(&h, credential("/v1/me", &worker, ""), 401).await;
+    node_request(&h, &path, durable.trim(), poll(INSTANCE), 401).await;
+    node_request(&h, POLL, &worker, poll(INSTANCE), 401).await;
+    node_request(&h, &path, &worker, poll(INSTANCE), 200).await;
+    assert_eq!(
+        response(&h, local(&space, OWNER, "", ""), 200).await["engines"],
+        json!(["codex", "claude"])
+    );
+    assert_eq!(available(&h).await["engines"], json!([]));
+    let sid = create(&h, json!(["steward"])).await;
+    action(&h, send(&sid, "other project"), &key(), 412).await;
+    manage(&h, json!({"action":"archive","id":p,"revision":2}), 409).await;
+    node_request(&h, &path, &worker, poll(INSTANCE), 200).await;
+    manage(&h, json!({"action":"archive","id":p,"revision":1}), 200).await;
+    node_request(&h, &path, &worker, poll(INSTANCE), 401).await;
+    assert!(matches!(
+        control::command(&h, &enable(p)),
+        Err(Error::Forbidden)
+    ));
+    manage(&h, json!({"action":"restore","id":p,"revision":2}), 200).await;
+    node_request(&h, &path, &worker, poll(INSTANCE), 401).await;
+    let next = authorize(&h, p);
+    assert!(next != worker);
+    node_request(&h, &path, &next, poll(INSTANCE), 200).await;
+}
+
+#[tokio::test]
+async fn approval_and_lease_are_retired_together() {
+    let (_tmp, h) = fixture();
+    let agent = action(
+        &h,
+        json!({"type":"agent.create","name":"QA","role":"review","engine":"claude"}),
+        &key(),
+        200,
+    )
+    .await;
+    let sid = create(&h, json!([agent["id"]])).await;
+    let worker = authorize(&h, "VO");
+    node_request(&h, POLL, &worker, poll(INSTANCE), 200).await;
+    action(&h, send(&sid, "first"), &key(), 200).await;
+    action(&h, send(&sid, "next"), &key(), 200).await;
+    let (a, b) = tokio::join!(
+        node_request(&h, POLL, &worker, poll(INSTANCE), 200),
+        node_request(&h, POLL, &worker, poll(INSTANCE), 200)
+    );
+    assert_ne!(a.is_null(), b.is_null());
+    let job = if a.is_null() { b } else { a };
+    let ask = key();
+    let beat = json!({"id":job["id"],"lease":job["lease"],"request":{"id":ask,"tool":"Write","path":"src/demo.ts","bytes":5,"removed":0,"all":false}});
+    node_request(&h, BEAT, &worker, beat.clone(), 200).await;
+    let reply = json!({"type":"turn.respond","id":job["id"],"requestId":ask,"allow":true});
+    action(&h, reply.clone(), &key(), 200).await;
+    disable(&h);
+    let fresh = authorize(&h, "VO");
+    node_request(&h, BEAT, &worker, beat.clone(), 401).await;
+    node_request(&h, BEAT, &fresh, beat, 409).await;
+    action(&h, reply, &key(), 409).await;
+    assert_eq!(
+        node_request(&h, POLL, &fresh, poll(INSTANCE), 200).await,
+        Value::Null
+    );
+    h.transaction(|db,_|{
+        let cleared:bool=db.query_row("SELECT state='cancelled' AND prompt IS NULL AND response IS NULL FROM tool_requests WHERE id=?1",[ask],|r|r.get(0))?;
+        assert!(cleared);
+        Ok(())
+    }).unwrap();
+}
+
+#[tokio::test]
+async fn a_crashed_session_leaves_no_eligibility_and_cannot_skip_a_live_lease() {
+    let (tmp, h) = fixture();
+    let sid = create(&h, json!(["steward"])).await;
+    let worker = authorize(&h, "VO");
+    node_request(&h, POLL, &worker, poll(INSTANCE), 200).await;
+    action(&h, send(&sid, "old"), &key(), 200).await;
+    let job = node_request(&h, POLL, &worker, poll(INSTANCE), 200).await;
+    drop(h); // interrupted before the normal revoke
+    let h = desktop(&tmp.path().join("personal"));
+    assert_eq!(available(&h).await["engines"], json!([]));
+    assert!(matches!(
+        control::command(&h, &enable("VO")),
+        Err(Error::Conflict)
+    ));
+    h.transaction(|db, _| {
+        db.execute("UPDATE turns SET expires=1 WHERE lease IS NOT NULL", [])?;
+        db.execute(
+            "UPDATE members SET context='foreign',instance='manual' WHERE session=?1",
+            [&sid],
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    let fresh = authorize(&h, "VO");
+    node_request(&h, FINISH, &worker, finish(&job), 401).await;
+    node_request(&h, FINISH, &fresh, finish(&job), 409).await;
+    assert_eq!(
+        node_request(&h, POLL, &fresh, poll(INSTANCE), 200).await,
+        Value::Null
+    );
+    action(
+        &h,
+        send(&sid, "do not resume a foreign context"),
+        &key(),
+        412,
+    )
+    .await;
+    assert_eq!(available(&h).await["sessions"][0]["queued"], 0);
 }
