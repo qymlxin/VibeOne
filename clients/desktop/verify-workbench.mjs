@@ -166,6 +166,14 @@ try {
   desktop = undefined
   assert.equal((await space()).sessions[0].id, conversation.id)
   console.info('Rust -> React -> desktop project and conversation verified', { packaged, personal })
+  if (personal) {
+    const closed = once(host, 'close')
+    host.kill()
+    await closed
+    host = undefined
+    const { verifyRetained } = await import('./personal/workbench.mjs')
+    await verifyRetained({ root, runtime, executablePath })
+  }
 } finally {
   await desktop?.close().catch(() => {})
   if (host && host.exitCode === null) {
