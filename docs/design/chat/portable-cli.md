@@ -56,6 +56,20 @@ vibeone-chat queue VO "$SESSION"
 vibeone-chat order VO "$SESSION" "$FIRST,$SECOND" "$SECOND,$FIRST"
 ```
 
+## Personal projects
+
+Only the local private-directory Host advertises `personalProjects: true` in `/v1/me` to its sole administrator, `owner`. Other Hosts retain the existing `projects` and `list` behavior. Read `/v1/personal/projects` to inspect the project ID, archived state, name and revision. It excludes the fixed `VO` project. Reuse that exact revision in changes to a personal project. A stale revision or busy archive conflicts. Use a new revision after every successful change. The CLI never opens project node keys.
+
+```text
+vibeone-chat personal list
+vibeone-chat personal create "Release review"
+vibeone-chat personal rename PROJECT REVISION "Release checks"
+vibeone-chat personal archive PROJECT REVISION
+vibeone-chat personal restore PROJECT REVISION
+```
+
+Use a name of 1–120 Unicode characters, with no leading or trailing whitespace or terminal controls. Commands post one action to the same endpoint, including a request UUID. New IDs start with `P` followed by 32 lower-case hexadecimal characters. Retry only the exact same action with the same request UUID. A disposable schema with optional dispatch tables verified case-sensitive selection, owner and revision checks, stale requests and archive transitions.
+
 ## Transport and review
 
 The default [numeric loopback connection](cli.md) uses only `CHAT_KEY_FILE`. For a server, unset that variable. Set `CHAT_ORIGIN` to the exact lower-case HTTPS origin, for example `https://chat.example.org`. Set `CHAT_SERVER_FILE` to an absolute owner-only JSON file in a private directory (0600 file, 0700 directory). Provision a separate human VibeOne key there. Keep this file outside the checkout, static files, logs and shell history. Never supply an Agent credential, execution-node key or personal owner key.

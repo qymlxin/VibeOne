@@ -56,6 +56,20 @@ vibeone-chat queue VO "$SESSION"
 vibeone-chat order VO "$SESSION" "$FIRST,$SECOND" "$SECOND,$FIRST"
 ```
 
+## 个人项目
+
+只有本机私人目录模式的 Host 会在 `/v1/me` 给唯一管理员 `owner` 返回 `personalProjects: true`。其他 Host 保持原有 `projects` 和 `list` 行为。通过 `/v1/personal/projects` 核对项目编号、归档状态、名称和版本。列表不含固定项目 `VO`。变更时使用核对过的原版本，版本不符或项目忙碌时归档会发生冲突。每次成功修改后重新获取版本。CLI 不打开项目节点密钥。
+
+```text
+vibeone-chat personal list
+vibeone-chat personal create "发布评审"
+vibeone-chat personal rename PROJECT REVISION "发布检查"
+vibeone-chat personal archive PROJECT REVISION
+vibeone-chat personal restore PROJECT REVISION
+```
+
+名称长度为 1 至 120 个 Unicode 字符，不能含首尾空白或终端控制符。每次写入在相同路径提交一个带请求 UUID 的操作。新项目编号为 `P` 加 32 位小写十六进制字符。只可使用原请求编号重试完全相同的操作。已用包含可选指派表的临时库验证区分大小写的编号、所有者和版本核对、过期请求及归档状态切换。
+
 ## 传输与核对
 
 默认[数字回环连接](cli.zh-CN.md)只使用 `CHAT_KEY_FILE`。使用服务器时取消该变量。设置 `CHAT_ORIGIN` 为精确的小写 HTTPS 来源，例如 `https://chat.example.org`。将 `CHAT_SERVER_FILE` 设为私有目录内仅本人可读写的 JSON 文件绝对路径，目录权限 0700，文件权限 0600。为此服务器另行配置 VibeOne 个人用户密钥。文件远离仓库、静态站点、日志和命令历史。禁止使用 Agent 凭证、执行节点密钥或本机个人密钥。

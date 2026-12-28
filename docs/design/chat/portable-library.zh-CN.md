@@ -39,6 +39,10 @@ tool=crates/history-import/target/debug/vibeone-history-import
 - 个人库中可选的 `vo_library(id,project,owner,title,kind,updated,count,source_hash)` 和 `vo_library_entries(archive,seq,kind,timestamp,sender,sender_index,text,bytes)` 独立于会话。资料使用新的 UUID 和 `group` 或 `conversation` 类型。条目序号从 1 开始，类型为 `user`、`agent`、`attachment` 或 `artifact`。时间为 Unix 毫秒。文本大小为 UTF-8 字节数，附件正文为空。附件与产物标签存放于 `sender`，对应 `sender_index` 固定为零。
 - 确认摘要绑定有序计划、源证据、目标路径与元数据、私有配置、项目、所有者及标题。即使来自另一个副本，同一计划或目标库也拒绝重复的来源。使用一个 [SQLite 事务](https://www.sqlite.org/lang_transaction.html)提交所有资料和条目，保留 Host 主库版本、现有会话、执行轮次、租约及凭据不变。撤销已完成的导入需先停机，并在进行后续修改前恢复已验证的导入前备份。
 
+## 选择项目
+
+显式配置的目标项目仍要求所选用户是唯一成员兼管理员。通过[个人项目管理](portable-cli.zh-CN.md#个人项目)创建的项目也可用生成的完整编号选择。仅当 `host.json` 和 `chat.sqlite` 在同一私人目录，且保留唯一用户兼管理员 `owner`、默认 `VO` 和原有密钥变量名时，才认可该注册表。写入锁内再次核对项目编号、所有者、未归档状态和预置管家。不会打开用户或节点密钥。注册表缺失、出现额外用户、项目归档或缺少管家时停止导入。兼容原有版本一的主表和可选指派表。
+
 ## 验证
 
 在临时数据库中验证建表、所有者隔离、分页、重复与回滚。用合成记录检查群聊事件乱序、混合单聊与群聊、证据缺失或变化、只迁移附件元数据、无效清单、过期确认、重复备份、权限、源文件字节不变与队列为空。运行 `cargo test --locked --manifest-path crates/history-import/Cargo.toml`。
