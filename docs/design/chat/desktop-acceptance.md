@@ -2,7 +2,7 @@
 
 [简体中文](desktop-acceptance.zh-CN.md) · [Install and use](../../../clients/desktop/README.md) · [Main comparison](../../guides/main-parity.md) · [Tools prototype](desktop-review.html) · [Task prototype](desktop-tasks.html)
 
-This checklist covers the local workspace edition through `2ed45a96`, compared with [main at 2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). Use temporary profiles and disposable files. Keep the original data and installation until you have separately rehearsed migration and recovery.
+This checklist covers the local workspace edition through `70e0bd75`, compared with [main at 2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). Use temporary profiles and disposable files. Keep the original data and installation until you have separately rehearsed migration and recovery.
 
 ## What to exercise
 
@@ -22,9 +22,13 @@ This checklist covers the local workspace edition through `2ed45a96`, compared w
 3. Detach the directory with retention confirmed. Re-select the same physical directory using the same Host origin, account and project. Confirm retained items reappear. Keep a separate backup before deleting application data. The records are private local plaintext. They can contain sensitive content. A task stores up to 4 MiB of text per capture and retains up to three records per directory. Exact scan limits and exclusions are in [task review](desktop-tasks.md).
 4. Save drafts before restoration and stop concurrent writers. Advisory locks cannot prevent every external race. Recreating text at a vacant path does not reconstruct permissions, ownership, extended attributes or access control lists. No bulk undo is provided.
 
+## Window lifecycle
+
+In the [tray prototype](desktop-tray.html), cancel the first request. Try a failed enable, retry, close the window, restore it and quit. In the [workspace edition](desktop-tray.md), check that closing normally exits and only the confirmed option keeps the session open. Revoke a pending file approval by hiding and restoring the window. Check the change stays in the draft. Verify the menu and local diagnostics reveal no sensitive fields. Quitting always leaves the separate Host running. Desktop notification permission is denied. Browser reminders require their own opt-in.
+
 ## Verification record
 
-The two prototypes were exercised at narrow and wide widths in both themes before implementation. The macOS arm64 run passed 31 [Rust helper tests](../../../crates/workspace-tools/src), formatting, Clippy with warnings denied and 30 JavaScript tests covering the [desktop boundary](../../../clients/desktop/test) and [native requests](../../../clients/desktop/tools/requests.test.mjs). Each of the nine App selections built alone. A mixed Files, Editor, Compare, Changes and Terminal build also passed the catalog and module checks.
+All three prototypes were exercised at narrow and wide widths in both themes before implementation. The macOS arm64 run passed 31 [Rust helper tests](../../../crates/workspace-tools/src), formatting, Clippy with warnings denied and 37 JavaScript tests covering the [desktop boundary](../../../clients/desktop/test) and [native requests](../../../clients/desktop/tools/requests.test.mjs). Each of the nine App selections built alone. A mixed Files, Editor, Compare, Changes and Terminal build also passed the catalog and module checks.
 
 The packaged [workspace test](../../../clients/desktop/verify-tools.mjs) used real temporary Git checkouts, filesystem operations, pseudoterminals and a loopback webpage. The [workbench test](../../../clients/desktop/verify-workbench.mjs) used a disposable Rust Host. The packaged ICNS matched the generated four-bar icon byte for byte. Repeat from the repository root after installing the dependencies described in the desktop guide.
 
@@ -35,4 +39,4 @@ npm run desktop:bundle
 (cd clients/desktop && node verify-tools.mjs --packaged && node verify-workbench.mjs --packaged)
 ```
 
-Native pickers, confirmations and external editor launches used doubles. Test real dialogs, editor integration and filesystem permissions on each target machine before rollout. These checks cover neither Linux desktop execution, Windows or mobile distribution, signing, notarization and updates, nor live provider calls or user history migration.
+The plain shell, Files-only workspace and full workspace were exercised after packaging. Window and menu checks used Electron's BaseWindow and Menu with a Tray double. Native pickers, confirmations and external editor launches also used doubles. Test the real system tray, dialogs, editor integration and filesystem permissions on each target machine before rollout. Linux desktop execution, Windows or mobile distribution, signing, notarization, updates, live provider calls and user history migration need separate checks.

@@ -2,7 +2,7 @@
 
 [English](desktop-acceptance.md) · [安装与使用](../../../clients/desktop/README.zh-CN.md) · [主分支差异](../../guides/main-parity.zh-CN.md) · [工具原型](desktop-review.html) · [任务原型](desktop-tasks.html)
 
-本清单对照 [main 的 2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)，覆盖截至 `2ed45a96` 的本机工作区版。验收使用临时用户配置与测试文件。在单独演练迁移和恢复之前，请保留原有安装和数据。
+本清单对照 [main 的 2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)，覆盖截至 `70e0bd75` 的本机工作区版。验收使用临时用户配置与测试文件。在单独演练迁移和恢复之前，请保留原有安装和数据。
 
 ## 验收项目
 
@@ -22,9 +22,13 @@
 3. 解除目录关联时确认保留副本，再从相同的 Host 来源、账号和项目重新选择同一物理目录，检查留存内容重新出现。清除应用数据前请另做备份。私有本机记录是明文，可能包含敏感内容。任务每次采集最多保留 4 MiB 文本，每个目录最多三条记录。详细扫描上限和排除项见[任务审阅](desktop-tasks.zh-CN.md)。
 4. 还原前先保存草稿并停止并发写入。协作锁无法排除所有外部写入竞争。重新在空闲路径创建文本无法重建权限、所有者、扩展属性或访问控制列表。没有批量撤销。
 
+## 窗口生命周期
+
+在[托盘原型](desktop-tray.html)取消首次确认，模拟开启失败并重试，关闭窗口后恢复，再退出。在[工作区版](desktop-tray.zh-CN.md)核对默认关窗退出，仅经确认才保留会话。文件确认期间收起窗口再恢复，检查先前确认失效且草稿保留。确认菜单和本机诊断没有敏感信息。退出桌面后独立 Host 继续运行。桌面拒绝通知权限，网页提醒需要单独启用。
+
 ## 验证记录
 
-实现前已在深浅主题下验证两个原型的窄屏与宽屏交互。macOS arm64 验收通过 31 项 [Rust 工具测试](../../../crates/workspace-tools/src)、格式检查、将警告视为错误的 Clippy 检查，以及覆盖[桌面权限边界](../../../clients/desktop/test)和[本机请求](../../../clients/desktop/tools/requests.test.mjs)的 30 项 JavaScript 测试。九个插件各自单独构建成功，文件、编辑、快照对比、变更和终端的混合构建也通过了清单和模块检查。
+实现前已在深浅主题下验证三个原型的窄屏与宽屏交互。macOS arm64 验收通过 31 项 [Rust 工具测试](../../../crates/workspace-tools/src)、格式检查、将警告视为错误的 Clippy 检查，以及覆盖[桌面权限边界](../../../clients/desktop/test)和[本机请求](../../../clients/desktop/tools/requests.test.mjs)的 37 项 JavaScript 测试。九个插件各自单独构建成功，文件、编辑、快照对比、变更和终端的混合构建也通过了清单和模块检查。
 
 打包后的[工作区验收](../../../clients/desktop/verify-tools.mjs)使用实际的临时 Git 仓库、文件操作、伪终端与回环地址网页。[工作台验收](../../../clients/desktop/verify-workbench.mjs)使用临时 Rust Host。包内 ICNS 与生成的四条形图标逐字节一致。按桌面指南安装依赖后，可从仓库根目录复验。
 
@@ -35,4 +39,4 @@ npm run desktop:bundle
 (cd clients/desktop && node verify-tools.mjs --packaged && node verify-workbench.mjs --packaged)
 ```
 
-系统选择器、确认弹窗和外部编辑器启动使用测试替身。发布前仍需在各目标机器上实测系统弹窗、编辑器集成和文件系统权限。本轮未覆盖 Linux 桌面运行、Windows 或移动分发、签名、公证、升级、真实模型调用和用户历史迁移。
+普通桌面壳、仅含文件插件的工作区版和完整工作区版均已通过打包后检查。窗口与菜单使用真实 Electron BaseWindow 和 Menu，Tray 使用测试替身。系统选择器、确认弹窗和外部编辑器启动也使用替身。发布前仍需在各目标机器上实测系统托盘、弹窗、编辑器集成和文件系统权限。本轮未覆盖 Linux 桌面运行、Windows 或移动分发、签名、公证、升级、真实模型调用和用户历史迁移。
