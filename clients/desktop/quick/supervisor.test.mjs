@@ -96,7 +96,7 @@ function fixture(t) {
 
 test('one active project, one launch envelope, no inherited environment or secrets in status', async (t) => {
   const { state, agents, input } = fixture(t)
-  const claudeKey = 'f'.repeat(48)
+  const claudeKey = 'sk-ant-api03-' + 'f'.repeat(48)
   await agents.start({ ...input, claudeKey })
   assert.deepEqual(state.spawn, {
     path: state.file,
@@ -136,6 +136,11 @@ test('a stale confirmation, noncanonical path or missing optional SDK cannot sil
     { project: 'team' },
     { codex: false },
     { claudeKey: 'bad key' },
+    { claudeKey: 'x'.repeat(64) },
+    { claudeKey: 'sk-ant-oat01-' + 'x'.repeat(64) },
+    { claudeKey: 'sk-ant-api12-' + 'x'.repeat(16) },
+    { claudeKey: 'sk-ant-api12-' + 'x'.repeat(4096) },
+    { claudeKey: 'sk-ant-api12-' + 'x'.repeat(48) + '\n' },
     { origin: 'http://other.invalid' },
     { workspace: link },
     { workspace: state.home },
@@ -144,7 +149,9 @@ test('a stale confirmation, noncanonical path or missing optional SDK cannot sil
   ])
     await assert.rejects(agents.start({ ...input, ...changes }), /invalid|project|workspace/)
   state.file = join(state.resource, 'missing.cjs')
-  await assert.rejects(agents.start({ ...input, claudeKey: 'x'.repeat(56) }), { message: 'sdk' })
+  await assert.rejects(agents.start({ ...input, claudeKey: 'sk-ant-api03-' + 'x'.repeat(56) }), {
+    message: 'sdk',
+  })
   assert.deepEqual(state.order, [])
   assert.equal(agents.status(), null)
   state.file = join(state.resource, 'worker.cjs')

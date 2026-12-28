@@ -23,7 +23,11 @@ function inputs(options, data) {
   if (
     typeof codex !== 'boolean' ||
     (!codex && !claude) ||
-    (claude && (typeof claudeKey !== 'string' || !/^[\x21-\x7e]{32,4096}$/.test(claudeKey)))
+    (claude &&
+      (typeof claudeKey !== 'string' ||
+        claudeKey.length < 32 ||
+        claudeKey.length > 4096 ||
+        !/^sk-ant-api[0-9]+-[\x21-\x7e]+$/.test(claudeKey)))
   )
     throw Error('invalid')
   try {
