@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { verifyPrompts } from './chat-prompts.mjs'
 import { imageFixture } from './chat-fixture.mjs'
 import { connect } from '../apps/runner/chat/host.ts'
 import { runTurn } from '../apps/runner/chat/node.ts'
@@ -329,6 +330,7 @@ export async function verifyNode({ origin, peer, admin, viewer, node, kind }) {
     assert.ok(fake.calls.filter((c) => c.engine === 'claude').every((c) => c.closed))
     for (const id of [group, personal]) await command({ type: 'session.archive', id, value: true })
     assert.ok((await fresh().host.poll(AbortSignal.timeout(8000))) === null)
+    await verifyPrompts({ env, admin, peer, agent: claude, command, send, page })
     const final = await api('space')
     assert.ok(final.sessions.every((s) => s.archived && !s.active && s.queued === 0))
   } finally {
