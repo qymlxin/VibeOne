@@ -21,11 +21,11 @@ $ vibeone-chat queue VO SESSION
 2  SECOND  #2  AGENT    locked  "Draft"
 ```
 
-`status` 可查看已连接的 Host 和项目数。`history PROJECT SESSION [BEFORE]` 或 `attach PROJECT SESSION [AGENT]` 展示轮次、步骤、用量、失败状态及可用的指派信息。交互附着时选定成员并具备写权限才能主动输入 `/send 消息`、`/cancel TURN`、`/pause` 或 `/resume`。`/retry` 只重试当前尚未确认的请求。`/quit` 退出。`plugins list` 查阅已发布的公开 App 目录和申请权限。安装、核对、启停和移除仍由各客户端独立管理。终端不会向静态资源发送用户凭证或下载可执行插件包。
+`status` 可查看已连接的 Host 和项目数。`history PROJECT SESSION [BEFORE]` 或 `attach PROJECT SESSION [AGENT]` 展示轮次、步骤、用量、失败状态及可用的指派信息。交互附着时选定成员并具备写权限才能主动输入 `/send 消息`、`/cancel TURN`、`/pause` 或 `/resume`。`/retry` 只重试当前尚未确认的请求。`/quit` 退出。`plugins list` 查阅已发布的公开 App 目录和申请权限。运维人员可[离线验签并发布目录](portable-apps.zh-CN.md)，核对和启停仍由各客户端独立管理。终端不会向静态资源发送用户凭证或下载可执行插件包。
 
 ## 命令
 
-命令后填写项目编号。用逗号分隔列表并保持顺序。当前顺序取自 `list` 或 `queue`。每次写入先把请求 UUID 打印到标准错误，成功后把受影响对象 UUID 写入标准输出。结果不明时，把 `--retry REQUEST_UUID` 放在命令前，原样重试相同命令及输入。不会自动重试，冲突时重新核对。旧版 Host 可能拒绝新增命令和资源。原有请求格式保持不变，多人操作不能拆成多次发送来模拟原子提交。
+命令后填写项目编号。用逗号分隔列表并保持顺序。当前顺序取自 `list` 或 `queue`。普通 Host 写命令先把请求 UUID 打印到标准错误，成功后把受影响对象编号写入标准输出。[工具审批](portable-decisions.zh-CN.md)使用单独的前台确认和重试流程。结果不明时，把 `--retry REQUEST_UUID` 放在命令前，原样重试相同命令及输入。不会自动重试，冲突时重新核对。旧版 Host 可能拒绝新增命令和资源。原有请求格式保持不变，多人操作不能拆成多次发送来模拟原子提交。
 
 | 命令 | 作用及保护 |
 | --- | --- |

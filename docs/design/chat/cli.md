@@ -2,7 +2,7 @@
 
 [简体中文](cli.zh-CN.md) · [Commands and HTTPS](portable-cli.md) · [Host v1](host-v1.md) · [Earlier CLI](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/cli/src/main.rs)
 
-The standalone Unix Rust client `vibeone-chat` connects to an already running personal or server Host. Keep project and conversation discovery, creation, history and live attachment. The Host retains access control, queue and execution state. The client never launches a daemon, runs tools, loads model SDKs or interprets replies as commands. A send can trigger a connected execution node and incur costs. Exiting leaves accepted turns alone.
+The standalone Unix Rust client `vibeone-chat` connects to an already running personal or server Host. Keep project and conversation discovery, creation, history and live attachment. The Host retains access control, queue and execution state. The client never launches a daemon, executes workspace tools, loads model SDKs or interprets replies as commands. A send can trigger a connected execution node and incur costs. Exiting leaves accepted turns alone.
 
 ## Commands
 
@@ -11,6 +11,7 @@ Build from the checkout with `cargo build --locked --manifest-path crates/chat-c
 ```sh
 vibeone-chat projects
 vibeone-chat list VO
+vibeone-chat lookup VO < query.txt
 vibeone-chat new VO steward 'Review the release'
 vibeone-chat history VO "$SESSION"
 vibeone-chat history VO "$SESSION" 41
@@ -18,7 +19,11 @@ vibeone-chat send VO "$SESSION" steward < draft.txt
 vibeone-chat attach VO "$SESSION" steward
 ```
 
-List displays agent IDs and conversation members. For a group use comma-separated agent IDs with `new`. History takes an optional exclusive sequence cursor. Send reads a bounded UTF-8 message from standard input. Mutations print a UUID before submission. On an uncertain result, rerun the identical command and input with `--retry UUID` before the command. Never retry automatically. A changed payload conflicts.
+List displays agent IDs and conversation members. For a group use comma-separated agent IDs with `new`. History takes an optional exclusive sequence cursor. Send reads a bounded UTF-8 message from standard input. Ordinary Host commands that change state print a request UUID before submission. On an uncertain result, rerun the identical command and input with `--retry UUID` before the command. Never retry automatically. A changed payload conflicts.
+
+[History lookup](portable-cli.md#locate-a-project-message) reads a term from standard input. A printout can include matching excerpts. Keep the output private. Use [the inbox and foreground review](portable-decisions.md) to handle a single pending tool request. Review cannot use `--retry`, redirection or scripted answers. An ambiguous response can be retried manually during that same interaction.
+
+Use `plugins list` to check available Apps. The independent [offline publication commands](portable-apps.md) use system OpenSSH for signature verification. Publishing changes the staged web assets. Each client still controls its own activation.
 
 Attachment shows recent turns and polls for changes. Omit the agent to watch read-only. With an explicit member, use `/send message` to send from an interactive terminal, `/retry` to replay a pending request and `/quit` to leave. Plain text and unknown commands never submit work. Viewers can only read. Output neutralizes terminal control characters and directional formatting.
 

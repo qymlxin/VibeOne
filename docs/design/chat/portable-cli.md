@@ -21,11 +21,11 @@ $ vibeone-chat queue VO SESSION
 2  SECOND  #2  AGENT    locked  "Draft"
 ```
 
-Use `status` for the connected Host and project count. Use `history PROJECT SESSION [BEFORE]` or `attach PROJECT SESSION [AGENT]` for turns, steps, usage, failure state and available dispatch metadata. In writable interactive attachment, explicitly use `/send message`, `/cancel TURN`, `/pause` or `/resume`. Use `/retry` only for the pending request. Exit with `/quit`. Use `plugins list` to inspect the public staged App catalog. The catalog describes available packages and requested permissions. Installation, review, activation and removal remain local to each App client. Never send a bearer credential to static assets or fetch executable bundles from the terminal.
+Use `status` for the connected Host and project count. Use `history PROJECT SESSION [BEFORE]` or `attach PROJECT SESSION [AGENT]` for turns, steps, usage, failure state and available dispatch metadata. In writable interactive attachment, explicitly use `/send message`, `/cancel TURN`, `/pause` or `/resume`. Use `/retry` only for the pending request. Exit with `/quit`. Use `plugins list` to inspect the public staged App catalog. The catalog describes available packages and requested permissions. Operators can [verify and publish a signed catalog offline](portable-apps.md). Each App client retains review and activation controls. Never send a bearer credential to static assets or fetch executable bundles from the terminal.
 
 ## Commands
 
-The project ID follows the command. A comma list preserves order. Use the current ordered IDs shown by `list` or `queue`. Each write prints its request UUID to stderr and the affected UUID to stdout on success. After an uncertain write, prepend `--retry REQUEST_UUID` and repeat the identical request and input. Never replay a changed payload or retry automatically. Re-read state after conflicts. Older Hosts may reject newer commands or resources. Keep the existing requests intact and never simulate atomic operations through multiple sends.
+The project ID follows the command. A comma list preserves order. Use the current ordered IDs shown by `list` or `queue`. An ordinary Host mutation prints its request UUID to stderr and the affected ID to stdout on success. [Tool decisions](portable-decisions.md) have their own foreground confirmation and retry flow. After an uncertain write, prepend `--retry REQUEST_UUID` and repeat the identical request and input. Never replay a changed payload or retry automatically. Re-read state after conflicts. Older Hosts may reject newer commands or resources. Keep the existing requests intact and never simulate atomic operations through multiple sends.
 
 | Command | Effect and guards |
 | --- | --- |
