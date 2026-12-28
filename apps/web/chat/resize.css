@@ -1,0 +1,61 @@
+/* The permanent icon and action rails remain outside each resize range. */
+.shell > .workspace-navigation {
+  width: calc(var(--vo-rail-size) + var(--vo-nav-size));
+  overflow: hidden;
+}
+.shell > .workspace-navigation.compact {
+  width: var(--vo-rail-size);
+}
+.shell > .right,
+.shell > .reference-reader {
+  width: var(--vo-pane-size);
+}
+.shell[data-fold-reference] > .reference-reader {
+  display: none;
+}
+.vo-splitter {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 10px;
+  margin-inline: -5px;
+  touch-action: none;
+  cursor: col-resize;
+  user-select: none;
+}
+.vo-splitter::before {
+  content: '';
+  position: absolute;
+  inset: 43% 4px;
+  background: var(--border-strong);
+  border-radius: 3px;
+}
+.vo-splitter:is(:hover, :active, :focus-visible)::before {
+  inset: 10px 3px 10px 4px;
+  background: var(--ring);
+}
+.vo-splitter:focus-visible {
+  outline: 1px solid var(--ring);
+  outline-offset: -2px;
+}
+.shell[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+.shell[data-resizing='navigation'] .vo-sessions,
+.shell[data-resizing='details'] > .right,
+.shell[data-resizing='reference'] > .reference-reader {
+  opacity: var(--vo-grip-opacity, 1);
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  .vo-splitter {
+    flex-basis: 18px;
+    margin-inline: -9px;
+  }
+  .vo-splitter::before {
+    inset-inline: 8px;
+  }
+  .vo-splitter:is(:hover, :active, :focus-visible)::before {
+    inset-inline: 7px;
+  }
+}
