@@ -10,6 +10,7 @@ const source = [
   'claude.ts',
   'codex.ts',
   'decisions.ts',
+  'doctor.ts',
   'host.ts',
   'main.ts',
   'node.ts',

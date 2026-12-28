@@ -12,18 +12,18 @@
 
 打包任务先按绝对路径在私有空间创建普通空目录。调用[构建器](../../../scripts/chat-node-kit.mjs)的 `await prepareNodeKit(dir)`，把返回的相对文件列表直接交给既有归档步骤。检查目标目录，限量读取无链接的普通输入文件，全部预检通过后采用独占创建方式写入。构建失败由调用方清理。禁止递归打包目录。构建期间不启动 npm、不执行复制的源码、不连接包仓库、不读取环境配置。
 
-仅允许以下 13 个文件进入归档。
+仅允许以下 14 个文件进入归档。
 
 - `README.md` 和 `README.zh-CN.md` 提供双语运维说明。
 - 私有 `package.json` 声明 ES 模块、Node 版本和与[执行器](../../../apps/runner/package.json)完全一致的三个固定版本直接依赖。无生命周期或启动脚本。
 - 独立 [npm 第三版锁文件](https://docs.npmjs.com/cli/v10/configuring-npm/package-lock-json/)保留[仓库锁文件](../../../package-lock.json)中可达的条目。从 `@openai/codex-sdk`、`@anthropic-ai/claude-agent-sdk` 和 `zod` 出发，先解析嵌套依赖，再解析提升到上层的依赖。包含必需的对等依赖、普通依赖及所有平台的可选包。仅被可选对等依赖引用的包不主动引入。保留原有下载地址和 SHA-512 完整性值。拒绝不一致、工作区链接、其他注册表、缺失依赖和不支持的锁文件结构。检查可选对等依赖的引用地址，拒绝指向包内 `bin/` 目录以外的命令入口。检查两个 SDK 是否均有 macOS 和 Linux 的 arm64、x64 平台锁项。更新依赖时复核源码和分发边界。
-- 逐字节复制[原文件](../../../apps/runner/chat)到 `chat/` 下，文件名限定为 `claude.ts`、`codex.ts`、`decisions.ts`、`host.ts`、`main.ts`、`node.ts`、`public.ts`、`session-roots.ts` 和 `settings.ts`。引入新模块时复核并测试此清单。禁止搜索用户、运行时或供应商目录。
+- 逐字节复制[原文件](../../../apps/runner/chat)到 `chat/` 下，文件名限定为 `claude.ts`、`codex.ts`、`decisions.ts`、`doctor.ts`、`host.ts`、`main.ts`、`node.ts`、`public.ts`、`session-roots.ts` 和 `settings.ts`。引入新模块时复核并测试此清单。禁止搜索用户、运行时或供应商目录。
 
 ## 验证
 
 无需安装工作区依赖即可执行 `node --test scripts/chat-node-kit.test.mjs`，检查构建可复现、内容范围、源码一致、嵌套依赖、平台包、错误输入、链接、目标冲突和无关文件。发布人员应使用受信任的干净代码副本，并在安装前核对归档校验值。
 
-单独执行 `CHAT_NODE_KIT_INSTALL=1 node --test scripts/chat-node-kit.test.mjs`，显式允许在一次性目录中运行 [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/)。冷缓存需要访问 npm。使用隔离的用户目录和不可用的合成凭证，只执行 `node --experimental-strip-types chat/main.ts --check`。检查缺失密钥、两个引擎单独及同时配置时的结果，确认不输出密钥、不轮询 Host、不产生会话文件。这些检查只验证配置，不能证明服务商访问权限、计费情况、其他平台兼容性或实际执行结果。
+单独执行 `CHAT_NODE_KIT_INSTALL=1 node --test scripts/chat-node-kit.test.mjs`，显式允许在一次性目录中运行 [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/)。冷缓存需要访问 npm。使用隔离的用户目录和不可用的合成凭证，在受限文件权限下执行[离线诊断](node-doctor.zh-CN.md) `node --experimental-strip-types chat/main.ts --doctor`，再运行 `node --experimental-strip-types chat/main.ts --check`。检查缺失密钥、两个引擎单独及同时配置时的结果，确认不输出密钥、不轮询 Host、不产生会话文件。这些检查只验证配置，不能证明服务商访问权限、计费情况、其他平台兼容性或实际执行结果。
 
 ### 原型实测
 

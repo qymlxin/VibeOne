@@ -10,6 +10,8 @@ import {
 import { environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
+export const publicApiAvailable = typeof Codex === 'function'
+
 type Stream = {
   runStreamed(
     prompt: CodexInput,

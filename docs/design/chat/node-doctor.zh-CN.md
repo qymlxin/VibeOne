@@ -26,7 +26,7 @@
 
 与现有 `settings` 共用纯输入校验规则。诊断仅读取本节点显式配置的变量，凭证校验合并为一项，只输出布尔检查结果。禁止输出配置值、已选引擎、路径、配置中的标识符、异常正文、SDK 消息或堆栈。禁止探测目录、读取会话映射、SDK 内部文件、操作系统凭证或其他应用。不创建状态、不搜索 PATH、不启动其他程序、不连接 Host、不请求模型、不检查 OAuth、不增加传输协议。不增加 Host 接口、App 权限或自动安装能力。
 
-分别加载 [Codex](https://developers.openai.com/codex/sdk/) 和 [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/quickstart) 官方包公开入口，只检查 `Codex` 和 `query` 的导出类型是否为函数。禁止实例化、调用或修改。导入失败只影响对应检查项。仅在运维选择 `--check` 或实际运行时加载原执行模块，避免缺少依赖时无法诊断。
+分别加载 [Codex](https://developers.openai.com/codex/sdk/) 和 [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/quickstart) 官方包公开入口，只检查 `Codex` 和 `query` 的导出类型是否为函数。禁止实例化、调用或修改。导入失败只影响对应检查项。两个现有适配器分别为此检查提供只读布尔值。所有 SDK 导入均保留在已批准的适配器内。仅在运维选择 `--check` 或实际运行时加载原执行模块，避免缺少依赖时无法诊断。
 
 `--check` 仍检查运维配置的路径和映射，可能创建私有状态目录。只有显式启动实际运行模式才处理 Host 任务。两种诊断模式均不验证登录、账号权限、模型资格、额度或计费。
 

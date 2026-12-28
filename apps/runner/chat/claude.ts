@@ -11,6 +11,8 @@ import { isAbsolute } from 'node:path'
 import { allowedPath, environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
+export const publicApiAvailable = typeof query === 'function'
+
 export type ClaudeFactory = (args: {
   prompt: string | AsyncIterable<SDKUserMessage>
   options: Options

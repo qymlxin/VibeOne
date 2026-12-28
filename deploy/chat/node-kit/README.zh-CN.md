@@ -35,6 +35,16 @@ npm ci --no-audit --no-fund
 
 默认不设置 `CHAT_EDIT` 和 `CHAT_INTERACTIVE`，保持只读且不发起交互回调。`CHAT_EDIT=1` 允许该节点处理的项目轮次编辑文件。`CHAT_INTERACTIVE=1` 为原发起用户启用 Claude 支持的交互决策。文件审批仅描述操作范围和字节数。若必须先审阅补丁，请保持只读。
 
+## 离线诊断
+
+```sh
+node --experimental-strip-types chat/main.ts --doctor
+```
+
+命令仅输出一行 JSON。八项检查全部通过时退出码为 0，有失败项时为 1。查看 `ok: false` 的项目。若为 `origin`、`project`、`instance`、`flags` 或 `paths`，按上表核对格式。若为 `credentials`，通过服务管理器确认凭证是否提供、长度和字符是否合法，以及不同用途的密钥是否重复。切勿打印值。若为 `codexSdk` 或 `claudeSdk`，核对锁定包的安装情况。即使只配置一家供应商的密钥，两个官方公开入口都需要可加载。
+
+`ready` 仅表示静态输入和 SDK 公开导出检查通过。诊断不读取或创建工作区、会话文件，也不能验证 Host 连通性、登录、模型资格、剩余额度或计费。请继续执行单独的文件系统检查。
+
 ## 启动前检查
 
 ```sh

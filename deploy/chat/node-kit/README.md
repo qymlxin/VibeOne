@@ -35,6 +35,16 @@ Optional routing uses `CHAT_SESSION_ROOTS`, the absolute path of an owner-only U
 
 Leave `CHAT_EDIT` and `CHAT_INTERACTIVE` unset for read-only operation without interactive callbacks. Setting `CHAT_EDIT=1` permits edits for project turns on this node. `CHAT_INTERACTIVE=1` enables supported Claude decisions for the initiating user. An approval describes scope and byte counts only. Keep editing disabled when you need to inspect the patch first.
 
+## Run offline diagnostics
+
+```sh
+node --experimental-strip-types chat/main.ts --doctor
+```
+
+The command prints one JSON line and exits with 0 if all eight checks pass or 1 on failure. Review the entries with `ok: false`. For `origin`, `project`, `instance`, `flags` and `paths`, check the formats above. For `credentials`, verify presence, length, permitted characters and separation of keys through the service manager. Never print the values. For `codexSdk` or `claudeSdk`, review the locked package installation. Both official public entry points must load even if only one provider key is configured.
+
+`ready` applies only to static input checks and public SDK exports. No workspace or session files are inspected or created. This cannot verify Host connectivity, login, access to a model, remaining quota or billing. Run the separate filesystem check next.
+
 ## Check before starting
 
 ```sh
