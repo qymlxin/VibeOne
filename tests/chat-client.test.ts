@@ -30,3 +30,29 @@ test('receipt loss reuses the operation ID only for the same command until ackno
   assert.notEqual(ids[0], ids[1])
   assert.notEqual(ids[2], ids[3])
 })
+
+test('project lookup keeps literal user input in a read-only POST body', async (t) => {
+  let count = 0
+  const host = new Host('private')
+  const opaque = 'bc6c7ecc-7d25-43ee-bae8-33c0d99ba65a'
+  const query = '*.internal / 查找 #'
+  const response = { items: [], scanned: 0 }
+  t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    count++
+    assert.equal(path, '/v1/projects/DEMO/lookup')
+    assert.equal(init.method, 'POST')
+    assert.equal(init.cache, 'no-store')
+    const headers = new Headers(init.headers)
+    assert.equal(headers.get('Content-Type'), 'application/json')
+    assert.equal(headers.get('Idempotency-Key'), null)
+    assert.deepEqual(JSON.parse(String(init.body)), {
+      query,
+      ...(count === 2 ? { before: opaque } : {}),
+    })
+    return Response.json(response)
+  })
+  assert.deepEqual(await host.lookup('DEMO', query), response)
+  assert.deepEqual(await host.lookup('DEMO', query, opaque), response)
+  assert.throws(() => host.lookup('..', query))
+  assert.equal(count, 2)
+})

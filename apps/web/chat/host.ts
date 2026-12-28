@@ -36,6 +36,15 @@ export type Turn = {
   error?: string
   usage?: { input: number; output: number }
 }
+export type LookupHit = {
+  sessionId: string
+  title: string
+  seq: number
+  updatedAt: number
+  source: 'text' | 'answer'
+  snippet: string
+}
+export type LookupResult = { items: LookupHit[]; before?: string; scanned: number }
 export type History = { session: Session; turns: Turn[]; hasMore: boolean }
 export type ResponseValue = { choices: number[] } | { text: string }
 export type Command =
@@ -103,7 +112,8 @@ export class Host {
       method: body ? 'POST' : 'GET',
       headers: {
         Authorization: 'Bearer ' + this.#key,
-        ...(key ? { 'Content-Type': 'application/json', 'Idempotency-Key': key } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(key ? { 'Idempotency-Key': key } : {}),
       },
       body,
       signal: signal ? AbortSignal.any([deadline, signal]) : deadline,
@@ -141,6 +151,14 @@ export class Host {
   }
   space(project: string, signal?: AbortSignal) {
     return this.#request<Space>('projects/' + encodeURIComponent(project) + '/space', signal)
+  }
+  lookup(project: string, query: string, before?: string, signal?: AbortSignal) {
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(project)) throw new Error('无效的项目标识')
+    return this.#request<LookupResult>(
+      'projects/' + encodeURIComponent(project) + '/lookup',
+      signal,
+      JSON.stringify({ query, ...(before ? { before } : {}) }),
+    )
   }
   history(project: string, id: string, before?: number, signal?: AbortSignal) {
     return this.#request<History>(
