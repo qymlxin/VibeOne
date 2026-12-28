@@ -4,8 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"slices"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // All children and the caller's single receipt share the same locked transaction.
@@ -24,7 +25,11 @@ func (t txProject) dispatch(ctx context.Context, u user, s session, f fields, ki
 			id = s.AgentIDs[0]
 		}
 		ids = []string{id}
-	} else if !f.allowed("type", "id", "text", "agentIds") || json.Unmarshal(f["agentIds"], &ids) != nil {
+	} else if !f.allowed("type", "id", "text", "agentIds", "effort") || json.Unmarshal(f["agentIds"], &ids) != nil {
+		return "", invalid
+	}
+	effort := f.str("effort")
+	if f["effort"] != nil && effort != "low" && effort != "medium" && effort != "high" {
 		return "", invalid
 	}
 	if !unique(ids, 8, validAgent) {
@@ -52,8 +57,8 @@ func (t txProject) dispatch(ctx context.Context, u user, s session, f fields, ki
 		if i == 0 {
 			batch = id
 		}
-		if _, err = t.Exec(ctx, `INSERT INTO chat_turn_meta(project,turn,actor,batch,position,total)
-        VALUES($1,$2,$3,$4,$5,$6)`, t.project, id, u.ID, batch, i+1, len(ids)); err != nil {
+		if _, err = t.Exec(ctx, `INSERT INTO chat_turn_meta(project,turn,actor,batch,position,total,effort)
+        VALUES($1,$2,$3,$4,$5,$6,$7)`, t.project, id, u.ID, batch, i+1, len(ids), effort); err != nil {
 			return "", err
 		}
 	}

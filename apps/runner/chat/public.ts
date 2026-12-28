@@ -1,4 +1,4 @@
-import type { Step, Usage } from './host.ts'
+import type { Step, Usage, Claim } from './host.ts'
 
 // Only this narrow, public projection may pass from an SDK into a Host turn.
 export interface Input {
@@ -9,6 +9,7 @@ export interface Input {
   controller: AbortController
   context?: string
   prompt: string
+  effort?: Claim['effort']
 }
 export interface Output {
   bind(id: string): void

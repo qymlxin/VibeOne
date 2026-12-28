@@ -116,6 +116,25 @@ export async function verifyWorkbench(h) {
     assert.equal(claimed.id, turnId)
     await finish(claimed)
   }
+  for (const effort of ['ultra', '', false, 1, null]) {
+    await command({ ...dispatch, effort }, { status: 400 })
+  }
+  const strict = await command({ ...dispatch, agentIds: ['steward'], effort: 'medium' })
+  assert.equal((await page(id)).turns.at(-1).dispatch.effort, 'medium')
+  assert.equal(await poll(), null)
+  const capable = (inputs, status = 200) =>
+    h.request('/v1/nodes/VO/poll', {
+      at: peer,
+      token: h.node,
+      body: { instance: 'lab', engines: ['codex'], inputs },
+      status,
+    })
+  await capable(['effort', 'effort'], 400)
+  await capable(['unknown'], 400)
+  const advanced = await capable(['effort'])
+  assert.equal(advanced.effort, 'medium')
+  assert.equal(advanced.id, strict)
+  await finish(advanced)
   await control('archive', id, true)
   await command(dispatch, { at: peer, status: 409 })
   assert.equal(await poll(peer), null)

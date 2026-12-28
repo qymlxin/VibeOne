@@ -26,6 +26,7 @@ export async function codex(
   })
   const options: ThreadOptions = {
     workingDirectory: input.cwd,
+    ...(input.effort ? { modelReasoningEffort: input.effort } : {}),
     sandboxMode: input.edit ? 'workspace-write' : 'read-only',
     networkAccessEnabled: false,
     webSearchMode: 'disabled',

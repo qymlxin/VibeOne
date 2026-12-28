@@ -13,6 +13,7 @@ GET /v1/projects/{project}/resources/{kind}/{id} 无查询参数和请求正文�
 
 ## 修改与执行
 
+- 节点轮询可声明非空、不重复的 inputs 数组，只允许 effort、jpeg。省略时仅能领取普通文本。领取前必须匹配每个选项，同一会话内不越过不支持的队首。先升级 Host 再升级节点。模型不支持时保留 SDK 错误状态，不更换供应商或丢弃输入重试。
 - turn.dispatch {id:sessionId,agentIds,text,images?,effort?} 按指定顺序选择 1 至 8 名不同的当前成员。按原队列 20 轮上限检查总容量，整组成功或全部回滚。首个子轮次 UUID 用作指派编号。每位成员独立续接，各计一轮。可选轮次信息保留指派编号、序号、总数、图片数和强度。原有 turn.send 格式不变。
 - 客户端把图片重新编码为不透明底 JPEG 并展示预览，最多两张，各不超过 512 KiB，最长边 1600 像素，以 base64 传输。两个 Host 都拒绝格式不符、损坏或超限的输入。每次指派只保存一份图片。[Codex local_image](https://github.com/openai/codex/blob/main/sdk/typescript/README.md) 使用私有临时文件，[Claude 图片块](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode) 使用官方流式输入。强度只提供共同支持的 low、medium、high，未选择时保持 SDK 默认值。
 - session.order {id,previous,turnIds} 校验完整的旧等待顺序，提交同一集合的新排列。禁止影响执行中租约和历史序号。turn.revise {id,previous,text} 要求原发起人和原始等待正文一致。多人指派经确认后不改写。后续新轮次追加到队尾，取消仍针对单独一轮。

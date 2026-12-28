@@ -13,9 +13,18 @@ use serde_json::{Value, json};
 struct Poll {
     instance: String,
     engines: Vec<String>,
+    inputs: Option<Vec<String>>,
 }
 pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
-    let Poll { instance, engines } = decode(raw)?;
+    let Poll {
+        instance,
+        engines,
+        inputs,
+    } = decode(raw)?;
+    if let Some(types) = &inputs {
+        check(types.len() == 1 && types[0] == "effort")?;
+    }
+    let effort = inputs.is_some();
     check(
         (1..=64).contains(&instance.len())
             && instance
@@ -51,18 +60,20 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
     // Select eligible heads across sessions. Never overtake an earlier turn in
     // the same session even when only its successor's engine is online.
     let candidate = db.query_row(
-        "SELECT t.id,t.session,t.agent,a.name,a.role,a.engine,t.text,m.context
+        "SELECT t.id,t.session,t.agent,a.name,a.role,a.engine,t.text,m.context,coalesce(meta.effort,'')
  FROM turns t JOIN sessions s ON s.project=t.project AND s.id=t.session
  JOIN members m ON m.project=t.project AND m.session=t.session AND m.agent=t.agent
  JOIN agents a ON a.project=t.project AND a.id=t.agent
+ LEFT JOIN turn_meta meta ON meta.project=t.project AND meta.turn=t.id
  LEFT JOIN turn_order moved ON moved.project=t.project AND moved.turn=t.id
  WHERE t.project=?1 AND t.status='queued' AND s.paused=0 AND s.archived=0
+ AND (?5 OR coalesce(meta.effort,'')='')
  AND a.engine IN (?2,?3) AND (m.instance IS NULL OR m.instance=?4)
  AND NOT EXISTS(SELECT 1 FROM turns q LEFT JOIN turn_order prior
      ON prior.project=q.project AND prior.turn=q.id WHERE q.project=t.project AND q.session=t.session
      AND q.status='queued' AND coalesce(prior.place,q.seq)<coalesce(moved.place,t.seq))
  ORDER BY t.ordinal LIMIT 1",
-        params![p, engines[0], engines.get(1), instance],
+        params![p, engines[0], engines.get(1), instance,effort],
         |r| {
  let mut order = json!({
             "id": r.get::<_,String>(0)?,
@@ -74,6 +85,8 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
             "text": r.get::<_,String>(6)?,
         });
  if let Some(context)=r.get::<_,Option<String>>(7)?{order["context"]=Value::String(context);}
+ let effort:String=r.get(8)?;
+ if !effort.is_empty(){order["effort"]=Value::String(effort);}
  Ok(order)
  }).optional()?;
     let Some(mut job) = candidate else {

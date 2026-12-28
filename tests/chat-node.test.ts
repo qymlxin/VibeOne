@@ -396,6 +396,7 @@ test('HTTP polling uses the project node bearer, rejects redirects and never for
   assert.deepEqual(JSON.parse(requests[0]!.body), {
     instance: 'node-one',
     engines: ['codex', 'claude'],
+    inputs: ['effort'],
   })
   assert.doesNotMatch(JSON.stringify(requests), /x{10}|y{10}/)
   redirect = true

@@ -36,6 +36,7 @@ function doubles(privateValues) {
           options.networkAccessEnabled === false &&
           !client.env.CHAT_NODE,
       )
+      record.effort = options.modelReasoningEffort
       async function* stream(signal) {
         yield { type: 'thread.started', thread_id: record.id }
         yield { type: 'item.completed', item: { type: 'reasoning', id: 'r', text: hidden } }
@@ -84,6 +85,7 @@ function doubles(privateValues) {
       options.resume,
       options.tools.join(',') === 'Read,Glob,Grep' && !options.env.CHAT_NODE,
     )
+    record.effort = options.effort
     return {
       close() {
         record.closed = true
@@ -252,6 +254,23 @@ export async function verifyNode({ origin, peer, admin, viewer, node, kind }) {
     ]) {
       const next = await execute(group, await send(group, agentId))
       assert.ok(next.resumed === prior.id && next.home === prior.home, 'incorrect SDK continuation')
+    }
+    assert.ok(!steward.effort && !teammate.effort)
+    for (const [agentId, effort] of [
+      ['steward', 'high'],
+      [claude, 'low'],
+    ]) {
+      const next = await execute(
+        group,
+        await command({
+          type: 'turn.dispatch',
+          id: group,
+          agentIds: [agentId],
+          text: '检查强度',
+          effort,
+        }),
+      )
+      assert.equal(next.effort, effort)
     }
     const failed = await send(group)
     const held = await send(group)

@@ -40,6 +40,7 @@ export function options(input: Input): Options {
   }
   return {
     cwd: input.cwd,
+    ...(input.effort ? { effort: input.effort } : {}),
     env: { ...environment(input.home), ANTHROPIC_API_KEY: input.key },
     tools,
     allowedTools: tools,

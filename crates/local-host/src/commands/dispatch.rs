@@ -8,6 +8,7 @@ use rusqlite::{Connection, params};
 pub(super) struct Submission {
     pub id: String,
     pub text: String,
+    pub effort: Option<String>,
     pub agents: Vec<String>,
 }
 
@@ -16,12 +17,17 @@ impl Submission {
         Self {
             id,
             text,
+            effort: None,
             agents: vec![recipient.unwrap_or_default()],
         }
     }
 
     pub fn queue(mut self, db: &Connection, p: &str, user: &User, now: i64) -> Result<String> {
         check(uuid(&self.id) && valid(&self.text, 32000))?;
+        check(matches!(
+            self.effort.as_deref(),
+            None | Some("low" | "medium" | "high")
+        ))?;
         let (archived, seq): (bool, i64) = db.query_row(
             "SELECT archived,count+1 FROM sessions WHERE project=?1 AND id=?2",
             params![p, self.id],
@@ -54,8 +60,8 @@ impl Submission {
              VALUES (?1,?2,?3,?4,?5,?6,?7,'queued',?8,?8)",
         )?;
         let mut meta = db.prepare_cached(
-            "INSERT INTO turn_meta(project,turn,actor,batch,position,total)
-             VALUES (?1,?2,?3,?4,?5,?6)",
+            "INSERT INTO turn_meta(project,turn,actor,batch,position,total,effort)
+             VALUES (?1,?2,?3,?4,?5,?6,?7)",
         )?;
         for (index, chosen) in self.agents.iter().enumerate() {
             let turn = if index == 0 { batch.clone() } else { new_id() };
@@ -69,7 +75,15 @@ impl Submission {
                 self.text,
                 now
             ])?;
-            meta.execute(params![p, turn, user.id, batch, index as i64 + 1, total])?;
+            meta.execute(params![
+                p,
+                turn,
+                user.id,
+                batch,
+                index as i64 + 1,
+                total,
+                self.effort.as_deref().unwrap_or_default()
+            ])?;
         }
         db.execute(
             "UPDATE sessions SET count=count+?3,updated=?4 WHERE project=?1 AND id=?2",

@@ -15,6 +15,7 @@ const claim = z.strictObject({
   engine,
   text: text(32000),
   context: text(1024).optional(),
+  effort: z.enum(['low', 'medium', 'high']).optional(),
 })
 const state = z.strictObject({ cancel: z.boolean() })
 const receipt = z.strictObject({ status: z.enum(['succeeded', 'failed', 'cancelled']) })
@@ -86,7 +87,9 @@ export function connect({ origin, project, instance, keys, nodeKey }: Settings):
   }
   return {
     async poll(signal) {
-      const item = claim.nullable().parse(await post('poll', { instance, engines }, signal))
+      const item = claim
+        .nullable()
+        .parse(await post('poll', { instance, engines, inputs: ['effort'] }, signal))
       if (item && !keys[item.engine]) throw new HostError(409)
       return item
     },
