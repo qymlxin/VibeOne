@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { TurnIndex } from './turn-index.tsx'
 import { Activity, RunningLabel } from './activity.tsx'
 import { Handoff, quote, RestoreDraft } from './handoff.tsx'
 import {
@@ -273,7 +274,7 @@ export function Transcript({
           {turns.map((t) => {
             const a = agents.find((agent) => agent.id === t.agentId)
             return (
-              <article tabIndex={-1} id={'turn-' + t.seq} key={t.id}>
+              <article data-seq={t.seq} tabIndex={-1} id={'turn-' + t.seq} key={t.id}>
                 <div className="question">
                   <small>
                     {t.author} · {date(t.createdAt)}
@@ -337,6 +338,15 @@ export function Transcript({
           })}
         </div>
       </div>
+      {turns.length >= 2 && (
+        <TurnIndex
+          {...{ turns, viewport }}
+          jump={(seq) => {
+            follow.current = false
+            goTo(seq)
+          }}
+        />
+      )}
       {!bottom && (
         <button className="jump icon" aria-label="返回最新消息" onClick={jump}>
           <ArrowDown />

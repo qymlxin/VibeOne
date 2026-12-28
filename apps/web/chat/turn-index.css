@@ -1,0 +1,74 @@
+.turn-index {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 1px;
+  width: 26px;
+  max-height: 70%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-block: 3px;
+}
+.turn-index button {
+  flex: none;
+  padding: 0;
+  height: 22px;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  outline-offset: -2px;
+}
+.turn-index button::after {
+  content: '';
+  width: 11px;
+  height: 3px;
+  border-radius: 6px;
+  background: var(--border-strong);
+}
+.turn-index button:is(:hover, :focus, [aria-current])::after {
+  background: var(--selected-fg);
+  width: 17px;
+}
+.turn-peek {
+  position: absolute;
+  right: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--popover);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--popover-shadow);
+  font-size: 13px;
+  border-radius: 11px;
+  width: min(285px, 75%);
+  padding: 12px 14px;
+  max-height: 92%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.turn-peek :is(strong, p) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 5px;
+}
+.turn-peek p {
+  -webkit-line-clamp: 3;
+}
+.thread:has(article + article) article:focus-visible {
+  box-shadow: inset 3px 0 var(--ring);
+  padding-inline-start: 9px;
+  border-radius: 5px;
+}
+@media (max-width: 759px) {
+  .thread:has(article + article) {
+    padding-right: 15px;
+  }
+  .turn-index button {
+    height: 28px;
+  }
+}
