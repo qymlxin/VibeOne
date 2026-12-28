@@ -168,6 +168,7 @@ try {
         'examples/chat-plugins/brief',
         'examples/chat-plugins/excerpt',
         'examples/chat-plugins/references',
+        'examples/chat-plugins/insights',
       ],
       'VO',
       web,
@@ -221,6 +222,7 @@ try {
         await (await import('./chat-lookup.mjs')).verifyLookup(env)
         await (await import('./chat-teams.mjs')).verifyTeams(env)
         await (await import('./chat-shelf.mjs')).verifyShelf(env)
+        await (await import('./chat-insights.mjs')).verifyInsights(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)
