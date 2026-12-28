@@ -19,7 +19,13 @@ export type Session = {
   queued: number
   active: boolean
 }
-export type Space = { agents: Agent[]; sessions: Session[]; engines: Engine[] }
+export type OptionalInput = 'effort' | 'jpeg'
+export type Space = {
+  agents: Agent[]
+  sessions: Session[]
+  engines: Engine[]
+  inputs?: OptionalInput[]
+}
 export type Effort = 'low' | 'medium' | 'high'
 export type Turn = {
   dispatch?: { id: string; index: number; total: number; images: number; effort?: Effort }

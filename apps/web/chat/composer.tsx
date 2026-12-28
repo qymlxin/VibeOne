@@ -21,6 +21,8 @@ import {
   type Session,
   type Trigger,
 } from './host.ts'
+import { inputWarning } from './node-options.tsx'
+import type { OptionalInput } from './host.ts'
 import { Recipients, ConfirmDispatch, EffortSelect } from './dispatch.tsx'
 import { ImageDraft } from './pictures.tsx'
 import { prepare } from './images.ts'
@@ -69,6 +71,7 @@ export function Composer({
   session,
   agents,
   engines,
+  inputs,
   local,
   apply,
   busy,
@@ -79,6 +82,7 @@ export function Composer({
   session: Session
   agents: Agent[]
   engines: Engine[]
+  inputs?: OptionalInput[]
   local: boolean
   apply: Apply
   busy: boolean
@@ -99,6 +103,7 @@ export function Composer({
   const receivers = ids.map((id) => agents.find((a) => a.id === id)).filter((a): a is Agent => !!a)
   const matched = ids.length === receivers.length && !!current
   const online = matched && receivers.every((a) => engines.includes(a.engine))
+  const warning = inputWarning(online, inputs, !!draft.effort, !!draft.images?.length)
   const multi = ids.length > 1
   const capacity = 20 - session.queued
   const input = useRef<HTMLTextAreaElement>(null),
@@ -280,7 +285,7 @@ export function Composer({
         {panel === 'confirm' && (
           <ConfirmDispatch
             agents={receivers}
-            {...{ busy, engines, valid }}
+            {...{ busy, engines, valid, warning }}
             text={draft.text.trim()}
             effort={draft.effort}
             images={draft.images?.length ?? 0}
@@ -461,7 +466,11 @@ export function Composer({
             <button
               className="send icon"
               aria-label="发送"
-              title="Enter 发送 · Shift+Enter 换行"
+              title={
+                warning || !online || session.paused
+                  ? 'Enter 排队 · Shift+Enter 换行'
+                  : 'Enter 发送 · Shift+Enter 换行'
+              }
               disabled={!valid}
               onClick={send}
             >
@@ -480,6 +489,11 @@ export function Composer({
         {ids.length > capacity && (
           <small role="status">
             还可排队 {capacity} 条，当前需要 {ids.length} 条。
+          </small>
+        )}
+        {matched && warning && (
+          <small role="status" className="node-warning">
+            {warning}
           </small>
         )}
         {matched && current ? (

@@ -95,6 +95,7 @@ type ConfirmProps = {
   text: string
   effort?: Effort
   images: number
+  warning?: string
   busy: boolean
   valid: boolean
   close: () => void
@@ -107,6 +108,7 @@ export function ConfirmDispatch({
   text,
   effort,
   images,
+  warning,
   busy,
   valid,
   close,
@@ -135,6 +137,11 @@ export function ConfirmDispatch({
       <small>
         推理强度 {effort ? effortLabels[effort] : '默认'} · 图片 {images} 张
       </small>
+      {warning && (
+        <small className="node-warning" role="status">
+          {warning}
+        </small>
+      )}
       <div tabIndex={0} className="outgoing-text">
         {text}
       </div>

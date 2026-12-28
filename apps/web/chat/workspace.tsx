@@ -42,6 +42,7 @@ import { Avatar, AvatarProject, AppearanceEditor } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
 import { DecisionPanel, useInbox } from './decisions.tsx'
 import { PersonalProjects } from './projects.tsx'
+import { NodeOptions } from './node-options.tsx'
 import { DevicePanel } from './devices.tsx'
 import { QueuePanel } from './queue.tsx'
 import { Lookup } from './lookup.tsx'
@@ -164,6 +165,7 @@ export function Workspace({
   const agents = space.data?.agents ?? [],
     sessions = space.data?.sessions ?? []
   useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
+  const engines = space.isError ? [] : (space.data?.engines ?? [])
   const active = sessions.filter((s) => !s.archived)
   const latest =
     snapshot && (modal === 'more' || modal === 'members' || modal === 'clear' || modal === 'queue')
@@ -656,7 +658,7 @@ export function Workspace({
               <Starter
                 title={'在 ' + project.name + ' 开始对话'}
                 members={agents.filter((a) => a.fixed).slice(0, 1)}
-                engines={space.data.engines}
+                engines={engines}
                 insert={(text) => {
                   quote(text)
                   dialog('kickoff')
@@ -751,7 +753,8 @@ export function Workspace({
                     }
                     agents={members}
                     local={profile.host === 'local'}
-                    engines={space.data?.engines ?? []}
+                    inputs={space.isError ? undefined : space.data?.inputs}
+                    engines={engines}
                     follow={reading.exit}
                   />
                 ) : (
@@ -1018,7 +1021,7 @@ export function Workspace({
                 <Teams
                   project={project.name}
                   {...{ agents, apply, open, busy }}
-                  engines={space.data?.engines ?? []}
+                  engines={engines}
                   existing={() => start()}
                 />
               </Suspense>
@@ -1252,6 +1255,7 @@ export function Workspace({
                   <Archive />
                   已归档对话
                 </button>
+                <NodeOptions space={space.data} stale={space.isError} />
                 <DevicePanel key={project.id} host={host} project={project} />
                 <button className="danger" onClick={disconnect}>
                   断开连接
