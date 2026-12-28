@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
   ArchiveRestore,
+  LibraryBig,
   Check,
   ChevronDown,
   CircleX,
@@ -36,6 +37,7 @@ import {
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
+import { Library } from './library.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
 import { Puzzle } from 'lucide-react'
@@ -45,6 +47,8 @@ import { Brand, Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
 const titles = {
   start: '新建对话',
+  fork: '从引用新建对话',
+  library: '个人资料库',
   agent: '创建成员',
   edit: '编辑成员',
   rename: '重命名对话',
@@ -106,6 +110,8 @@ export function Workspace({
     admin = project.role === 'admin'
   const [id, chooseSession] = useState(''),
     [home, setHome] = useState(false)
+  const [quotation, quote] = useState('')
+  const personal = admin && profile.host === 'local'
   const [modal, setModal] = useState<Modal>(),
     [query, filter] = useState(''),
     [subject, select] = useState<Agent>(),
@@ -176,6 +182,7 @@ export function Workspace({
   function dialog(next?: Modal) {
     if (lock.current) return
     if (!next || next === 'apps') apps.clear()
+    if (next !== 'fork') quote('')
     setModal(next)
     filter('')
     warn('')
@@ -390,6 +397,12 @@ export function Workspace({
         <Puzzle />
         项目插件
       </button>
+      {personal && (
+        <button onClick={() => dialog('library')}>
+          <LibraryBig />
+          个人资料库
+        </button>
+      )}
       <button onClick={() => dialog('archive')}>
         <Archive />
         已归档对话
@@ -679,6 +692,36 @@ export function Workspace({
                     </button>
                   ))}
                 {!rows.length && (modal === 'archive' || !hits.length) && <small>暂无记录</small>}
+              </>
+            )}
+            {modal === 'library' && personal && (
+              <Library
+                key={pid}
+                {...{ host, pid }}
+                user={profile.user.id}
+                session={canSend ? session : undefined}
+                insert={(text) => {
+                  if (!drafts.insert) throw Error('当前对话暂时不可用。')
+                  drafts.insert(text)
+                  dialog()
+                }}
+                fork={(text) => {
+                  quote(text)
+                  dialog('fork')
+                }}
+              />
+            )}
+            {modal === 'fork' && writable && quotation && (
+              <>
+                <small>新对话使用独立上下文。确认成员后，引用将放入新草稿。</small>
+                <Start
+                  initial="steward"
+                  {...{ agents, apply, busy }}
+                  open={(newId) => {
+                    drafts.data.set(newId, { text: quotation })
+                    open(newId)
+                  }}
+                />
               </>
             )}
             {modal === 'start' && (

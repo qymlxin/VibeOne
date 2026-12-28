@@ -216,6 +216,8 @@ try {
         await verifyNode(env)
         console.log(kind, 'SDK doubles passed')
         await verifyBrowser(env)
+        const { verifyLibrary } = await import('./chat-library.mjs')
+        await verifyLibrary(env)
         console.log(kind, 'browser passed')
       }
     }
