@@ -159,6 +159,9 @@ async function run() {
   isolated.webRequest.onBeforeSendHeaders((details, callback) => {
     callback(closing ? { cancel: true } : host.authorize(page, details))
   })
+  const refresh = () => {
+    if (!closing && !page.isDestroyed()) page.send('vo:personal:refresh')
+  }
   agents = supervisor({
     home: config.home,
     data,
@@ -166,11 +169,15 @@ async function run() {
     utility: utilityProcess,
     host,
     resolveWorker,
-    changed: () => settings?.changed?.(),
+    changed: () => {
+      refresh()
+      settings?.changed?.()
+    },
     fatal,
   })
   settings = createPanel({
     parent: main,
+    refresh,
     data,
     resource,
     agents,

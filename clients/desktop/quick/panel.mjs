@@ -116,6 +116,7 @@ export function createPanel(context) {
       current = undefined
       finishing = controller.close()
       session.protocol.unhandle('vo-local')
+      context.refresh()
     })
     try {
       await window.loadURL(url)

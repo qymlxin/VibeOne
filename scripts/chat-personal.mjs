@@ -153,6 +153,12 @@ export async function verifyPersonal(browser, web) {
       await expect(page.getByText(/智能体连接已变化/)).toBeVisible()
       await expect(button('发送')).toBeDisabled()
       await expect(page.locator('.foot')).toContainText('尚未连接')
+      online = true
+      await page.evaluate(() => window.dispatchEvent(new Event('vo:personal:refresh')))
+      await expect(button('发送')).toBeEnabled({ timeout: 2000 })
+      online = false
+      await page.evaluate(() => window.dispatchEvent(new Event('vo:personal:refresh')))
+      await expect(button('发送')).toBeDisabled({ timeout: 2000 })
       await expect(composer).toHaveValue('保留这份草稿')
       await composer.press('Enter')
       await button('本机智能体').press('Enter')

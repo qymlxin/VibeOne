@@ -222,7 +222,17 @@ async function checkQuickstart() {
   await second.getByText(/目录不可用/).waitFor()
   await buttons(second, '恢复空白').click()
   await second.getByText('专用空白目录').waitFor()
+  await chat.evaluate(() => {
+    window.addEventListener(
+      'vo:personal:refresh',
+      (event) => {
+        window.refreshed = event instanceof Event && !('detail' in event)
+      },
+      { once: true },
+    )
+  })
   await closed(second, () => second.locator('#enable').click())
+  await chat.waitForFunction(() => window.refreshed === true)
   await waitForEngines(chat, ['codex'])
   await chat.locator('[aria-label="发送"]:enabled').waitFor()
   assert.equal(await field.inputValue(), '未发送的合成草稿')

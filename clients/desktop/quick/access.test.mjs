@@ -125,12 +125,15 @@ test('only exact personal chat owner routes receive a private request header', (
 
 test('personal preload offers only fire-and-forget settings and quit for a sandboxed main page', () => {
   const preload = readFileSync(new URL('bridge.cjs', import.meta.url), 'utf8')
-  let bridge
+  let bridge, listener
+  const refreshes = []
   const sent = []
   function install(href, main = true, sandboxed = true) {
     runInNewContext(preload, {
       process: { isMainFrame: main, sandboxed },
       location: { href },
+      window: { dispatchEvent: (event) => refreshes.push(event) },
+      Event,
       require: () => ({
         contextBridge: {
           exposeInMainWorld(name, api) {
@@ -138,7 +141,13 @@ test('personal preload offers only fire-and-forget settings and quit for a sandb
             bridge = api
           },
         },
-        ipcRenderer: { send: (...args) => sent.push(args) },
+        ipcRenderer: {
+          send: (...args) => sent.push(args),
+          on(name, callback) {
+            assert.equal(name, 'vo:personal:refresh')
+            listener = callback
+          },
+        },
       }),
     })
   }
@@ -147,7 +156,12 @@ test('personal preload offers only fire-and-forget settings and quit for a sandb
   install(origin + '/', true, false)
   install('https://other.invalid/')
   assert.equal(bridge, undefined)
+  assert.equal(listener, undefined)
   install(origin + '/#/VO')
+  listener({ sender: 'private' }, 'sensitive')
+  assert.equal(refreshes.length, 1)
+  assert.equal(refreshes[0].type, 'vo:personal:refresh')
+  assert.deepEqual(Object.keys(refreshes[0]), [])
   assert.deepEqual(Object.keys(bridge).sort(), ['open', 'quit'])
   bridge.open('/path')
   bridge.open({ project: 'VO' })

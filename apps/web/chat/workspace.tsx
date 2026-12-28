@@ -181,6 +181,12 @@ export function Workspace({
     refetchInterval: (q) =>
       q.state.data?.sessions.some((s) => s.active || s.queued) ? 2200 : 5500,
   })
+  useEffect(() => {
+    if (!personalApp) return
+    const refresh = () => void cache.invalidateQueries({ queryKey: ['space', pid] })
+    window.addEventListener('vo:personal:refresh', refresh)
+    return () => window.removeEventListener('vo:personal:refresh', refresh)
+  }, [cache, pid])
   const agents = space.data?.agents ?? [],
     sessions = space.data?.sessions ?? []
   useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
