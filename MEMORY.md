@@ -1007,3 +1007,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Terminal guides now link stdin search, foreground confirmation, the separate decision retry rule and signed publication. All local links in the portable guides resolve.
 - Locate a specific turn in another session with one history page. Keep drafts, focus once and navigate in both directions. Rust and Go Chrome checks covered 88 turns at 320 px and a return to the latest message.
 - Local preferences now offer a read-only OS summary limited to validated versions, window visibility and App, terminal and web counts. Tested the real isolated panel, denied notification callbacks and blocked page-title changes. No OS reminder or permission prompt was added.
+- Each optional App retains a single grant. Design revision-checked local records or user-triggered anonymous counts with no combined privileges, outbound transport or direct execution.
