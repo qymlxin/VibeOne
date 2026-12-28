@@ -35,7 +35,9 @@ try {
         copyFileSync(join(root, 'personal', item), join(dir, 'personal', item))
     }
     mkdirSync(join(dir, 'tools'))
+    const catalog = JSON.parse(readFileSync(join(out, 'tools', 'catalog.json')))
     for (const item of [
+      ...(catalog.some((app) => app.name === 'alerts') ? ['alerts.mjs'] : []),
       'browser.mjs',
       'chat.cjs',
       'diagnostics.mjs',

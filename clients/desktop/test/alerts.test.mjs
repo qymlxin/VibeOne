@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { localAlerts } from '../tools/alerts.mjs'
 
 function fixture() {
@@ -136,4 +138,44 @@ test('confirmation is current, non-overlapping and tied to the observed connecti
     assert.equal(view().watching, false)
     state.current = true
   }
+})
+
+test('one-way preload emits optional booleans only and exposes no alert, reply or permission function', () => {
+  const sent = []
+  let bridge
+  const electron = {
+    contextBridge: {
+      exposeInMainWorld(name, api) {
+        assert.equal(name, 'vibeonePanel')
+        bridge = api
+      },
+    },
+    ipcRenderer: {
+      send(...args) {
+        sent.push(structuredClone(args))
+      },
+    },
+  }
+  runInNewContext(readFileSync(new URL('../tools/chat.cjs', import.meta.url), 'utf8'), {
+    require(name) {
+      assert.equal(name, 'electron')
+      return electron
+    },
+  })
+  assert.deepEqual(Object.keys(bridge).sort(), ['clear', 'context', 'toggle'])
+  const hint = { user: 'local', project: 'example', session: 'one', revision: 5, dark: true }
+  bridge.context({
+    ...hint,
+    waiting: 'private',
+    running: { value: true },
+    title: 'private',
+    body: 'text',
+  })
+  bridge.context({ ...hint, running: true, waiting: false, content: 'private' })
+  bridge.clear()
+  assert.deepEqual(sent, [
+    ['vo:hint', hint],
+    ['vo:hint', { ...hint, running: true, waiting: false }],
+    ['vo:hint', null],
+  ])
 })

@@ -41,6 +41,9 @@ export async function openTools(options, origin, chatSession) {
   const dir = join(base, app.isPackaged ? '' : 'dist', 'tools')
   const binary = join(app.isPackaged ? process.resourcesPath : join(base, 'dist'), 'vibeone-tools')
   const catalog = JSON.parse(readFileSync(join(dir, 'catalog.json')))
+  const alerts = catalog.some((item) => item.name === 'alerts')
+    ? (await import('./alerts.mjs')).localAlerts()
+    : undefined
   const win = new BaseWindow(options)
   const view = (name, guest) =>
     new WebContentsView({
@@ -114,7 +117,13 @@ export async function openTools(options, origin, chatSession) {
     const project = roots?.view()
     if (project)
       project.enabled = project.enabled.filter((name) => catalog.some((item) => item.name === name))
-    return { epoch, hint, visible, expanded, tray: tray.active(), ...project }
+    const indicators =
+      alerts && project?.enabled.includes('alerts') ? { alerts: alerts.snapshot() } : {}
+    return { epoch, hint, visible, expanded, tray: tray.active(), ...project, ...indicators }
+  }
+  function publish(state = snapshot()) {
+    tray.indicators(state.alerts)
+    send('state', state)
   }
   function layout() {
     if (win.isDestroyed()) return
@@ -132,16 +141,17 @@ export async function openTools(options, origin, chatSession) {
     expanded = false
     visible = !visible
     layout()
-    send('state', snapshot())
+    publish()
     ;(visible ? wc : chat.webContents).focus()
   }
   function reset() {
+    alerts?.reset()
     tray.disable()
     release()
     roots = requests = hint = undefined
     visible = false
     layout()
-    send('state', snapshot())
+    publish()
   }
   async function confirmChange({ message, detail, button }) {
     if (!visible || !awake()) return false
@@ -165,6 +175,7 @@ export async function openTools(options, origin, chatSession) {
     const switched =
       !hint || user !== hint.user || project !== hint.project || session !== hint.session
     if (switched) {
+      alerts?.reset()
       release()
       roots = new Roots(join(app.getPath('userData'), 'local-projects'), origin, data)
       requests = new Requests(
@@ -190,6 +201,9 @@ export async function openTools(options, origin, chatSession) {
       )
       requests.installed = new Set(catalog.map((app) => app.name))
     }
+    alerts?.observe(
+      session === '@home' ? undefined : { running: data.running, waiting: data.waiting },
+    )
     hint = {
       user,
       project,
@@ -205,7 +219,7 @@ export async function openTools(options, origin, chatSession) {
         state.expanded = false
         layout()
       }
-      send('state', state)
+      publish(state)
     } catch {
       reset()
     }
@@ -229,7 +243,7 @@ export async function openTools(options, origin, chatSession) {
       if (args[0] === true) await tray.enable(current)
       else if (args[0] === false) tray.disable()
       else throw Error('收起设置无效')
-      if (current()) send('state', snapshot())
+      if (current()) publish()
       return
     }
     if (action === 'fold' && visible) {
@@ -240,7 +254,7 @@ export async function openTools(options, origin, chatSession) {
     if (action === 'expand' && visible) {
       expanded = !expanded
       layout()
-      send('state', snapshot())
+      publish()
       return
     }
     if (action === 'width' && visible && Number.isFinite(args[0])) {
@@ -250,13 +264,13 @@ export async function openTools(options, origin, chatSession) {
       expanded = false
       width = next
       layout()
-      if (args[1] === true || wasExpanded) send('state', snapshot())
+      if (args[1] === true || wasExpanded) publish()
       return
     }
     if (action === 'preferences') {
       if (!visible) throw Error('请先打开本机工具')
       roots.configure(args[0], requests.installed)
-      send('state', snapshot())
+      publish()
       return
     }
     if (action === 'check') {
@@ -310,6 +324,7 @@ export async function openTools(options, origin, chatSession) {
         roots.enable(plugin, action === 'enable')
         if (action === 'disable') {
           requests.revoke()
+          if (plugin === 'alerts') alerts?.stop()
           if (plugin === 'browser') web.close()
           if (plugin === 'terminal') {
             terminalDeadline = 0
@@ -366,6 +381,12 @@ export async function openTools(options, origin, chatSession) {
         }
         return requests.run(plugin, id, command, params)
       } else if (action === 'desktop') {
+        if (plugin === 'alerts' && alerts) {
+          const permit = () => current() && roots.read().enabled.includes('alerts')
+          const changed = await alerts.act(command, params, permit, confirmChange)
+          if (current()) publish()
+          return changed
+        }
         if (command === 'open_external' && !current()) throw Error('请先打开本机工具')
         if (plugin === 'browser' && roots.read().enabled.includes(plugin))
           return web.invoke(command, params)
@@ -380,7 +401,7 @@ export async function openTools(options, origin, chatSession) {
         throw Error('插件无此权限')
       } else throw Error('未知操作')
     }
-    send('state', snapshot())
+    publish()
   }
   win.contentView.addChildView(chat)
   win.contentView.addChildView(panel)
@@ -407,6 +428,7 @@ export async function openTools(options, origin, chatSession) {
   ipcMain.on('vo:toggle', remoteToggle)
   ipcMain.handle('vo:tools', dispatch)
   win.on('closed', () => {
+    alerts?.reset()
     tray.dispose()
     release()
     ipcMain.removeHandler('vo:tools')
