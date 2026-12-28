@@ -756,7 +756,7 @@ export function Workspace({
         {modal && (
           <Sheet
             key={modal}
-            title={titles[modal]}
+            title={modal === 'panel' ? (apps.title ?? titles.panel) : titles[modal]}
             side={modal === 'drawer'}
             close={() => dialog()}
             error={error}

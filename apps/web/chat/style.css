@@ -919,6 +919,13 @@ label.item:hover {
   padding-top: 15px;
   overflow-wrap: anywhere;
 }
+.app-pane {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet:has(.app-pane) {
+  width: min(660px, calc(100% - 28px));
+}
 .app-info p,
 .app-info details {
   font-size: 13px;

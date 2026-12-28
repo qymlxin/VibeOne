@@ -2,11 +2,13 @@ import {
   Component,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
 import { Puzzle, RefreshCw } from 'lucide-react'
+import { RetainedData } from './retained.tsx'
 import { Extensions, type Panel } from './extensions.ts'
 import type { Host } from './host.ts'
 import type { Drafts } from './composer.tsx'
@@ -38,39 +40,57 @@ export function useApps(
     [project, user, drafts, notify, client],
   )
   const state = useSyncExternalStore(host.subscribe, host.snapshot)
+  const epoch = useRef(0)
+  const [manage, review] = useState('')
+  const [running, execute] = useState('')
   const [text, edit] = useState(''),
     [panel, show] = useState<Panel>(),
     [issue, warn] = useState('')
   useEffect(() => {
     void host.refresh()
-    return () => host.close()
+    return () => {
+      epoch.current++
+      host.close()
+    }
   }, [host])
   function clear() {
+    epoch.current++
+    review('')
+    execute('')
     host.clearSelection()
     edit('')
     show(undefined)
     warn('')
   }
   async function run(id: string, key: string, next: (v?: View) => void, selection?: string) {
+    if (running) return
+    const current = ++epoch.current
+    execute(id)
+    warn('')
     try {
       const result = await host.run(id, key, selection)
-      clear()
+      if (epoch.current !== current) return
       if (result) {
+        edit('')
         show(result)
         next('panel')
       } else next()
     } catch (e) {
-      warn(e instanceof Error ? e.message : '插件执行失败')
+      if (epoch.current === current) warn(e instanceof Error ? e.message : '插件执行失败，请重试。')
+    } finally {
+      if (epoch.current === current) execute('')
     }
   }
   const sharing = state.active.filter((a) => a.bundle.manifest.permissions[0] === 'selection.read')
-  const writing = state.active.filter((a) => a.bundle.manifest.permissions[0] !== 'selection.read')
+  const writing = state.active.filter((a) =>
+    ['activity.read', 'composer.write'].includes(a.bundle.manifest.permissions[0]),
+  )
   function render(view: View, next: (v?: View) => void) {
     if (view === 'apps')
       return (
         <>
           <small>只启用已审核的同源代码。插件与页面拥有相同权限。授权范围为当前账号和项目。</small>
-          <button disabled={state.loading} onClick={host.refresh}>
+          <button disabled={state.loading || !!running} onClick={host.refresh}>
             <RefreshCw />
             {state.loading ? '加载中…' : '刷新目录'}
           </button>
@@ -82,10 +102,30 @@ export function useApps(
               {state.error}
             </div>
           )}
+          {issue && (
+            <div role="alert" className="error">
+              {issue} 请重新点击命令。
+            </div>
+          )}
           {state.apps.map((b) => {
             const { manifest: m } = b
             const current = state.active.find((a) => a.bundle.manifest.id === m.id)
             const same = current && JSON.stringify(current.bundle) === JSON.stringify(b)
+            const dataApp = m.permissions[0] === 'storage.local'
+            const standalone =
+              current &&
+              ['storage.local', 'insights.read'].includes(current.bundle.manifest.permissions[0])
+            if (dataApp && !current && manage === m.id)
+              return (
+                <RetainedData
+                  key={m.id}
+                  host={host}
+                  id={m.id}
+                  name={m.name}
+                  reset={() => review('')}
+                  busy={state.loading || !!running}
+                />
+              )
             return (
               <section className="app-info" key={m.id}>
                 <strong>
@@ -112,24 +152,44 @@ export function useApps(
                 {current && !same && (
                   <small>正在运行 {current.bundle.manifest.version}，更新需重新授权。</small>
                 )}
-                <div className="actions">
+                <div className="actions wrap">
+                  {dataApp && !current && (
+                    <button
+                      aria-label={'管理本地数据 ' + m.name}
+                      disabled={state.loading || !!running}
+                      onClick={() => review(m.id)}
+                    >
+                      管理本地数据
+                    </button>
+                  )}
                   {current?.bundle.manifest.permissions[0] === 'activity.read' && (
-                    <button disabled={state.loading} onClick={() => next('activity')}>
+                    <button disabled={state.loading || !!running} onClick={() => next('activity')}>
                       打开提醒设置
                     </button>
                   )}
                   {current && (
                     <button
-                      disabled={state.loading}
+                      disabled={state.loading || !!running}
                       aria-label={'停用 ' + m.name}
                       onClick={() => void host.disable(m.id)}
                     >
                       停用
                     </button>
                   )}
+                  {standalone &&
+                    current.bundle.manifest.commands.map((c) => (
+                      <button
+                        className="primary"
+                        disabled={state.loading || !!running}
+                        key={c.id}
+                        onClick={() => void run(m.id, c.id, next)}
+                      >
+                        {running === m.id ? '正在打开…' : c.title}
+                      </button>
+                    ))}
                   {!same && (
                     <button
-                      disabled={state.loading}
+                      disabled={state.loading || !!running}
                       className="primary"
                       aria-label={(current ? '信任并更新 ' : '信任并启用 ') + m.name}
                       onClick={() => void host.enable(b)}
@@ -148,7 +208,13 @@ export function useApps(
       const content = app?.registration.panels.get(panel.key)
       return content ? (
         <Guard>
-          <Content render={content} params={panel.params} />
+          <div className="app-pane">
+            <Content render={content} params={panel.params} />
+          </div>
+          {app &&
+            ['storage.local', 'insights.read'].includes(app.bundle.manifest.permissions[0]) && (
+              <button onClick={() => next('apps')}>返回项目插件</button>
+            )}
         </Guard>
       ) : (
         <p>插件已停用</p>
@@ -204,6 +270,9 @@ export function useApps(
   }
   return {
     render,
+    title: panel
+      ? state.active.find((a) => a.bundle.manifest.id === panel.id)?.bundle.manifest.name
+      : undefined,
     clear,
     edit,
     observe: host.observe,
