@@ -64,6 +64,7 @@ const titles = {
   inbox: '我的待办',
   agent: '创建成员',
   edit: '编辑成员',
+  clone: '另建独立成员',
   rename: '重命名对话',
   members: '调整会话成员',
   clear: '取消全部排队消息？',
@@ -882,8 +883,12 @@ export function Workspace({
                 />
               </Suspense>
             )}
-            {(modal === 'agent' || modal === 'edit') && (
-              <AgentForm agent={subject} {...{ apply, busy }} />
+            {(modal === 'agent' || modal === 'edit' || modal === 'clone') && admin && (
+              <AgentForm
+                agent={modal === 'edit' ? subject : undefined}
+                seed={modal === 'clone' ? subject : undefined}
+                {...{ agents, apply, busy }}
+              />
             )}
             {modal === 'rename' && target && <Rename session={target} {...{ apply, busy }} />}
             {(modal === 'members' || modal === 'clear') &&
@@ -982,6 +987,21 @@ export function Workspace({
                         <Users />
                         调整会话成员
                       </button>
+                      {admin && target.agentIds.length === 1 && (
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            const source = agents.find((a) => a.id === target.agentIds[0])
+                            if (source) {
+                              select(source)
+                              dialog('clone')
+                            }
+                          }}
+                        >
+                          <UsersRound />
+                          另建独立成员
+                        </button>
+                      )}
                       {pause(target)}
                       {target.queued > 0 && (
                         <button

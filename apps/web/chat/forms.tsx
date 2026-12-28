@@ -8,11 +8,26 @@ const presets = [
   ['评审员', '独立审查改动，按影响列出复现步骤、风险和回归测试建议。'],
   ['测试工程师', '整理验收标准，设计覆盖正常、边界和异常路径的测试用例。'],
 ] as const
-export function AgentForm({ agent, apply, busy }: { agent?: Agent; apply: Apply; busy: boolean }) {
+export function AgentForm({
+  agent,
+  seed,
+  agents,
+  apply,
+  busy,
+}: {
+  agent?: Agent
+  seed?: Agent
+  agents: Agent[]
+  apply: Apply
+  busy: boolean
+}) {
   const [name, setName] = useState(agent?.name ?? ''),
-    [role, setRole] = useState(agent?.role ?? ''),
-    [engine, setEngine] = useState<Engine>(agent?.engine ?? 'codex')
+    [role, setRole] = useState(agent?.role ?? seed?.role ?? ''),
+    [engine, setEngine] = useState<Engine>(agent?.engine ?? seed?.engine ?? 'codex')
   const [confirm, setConfirm] = useState(false)
+  const duplicate = agents.some((a) => a.id !== agent?.id && a.name === name.trim())
+  const blocked =
+    busy || duplicate || !role.trim() || !name.trim() || bytes(name) > 64 || bytes(role) > 2048
   if (confirm && agent)
     return (
       <>
@@ -33,6 +48,7 @@ export function AgentForm({ agent, apply, busy }: { agent?: Agent; apply: Apply;
     <form
       onSubmit={(e) => {
         e.preventDefault()
+        if (blocked) return
         void apply(
           agent
             ? { type: 'agent.edit', id: agent.id, name: name.trim(), role: role.trim() }
@@ -40,7 +56,12 @@ export function AgentForm({ agent, apply, busy }: { agent?: Agent; apply: Apply;
         )
       }}
     >
-      {!agent && (
+      {seed && (
+        <small>
+          仅带入「<bdi>{seed.name}</bdi>」的公开职责和引擎。新成员使用独立上下文，不会带入对话记录。
+        </small>
+      )}
+      {!agent && !seed && (
         <div className="row wrap">
           {presets.map(([n, r]) => (
             <button
@@ -66,6 +87,11 @@ export function AgentForm({ agent, apply, busy }: { agent?: Agent; apply: Apply;
           placeholder="例如 架构师"
         />
       </label>
+      {duplicate && (
+        <small role="alert" className="danger">
+          项目中已有同名成员。
+        </small>
+      )}
       <label>
         执行引擎
         <select
@@ -90,10 +116,7 @@ export function AgentForm({ agent, apply, busy }: { agent?: Agent; apply: Apply;
             移除成员
           </button>
         )}
-        <button
-          className="primary"
-          disabled={busy || !role.trim() || !name.trim() || bytes(name) > 64 || bytes(role) > 2048}
-        >
+        <button className="primary" disabled={blocked}>
           {agent ? '保存' : '创建成员'}
         </button>
       </div>
