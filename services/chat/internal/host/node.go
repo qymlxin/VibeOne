@@ -48,8 +48,17 @@ func (t txProject) poll(ctx context.Context, f fields) (any, error) {
 	if other {
 		return nil, conflict
 	}
-	tag, err := t.Exec(ctx, `UPDATE chat_projects SET instance=$2,engines=$3,seen_at=clock_timestamp()
- WHERE project=$1 AND (instance=$2 OR NOT $4)`, p, instance, engines, busy)
+	// A busy or legacy poll replaces the previous declaration too. Use the
+	// database timestamp of this exact registration in the same round trip.
+	acceptEffort, acceptJPEG := slices.Contains(inputs, "effort"), slices.Contains(inputs, "jpeg")
+	tag, err := t.Exec(ctx, `WITH live AS (
+ UPDATE chat_projects SET instance=$2,engines=$3,seen_at=clock_timestamp()
+ WHERE project=$1 AND (instance=$2 OR NOT $4)
+ RETURNING project,instance,seen_at)
+ INSERT INTO chat_node_inputs(project,instance,seen_at,effort,jpeg)
+ SELECT project,instance,seen_at,$5,$6 FROM live
+ ON CONFLICT(project) DO UPDATE SET instance=excluded.instance,seen_at=excluded.seen_at,
+ effort=excluded.effort,jpeg=excluded.jpeg`, p, instance, engines, busy, acceptEffort, acceptJPEG)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +70,7 @@ func (t txProject) poll(ctx context.Context, f fields) (any, error) {
 	}
 	var imageCount int
 	var id, sid, aid, name, role, engine, text, handle, effort string
-	err = t.QueryRow(ctx, nextTurn, p, engines, instance, slices.Contains(inputs, "effort"), slices.Contains(inputs, "jpeg")).Scan(&id, &sid, &aid, &name, &role, &engine, &text, &handle, &effort, &imageCount)
+	err = t.QueryRow(ctx, nextTurn, p, engines, instance, acceptEffort, acceptJPEG).Scan(&id, &sid, &aid, &name, &role, &engine, &text, &handle, &effort, &imageCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -215,7 +224,14 @@ func (t txProject) update(ctx context.Context, f fields, finish bool) (object, e
 	if tag.RowsAffected() != 1 {
 		return nil, conflict
 	}
-	if _, err = t.Exec(ctx, "UPDATE chat_projects SET seen_at=clock_timestamp() WHERE project=$1", p); err != nil {
+	// The base table is the old statement snapshot. RETURNING provides the
+	// renewed marker. Only carry forward options that matched the old marker.
+	if _, err = t.Exec(ctx, `WITH live AS (
+ UPDATE chat_projects SET seen_at=clock_timestamp() WHERE project=$1
+ RETURNING project,instance,seen_at)
+ UPDATE chat_node_inputs i SET seen_at=l.seen_at
+ FROM live l JOIN chat_projects prior ON prior.project=l.project
+ WHERE i.project=l.project AND i.instance=l.instance AND i.seen_at=prior.seen_at`, p); err != nil {
 		return nil, err
 	}
 	_, err = t.Exec(ctx, `UPDATE chat_sessions SET updated=$3,active=NOT $4,paused=paused OR $5 WHERE project=$1 AND id=$2`, p, sid, t.now, finish, finish && status != "succeeded")

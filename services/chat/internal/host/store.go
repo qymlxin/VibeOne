@@ -17,6 +17,9 @@ var decisionSchema string
 //go:embed dispatch.sql
 var dispatchSchema string
 
+//go:embed node_options.sql
+var nodeOptionsSchema string
+
 //go:embed schema.sql
 var schema string
 
@@ -37,7 +40,7 @@ func migrate(ctx context.Context, db *pgxpool.Pool, c config) error {
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, dispatchSchema+"\n"+decisionSchema); err != nil {
+		if _, err := tx.Exec(ctx, dispatchSchema+"\n"+decisionSchema+"\n"+nodeOptionsSchema); err != nil {
 			return err
 		}
 		for _, p := range c.Projects {
@@ -166,13 +169,26 @@ func (t txProject) space(ctx context.Context, runnerConfigured bool) (object, er
 	if err != nil {
 		return nil, err
 	}
-	engines := []string{}
+	engines, inputs := []string{}, []string{}
 	if runnerConfigured {
-		if err = t.QueryRow(ctx, `SELECT CASE WHEN seen_at>statement_timestamp()-interval '45 seconds' THEN engines ELSE '{}' END FROM chat_projects WHERE project=$1`, t.project).Scan(&engines); err != nil {
+		var effort, jpeg bool
+		err = t.QueryRow(ctx, `SELECT CASE WHEN n.seen_at>statement_timestamp()-interval '45 seconds'
+ THEN n.engines ELSE '{}' END,coalesce(i.effort,false),coalesce(i.jpeg,false)
+ FROM chat_projects n LEFT JOIN chat_node_inputs i USING (project,instance,seen_at)
+ WHERE n.project=$1`, t.project).Scan(&engines, &effort, &jpeg)
+		if err != nil {
 			return nil, err
 		}
+		if len(engines) > 0 {
+			if effort {
+				inputs = append(inputs, "effort")
+			}
+			if jpeg {
+				inputs = append(inputs, "jpeg")
+			}
+		}
 	}
-	return object{"agents": agents, "sessions": sessions, "engines": engines}, nil
+	return object{"agents": agents, "sessions": sessions, "engines": engines, "inputs": inputs}, nil
 }
 
 func (t txProject) page(ctx context.Context, id string, before int64, limit int) (object, error) {
