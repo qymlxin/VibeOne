@@ -1,3 +1,4 @@
+import { personalApp } from './personal.ts'
 import { type Space, type OptionalInput, engineName } from './host.ts'
 import './node-options.css'
 
@@ -20,11 +21,12 @@ export function inputWarning(
     : ''
 }
 export function NodeOptions({ space, stale }: { space?: Space; stale: boolean }) {
+  const title = personalApp ? '本机执行状态' : '执行节点'
   const live = !!space?.engines.length && !stale
   return (
-    <section className="node-options" aria-label="执行节点">
+    <section className="node-options" aria-label={title}>
       <div className="row between">
-        <strong>执行节点</strong>
+        <strong>{title}</strong>
         <small role="status" className={live ? 'live' : ''}>
           {stale ? '未同步' : !space ? '正在读取…' : live ? '在线' : '离线'}
         </small>
@@ -47,7 +49,11 @@ export function NodeOptions({ space, stale }: { space?: Space; stale: boolean })
           </dl>
         )
       )}
-      <small>按最近 45 秒的节点联系状态显示。尚未验证 SDK 认证、模型可用性或计费。</small>
+      <small>
+        {personalApp
+          ? '在线表示本机执行进程已连接。登录状态、额度与实际费用由官方服务确定。'
+          : '按最近 45 秒的节点联系状态显示。尚未验证 SDK 认证、模型可用性或计费。'}
+      </small>
     </section>
   )
 }

@@ -77,6 +77,17 @@ export async function verifyPersonal(browser, web) {
       await page.keyboard.press('Enter')
       await expect(page.locator('.starter-title')).toContainText('个人工作区')
       assert.equal(profiles, 3)
+      await button('本机智能体').press('Enter')
+      await expect(button('接入执行节点')).toHaveCount(0)
+      if (width < 760) await button('打开导航').click()
+      await button('设置').click()
+      const sheet = page.getByRole('dialog', { name: '设置' })
+      await expect(sheet).toContainText('本机执行状态')
+      await expect(button('我的设备')).toHaveCount(0)
+      await sheet.getByRole('button', { name: '本机智能体' }).press('Enter')
+      await button('退出个人版').click()
+      assert.deepEqual(await page.evaluate(() => window.events), ['VO', 'VO', 'exit'])
+      await page.keyboard.press('Escape')
       await expect(key).toHaveCount(0)
       assert.equal(
         await page.evaluate(() =>

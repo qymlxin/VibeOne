@@ -5,10 +5,11 @@ declare global {
     vibeonePersonal?: { open(project: string): void; quit(): void }
   }
 }
-const bridge = window.vibeonePersonal
+const bridge = typeof window === 'undefined' ? undefined : window.vibeonePersonal
 export const personalApp =
-  location.origin === 'http://127.0.0.1:4331' &&
-  typeof bridge?.open === 'function' &&
+  bridge &&
+  window.location.origin === 'http://127.0.0.1:4331' &&
+  typeof bridge.open === 'function' &&
   typeof bridge.quit === 'function'
     ? bridge
     : undefined

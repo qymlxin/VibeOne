@@ -1,3 +1,4 @@
+import { personalApp } from './personal.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Archive, ArchiveRestore, FolderPlus, Folders, Pencil, RefreshCw } from 'lucide-react'
 import { HostError, type Host, type Profile } from './host.ts'
@@ -232,7 +233,9 @@ function Panel({
           />
         )}
         <small>
-          每个项目都有独立管家和节点密钥。请另行配置执行节点，在桌面端的「本机工具」选择工作目录。
+          {personalApp
+            ? '每个项目都有独立管家。切换项目不会转移授权，请在「本机智能体」中停用原项目后再启用。'
+            : '每个项目都有独立管家和节点密钥。请另行配置执行节点，在桌面端的「本机工具」选择工作目录。'}
         </small>
         {error && (
           <div className="error" role="alert">
@@ -261,16 +264,18 @@ function Panel({
                     <strong>{item.name}</strong>
                     {item.id === current && <small className="highlight">当前项目</small>}
                   </div>
-                  <details>
-                    <summary>执行节点配置</summary>
-                    <small>项目 ID</small>
-                    <code>{item.id}</code>
-                    <small>个人目录中的独立密钥文件</small>
-                    <code>node.{item.id}.key</code>
-                    <small>
-                      仅供该项目的执行节点使用。请勿将其作为登录密钥，也不要放入工作目录。
-                    </small>
-                  </details>
+                  {!personalApp && (
+                    <details>
+                      <summary>执行节点配置</summary>
+                      <small>项目 ID</small>
+                      <code>{item.id}</code>
+                      <small>个人目录中的独立密钥文件</small>
+                      <code>node.{item.id}.key</code>
+                      <small>
+                        仅供该项目的执行节点使用。请勿将其作为登录密钥，也不要放入工作目录。
+                      </small>
+                    </details>
+                  )}
                   {item.archived ? (
                     <button
                       disabled={locked}
@@ -285,7 +290,10 @@ function Panel({
                   ) : archiving?.id === item.id ? (
                     <>
                       <small>
-                        归档将撤销该项目的设备配对。历史和工作目录会保留。
+                        {personalApp
+                          ? '归档会停用该项目的智能体，并撤销此前的设备配对。'
+                          : '归档将撤销该项目的设备配对。'}
+                        历史和工作目录会保留。
                         {item.id === current ? '将返回默认项目。' : ''}
                       </small>
                       <div className="row between wrap">

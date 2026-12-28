@@ -62,6 +62,8 @@ import { excerpt, Excerpts, type Excerpt } from './excerpts.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
+import { personalApp } from './personal.ts'
+
 const QueuePanel = lazy(() => import('./queue.tsx').then((m) => ({ default: m.QueuePanel })))
 const Library = lazy(() => import('./library.tsx').then((m) => ({ default: m.Library })))
 const Reference = lazy(() => import('./reference.tsx').then((m) => ({ default: m.Reference })))
@@ -299,6 +301,13 @@ export function Workspace({
     filter('')
     warn('')
   }
+  function setupAgents() {
+    if (personalApp) personalApp.open(pid)
+    else dialog('nodeSetup')
+  }
+  const agentAction = admin && (
+    <button onClick={setupAgents}>{personalApp ? '本机智能体' : '接入执行节点'}</button>
+  )
   function open(s: string, p = pid) {
     if (lock.current) return
     reading.exit()
@@ -585,7 +594,9 @@ export function Workspace({
       <details className="conversation-id">
         <summary>会话标识</summary>
         <code tabIndex={0}>{session.id}</code>
-        <small>供节点管理员绑定执行目录</small>
+        <small>
+          {personalApp ? '已使用的对话会沿用首次绑定的工作目录。' : '供节点管理员绑定执行目录'}
+        </small>
       </details>
       <h4>消息导航 · {session.turnCount}</h4>
       {history.turns.map((t) => (
@@ -766,9 +777,7 @@ export function Workspace({
                         <Plus />
                         创建成员
                       </button>
-                      {!engines.length && (
-                        <button onClick={() => dialog('nodeSetup')}>接入执行节点</button>
-                      )}
+                      {(personalApp || !engines.length) && agentAction}
                     </>
                   )}
                 </div>
@@ -874,7 +883,7 @@ export function Workspace({
                       apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined
                     }
                     agents={members}
-                    setup={admin ? () => dialog('nodeSetup') : undefined}
+                    setup={admin ? setupAgents : undefined}
                     local={profile.host === 'local'}
                     inputs={space.isError ? undefined : space.data?.inputs}
                     engines={engines}
@@ -1397,7 +1406,7 @@ export function Workspace({
                 </div>
               </>
             )}
-            {modal === 'nodeSetup' && admin && (
+            {modal === 'nodeSetup' && !personalApp && admin && (
               <Feature loading={<small role="status">正在加载接入步骤…</small>}>
                 <NodeSetup
                   project={project.id}
@@ -1412,7 +1421,8 @@ export function Workspace({
             {modal === 'settings' && (
               <>
                 <strong>
-                  {profile.user.name} · {profile.host === 'local' ? '本地 Host' : '服务端 Host'}
+                  {profile.user.name} ·{' '}
+                  {personalApp ? '个人版' : profile.host === 'local' ? '本地 Host' : '服务端 Host'}
                 </strong>
                 <small>
                   {location.host} · {project.name} ·{' '}
@@ -1454,10 +1464,10 @@ export function Workspace({
                   已归档对话
                 </button>
                 <NodeOptions space={space.data} stale={space.isError} />
-                {admin && <button onClick={() => dialog('nodeSetup')}>接入执行节点</button>}
-                <DevicePanel key={project.id} host={host} project={project} />
+                {agentAction}
+                {!personalApp && <DevicePanel key={project.id} host={host} project={project} />}
                 <button className="danger" onClick={disconnect}>
-                  断开连接
+                  {personalApp ? '退出个人版' : '断开连接'}
                 </button>
               </>
             )}
