@@ -995,3 +995,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - A real lease now runs three simultaneous synthetic SDK calls through a question, refusal and one scoped approval. Both isolated Host types passed, with no private prompt data in chat history.
 - A synthetic 32-group batch returned 256 selected messages from one events scan. The baseline median of three release previews was 768 ms for this local 33 MB fixture.
 - Match evidence by group and message, then materialize documents in selection order. The paired release previews on the same synthetic 33 MB input had identical hashes and median times of 593 ms before and 26 ms after. All 32 importer tests and Clippy passed.
+- Documented all nine local Apps, prior desktop differences, disposable recovery drills, macOS arm64 packaged checks and remaining deployment verification. The generated and packaged four-bar ICNS files matched exactly.
