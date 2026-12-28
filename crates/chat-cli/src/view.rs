@@ -18,9 +18,17 @@ pub(crate) fn body(text: &str) -> String {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Me {
     pub host: String,
+    #[serde(default)]
+    pub personal_projects: bool,
+    pub user: Option<Actor>,
     pub projects: Vec<Project>,
+}
+#[derive(Deserialize)]
+pub(crate) struct Actor {
+    pub id: String,
 }
 #[derive(Deserialize)]
 pub(crate) struct Project {

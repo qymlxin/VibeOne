@@ -3,6 +3,7 @@ mod catalog;
 mod commands;
 mod host;
 mod library;
+mod personal;
 mod view;
 use view::{Me, Page, Space, clean};
 
@@ -23,6 +24,10 @@ const READ_ONLY: &str = "This project is read-only.";
 const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   status [PROJECT]
   projects
+  personal list
+  personal create NAME
+  personal rename PROJECT REVISION NAME
+  personal archive|restore PROJECT REVISION
   plugins list
   list PROJECT
   new PROJECT AGENT[,AGENT] TITLE
@@ -188,11 +193,14 @@ async fn run(args: &[String]) -> Result<()> {
     let [cmd, params @ ..] = args else {
         return Err(INVALID);
     };
-    if retry.is_some() && !commands::writable(cmd) {
+    if retry.is_some() && !commands::writable(cmd) && cmd != "personal" {
         return Err(INVALID);
     }
     let host = Host::load()?;
     let me: Me = host.get("/v1/me").await?;
+    if cmd == "personal" {
+        return personal::run(&host, &me, params, retry).await;
+    }
     if cmd == "plugins" && params == ["list"] {
         return catalog::show(&host, &me).await;
     }

@@ -339,3 +339,6 @@ mod library;
 
 #[path = "cases/catalog.rs"]
 mod catalog;
+
+#[path = "cases/personal.rs"]
+mod personal;

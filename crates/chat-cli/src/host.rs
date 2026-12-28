@@ -34,7 +34,8 @@ fn address(origin: &str) -> Result<SocketAddr> {
 fn private_file(path: &Path, max: u64) -> Result<String> {
     let parent = path.parent().ok_or(PRIVATE)?;
     let name = path.file_name().ok_or(PRIVATE)?;
-    if !path.is_absolute() || name.as_encoded_bytes().eq_ignore_ascii_case(b"node.key") {
+    let basename = name.as_encoded_bytes().to_ascii_lowercase();
+    if !path.is_absolute() || (basename.starts_with(b"node.") && basename.ends_with(b".key")) {
         return Err(PRIVATE);
     }
     let flags =
@@ -223,6 +224,16 @@ mod tests {
         fs::write(&path, format!("{}\n", Uuid::new_v4())).unwrap();
         fs::set_permissions(&path, Permissions::from_mode(0o600)).unwrap();
         assert!(credential(&path).unwrap().is_sensitive());
+        for reserved in [
+            "node.key",
+            "node.P0123456789abcdef0123456789abcdef.key",
+            "NODE.Sample.KEY",
+        ] {
+            let p = dir.path().join(reserved);
+            fs::write(&p, Uuid::new_v4().to_string()).unwrap();
+            fs::set_permissions(&p, Permissions::from_mode(0o600)).unwrap();
+            assert!(credential(&p).is_err());
+        }
         let profile = dir.path().join("server.json");
         fs::write(
             &profile,
