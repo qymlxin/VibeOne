@@ -38,6 +38,7 @@ import {
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
+import { PersonalProjects } from './projects.tsx'
 import { DevicePanel } from './devices.tsx'
 import { QueuePanel } from './queue.tsx'
 import { Library } from './library.tsx'
@@ -100,7 +101,7 @@ type Props = {
 }
 export function Workspace({
   host,
-  profile,
+  profile: initialProfile,
   disconnect,
   theme,
   changeTheme,
@@ -108,6 +109,7 @@ export function Workspace({
   changeAccent,
 }: Props) {
   const cache = useQueryClient()
+  const [profile, replaceProfile] = useState(initialProfile)
   const [pid, chooseProject] = useState(profile.projects[0]!.id)
   const project = profile.projects.find((p) => p.id === pid)!
   const writable = project.role !== 'viewer',
@@ -198,6 +200,25 @@ export function Workspace({
     chooseSession(s)
     setHome(false)
     dialog()
+  }
+  function projectsChanged(next: Profile, select?: string) {
+    if (
+      !profile.personalProjects ||
+      !next.personalProjects ||
+      next.host !== 'local' ||
+      next.user.id !== profile.user.id ||
+      !next.projects.some((p) => p.id === (select ?? pid))
+    )
+      throw Error('项目列表无法同步，请重新连接。')
+    // A new identifier gets a new draft collection. Archiving keeps unsent
+    // work private in memory until the same owner restores it or signs out.
+    for (const p of next.projects) if (!byProject.has(p.id)) byProject.set(p.id, new Drafts())
+    for (const p of profile.projects)
+      if (!next.projects.some((q) => q.id === p.id)) {
+        cache.removeQueries({ predicate: (q) => q.queryKey[1] === p.id })
+      }
+    replaceProfile(next)
+    if (select) open('', select)
   }
   function start(a?: Agent) {
     select(a)
@@ -680,6 +701,14 @@ export function Workspace({
             {modal === 'details' && inspector}
             {modal === 'projects' && (
               <>
+                {profile.personalProjects && (
+                  <PersonalProjects
+                    host={host}
+                    current={pid}
+                    defaultName={profile.projects[0]?.name}
+                    changed={projectsChanged}
+                  />
+                )}
                 {search}
                 {profile.projects
                   .filter((p) => match(p.name, query))

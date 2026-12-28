@@ -2,6 +2,7 @@ export type Engine = 'codex' | 'claude'
 export type Project = { id: string; name: string; role: 'viewer' | 'admin' | 'member' }
 export type Profile = {
   host: 'local' | 'server'
+  personalProjects?: true
   user: { id: string; name: string }
   projects: Project[]
 }
@@ -105,6 +106,14 @@ export class Host {
   }
   me() {
     return this.#request<Profile>('me')
+  }
+  personalProjects<T>(action?: object, signal?: AbortSignal, key?: string) {
+    return this.#request<T>(
+      'personal/projects',
+      signal,
+      action ? JSON.stringify(action) : undefined,
+      action ? (key ?? crypto.randomUUID()) : undefined,
+    )
   }
   devices<T>(project: string, action?: object, signal?: AbortSignal) {
     return this.#request<T>(

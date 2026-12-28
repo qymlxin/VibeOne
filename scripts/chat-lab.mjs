@@ -222,6 +222,8 @@ try {
         await verifyWorkbenchUI(env)
         const { verifyDevices } = await import('./chat-devices.mjs')
         await verifyDevices(env)
+        const { verifyProjects } = await import('./chat-projects.mjs')
+        await verifyProjects(env)
         console.log(kind, 'browser passed')
       }
     }
