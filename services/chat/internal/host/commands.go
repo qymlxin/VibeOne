@@ -176,6 +176,8 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 			return "", err
 		}
 		err = t.QueryRow(ctx, "INSERT INTO chat_sessions(project,title,agents,updated) VALUES($1,$2,$3,$4) RETURNING id", p, title, ids, t.now).Scan(&id)
+	case "turn.respond":
+		err = t.respond(ctx, u.ID, id, f)
 	case "turn.revise":
 		err = t.revise(ctx, u.ID, id, f)
 	case "turn.cancel":
@@ -189,6 +191,11 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 		}
 		if err != nil {
 			return "", err
+		}
+		if status == "running" {
+			if err = t.retire(ctx, id); err != nil {
+				return "", err
+			}
 		}
 		queued := status == "queued"
 		if !queued && status != "running" {

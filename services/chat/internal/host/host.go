@@ -286,6 +286,9 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 				}
 			}
 		} else if resource {
+			if parts[3] == "inbox" && role == "viewer" {
+				return nil, forbidden
+			}
 			if r.URL.RawQuery != "" || r.URL.ForceQuery || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 				return nil, invalid
 			}

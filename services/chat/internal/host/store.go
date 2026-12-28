@@ -11,6 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//go:embed decisions.sql
+var decisionSchema string
+
 //go:embed dispatch.sql
 var dispatchSchema string
 
@@ -34,7 +37,7 @@ func migrate(ctx context.Context, db *pgxpool.Pool, c config) error {
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, dispatchSchema); err != nil {
+		if _, err := tx.Exec(ctx, dispatchSchema+"\n"+decisionSchema); err != nil {
 			return err
 		}
 		for _, p := range c.Projects {
@@ -69,7 +72,10 @@ func lock(ctx context.Context, tx pgx.Tx, p string) (txProject, error) {
 	}
 	_, err := t.Exec(ctx, `WITH interrupted AS (
   UPDATE chat_turns SET status='interrupted',lease=NULL,instance=NULL,expires=NULL,error='offline',updated=$2
-  WHERE project=$1 AND expires<=clock_timestamp() RETURNING session)
+  WHERE project=$1 AND expires<=clock_timestamp() RETURNING session,id),
+  retired AS (
+  UPDATE chat_tool_requests SET state='cancelled',updated=$2,prompt=NULL,response=NULL
+  WHERE project=$1 AND prompt IS NOT NULL AND turn IN (SELECT id FROM interrupted))
   UPDATE chat_sessions SET active=false,paused=true,updated=$2 WHERE project=$1 AND id IN (SELECT session FROM interrupted)`, p, t.now)
 	return t, err
 }

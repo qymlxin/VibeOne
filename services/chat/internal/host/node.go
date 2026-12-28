@@ -138,7 +138,7 @@ func validUpdate(f fields, finish bool) bool {
 		}
 	}
 	if !finish {
-		return f.allowed("id", "lease", "answer", "steps", "context")
+		return f.allowed("id", "lease", "answer", "steps", "context", "request")
 	}
 	if !f.allowed("id", "lease", "status", "answer", "steps", "context", "usage", "error") || f["answer"] == nil || f["steps"] == nil {
 		return false
@@ -219,8 +219,25 @@ func (t txProject) update(ctx context.Context, f fields, finish bool) (object, e
 		return nil, err
 	}
 	_, err = t.Exec(ctx, `UPDATE chat_sessions SET updated=$3,active=NOT $4,paused=paused OR $5 WHERE project=$1 AND id=$2`, p, sid, t.now, finish, finish && status != "succeeded")
-	if finish {
-		return object{"status": status}, err
+	if err != nil {
+		return nil, err
 	}
-	return object{"cancel": cancelled}, err
+	if finish || cancelled || f["request"] == nil {
+		if err = t.retire(ctx, id); err != nil {
+			return nil, err
+		}
+		if finish {
+			return object{"status": status}, nil
+		}
+		return object{"cancel": cancelled}, nil
+	}
+	result := object{"cancel": false}
+	decision, err := t.observe(ctx, id, f["request"])
+	if err != nil {
+		return nil, err
+	}
+	if decision != nil {
+		result["decision"] = decision
+	}
+	return result, nil
 }
