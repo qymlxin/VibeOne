@@ -23,6 +23,7 @@ const CANNOT_SAVE: &str = "无法保存，请检查文件权限和磁盘空间";
 const INVALID_TEXT: &str = "只能编辑完整的 UTF-8 文本，最大 256 KiB";
 pub mod operations;
 mod raster;
+pub mod skills;
 pub mod tasks;
 pub use raster::image;
 

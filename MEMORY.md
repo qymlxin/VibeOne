@@ -1105,3 +1105,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Validated command suggestions, manual insertion at the caret, escape and directory preview in four Chrome viewports without granting access to the draft.
 - Only composer.write Apps participate in @ and / discovery. Tests distinguish duplicate aliases and validate byte limits, Unicode carets and preserved surrounding text.
 - Verified the local skill viewer prototype at 320, 540 and 920 px in both themes. The design separates a name-only directory approval from a second approval for one plain-text project document and excludes all Agent runtimes and chat.
+- Rust now lists up to 50 entries in each fixed project skills directory without consuming document text. It checks the selected directory identity, screens names and refuses links or special entries while normal file grants still exclude hidden paths. Clippy and 35 Rust tests passed.

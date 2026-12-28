@@ -83,6 +83,12 @@ fn run() -> Result<Option<Value>, String> {
         return Err("请求过长".into());
     }
     let root = root(path.into(), dev, ino)?;
+    if action == "skills" {
+        let req = serde_json::from_slice(&body).map_err(|_| "项目技能请求格式错误")?;
+        let result = files::skills::run(&root, dev, ino, req)?;
+        crate::root(root, dev, ino)?;
+        return Ok(Some(result));
+    }
     if action == "task" {
         let req = serde_json::from_slice(&body).map_err(|_| "任务记录请求格式错误")?;
         let result = files::tasks::run(&root, req)?;
