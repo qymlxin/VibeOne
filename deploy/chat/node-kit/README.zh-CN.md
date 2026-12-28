@@ -15,6 +15,8 @@ npm ci --no-audit --no-fund
 
 冷缓存时，[npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/) 需要访问包仓库。保留可选平台包，安装锁定的 [Codex SDK](https://developers.openai.com/codex/sdk/)、[Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/quickstart)、Zod 和相关依赖。锁文件不匹配、平台不支持或校验失败时停止操作。禁止替换运行时、改锁文件、提取已登录用户的凭证或换用其他调用渠道。
 
+请为 npm 缓存和升级时的新旧两套安装额外预留空间。本次锁文件在 macOS arm64 实测安装依赖约占 777 MiB，npm 缓存约占 315 MiB。实际占用因平台和 SDK 版本而异。
+
 ## 配置单个项目
 
 仅在运行时通过服务管理器注入以下环境变量。请勿把密钥放入命令参数、日志、聊天消息或工作区文件。使用独立且已获授权的 API 密钥。禁止使用浏览器 Cookie、订阅令牌、OAuth 缓存或共享登录账号。
@@ -26,6 +28,10 @@ npm ci --no-audit --no-fund
 | `CHAT_WORKSPACE`                      | 已审查的绝对工作目录，排除密钥、链接和本地供应商配置。Codex 使用 Git 工作副本。 |
 | `CHAT_STATE`                          | 工作目录和安装目录之外的私有绝对路径。仅允许节点账号访问，Unix 权限为 0700。    |
 | `OPENAI_API_KEY`、`ANTHROPIC_API_KEY` | 至少为一个引擎提供对应密钥。所有凭证必须互不相同。                              |
+
+项目 ID 由 1–48 个 ASCII 字母、数字、下划线或连字符组成，首位必须是字母。节点名使用相同字符，长度为 1–64，首位不限。每个凭证需为 32–4,096 个不含空格的可打印 ASCII 字符。
+
+如需按会话指定目录，将 `CHAT_SESSION_ROOTS` 设为私有 UTF-8 JSON 文件的绝对路径。文件须位于所有工作目录和状态目录之外，仅限节点账号访问，Unix 权限为 0600，最大 64 KiB。使用数组，最多包含 32 组不重复的 `["会话 UUID", "/工作目录的绝对路径"]`。各目录相互独立，禁止嵌套或链接。首次执行前停机配置。若更换工作副本，需要新建会话，重置上下文也不能改变原会话绑定。
 
 默认不设置 `CHAT_EDIT` 和 `CHAT_INTERACTIVE`，保持只读且不发起交互回调。`CHAT_EDIT=1` 允许该节点处理的项目轮次编辑文件。`CHAT_INTERACTIVE=1` 为原发起用户启用 Claude 支持的交互决策。文件审批仅描述操作范围和字节数。若必须先审阅补丁，请保持只读。
 

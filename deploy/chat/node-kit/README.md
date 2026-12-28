@@ -15,6 +15,8 @@ npm ci --no-audit --no-fund
 
 [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/) needs registry access on a cold cache. Keep optional platform packages enabled. This installs the locked [Codex SDK](https://developers.openai.com/codex/sdk/), [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/quickstart), Zod and their dependencies. If the lock, platform or verification fails, stop. Never substitute a runtime, change the lock, extract a signed-in user’s credentials or switch to another transport.
 
+Allow extra space for npm’s cache and a second installation during upgrades. With this lock, the macOS arm64 test used about 777 MiB for installed dependencies and 315 MiB for the npm cache. Size varies by platform and SDK version.
+
 ## Configure one project
 
 Inject the following environment variables through the service manager only at runtime. Keep secrets out of arguments, logs, messages and files in the working tree. Use dedicated, authorized API keys. Do not use browser cookies, subscription tokens, OAuth caches or shared logins.
@@ -26,6 +28,10 @@ Inject the following environment variables through the service manager only at r
 | `CHAT_WORKSPACE`                      | Absolute reviewed checkout. Exclude secrets, links and local provider settings. Use a Git checkout for Codex.              |
 | `CHAT_STATE`                          | Private absolute directory outside the checkout and install directory. Restrict it to the node account, mode 0700 on Unix. |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Configure at least one for its corresponding engine. All credentials must be distinct.                                     |
+
+Project IDs contain 1–48 ASCII letters, digits, underscores or hyphens and start with a letter. Node names allow the same characters up to 64, with no first-letter restriction. Each credential is 32–4,096 printable ASCII characters without spaces.
+
+Optional routing uses `CHAT_SESSION_ROOTS`, the absolute path of an owner-only UTF-8 JSON file outside all checkouts and state (Unix mode 0600, at most 64 KiB). Use an array of up to 32 unique `["conversation UUID", "/absolute/checkout"]` pairs. Each checkout must be separate, without nesting or links. Configure while stopped before the first turn. A new checkout requires a new conversation, even after a context reset.
 
 Leave `CHAT_EDIT` and `CHAT_INTERACTIVE` unset for read-only operation without interactive callbacks. Setting `CHAT_EDIT=1` permits edits for project turns on this node. `CHAT_INTERACTIVE=1` enables supported Claude decisions for the initiating user. An approval describes scope and byte counts only. Keep editing disabled when you need to inspect the patch first.
 
