@@ -21,6 +21,8 @@ import {
   GitCompareArrows,
   Image,
   BookOpen,
+  Bell,
+  BellDot,
   ClipboardList,
   Square,
   X,
@@ -46,6 +48,7 @@ const tools = {
   changes: [GitBranch, '变更', '读取本地 Git 状态、补丁与历史'],
   terminal: [TerminalSquare, '终端', '本机用户权限，可访问工作目录以外的文件'],
   browser: [Globe, '网页', '访问 HTTP(S) 网页，使用独立浏览数据'],
+  alerts: [Bell, '本机提醒', '单独确认后，仅提示当前对话观察到的新待办和执行结束'],
   search: [Search, '搜索'],
   history: [History, '提交记录'],
   saved: [Archive, '产物'],
@@ -300,6 +303,10 @@ function Workspace({ state }) {
   function open(name, path, key) {
     fail('')
     if (name === 'manager') return show('manager')
+    if (name === 'alerts') {
+      const existing = tabs.find((tab) => tab.name === name)
+      if (existing) return select(existing.id)
+    }
     if (tabs.length >= 16) return fail('最多同时打开 16 个标签')
     const id = crypto.randomUUID()
     edit((list) => [...list, { id, name, path, key }])
@@ -340,7 +347,7 @@ function Workspace({ state }) {
         data-local-terminal={name === 'terminal' ? 'start' : undefined}
         title={'打开' + label}
         aria-label={'打开' + label}
-        disabled={name !== 'browser' && !root}
+        disabled={!root && name !== 'browser' && name !== 'alerts'}
         onClick={() => open(name)}
       >
         <Icon />
@@ -420,6 +427,16 @@ function Workspace({ state }) {
           {!enabled.length && <small>先在本机插件中启用工具</small>}
           {names.map(launcher)}
         </div>
+        {(state.alerts?.pending || state.alerts?.ended) && (
+          <button
+            className="local-alert-badge"
+            aria-label="查看本机提醒"
+            title="查看本机提醒"
+            onClick={() => open('alerts')}
+          >
+            <BellDot />
+          </button>
+        )}
         <button
           aria-label="本机插件"
           title="本机插件"

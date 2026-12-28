@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.alerts",
+  "version": "0.1.0",
+  "name": "本机提醒",
+  "permissions": ["desktop.alerts"],
+  "panels": [{ "id": "alerts", "title": "本机提醒" }]
+}

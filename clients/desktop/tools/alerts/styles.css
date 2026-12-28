@@ -1,0 +1,59 @@
+.local-alerts {
+  overflow: auto;
+  padding: 18px;
+}
+.local-alerts h2,
+.local-alerts .alert-actions,
+.local-alerts strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.local-alerts h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.local-alerts h2 svg {
+  color: var(--selected-fg);
+  width: 18px;
+  height: 18px;
+}
+.local-alerts p,
+.local-alerts small {
+  color: var(--fg-muted);
+  max-width: 52ch;
+}
+.local-alerts [role='status'] {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.local-alerts strong {
+  color: var(--selected-fg);
+}
+.local-alerts strong::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.local-alerts .alert-actions {
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.local-alerts button {
+  border: 1px solid var(--border-strong);
+  padding: 6px 12px;
+}
+.local-alerts button:first-child,
+.launch-bar .local-alert-badge {
+  color: var(--selected-fg);
+  background: var(--selected);
+  border-color: transparent;
+}
+.local-alerts button:first-child:enabled:hover,
+.launch-bar .local-alert-badge:hover {
+  outline: 1px solid currentColor;
+}

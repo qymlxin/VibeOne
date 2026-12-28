@@ -195,6 +195,7 @@ export function AppTab({ tab, state, active, edit, dark, open }) {
         theme={dark ? 'dark' : 'light'}
         visible={active && state.visible}
         fileTarget={target.current}
+        alerts={name === 'alerts' ? state.alerts : undefined}
         onTitle={title}
       />
       {Accessory && <Accessory meta={meta} />}

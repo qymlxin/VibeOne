@@ -58,7 +58,7 @@ export function ToolPicker({ tools, names, tabs, root, dismiss, open, select }) 
         {actions.length > 0 && <small>新开工具</small>}
         {actions.map((name) => {
           const [Icon, label, description] = tools[name]
-          const blocked = !root && name !== 'manager' && name !== 'browser'
+          const blocked = !root && !['manager', 'browser', 'alerts'].includes(name)
           return (
             <button
               key={name}

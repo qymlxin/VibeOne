@@ -112,6 +112,117 @@ try {
   await chat.getByText('Local').click()
   const click = (label) => panel.getByRole('button', { name: label, exact: true }).click()
   const visible = (label) => panel.getByText(label, { exact: true }).first().waitFor()
+  // The trusted reminder App works without a directory or notification grant.
+  // Feed only synthetic observations through the same one-way chat preload.
+  {
+    let revision = 1
+    const signal = async (running, waiting, session = 'one') => {
+      await chat.evaluate((data) => window.vibeonePanel.context(data), {
+        user: 'tester',
+        project: 'VO',
+        session,
+        revision: ++revision,
+        dark: false,
+        running,
+        waiting,
+        title: 'SYNTHETIC_PRIVATE',
+      })
+      await panel.waitForFunction(
+        async (rev) => (await localPanel.call('state')).hint?.revision === rev,
+        revision,
+      )
+    }
+    const state = () => panel.evaluate(() => localPanel.call('state'))
+    const badge = panel.getByRole('button', { name: '查看本机提醒' })
+    const unavailable = () => badge.waitFor({ state: 'detached' })
+    const startButton = panel.getByRole('button', { name: '开启本次提醒' })
+    const forged = (body) =>
+      panel.evaluate(async (params) => {
+        const { epoch, current } = await localPanel.call('state')
+        await localPanel.call('desktop', epoch, 'alerts', current, 'alerts_start', params)
+      }, body)
+    await panel.waitForFunction(async () => (await localPanel.call('state')).visible)
+    assert.ok(!('alerts' in (await state())))
+    await assert.rejects(forged({}), /本机提醒请求无效/)
+    await click('启用本机提醒')
+    await click('打开本机提醒')
+    await visible('未连接到可用对话。')
+    assert.ok(await startButton.isDisabled())
+    await signal(true, true)
+    await visible('本次提醒已关闭。')
+    const initial = await state()
+    assert.deepEqual(initial.alerts, { ready: true, watching: false, ended: false, pending: false })
+    assert.deepEqual(Object.keys(initial.hint).sort(), [
+      'dark',
+      'project',
+      'revision',
+      'session',
+      'user',
+    ])
+    assert.ok(!JSON.stringify(initial).includes('SYNTHETIC_PRIVATE'))
+    await assert.rejects(forged({ text: 'SYNTHETIC_PRIVATE' }), /本机提醒请求无效/)
+    const approval = await inspectDialog('开启本次提醒')
+    assert.equal(approval.message, '为当前对话开启本机提醒？')
+    assert.equal(approval.defaultId, 0)
+    assert.equal(approval.cancelId, 0)
+    assert.ok(
+      ![project, origin, 'tester', 'SYNTHETIC_PRIVATE'].some((s) =>
+        JSON.stringify(approval).includes(s),
+      ),
+    )
+    await visible('已取消开启。')
+    await click('开启本次提醒')
+    await visible('观察中，暂无新标记。')
+    await signal(true, true)
+    await signal(true, undefined)
+    await signal(true, true)
+    assert.equal((await state()).alerts.pending, false)
+    await signal(true, false)
+    await signal(true, true)
+    await visible('有待办')
+    await click('清除本机标记')
+    await unavailable()
+    await signal(true, true)
+    assert.equal((await state()).alerts.pending, false)
+    await signal(false, false)
+    await visible('执行已结束')
+    await click('本机插件')
+    await badge.click()
+    await visible('执行已结束')
+    assert.equal(await panel.getByRole('button', { name: '关闭本机提醒' }).count(), 1)
+    await signal(true, false)
+    await signal(true, true)
+    await visible('有待办')
+    await visible('执行已结束')
+    await shot('tools-alerts')
+    assert.equal((await state()).tray, false)
+    await signal(undefined, true)
+    await visible('未连接到可用对话。')
+    await unavailable()
+    await signal(true, false)
+    await visible('本次提醒已关闭。')
+    await click('开启本次提醒')
+    await visible('观察中，暂无新标记。')
+    await signal(false, false, 'two')
+    await unavailable()
+    assert.equal((await state()).alerts.watching, false)
+    await signal(true, false)
+    await click('查找本机工具')
+    await click('新开 本机提醒')
+    await click('开启本次提醒')
+    await visible('观察中，暂无新标记。')
+    await click('停止本次提醒')
+    await visible('本次提醒已关闭。')
+    await click('开启本次提醒')
+    await visible('观察中，暂无新标记。')
+    await signal(false, false)
+    await visible('执行已结束')
+    await click('本机插件')
+    await click('停用本机提醒')
+    await unavailable()
+    assert.ok(!('alerts' in (await state())))
+    await assert.rejects(forged({}), /本机提醒请求无效/)
+  }
   await click('添加工作目录')
   await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })
   const outer = panel.getByRole('separator', { name: '调整工具宽度' })
@@ -175,7 +286,7 @@ try {
   }
   const report = await inspectDialog('查看桌面诊断')
   assert.equal(report.message, '桌面诊断')
-  assert.match(report.detail, /可用插件 10 · 终端 0 · 网页 0/)
+  assert.match(report.detail, /可用插件 11 · 终端 0 · 网页 0/)
   assert.ok(
     ![project, origin, 'tester', '工程 one'].some((s) => JSON.stringify(report).includes(s)),
   )
