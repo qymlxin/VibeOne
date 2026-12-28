@@ -52,6 +52,7 @@ async function exercise({ origin, owner, dir }) {
       assert.equal(response.status, 200, path)
       return response.json()
     }
+    const overview = async () => (await request('me/activity/all/0')).items.map((s) => s.project)
     const command = (id, data) => request('projects/' + id + '/commands', data)
     const baseline = '个人工作区'
     const initial = '试点项目'
@@ -105,6 +106,7 @@ async function exercise({ origin, owner, dir }) {
     await click('创建对话')
     await expect(composer).toHaveValue('')
     await composer.fill(otherDraft)
+    assert.deepEqual((await overview()).sort(), [id, 'VO'].sort())
 
     await page.setViewportSize(mobile)
     await page.emulateMedia({ colorScheme: 'dark' })
@@ -142,6 +144,7 @@ async function exercise({ origin, owner, dir }) {
     await click('确认归档')
     await expect(switcher(baseline)).toBeVisible()
     await expect(composer).toHaveValue(draft)
+    assert.deepEqual(await overview(), ['VO'])
     assert.deepEqual(
       (await request('me')).projects.map((p) => p.id),
       ['VO'],
@@ -154,6 +157,7 @@ async function exercise({ origin, owner, dir }) {
     await manage(baseline)
     await click('恢复并进入 ' + renamed)
     await expect(switcher(renamed)).toBeVisible()
+    assert.deepEqual((await overview()).sort(), [id, 'VO'].sort())
     await expect(composer).toHaveValue(otherDraft)
     assert.deepEqual(
       (await request('projects/' + id + '/space')).sessions.map((s) => s.id),

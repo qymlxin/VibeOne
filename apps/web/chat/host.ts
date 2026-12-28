@@ -7,6 +7,15 @@ export type Profile = {
   projects: Project[]
 }
 export type Agent = { id: string; name: string; role: string; engine: Engine; fixed: boolean }
+export type ActivityFilter = 'active' | 'waiting' | 'recent'
+export type Overview = {
+  counts: Record<ActivityFilter, number>
+  items: Array<
+    Pick<Session, 'id' | 'title' | 'updatedAt' | 'active' | 'paused' | 'queued'> & {
+      project: string
+    }
+  >
+}
 export type Session = {
   id: string
   title: string
@@ -142,6 +151,9 @@ export class Host {
   }
   me() {
     return this.#request<Profile>('me')
+  }
+  overview(filter: 'all' | ActivityFilter, page: number, signal?: AbortSignal) {
+    return this.#request<Overview>('me/activity/' + filter + '/' + page, signal)
   }
   personalProjects<T>(action?: object, signal?: AbortSignal, key?: string) {
     return this.#request<T>(

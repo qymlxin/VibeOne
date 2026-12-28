@@ -281,6 +281,7 @@ export function Workspace({
       if (!next.projects.some((q) => q.id === p.id)) {
         cache.removeQueries({ predicate: (q) => q.queryKey[1] === p.id })
       }
+    cache.removeQueries({ queryKey: ['overview'] })
     replaceProfile(next)
     if (select) open('', select)
   }
@@ -683,7 +684,7 @@ export function Workspace({
           )}
           {home ? (
             <Home
-              projects={profile.projects}
+              profile={profile}
               host={host}
               start={writable ? () => start() : undefined}
               open={(p, s) => open(s, p)}
