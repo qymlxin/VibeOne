@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import {
   statSync,
   readFileSync,
@@ -395,4 +396,64 @@ test('external editing passes one reviewed path to a fixed program and launches 
   assert.equal(launched[1].binary, '/usr/bin/gedit')
   assert.deepEqual(launched[1].args, [jobs.roots.read().roots[0].path + '/' + path])
   assert.equal(launched.length, 2)
+})
+
+test('linked Git metadata uses an explicit main-directory grant without granting file access', async (t) => {
+  const { project, roots, current, jobs } = fixture(t)
+  const main = join(project, '..', 'main')
+  mkdirSync(main)
+  const git = (...args) =>
+    execFileSync(
+      '/usr/bin/git',
+      ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args],
+      {
+        cwd: main,
+        env: { PATH: '/usr/bin:/bin', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+      },
+    )
+  git('init', '-q', '-b', 'main')
+  writeFileSync(join(main, 'sample.txt'), 'base')
+  git('add', 'sample.txt')
+  git('commit', '-qm', 'initial')
+  unlinkSync(join(project, 'sample.txt'))
+  git('worktree', 'add', '-q', '-b', 'other', project)
+  writeFileSync(join(main, 'outside.txt'), 'main only')
+  roots.enable('changes', true)
+  const request = (action, body) =>
+    jobs.run('changes', current, '/sessions/' + current + '/' + action, body)
+  await assert.rejects(request('changes', { repository: { path: main } }), /主仓库/)
+  await assert.rejects(request('link', { path: main }), /无权限/)
+  jobs.confirmChange = () => false
+  await assert.rejects(
+    jobs.link(current, () => main),
+    /取消/,
+  )
+  assert.equal(roots.view().repository, undefined)
+  jobs.confirmChange = () => {
+    jobs.revoke()
+    return true
+  }
+  await assert.rejects(
+    jobs.link(current, () => main),
+    /已切换/,
+  )
+  jobs.confirmChange = () => true
+  await jobs.link(current, () => main)
+  assert.deepEqual(Object.keys(roots.view().repository).sort(), ['id', 'kind', 'name'])
+  assert.equal(roots.view().roots.length, 1)
+  assert.equal((await request('changes')).branch, 'other')
+  assert.equal((await request('history')).commits[0].subject, 'initial')
+  await assert.rejects(request('file?path=outside.txt'))
+  renameSync(main, main + '-old')
+  mkdirSync(main)
+  await assert.rejects(request('changes'), /主仓库已变化/)
+  rmSync(main, { recursive: true })
+  renameSync(main + '-old', main)
+  await jobs.link(current)
+  await assert.rejects(request('changes'), /主仓库/)
+  await jobs.link(current, () => main)
+  roots.enable('changes', false)
+  roots.enable('changes', true)
+  assert.equal(roots.view().repository, undefined)
+  await assert.rejects(request('history'), /主仓库/)
 })

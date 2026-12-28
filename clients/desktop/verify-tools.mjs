@@ -64,6 +64,8 @@ try {
     '-qm',
     'sample baseline',
   )
+  git('worktree', 'add', '-q', '-b', 'review', second)
+  writeFileSync(join(second, 'README.md'), 'linked change\n')
   writeFileSync(file, 'index change\n')
   git('add', 'README.md')
   writeFileSync(file, 'working change\n')
@@ -299,6 +301,13 @@ try {
   const first = await select.inputValue()
   await select.selectOption({ index: 2 })
   await panel.waitForFunction((id) => document.querySelector('select').value !== id, first)
+  await click('打开变更')
+  await click('关联主仓库')
+  await visible('⑂ review')
+  await panel.locator('.pane:visible .pierre-diff').first().waitFor()
+  await shot('tools-linked')
+  await click('解除主仓库关联')
+  await panel.getByRole('button', { name: '关联主仓库', exact: true }).waitFor()
   await click('移除目录')
   await panel.locator('option').nth(2).waitFor({ state: 'detached' })
   assert.ok(existsSync(second))

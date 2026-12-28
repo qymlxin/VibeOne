@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { writeFileSync, unlinkSync } from 'node:fs'
-import { validId, readPrivate, saveJSON } from './roots.mjs'
+import { identify, validId, readPrivate, saveJSON } from './roots.mjs'
 import { manage } from './operations.mjs'
 
 export function nativeRead(binary, root, action, body, signal) {
@@ -44,6 +44,9 @@ const grants = {
 }
 function summary({ key, path, created, bytes, truncated }) {
   return { key, path, created, bytes, truncated }
+}
+function reference({ path, dev, ino }) {
+  return { path, dev, ino }
 }
 
 // Storage paths contain only a root UUID and a separate, host-generated body UUID.
@@ -127,6 +130,31 @@ export class Requests {
     this.revoke()
     for (const controller of this.loading) controller.abort()
   }
+  async link(id, pick) {
+    const root = this.roots.authorize(id, 'changes')
+    if (!pick) {
+      this.revoke()
+      this.roots.repository(id, undefined)
+      return
+    }
+    return this.change(root, 'changes', async (confirm, read) => {
+      const selected = await pick()
+      if (!selected) return
+      const repo = identify(selected)
+      await confirm({
+        message: '允许为此目录读取主仓库 Git 元数据？',
+        detail:
+          root.path +
+          '\n\n主仓库 ' +
+          repo.path +
+          '\n\n仅供变更审阅与提交记录读取所需的 Git 元数据。可在变更中解除关联，停用插件也会移除本项目的关联。',
+        button: '授权读取',
+      })
+      const result = await read('link', { repository: reference(repo) })
+      if (!['worktree', 'submodule'].includes(result.kind)) throw Error('无法确认主仓库关联')
+      this.roots.repository(id, { ...repo, kind: result.kind })
+    })
+  }
   async run(plugin, id, endpoint, body) {
     const root = this.roots.authorize(id, plugin)
     const url = new URL(endpoint, 'https://local.invalid')
@@ -178,6 +206,8 @@ export class Requests {
       query: url.searchParams.get('query') ?? '',
       text: url.searchParams.get('text') === 'true',
     }
+    if (plugin === 'changes' && action !== 'file' && root.repository)
+      input.repository = reference(root.repository)
     const controller = new AbortController()
     this.loading.add(controller)
     try {
@@ -189,7 +219,9 @@ export class Requests {
         controller.signal,
       )
       controller.signal.throwIfAborted()
-      this.roots.authorize(id, plugin)
+      const active = this.roots.authorize(id, plugin)
+      if (plugin === 'changes' && active.repository?.id !== root.repository?.id)
+        throw Error('主仓库关联已变化')
       if (action !== 'artifacts') return result
       this.roots.requireDirectory(root)
       if (plugin === 'compare' && (result.truncated || result.binary))

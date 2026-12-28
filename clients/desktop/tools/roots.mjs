@@ -102,10 +102,16 @@ export class Roots {
   view(state = this.read()) {
     const { roots, selection, enabled } = state
     const current = roots.find((r) => r.id === selection[this.key])
+    const repository = current?.repository
     return {
       roots: roots.map(({ id, name }) => ({ id, name })),
       current: current?.id ?? '',
       enabled,
+      ...(repository && enabled.includes('changes')
+        ? {
+            repository: { id: repository.id, name: repository.name, kind: repository.kind },
+          }
+        : {}),
     }
   }
   add(paths) {
@@ -265,8 +271,20 @@ export class Roots {
     const data = this.read()
     data.enabled = data.enabled.filter((x) => x !== plugin)
     if (enabled) data.enabled.push(plugin)
+    if (!enabled && plugin === 'changes') {
+      for (const root of data.roots) delete root.repository
+    }
     saveJSON(this.file, data)
     return this.view(data)
+  }
+  repository(id, repository) {
+    const data = this.read()
+    const root = data.roots.find((r) => r.id === id)
+    if (!root || data.selection[this.key] !== id || !data.enabled.includes('changes'))
+      throw Error('目录或插件未授权')
+    if (repository) root.repository = repository
+    else delete root.repository
+    saveJSON(this.file, data)
   }
   authorize(id, plugin) {
     const data = this.read()

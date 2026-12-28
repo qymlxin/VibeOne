@@ -19,6 +19,20 @@ struct Request {
     text: bool,
     #[serde(default)]
     staged: bool,
+    repository: Option<Repository>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Repository {
+    path: PathBuf,
+    dev: String,
+    ino: String,
+}
+impl Repository {
+    fn check(&self) -> Result<PathBuf, String> {
+        root(self.path.clone(), &self.dev, &self.ino)
+            .map_err(|_| "主仓库已变化，请解除关联后重新选择".into())
+    }
 }
 
 #[derive(Deserialize)]
@@ -82,15 +96,20 @@ fn run() -> Result<Option<Value>, String> {
         return Ok(Some(value));
     }
     let req: Request = serde_json::from_slice(&body).map_err(|_| "请求格式错误")?;
+    let grant = req.repository.as_ref().map(Repository::check).transpose()?;
     let value = match action.as_str() {
-        "changes" => git::changes(&root),
-        "history" => git::history(&root),
-        "diff" => git::diff(&root, &req.path, req.staged),
+        "link" => git::link(&root, grant.as_deref().ok_or("请先选择主仓库")?),
+        "changes" => git::changes(&root, grant.as_deref()),
+        "history" => git::history(&root, grant.as_deref()),
+        "diff" => git::diff(&root, &req.path, req.staged, grant.as_deref()),
         "tree" => files::tree(&root, &req.path),
         "file" => files::file(&root, &req.path),
         "search" => files::search(&root, &req.query, req.text),
         _ => Err("不支持此操作".into()),
     }?;
+    if let Some(repository) = req.repository {
+        repository.check()?;
+    }
     crate::root(root, dev, ino)?;
     Ok(Some(value))
 }

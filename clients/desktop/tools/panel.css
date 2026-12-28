@@ -346,6 +346,19 @@ small,
 .path-line small {
   white-space: nowrap;
 }
+.git-link {
+  padding: 3px 10px;
+  background: var(--bg-subtle);
+}
+.git-link small {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.git-link button {
+  flex: none;
+  color: var(--primary);
+}
 .match {
   padding: 13px;
   border-bottom: 1px solid var(--border);

@@ -405,12 +405,29 @@ function Workspace({ state }) {
         {tabs.map((tab) => {
           const secondary = split && tab.id === companion
           const visible = tab.id === active || secondary
+          const git = tab.name === 'changes' || tab.name === 'history'
+          const repo = state.repository
           return (
             <section
               className={secondary ? 'pane secondary' : 'pane'}
-              key={tab.id}
+              key={git ? tab.id + (repo?.id ?? '') : tab.id}
               hidden={!visible}
             >
+              {git && (
+                <div className="path-line git-link">
+                  <small>
+                    {repo
+                      ? (repo.kind === 'worktree' ? '工作树' : '子模块') + ' · ' + repo.name
+                      : '关联工作树或子模块'}
+                  </small>
+                  <button
+                    disabled={busy}
+                    onClick={() => perform(repo ? 'unlink' : 'link', 'changes', current)}
+                  >
+                    {repo ? '解除主仓库关联' : '关联主仓库'}
+                  </button>
+                </div>
+              )}
               {extra[tab.name] ? (
                 <Supplement state={state} mode={tab.name} open={open} />
               ) : (

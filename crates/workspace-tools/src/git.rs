@@ -2,6 +2,7 @@
 //! filter. Give Git a private metadata directory with only a pinned HEAD and
 //! an index snapshot, never the repository's config, hooks, refs or remotes.
 use crate::files::{allowed, child};
+mod linked;
 use rustix::fs::{Mode, OFlags, fcntl_setfl, open};
 use serde_json::{Value, json};
 use std::{
@@ -15,7 +16,7 @@ use std::{
 };
 
 const UNAVAILABLE: &str = "无法读取 Git 元数据，请检查权限与仓库完整性";
-const UNSUPPORTED: &str = "仅支持独立 Git 仓库根目录，不支持链接工作树、子模块和外部对象库";
+const UNSUPPORTED: &str = "关联工作树或子模块请另选主仓库。暂不支持外部对象库与非标准元数据";
 const QUERY_FAILED: &str = "Git 查询失败，请检查仓库、索引格式和访问权限";
 const DENIED: &str = "请选择安全的、已跟踪的普通文件";
 const TOO_LARGE: &str = "Git 数据超出本次查询限制";
@@ -59,8 +60,8 @@ fn valid_id(id: &str) -> bool {
     matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn head(git: &File) -> Result<(String, Option<String>), String> {
-    let bytes = metadata(git, "HEAD", 1024)?.ok_or(UNAVAILABLE)?;
+fn head(checkout: &File, git: &File) -> Result<(String, Option<String>), String> {
+    let bytes = metadata(checkout, "HEAD", 1024)?.ok_or(UNAVAILABLE)?;
     let head = std::str::from_utf8(&bytes)
         .map_err(|_| UNAVAILABLE)?
         .trim_end();
@@ -101,38 +102,32 @@ fn head(git: &File) -> Result<(String, Option<String>), String> {
 struct Repo<'a> {
     root: &'a Path,
     dir: File,
+    objects: linked::Objects,
+    kind: &'static str,
     private: tempfile::TempDir,
     branch: String,
     unborn: bool,
     deadline: Instant,
 }
 
+fn directory(root: &Path) -> Result<File, String> {
+    Ok(File::from(
+        open(
+            root,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map_err(|_| UNAVAILABLE)?,
+    ))
+}
+
 impl<'a> Repo<'a> {
-    fn new(root: &'a Path, index: bool) -> Result<Self, String> {
+    fn new(root: &'a Path, index: bool, grant: Option<&Path>) -> Result<Self, String> {
         let deadline = Instant::now() + Duration::from_secs(6);
-        let dir = File::from(
-            open(
-                root,
-                OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-                Mode::empty(),
-            )
-            .map_err(|_| UNAVAILABLE)?,
-        );
-        let git = child(&dir, ".git", true).map_err(|e| {
-            if e.kind() == io::ErrorKind::NotFound {
-                "当前目录不是 Git 仓库根目录"
-            } else {
-                UNSUPPORTED
-            }
-        })?;
-        let objects = child(&git, "objects", true).map_err(|_| UNSUPPORTED)?;
-        if lookup(&git, "commondir")?.is_some()
-            || lookup(&objects, "info/alternates")?.is_some()
-            || lookup(&objects, "info/http-alternates")?.is_some()
-        {
-            return Err(UNSUPPORTED.into());
-        }
-        let (branch, id) = head(&git)?;
+        let dir = directory(root)?;
+        let layout = linked::resolve(root, &dir, grant)?;
+        let objects = layout.objects()?;
+        let (branch, id) = head(&layout.checkout, &layout.common)?;
         let tmp = Path::new("/tmp").canonicalize().map_err(|_| UNAVAILABLE)?;
         if tmp.starts_with(root) {
             return Err(UNSUPPORTED.into());
@@ -156,10 +151,10 @@ impl<'a> Repo<'a> {
             .map_err(|_| UNAVAILABLE)?;
         }
         if index {
-            if let Some(bytes) = metadata(&git, "index", 32 * 1024 * 1024)? {
+            if let Some(bytes) = metadata(&layout.checkout, "index", 32 * 1024 * 1024)? {
                 fs::write(meta.join("index"), bytes).map_err(|_| UNAVAILABLE)?;
             }
-            if let Some(excludes) = metadata(&git, "info/exclude", STATUS_LIMIT as u64)? {
+            if let Some(excludes) = metadata(&layout.common, "info/exclude", STATUS_LIMIT as u64)? {
                 fs::create_dir(meta.join("info")).map_err(|_| UNAVAILABLE)?;
                 fs::write(meta.join("info/exclude"), excludes).map_err(|_| UNAVAILABLE)?;
             }
@@ -167,6 +162,8 @@ impl<'a> Repo<'a> {
         Ok(Self {
             root,
             dir,
+            objects,
+            kind: layout.kind,
             private,
             branch,
             unborn: id.is_none(),
@@ -190,7 +187,7 @@ impl<'a> Repo<'a> {
             .env("GIT_NO_REPLACE_OBJECTS", "1")
             .env("GIT_DIR", self.private.path())
             .env("GIT_WORK_TREE", self.root)
-            .env("GIT_OBJECT_DIRECTORY", self.root.join(".git/objects"))
+            .env("GIT_OBJECT_DIRECTORY", self.objects.check()?)
             .args([
                 "--no-pager",
                 "--literal-pathspecs",
@@ -244,6 +241,7 @@ impl<'a> Repo<'a> {
             let _ = process.kill();
             let _ = process.wait();
         }
+        self.objects.check()?;
         result
     }
 }
@@ -263,8 +261,13 @@ fn records(bytes: &[u8]) -> impl Iterator<Item = &str> {
         .filter_map(|r| std::str::from_utf8(r.strip_suffix(&[0])?).ok())
 }
 
-pub fn changes(root: &Path) -> Result<Value, String> {
-    let repo = Repo::new(root, true)?;
+pub fn link(root: &Path, main: &Path) -> Result<Value, String> {
+    let repo = Repo::new(root, true, Some(main))?;
+    Ok(json!({"kind":repo.kind}))
+}
+
+pub fn changes(root: &Path, grant: Option<&Path>) -> Result<Value, String> {
+    let repo = Repo::new(root, true, grant)?;
     // A rename is a delete plus an add. This keeps the two paths subject to
     // independent access checks, including when the old name is sensitive.
     let (status, mut truncated) = repo.query(
@@ -365,11 +368,11 @@ fn tracked(repo: &Repo<'_>, args: &[&str], path: &str) -> Result<bool, String> {
     Ok(!entries.is_empty())
 }
 
-pub fn diff(root: &Path, path: &str, staged: bool) -> Result<Value, String> {
+pub fn diff(root: &Path, path: &str, staged: bool, grant: Option<&Path>) -> Result<Value, String> {
     if !allowed(path) {
         return Err(DENIED.into());
     }
-    let repo = Repo::new(root, true)?;
+    let repo = Repo::new(root, true, grant)?;
     let working = lookup(&repo.dir, path).map_err(|_| DENIED)?;
     let indexed = tracked(&repo, &["ls-files", "--stage", "-z", "--", path], path)?;
     let committed =
@@ -428,8 +431,8 @@ fn label(raw: &str) -> String {
     raw.chars().filter(|c| !c.is_control()).take(300).collect()
 }
 
-pub fn history(root: &Path) -> Result<Value, String> {
-    let repo = Repo::new(root, false)?;
+pub fn history(root: &Path, grant: Option<&Path>) -> Result<Value, String> {
+    let repo = Repo::new(root, false, grant)?;
     let mut commits = Vec::new();
     let mut truncated = false;
     if !repo.unborn {
@@ -471,6 +474,15 @@ pub fn history(root: &Path) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn changes(root: &Path) -> Result<Value, String> {
+        super::changes(root, None)
+    }
+    fn history(root: &Path) -> Result<Value, String> {
+        super::history(root, None)
+    }
+    fn diff(root: &Path, path: &str, staged: bool) -> Result<Value, String> {
+        super::diff(root, path, staged, None)
+    }
     use std::os::unix::fs::symlink;
     fn fixture(root: &Path, args: &[&str]) {
         let status = Command::new("/usr/bin/git")
@@ -491,13 +503,113 @@ mod tests {
         assert!(status.success(), "{args:?}");
     }
     fn setup() -> tempfile::TempDir {
-        let dir = tempfile::tempdir().unwrap();
+        // Production roots are always canonicalized by the native owner.
+        let dir = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
         fixture(dir.path(), &["init", "-q", "-b", "main"]);
         dir
     }
     fn commit(root: &Path, message: &str) {
         fixture(root, &["add", "-A"]);
         fixture(root, &["commit", "-q", "-m", message]);
+    }
+
+    #[test]
+    fn linked_checkout_requires_the_exact_main_grant_and_uses_its_own_index() {
+        let dir = setup();
+        let main = dir.path();
+        let sibling = tempfile::tempdir().unwrap();
+        let checkout = sibling.path().canonicalize().unwrap().join("review");
+        fs::write(main.join("note"), "baseline\n").unwrap();
+        commit(main, "base");
+        fixture(
+            main,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "linked",
+                checkout.to_str().unwrap(),
+            ],
+        );
+        let path = checkout.join("note");
+        fs::write(&path, "index\n").unwrap();
+        fixture(&checkout, &["add", "note"]);
+        fs::write(&path, "checkout\n").unwrap();
+        fs::write(main.join("note"), "unrelated\n").unwrap();
+        fixture(main, &["pack-refs", "--all"]);
+        assert!(changes(&checkout).is_err());
+        assert!(link(&checkout, sibling.path()).is_err());
+        assert!(link(main, main).is_err());
+        assert_eq!(link(&checkout, main).unwrap()["kind"], "worktree");
+        let result = super::changes(&checkout, Some(main)).unwrap();
+        assert_eq!(result["branch"], "linked");
+        assert_eq!(result["files"][0]["status"], "MM");
+        for (staged, line) in [(true, "+index"), (false, "+checkout")] {
+            let patch = super::diff(&checkout, "note", staged, Some(main)).unwrap();
+            let text = patch["text"].as_str().unwrap();
+            assert!(text.contains(line));
+            assert!(!text.contains("unrelated"));
+        }
+        assert_eq!(
+            super::history(&checkout, Some(main)).unwrap()["commits"][0]["subject"],
+            "base"
+        );
+        fixture(&checkout, &["checkout", "-q", "--detach"]);
+        assert_eq!(super::changes(&checkout, Some(main)).unwrap()["branch"], "");
+        let metadata = main.join(".git/worktrees/review");
+        fs::write(metadata.join("commondir"), "../../other").unwrap();
+        assert!(link(&checkout, main).is_err());
+        fs::write(metadata.join("commondir"), "../..\n").unwrap();
+        fs::write(metadata.join("gitdir"), "../wrong/.git\n").unwrap();
+        assert!(link(&checkout, main).is_err());
+        fs::remove_file(metadata.join("gitdir")).unwrap();
+        symlink(checkout.join(".git"), metadata.join("gitdir")).unwrap();
+        assert!(link(&checkout, main).is_err());
+    }
+
+    #[test]
+    fn absorbed_submodule_requires_a_matching_superproject_gitlink() {
+        let dir = setup();
+        let main = dir.path();
+        let module = main.join("libs/tool");
+        fs::create_dir_all(&module).unwrap();
+        fixture(&module, &["init", "-q", "-b", "module"]);
+        fs::write(module.join("note"), "module\n").unwrap();
+        commit(&module, "inner");
+        let head = fs::read_to_string(module.join(".git/refs/heads/module")).unwrap();
+        fs::create_dir_all(main.join(".git/modules/libs")).unwrap();
+        fs::rename(module.join(".git"), main.join(".git/modules/libs/tool")).unwrap();
+        fs::write(
+            module.join(".git"),
+            "gitdir: ../../.git/modules/libs/tool\n",
+        )
+        .unwrap();
+        assert!(link(&module, main).is_err());
+        fixture(
+            main,
+            &[
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                "160000",
+                head.trim(),
+                "libs/tool",
+            ],
+        );
+        assert!(history(&module).is_err());
+        assert_eq!(link(&module, main).unwrap()["kind"], "submodule");
+        assert_eq!(
+            super::history(&module, Some(main)).unwrap()["commits"][0]["subject"],
+            "inner"
+        );
+        fs::write(module.join("note"), "changed\n").unwrap();
+        assert_eq!(
+            super::changes(&module, Some(main)).unwrap()["files"][0]["status"],
+            " M"
+        );
+        fs::write(module.join(".git"), "gitdir: ../../.git/modules/wrong\n").unwrap();
+        assert!(link(&module, main).is_err());
     }
 
     #[test]
@@ -719,7 +831,7 @@ mod tests {
         assert_eq!(patch["truncated"], true);
         assert_eq!(patch["binary"], false);
         assert!(patch["text"].as_str().unwrap().len() <= PATCH_LIMIT);
-        let mut repo = Repo::new(root, true).unwrap();
+        let mut repo = Repo::new(root, true, None).unwrap();
         repo.deadline = Instant::now();
         assert!(repo.query(&["status"], 1024).unwrap_err().contains("超时"));
     }

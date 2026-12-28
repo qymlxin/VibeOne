@@ -232,6 +232,21 @@ export async function openTools(options, origin, chatSession) {
             term.close()
           }
         }
+      } else if (action === 'link' || action === 'unlink') {
+        if (plugin !== 'changes' || !visible) throw Error('插件无此权限')
+        await requests.link(
+          id,
+          action === 'link'
+            ? async () => {
+                const result = await dialog.showOpenDialog(win, {
+                  title: '为当前工作树或子模块选择主仓库根目录',
+                  properties: ['openDirectory'],
+                })
+                if (result.canceled || key !== epoch || !visible || win.isDestroyed()) return
+                return result.filePaths[0]
+              }
+            : undefined,
+        )
       } else if (action === 'request') {
         if (plugin === 'editor' && command === '/sessions/' + id + '/save') {
           const root = roots.authorize(id, plugin)
