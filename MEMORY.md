@@ -1155,3 +1155,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The desktop guide distinguishes the default and opt-in macOS launchers and describes all eleven tools including reviewed project skills and local attention indicators.
 - Updated the bilingual comparison with original workflows, supported replacements, personal history recovery, approval limits, independent project scopes and remaining device and distribution checks.
 - Build guidance now covers the two macOS ZIPs and checksums, personal Apps, minimal server, tools, isolated node kit and candidate App catalog.
+- The protocol index now distinguishes owner, operator, device and node calls, guarded commands, supported media, decision scope, setup and execution directory bindings.

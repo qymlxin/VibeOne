@@ -23,7 +23,15 @@
 
 - 只向配置的 Host 轮询和回报，拒绝重定向。首次心跳确认租约后才启动模型。在流式输出和 SDK 静默期间持续发送有上限的累计回答与步骤。收到取消、节点关闭或租约失效时中断。回执失败不重新调用模型，过期租约由 Host 恢复。
 - 使用 [Codex 的 startThread、resumeThread 和 runStreamed](https://github.com/openai/codex/blob/main/sdk/typescript/README.md) 以及 [Claude Agent SDK 会话接口](https://platform.claude.com/docs/en/agent-sdk/sessions)和[流式消息](https://platform.claude.com/docs/en/agent-sdk/streaming-output)。将 SDK 私有目录绑定到来源、项目、实例、工作目录、编辑权限、会话、角色、引擎和上下文。没有上下文的新任务分配新目录。重置后保留原有私有文件，新会话不再使用。状态丢失或 SDK 返回的标识变化时报告 `context_error`，不静默重开、不切换供应商、不使用其他通信方式。
-- 仅回传公开回答、令牌数量与简短固定的工具或计划摘要。不回传思考内容、工具原始参数与输出、凭据、供应商报错或 SDK 原始事件。本版只接受文本。后续附件需要 Host 批准的文件引用以及 SDK 直接支持的输入方式。
+- 仅回传公开回答、令牌数量与简短固定的工具或计划摘要。不回传思考内容、工具原始参数与输出、凭据、供应商报错或 SDK 原始事件。[输入契约](operations.zh-CN.md)支持文本、显式选择的强度和最多两张规范化 JPEG。Codex 使用私有临时副本，Claude 使用官方图片块。
 - 为各引擎单独构造环境。Codex 使用 SDK 沙箱，禁用网络和搜索，关闭交互式审批并[限制命令环境继承](https://developers.openai.com/codex/config-reference/)。Claude 只开放必要的内置文件工具并检查路径。不开启外部 MCP 服务、命令行桥接、模型插件或 CLI 回退。
 
 离线验证使用可注入的 SDK 边界和临时目录。覆盖两个引擎的原会话续接、上下文变化或丢失、静默时取消、租约失败、输出上限、凭据隔离和停机。
+
+## 配置与用户决定
+
+使用[独立源码包](node-kit.zh-CN.md)或仓库副本。先运行 [`--doctor`](node-doctor.zh-CN.md) 离线检查环境格式和公开 SDK 导出，再用 `--check` 检查配置的工作目录与状态。两者都不能证明账号可用。[工作台指引](node-setup.zh-CN.md)只显示配置项名称、项目 ID、地址和固定命令。
+
+- `CHAT_SESSION_ROOTS` 可将[会话绑定](session-roots.zh-CN.md)到已核对的目录。Electron 的本机目录选择无法更改该绑定。
+- `CHAT_INTERACTIVE=1` 开启 [Claude 决策回调](decisions.zh-CN.md)。涉及文件修改还需 `CHAT_EDIT=1`。关闭交互时，显式开启编辑意味着运维对整个项目授权。若必须逐次审核，请关闭编辑。此处没有 Codex 交互审批路径。
+- [官方适配器测试](../../../scripts/chat-node-contract.mjs)和[决策样例](../../../scripts/chat-prompts.mjs)使用合成会话，不需要供应商登录或真实请求。
