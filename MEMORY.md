@@ -941,3 +941,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Documented terminal commands, ordered queue guards, private record reading, staged App metadata and HTTPS profiles bound to one origin. Verified the pre-implementation flow on a disposable Rust Host without an execution node, including a stale clear conflict and retained cancelled history.
 - Queue entries declare editability without leaking actor IDs. Only the original sender can replace matching unclaimed single-recipient text. HTTP and PostgreSQL restart tests cover stale edits, viewer and admin denial, replay and active leases.
 - An exact waiting-order permutation changes only scheduling. Verified on SQLite and PostgreSQL that new turns append, stale snapshots conflict, unavailable heads block overtaking and chronology remains stable.
+- Validated compact queue ordering, returning to original order, explicit save and single-text review in Chrome across four viewport sizes.

@@ -1,6 +1,6 @@
 # Host v1 工作台操作
 
-[English](operations.md) · [设计与原型](continuity.zh-CN.md) · [基础契约](host-v1.zh-CN.md) · [历史阅读原型](reader.html)
+[English](operations.md) · [设计与原型](continuity.zh-CN.md) · [基础契约](host-v1.zh-CN.md) · [历史阅读原型](reader.html) · [队列原型](queue.html)
 
 沿用授权、项目事务锁、按用户隔离的回执和请求大小限制。启动时在原迁移事务中补建可选表，不改写旧轮次。先更新 Host 与执行节点，再启用新输入。拒绝未知字段。
 

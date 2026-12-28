@@ -1,6 +1,6 @@
 # Host v1 workbench operations
 
-[简体中文](operations.zh-CN.md) · [Design and prototype](continuity.md) · [Base protocol](host-v1.md) · [Reader prototype](reader.html)
+[简体中文](operations.zh-CN.md) · [Design and prototype](continuity.md) · [Base protocol](host-v1.md) · [Reader prototype](reader.html) · [Waiting list prototype](queue.html)
 
 The existing authorization, project lock, actor receipt and size limits apply. Add optional tables on startup in the existing migration transaction. Do not reinterpret old turns. Deploy compatible Hosts and nodes before enabling newer inputs. Unknown fields fail closed.
 

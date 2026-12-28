@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 调整队列原型</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --line: light-dark(#dadfe7, #3c424c);
+      --dim: light-dark(#5c6472, #a5adbb);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: light-dark(#e9ebee, #101216);
+      color: light-dark(#16202b, #f1f3f6);
+      font: 14px/1.6 system-ui;
+      display: grid;
+      place-items: center;
+      padding: 12px;
+      min-height: 100dvh;
+    }
+    main {
+      min-width: 0;
+      background: light-dark(#fff, #191c21);
+      padding: clamp(14px, 3vw, 24px);
+      width: min(458px, 100%);
+      border-radius: 14px;
+      box-shadow: 0 16px 64px #0001;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0 0 16px;
+    }
+    small {
+      display: block;
+      color: var(--dim);
+    }
+    p {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 6px 0;
+    }
+    footer,
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      border: none;
+      background: transparent;
+      border-radius: 7px;
+      padding: 7px;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+    }
+    button:hover {
+      background: light-dark(#e9ebee, #30353b);
+    }
+    :focus-visible {
+      outline: 2px solid #608cfc;
+    }
+    button:disabled {
+      opacity: 0.44;
+    }
+    button.primary {
+      background: #305dea;
+      color: white;
+      padding: 7px 12px;
+    }
+    [hidden] {
+      display: none;
+    }
+    ol {
+      padding: 0;
+    }
+    li {
+      list-style: none;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+    li b {
+      font-weight: 500;
+      font-size: 13px;
+    }
+    li small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    textarea {
+      width: 100%;
+      font: inherit;
+      padding: 8px;
+      border-radius: 8px;
+    }
+  </style>
+  <main>
+    <h2>执行队列</h2>
+    <header><b>发布前检查</b><small>队列已暂停 · 3 / 20</small></header>
+    <p>新顺序只对等待消息生效，历史编号保持不变。</p>
+    <ol></ol>
+    <section hidden>
+      <textarea aria-label="排队消息" rows="4"></textarea>
+      <footer><button>返回</button><button class="primary">保存修改</button></footer>
+    </section>
+    <footer id="sort">
+      <small role="status">可以拖动或使用方向按钮</small
+      ><button class="primary" disabled>保存顺序</button>
+    </footer>
+  </main>
+  <script>
+    const original = [
+        ['#12 评审员', '逐个检查异常分支及调用链'],
+        ['#13 管家', '汇总产品组的修改建议'],
+        ['#14 测试工程师', '核对尾延迟、峰值负载与稳定性'],
+      ],
+      list = document.querySelector('ol')
+    let items = original.slice(),
+      dragged = -1
+    function move(from, to) {
+      const item = items.splice(from, 1)
+      items.splice(to, 0, ...item)
+      render()
+    }
+    function render() {
+      list.replaceChildren()
+      items.forEach(([name, text], i) => {
+        const li = document.createElement('li')
+        li.draggable = true
+        li.innerHTML =
+          '<header><b>' +
+          name +
+          '</b><span><button>↑</button><button>↓</button><button>编辑</button></span></header><small></small>'
+        li.querySelector('small').textContent = text
+        const [up, down, edit] = li.querySelectorAll('button')
+        up.disabled = !i
+        down.disabled = i + 1 === items.length
+        up.onclick = () => move(i, i - 1)
+        down.onclick = () => move(i, i + 1)
+        li.ondragstart = () => (dragged = i)
+        li.ondragover = (e) => e.preventDefault()
+        li.ondrop = () => {
+          if (dragged >= 0) move(dragged, i)
+          dragged = -1
+        }
+        edit.onclick = () => {
+          const block = document.querySelector('section'),
+            area = block.querySelector('textarea')
+          list.hidden = true
+          block.hidden = false
+          document.querySelector('#sort').hidden = true
+          area.value = text
+          area.focus()
+          const back = () => {
+            block.hidden = true
+            list.hidden = false
+            document.querySelector('#sort').hidden = false
+          }
+          block.querySelector('button').onclick = back
+          block.querySelector('.primary').onclick = () => {
+            items[i][1] = area.value
+            back()
+            render()
+          }
+        }
+        list.append(li)
+      })
+      document.querySelector('#sort button').disabled = items.every(
+        (item, i) => original[i] === item,
+      )
+    }
+    render()
+  </script>
+</html>
