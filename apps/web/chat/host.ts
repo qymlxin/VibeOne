@@ -43,6 +43,8 @@ export type Command =
   | { type: 'session.clear'; id: string; turnCount: number }
   | { type: 'session.rename'; id: string; title: string }
   | { type: 'session.pin' | 'session.archive' | 'session.pause'; id: string; value: boolean }
+  | { type: 'session.order'; id: string; previous: string[]; turnIds: string[] }
+  | { type: 'turn.revise'; id: string; previous: string; text: string }
   | { type: 'turn.send'; id: string; text: string; agentId: string }
 
 export const engineName = { codex: 'Codex', claude: 'Claude Code' }

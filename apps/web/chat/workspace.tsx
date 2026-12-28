@@ -4,6 +4,7 @@ import {
   Archive,
   ArchiveRestore,
   LibraryBig,
+  ListOrdered,
   Check,
   ChevronDown,
   CircleX,
@@ -37,6 +38,7 @@ import {
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
+import { QueuePanel } from './queue.tsx'
 import { Library } from './library.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
@@ -49,6 +51,7 @@ const titles = {
   start: '新建对话',
   fork: '从引用新建对话',
   library: '个人资料库',
+  queue: '执行队列',
   agent: '创建成员',
   edit: '编辑成员',
   rename: '重命名对话',
@@ -141,7 +144,7 @@ export function Workspace({
   useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
   const active = sessions.filter((s) => !s.archived)
   const latest =
-    snapshot && (modal === 'more' || modal === 'members' || modal === 'clear')
+    snapshot && (modal === 'more' || modal === 'members' || modal === 'clear' || modal === 'queue')
       ? sessions.find((s) => s.id === snapshot.id)
       : undefined
   // Opening an action freezes exactly what the user reviewed. Polling may
@@ -203,7 +206,10 @@ export function Workspace({
     select(a)
     dialog(a ? 'edit' : 'agent')
   }
-  function more(s: Session, next: 'more' | 'members' | 'clear' | 'rename' | 'reset' = 'more') {
+  function more(
+    s: Session,
+    next: 'more' | 'members' | 'clear' | 'queue' | 'rename' | 'reset' = 'more',
+  ) {
     manage(s)
     dialog(next)
   }
@@ -251,6 +257,13 @@ export function Workspace({
       after?.(result)
     } catch (e) {
       if (
+        e instanceof HostError &&
+        e.status === 409 &&
+        (command.type === 'turn.revise' || command.type === 'session.order')
+      ) {
+        void cache.invalidateQueries({ queryKey: ['queue', pid] })
+        warn('未保存。请核对最新的等待消息或队列顺序。')
+      } else if (
         e instanceof HostError &&
         e.status === 409 &&
         (command.type === 'session.members' || command.type === 'session.clear')
@@ -435,6 +448,12 @@ export function Workspace({
               ? '等待执行节点'
               : '暂无待执行消息'}
       </small>
+      {!!session.queued && (
+        <button onClick={() => more(session, 'queue')}>
+          <ListOrdered />
+          查看队列
+        </button>
+      )}
       {writable && !session.archived && pause(session)}
       <details className="conversation-id">
         <summary>会话标识</summary>
@@ -777,6 +796,17 @@ export function Workspace({
                   </div>
                 </>
               ))}
+            {modal === 'queue' &&
+              (latest ? (
+                <QueuePanel
+                  key={latest.id}
+                  {...{ host, pid, agents, busy }}
+                  session={latest}
+                  apply={writable && !latest.archived ? apply : undefined}
+                />
+              ) : (
+                <p role="alert">对话已不可用。</p>
+              ))}
             {modal === 'more' && !target && <p role="alert">对话已不可用。</p>}
             {modal === 'more' && target && (
               <>
@@ -785,6 +815,12 @@ export function Workspace({
                   <MessageSquare />
                   打开对话
                 </button>
+                {!target.archived && (
+                  <button onClick={() => more(target, 'queue')}>
+                    <ListOrdered />
+                    执行队列
+                  </button>
+                )}
                 {writable &&
                   (target.archived ? (
                     restore(target)
