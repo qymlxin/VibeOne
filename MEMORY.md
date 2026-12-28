@@ -1063,3 +1063,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Any readable turn can supply a quote for a new ordinary draft with a fresh SDK context. Both Hosts passed blank, oversize, cancel, mobile, viewer and no-send checks.
 - Designed a removable diagnostics App using only insights.read. Checked its synthetic prototype at 320, 360, 760 and 1100 px in light and dark Chrome, including keyboard selection, retry, offline state and exact downloaded bytes.
 - Cancelled, interrupted and failed turns can restore edited text to the original recipient. The tests cover preserved drafts, cancellation, lengths, focus, viewer roles and no implicit retry.
+- Reviewed official event types and validated a responsive steps and navigation prototype. Keep the v1 summary, avoiding raw tool, reasoning and SDK payloads.

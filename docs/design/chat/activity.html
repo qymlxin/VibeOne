@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 执行步骤与轮次导航</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      margin: 0;
+      font: 14px/1.65 system-ui;
+      background: var(--sidebar);
+      color: var(--fg);
+    }
+    main {
+      max-width: 840px;
+      margin: 8px auto;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      border-radius: 14px;
+      position: relative;
+    }
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+    }
+    section {
+      padding: 18px 34px 24px 20px;
+      max-height: 79dvh;
+      overflow: auto;
+    }
+    article {
+      padding-bottom: 26px;
+    }
+    article:focus {
+      outline: 2px solid var(--ring);
+      outline-offset: 5px;
+      border-radius: 10px;
+    }
+    .question {
+      background: var(--user-bubble);
+      color: var(--user-bubble-fg);
+      margin: 0 0 25px auto;
+      padding: 12px;
+      max-width: 90%;
+      width: fit-content;
+      border-radius: 14px;
+    }
+    h3 {
+      margin: 0;
+      font-size: 14px;
+    }
+    details,
+    small {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    details {
+      margin: 10px 0;
+      padding-inline-start: 2px;
+    }
+    details > div {
+      padding: 5px 10px;
+      border-left: 1px solid var(--border-strong);
+      margin: 6px;
+    }
+    details > div > div {
+      margin: 5px 0;
+    }
+    summary {
+      cursor: pointer;
+      padding: 4px 0;
+    }
+    button {
+      border: none;
+      padding: 5px 8px;
+      color: inherit;
+      background: transparent;
+      font: inherit;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    .running {
+      color: var(--selected-fg);
+    }
+    nav {
+      position: absolute;
+      top: 42%;
+      right: 3px;
+      display: grid;
+      width: 28px;
+    }
+    nav button {
+      height: 28px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+    }
+    nav button::after {
+      content: '';
+      width: 11px;
+      height: 3px;
+      border-radius: 6px;
+      background: var(--border-strong);
+    }
+    nav button:is(:focus, [aria-current='true'])::after {
+      background: var(--primary);
+      width: 18px;
+    }
+    output {
+      position: absolute;
+      right: 34px;
+      top: 42%;
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      padding: 12px;
+      max-width: min(290px, 75%);
+      background: var(--popover);
+      box-shadow: var(--popover-shadow);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .running {
+        animation: watch 2s ease-in-out infinite;
+      }
+      @keyframes watch {
+        50% {
+          opacity: 0.75;
+        }
+      }
+    }
+  </style>
+  <main>
+    <header><strong>网关变更计划</strong><small>研发 · 运维</small></header>
+    <section>
+      <article tabindex="-1">
+        <div class="question">有没有先验证变更的方法？</div>
+        <h3>运维工程师 <small>Codex · 10:42</small></h3>
+        <details>
+          <summary>执行步骤 · 5　提交至更新 12 秒</summary>
+          <div>
+            提示　Codex<br />计划　2 / 3 已完成
+            <details open>
+              <summary>工具 · 3</summary>
+              <div>命令已完成<br />文件变更已完成 · 修改 2<br />命令未成功</div>
+            </details>
+          </div>
+        </details>
+        <p>先在隔离的测试环境中验证路由，然后核对回退方案。</p>
+        <small>输入 542 · 输出 132 tokens</small>
+      </article>
+      <article tabindex="-1">
+        <div class="question">帮我看一下变更范围</div>
+        <h3>开发工程师 <small class="running">执行中</small></h3>
+        <details open>
+          <summary>执行步骤 · 6　提交至更新 8 秒</summary>
+          <div>
+            <div hidden id="early">Claude Code<br />读取文件已完成<br />查询内容已完成</div>
+            匹配文件已完成<br />读取文件已完成<br />已请求编辑文件<br /><button id="more">
+              显示前 3 项
+            </button>
+          </div>
+        </details>
+        <small>等待执行节点返回内容</small>
+      </article>
+    </section>
+    <nav aria-label="轮次索引">
+      <button aria-label="第 1 轮"></button
+      ><button aria-label="第 2 轮" aria-current="true"></button>
+    </nav>
+    <output hidden></output>
+  </main>
+  <script>
+    if (matchMedia('(prefers-color-scheme:dark)').matches)
+      document.documentElement.classList.add('dark')
+    const buttons = [...document.querySelectorAll('nav button')],
+      turns = [...document.querySelectorAll('article')],
+      tip = document.querySelector('output'),
+      more = document.getElementById('more'),
+      early = document.getElementById('early')
+    buttons.forEach((button, i) => {
+      button.onfocus = button.onmouseenter = () => {
+        tip.hidden = false
+        tip.textContent =
+          '#' +
+          (i + 1) +
+          '　' +
+          turns[i].querySelector('.question').innerText +
+          '　' +
+          (turns[i].querySelector('p')?.innerText ?? '执行中')
+      }
+      button.onmouseleave = button.onblur = () => (tip.hidden = true)
+      button.onkeydown = (e) => {
+        if (e.key === 'Escape') tip.hidden = true
+        if (e.key === 'Home' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          buttons[0].focus()
+        }
+        if (e.key === 'End' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          buttons[1].focus()
+        }
+      }
+      button.onclick = () => {
+        buttons.forEach((b) => b.removeAttribute('aria-current'))
+        button.setAttribute('aria-current', 'true')
+        turns[i].focus()
+        tip.hidden = true
+      }
+    })
+    more.onclick = () => {
+      early.hidden = !early.hidden
+      more.textContent = early.hidden ? '显示前 3 项' : '仅看最近三项'
+    }
+  </script>
+</html>
