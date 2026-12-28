@@ -20,7 +20,7 @@ const left = {
   maxWidth: '100%',
   overflowWrap: 'anywhere',
 }
-const card = { ...grid, borderTop: '1px solid var(--border)', paddingTop: 9, gap: 4 }
+const card = { ...grid, borderTop: '1px solid var(--border)', padding: '9px 0 0', gap: 4 }
 const button = { fontSize: 13, padding: '6px 7px', lineHeight: 1.55 }
 const oneLine = { ...muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 const box = { ...grid, padding: 10, background: 'var(--bg-subtle)', borderRadius: 8 }
