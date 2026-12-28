@@ -3,7 +3,41 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { EventEmitter } from 'node:events'
-import { origin, ownerHeaders, bindSettings } from './access.mjs'
+import { origin, ownerHeaders, bindSettings, personalMenu } from './access.mjs'
+
+test('the personal application menu delegates only quit and editing to native roles', () => {
+  for (const [locale, label] of [
+    ['zh-CN', '编辑'],
+    ['en-US', 'Edit'],
+  ]) {
+    const menu = personalMenu(
+      { name: 'VibeOne', getLocale: () => locale },
+      { buildFromTemplate: (template) => template },
+    )
+    assert.deepEqual(
+      menu.map((item) => item.label),
+      ['VibeOne', label],
+    )
+    const actions = menu.flatMap((item) => item.submenu).filter((item) => item.type !== 'separator')
+    assert.deepEqual(
+      actions.map((item) => item.role),
+      ['quit', 'undo', 'redo', 'cut', 'copy', 'paste', 'selectAll'],
+    )
+    assert.deepEqual(
+      actions.map((item) => item.accelerator),
+      [
+        'Command+Q',
+        'Command+Z',
+        'Command+Shift+Z',
+        'Command+X',
+        'Command+C',
+        'Command+V',
+        'Command+A',
+      ],
+    )
+    assert.ok(actions.every((item) => !item.click && !item.submenu))
+  }
+})
 
 function example() {
   const frame = { url: origin + '/#/VO' }

@@ -3,6 +3,27 @@ export const origin = 'http://127.0.0.1:4331'
 export const projectId = (id) => typeof id === 'string' && /^(VO|P[0-9a-f]{32})$/.test(id)
 const documentURL = (value) => value === origin + '/' || value?.startsWith(origin + '/#')
 
+export function personalMenu(app, Menu) {
+  const edit = app.getLocale().startsWith('zh') ? '编辑' : 'Edit'
+  // AppKit dispatches to the focused control. No clipboard permission or
+  // programmatic clipboard access is needed in the app or either renderer.
+  return Menu.buildFromTemplate([
+    { label: app.name, submenu: [{ role: 'quit', accelerator: 'Command+Q' }] },
+    {
+      label: edit,
+      submenu: [
+        { role: 'undo', accelerator: 'Command+Z' },
+        { role: 'redo', accelerator: 'Command+Shift+Z' },
+        { type: 'separator' },
+        { role: 'cut', accelerator: 'Command+X' },
+        { role: 'copy', accelerator: 'Command+C' },
+        { role: 'paste', accelerator: 'Command+V' },
+        { role: 'selectAll', accelerator: 'Command+A' },
+      ],
+    },
+  ])
+}
+
 function ownerRoute({ method, url }) {
   if (!['GET', 'POST'].includes(method)) return false
   const post = method === 'POST'

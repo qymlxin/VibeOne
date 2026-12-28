@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { restrictContents, restrictSession } from '../policy.mjs'
 import { isPreviewSession } from '../tools/browser.mjs'
 import { openTools } from '../tools/window.mjs'
-import { bindSettings, origin } from './access.mjs'
+import { bindSettings, origin, personalMenu } from './access.mjs'
 import { detector } from './detect.mjs'
 import { prepare, launchHost } from './lifecycle.mjs'
 import { supervisor } from './supervisor.mjs'
@@ -127,7 +127,7 @@ async function run() {
   app.on('window-all-closed', quit)
   await app.whenReady()
   if (closing) return
-  Menu.setApplicationMenu(null)
+  Menu.setApplicationMenu(personalMenu(app, Menu))
   const host = await (starting = launchHost(config, fatal))
   if (closing) return
   const isolated = session.fromPartition('personal-' + randomUUID(), { cache: false })
