@@ -266,6 +266,67 @@ pub fn link(root: &Path, main: &Path) -> Result<Value, String> {
     Ok(json!({"kind":repo.kind}))
 }
 
+/// Enumerate visible paths without a working index, config or hook write.
+/// Read the path list again from a fresh index to reject scope changes.
+pub fn visit(
+    root: &Path,
+    grant: Option<&Path>,
+    scope: &str,
+    mut collect: impl FnMut(&str, File) -> Result<(), String>,
+) -> Result<usize, String> {
+    if scope != "." && !allowed(scope) {
+        return Err(DENIED.into());
+    }
+    let repo = Repo::new(root, true, grant)?;
+    let paths = |repo: &Repo<'_>| {
+        let (raw, cut) = repo.query(
+            &[
+                "ls-files",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+                "-z",
+                "--",
+                scope,
+            ],
+            2 * 1024 * 1024,
+        )?;
+        if cut || raw.iter().filter(|&&ch| ch == 0).count() > 10000 {
+            return Err("文件列表过大，请缩小任务范围".to_owned());
+        }
+        Ok(raw)
+    };
+    let first = paths(&repo)?;
+    let mut omitted = 0;
+    let mut seen = std::collections::HashSet::new();
+    for raw in first.split_inclusive(|&c| c == 0) {
+        if Instant::now() >= repo.deadline {
+            return Err("任务记录超时，请缩小范围".into());
+        }
+        let Some(path) = raw
+            .strip_suffix(&[0])
+            .and_then(|x| std::str::from_utf8(x).ok())
+            .filter(|x| allowed(x))
+        else {
+            omitted += 1;
+            continue;
+        };
+        if !seen.insert(path) {
+            continue;
+        }
+        match lookup(&repo.dir, path) {
+            Ok(Some(file)) => collect(path, file)?,
+            Ok(None) => (),
+            Err(_) => omitted += 1,
+        }
+    }
+    let next = Repo::new(root, true, grant)?;
+    if first != paths(&next)? {
+        return Err("采集期间文件范围发生变化，请重试".into());
+    }
+    Ok(omitted)
+}
+
 pub fn changes(root: &Path, grant: Option<&Path>) -> Result<Value, String> {
     let repo = Repo::new(root, true, grant)?;
     // A rename is a delete plus an add. This keeps the two paths subject to
