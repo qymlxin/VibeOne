@@ -298,3 +298,57 @@ test('new-file approval is bound to the selected directory and cannot replace a 
   assert.equal(readFileSync(file, 'utf8'), 'new')
   assert.equal(statSync(file).mode & 0o777, 0o600)
 })
+
+test('private recovery survives restart and detach, refuses path substitutions and keeps collisions', async (t) => {
+  const { project, manage, jobs, call, open, roots, current, file } = operations(t)
+  const body = { path: 'sample.txt', original: '正文 abc' }
+  await assert.rejects(call('trash', body), /无权限/)
+  jobs.confirmChange = () => false
+  await assert.rejects(manage('trash', body), /取消/)
+  assert.equal(readFileSync(file, 'utf8'), body.original)
+  jobs.confirmChange = () => true
+  await manage('trash', body)
+  assert.ok(!readdirSync(project).includes(body.path))
+  const [item] = await manage('recovery')
+  assert.deepEqual(Object.keys(item).sort(), ['bytes', 'created', 'key', 'path'])
+  assert.equal(item.path, body.path)
+  assert.equal(roots.artifactCount(current), 1)
+  assert.throws(() => roots.change('remove', current), /重新确认/)
+  roots.change('remove', current, 1)
+  await assert.rejects(manage('recovery'), /未授权/)
+  assert.equal(open().add([project]).current, current)
+  const after = new Requests(jobs.binary, open(), null, () => true)
+  const again = (action, data) =>
+    after.run('fileops', current, '/sessions/' + current + '/' + action, data)
+  assert.deepEqual(await again('recovery'), [item])
+  await assert.rejects(again('recover', { key: '../other' }), /无效/)
+  writeFileSync(file, 'late')
+  await assert.rejects(again('recover', item), /已存在/)
+  assert.equal(readFileSync(file, 'utf8'), 'late')
+  assert.deepEqual(await again('recovery'), [item])
+  unlinkSync(file)
+  const { path, slot } = roots.vault(current, item.key)
+  writeFileSync(join(path, slot), '正文 xyz')
+  await assert.rejects(again('recover', item), /内容已变化/)
+  writeFileSync(join(path, slot), body.original)
+  await again('recover', { key: item.key, path: 'other.txt', store: { slot: 'other.txt' } })
+  assert.equal(readFileSync(file, 'utf8'), body.original)
+  assert.deepEqual(await again('recovery'), [])
+  assert.equal(roots.artifactCount(current), 0)
+  assert.deepEqual(readdirSync(project), ['sample.txt'])
+  await assert.rejects(again('recover', item), /不存在/)
+})
+
+test('a stale source inode after confirmation leaves no phantom recovery record', async (t) => {
+  const { manage, jobs, roots, current, file } = operations(t)
+  const body = { path: 'sample.txt', original: '正文 abc' }
+  jobs.confirmChange = () => {
+    renameSync(file, file + '.moved')
+    writeFileSync(file, body.original)
+    return true
+  }
+  await assert.rejects(manage('trash', body), /已更改/)
+  assert.equal(roots.artifactCount(current), 0)
+  assert.deepEqual(await manage('recovery'), [])
+  assert.equal(readFileSync(file, 'utf8'), body.original)
+})

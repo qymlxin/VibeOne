@@ -30,7 +30,7 @@ import './panel.css'
 const tools = {
   files: [FolderOpen, '文件', '浏览与搜索当前目录，手动保存文本产物'],
   editor: [Pencil, '编辑', '逐次确认后替换已有的本机文本文件'],
-  fileops: [FilePlus2, '操作', '经确认在已有目录新建本机文本文件'],
+  fileops: [FilePlus2, '操作', '经确认新建本机文本文件、移至恢复区或恢复原文件'],
   compare: [GitCompareArrows, '对比', '记录文本快照，比较并经确认还原单个文件'],
   changes: [GitBranch, '变更', '读取本地 Git 状态、补丁与历史'],
   terminal: [TerminalSquare, '终端', '本机用户权限，可访问工作目录以外的文件'],

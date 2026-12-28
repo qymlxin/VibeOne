@@ -174,6 +174,11 @@ export function Supplement({ state, mode, open }) {
                 快照
               </button>
             )}
+            {state.enabled.includes('fileops') && (
+              <button onClick={() => open('fileops', x.path)} aria-label={'操作 ' + x.path}>
+                操作
+              </button>
+            )}
           </div>
         ))}
       {history &&

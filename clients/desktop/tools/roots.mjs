@@ -148,7 +148,7 @@ export class Roots {
     if (!root) throw Error('目录未授权')
     if (action === 'select') data.selection[this.key] = id
     else if (action === 'remove') {
-      const count = this.artifacts(id).length
+      const count = this.artifactCount(id)
       if (count !== retainedCount) throw Error('本机产物已变化，请重新确认')
       if (count) {
         data.retained ??= {}
@@ -190,7 +190,70 @@ export class Roots {
   }
   artifactCount(id) {
     if (!this.read().roots.some((r) => r.id === id)) throw Error('目录未授权')
-    return this.artifacts(id).length
+    return this.artifacts(id).length + this.recovery(id).length
+  }
+  recoveryIndex(id) {
+    if (!validId(id)) throw Error('目录标识无效')
+    return join(this.dir, id + '.recovery.json')
+  }
+  vault(id, key) {
+    if (!validId(id) || !validId(key)) throw Error('恢复标识无效')
+    const { path, dev, ino } = identify(this.dir)
+    privateDirectory(path)
+    return { path, dev, ino, slot: hash(id, key) + '.held' }
+  }
+  // Reserve the receipt before Rust moves the entry. A completed move is
+  // recoverable even if the desktop exits before receiving its reply.
+  recovery(id) {
+    const rows = loadJSON(this.recoveryIndex(id), [])
+    if (
+      !Array.isArray(rows) ||
+      rows.length > 50 ||
+      new Set(rows.map((item) => item?.key)).size !== rows.length ||
+      !rows.every(
+        (row) =>
+          validId(row?.key) &&
+          typeof row.path === 'string' &&
+          row.path.length <= 1024 &&
+          typeof row.source?.dev === 'string' &&
+          typeof row.source.ino === 'string' &&
+          typeof row.digest === 'string' &&
+          /^[a-f0-9]{64}$/.test(row.digest) &&
+          Number.isSafeInteger(row.created) &&
+          Number.isSafeInteger(row.bytes) &&
+          row.bytes >= 0 &&
+          row.bytes <= 262144,
+      )
+    ) {
+      throw Error('本机恢复清单无效')
+    }
+    return rows
+  }
+  held(id, key) {
+    const { path, slot } = this.vault(id, key)
+    try {
+      lstatSync(join(path, slot))
+      return true
+    } catch (e) {
+      if (e.code === 'ENOENT') return false
+      throw Error('无法检查本机恢复区')
+    }
+  }
+  reserve(id, item) {
+    // An interrupted preflight or completed restore can leave an empty
+    // reservation. Allow ample time for the native helper to finish first.
+    const rows = this.recovery(id).filter(
+      (row) => Date.now() - row.created < 120000 || this.held(id, row.key),
+    )
+    if (rows.length >= 50) throw Error('本机恢复区已满，请先恢复部分文件')
+    saveJSON(this.recoveryIndex(id), [item, ...rows])
+  }
+  retire(id, key) {
+    if (this.held(id, key)) return
+    saveJSON(
+      this.recoveryIndex(id),
+      this.recovery(id).filter((row) => row.key !== key),
+    )
   }
   requireDirectory(root) {
     try {

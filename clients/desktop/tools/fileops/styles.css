@@ -12,6 +12,33 @@
 .file-operations button {
   flex: none;
 }
+.file-operations .path-line {
+  flex-wrap: wrap;
+}
+.file-operations .path-line > div,
+.file-operations .path-line b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.file-operations .path-line small {
+  display: block;
+  white-space: normal;
+}
+.file-operations pre {
+  padding: 12px;
+  margin: 0;
+  overflow: auto;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font:
+    12px/1.65 ui-monospace,
+    monospace;
+  max-height: 40vh;
+}
+.file-operations .review-actions button:last-child {
+  color: var(--destructive);
+  margin-left: auto;
+}
 .file-operations input {
   flex: 1;
 }

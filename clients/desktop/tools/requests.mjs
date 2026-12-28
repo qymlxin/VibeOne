@@ -38,7 +38,7 @@ export function nativeRead(binary, root, action, body, signal) {
 const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
-  fileops: ['file', 'create'],
+  fileops: ['file', 'create', 'trash', 'recovery', 'recover'],
   compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
   changes: ['changes', 'file', 'diff', 'history'],
 }
@@ -139,8 +139,15 @@ export class Requests {
     )
       throw Error('工作区请求无权限')
     if (plugin === 'fileops' && action !== 'file') {
+      this.roots.requireDirectory(root)
+      if (action === 'recovery') {
+        return this.roots
+          .recovery(id)
+          .filter((row) => this.roots.held(id, row.key))
+          .map(({ key, path, bytes, created }) => ({ key, path, bytes, created }))
+      }
       return this.change(root, plugin, (confirm, read) =>
-        manage({ action, root, body, confirm, read }),
+        manage({ action, root, body, confirm, read, roots: this.roots }),
       )
     }
     if (['artifacts', 'saved', 'snapshot', 'forget', 'restore'].includes(action)) {
