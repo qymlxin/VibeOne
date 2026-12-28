@@ -1157,3 +1157,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Build guidance now covers the two macOS ZIPs and checksums, personal Apps, minimal server, tools, isolated node kit and candidate App catalog.
 - The protocol index now distinguishes owner, operator, device and node calls, guarded commands, supported media, decision scope, setup and execution directory bindings.
 - Local passage review prototype passed keyboard cropping across an emoji, clear, cancel and disabled states in light and dark Chrome at four widths. No external transfer.
+- The passage action is local and explicit. The excerpt App prepares a manual file only. Checked crop, native range changes, emoji, control rejection, over-limit retry, cancellation and exact downloaded text with synthetic data on both Hosts.

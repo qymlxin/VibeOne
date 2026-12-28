@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { Puzzle, RefreshCw } from 'lucide-react'
+import { PassageReview, confirmable } from './selection.tsx'
 import { RetainedData } from './retained.tsx'
 import { Extensions, type Panel } from './extensions.ts'
 import type { Host } from './host.ts'
@@ -240,19 +241,19 @@ export function useApps(
             <small>仅在确认插入后替换光标处的指令。关闭弹窗可保留原文。</small>
           ))}
         {share && (
-          <>
-            <small>请移除敏感信息。只有选中的命令会通过插件接口收到以下内容。</small>
-            <textarea
-              rows={6}
-              value={text}
-              aria-label="确认分享内容"
-              onChange={(e) => edit(e.target.value)}
-            />
-          </>
+          <PassageReview
+            text={text}
+            edit={(value) => {
+              edit(value)
+              warn('')
+            }}
+            busy={!!running}
+          />
         )}
         {visible.map(({ bundle: { manifest: m }, registration }) => (
           <section className="app-info" key={m.id}>
             <strong>{m.name}</strong>
+            {share && <small>{m.description}</small>}
             {!share &&
               m.panels.map((p) => (
                 <Guard key={p.id}>
@@ -263,7 +264,7 @@ export function useApps(
               <button
                 key={c.id}
                 className="primary"
-                disabled={share && !text.trim()}
+                disabled={!!running || (share && !confirmable(text))}
                 onClick={() => void run(m.id, c.id, next, share ? text : undefined)}
               >
                 {c.title}

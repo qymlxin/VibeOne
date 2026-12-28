@@ -97,7 +97,7 @@ const titles = {
   apps: '项目插件',
   commands: '插件命令',
   activity: '执行提醒设置',
-  share: '分享给插件',
+  share: '处理选段',
   panel: '插件结果',
 }
 type Modal = keyof typeof titles

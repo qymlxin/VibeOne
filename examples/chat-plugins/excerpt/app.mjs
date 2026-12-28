@@ -22,7 +22,7 @@ export default {
     })
     panels.register('detail', ({ params }) => {
       const json = params?.json
-      if (typeof json !== 'string') return '在消息下选择「分享给插件」，删去敏感内容后导出。'
+      if (typeof json !== 'string') return '在消息下选择「处理选段」，删去敏感内容后导出。'
       const h = ui.element
       return h(
         'div',

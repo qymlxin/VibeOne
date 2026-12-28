@@ -10,7 +10,7 @@ import {
   ArrowDown,
   Copy,
   MessageSquareQuote,
-  Share2,
+  Scissors,
   Square,
 } from 'lucide-react'
 import {
@@ -218,8 +218,8 @@ export function Transcript({
         )}
         {share && (
           <button onClick={() => share(text)}>
-            <Share2 />
-            分享给插件
+            <Scissors />
+            处理选段
           </button>
         )}
       </div>
