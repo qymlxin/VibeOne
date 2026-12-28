@@ -1,37 +1,33 @@
-# 对照 main 检查桌面功能迁移
+# 桌面迁移核对表
 
-[English](main-parity.md) · [构建与测试](chat-build.zh-CN.md) · [架构决策](../adr/0004-chat-hosts.zh-CN.md)
+[English](main-parity.md) · [打包](chat-build.zh-CN.md) · [当前验证](chat-status.zh-CN.md) · [架构](../adr/0004-chat-hosts.zh-CN.md)
 
-**请使用独立配置和临时数据评估，保留原版应用与备份。** 对照基线为 [`main` 的 `2820a8a`](https://github.com/qymlxin/VibeOne/tree/2820a8a)，包括[桌面端](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/src/App.tsx)、[守护进程](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/daemon/src/lib.rs)和[内核](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/core/src/kernel.rs)。现有工作流和存储格式仍有差异。
+按 [2820a8a 的桌面、Host 与插件](https://github.com/qymlxin/VibeOne/tree/2820a8a)对照当前[工作台](../design/chat/continuity.zh-CN.md)。保留原安装和私有备份，使用独立配置验证。Host 管理项目访问、历史与任务队列。接入同一 Host 的客户端可以继续处理工作。切换 Host 不会搬运数据。
 
-## 接入与会话
+## 功能对照
 
-[Host v1](../design/chat/host-v1.zh-CN.md) 由个人 Rust Host 或团队 Go Host 提供相同的 React 工作台。[macOS 个人包](../design/chat/personal-launch.zh-CN.md)可同时启动两个进程。其他接入端需单独启动 Host。浏览器与 Electron 共享该 Host 的历史和队列。关闭客户端后已接收的任务仍由 Host 管理。切换 Host 不会复制数据。
+| 功能 | 当前行为                                                                                                                                                                                                                          | 需要核对的边界                                                                                              |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 项目 | [个人项目](../design/chat/personal-projects.zh-CN.md)支持创建、改名、归档和恢复。[首页](../design/chat/overview.zh-CN.md)一次分页查询获得可访问项目的活动。置顶项目、显示分组、头像、分栏宽度是本机偏好。                         | 团队项目由运维配置成员。只有一位 Agent 的会话也对授权项目成员可见。                                         |
+| 角色 | 保留管家，支持独立新建成员、[团队预设](../design/chat/team-editor.zh-CN.md)、调整成员。可选择一人，或核对顺序后指派给 1 至 8 人。                                                                                                 | 每人独立占用一个轮次和一份 SDK 上下文。每个项目同时只有一份执行租约。                                       |
+| 导航 | [历史检索](../design/chat/lookup.zh-CN.md)、精确到轮次、阅读索引、每项目八个页签、[并排阅读](../design/chat/parallel.zh-CN.md)、置顶、归档、重置与[核对后删除](../design/chat/retention.zh-CN.md)。                               | 页签和草稿只在当前连接保留。重置保留文字。符合条件的归档才可永久删除。                                      |
+| 输入 | 模板、@ 与斜杠菜单、展开编辑、推理强度、每次指派最多两张规范化 JPEG、[核对转交](../design/chat/handoff.zh-CN.md)、[多轮摘录](../design/chat/excerpts.zh-CN.md)、Markdown 原文和[差异复制](../design/chat/code-reading.zh-CN.md)。 | 不自动转发。新会话只带入核对后的正文，上下文独立，不重放附件和工具。                                        |
+| 执行 | [队列排序](../design/chat/operations.zh-CN.md)、修改符合条件的等待消息、暂停、继续、取消与清空。刷新可看限长回答、进度和 SDK 提供的用量。                                                                                         | 每个会话最多 20 个等待轮次。只显示选定的公开进度，不展示工具原始输出、内部推理或完整事件回放。              |
+| 决策 | [Claude 一次性回调](../design/chat/decisions.zh-CN.md)支持核对问题，开启编辑后可确认限定范围的文件变更。                                                                                                                          | 只有原发起人能在租约有效期内回应。文件确认展示路径和范围，不含完整补丁。不模拟 Codex 提问，不设置永久授权。 |
+| 设备 | 窄屏浏览器可使用本人 Host 权限。[个人配对](../design/chat/devices.zh-CN.md)经两端核对后获得一个项目短时只读权，可撤销。[二维码](../design/chat/device-address.zh-CN.md)只含干净的 HTTPS 登录入口。                                | 配对设备不能发送、审批或使用本机工具。无原生手机包、共享入口、远程终端、隧道、证书安装或后台必达承诺。      |
+| 插件 | 八个[可选聊天插件](../design/chat/apps.zh-CN.md)，本机工具可裁剪构建。支持[离线作者工具](../design/chat/portable-author.zh-CN.md)、[签名发布](../design/chat/portable-apps.zh-CN.md)、逐版本授权和清理。                          | 旧插件需明确适配。仅安装可信代码，不支持供应商插件、任意安装器、注入 Worker 或替代 Agent 传输。             |
 
-| 范围                                       | 当前能力                                                                                                                                                                                                       | 相对 main 的差异                                                                                                                   |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| 桌面入口                                   | 在仓库根目录执行 `npm run desktop:prepare`，再用 `CHAT_ORIGIN=http://127.0.0.1:4320 npm run desktop` 启动工具版。[启动与打包脚本](../../package.json)还包括 `desktop:dev`、`desktop:bundle`、`desktop:build`。 | 暂无自动发现和重启外部 Host 的控件。                                                                                               |
-| [命令行](../design/chat/cli.zh-CN.md)      | 工具包包含 `vibeone-chat`，可列出项目和成员、创建会话、分页查看历史、发送、附着和用原请求 UUID 重试。交互发送需指定成员并输入 `/send`。                                                                        | 限 Unix、数字回环地址 HTTP 和私有用户密钥文件。附着通过轮询刷新。暂不支持远程 HTTPS、插件管理或审批命令。                          |
-| 项目和会话                                 | 可切换项目、管理具名成员、创建单聊和群聊、重命名、置顶、归档、恢复和重置。[头像偏好](../design/chat/avatar.zh-CN.md)保存在本机。                                                                               | 项目和权限由 Host 配置。缺少同等项目管理、预设、把会话提升为成员及彻底删除功能。单聊仍对获授权的项目成员可见。                     |
-| [会话成员](../design/chat/roster.zh-CN.md) | 两种 Host 均会核对原成员顺序，允许在空闲且未归档的会话调整 1–8 位成员。首位为默认接收者，保留成员的 SDK 上下文不变。                                                                                           | 有历史记录的成员无法移除，已取消的消息也计入历史。每轮只发给一位成员，可将审核过的引用加入草稿，暂不自动分发给多人。               |
-| [队列](../design/chat/roster.zh-CN.md)     | 可暂停、恢复、单独取消，或核对消息总数后批量取消等待任务。清空队列保留历史、当前执行和暂停状态。                                                                                                               | 每个项目同时只有一个执行租约，每个会话最多等待 20 轮。通过轮询显示部分回答和限长步骤。缺少完整事件回放、交互审批及结构化补充输入。 |
-| 输入与通知                                 | 支持文本、模板、经审核的[引用片段](../design/chat/references.zh-CN.md)、标题与已加载消息搜索。[提醒插件](../design/chat/notify.zh-CN.md)在打开的后台标签页观察执行转为空闲。                                   | 暂无二进制附件或粘贴图片历史、本机技能和 MCP 发现、关闭页面后的推送或审批提醒。取消和失败也可能触发提醒。                          |
-| 设备和插件                                 | 支持窄屏浏览器和[预先上架的插件目录](../design/chat/apps.zh-CN.md)，可按范围启用和释放。                                                                                                                       | 缺少手机配对和撤销设备流程、原生手机客户端、同等诊断功能及任意 Git 仓库安装器。同源插件必须可信。                                  |
+## 本机工具
 
-## 本机工具和执行目录
+[工具版](../../clients/desktop/README.zh-CN.md)有 11 个可选插件，离线本机视图与联网聊天分开。基础桌面、网页和配对设备没有本机桥接。每个项目最多选 32 个互不嵌套的目录，按会话记住选择。只有节点管理员能绑定[实际执行目录](../design/chat/session-roots.zh-CN.md)。
 
-[工具版桌面](../design/chat/tools.zh-CN.md)在独立的本机渲染进程中复用四个固定版本的插件源码，并增加单独启用的编辑器。基础桌面和浏览器均没有原生工具桥接。
+- 文件、编辑、图片和文件操作支持浏览、检索、限量预览、核对后编辑文本、新建文本、受控恢复和打开已批准的编辑器。[产物](../design/chat/artifacts.zh-CN.md)和[对比](../design/chat/desktop-review.zh-CN.md)使用本机明文，请另留备份。
+- 变更插件支持暂存区与工作区差异、最近提交，以及单独核准的链接工作树和符合标准布局的吸收式子模块。[任务](../design/chat/desktop-tasks.zh-CN.md)可手动记录前后快照，按文件逐一核对恢复。扫描不能判断变更作者，不自动提交、合并或回滚。
+- 终端以本机用户身份运行真实 Shell，能离开选中目录。脱离终端的进程可能继续运行。浏览器使用临时分区，支持页签内批注。[技能](../design/chat/desktop-skills.zh-CN.md)两次授权后查看选中的项目文档。[本机提醒](../design/chat/desktop-alerts.zh-CN.md)单独启用，只显示当前会话观察到的变化。
+- [个人启动器](../design/chat/personal-launch.zh-CN.md)分别启动 Rust 与 Electron。[保留模式](../design/chat/personal-retain.zh-CN.md)正常退出时仅保存指定偏好、已提交的随手记和看板数据。请勿存放密钥。
 
-- [目录管理](../../clients/desktop/tools/roots.mjs)支持每项目最多 32 个互不嵌套的目录，每个会话记住一个选择。仅运维人员配置 `CHAT_WORKSPACE` 与可选[会话目录映射](../design/chat/session-roots.zh-CN.md)。切换桌面目录不会向 SDK 授权。
-- 文件插件支持浏览、文本搜索和预览。[已保存的快照](../design/chat/artifacts.zh-CN.md)在展开时按条读取正文，每目录最多 50 份，每份最多 256 KiB。可单独删除副本，也可在解除目录关联时明确保留。本机明文副本可能截断，Host 不同步或备份。仍缺富媒体预览和会话共享产物。
-- [编辑器](../design/chat/edit.zh-CN.md)对符合条件且不超过 256 KiB 的已有 UTF-8 文件逐次确认保存，并比对原始字节。冲突时保留草稿供核对。暂不支持新建、删除或强制覆盖。忽略锁的外部程序仍可能在最终重命名时并发写入。
-- [Git](../../crates/workspace-tools/src/git.rs) 显示独立仓库的暂存区和工作区差异、二进制大小与最近 20 次提交。暂不支持链接工作树、子模块、每轮变更快照、撤销和启动外部编辑器。
-- [终端](../../clients/desktop/tools/pty.mjs)需用户操作触发。本机 Shell 能离开选中目录，脱离终端的进程可能继续运行。[Chromium 预览](../../clients/desktop/tools/browser.mjs)使用临时分区，不保留登录，也没有网页批注。
-- [执行节点](../design/chat/execution-node.zh-CN.md)只使用官方 Codex 和 Claude Agent SDK。排除 ACP、其他传输、提取登录状态和命令行后备调用。[离线检查](../../scripts/chat-node-contract.mjs)使用替身。实际供应商访问、计费和跨 SDK 版本续接仍需另行验证。
+## 迁移历史
 
-## 迁移与发布核验
-
-1. 只在备份上操作。[桌面 v2 导入](../design/chat/history-v2.zh-CN.md)仅接收 `vibeone_v2.sqlite3` 中有匹配起止事件的完整、独立、空闲会话。须明确选择后续引擎，历史作者和引擎仍标为未核验。另一套格式使用[索引版导入器](../design/chat/history-import.zh-CN.md)。[群聊记录](../design/chat/group-archive.zh-CN.md)可单独核验并导出 JSON 归档，不能导入 Host 或续接。群聊原始数据、执行中的任务、附件、工具数据、供应商状态及无法核验的记录保留在原始备份中。
-2. 先用 [v2 样例](../../crates/history-import/tests/desktop.rs)和[索引版样例](../../crates/history-import/tests/import.rs)演练预览、确认过期、重复拒绝、回滚和重启，再用获授权的副本复测。
-3. 运行 `sh scripts/chat-check.sh`、`npm run typecheck`、`npm run verify:chat`、`npm run verify:chat:load` 和 `npm run desktop:test`。[桌面检查](../../clients/desktop/verify-workbench.mjs)使用临时 Host，原生弹窗使用测试替身。[延迟数据](../design/chat/load.zh-CN.md)仅适用于记录的工作负载。
-4. 对拟合并的提交核验[聊天流水线](../../.github/workflows/chat.yml)、两种 macOS 包和容器试运行。上线前另行验证签名、公证、升级和恢复。
+1. 停止原写入程序，制作一致的私有备份。完整且空闲的独立会话可用 [v2 导入](../design/chat/history-v2.zh-CN.md)，另一种已记录的格式使用[索引版导入器](../design/chat/history-import.zh-CN.md)。确认后续引擎。旧角色和作者均按未核验的历史数据处理。
+2. [群聊导出](../design/chat/group-archive.zh-CN.md)可生成单独归档。[个人资料库](../design/chat/portable-library.zh-CN.md)可核对后写入支持的个人与群聊只读副本。按原顺序查看，手动选取文字开启新对话。未支持记录、二进制附件、工具和供应商状态保留在原备份。
+3. 确认前核对预览数量与排除项。用[导入样例](../../crates/history-import/tests)演练过期、重复、回滚与重启，另行核对[发布程序](chat-build.zh-CN.md)。构建通过无法证明个人备份或模型账号已验收。
