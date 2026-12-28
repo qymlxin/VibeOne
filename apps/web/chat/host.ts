@@ -62,6 +62,7 @@ export type Command =
   | { type: 'agent.remove' | 'turn.cancel' | 'session.reset'; id: string }
   | { type: 'session.create'; title: string; agentIds: string[] }
   | { type: 'session.members'; id: string; previous: string[]; agentIds: string[] }
+  | { type: 'session.delete'; id: string; title: string; updatedAt: number; turnCount: number }
   | { type: 'session.clear'; id: string; turnCount: number }
   | { type: 'session.rename'; id: string; title: string }
   | { type: 'session.pin' | 'session.archive' | 'session.pause'; id: string; value: boolean }

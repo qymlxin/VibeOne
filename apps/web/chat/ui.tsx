@@ -74,6 +74,15 @@ export function Sheet({
         <Dialog.Content
           className={'sheet' + (side ? ' drawer' : '')}
           aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            const first = (e.target as HTMLElement).querySelector<HTMLElement>(
+              '[data-initial-focus]',
+            )
+            if (first) {
+              e.preventDefault()
+              first.focus()
+            }
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
             if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()

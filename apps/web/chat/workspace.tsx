@@ -22,6 +22,7 @@ import {
   Search,
   SquarePen,
   Users,
+  Trash2,
   UsersRound,
 } from 'lucide-react'
 import {
@@ -32,6 +33,7 @@ import {
   type Host,
   type Profile,
   type Session,
+  type Space,
 } from './host.ts'
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor } from './avatar.tsx'
@@ -48,6 +50,7 @@ import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
 import { Composer, Drafts } from './composer.tsx'
 import { Transcript, goTo, useHistory } from './transcript.tsx'
+import { Retention } from './retention.tsx'
 import { ChatTabs } from './tabs.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
@@ -70,6 +73,7 @@ const titles = {
   reset: '重置上下文',
   projects: '切换项目',
   archive: '已归档对话',
+  retention: '彻底删除对话',
   search: '搜索',
   settings: '设置',
   drawer: '项目空间',
@@ -309,6 +313,21 @@ export function Workspace({
     warn('')
     try {
       const result = await host.command(pid, command)
+      if (command.type === 'session.delete') {
+        await cache.cancelQueries({ queryKey: ['space', pid] })
+        cache.setQueryData<Space>(
+          ['space', pid],
+          (space) =>
+            space && {
+              ...space,
+              sessions: space.sessions.filter((s) => s.id !== command.id),
+            },
+        )
+        drafts.data.delete(command.id)
+        for (const key of ['history', 'window', 'queue', 'reference'])
+          cache.removeQueries({ queryKey: [key, pid, command.id] })
+        cache.removeQueries({ queryKey: ['inbox', pid] })
+      }
       if (command.type === 'turn.respond')
         await cache.invalidateQueries({ queryKey: ['inbox', pid] })
       await cache.invalidateQueries({ queryKey: ['space', pid] })
@@ -321,7 +340,18 @@ export function Workspace({
       dialog()
       after?.(result)
     } catch (e) {
-      if (command.type === 'team.create' && e instanceof HostError && e.status === 409) {
+      if (
+        command.type === 'session.delete' &&
+        e instanceof HostError &&
+        (e.status === 409 || e.status === 404)
+      ) {
+        void space.refetch()
+        warn(
+          e.status === 409
+            ? '会话已变化、仍有任务或属于受保护的旧版导入记录。请返回重新核对。'
+            : '找不到会话。请返回归档列表重新核对。',
+        )
+      } else if (command.type === 'team.create' && e instanceof HostError && e.status === 409) {
         void space.refetch()
         warn('创建未完成。请确认项目中没有重名的成员。')
       } else if (command.type === 'turn.respond') {
@@ -790,6 +820,20 @@ export function Workspace({
                       <span className="cut">{s.title}</span>
                     </button>
                     {s.archived && writable && restore(s)}
+                    {s.archived && admin && (
+                      <button
+                        className="icon danger"
+                        title="彻底删除"
+                        aria-label={'彻底删除 ' + s.title}
+                        disabled={busy}
+                        onClick={() => {
+                          manage(s)
+                          dialog('retention')
+                        }}
+                      >
+                        <Trash2 />
+                      </button>
+                    )}
                   </div>
                 ))}
                 {modal === 'search' &&
@@ -807,6 +851,21 @@ export function Workspace({
                   </small>
                 )}
               </>
+            )}
+            {modal === 'retention' && admin && target?.archived && (
+              <Retention
+                key={target.id}
+                session={target}
+                project={project.name}
+                {...{ busy, apply }}
+                back={() => dialog('archive')}
+                deleted={() => {
+                  if (sid === target.id) open('')
+                  manage(undefined)
+                  dialog('archive')
+                  notify('对话已彻底删除。')
+                }}
+              />
             )}
             {modal === 'library' && personal && (
               <Library

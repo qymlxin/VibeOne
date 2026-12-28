@@ -954,3 +954,13 @@ label.item:hover {
   padding: 7px 10px;
   margin-block: 6px;
 }
+
+.retention-target {
+  display: grid;
+  gap: 4px;
+  background: var(--bg-subtle);
+  padding: 10px 12px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

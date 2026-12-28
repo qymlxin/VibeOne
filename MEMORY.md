@@ -1055,3 +1055,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Both the Rust Host and the replicated Go Host now exercise the seven-App catalog, including board transitions and notebook edits in isolated browser storage.
 - Keep eight project-scoped session shortcuts only in memory. Switching and closing preserve drafts and queues. Chrome on both Hosts covered eviction, keyboard navigation and the 320px layout.
 - Require the same administrator review on Go. Cross-replica tests cover deletion racing restore, replayed create and send receipts, stale counts, live approvals, mixed image ownership and immediate or deferred external references. PostgreSQL race tests passed.
+- Only administrators can confirm one frozen archived session. Default focus returns, Enter inserts text, and a successful receipt clears the draft and related caches. Checked both Hosts with a synthetic archive at 320px.
