@@ -1,26 +1,25 @@
 # VibeOne · Project conversations
 
-[简体中文](README.zh-CN.md) · [Architecture](docs/adr/0004-chat-hosts.md) · [Host v1](docs/design/chat/host-v1.md) · [Project memory](MEMORY.md)
+[简体中文](README.zh-CN.md) · [Architecture](docs/adr/0004-chat-hosts.md) · [Migration checklist](docs/guides/main-parity.md) · [Build previews](docs/guides/chat-build.md) · [Project memory](MEMORY.md)
 
-Start with one conversation, bring in a designer or reviewer and decide what to hand to a business system. The Host holds the queue and history. Close a window and resume from another authorized client connected to the same Host. Separate Hosts own separate data.
+Plan a change with a project steward, ask an engineer to propose a patch and send a reviewer the passage you selected. The Host preserves the queue and history while you move between the browser, desktop and terminal. Each agent keeps its own context. Connecting to a different Host does not copy data.
 
-![The workbench showing a group discussion and an editable handoff, using synthetic test data](docs/images/chat-workbench.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chat-workbench-dark.png">
+  <img src="docs/images/chat-workbench.png" alt="A synthetic release review showing conversation tabs, a routing change and a draft addressed to another agent">
+</picture>
 
-| Component | Run independently |
+| Component | How it runs |
 | --- | --- |
-| Personal workspace | [Rust Host and SQLite](docs/design/chat/local-host.md) on loopback. One native process can serve the UI with no database server, Node.js or model installation. |
-| Team workspace | [Go replicas and PostgreSQL](docs/design/chat/server-host.md) with shared receipts and queue leases. See the [NGINX and TLS example](deploy/chat/README.md). |
-| Access points | [React browser UI](docs/design/chat/workbench.md), narrow screens and an [Electron shell](clients/desktop/README.md). A native mobile client can implement the same API. |
-| Agent execution | An optional separate [TypeScript node](docs/design/chat/execution-node.md) invokes only the official Codex and Claude Agent SDKs. Until connected, accepted messages stay queued. |
-| Apps | [Install reviewed extensions](docs/design/chat/apps.md) to insert planning briefs, select local text and [hand a reviewed excerpt](docs/design/chat/intake-bridge.md) to a separate inbox. |
-
-## Desktop development tools
-
-The [workspace edition](clients/desktop/README.md) offers multi-root browsing and search, editing, Git changes, interactive terminals and isolated web previews. Open with Cmd/Ctrl J. Terminal and editor are separate grants. See the [local CLI](docs/design/chat/cli.md), [execution directory bindings](docs/design/chat/session-roots.md) and [execution reminders](docs/design/chat/notify.md). Existing desktop users should review [migration differences](docs/guides/main-parity.md) and rehearse the [v2 importer](docs/design/chat/history-v2.md) on backups.
+| Personal Host | [Rust and SQLite](docs/design/chat/local-host.md) on loopback. The native process serves the UI without a separate database server, Node.js or a model installation. |
+| Team Host | [Go replicas and PostgreSQL](docs/design/chat/server-host.md) share project receipts, history and execution leases. Use the [NGINX and TLS deployment](deploy/chat/README.md). |
+| Clients | [React](docs/design/chat/continuity.md), [Electron](clients/desktop/README.md), [Rust CLI](docs/design/chat/cli.md) and [short-lived read-only device pairing](docs/design/chat/devices.md). They use the same [Host API](docs/design/chat/host-v1.md). |
+| Execution | A separate [TypeScript node](deploy/chat/node-kit/README.md) uses only the official Codex SDK and Claude Agent SDK. No ACP, login extraction, account pooling or substitute model transport. The Host can accept queued work without a node. |
+| Extensions | [Eight optional chat Apps](docs/design/chat/apps.md) and [eleven local desktop tools](clients/desktop/README.md). Review the source and permissions before activating each App. Business services remain separate. |
 
 ## Try chat
 
-Use Node.js 22.18+, npm 10, a C toolchain and Rust via rustup. From the root run the following.
+For a throwaway project, start from the root with Node.js 22.18+, npm 10, a C toolchain and Rust managed by rustup.
 
 ```sh
 npm ci
@@ -28,15 +27,17 @@ rustup target add wasm32-unknown-unknown
 npm run demo:chat
 ```
 
-Open the printed loopback URL and use the key in the temporary file shown by the launcher. The demo includes optional App packages. Enable them individually. Press Ctrl+C to delete the temporary workspace. Use [personal init and serve](docs/design/chat/local-host.md) for durable data. For a separate server trial, install Go 1.26 and PostgreSQL 16 tools, then run `npm run demo:chat:server`. Set PG_BIN to their bin directory when needed.
+Open the printed loopback URL. Use the key in the temporary file shown by the launcher. No execution node starts. Press Ctrl+C to delete the demo data. For the server demo, install Go 1.26 and PostgreSQL 16 tools, set `PG_BIN` to their bin directory when needed and run `npm run demo:chat:server`.
 
-Create an agent, start a conversation with one to eight members and use @ to choose a recipient. Agent contexts are separate. In a shared project even a single-agent conversation is visible to authorized project members. Use the handoff action to edit another agent’s answer before sending. A connected node can incur charges, including for previously queued messages. Inspect that queue before connecting. A project grants one execution lease at a time.
+1. Create a conversation or [team](docs/design/chat/team-editor.md). Pick a recipient with @ or confirm an ordered dispatch to multiple roles. Each role uses a separate turn. A one-agent conversation is visible to the project's authorized members.
+2. Check the queue before starting the [execution node](docs/design/chat/node-setup.md). Pending work may incur charges. Each project has one active execution lease. [Claude questions and file confirmations](docs/design/chat/decisions.md) require explicit operator configuration.
+3. Use [tabs and reference reading](docs/design/chat/parallel.md), [search](docs/design/chat/lookup.md) and [reviewed excerpts](docs/design/chat/excerpts.md) to compare proposals. [Local intake files](docs/design/chat/intake-bridge.md) provide an optional handoff to a separate system.
 
-## Verify and package
+## Desktop and migration
 
-- Run `sh scripts/chat-check.sh` for Go race checks and Rust tests. Use `npx playwright install chromium` followed by `npm run verify:chat` for the protocol, browser, SDK doubles, plugins and retry paths. The lab uses temporary databases.
-- [Read workload](docs/design/chat/load.md) · [Native archives](docs/guides/chat-build.md) · [Manual legacy import](docs/design/chat/history-import.md)
-- This is a development preview. The [current boundaries and remaining work](docs/guides/chat-status.md) distinguish working paths from future clients and enterprise rollout.
+For persistent use, choose the [personal macOS ZIP](docs/design/chat/personal-launch.md) or initialize a [private Host directory](docs/design/chat/local-host.md). In the workspace edition press Cmd/Ctrl J. Select local project roots and enable only the tools needed for files, Git, terminal, preview or review. The node's [execution directory](docs/design/chat/session-roots.md) is configured separately. Use the [opt-in local storage launcher](docs/design/chat/personal-retain.md) only on a private Mac.
+
+Keep legacy backups separate. [Compare features](docs/guides/main-parity.md) before importing. This is an unsigned development preview. See [verification and release boundaries](docs/guides/chat-status.md) and the [48-reader measurement](docs/design/chat/load.md).
 
 ## Independent delivery projects
 
@@ -114,4 +115,4 @@ The integration exercise uses temporary loopback endpoints and a simulated pipel
 
 ## Legacy desktop history
 
-The original source is preserved at [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a). On a private backup, use the [desktop v2 importer](docs/design/chat/history-v2.md) for vibeone_v2.sqlite3 or the [indexed importer](docs/design/chat/history-import.md) for the indexed format. Check [migration coverage](docs/guides/main-parity.md) before switching. It brings over verified messages as paused archives. There is no background migration, ACP bridge or login transfer. Existing executable plugins need an explicit port to the App SDK.
+Keep the [original source at 2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a) and use backup copies with the [desktop v2](docs/design/chat/history-v2.md) or [indexed](docs/design/chat/history-import.md) importer. Eligible standalone conversations become paused archives. The [personal library](docs/design/chat/portable-library.md) can retain supported group and individual transcripts as read-only documents. Provider sessions and login state stay out of the migration. Port old executable plugins through the reviewed App SDK.

@@ -1,26 +1,25 @@
 # VibeOne · 项目会话
 
-[English](README.md) · [架构决策](docs/adr/0004-chat-hosts.zh-CN.md) · [Host v1](docs/design/chat/host-v1.zh-CN.md) · [项目记忆](MEMORY.zh-CN.md)
+[English](README.md) · [架构决策](docs/adr/0004-chat-hosts.zh-CN.md) · [迁移核对表](docs/guides/main-parity.zh-CN.md) · [构建预览包](docs/guides/chat-build.zh-CN.md) · [项目记忆](MEMORY.zh-CN.md)
 
-从一段对话开始，邀请设计、开发或评审角色协作，再决定向业务系统交接什么。Host 保存队列和历史。关掉一个窗口后，可以从连接同一 Host 的其他授权接入端继续。不同 Host 的数据独立。
+和项目管家梳理计划，请研发角色提出改动，选一段内容交给评审。Host 保存队列和历史，可以从网页、桌面或终端接着处理。不同 Agent 各自保留上下文。切换到另一台 Host 不会搬运数据。
 
-![使用合成测试数据的工作台截图，展示会话组与可编辑的转交草稿](docs/images/chat-workbench.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chat-workbench-dark.png">
+  <img src="docs/images/chat-workbench.png" alt="用合成数据演示灰度发布评审、对话页签、路由差异以及写给另一位成员的草稿">
+</picture>
 
-| 组件 | 独立运行方式 |
+| 组件 | 运行方式 |
 | --- | --- |
-| 个人空间 | [Rust Host 和 SQLite](docs/design/chat/local-host.zh-CN.md) 绑定回环地址。一个原生进程就能提供界面，不用另装数据库服务、Node.js 或模型。 |
-| 团队空间 | [Go 副本与 PostgreSQL](docs/design/chat/server-host.zh-CN.md) 共享回执和队列租约。参见 [NGINX 与 TLS 示例](deploy/chat/README.zh-CN.md)。 |
-| 接入端 | [React 网页](docs/design/chat/workbench.zh-CN.md)、窄屏与 [Electron 桌面壳](clients/desktop/README.zh-CN.md)。后续原生 App 可对接同一 API。 |
-| Agent 执行 | 独立可选的 [TypeScript 节点](docs/design/chat/execution-node.zh-CN.md) 仅使用官方 Codex 和 Claude Agent SDK。未接入时已受理的消息留在队列。 |
-| 插件 | [安装经过审核的扩展](docs/design/chat/apps.zh-CN.md)，插入协作提纲、选择本地片段、[向独立收件箱交接](docs/design/chat/intake-bridge.zh-CN.md)。 |
-
-## 桌面开发工具
-
-[工作区版](clients/desktop/README.zh-CN.md)可选择安装多目录浏览与搜索、源码编辑、Git 变更、交互终端和独立网页预览。按 ⌘/Ctrl J 打开，终端与编辑权限单独启用。另有[本机命令行](docs/design/chat/cli.zh-CN.md)、[执行目录绑定](docs/design/chat/session-roots.zh-CN.md)和[执行提醒](docs/design/chat/notify.zh-CN.md)。旧桌面用户先读[迁移差异与合并验收](docs/guides/main-parity.zh-CN.md)，使用备份演练 [v2 导入](docs/design/chat/history-v2.zh-CN.md)。
+| 个人 Host | [Rust 与 SQLite](docs/design/chat/local-host.zh-CN.md) 绑定回环地址。原生进程可直接提供界面，无需另装数据库服务、Node.js 或模型。 |
+| 团队 Host | [Go 副本与 PostgreSQL](docs/design/chat/server-host.zh-CN.md) 共用项目回执、历史和执行租约。参见 [NGINX 与 TLS 部署示例](deploy/chat/README.zh-CN.md)。 |
+| 接入端 | [React 网页](docs/design/chat/continuity.zh-CN.md)、[Electron 桌面](clients/desktop/README.zh-CN.md)、[Rust 命令行](docs/design/chat/cli.zh-CN.md)和[短期只读设备配对](docs/design/chat/devices.zh-CN.md)，使用同一套 [Host 接口](docs/design/chat/host-v1.zh-CN.md)。 |
+| 执行 | 独立的 [TypeScript 节点](deploy/chat/node-kit/README.zh-CN.md)只使用官方 Codex SDK 和 Claude Agent SDK。禁用 ACP，不提取登录态、不混用账号、不提供替代模型传输。没有节点也能先排队。 |
+| 扩展 | [八个可选聊天插件](docs/design/chat/apps.zh-CN.md)和 [11 个本机桌面工具](clients/desktop/README.zh-CN.md)。启用前逐一审查代码与权限。业务服务独立运行。 |
 
 ## 体验聊天
 
-准备 Node.js 22.18 以上、npm 10、C 工具链和 rustup 管理的 Rust，在根目录执行以下命令。
+准备 Node.js 22.18 以上、npm 10、C 工具链和 rustup 管理的 Rust。在仓库根目录启动临时项目。
 
 ```sh
 npm ci
@@ -28,15 +27,17 @@ rustup target add wasm32-unknown-unknown
 npm run demo:chat
 ```
 
-打开终端输出的回环地址，使用提示的临时文件内的访问密钥。演示包含四个可选插件，可逐个启用。按 Ctrl+C 退出会删除演示数据。持久使用请看[个人目录初始化和启动](docs/design/chat/local-host.zh-CN.md)。要单独体验服务端，另装 Go 1.26 和 PostgreSQL 16 工具，运行 `npm run demo:chat:server`。必要时将 PG_BIN 指向 PostgreSQL 的 bin 目录。
+打开终端输出的回环地址，使用提示的临时文件里的访问密钥。演示不会启动执行节点。按 Ctrl+C 退出，演示数据随之删除。体验服务端需额外安装 Go 1.26 和 PostgreSQL 16 工具，必要时将 `PG_BIN` 指向其 bin 目录，再执行 `npm run demo:chat:server`。
 
-新建成员，邀请 1 至 8 个角色进入会话，用 @ 选择接收人。各自的模型上下文隔离。共享项目中只有一个 Agent 参加的对话也对授权项目成员可见。可将回复转交另一位组员，编辑后手动发送。节点上线后可能执行此前排队的消息并产生费用，连接前请检查队列。每个项目同时只发放一个执行租约。
+1. 创建会话或[团队](docs/design/chat/team-editor.zh-CN.md)。用 @ 选择一人，或核对顺序后指派给多人。每位成员独立占用一个轮次。只有一位 Agent 的对话也对授权项目成员可见。
+2. 启动[执行节点](docs/design/chat/node-setup.zh-CN.md)前先检查队列。待执行的任务可能产生费用。每项目同时只有一份执行租约。[Claude 提问与文件确认](docs/design/chat/decisions.zh-CN.md)需要运维明确开启。
+3. 使用[页签和对照阅读](docs/design/chat/parallel.zh-CN.md)、[检索](docs/design/chat/lookup.zh-CN.md)与[核对摘录](docs/design/chat/excerpts.zh-CN.md)比较方案。需要交给独立系统时，可选用[本机收件文件](docs/design/chat/intake-bridge.zh-CN.md)。
 
-## 验证与打包
+## 桌面与迁移
 
-- 运行 `sh scripts/chat-check.sh` 检查 Go 竞态并测试 Rust。执行 `npx playwright install chromium` 后运行 `npm run verify:chat`，验证协议、浏览器、SDK 替身、插件与重试流程。实验使用临时库。
-- [读取压测](docs/design/chat/load.zh-CN.md) · [原生预览包](docs/guides/chat-build.zh-CN.md) · [旧历史手动迁移](docs/design/chat/history-import.zh-CN.md)
-- 当前是开发预览。[当前边界和未完事项](docs/guides/chat-status.zh-CN.md)说明已验证路径、后续接入端与企业投产差距。
+持久使用可选 [macOS 个人包](docs/design/chat/personal-launch.zh-CN.md)或初始化 [Host 私有目录](docs/design/chat/local-host.zh-CN.md)。在工具版桌面按 ⌘/Ctrl J，选择本机项目目录，按需启用文件、Git、终端、预览或评审工具。节点[执行目录](docs/design/chat/session-roots.zh-CN.md)单独绑定。仅在私人 Mac 上使用[可选本机保留模式](docs/design/chat/personal-retain.zh-CN.md)。
+
+单独保留旧数据备份。导入前先[核对功能差异](docs/guides/main-parity.zh-CN.md)。当前为未签名开发预览，参见[验证结果与发布边界](docs/guides/chat-status.zh-CN.md)和 [48 路读取实测](docs/design/chat/load.zh-CN.md)。
 
 ## 独立交付项目
 
@@ -114,4 +115,4 @@ VIBEONE_BROWSER=chromium npm run test:ui
 
 ## 旧版桌面历史
 
-原始源码保留于 [2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a)。请先核对[迁移清单](docs/guides/main-parity.zh-CN.md)。使用私有备份，通过[桌面 v2 导入](docs/design/chat/history-v2.zh-CN.md)读取 vibeone_v2.sqlite3，索引版数据使用[对应导入工具](docs/design/chat/history-import.zh-CN.md)。符合条件的个人对话以暂停归档方式保留。无后台自动迁移、ACP 桥接或登录态转移。原有可执行插件需要明确适配 App SDK。
+保留 [2820a8a 原始源码](https://github.com/qymlxin/VibeOne/tree/2820a8a)，在备份副本上运行[桌面 v2](docs/design/chat/history-v2.zh-CN.md) 或[索引版](docs/design/chat/history-import.zh-CN.md)导入器。符合条件的独立会话以暂停归档方式保留。[个人资料库](docs/design/chat/portable-library.zh-CN.md)可保存支持的群聊和个人会话只读副本。不迁移供应商会话或登录态。旧版可执行插件需经审查后适配 App SDK。

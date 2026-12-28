@@ -1161,3 +1161,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Workbench docs map each of the five optional chat grants to its Apps, storage and publication controls and clarify the local selection flow.
 - Documented personal WAL reader isolation and request limits, two-process Go checks and retained versus default launcher ownership.
 - The verification guide names exact test scopes and release gaps. The current load method includes Home alongside the project, history and health routes.
+- README introduces the two Hosts, client choices and manual node setup with new light and dark captures of a synthetic review.
