@@ -2,13 +2,15 @@
 
 [聊天迁移现状](docs/guides/chat-status.zh-CN.md) · [Host 决策](docs/adr/0004-chat-hosts.zh-CN.md) · [工作台](docs/design/chat/workbench.zh-CN.md) · [原生预览包](docs/guides/chat-build.zh-CN.md)
 
-## 当前聊天架构 · 2026 年 12 月 20 日
+## 当前聊天架构 · 2026 年 12 月 28 日
 
-用户已对齐并授权回到聊天优先的架构。Electron、网页、后续移动端及聊天渠道都是独立接入端。Rust 单线程 Host 与私有 SQLite 负责个人场景。Go 副本通过 PostgreSQL 共享团队项目。Host v1 保证关闭接入端后队列仍保留。SDK 节点单独接入，只用官方 Codex 和 Claude Agent SDK。不接 ACP、不代登、不降级传输、不在展示层放模型凭据。保留四横条、项目空间与经审核的 App 扩展。业务流程、凭据和审批由各独立产品负责。
+先读[迁移清单](docs/guides/main-parity.zh-CN.md)、[工作台](docs/design/chat/continuity.zh-CN.md)和[验收边界](docs/guides/chat-status.zh-CN.md)。保留原四横条。网页、Electron、Rust CLI 和后续客户端各自独立接入。单线程 Rust Host 与私有 SQLite 负责个人项目，Go 副本与 PostgreSQL 负责团队项目。Host 管理授权、项目历史、持久队列以及每个项目同时一份的执行租约。[交付产品](docs/design/delivery/product.zh-CN.md)独立管理业务数据、凭据和审批。
 
-用 npm run demo:chat 隔离演示，npm run verify:chat 验证双端协议与浏览器。已验证未企业签名的 macOS arm64 预览、本地 SQLite、Go 双副本、临时 PostgreSQL、NGINX TLS 和 SDK 模拟流。CI 已验证容器试验。可选桌面工具版及 Rust CLI 单独检查。核验经授权的真实模型及旧备份副本前请先查看[桌面迁移清单](docs/guides/main-parity.zh-CN.md)。原生移动端、IM 直连、自动编排和业务项目最终拆分尚未完成。下方试点交接属于上一阶段。
+可选功能优先采用经过审查的 App。八个聊天插件、11 个本机工具和独立的[官方 SDK 执行节点](deploy/chat/node-kit/README.zh-CN.md)分别配置。不接 ACP，不借用 OAuth，不共享凭据，不直调模型接口，不替换运行时，不增加其他模型通道。Codex 和 Claude Agent SDK 凭据不得进入展示层或任何插件。启动计费节点前先核对队列。
 
-先读最近记录和当前决策。交付产品另见[方案](docs/design/delivery/product.zh-CN.md)。每个功能提交同步更新这两个文件。提交遵循英文 ASCII Conventional Commits。不要写入凭据、本机路径和客户数据。
+运行 `npm run demo:chat` 体验临时项目。用 `npm run verify:chat` 验证双 Host 和 SDK 替身。CLI、macOS 工作区、个人启动器另有[实包验证步骤](docs/guides/chat-build.zh-CN.md)。保留旧版备份，只导入受支持的副本，不搬运凭据和模型状态。真实 SDK 试用、手机真机验收、商业签名及生产就绪仍需验证。下方试点交接属于上一阶段。
+
+阅读记录时从最新条目开始。先设计验证再实现。每完成一个小功能都同步更新两个记忆文件。提交遵循英文 ASCII Conventional Commits。不要写入凭据、本机路径和客户数据。
 
 ## 2026 年 12 月 20 日交接（北京时间）
 
@@ -1162,3 +1164,4 @@
 - 补齐个人 WAL 只读连接和请求接纳上限、Go 双副本验证路径，以及两种启动方式的进程归属。
 - 验证指南明确核心、插件、桌面和 SDK 的测试范围及分发边界。当前压测方法明确计入项目空间、历史、动态与健康检查。
 - 首页说明两种 Host、独立接入端和手动节点配置，配有合成评审的明暗工作台截图。
+- 12 月 28 日本地验证通过 899 项工作区测试、57 项聊天测试、双 Host 浏览器场景、Go 竞态与 Rust 检查、50 项桌面测试和两个 macOS ZIP 的启动验证。隔离压测完成 2,688 次读取。未使用真实供应商账号或客户数据。

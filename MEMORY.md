@@ -2,13 +2,15 @@
 
 [Chat migration status](docs/guides/chat-status.md) · [Host decision](docs/adr/0004-chat-hosts.md) · [Workbench](docs/design/chat/workbench.md) · [Build native previews](docs/guides/chat-build.md)
 
-## Current chat architecture · 20 December 2026
+## Current chat architecture · 28 December 2026
 
-The owner approved a conversation-first refactor after alignment. Treat Electron, browser and future mobile and messaging clients as independent access points. A single-threaded Rust Host with private SQLite serves personal projects. Go replicas share PostgreSQL for team projects. Host v1 retains the queue after clients close. Connect SDK nodes separately. Only official Codex and Claude Agent SDKs are supported. No ACP, alternate login, fallback transport or credentials in the renderer. Keep the original four bars, project spaces and reviewed App extensions. Keep business workflows, credentials and approvals inside their respective products.
+Start with the [migration checklist](docs/guides/main-parity.md), [workbench](docs/design/chat/continuity.md) and [verification boundaries](docs/guides/chat-status.md). Keep the original four bars. Web, Electron, the Rust CLI and future clients connect independently. A single-threaded Rust Host and private SQLite serve personal projects. Go replicas and PostgreSQL serve a team. Each Host owns authorization, project history, the durable queue and one concurrent execution lease per project. The [delivery product](docs/design/delivery/product.md) retains its own business data, credentials and approvals.
 
-Use npm run demo:chat for an isolated exercise. Use npm run verify:chat for paired protocol and browser tests. Verified an unsigned macOS arm64 preview, local SQLite, dual Go replicas, disposable PostgreSQL, NGINX TLS and simulated SDK streams. CI exercised the Compose trial. The optional desktop workspace and Rust CLI have separate release checks. Consult the [desktop migration checklist](docs/guides/main-parity.md) before testing real model usage and legacy backup copies. Native mobile, direct IM access points, automatic orchestration and final separation of the business projects remain open. The earlier pilot handoff below records a previous phase.
+Prefer reviewed Apps for optional features. Eight chat Apps, eleven optional desktop tools and the separate [official SDK node](deploy/chat/node-kit/README.md) have independent setup. No ACP, OAuth reuse, credential sharing, direct provider requests, runtime replacement or alternate model transports. Keep Codex and Claude Agent SDK credentials out of the renderer and all plugins. Check the queue before starting a paid node.
 
-Start with the latest entry and the current decision. For the delivery product see [design](docs/design/delivery/product.md). Update this pair in every feature commit. Commits use Conventional Commits with ASCII English. Keep credentials, local paths and customer data out.
+Run `npm run demo:chat` for a temporary project. Verify both Hosts and SDK doubles with `npm run verify:chat`. Use the [native verification steps](docs/guides/chat-build.md) for the CLI, macOS workspace and personal launcher. Keep original backups. Only import supported copies, without credentials or model state. Live SDK trials, physical mobile acceptance, commercial signing and production readiness still need evidence. The pilot handoff below records a previous phase.
+
+Read the latest entries first. Design and validate before implementation. Update both memories with each small feature. Use ASCII English Conventional Commits. Keep credentials, local paths and customer data out.
 
 ## Handoff · 20 December 2026 (UTC+8)
 
@@ -1162,3 +1164,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Documented personal WAL reader isolation and request limits, two-process Go checks and retained versus default launcher ownership.
 - The verification guide names exact test scopes and release gaps. The current load method includes Home alongside the project, history and health routes.
 - README introduces the two Hosts, client choices and manual node setup with new light and dark captures of a synthetic review.
+- 28 December local verification passed 899 workspace tests, 57 chat tests, both Host browser paths, Go race and Rust checks, 50 desktop tests and both macOS ZIP launches. The isolated load test completed 2,688 reads. No live provider account or customer data was used.
