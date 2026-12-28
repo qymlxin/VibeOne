@@ -38,6 +38,7 @@ type Draft = {
 }
 export class Drafts {
   readonly data = new Map<string, Draft>()
+  focus?: () => boolean
   insert?: (text: string, recipient?: string) => void
 }
 const templates = [
@@ -165,6 +166,10 @@ export function Composer({
       el.focus()
       el.setSelectionRange(position, position)
     }
+    drafts.focus = () => {
+      el.focus()
+      return document.activeElement === el
+    }
     drafts.insert = (chunk: string, recipient?: string) => {
       const d = drafts.data.get(session.id) ?? draft
       const text = d.text + (d.text ? '\n' : '') + chunk
@@ -182,6 +187,7 @@ export function Composer({
       show(undefined)
     }
     return () => {
+      drafts.focus = undefined
       drafts.insert = undefined
     }
   })

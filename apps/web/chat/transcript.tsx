@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Handoff, quote } from './handoff.tsx'
+import { Handoff, quote, RestoreDraft } from './handoff.tsx'
 import {
   MessageSquarePlus,
   ArrowRightLeft,
@@ -176,6 +176,7 @@ export function Transcript({
       notify('无法复制，请手动选择文本。')
     }
   }
+  const [restore, recover] = useState<Turn>()
   const [handoff, route] = useState<{ from: Agent; answer: string }>()
   function actions(text: string, from?: Agent) {
     return (
@@ -221,6 +222,17 @@ export function Transcript({
   }
   return (
     <div className="transcript">
+      {restore && apply && (
+        <RestoreDraft
+          turn={restore}
+          member={agents.find((a) => a.id === restore.agentId)}
+          drafts={drafts}
+          done={(member) => {
+            recover(undefined)
+            if (member) notify('已追加到草稿，接收人为' + member.name)
+          }}
+        />
+      )}
       {handoff && (
         <Handoff
           {...handoff}
@@ -285,6 +297,11 @@ export function Transcript({
                     <small className={active(t) ? 'highlight' : 'danger'}>
                       {statuses[t.status]}
                     </small>
+                  )}
+                  {apply && ['failed', 'interrupted', 'cancelled'].includes(t.status) && (
+                    <button className="chip" disabled={busy} onClick={() => recover(t)}>
+                      恢复到草稿
+                    </button>
                   )}
                   {apply && active(t) && t.status !== 'cancelling' && (
                     <button

@@ -51,6 +51,7 @@ export function Sheet({
   close,
   children,
   side = false,
+  focusAfter,
   error,
   busy = false,
 }: {
@@ -58,6 +59,7 @@ export function Sheet({
   close: () => void
   children: ReactNode
   side?: boolean
+  focusAfter?: () => boolean
   error?: string
   busy?: boolean
 }) {
@@ -85,6 +87,7 @@ export function Sheet({
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
+            if (focusAfter?.()) return
             if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
           }}
         >
