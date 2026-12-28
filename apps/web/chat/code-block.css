@@ -1,0 +1,70 @@
+.markdown .answer-code {
+  max-width: 100%;
+  overflow: hidden;
+  background: var(--code-bg);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin: 12px 0;
+}
+.answer-code .code-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--fg-muted);
+  padding: 3px 6px;
+  gap: 2px;
+}
+.answer-code .code-actions button {
+  max-width: 100%;
+  padding: 5px 7px;
+  gap: 4px;
+  font-size: 12px;
+}
+.answer-code .code-actions bdi {
+  font-family: 'JetBrains Mono', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.answer-code .code-actions button[aria-pressed='true'] {
+  color: var(--selected-fg);
+  background: var(--selected);
+}
+.answer-code .code-actions svg {
+  width: 14px;
+  height: 14px;
+}
+.answer-code .code-actions small {
+  margin-right: auto;
+}
+.markdown .answer-code pre {
+  margin: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  max-height: min(60dvh, 520px);
+  overflow: auto;
+  tab-size: 4;
+  line-height: 1.55;
+}
+.markdown .answer-code pre[hidden] {
+  display: none;
+}
+.answer-code .code-status {
+  display: block;
+  padding: 0 12px 6px;
+}
+.markdown .answer-code pre.soft-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.markdown .answer-code .addition {
+  color: var(--mint-fg);
+}
+.markdown .answer-code .removal {
+  color: var(--destructive);
+}
+.markdown .answer-code .context {
+  color: var(--selected-fg);
+}
+.markdown p {
+  white-space: pre-line;
+}

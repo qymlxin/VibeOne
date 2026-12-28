@@ -23,6 +23,7 @@ import {
   type Session,
   type Turn,
 } from './host.ts'
+import { hasHidden } from './visible-text.ts'
 import { effortLabels } from './dispatch.tsx'
 import { ImageHistory } from './pictures.tsx'
 import { Avatar } from './avatar.tsx'
@@ -172,6 +173,7 @@ export function Transcript({
     return () => observer.disconnect()
   }, [follow])
   async function copy(text: string) {
+    if (hasHidden(text)) return notify('含隐藏控制字符，请核对后手动选择文本。')
     try {
       await navigator.clipboard.writeText(text)
       notify('已复制')

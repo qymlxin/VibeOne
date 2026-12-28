@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { CodeBlock } from './code-block.tsx'
 const plugins = [remarkGfm]
 export default memo(function Answer({ text }: { text: string }) {
   return (
@@ -9,6 +10,7 @@ export default memo(function Answer({ text }: { text: string }) {
         remarkPlugins={plugins}
         skipHtml
         components={{
+          pre: CodeBlock,
           img: ({ alt }) => <span>[图片 · {alt}]</span>,
           a: ({ children, href }) => (
             <span title={href}>
