@@ -1,12 +1,12 @@
 # Personal project management
 
-[简体中文](personal-projects.zh-CN.md) · [Interactive study](personal-projects.html) · [Personal launch](personal-launch.md) · [Project spaces before migration](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)
+[简体中文](personal-projects.zh-CN.md) · [Interactive study](personal-projects.html) · [Personal app](personal-quickstart.md) · [Manual launch](personal-launch.md) · [Project spaces before migration](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)
 
 ## Scope and references
 
 The original project switcher preserves conversation and agent identities. Keep its stable IDs and reversible archive. Adopt the separate active and archived views in [GitLab project navigation](https://docs.gitlab.com/user/project/working_with_projects/), and the explicit reactivation step in [GitHub archive management](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories). Like [code-server workspace selection](https://github.com/coder/code-server/blob/main/docs/FAQ.md), require a separate explicit choice of working directories. Project registration grants no filesystem access.
 
-Only the owner of a Unix personal Host opened via `vibeone-local serve DIR` can create, rename, archive or restore a project. VO remains the original immutable default. A configuration supplied in environment variables does not opt in, even with matching names. Keep team membership in operator configuration. No device or plugin authority, outbound connection, public link, provider credentials, SDK launch or additional native privilege.
+Only the owner of a Unix personal Host opened via `vibeone-local serve DIR` or the [desktop mode](desktop-grants.md) can create, rename, archive or restore a project. VO remains the original immutable default. A configuration supplied in environment variables does not opt in, even with matching names. Keep team membership in operator configuration. No device or plugin authority, outbound connection, public link, provider credentials, SDK launch or additional native privilege.
 
 ## Screens
 

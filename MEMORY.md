@@ -2,11 +2,13 @@
 
 [Chat migration status](docs/guides/chat-status.md) · [Host decision](docs/adr/0004-chat-hosts.md) · [Workbench](docs/design/chat/workbench.md) · [Build native previews](docs/guides/chat-build.md)
 
-## Current chat architecture · 28 December 2026
+## Current chat architecture · 29 December 2026 (UTC+8)
+
+[Personal desktop 0.4.0](docs/guides/personal-desktop.md) is the default Mac download. It supervises Rust and a read-only worker under a per-launch project grant. Only the official Codex runtime can use default local authentication. Claude requires its optional SDK and the user's developer API key in isolated offline settings. The manual ZIP retains the command launchers. The workspace ZIP expects an explicit Host. Server configuration stays separate.
 
 Start with the [migration checklist](docs/guides/main-parity.md), [workbench](docs/design/chat/continuity.md) and [verification boundaries](docs/guides/chat-status.md). Keep the original four bars. Web, Electron, the Rust CLI and future clients connect independently. A single-threaded Rust Host and private SQLite serve personal projects. Go replicas and PostgreSQL serve a team. Each Host owns authorization, project history, the durable queue and one concurrent execution lease per project. The [delivery product](docs/design/delivery/product.md) retains its own business data, credentials and approvals.
 
-Prefer reviewed Apps for optional features. Eight chat Apps, twelve optional desktop tools and the separate [official SDK node](deploy/chat/node-kit/README.md) have independent setup. No ACP, OAuth reuse, credential sharing, direct provider requests, runtime replacement or alternate model transports. Keep Codex and Claude Agent SDK credentials out of the renderer and all plugins. Check the queue before starting a paid node.
+Prefer reviewed Apps for optional features. Eight chat Apps, twelve optional desktop tools and the separate [official SDK node](deploy/chat/node-kit/README.md) have independent setup. No ACP, OAuth reuse, credential sharing, direct provider requests, runtime replacement or alternate model transports. Keep provider credentials out of the chat renderer and all plugins. Check the queue before starting a paid node.
 
 Run `npm run demo:chat` for a temporary project. Verify both Hosts and SDK doubles with `npm run verify:chat`. Use the [native verification steps](docs/guides/chat-build.md) for the CLI, macOS workspace and personal launcher. Keep original backups. Only import supported copies, without credentials or model state. Live SDK trials, physical mobile acceptance, commercial signing and production readiness still need evidence. The pilot handoff below records a previous phase.
 
@@ -1220,3 +1222,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - With only Claude available, new conversations offer a preset member or select an existing Claude member. A separate review still precedes chat creation. The built views, both themes, the actual ZIP against Rust, optional SDK installation and the 913-test workspace suite passed. No provider request was sent.
 - Added paired first-use guides and unedited synthetic setup screenshots in both themes. Root, desktop and documentation entry points separate personal activation, manual browser access and externally operated workspaces. Checked all local targets in the twelve changed Markdown files.
 - Replaced outdated launcher verification commands. Documented optional network installation, signing limitations, offline queue behavior and separate Mac downloads. All 18 edited Markdown documents resolve their local links.
+- Aligned the Host contract, operator documentation and handoff with desktop-only authorization, HTTP 412, shared private history and quit behavior. Verified local links across all 32 edited guides, designs and READMEs. Rust, Go and plugin checks passed.

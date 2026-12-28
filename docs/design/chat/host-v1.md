@@ -2,6 +2,8 @@
 
 [简体中文](host-v1.zh-CN.md) · [Decision](../../adr/0004-chat-hosts.md)
 
+[Supervised desktop mode](desktop-grants.md) on the Rust Host uses temporary credentials and denies device access. Check matching receipts first. If the grant or selected execution capability no longer covers a new send or dispatch, return HTTP 412 without enqueuing or consuming the receipt key. This restriction does not apply to a standalone Host.
+
 All timestamps are UTC epoch milliseconds. JSON keys use camelCase. Use the exact envelopes below. Empty arrays stay arrays. Keys are independent secrets supplied by environment, 32+ ASCII characters. Requests use Authorization Bearer. The browser keeps only the entered access key in memory. Project commands require Idempotency-Key (UUID), scoped to project and actor. Check the exact payload on replay and return the same result or 409. Reject malformed or oversized requests, unknown fields and conflicts. No CORS. Match Host and Origin against CHAT_ORIGIN, reject nonloopback plaintext. Serve the static CHAT_WEB directory at / and /assets, excluding links and traversal. Provide GET /healthz. CHAT_LISTEN defaults to 127.0.0.1:4320. Rust CLI vibeone-local uses CHAT_DB (SQLite file), Go cmd/chat-host uses CHAT_DATABASE_URL (PostgreSQL). Apply migrations automatically before serving. Both read the JSON file CHAT_CONFIG.
 
 ```json

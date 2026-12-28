@@ -2,11 +2,13 @@
 
 [聊天迁移现状](docs/guides/chat-status.zh-CN.md) · [Host 决策](docs/adr/0004-chat-hosts.zh-CN.md) · [工作台](docs/design/chat/workbench.zh-CN.md) · [原生预览包](docs/guides/chat-build.zh-CN.md)
 
-## 当前聊天架构 · 2026 年 12 月 28 日
+## 当前聊天架构 · 2026 年 12 月 29 日（北京时间）
+
+[个人桌面版 0.4.0](docs/guides/personal-desktop.zh-CN.md)是 Mac 默认下载。它按次授权一个项目，管理 Rust 与只读执行进程。只有官方 Codex 运行时可使用默认本机认证。Claude 需安装可选 SDK，在隔离的离线设置中输入本人的开发者 API Key。手动包保留命令启动器，工作台包要求指定 Host，服务端独立配置。
 
 先读[迁移清单](docs/guides/main-parity.zh-CN.md)、[工作台](docs/design/chat/continuity.zh-CN.md)和[验收边界](docs/guides/chat-status.zh-CN.md)。保留原四横条。网页、Electron、Rust CLI 和后续客户端各自独立接入。单线程 Rust Host 与私有 SQLite 负责个人项目，Go 副本与 PostgreSQL 负责团队项目。Host 管理授权、项目历史、持久队列以及每个项目同时一份的执行租约。[交付产品](docs/design/delivery/product.zh-CN.md)独立管理业务数据、凭据和审批。
 
-可选功能优先采用经过审查的 App。八个聊天插件、12 个本机工具和独立的[官方 SDK 执行节点](deploy/chat/node-kit/README.zh-CN.md)分别配置。不接 ACP，不借用 OAuth，不共享凭据，不直调模型接口，不替换运行时，不增加其他模型通道。Codex 和 Claude Agent SDK 凭据不得进入展示层或任何插件。启动计费节点前先核对队列。
+可选功能优先采用经过审查的 App。八个聊天插件、12 个本机工具和独立的[官方 SDK 执行节点](deploy/chat/node-kit/README.zh-CN.md)分别配置。不接 ACP，不借用 OAuth，不共享凭据，不直调模型接口，不替换运行时，不增加其他模型通道。厂商凭据不得进入聊天页面或任何插件。启动计费节点前先核对队列。
 
 运行 `npm run demo:chat` 体验临时项目。用 `npm run verify:chat` 验证双 Host 和 SDK 替身。CLI、macOS 工作区、个人启动器另有[实包验证步骤](docs/guides/chat-build.zh-CN.md)。保留旧版备份，只导入受支持的副本，不搬运凭据和模型状态。真实 SDK 试用、手机真机验收、商业签名及生产就绪仍需验证。下方试点交接属于上一阶段。
 
@@ -1220,3 +1222,4 @@
 - 只启用 Claude 时，新建对话可先用角色预设添加成员，或选中已有 Claude 成员。创建对话前仍需单独核对。实装明暗界面、真实 ZIP 与 Rust、可选 SDK 安装及 913 项工作区测试通过。未发送厂商推理请求。
 - 新增中英文个人版指南与未改动的双主题合成场景截图。根目录、桌面和文档索引区分个人启用、手动浏览器接入和独立服务工作台。12 份已修改 Markdown 的本地链接均已核对。
 - 替换旧启动器验证指令，更新可选联网安装、临时签名限制、离线队列与三种 Mac 下载说明。18 份已修改 Markdown 的本地链接可解析。
+- Host 协议、节点说明和交接记忆已对齐专用桌面授权、HTTP 412、共用私有历史与退出行为。检查 32 份已编辑的指南、设计和 README 链接。Rust、Go 与插件检查通过。

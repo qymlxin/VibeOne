@@ -2,6 +2,8 @@
 
 [简体中文](execution-node.zh-CN.md) · [Host v1](host-v1.md) · [Decision](../../adr/0004-chat-hosts.md) · [Original work queue](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/workbench/src/state/execution.rs)
 
+This document describes operator-managed nodes. The [personal desktop](personal-quickstart.md) uses the same SDK adapters under [temporary desktop grants](desktop-grants.md). It does not load this environment, permit edits or accept old queued turns.
+
 ## Placement and ownership
 
 One separate execution process pulls a turn from one project on a Rust or Go Host. The Host owns the queue, authorization, cancellation and transcript. The node owns the working directory, SDK credentials and private session files. Browser windows, desktop windows and App extensions cannot supply those settings. Closing a window has no effect. Stopping a node leaves new turns queued. No delivery service or UI change is required.
