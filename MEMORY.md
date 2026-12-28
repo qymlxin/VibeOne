@@ -1070,3 +1070,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The eight-App lab exercises local diagnostics preview and download with both Hosts, including cancellation, offline reporting and cleanup.
 - Correlate main-session Claude tool results against bounded known calls. Ignore replay, nested, synthetic, unknown and unrequested results. Nineteen boundary checks and real HTTP flows with both Host types passed.
 - Group adjacent steps with a three-item activity view and a queue-inclusive duration. Both browser labs verified nested disclosure, actual usage, offscreen and reduced-motion behavior, completion and 320px layout.
+- Designed optional inputs on the v1 space response without probing providers or changing queue policy. Synthetic Chrome previews covered five capability states, keyboard operation and draft retention at four widths in both themes.

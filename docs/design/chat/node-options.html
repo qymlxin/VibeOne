@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>执行节点 · VibeOne 原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg-subtle);
+        font:
+          14px/1.55 system-ui,
+          sans-serif;
+        color: var(--fg);
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      nav,
+      header,
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      nav,
+      main {
+        width: min(640px, calc(100% - 28px));
+        margin: 16px auto;
+      }
+      nav {
+        justify-content: flex-start;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        overflow-wrap: anywhere;
+      }
+      article {
+        background: var(--popover);
+        padding: 18px;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        box-shadow: var(--card-shadow);
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0;
+      }
+      p,
+      small,
+      dt {
+        color: var(--fg-muted);
+        font-size: 13px;
+        margin: 0;
+      }
+      header {
+        border-top: 1px solid var(--border);
+        padding-top: 16px;
+        margin-top: 16px;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 84px minmax(0, 1fr);
+        gap: 8px;
+        margin: 12px 0;
+      }
+      dd {
+        margin: 0;
+        text-align: right;
+      }
+      #status {
+        color: var(--fg-muted);
+        font-size: 13px;
+      }
+      #status.live {
+        color: var(--mint-fg);
+      }
+      textarea {
+        width: 100%;
+        resize: vertical;
+        font: inherit;
+        padding: 0 0 8px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+      }
+      button,
+      select {
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        padding: 7px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        min-height: 42px;
+      }
+      button:hover {
+        background: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+      }
+      select {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+      }
+      nav select {
+        background: var(--surface);
+      }
+      .line {
+        justify-content: flex-start;
+      }
+      button[aria-pressed='true'] {
+        color: var(--selected-fg);
+        background: var(--selected);
+      }
+      #send {
+        padding-inline: 13px;
+        margin-left: auto;
+      }
+      #send,
+      #send:hover {
+        background: var(--primary);
+        color: white;
+      }
+      #hint {
+        display: block;
+        margin-top: 10px;
+      }
+      #hint:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="原型控制">
+      <small>合成数据</small>
+      <select aria-label="节点场景" id="mode">
+        <option value="all">双引擎在线</option>
+        <option value="one">单项支持</option>
+        <option value="text">仅文本</option>
+        <option value="old">旧版 Host</option>
+        <option value="off">已离线</option>
+      </select>
+      <button id="theme">切换主题</button>
+    </nav>
+    <main>
+      <article>
+        <h1>设置</h1>
+        <header>
+          <h2>执行节点</h2>
+          <strong id="status"></strong>
+        </header>
+        <dl aria-live="polite">
+          <dt>当前 SDK</dt>
+          <dd id="engines"></dd>
+          <dt>可选输入</dt>
+          <dd id="inputs"></dd>
+        </dl>
+        <p>按最近 45 秒的节点联系状态显示。尚未验证 SDK 认证、模型可用性或计费。</p>
+      </article>
+      <article aria-label="消息编辑区">
+        <textarea rows="2" aria-label="草稿">请核对下一版的上线清单。</textarea>
+        <div class="line">
+          <button id="image" aria-pressed="false">图片</button>
+          <select aria-label="推理强度" id="effort">
+            <option value="">默认强度</option>
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
+          </select>
+          <button id="send">发送</button>
+        </div>
+        <small id="hint" role="status"></small>
+      </article>
+      <small id="done" role="status"></small>
+    </main>
+    <script>
+      const get = (id) => document.getElementById(id)
+      const reports = {
+        all: { engines: ['codex', 'claude'], inputs: ['effort', 'jpeg'] },
+        one: { engines: ['codex'], inputs: ['effort'] },
+        text: { engines: ['codex'], inputs: [] },
+        old: { engines: ['codex'] },
+        off: { engines: [], inputs: [] },
+      }
+      const labels = {
+        codex: 'Codex',
+        claude: 'Claude Code',
+        effort: '推理强度',
+        jpeg: 'JPEG 图片',
+      }
+      const names = (items) => items.map((key) => labels[key]).join('、')
+      const selected = () => get('image').getAttribute('aria-pressed') === 'true'
+      function update() {
+        const { engines, inputs } = reports[get('mode').value]
+        const live = engines.length > 0
+        get('status').textContent = live ? '在线' : '离线'
+        get('status').classList.toggle('live', live)
+        get('engines').textContent = names(engines) || '暂无在线 SDK'
+        get('inputs').textContent = !live
+          ? '待节点上线'
+          : !inputs
+            ? '旧版 Host 未上报'
+            : names(inputs) || '仅默认文本'
+        get('image').textContent = selected() ? '图片 1' : '图片'
+        const pending = []
+        if (get('effort').value && !inputs?.includes('effort')) pending.push('effort')
+        if (selected() && !inputs?.includes('jpeg')) pending.push('jpeg')
+        get('hint').textContent = pending.length
+          ? '节点尚未确认支持' + names(pending) + '。消息可先排队，等待支持的节点。'
+          : ''
+        get('send').textContent = !live || pending.length ? '排队' : '发送'
+        get('done').textContent = ''
+      }
+      get('mode').onchange = update
+      get('effort').onchange = update
+      get('image').onclick = () => {
+        get('image').setAttribute('aria-pressed', String(!selected()))
+        update()
+      }
+      get('send').onclick = () =>
+        (get('done').textContent = '已模拟' + get('send').textContent + '，未连接模型。')
+      get('theme').onclick = () => document.documentElement.classList.toggle('dark')
+      update()
+    </script>
+  </body>
+</html>
