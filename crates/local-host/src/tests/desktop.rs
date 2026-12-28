@@ -454,3 +454,52 @@ async fn a_crashed_session_leaves_no_eligibility_and_cannot_skip_a_live_lease() 
     .await;
     assert_eq!(available(&h).await["sessions"][0]["queued"], 0);
 }
+
+#[tokio::test]
+async fn a_large_owner_backlog_is_not_an_implicit_desktop_grant() {
+    let (_tmp, h) = fixture();
+    h.transaction(|db, _| {
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<1250)
+             INSERT INTO sessions(project,id,title,updated,count)
+             SELECT 'VO',printf('10000000-0000-4000-8000-%012x',i),'Prior',1,20 FROM n;
+             INSERT INTO members(project,session,agent,position)
+             SELECT project,id,'steward',0 FROM sessions;
+             WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<20)
+             INSERT INTO turns(project,session,id,seq,agent,author,text,status,created,updated)
+             SELECT s.project,s.id,printf('20000000-0000-4000-8000-%012x',s.rowid*20+n.i),
+                    n.i,'steward','Owner','legacy','queued',1,1
+             FROM sessions s CROSS JOIN n;
+             INSERT INTO turn_meta(project,turn,actor,batch,position,total)
+             SELECT project,id,'owner',id,1,1 FROM turns;",
+        )?;
+        Ok(())
+    })
+    .unwrap();
+    let worker = authorize(&h, "VO");
+    let start = std::time::Instant::now();
+    assert_eq!(
+        node_request(&h, POLL, &worker, poll(INSTANCE), 200).await,
+        Value::Null
+    );
+    let idle = start.elapsed();
+    let session = create(&h, json!(["steward"])).await;
+    let current = action(&h, send(&session, "current"), &key(), 200).await;
+    let start = std::time::Instant::now();
+    let job = node_request(&h, POLL, &worker, poll(INSTANCE), 200).await;
+    assert_eq!(job["id"], current["id"]);
+    eprintln!(
+        "Desktop poll with 25,000 prior queued turns. Idle {idle:?}, claim {:?}",
+        start.elapsed()
+    );
+    h.transaction(|db, _| {
+        let count: i64 = db.query_row(
+            "SELECT count(*) FROM turns WHERE status='queued'",
+            [],
+            |r| r.get(0),
+        )?;
+        assert_eq!(count, 25_000);
+        Ok(())
+    })
+    .unwrap();
+}
