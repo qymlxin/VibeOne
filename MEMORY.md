@@ -1160,3 +1160,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The passage action is local and explicit. The excerpt App prepares a manual file only. Checked crop, native range changes, emoji, control rejection, over-limit retry, cancellation and exact downloaded text with synthetic data on both Hosts.
 - Workbench docs map each of the five optional chat grants to its Apps, storage and publication controls and clarify the local selection flow.
 - Documented personal WAL reader isolation and request limits, two-process Go checks and retained versus default launcher ownership.
+- The verification guide names exact test scopes and release gaps. The current load method includes Home alongside the project, history and health routes.

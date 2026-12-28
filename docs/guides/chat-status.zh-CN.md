@@ -1,22 +1,30 @@
 # 聊天迁移现状
 
-[English](chat-status.md) · [架构](../adr/0004-chat-hosts.zh-CN.md) · [原版桌面](https://github.com/qymlxin/VibeOne/tree/2820a8a) · [原生预览包](chat-build.zh-CN.md)
+[English](chat-status.md) · [旧主线对照](main-parity.zh-CN.md) · [架构](../adr/0004-chat-hosts.zh-CN.md) · [打包](chat-build.zh-CN.md)
 
-[桌面工作区](../../clients/desktop/README.zh-CN.md)提供多目录文件、源码编辑、Git、终端和网页预览五个可选工具。两种 Host 都支持[调整会话成员与取消排队消息](../design/chat/roster.zh-CN.md)。具体限制见 [main 迁移清单](main-parity.zh-CN.md)。
+## 可以验证的路径
 
-## 开发环境已验证
+- 启动 [macOS 个人包](../design/chat/personal-launch.zh-CN.md)或单独运行 Rust Host。创建个人项目与会话，在另一浏览器登录同一 Host，可继续查看该项目的队列和历史。草稿、页签和摘录回跳只保留在当前窗口。[可选本机保留](../design/chat/personal-retain.zh-CN.md)不保存草稿和访问密钥。
+- 用专用 PostgreSQL 库体验 [Go 服务](../../deploy/chat/README.zh-CN.md)。按项目授权用户，各副本配置保持一致。各 Agent 的上下文独立，项目成员仍可查看项目内会话。
+- 可分别体验[工作台](../design/chat/continuity.zh-CN.md)、[11 个本机工具](../../clients/desktop/README.zh-CN.md)、[八个聊天插件](../design/chat/apps.zh-CN.md)、[命令行客户端](../design/chat/portable-cli.zh-CN.md)和[设备配对](../design/chat/devices.zh-CN.md)。空插件目录仍保留聊天、决策和队列。[旧记录](../design/chat/portable-library.zh-CN.md)请使用私有备份演练。
+- 另行配置[官方 SDK 执行节点](../design/chat/node-kit.zh-CN.md)。`--doctor` 离线核对输入格式和公开导出。`--check` 额外核对目录，可能创建私有状态。实际启动会处理此前的等待任务，先核对队列。每项目仅有一个活动租约。开启写权限后，授权用户提交的任务能修改该节点绑定的工作区。
+- 可将[核对后的选段](../design/chat/selection.zh-CN.md)导出到本机文件，再单独操作 [chat-intake](../design/chat/intake-bridge.zh-CN.md)。独立交付系统的收件箱需人工确认。聊天不依赖交付服务。
 
-- Rust 原生 Host 绑定回环地址，另一组 Go 双进程共用 PostgreSQL，实现[同一 HTTP 契约](../design/chat/host-v1.zh-CN.md)。两端都可以不带静态页面运行。各部署使用独立存储，人员和执行节点使用不同密钥。
-- [工作台](../design/chat/workbench.zh-CN.md)恢复项目、首页、管家、角色、会话组、@ 选择接收人、可编辑转交、指令模板、Markdown、步骤、取消、队列、置顶、归档和上下文重置。搜索覆盖标题和已加载消息。界面每页最多 40 轮。标签页内切换对话保留草稿，刷新、退出账号或关窗会丢弃未发送草稿。
-- macOS arm64 打包后的 Electron 向测试 Rust Host 发送消息。关闭窗口后，新浏览器读回并取消了同一条排队消息。两个 Host 的 Chrome 检查覆盖暗色窄屏、文件选择、键盘、权限、回执丢失重试、翻页、归档恢复、插件更新失败与清理。
-- 可选[执行节点](../design/chat/execution-node.zh-CN.md)只用两家官方 TypeScript SDK。测试通过真实 Host 连接注入模型替身，未调用计费服务。默认只读。启用写模式会向该项目所有有权提交的成员开放工作区编辑能力。每个项目需使用独立隔离账号、已审核的工程和授权策略。
-- 用户明确选取片段交给[可选插件](../design/chat/intake-bridge.zh-CN.md)。独立交付命令验证复核过的文件，只投递到待整理收件箱，是否创建需求由人决定。聊天页面无需直接访问业务系统。
-- [读取实验](../design/chat/load.zh-CN.md)覆盖 2.5 万条已取消的短消息和 48 并发直连。之前经 Traefik 的需求读取属于另一条链路。
+## 复核命令
 
-## 后续工作
+| 命令                                                    | 验证内容                                                                                                                                 |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                                         | 工作区类型检查、构建和测试，包含 SDK 导入边界。                                                                                          |
+| `sh scripts/chat-check.sh`                              | Rust 格式、Clippy、测试，Go 竞态检查和插件离线语法核验。只能使用临时 PostgreSQL。                                                        |
+| `npm run verify:chat`                                   | HTTP 契约、官方 SDK 替身、真实浏览器、本地 Rust 与两个 Go 副本。覆盖恢复、权限、撤销设备、插件目录、键盘和窄屏。                         |
+| `npm run desktop:test`                                  | 桌面单测、临时文件与 Git 仓库、真实终端、隔离浏览器及 Rust 到 Electron 场景。原生授权与托盘使用替身。                                    |
+| `npm run verify:chat:load -- --size 25000 --clients 48` | [读取实验](../design/chat/load.zh-CN.md)含预热共 2,688 次请求，回环直连全部成功。合成短消息已取消，与旧需求服务经过 Traefik 的负载不同。 |
+| `npm run package:chat` 与 `npm run desktop:personal`    | [产物和实包验证](chat-build.zh-CN.md)。[聊天流水线](../../.github/workflows/chat.yml)还验证容器部署。                                    |
 
-1. 使用获批的测试工程、费用预算和官方 SDK 凭据做真实验证，检查供应商升级后的续接、计费失败、写入和取消。每项目仅一个活动租约，可见窗口轮询更新。承诺容量前还需验证大消息、多项目并发与长断线。
-2. 在备份副本上演练[桌面 v2](../design/chat/history-v2.zh-CN.md)或[索引版](../design/chat/history-import.zh-CN.md)离线导入。群聊、附件、归属不明的记录与供应商状态保留在原始备份中。本地和服务端未自动同步。原生移动端、聊天渠道直连及自动角色编排尚未完成。原有渠道收件可使用独立试点。
-3. 审核后的插件以同源可信脚本执行。接受第三方代码前还需评估隔离方案。原生可执行插件需要适配。需求交付、运维和管理代码仍在同一仓库，后续继续拆分独立发布及权限边界。旧版 0.3.1 Node.js 服务只供独立试点使用。
-4. 企业上线前需补身份联邦、凭据轮换、审计留存与脱敏、备份恢复演练、滥用控制、故障恢复流程和各客户的权限复核。若企业要求单聊仅本人可见，需要另加用户级隔离。
-5. 已验证原生 TLS，并在 GitHub Actions 通过[容器试验](../../deploy/chat/README.zh-CN.md)。分发前仍需验证其他操作系统、依赖再分发、签名、公证及更新流程。
+## 发布边界
+
+本轮没有真实模型计费，没有导入登录态，也没有操作客户系统。两家供应商仍需使用独立授权凭证和限额测试项目，复核升级续接、写入策略、计费失败、中断和取消。禁止导入其他工具的登录状态或替换官方运行时。
+
+二维码和窄屏在浏览器中验证。物理设备、企业网络、后台可靠性和原生手机包仍需单独验收。历史导入只在获授权的备份副本上复核。本机托盘标记可能漏掉两次刷新之间的短暂变化。
+
+企业上线前需核对统一身份、凭证轮换、数据保留与审计、备份恢复、生产负载、滥用控制和租户隔离。私有预览包未完成分发签名、公证和自动升级。旧 0.3.1 Node.js 交付试点与分布式交付预览各有独立的部署与验收条件。
