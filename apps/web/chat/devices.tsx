@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react'
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   ChevronRight,
   MonitorSmartphone,
+  QrCode,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -23,6 +25,7 @@ import {
   type Pairing,
   type Screen,
 } from './devices-client.ts'
+import { deviceAddress, localDeviceHost } from './devices-address.ts'
 import './devices.css'
 
 type OwnerProps = { host: Host; project: Project }
@@ -141,6 +144,49 @@ function Enrollment({
   )
 }
 
+const SiteQR = lazy(() =>
+  import('./devices-qr.tsx').catch(() => ({
+    default: () => <small role="status">二维码未能加载，请在本人设备上手动输入下方地址。</small>,
+  })),
+)
+
+const Address = memo(function Address() {
+  const [expanded, set] = useState(false)
+  const id = useId()
+  const address = deviceAddress(
+    location.origin,
+    window.isSecureContext && window.self === window.top && location.protocol === 'https:',
+  )
+  if (!address) return <small>手机需使用双方都能访问且证书有效的 HTTPS 站点。</small>
+  return (
+    <div className="device-address">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => set(!expanded)}
+      >
+        <QrCode aria-hidden />
+        {expanded ? '收起站点二维码' : '显示站点二维码'}
+        <ChevronDown aria-hidden />
+      </button>
+      <div id={id} hidden={!expanded}>
+        {expanded && (
+          <>
+            <Suspense fallback={<small role="status">正在生成二维码…</small>}>
+              <SiteQR address={address} />
+            </Suspense>
+            <bdi dir="ltr">{address}</bdi>
+            <small>
+              扫码仅打开登录页。请先核对地址，再点「添加设备」，在本人设备上选择「使用配对码」。
+            </small>
+          </>
+        )}
+      </div>
+    </div>
+  )
+})
+
 function Manage({ host, project, close }: OwnerProps & { close: () => void }) {
   const [busy, wait] = useState(false)
   const [warning, warn] = useState('')
@@ -203,8 +249,12 @@ function Manage({ host, project, close }: OwnerProps & { close: () => void }) {
           <small>{location.host} · 仅本人设备</small>
         </div>
         <p>另一台设备可浏览本项目近期对话和进度，无法发送消息、审批或操作工具。</p>
-        {location.protocol !== 'https:' && (
-          <small>当前地址仅限本机浏览器。跨设备需使用可访问的 HTTPS 地址。</small>
+        {localDeviceHost(location.hostname) ? (
+          <small>当前地址指向本机，手机无法连接。仅可在这台电脑的其他浏览器中配对。</small>
+        ) : (
+          !busy &&
+          !challenge &&
+          devices?.every((device) => device.state === 'active') && <Address />
         )}
         <div className="row between">
           <button
@@ -474,7 +524,9 @@ function Connect({ close }: { close: () => void }) {
               autoComplete="off"
               required
               autoFocus
-              placeholder="例如 我的手机"
+              placeholder={
+                localDeviceHost(location.hostname) ? '例如 本机备用浏览器' : '例如 我的手机'
+              }
               maxLength={64}
               value={name}
               onChange={(e) => setName(e.target.value)}
