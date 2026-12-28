@@ -4,16 +4,24 @@
 
 ## macOS
 
-在 Mac 上准备根目录依赖和 Rust `wasm32-unknown-unknown` 目标。首次执行 `npm run desktop:prepare`，每次构建执行 `npm run desktop:personal`。核验 ZIP 后完整解压。
+在干净的 Apple Silicon Mac 上准备 Rust、Git、本机编译工具、npm 和 22.x 系列中不低于 22.22.2 的 Node.js。可选组件测试需要连接 npm 公共仓库，请留出本机 4331 端口。
 
 ```sh
-(cd clients/desktop/dist && shasum -a 256 -c VibeOne-personal-mac.zip.sha256)
+npm ci --ignore-scripts
+rustup target add wasm32-unknown-unknown
+npm run desktop:prepare
+(cd clients/desktop && npx playwright install chromium)
+npm run desktop:personal
+(cd clients/desktop/dist && shasum -a 256 -c VibeOne-personal-mac.zip.sha256 && shasum -a 256 -c VibeOne-manual-mac.zip.sha256)
 node clients/desktop/verify-tools.mjs --packaged
 node clients/desktop/verify-workbench.mjs --packaged --release-host
-node clients/desktop/verify-workbench.mjs --packaged --personal-zip
+node clients/desktop/verify-workbench.mjs --packaged --manual-zip
+npm --prefix clients/desktop run verify:personal -- --install
 ```
 
-选择 **Start.command** 可使用隔离的聊天窗口，Rust 会持久保留历史。保持终端打开。在本机私下打开 `~/VibeOne-personal-v1/owner.key` 输入访问密钥。只在私人 Mac 上使用 **Start-with-local-data.command** [保留指定本机数据](../design/chat/personal-retain.zh-CN.md)，正常退出桌面时一并停止此次启动的 Host。[流水线](../../.github/workflows/chat.yml)产出的独立工具版 ZIP 需要另行运行 Host 并显式指定 `CHAT_ORIGIN`。
+**VibeOne-personal-mac.zip** 中的[个人应用](personal-desktop.zh-CN.md)包含 Rust Host、网页端、本机执行进程、官方 Codex SDK 和可选组件安装程序。测试使用临时用户目录解压，检查临时签名、SDK 清单与隔离，验证检测、连接、草稿恢复、重启和端口冲突。`--install` 会从锁定的 npm 依赖集合真实安装 Claude SDK 并将其移除，不会提交模型输入。省略参数可以跳过下载。应用没有 Developer ID 签名或 Apple 公证。
+
+需要独立浏览器时解压 **VibeOne-manual-mac.zip** 并选择 [Start.command](../design/chat/personal-launch.zh-CN.md)。保持终端打开，在本机私下打开 `~/VibeOne-personal-v1/owner.key` 输入访问密钥。仅在私人 Mac 使用 **Start-with-local-data.command** [保留指定本机数据](../design/chat/personal-retain.zh-CN.md)，正常退出会停止本次启动的 Host。[流水线](../../.github/workflows/chat.yml)另行打包 **VibeOne-workspace-mac.zip**，连接独立管理的 Host 时需要显式指定 `CHAT_ORIGIN`。
 
 ## 独立 Unix 包
 

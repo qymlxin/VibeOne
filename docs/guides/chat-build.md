@@ -4,16 +4,24 @@
 
 ## macOS
 
-On a prepared Mac with the root dependencies and Rust `wasm32-unknown-unknown` installed, use `npm run desktop:prepare` once and `npm run desktop:personal` for each build. Validate the ZIP before extracting the entire folder.
+Use a clean Apple Silicon Mac with Rust, Git, the native build tools, npm and Node.js 22.22.2+ on the 22.x line. Confirm access to the public npm registry for the optional component test. Leave local port 4331 free.
 
 ```sh
-(cd clients/desktop/dist && shasum -a 256 -c VibeOne-personal-mac.zip.sha256)
+npm ci --ignore-scripts
+rustup target add wasm32-unknown-unknown
+npm run desktop:prepare
+(cd clients/desktop && npx playwright install chromium)
+npm run desktop:personal
+(cd clients/desktop/dist && shasum -a 256 -c VibeOne-personal-mac.zip.sha256 && shasum -a 256 -c VibeOne-manual-mac.zip.sha256)
 node clients/desktop/verify-tools.mjs --packaged
 node clients/desktop/verify-workbench.mjs --packaged --release-host
-node clients/desktop/verify-workbench.mjs --packaged --personal-zip
+node clients/desktop/verify-workbench.mjs --packaged --manual-zip
+npm --prefix clients/desktop run verify:personal -- --install
 ```
 
-Choose **Start.command** for an isolated chat window with persistent Rust history. Keep Terminal open. Open the private file at `~/VibeOne-personal-v1/owner.key` locally to sign in. For [retained local data](../design/chat/personal-retain.md), use **Start-with-local-data.command** on a private Mac only. The latter stops its Host on a normal desktop quit. The workspace-only ZIP from [CI](../../.github/workflows/chat.yml) expects a separate Host and an explicit `CHAT_ORIGIN`.
+The [personal app](personal-desktop.md) in **VibeOne-personal-mac.zip** includes a Rust Host, the web client, the local worker, the official Codex SDK and an optional component installer. The test extracts it into a temporary home, checks the ad hoc signature, SDK inventory and isolation, and exercises detection, connection, draft recovery, restart and port conflicts. The `--install` option tests a real installation of the Claude SDK from the locked npm dependency set and removes it. It submits no model input. Omit the flag to skip this download. These applications lack Developer ID signing and Apple notarization.
+
+For a separate browser, extract **VibeOne-manual-mac.zip** and use [Start.command](../design/chat/personal-launch.md). Keep Terminal open and enter the key from `~/VibeOne-personal-v1/owner.key` privately. Use **Start-with-local-data.command** on a private Mac only for [retained local data](../design/chat/personal-retain.md). A normal quit in that mode stops its Host. The [workflow](../../.github/workflows/chat.yml) also archives **VibeOne-workspace-mac.zip** for a separately operated Host with an explicit `CHAT_ORIGIN`.
 
 ## Independent Unix packages
 
