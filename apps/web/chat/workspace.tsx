@@ -65,6 +65,7 @@ import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 const QueuePanel = lazy(() => import('./queue.tsx').then((m) => ({ default: m.QueuePanel })))
 const Library = lazy(() => import('./library.tsx').then((m) => ({ default: m.Library })))
 const Reference = lazy(() => import('./reference.tsx').then((m) => ({ default: m.Reference })))
+const NodeSetup = lazy(() => import('./node-setup.tsx'))
 const Teams = lazy(() => import('./teams.tsx'))
 const titles = {
   compare: '选择对照对话',
@@ -87,6 +88,7 @@ const titles = {
   retention: '彻底删除对话',
   search: '搜索',
   settings: '设置',
+  nodeSetup: '接入执行节点',
   drawer: '项目空间',
   details: '对话详情',
   more: '管理对话',
@@ -747,6 +749,9 @@ export function Workspace({
                         <Plus />
                         创建成员
                       </button>
+                      {!engines.length && (
+                        <button onClick={() => dialog('nodeSetup')}>接入执行节点</button>
+                      )}
                     </>
                   )}
                 </div>
@@ -852,6 +857,7 @@ export function Workspace({
                       apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined
                     }
                     agents={members}
+                    setup={admin ? () => dialog('nodeSetup') : undefined}
                     local={profile.host === 'local'}
                     inputs={space.isError ? undefined : space.data?.inputs}
                     engines={engines}
@@ -1378,6 +1384,18 @@ export function Workspace({
                 </div>
               </>
             )}
+            {modal === 'nodeSetup' && admin && (
+              <Feature loading={<small role="status">正在加载接入步骤…</small>}>
+                <NodeSetup
+                  project={project.id}
+                  personal={personal && !!profile.personalProjects}
+                  space={space.data}
+                  stale={space.isError}
+                  refreshing={space.isFetching}
+                  refresh={() => void space.refetch({ cancelRefetch: false })}
+                />
+              </Feature>
+            )}
             {modal === 'settings' && (
               <>
                 <strong>
@@ -1423,6 +1441,7 @@ export function Workspace({
                   已归档对话
                 </button>
                 <NodeOptions space={space.data} stale={space.isError} />
+                {admin && <button onClick={() => dialog('nodeSetup')}>接入执行节点</button>}
                 <DevicePanel key={project.id} host={host} project={project} />
                 <button className="danger" onClick={disconnect}>
                   断开连接

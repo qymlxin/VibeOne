@@ -247,6 +247,7 @@ try {
         await (await import('./chat-overview.mjs')).verifyOverview(env)
         await (await import('./chat-excerpts.mjs')).verifyExcerpts(env)
         await (await import('./chat-code-reading.mjs')).verifyCodeReading(env)
+        await (await import('./chat-node-setup.mjs')).verifyNodeSetup(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)

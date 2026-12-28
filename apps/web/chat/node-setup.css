@@ -1,0 +1,75 @@
+.node-setup {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.node-setup p {
+  margin: 8px 0;
+  color: var(--fg-muted);
+}
+.node-setup h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.node-setup h3:not(:first-child) {
+  margin-top: 17px;
+}
+.node-setup h3 b {
+  background: var(--selected);
+  color: var(--selected-fg);
+  min-width: 22px;
+  text-align: center;
+  font-size: 12px;
+  border-radius: 7px;
+  line-height: 22px;
+}
+.node-setup > dl,
+.node-setup pre {
+  background: var(--bg-subtle);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 6px 0;
+  white-space: pre-wrap;
+  font:
+    12px/1.65 'JetBrains Mono',
+    monospace;
+}
+.node-setup > dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 12px;
+}
+.node-setup > dl dt {
+  color: var(--fg-muted);
+}
+.node-setup > dl dd {
+  margin: 0;
+}
+.node-setup summary {
+  color: var(--selected-fg);
+  cursor: pointer;
+}
+.node-setup select {
+  width: auto;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.node-setup button {
+  padding: 6px 8px;
+  font-size: 13px;
+  color: var(--selected-fg);
+}
+.node-setup button svg {
+  width: 15px;
+  height: 15px;
+}
+.node-setup > button {
+  margin-top: 8px;
+}
+@media (max-width: 425px) {
+  .node-setup > dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

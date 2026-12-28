@@ -102,6 +102,12 @@ async function exercise({ origin, owner, dir }) {
       ['steward'],
     )
     await expect(button(page, '插件命令')).toHaveCount(0)
+    await button(page.getByRole('main'), '接入执行节点').click()
+    const guide = page.getByRole('dialog', { name: '接入执行节点' })
+    await expect(guide.getByText(keyName, { exact: true })).toBeVisible()
+    await expect(guide.getByText(id, { exact: true })).toBeVisible()
+    await expect(guide).not.toContainText(owner)
+    await page.keyboard.press('Escape')
     await button(page.getByRole('main'), '新建对话').click()
     await click('创建对话')
     await expect(composer).toHaveValue('')

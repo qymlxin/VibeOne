@@ -83,6 +83,7 @@ export function Composer({
   engines,
   inputs,
   local,
+  setup,
   apply,
   busy,
   extras,
@@ -96,6 +97,7 @@ export function Composer({
   engines: Engine[]
   inputs?: OptionalInput[]
   local: boolean
+  setup?: () => void
   apply: Apply
   busy: boolean
   extras?: ReactNode
@@ -561,6 +563,16 @@ export function Composer({
             {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
             {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
             {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
+            {!online && setup && (
+              <button
+                className="setup-link"
+                disabled={busy}
+                aria-label="接入执行节点"
+                onClick={setup}
+              >
+                如何接入
+              </button>
+            )}
           </small>
         ) : (
           <small className="foot danger" role="alert">
