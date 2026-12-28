@@ -1,0 +1,21 @@
+{
+  "id": "dev.vibeone.excerpt",
+  "name": "交接片段",
+  "description": "最多 24,000 字符。只生成本机 CloudEvents JSON 文件，不会自动上传。",
+  "version": "1.0.1",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["selection.read"],
+  "commands": [
+    {
+      "id": "run",
+      "title": "导出交接文件"
+    }
+  ],
+  "panels": [
+    {
+      "id": "detail",
+      "title": "交接文件"
+    }
+  ]
+}

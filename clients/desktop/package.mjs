@@ -1,0 +1,73 @@
+import { packager } from '@electron/packager'
+import {
+  cpSync,
+  mkdirSync,
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import './icon.mjs'
+
+const root = fileURLToPath(new URL('./', import.meta.url))
+const out = join(root, 'dist')
+const { name, version, main, type, productName, devDependencies } = JSON.parse(
+  readFileSync(join(root, 'package.json'), 'utf8'),
+)
+const dir = mkdtempSync(join(tmpdir(), 'vibeone-shell-'))
+try {
+  // An allowlist keeps checkout data, tests, credentials and build tools out.
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({ name, version, main, type, productName }),
+  )
+  for (const item of ['main.mjs', 'policy.mjs']) copyFileSync(join(root, item), join(dir, item))
+  copyFileSync(join(out, 'vibeone.png'), join(dir, 'vibeone.png'))
+  const tools = process.argv.includes('--tools')
+  if (tools) {
+    if (process.platform === 'darwin') {
+      mkdirSync(join(dir, 'personal'))
+      for (const item of ['retain.mjs', 'state.mjs', 'storage.cjs'])
+        copyFileSync(join(root, 'personal', item), join(dir, 'personal', item))
+    }
+    mkdirSync(join(dir, 'tools'))
+    const catalog = JSON.parse(readFileSync(join(out, 'tools', 'catalog.json')))
+    for (const item of [
+      ...(catalog.some((app) => app.name === 'alerts') ? ['alerts.mjs'] : []),
+      'browser.mjs',
+      'chat.cjs',
+      'diagnostics.mjs',
+      'local.cjs',
+      'operations.mjs',
+      'preferences.mjs',
+      'pty.mjs',
+      'requests.mjs',
+      'roots.mjs',
+      'tasks.mjs',
+      'tray.mjs',
+      'window.mjs',
+    ]) {
+      copyFileSync(join(root, 'tools', item), join(dir, 'tools', item))
+    }
+    cpSync(join(out, 'tools'), join(dir, 'tools'), { recursive: true })
+  }
+  const paths = await packager({
+    extraResource: tools ? [join(out, 'vibeone-tools')] : undefined,
+    name: productName,
+    dir,
+    out: tools ? join(out, 'workspace') : out,
+    asar: true,
+    prune: false,
+    overwrite: true,
+    appBundleId: 'org.vibeone.chat.desktop',
+    electronVersion: devDependencies.electron,
+    icon: join(out, 'vibeone'),
+  })
+  console.info(paths.join('\n'))
+} finally {
+  rmSync(dir, { recursive: true, force: true })
+}

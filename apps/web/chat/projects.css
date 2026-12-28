@@ -1,0 +1,53 @@
+.sheet:has(> .personal-project-trigger[aria-expanded='true']) {
+  opacity: 0;
+  pointer-events: none;
+}
+.personal-projects,
+.personal-projects article {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.personal-projects small,
+.personal-projects code {
+  display: block;
+}
+.personal-projects article {
+  border-top: 1px solid var(--border);
+  gap: 7px;
+  padding: 12px 0;
+}
+.personal-projects h3 {
+  padding-block: 6px;
+}
+.personal-projects summary {
+  cursor: pointer;
+  color: var(--selected-fg);
+  font-size: 13px;
+}
+.personal-projects details[open] {
+  background: var(--bg-subtle);
+  padding: 10px;
+  border-radius: 9px;
+}
+.personal-projects details small {
+  margin-top: 7px;
+}
+.personal-projects code {
+  font:
+    12px/1.6 'JetBrains Mono',
+    monospace;
+  color: var(--code-fg);
+  user-select: text;
+}
+@media (max-width: 520px) {
+  .personal-projects button,
+  .personal-projects summary {
+    min-height: 42px;
+  }
+  .personal-projects summary {
+    padding-block: 10px;
+  }
+}

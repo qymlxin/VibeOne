@@ -1,0 +1,90 @@
+/* VibeOne 现代极简中性双主题视觉令牌（全站画布 / 卡片 / 浮窗色系严格统一） */
+:root {
+  --bg: #ffffff;
+  --bg-subtle: #f6f7f8;
+  --rail-bg: #f1f2f4;
+  --sidebar: #f6f6f7;
+  --bar: #f6f6f7;
+  --surface: #ffffff;
+  --popover: #ffffff;
+  --surface-elevated: #f3f4f6;
+  --collage-bg: #f1f3f6;
+  --card-highlight: rgba(255, 255, 255, 0.85);
+  --fg: #0d0f12;
+  --fg-muted: #5c6472;
+  --border: rgba(15, 23, 42, 0.072);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --user-bubble: #eaf2ff;
+  --user-bubble-fg: #10203a;
+  --tree-wire: rgba(15, 23, 42, 0.14);
+  --top-fade: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  --primary: #3564f5;
+  --primary-fg: #ffffff;
+  --accent: rgba(15, 23, 42, 0.05);
+  --accent-fg: #111318;
+  --selected: rgba(53, 100, 245, 0.1);
+  --selected-fg: #2651d6;
+  --mint-bg: rgba(22, 128, 73, 0.11);
+  --mint-hover: rgba(22, 128, 73, 0.18);
+  --mint-fg: #168049;
+  --brand-blue: #3564f5;
+  --destructive: #c73333;
+  --destructive-fg: #ffffff;
+  --success: #168049;
+  --warning: #b26a00;
+  --ring: #3564f5;
+  --code-bg: #f7f8fa;
+  --code-fg: #1e293b;
+  --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --popover-shadow: 0 12px 34px rgba(15, 23, 42, 0.11), 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.dark {
+  --bg: #111215;
+  --bg-subtle: #16181e;
+  --rail-bg: #0d0f13;
+  --sidebar: #14161b;
+  --bar: #14161b;
+  --surface: #181a21;
+  --popover: #1c1f27;
+  --surface-elevated: #222630;
+  --collage-bg: #14171e;
+  --card-highlight: rgba(255, 255, 255, 0.035);
+  --fg: #eff2f7;
+  --fg-muted: #959db0;
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.145);
+  --user-bubble: #1b2a44;
+  --user-bubble-fg: #e7f0ff;
+  --tree-wire: rgba(255, 255, 255, 0.16);
+  --top-fade: linear-gradient(
+    180deg,
+    rgba(17, 18, 21, 0.96) 0%,
+    rgba(17, 18, 21, 0.72) 50%,
+    rgba(17, 18, 21, 0) 100%
+  );
+  --primary: #5b82ff;
+  --primary-fg: #ffffff;
+  --accent: rgba(255, 255, 255, 0.055);
+  --accent-fg: #eef1f6;
+  --selected: rgba(91, 130, 255, 0.16);
+  --selected-fg: #99b4ff;
+  --mint-bg: rgba(56, 198, 119, 0.15);
+  --mint-hover: rgba(56, 198, 119, 0.24);
+  --mint-fg: #4ade80;
+  --brand-blue: #5b82ff;
+  --destructive: #f06262;
+  --destructive-fg: #ffffff;
+  --success: #38c677;
+  --warning: #e5a93b;
+  --ring: #5b82ff;
+  --code-bg: #0d0f14;
+  --code-fg: #e2e8f0;
+  --card-shadow: 0 4px 18px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --popover-shadow: 0 18px 46px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}

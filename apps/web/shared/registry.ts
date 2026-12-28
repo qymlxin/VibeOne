@@ -1,0 +1,92 @@
+// Compile once. Mutable snapshots and plugin routes are per WebAssembly instance.
+
+export type PluginABI = {
+  plugin_prepare(instance: number, plugin: number, generation: number): number
+  plugin_commit(instance: number, generation: number): number
+  plugin_abort(instance: number, generation: number): number
+  plugin_disable(instance: number, generation: number): number
+  plugin_active(instance: number): number
+  plugin_highest(instance: number): number
+}
+
+export function moduleLoader<T extends PluginABI = PluginABI>(url: URL) {
+  let compiled: Promise<WebAssembly.Module> | undefined
+  async function compile() {
+    const response = await fetch(url, { mode: 'same-origin', redirect: 'error' })
+    if (!response.ok) throw Error('客户端内核加载失败')
+    return WebAssembly.compile(await response.arrayBuffer())
+  }
+  return async () => {
+    compiled ??= compile().catch((cause) => {
+      compiled = undefined
+      throw cause
+    })
+    const instance = await WebAssembly.instantiate(await compiled)
+    return instance.exports as unknown as T
+  }
+}
+
+const pluginErrors = [
+  '',
+  '插件代次无效',
+  '插件实例无法更换身份',
+  '插件代次重复或过期',
+  '插件实例正在准备新版本',
+  '插件候选已失效',
+  '活动插件代次已变更',
+  '插件实例数已达上限',
+  '插件实例不存在',
+]
+
+export function checked(status: number, errors: string[]) {
+  if (status < 0) throw Error(errors[-status] ?? '客户端内核校验失败')
+  return status
+}
+
+function generationNumber(generation: number) {
+  // Validate before JS integer coercion can wrap a stale value to a live generation.
+  if (!Number.isSafeInteger(generation) || generation < 1 || generation > 0x7fff_ffff)
+    throw Error(pluginErrors[1])
+  return generation
+}
+
+function identifier(key: string) {
+  if (
+    typeof key !== 'string' ||
+    !key ||
+    key.length > 512 ||
+    key.trim() !== key ||
+    key.includes('\0')
+  )
+    throw Error('插件标识无效')
+  return key
+}
+
+export async function createRegistry(core: () => Promise<PluginABI>) {
+  const native = await core()
+  const instances = new Map<string, number>()
+  const plugins = new Map<string, number>()
+  const handle = (instance: string) => instances.get(identifier(instance)) ?? 0
+  function operation(call: PluginABI['plugin_commit']) {
+    return (instance: string, generation: number) => {
+      checked(call(handle(instance), generationNumber(generation)), pluginErrors)
+    }
+  }
+  return {
+    prepare(instance: string, plugin: string, generation: number) {
+      const index = handle(instance) || instances.size + 1
+      const id = plugins.get(identifier(plugin)) ?? plugins.size + 1
+      checked(native.plugin_prepare(index, id, generationNumber(generation)), pluginErrors)
+      // The Rust limit bounds both maps. Failed reservations never consume JS handles.
+      instances.set(instance, index)
+      plugins.set(plugin, id)
+    },
+    commit: operation(native.plugin_commit),
+    abort: operation(native.plugin_abort),
+    disable: operation(native.plugin_disable),
+    active: (instance: string) => native.plugin_active(handle(instance)),
+    highest: (instance: string) => native.plugin_highest(handle(instance)),
+  }
+}
+
+export type PluginRegistry = Awaited<ReturnType<typeof createRegistry>>

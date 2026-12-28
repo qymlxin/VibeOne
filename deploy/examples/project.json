@@ -1,0 +1,352 @@
+{
+  "users": [
+    {
+      "id": "admin",
+      "key": "SHOP_OWNER"
+    },
+    {
+      "id": "product",
+      "subject": "replace-with-product-subject"
+    },
+    {
+      "id": "developer",
+      "subject": "replace-with-developer-subject"
+    },
+    {
+      "id": "reviewer",
+      "subject": "replace-with-reviewer-subject"
+    },
+    {
+      "id": "operator",
+      "subject": "replace-with-operator-subject"
+    },
+    {
+      "id": "viewer",
+      "subject": "replace-with-viewer-subject"
+    }
+  ],
+  "oidc": {
+    "issuer": "https://identity.example/tenant",
+    "name": "Company SSO",
+    "clientId": "replace-client-id",
+    "secret": "SSO_CLIENT_SECRET",
+    "method": "client_secret_basic"
+  },
+  "projects": [
+    {
+      "id": "SHOP",
+      "name": "Orders",
+      "separateReviews": true,
+      "members": [
+        {
+          "id": "admin",
+          "name": "Owner",
+          "roles": ["admin"]
+        },
+        {
+          "id": "product",
+          "name": "Product",
+          "roles": ["product"]
+        },
+        {
+          "id": "developer",
+          "name": "Engineer",
+          "roles": ["developer"]
+        },
+        {
+          "id": "reviewer",
+          "name": "Reviewer",
+          "roles": ["reviewer"]
+        },
+        {
+          "id": "operator",
+          "name": "Operations",
+          "roles": ["operator"]
+        },
+        {
+          "id": "viewer",
+          "name": "Observer",
+          "roles": ["viewer"]
+        }
+      ],
+      "runnerKey": "SHOP_RUNNER",
+      "runnerPolicy": {
+        "engines": ["codex", "claude"],
+        "readOnly": true,
+        "dailyStarts": 30
+      },
+      "intakeKey": "SHOP_TICKETS",
+      "alertKey": "SHOP_ALERTS",
+      "metricsKey": "SHOP_METRICS",
+      "jira": {
+        "site": "https://example.atlassian.net",
+        "projectId": "10007",
+        "projectKey": "SHOP",
+        "label": "delivery",
+        "secret": "SHOP_JIRA"
+      },
+      "gitlab": {
+        "projectId": 42,
+        "projectUrl": "https://gitlab.example/orders/team/shop",
+        "secret": "SHOP_GITLAB"
+      },
+      "github": {
+        "repository": "example/orders",
+        "secret": "SHOP_GITHUB"
+      },
+      "quality": {
+        "source": "https://ci.example/orders",
+        "key": "SHOP_BUILDS",
+        "package": "orders",
+        "required": ["unit", "smoke"]
+      },
+      "feishu": {
+        "appId": "replace_feishu_app_id",
+        "secret": "FEISHU_APP_SECRET",
+        "conversations": ["replace_feishu_chat_id"]
+      },
+      "dingtalk": {
+        "appId": "replace_dingtalk_client_id",
+        "secret": "DINGTALK_CLIENT_SECRET",
+        "conversations": ["replace_dingtalk_conversation_id"]
+      },
+      "bot": {
+        "provider": "ark",
+        "key": "ARK_API_KEY",
+        "model": "replace-with-ark-endpoint-id"
+      },
+      "resources": [
+        {
+          "id": "preview-http",
+          "name": "Preview readiness",
+          "type": "http",
+          "environment": "preview",
+          "owner": "Application",
+          "url": "https://preview.example/readyz"
+        },
+        {
+          "id": "api",
+          "name": "Orders readiness",
+          "type": "http",
+          "url": "https://orders.example/readyz",
+          "acceptance": { "kind": "json", "pointer": "/status", "expected": "UP" },
+          "bearer": "SHOP_READY_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "orders-tls",
+          "type": "tls",
+          "name": "Gateway certificate",
+          "host": "orders.example",
+          "minDays": 30,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "orders-dns",
+          "type": "dns",
+          "name": "Gateway addresses",
+          "host": "orders.example",
+          "record": "A",
+          "expected": ["192.0.2.10", "192.0.2.11"],
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "host",
+          "type": "node",
+          "name": "Orders node",
+          "url": "https://exporter.example/metrics",
+          "bearer": "NODE_METRICS_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "orders-state",
+          "type": "kubeobject",
+          "name": "Orders StatefulSet",
+          "url": "https://kubernetes.example:6443",
+          "target": {
+            "kind": "StatefulSet",
+            "namespace": "shop",
+            "name": "orders-db",
+            "uid": "cf379db1-f332-4ba8-b3f6-ad581a25630f"
+          },
+          "bearer": "SHOP_STATEFUL_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "app",
+          "type": "kubernetes",
+          "name": "Deployment",
+          "url": "https://kubernetes.example",
+          "namespace": "shop",
+          "deployment": "orders",
+          "image": {
+            "uid": "348811a6-b9cf-4ca4-8699-731652a8cbfb",
+            "container": "api",
+            "repository": "registry.example/shop/orders"
+          },
+          "bearer": "SHOP_DEPLOYMENT_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "sql",
+          "type": "postgres",
+          "name": "Orders database",
+          "host": "postgres.example",
+          "port": 5432,
+          "database": "orders",
+          "user": "vibeone_probe",
+          "password": "SHOP_POSTGRES_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "mysql",
+          "name": "MySQL",
+          "type": "mysql",
+          "host": "mysql.example",
+          "port": 3306,
+          "user": "vibeone_probe",
+          "password": "SHOP_MYSQL_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "redis",
+          "name": "Redis",
+          "type": "redis",
+          "host": "redis.example",
+          "port": 6379,
+          "user": "vibeone_probe",
+          "password": "SHOP_REDIS_READ",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "search",
+          "name": "Search cluster",
+          "type": "search",
+          "url": "https://search.example",
+          "bearer": "SHOP_SEARCH_READ",
+          "minimum": "green",
+          "scheme": "ApiKey",
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "trace-errors",
+          "name": "Error traces",
+          "type": "tempo",
+          "url": "https://tempo.example",
+          "bearer": "SHOP_TEMPO_READ",
+          "query": "{ resource.service.name = \"orders\" && status = error }",
+          "windowMinutes": 15,
+          "maxTraces": 0,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "availability",
+          "type": "prometheus",
+          "name": "Prometheus target health",
+          "url": "https://prometheus.example",
+          "bearer": "SHOP_PROM_READ",
+          "query": "min(up{job=\"orders\"})",
+          "operator": "gte",
+          "threshold": 1,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "errors",
+          "type": "loki",
+          "name": "Recent error volume",
+          "url": "https://loki.example",
+          "bearer": "SHOP_LOKI_READ",
+          "query": "{service_name=\"orders\"} |= \"ERROR\"",
+          "windowMinutes": 5,
+          "maxLines": 0,
+          "environment": "live",
+          "owner": "Operations"
+        },
+        {
+          "id": "canary-version",
+          "type": "runtime",
+          "name": "Orders host",
+          "url": "https://canary-ops.example/status",
+          "bearer": "SHOP_CANARY_READ",
+          "environment": "canary",
+          "owner": "Operations",
+          "target": {
+            "kind": "docker",
+            "name": "orders",
+            "scope": "registry.example/shop/orders",
+            "package": "orders",
+            "profile": "sha256:88a9cf0d5fd1cc4f4ec4d3be6786b8fa5b78fafde31e705c5bf44e323e1bd72b"
+          }
+        },
+        {
+          "id": "canary-http",
+          "type": "http",
+          "name": "Canary readiness",
+          "url": "https://canary.example/ready",
+          "environment": "canary",
+          "owner": "Operations"
+        }
+      ],
+      "promotionPath": ["preview", "canary", "live"],
+      "environments": [
+        {
+          "id": "preview",
+          "name": "Preview",
+          "production": false,
+          "delivery": "manual",
+          "checks": ["preview-http"]
+        },
+        {
+          "id": "canary",
+          "name": "Canary",
+          "production": false,
+          "delivery": "webhook",
+          "url": "https://canary-ops.example/deploy",
+          "signingKey": "SHOP_CANARY_SIGN",
+          "receiptKey": "SHOP_CANARY_RECEIPT",
+          "checks": ["canary-version", "canary-http"]
+        },
+        {
+          "id": "live",
+          "name": "Orders production",
+          "production": true,
+          "delivery": "webhook",
+          "url": "https://pipeline.example/hooks/shop-live",
+          "signingKey": "SHOP_DEPLOY_SIGN",
+          "receiptKey": "SHOP_DEPLOY_RECEIPTS",
+          "checks": [
+            "api",
+            "app",
+            "sql",
+            "availability",
+            "errors",
+            "host",
+            "orders-tls",
+            "orders-dns"
+          ]
+        }
+      ],
+      "subscriptions": [
+        {
+          "id": "delivery",
+          "name": "Delivery feed",
+          "url": "https://events.example/vibeone",
+          "signingKey": "SHOP_SUBSCRIPTION_SIGN",
+          "events": ["requirement", "review", "build", "release", "incident"]
+        }
+      ]
+    }
+  ]
+}

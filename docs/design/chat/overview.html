@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>VibeOne · 项目动态</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(white, #161920);
+      --blue: light-dark(#2856ca, #a9c0ff);
+      --line: light-dark(#e8eaed, #343b44);
+      --muted: light-dark(#626c7f, #acb4c1);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 14px/1.6 system-ui;
+      background: var(--bg);
+      color: light-dark(#12151a, #f5f6fa);
+    }
+    main {
+      width: min(780px, calc(100% - 32px));
+      margin: clamp(20px, 6vh, 64px) auto;
+    }
+    header,
+    nav,
+    button,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    nav {
+      flex-wrap: wrap;
+      margin: 16px 0;
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0;
+    }
+    button {
+      font: inherit;
+      background: none;
+      color: inherit;
+      border: none;
+      padding: 7px 11px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    header button {
+      background: #325ae1;
+      color: white;
+    }
+    button:hover,
+    button[aria-pressed='true'] {
+      background: #4079fe19;
+      color: var(--blue);
+    }
+    button:focus-visible {
+      outline: 2px solid #4f7ceb;
+    }
+    small,
+    nav {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    h3 {
+      margin: 26px 0 8px;
+      font-size: 15px;
+    }
+    section button {
+      gap: 12px;
+      width: 100%;
+      padding: 14px 4px;
+      border-bottom: 1px solid var(--line);
+      border-radius: 0;
+    }
+    section b {
+      font-weight: 500;
+      text-align: left;
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    section i {
+      background: #248965;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    section small {
+      max-width: 45%;
+      text-align: right;
+    }
+    footer {
+      margin-top: 24px;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+  </style>
+  <main>
+    <header>
+      <h1>项目动态</h1>
+      <button>＋ 新建对话</button>
+    </header>
+    <nav aria-label="动态筛选">
+      <button aria-pressed="true">全部 47</button><button>执行中 1</button><button>待处理 0</button
+      ><button>最近 46</button>
+    </nav>
+    <section>
+      <h3>进行中</h3>
+      <button><i></i><b>支付网关灰度准备</b><small>结算中心 · 执行中</small>↗</button>
+    </section>
+    <section>
+      <h3>最近对话</h3>
+      <button><b>多目录工作区联调与旧版交互回归清单</b><small>VibeOne · 12:18</small>↗</button
+      ><button><b>移动端空状态</b><small>工作台 · 11:43</small>↗</button>
+    </section>
+    <p hidden>当前没有待处理的对话。</p>
+    <footer><button disabled>上一页</button><small>第 1 页</small><button>下一页</button></footer>
+  </main>
+  <script>
+    const all = (q) => [...document.querySelectorAll(q)]
+    all('nav button').forEach(
+      (el, i) =>
+        (el.onclick = () => {
+          all('nav button').forEach((b) => b.setAttribute('aria-pressed', b === el))
+          all('section').forEach((s, k) => (s.hidden = i > 0 && i !== 1 + 2 * k))
+          document.querySelector('p').hidden = i !== 2
+          all('footer button')[1].disabled = i === 1 || i === 2
+        }),
+    )
+  </script>
+</html>

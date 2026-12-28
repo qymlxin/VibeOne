@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.compare",
+  "version": "0.1.0",
+  "name": "快照对比",
+  "permissions": ["workspace.read", "artifact.write", "workspace.edit"],
+  "panels": [{ "id": "compare", "title": "对比" }]
+}

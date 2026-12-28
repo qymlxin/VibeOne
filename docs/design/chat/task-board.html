@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 事项看板</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    body {
+      margin: 0;
+      padding: 14px;
+      font: 14px/1.6 system-ui;
+      color: var(--fg);
+      background: var(--bg-subtle);
+    }
+    .dark {
+      color-scheme: dark;
+    }
+    main {
+      margin: 2vh auto;
+      max-width: 660px;
+      display: grid;
+      gap: 12px;
+      padding: 22px;
+      background: var(--popover);
+      box-shadow: var(--popover-shadow);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+    }
+    main > * {
+      min-width: 0;
+    }
+    header,
+    nav,
+    .row,
+    footer {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header b {
+      font-size: 17px;
+    }
+    header b,
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+    footer {
+      margin: 12px auto;
+      justify-content: center;
+    }
+    p,
+    small,
+    label,
+    footer {
+      color: var(--fg-muted);
+      font-size: 12px;
+      margin: 0;
+    }
+    input,
+    button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+    }
+    button {
+      border: 0;
+      background: transparent;
+      padding: 6px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    button[aria-pressed='true'],
+    .tag {
+      color: var(--selected-fg);
+      background: var(--selected);
+    }
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: -1px;
+    }
+    .primary,
+    .primary:hover {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    .danger {
+      color: var(--destructive);
+    }
+    input:not([type='checkbox']),
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border-strong);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    textarea {
+      resize: vertical;
+    }
+    section,
+    form,
+    label {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 9px;
+      min-width: 0;
+    }
+    label {
+      gap: 3px;
+    }
+    section > article {
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+    article > button:first-child {
+      display: block;
+      font-size: 14px;
+      text-align: left;
+      padding-left: 0;
+      font-weight: 600;
+    }
+    article > small {
+      display: block;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
+    article .row {
+      margin-top: 4px;
+    }
+    .tag {
+      border-radius: 5px;
+      font-size: 12px;
+      padding: 2px 7px;
+    }
+    output:not(:empty),
+    aside {
+      border-radius: 8px;
+      padding: 9px;
+      background: var(--bg-subtle);
+      font-size: 13px;
+    }
+    section > strong {
+      margin-top: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 4px;
+      min-width: 100px;
+    }
+    @media (max-width: 460px) {
+      main {
+        margin: 0 auto;
+        padding: 16px;
+      }
+      button {
+        padding: 6px 7px;
+      }
+      input:not([type='checkbox']),
+      select,
+      textarea {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <main>
+    <header><b>事项看板</b><button id="close">关闭</button></header>
+    <p>仅记录本机事项，不会触发执行或通知。</p>
+    <output id="message" role="status"></output>
+    <section id="index">
+      <div class="row">
+        <input
+          id="search"
+          class="grow"
+          type="search"
+          aria-label="搜索事项"
+          placeholder="搜索标题与说明…"
+        /><button class="primary" id="add">新建事项</button>
+      </div>
+      <nav id="types">
+        <button aria-pressed="true">全部</button><button>待处理</button><button>进行中</button
+        ><button>完成</button>
+      </nav>
+      <select id="due" aria-label="筛选截止日期">
+        <option>所有日期</option>
+        <option>已逾期</option>
+        <option>今天截止</option>
+        <option>无日期</option>
+      </select>
+      <p id="empty" hidden>没有匹配的事项。</p>
+      <article>
+        <strong>待处理 · 1</strong
+        ><button style="display: block; padding-left: 0">确认测试范围</button
+        ><small>补充两个边界场景</small>
+        <div class="row">
+          <small class="grow danger">已逾期 · 12/25</small><button>手动复制</button
+          ><button class="tag">开始处理</button>
+        </div>
+      </article>
+      <article>
+        <strong>进行中 · 1</strong
+        ><button style="display: block; padding-left: 0">整理发布清单</button
+        ><small>核对分支与版本</small>
+        <div class="row">
+          <small class="grow">今天截止 · 12/28</small><button>手动复制</button
+          ><button class="tag">标为完成</button>
+        </div>
+      </article>
+      <article>
+        <strong>完成 · 1</strong><button style="display: block; padding-left: 0">绘制流程图</button
+        ><small>检查输入和输出</small>
+        <div class="row">
+          <small class="grow">无日期</small><button>手动复制</button
+          ><button class="tag">重新打开</button>
+        </div>
+      </article>
+    </section>
+    <form id="editor" hidden>
+      <label>标题<input id="title" maxlength="100" autocomplete="off" /></label>
+      <label>说明<textarea id="body" rows="4"></textarea></label
+      ><label
+        >状态<select id="step">
+          <option>待处理</option>
+          <option>进行中</option>
+          <option>完成</option>
+        </select></label
+      ><label>截止日期<input type="date" id="date" /></label>
+      <small>关闭面板会丢弃未保存的修改。</small>
+      <aside id="collision" hidden>
+        其他窗口已修改记录。<button type="button" id="keep">载入最新并保留副本</button>
+      </aside>
+      <div class="row">
+        <button type="button" id="remove" class="danger">删除</button><span class="grow"></span
+        ><button type="button" id="back">返回列表</button
+        ><button type="submit" class="primary">保存事项</button>
+      </div>
+      <aside id="confirm" hidden>
+        <b id="question"></b>
+        <div class="row">
+          <button type="button" id="cancel">取消</button
+          ><button type="button" id="yes" class="danger">确认</button>
+        </div>
+      </aside>
+    </form>
+    <section id="copy" hidden>
+      <b>手动复制</b><textarea id="plain" rows="6" readonly aria-label="可复制文本"></textarea
+      ><small>按 ⌘/Ctrl C 或使用系统复制。</small><button id="done">返回列表</button>
+    </section>
+  </main>
+  <footer>
+    <button id="theme">切换外观</button
+    ><label class="row"><input id="stale" type="checkbox" />模拟写入冲突</label>原型 · 使用虚构数据
+  </footer>
+  <script>
+    const el = (id) => document.getElementById(id)
+    const tip = (s) => (el('message').textContent = s)
+    function screen(id) {
+      for (const key of ['editor', 'index', 'copy']) el(key).hidden = id !== key
+      el('confirm').hidden = el('collision').hidden = true
+      tip('')
+    }
+    function prepare(title, text) {
+      screen('editor')
+      el('title').value = title
+      el('body').value = text
+      el('title').focus()
+      el('remove').hidden = !title
+    }
+    function manual(text) {
+      screen('copy')
+      el('plain').value = text
+      el('plain').focus()
+      el('plain').select()
+    }
+    const list = () => {
+      screen('index')
+      el('search').focus()
+    }
+    el('theme').onclick = () => document.documentElement.classList.toggle('dark')
+    el('close').onclick = el('done').onclick = list
+    el('back').onclick = el('remove').onclick = (e) => {
+      el('confirm').hidden = false
+      el('question').textContent = e.target === el('remove') ? '删除这条记录？' : '放弃本次修改？'
+      el('cancel').focus()
+    }
+    el('yes').onclick = list
+    el('cancel').onclick = () => (el('confirm').hidden = true)
+    el('editor').onsubmit = (e) => {
+      e.preventDefault()
+      if (!el('title').value.trim()) {
+        tip('请填写标题')
+        el('title').focus()
+        return
+      }
+      if (el('stale').checked) {
+        el('collision').hidden = false
+        el('keep').focus()
+        return
+      }
+      list()
+      tip('已保存到本机')
+    }
+    el('keep').onclick = () => {
+      el('stale').checked = false
+      el('collision').hidden = true
+      el('title').value += '（副本）'
+      el('title').focus()
+      tip('已载入最新记录。当前副本尚未保存。')
+    }
+    const stages = ['待处理', '进行中', '完成']
+    const actions = ['开始处理', '标为完成', '重新打开']
+    const rows = [...document.querySelectorAll('article')]
+    let kind = '全部'
+    function filter() {
+      for (const row of rows) {
+        row.hidden =
+          !row.textContent.includes(el('search').value) ||
+          (kind !== '全部' && !row.firstElementChild.textContent.includes(kind)) ||
+          (el('due').selectedIndex &&
+            !row.querySelector('.grow').textContent.includes(el('due').value))
+      }
+      el('empty').hidden = rows.some((v) => !v.hidden)
+    }
+    el('search').oninput = el('due').onchange = filter
+    for (const button of el('types').children)
+      button.onclick = () => {
+        kind = button.textContent
+        for (const b of el('types').children) b.setAttribute('aria-pressed', b === button)
+        filter()
+      }
+    el('add').onclick = () => {
+      prepare('', '')
+      el('date').value = ''
+      el('step').selectedIndex = 0
+    }
+    for (const [i, row] of rows.entries()) {
+      const stamp = row.querySelector('.grow').textContent
+      const [edit, copy, move] = row.querySelectorAll('button')
+      edit.onclick = () => {
+        prepare(edit.textContent, row.children[2].textContent)
+        el('date').value = ['2026-12-25', '2026-12-28', ''][i]
+        el('step').selectedIndex = actions.indexOf(move.textContent)
+      }
+      copy.onclick = () =>
+        manual(
+          '[' +
+            stages[actions.indexOf(move.textContent)] +
+            '] ' +
+            edit.textContent +
+            '\n' +
+            row.children[2].textContent,
+        )
+      move.onclick = () => {
+        const stage = (actions.indexOf(move.textContent) + 1) % 3
+        row.firstElementChild.textContent = stages[stage] + ' · 1'
+        move.textContent = actions[stage]
+        row.querySelector('.grow').textContent = stage === 2 ? stamp.split(' · ').pop() : stamp
+        tip('已移至' + stages[stage])
+        filter()
+      }
+    }
+  </script>
+</html>

@@ -1,185 +1,124 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, readdirSync, rmSync, appendFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Store } from '../apps/server/store.ts'
+import { demoConfig, seedDemo } from '../apps/server/demo.ts'
+import { snapshot, restore, checkSnapshot } from '../apps/server/recovery.ts'
+import { releaseCommand } from '../apps/server/releases.ts'
+import { holder } from '../apps/server/environments.ts'
+import { Runs } from '../apps/server/runs.ts'
+import { Plugins } from '../apps/server/plugins.ts'
 
-test(
-  "SQLite restores history after a crash without replaying runs or approvals",
-  { timeout: 45_000 },
-  async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), "vibeone-recovery-"));
-    let child, exited, connection;
-    t.after(async () => {
-      if (child?.exitCode === null && child?.signalCode === null)
-        child.kill("SIGKILL");
-      await exited;
-      await rm(directory, { recursive: true, force: true });
-    });
-    async function start() {
-      child = spawn(
-        resolve("target/debug/vibeone-host"),
-        ["serve", "--data-dir", directory],
-        { stdio: "ignore" },
-      );
-      exited = once(child, "exit");
-      for (let i = 0; i < 200; i++) {
-        try {
-          const record = JSON.parse(
-            await readFile(join(directory, "host.json"), "utf8"),
-          );
-          if (
-            record.pid === child.pid &&
-            (
-              await fetch(`${record.url}/v1/health`, {
-                headers: { Authorization: `Bearer ${record.token}` },
-              })
-            ).ok
-          ) {
-            connection = record;
-            return;
-          }
-        } catch {}
-        await sleep(30);
-      }
-      throw Error("Host failed to start");
+test('a live snapshot restores without replaying SDK, pipeline or subscription work', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'vibe-snapshot-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const data = join(root, 'source'),
+    from = join(root, 'archive'),
+    to = join(root, 'restored')
+  const db = join(data, 'delivery.sqlite')
+  const config = demoConfig('http://127.0.0.1:4317')
+  seedDemo(db, config)
+  const store = new Store(db)
+  const project = config.projects[0]!,
+    p = project.id
+  project.runnerKey = 'FAKE'
+  project.subscriptions = [
+    {
+      name: 'Events',
+      id: 'sub',
+      events: ['run'],
+      url: 'https://invalid.example',
+      signingKey: 'UNUSED',
+    },
+  ]
+  const ctx = { store, project, member: project.members[0]! }
+  new Plugins(config, store)
+  const runs = new Runs(store)
+  const claim = () => runs.claim(project, 'worker', ['codex'])
+  const current = () => store.get(p, 'requirement', 'VO-122')
+  const ref = () => ({ id: current().id, version: current().version })
+  try {
+    claim()
+    store.atomic(() => {
+      releaseCommand(ctx, {
+        type: 'release.decide',
+        ...ref(),
+        outcome: 'return',
+        reason: 'Choose the free target',
+      })
+      store.insert(p, 'feedback', {
+        status: 'sending',
+        source: 'test',
+        target: 'group',
+        message: 'status',
+        attempts: 1,
+        actor: 'test',
+        request: 'req',
+        title: 'progress',
+        requirement: 'VO-122',
+      })
+      releaseCommand(ctx, {
+        type: 'release.plan',
+        ...ref(),
+        environment: 'trial',
+        artifact: 'v2',
+        fallback: 'v1',
+        strategy: 'test',
+      })
+      releaseCommand(ctx, {
+        type: 'release.decide',
+        ...ref(),
+        outcome: 'approve',
+        reason: 'checked',
+      })
+      releaseCommand(ctx, { type: 'release.dispatch', ...ref() })
+      runs.command(ctx, {
+        type: 'run.queue',
+        id: 'VO-123',
+        version: store.get(p, 'requirement', 'VO-123').version,
+        role: 'analyst',
+        engine: 'codex',
+      })
+    })
+    const job = claim()!
+    const before = store.history(p)[0]!.seq
+    const meta = await snapshot(data, from)
+    assert.equal(meta.lastEvent, before)
+    assert.deepEqual(readdirSync(from).sort(), ['delivery.sqlite', 'manifest.json'])
+    await assert.rejects(snapshot(data, from), /EEXIST/)
+    const trial = await checkSnapshot(from, 'drill', { scratch: root })
+    const restored = await restore(from, to)
+    assert.deepEqual(restored, trial.recovered)
+    assert.equal(restored.held.feedback, 1)
+    assert.equal(restored.held.runs, 1)
+    assert.equal(restored.held.releases, 1)
+    assert.equal(restored.held.deliveries, 3)
+    assert.deepEqual(readdirSync(to), ['delivery.sqlite'])
+    await assert.rejects(restore(from, to), /EEXIST/)
+    const copy = new Store(join(to, 'delivery.sqlite'))
+    try {
+      assert.equal(copy.history(p)[0]?.type, 'instance.restored')
+      assert.equal(holder(copy, p, 'trial')?.requirement, 'VO-122')
+      assert.equal(holder(copy, p, 'preview')?.requirement, 'VO-121')
+      assert.equal(copy.get(p, 'run', job.id).status, 'interrupted')
+      assert.equal(copy.db.prepare('SELECT * FROM leases').get(), undefined)
+      assert.equal(copy.db.prepare('SELECT * FROM run_context').get(), undefined)
+      assert.equal(copy.count(p, 'delivery', 'failed'), 2)
+      assert.equal(copy.count(p, 'feedback', 'unknown'), 1)
+      assert.equal(
+        copy.get(p, 'requirement', 'VO-122').releases.at(-1)?.attempts.at(-1)?.state,
+        'uncertain',
+      )
+      assert.equal(store.get(p, 'run', job.id).status, 'running')
+      assert.equal(current().releases.at(-1)?.attempts.at(-1)?.state, 'waiting')
+    } finally {
+      copy.close()
     }
-    async function request(path, body, ok = true) {
-      const response = await fetch(`${connection.url}/v1${path}`, {
-        method: body === undefined ? "GET" : "POST",
-        headers: {
-          Authorization: `Bearer ${connection.token}`,
-          "Content-Type": "application/json",
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      const result = await response.json();
-      assert.equal(response.ok, ok, result.error);
-      return result;
-    }
-    async function waitFor(id, predicate) {
-      for (let i = 0; i < 200; i++) {
-        const session = (await request("/snapshot")).sessions.find(
-          (item) => item.id === id,
-        );
-        if (predicate(session)) return session;
-        await sleep(30);
-      }
-      throw Error("Expected session state did not arrive");
-    }
-    await start();
-    const historySession=await request('/sessions',{provider:'demo',workspace:directory});
-    await request(`/sessions/${historySession.id}/messages`,{text:'/history-test'});
-    await waitFor(historySession.id,session=>session.runs.some(run=>run.status==='completed'));
-    const historyLatest=await request(`/sessions/${historySession.id}/history?limit=256`);
-    const historyOldest=await request(`/sessions/${historySession.id}/history?before=${historyLatest.nextBefore}&limit=256`);
-    assert.equal(historyLatest.records.length+historyOldest.records.length,323);
-    const { id } = await request("/sessions", {
-      provider: "demo",
-      workspace: directory,
-    });
-    const empty = await request("/sessions", {
-      provider: "demo",
-      workspace: directory,
-    });
-    await request(`/sessions/${id}/metadata`, { title: "保留的会话" });
-    await request(`/sessions/${id}/messages`, { text: "/approve" });
-    const pending = await waitFor(
-      id,
-      (session) => session.approvals.length === 1,
-    );
-    const approval = pending.approvals[0].id;
-    await request(
-      `/sessions/${id}/approvals/${approval}`,
-      { option: "nonexistent" },
-      false,
-    );
-    assert.equal(
-      (await request("/snapshot")).sessions.find((item) => item.id === id)
-        .approvals.length,
-      1,
-    );
-    const queued=await request(`/sessions/${id}/messages`,{text:"queued survives restart",key:"durable-queue"});
-    const activityBeforeRestart=(await request("/snapshot")).sessions.find(session=>session.id===id).lastActivityAt;
-    assert.ok(activityBeforeRestart>0);
-    const persistentAttachment=await request(`/sessions/${id}/attachments`,{name:'persisted.txt',mimeType:'text/plain',data:Buffer.from('重启后附件仍在').toString('base64')});
-    const oldToken = connection.token;
-    child.kill("SIGKILL");
-    await exited;
-    await start();
-    assert.ok(
-      oldToken !== connection.token,
-      "Host credentials rotate after restart",
-    );
-    const snapshot = await request("/snapshot");
-    assert.equal(snapshot.persistent, true);
-    assert.equal(snapshot.workspaces.length, 1);
-    assert.deepEqual(await request(`/sessions/${historySession.id}/history?limit=256`),historyLatest);
-    assert.deepEqual(await request(`/sessions/${historySession.id}/history?before=${historyLatest.nextBefore}&limit=256`),historyOldest);
-    const restored = snapshot.sessions.find((item) => item.id === id);
-    assert.equal(restored.title, "保留的会话");
-    assert.equal(restored.lastActivityAt,activityBeforeRestart);
-    assert.equal((await request(`/sessions/${id}/attachments/${persistentAttachment.id}`)).data,Buffer.from('重启后附件仍在').toString('base64'));
-    assert.equal(restored.status, "interrupted");
-    assert.equal(restored.historyOnly, true);
-    assert.equal(restored.approvals.length, 0);
-    assert.equal(restored.queue.length,1);assert.equal(restored.queuePaused,true);
-    assert.ok(
-      restored.messages.some((message) => message.text.includes("/approve")),
-    );
-    await request(`/sessions/${id}/messages`, { text: "do not replay" }, false);
-    await request(
-      `/sessions/${id}/approvals/${approval}`,
-      { option: "allow" },
-      false,
-    );
-    await request(`/sessions/${id}/queue`,{resume:true},false);
-    await request(`/sessions/${id}/queue`,{resume:true,freshContext:true});
-    const resumed=await waitFor(id,session=>session.runs.some(run=>run.id===queued.operationId&&run.status==="completed"));
-    assert.ok(resumed.messages.some(message=>message.text==="/approve"),"new Agent context must not overwrite earlier messages with reused upstream IDs");
-    await request(`/sessions/${id}/metadata`, { archived: true });
-    await request(`/sessions/${empty.id}/messages`, {
-      text: "fresh execution",
-    });
-    await waitFor(empty.id, (session) => session.stopReason === "end_turn");
-    await request("/host/stop", {});
-    await exited;
-    // The upgrade import is idempotent: an older snapshot cannot overwrite SQLite.
-    await writeFile(
-      join(directory, "legacy-snapshot.json"),
-      JSON.stringify({
-        sessions: [pending, { ...pending, id: "legacy-imported-session" }],
-      }),
-    );
-    await start();
-    const final = (await request("/snapshot")).sessions;
-    assert.equal(
-      final.find((item) => item.id === "legacy-imported-session").status,
-      "interrupted",
-    );
-    assert.equal(
-      final.find((item) => item.id === "legacy-imported-session").historyOnly,
-      true,
-    );
-    assert.equal(final.find((item) => item.id === id).archived, true);
-    assert.equal(final.find((item) => item.id === empty.id).historyOnly, true);
-    assert.equal(
-      final.find((item) => item.id === id).messages.length,
-      resumed.messages.length,
-    );
-    const oldMessages=final.find(item=>item.id===empty.id).messages;
-    await request(`/sessions/${empty.id}/queue`,{resume:true,freshContext:true});
-    const continuing=(await request('/snapshot')).sessions.find(item=>item.id===empty.id);
-    assert.equal(continuing.historyOnly,false);
-    assert.deepEqual(continuing.messages,oldMessages,'continuation does not replay old messages');
-    assert.ok(continuing.agentState.contextRestartedAt);
-    await request(`/sessions/${empty.id}/messages`,{text:'continue in a new context'});
-    const continued=await waitFor(empty.id,s=>s.runs.some(r=>r.text==='continue in a new context'&&r.status==='completed'));
-    assert.ok(continued.messages.some(m=>m.text==='fresh execution'));
-    await request("/host/stop", {});
-    await exited;
-  },
-);
+    appendFileSync(join(from, 'delivery.sqlite'), 'corruption')
+    await assert.rejects(restore(from, join(root, 'refused')), /checksum/)
+  } finally {
+    store.close()
+  }
+})

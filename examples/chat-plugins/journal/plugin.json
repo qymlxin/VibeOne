@@ -1,0 +1,21 @@
+{
+  "id": "dev.vibeone.journal",
+  "name": "随手记",
+  "description": "保存和检索个人笔记、常用片段、表格与收藏。内容仅保留在当前浏览器。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["storage.local"],
+  "commands": [
+    {
+      "id": "run",
+      "title": "打开随手记"
+    }
+  ],
+  "panels": [
+    {
+      "id": "detail",
+      "title": "随手记"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+.team-editor,
+.team-editor section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-editor section {
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.team-editor .team-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.team-editor .team-row > * {
+  flex: 1 1 124px;
+}
+.team-editor .actions {
+  flex-wrap: wrap;
+  gap: 6px;
+  position: sticky;
+  bottom: -22px;
+  background: var(--popover);
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.team-editor strong {
+  font-size: 13px;
+}
+.team-editor section > p {
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.team-editor button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.team-editor section button.icon {
+  height: 28px;
+  width: 28px;
+}
+@media (max-width: 425px) {
+  .team-editor .actions {
+    bottom: -16px;
+  }
+}

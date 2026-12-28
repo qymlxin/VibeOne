@@ -1,0 +1,48 @@
+@import '../compare/styles.css';
+.local-tasks .path-line,
+.local-tasks form {
+  flex-wrap: wrap;
+}
+.local-tasks form input {
+  min-width: 120px;
+}
+.local-tasks .path-line b,
+.local-tasks code {
+  overflow-wrap: anywhere;
+}
+.local-tasks code {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.local-tasks .task-step {
+  padding: 12px;
+  background: var(--bg-subtle);
+}
+.local-tasks .confirmed:enabled {
+  background: var(--primary);
+  color: white;
+}
+.local-tasks .caution {
+  color: var(--destructive);
+}
+.local-tasks .task-step summary {
+  cursor: pointer;
+}
+.local-tasks .task-step small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.local-tasks .task-step > small + small {
+  margin-top: 4px;
+}
+.local-tasks .pager {
+  justify-content: center;
+}
+.local-tasks .coverage {
+  color: var(--fg);
+}
+.local-tasks .local-files {
+  margin-top: 6px;
+}

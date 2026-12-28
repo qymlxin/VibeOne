@@ -1,0 +1,58 @@
+.sheet > .queue-items {
+  min-height: 8em;
+  flex-shrink: 1;
+  max-height: 49dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.queue-items li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.queue-items .row {
+  gap: 3px;
+}
+.queue-items strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+.queue-grip {
+  cursor: grab;
+  display: flex;
+  color: var(--fg-muted);
+  padding: 8px 2px;
+}
+.queue-items summary {
+  color: var(--fg-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  padding: 5px 2px;
+}
+.queue-review {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.queue-notice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 380px) {
+  .queue-items .icon {
+    width: 28px;
+    height: 32px;
+  }
+  .queue-grip {
+    display: none;
+  }
+}

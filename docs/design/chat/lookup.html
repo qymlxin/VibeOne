@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 查找历史消息原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      color: var(--fg);
+      background: var(--bg-subtle);
+      font:
+        14px/1.6 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+      margin: 0;
+    }
+    main {
+      width: min(460px, calc(100% - 28px));
+      margin: 24px auto;
+      background: var(--popover);
+      border: 1px solid var(--border-strong);
+      padding: 20px;
+      border-radius: 16px;
+      box-shadow: var(--popover-shadow);
+    }
+    header,
+    footer,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: 17px;
+    }
+    button,
+    input {
+      border: 0;
+      background: none;
+      color: inherit;
+      padding: 9px 11px;
+      border-radius: 8px;
+      font: inherit;
+      min-width: 0;
+    }
+    input {
+      display: block;
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      margin: 12px 0;
+    }
+    button {
+      color: var(--selected-fg);
+      cursor: pointer;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    button.primary {
+      background: var(--primary);
+      color: white;
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    .result {
+      display: block;
+      color: inherit;
+      width: 100%;
+      text-align: left;
+      margin-block: 6px;
+    }
+    small {
+      display: block;
+      color: var(--fg-muted);
+      font-size: 12px;
+    }
+    .result small {
+      margin-block: 2px;
+    }
+    mark {
+      color: var(--selected-fg);
+      background: var(--selected);
+      border-radius: 3px;
+    }
+    [role='alert'] {
+      color: var(--destructive);
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+    footer button {
+      padding: 4px;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <header>
+      <h1>搜索</h1>
+      <button id="theme">切换主题</button>
+    </header>
+    <label><input type="search" autocomplete="off" aria-label="搜索关键词" value="批次" /></label>
+    <div class="row">
+      <small>当前项目 · 未归档对话</small><button id="go" class="primary">查找历史消息</button>
+    </div>
+    <p role="status"></p>
+    <p role="alert"></p>
+    <div id="rows"></div>
+    <footer>
+      <button id="older" hidden>上一页</button>
+      <button id="more" hidden>继续查找</button>
+      <button id="fail">模拟断网</button>
+    </footer>
+  </main>
+  <script>
+    const $ = (q) => document.querySelector(q),
+      go = $('#go'),
+      more = $('#more'),
+      older = $('#older'),
+      input = $('input')
+    const status = (s) => ($('[role=status]').textContent = s)
+    let page = 0,
+      timer,
+      progress = 0
+    function render(n) {
+      page = n
+      progress = (n + 1) * 4096
+      more.hidden = n === 1
+      older.hidden = n === 0
+      $('#rows').replaceChildren()
+      status('已检查 ' + progress + ' 轮 · 第 ' + (n + 1) + ' 页')
+      for (const seq of n ? [3] : [725, 418]) {
+        const row = document.createElement('button')
+        row.className = 'result'
+        const text = (tag, content) => {
+          const t = document.createElement(tag)
+          t.textContent = content
+          row.append(t)
+        }
+        text('strong', seq === 418 ? '发布计划' : '上线复核')
+        text('small', '第 ' + seq + ' 轮 · ' + (seq === 418 ? '提问' : '回答') + ' · 10:20')
+        text('span', '请在发布前检查')
+        text('mark', input.value.trim())
+        text('span', '与日志记录，保留上一版配置。')
+        row.onclick = () => {
+          status('已定位到第 ' + seq + ' 轮')
+          row.focus()
+        }
+        $('#rows').append(row)
+      }
+    }
+    function reset() {
+      clearTimeout(timer)
+      timer = null
+      go.textContent = '查找历史消息'
+      $('#rows').replaceChildren()
+      more.hidden = older.hidden = true
+      $('[role=alert]').textContent = ''
+      status('')
+    }
+    function start(n) {
+      if (timer) {
+        reset()
+        status('已取消查找')
+        return
+      }
+      reset()
+      const q = input.value.trim()
+      if (!q || Array.from(q).length > 80) {
+        $('[role=alert]').textContent = '请输入 1 到 80 个字符。'
+        input.focus()
+        return
+      }
+      status('正在检查历史消息…')
+      go.textContent = '取消查找'
+      timer = setTimeout(() => {
+        reset()
+        if (q === '无结果') status('未找到匹配消息')
+        else render(n)
+      }, 300)
+    }
+    go.onclick = () => start(0)
+    more.onclick = () => start(1)
+    older.onclick = () => render(0)
+    input.oninput = reset
+    $('#fail').onclick = () => {
+      reset()
+      $('[role=alert]').textContent = '查找中断，请重试。'
+      go.textContent = '重试'
+    }
+    $('#theme').onclick = () => document.documentElement.classList.toggle('dark')
+  </script>
+</html>

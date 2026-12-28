@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 选择接收者与附件</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --line: light-dark(#dde1e6, #3e4148);
+      --bg: light-dark(#fff, #1b1d21);
+      --muted: light-dark(#646c78, #adb1bc);
+      --accent: light-dark(#2f62eb, #93b5ff);
+      --soft: light-dark(#f5f6f8, #26282d);
+    }
+    * {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+    body {
+      margin: 0;
+      color: light-dark(#16191f, #f0f3fa);
+      background: var(--bg);
+      font: 14px/1.6 system-ui;
+    }
+    main {
+      width: min(calc(100% - 24px), 760px);
+      margin: 6vh auto 16px;
+      display: grid;
+      gap: 10px;
+    }
+    header,
+    footer,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    small {
+      display: block;
+      color: var(--muted);
+    }
+    .grow {
+      flex: 1;
+    }
+    article {
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 10px;
+      box-shadow: 0 5px 14px #00000008;
+    }
+    button,
+    select {
+      background: none;
+      border: 0;
+      padding: 7px;
+      border-radius: 7px;
+      color: var(--muted);
+      font: inherit;
+      cursor: pointer;
+    }
+    select,
+    button:hover {
+      background: var(--soft);
+    }
+    button:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    textarea {
+      width: 100%;
+      height: 110px;
+      background: none;
+      color: inherit;
+      border: 0;
+      padding: 6px;
+      font: 15px/1.6 system-ui;
+      resize: none;
+    }
+    textarea.large {
+      height: min(45dvh, 390px);
+    }
+    figure {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 9px;
+      background: var(--soft);
+      margin: 0;
+      padding: 4px 8px 4px 4px;
+      max-width: 100%;
+    }
+    figure span {
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: linear-gradient(90deg, #bad1ff 30%, #e2e9f5 30%);
+      width: 40px;
+      height: 34px;
+    }
+    #send,
+    .primary {
+      background: #305dea;
+      color: white;
+    }
+    #send {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 19px;
+      line-height: 1.1;
+    }
+    dialog {
+      width: min(414px, 94vw);
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      padding: 22px;
+    }
+    dialog::backdrop {
+      background: #0f16254d;
+    }
+    label {
+      display: block;
+      padding: 11px;
+      border-bottom: 1px solid var(--line);
+    }
+    dialog footer {
+      justify-content: flex-end;
+      margin-top: 18px;
+    }
+    #many {
+      color: var(--accent);
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 530px) {
+      footer {
+        gap: 3px;
+      }
+      button,
+      select {
+        font-size: 13px;
+        padding: 6px;
+      }
+      .wide {
+        display: none;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>发布前评审</h1>
+      <span class="grow"></span><small>3 位成员</small>
+    </header>
+    <article>
+      <header>
+        <figure>
+          <span></span><small>原型 · 208 KiB</small><button aria-label="移除图片">×</button>
+        </figure>
+        <span class="grow"></span><button id="size">展开</button>
+      </header>
+      <textarea aria-label="消息">
+请从交互和测试两个角度评审这份原型，列出上线前必须修复的问题。</textarea>
+      <footer>
+        <button>＋</button><button class="wide">/</button><button>@ 管家</button
+        ><button id="many">多人</button>
+        <select aria-label="推理强度">
+          <option>默认</option>
+          <option>低</option>
+          <option>中</option>
+          <option>高</option></select
+        ><span class="grow"></span><button id="send" aria-label="发送">↑</button>
+      </footer>
+    </article>
+    <small>项目成员可查看附件。单独执行的请求分别计费。</small>
+    <dialog id="pick">
+      <h2>选择接收者</h2>
+      <label><input type="checkbox" checked />管家 · Codex</label>
+      <label><input type="checkbox" />交互设计 · Claude Code</label>
+      <label><input type="checkbox" />测试工程师 · Codex</label>
+      <footer><button>取消</button><button class="primary">应用选择</button></footer>
+    </dialog>
+    <dialog id="check">
+      <h2>确认指派</h2>
+      <p></p>
+      <small>每位成员单独执行一轮，保留各自上下文。分别计费。</small>
+      <footer><button>返回修改</button><button class="primary">确认并排队</button></footer>
+    </dialog>
+  </main>
+  <script>
+    const get = (s) => document.querySelector(s),
+      pick = get('#pick'),
+      check = get('#check')
+    get('figure button').onclick = () => (get('figure').hidden = true)
+    get('#size').onclick = (e) => {
+      e.target.textContent = get('textarea').classList.toggle('large') ? '收起' : '展开'
+    }
+    get('#many').onclick = () => pick.showModal()
+    for (const b of document.querySelectorAll('dialog button'))
+      b.onclick = () => b.closest('dialog').close()
+    get('#pick .primary').onclick = () => {
+      const names = [...pick.querySelectorAll(':checked')].map((el) => el.parentNode.textContent)
+      get('#many').textContent = names.length + ' 人'
+      get('#check p').textContent = names.join('、')
+      pick.close()
+    }
+    get('#send').onclick = () => check.showModal()
+  </script>
+</html>

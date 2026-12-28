@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 本人设备配对原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font:
+        14px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+    }
+    main {
+      max-width: 980px;
+      padding: 22px;
+      margin: auto;
+    }
+    header,
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    header {
+      padding-bottom: 20px;
+    }
+    header span {
+      color: var(--fg-muted);
+    }
+    article {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+      gap: 20px;
+    }
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--popover-shadow);
+      min-width: 0;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    p {
+      margin: 8px 0;
+    }
+    p,
+    small,
+    label {
+      color: var(--fg-muted);
+    }
+    button,
+    input {
+      color: inherit;
+      background: none;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font: inherit;
+    }
+    button {
+      cursor: pointer;
+      color: var(--selected-fg);
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    .primary {
+      background: var(--primary);
+      color: #fff;
+      font-weight: 500;
+    }
+    .primary:hover {
+      filter: brightness(0.94);
+      background: var(--primary);
+    }
+    button.danger {
+      color: var(--destructive);
+    }
+    button:disabled {
+      cursor: default;
+      opacity: 0.62;
+    }
+    input {
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      margin-top: 4px;
+    }
+    form {
+      display: grid;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .box {
+      margin-top: 12px;
+      padding: 14px;
+      background: var(--bg-subtle);
+      border-radius: 10px;
+      overflow-wrap: anywhere;
+    }
+    code {
+      display: block;
+      font:
+        600 18px/1.6 Menlo,
+        monospace;
+      letter-spacing: 0.05em;
+      color: var(--selected-fg);
+      word-spacing: 0.12em;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 16px 0;
+    }
+    .tag {
+      color: var(--mint-fg);
+      background: var(--mint-bg);
+      border-radius: 24px;
+      padding: 3px 10px;
+      font-size: 12px;
+    }
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #alert {
+      font-size: 13px;
+      color: var(--destructive);
+    }
+    @media (max-width: 720px) {
+      article {
+        grid-template-columns: 1fr;
+      }
+      main {
+        padding: 12px;
+      }
+      section {
+        padding: 16px;
+      }
+      .box {
+        padding: 12px;
+      }
+      code {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <strong>VibeOne <span> · 个人工作区 / 配对演示</span></strong>
+      <div><button id="theme">切换主题</button><button id="reset">重置</button></div>
+    </header>
+    <article>
+      <section id="desktop">
+        <div class="row">
+          <h2>我的设备</h2>
+          <button id="start" class="primary">添加设备</button>
+        </div>
+        <div class="row"><strong>个人工作区</strong><span class="tag">仅查看</span></div>
+        <p>chat.example · 仅配对自己手边的设备，可查看本项目的进度和对话文字。</p>
+        <div id="issue" class="box" hidden>
+          <small>配对码 · 3 分钟内使用</small><code>45AC 27D3 91BF 037A 84DE</code>
+          <p>在另一台设备打开同一地址，选择「使用配对码」。请勿转发。</p>
+        </div>
+        <hr />
+        <div class="row"><b>设备列表</b><button id="refresh">刷新</button></div>
+        <p id="empty">暂无已连接设备。</p>
+        <div class="box" id="record" hidden>
+          <div class="row">
+            <b id="label">等待输入配对码</b><button id="revoke" class="danger">撤销</button>
+          </div>
+          <small id="status" role="status">等待接入 · 3 分钟内有效</small>
+          <form id="verify" hidden>
+            <label
+              >输入另一台设备上的 8 位验证码<input
+                id="proof"
+                autocomplete="off"
+                required
+                placeholder="0000 0000" /></label
+            ><button class="primary">确认只读 30 分钟</button>
+          </form>
+        </div>
+        <p id="alert" role="alert" hidden></p>
+      </section>
+      <section>
+        <h2 id="phoneTitle">配对当前设备</h2>
+        <div id="claim">
+          <p>chat.example · 主端打开项目设置的「我的设备」，添加当前设备。</p>
+          <form id="claimForm">
+            <label>设备名称<input id="name" value="我的手机" required maxlength="40" /></label>
+            <label
+              >配对码<input id="code" value="45AC 27D3 91BF 037A 84DE" required autocomplete="off"
+            /></label>
+            <button class="primary">请求配对</button>
+          </form>
+        </div>
+        <div id="pending" class="box" hidden>
+          <small>验证码 · 等待主端确认</small><code>2A1D 7B40</code>
+          <p>核对设备名称，在主端输入此验证码。请勿告诉其他人。</p>
+        </div>
+        <div id="active" hidden>
+          <div class="row"><span class="tag">仅查看</span><small>30 分钟后到期</small></div>
+          <p>最近会话 · 仅文字</p>
+          <button id="show">整理上线检查项　进行中 →</button>
+          <div id="details" hidden>
+            <div class="box">
+              <b>第 8 轮</b>
+              <p>验证私有环境是否就绪。</p>
+              <hr />
+              已核对镜像，正在整理结果。
+            </div>
+            <button id="back">返回会话列表</button>
+          </div>
+        </div>
+        <p id="notice" role="status">仅演示，示例码无效。</p>
+        <button id="exit" hidden>退出配对</button>
+      </section>
+    </article>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id)
+    let state = 'empty'
+    function update(next, msg = '') {
+      state = next
+      for (const [id, on] of Object.entries({
+        start: next === 'empty',
+        issue: next === 'issued',
+        empty: next === 'empty',
+        record: next !== 'empty',
+        claim: ['empty', 'issued'].includes(next),
+        pending: next === 'pending',
+        active: next === 'active',
+        verify: next === 'pending',
+        exit: ['pending', 'active'].includes(next),
+        alert: !!msg,
+      }))
+        el(id).hidden = !on
+      el('alert').textContent = msg
+      el('notice').textContent = msg || '仅演示，示例码无效。'
+      el('status').textContent =
+        next === 'active'
+          ? '只读 · 30 分钟后到期'
+          : next === 'pending'
+            ? '待确认 · 3 分钟内有效'
+            : '等待接入 · 3 分钟内有效'
+      el('label').textContent = next === 'issued' ? '等待输入配对码' : el('name').value
+      el('phoneTitle').textContent = next === 'active' ? '个人工作区' : '配对当前设备'
+      el('details').hidden = true
+      el('show').hidden = false
+      el('proof').value = ''
+    }
+    el('theme').onclick = () => document.documentElement.classList.toggle('dark')
+    el('reset').onclick = () => update('empty')
+    el('start').onclick = () => update('issued')
+    el('revoke').onclick = el('exit').onclick = () => update('empty', '设备已断开。')
+    el('refresh').onclick = () => {
+      el('refresh').textContent = '刷新中…'
+      setTimeout(() => (el('refresh').textContent = '刷新'), 400)
+    }
+    el('claimForm').onsubmit = (ev) => {
+      ev.preventDefault()
+      if (
+        state !== 'issued' ||
+        el('code').value.replaceAll(' ', '').toUpperCase() !== '45AC27D391BF037A84DE'
+      ) {
+        el('notice').textContent = '配对码无效或已过期。'
+        return
+      }
+      update('pending')
+    }
+    el('verify').onsubmit = (ev) => {
+      ev.preventDefault()
+      if (el('proof').value.replaceAll(' ', '').toUpperCase() !== '2A1D7B40') {
+        update('empty', '验证码不符，已取消配对。')
+        return
+      }
+      update('active')
+    }
+    el('show').onclick = () => {
+      el('show').hidden = true
+      el('details').hidden = false
+    }
+    el('back').onclick = () => {
+      el('show').hidden = false
+      el('details').hidden = true
+    }
+  </script>
+</html>

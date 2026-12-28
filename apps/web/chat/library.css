@@ -1,0 +1,26 @@
+.sheet > .vo-reader {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 49dvh;
+  flex-shrink: 1;
+  min-height: 115px;
+  scrollbar-width: thin;
+  padding-right: 6px;
+  overflow-wrap: anywhere;
+}
+.vo-reader article {
+  padding: 9px 0;
+  border-block-start: 1px solid var(--border);
+}
+.vo-reader article p {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  margin: 6px 0;
+}
+.vo-reader article strong {
+  font-size: 13px;
+}
+.vo-reader article button {
+  color: var(--selected-fg);
+  font-size: 13px;
+}

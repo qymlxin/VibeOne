@@ -1,0 +1,15 @@
+# Official SDK acceptance on an isolated host
+
+A local checkout rehearsal verifies Git. A worker policy probe verifies the project credential. Neither can establish that the vendor accepts a request. Offer an opt-in command on a separate test machine using the public [Codex SDK](https://developers.openai.com/codex/sdk/) and [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) through the existing worker. Review the [Codex TypeScript examples](https://github.com/openai/codex/tree/main/sdk/typescript), [Claude TypeScript SDK](https://github.com/anthropics/claude-agent-sdk-typescript) and [structured outputs](https://code.claude.com/docs/en/agent-sdk/structured-outputs). Keep normal API-key authentication, strict role parsing and the shared SDK defaults. No alternative engine, executable invocation, vendor-specific HTTP, account login or private protocol.
+
+## Host interaction
+
+This is an acceptance tool in the trusted source archive. It adds no web route, application action or automatic provider check. A project member must never be able to trigger a paid trial on another machine. Only the host operator can select `--engine codex` or `--engine claude`. Default to a network-free rehearsal, including when a real secret exists. Show the selected provider, test stages, the source of a future credential, possible charges and exclusions. Require a separate explicit `--accept-billing` value matching that one engine for a vendor turn. Read a dedicated `VIBEONE_TRIAL_*_KEY_FILE` only then. Reject aliases, repeated arguments, environment key substitution, ambiguous or unsafe files.
+
+Create a private, disposable Git repository with a synthetic order scenario and a random marker in one file. Use a new in-memory VibeOne project with a single allowed engine, read-only policy and one start. Use the application API in-process with synthetic project and worker credentials. Create the requirement, register, queue an analyst and acquire its lease. In the offline exercise cancel it before SDK execution and verify zero successful receipts. Do not fake a successful vendor reply.
+
+In the authorized live exercise use the same worker, remote policy, lease, heartbeat, cancellation and role decoder. Ask for a structured draft and the marker in the summary. Require a successful metered role, model-supplied marker absent from the prompt, unchanged Git checkpoint and an independent matching success record from the temporary server. Check elapsed time and allow cancellation. A vendor call can span multiple requests or incur charges even when stopped. Do not retry or switch providers at the application layer.
+
+## Evidence and limits
+
+Print a small JSON summary with no raw messages, key, path, checkout contents, URLs, tool output or model text. Clean up temporary resources in all outcomes. A local receipt documents a synthetic read and structured draft at one time. It has no authority over production readiness, actual registered workers, legal rights, billing settlement or code editing. Run in a separately isolated account after vendor and cost approval. CI only exercises offline and refusal paths.

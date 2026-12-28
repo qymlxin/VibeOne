@@ -1,0 +1,10 @@
+# Reuse questions and assemble reviewed excerpts
+
+[中文](excerpts.zh-CN.md) · [Prototype](excerpts.html) · [Comparison](parallel.md) · [Mira conversation branches](https://mira.pro/docs/branches)
+
+Use the existing React draft editor. The client owns the selected question, the intended recipient and the user's explicit confirmation. Handing the transcript to an App would unnecessarily expand its grant. No Host, SDK or catalog change. Treat all quoted text as untrusted. Do not fork provider sessions, rewind state, replay tools, share login state or duplicate a checkout.
+
+1. A successful response offers a compact “Reuse question” button. Open the same review sheet used for failed turns. Show the current member name, engine, byte count and effect on recipients, keep existing attachments and effort. Confirming appends plain text. Cancelling leaves the draft unchanged. An absent recipient blocks insertion.
+2. In “New from quote” the original quote is editable. An optional disclosure shows earlier visible questions and answers from up to 40 completed turns ending at the source. Exclude the current item, all later messages, files, tool output and incomplete runs. Pin the candidates while the editor is open. Select at most eight pieces. Review individual text, selected count and combined UTF-8 budget. Add selected pieces once in chronological order before the existing quote. Explicitly review the final text and choose the new session members. Keep the 32,000-byte ceiling. Never send automatically.
+3. In this window only, remember the original session ID and sequence for the new session inside its project. A discreet link above the transcript jumps to that exact source and can be dismissed. Hide it when the source is unavailable. On permanent deletion clear related links. No link for an unrelated template or imported document.
+4. Verify Esc, disabled and empty states, stale source, feedback on completed insertion, keyboard activation, navigation between drafts and a 320 px dark layout.

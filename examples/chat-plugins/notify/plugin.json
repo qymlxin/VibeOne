@@ -1,0 +1,11 @@
+{
+  "id": "dev.vibeone.notify",
+  "name": "执行提醒",
+  "description": "手动开启本页提醒。仅在标签页位于后台时提示当前项目的执行已结束，隐藏消息和会话标题。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["activity.read"],
+  "commands": [{ "id": "run", "title": "切换本页提醒" }],
+  "panels": [{ "id": "detail", "title": "执行提醒设置" }]
+}

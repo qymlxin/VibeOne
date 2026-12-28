@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>个人版启动入口 · VibeOne 原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: var(--bg-subtle);
+        font:
+          14px/1.58 system-ui,
+          sans-serif;
+        color: var(--fg);
+      }
+      main {
+        width: min(620px, calc(100% - 26px));
+        margin: 22px auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        overflow-wrap: anywhere;
+      }
+      header,
+      .actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 18px;
+      }
+      h2 {
+        font-size: 15px;
+      }
+      small {
+        font-size: 13px;
+        color: var(--fg-muted);
+      }
+      article {
+        padding: 17px;
+        background: var(--popover);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--card-shadow);
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        padding: 8px 10px;
+        background: transparent;
+        border: 0;
+        border-radius: 8px;
+        min-width: 0;
+        min-height: 42px;
+      }
+      button:hover {
+        background: var(--accent);
+      }
+      .pick {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3px;
+        text-align: left;
+        font-weight: 600;
+      }
+      .pick small {
+        font-weight: 400;
+      }
+      input,
+      select {
+        border: 1px solid var(--border-strong);
+        background: var(--bg);
+      }
+      input {
+        cursor: text;
+        width: 100%;
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+      }
+      .console {
+        background: var(--code-bg);
+        color: var(--code-fg);
+        font-family: ui-monospace, Menlo, monospace;
+      }
+      .console p {
+        margin-top: 9px;
+      }
+      .console strong {
+        font-weight: 700;
+      }
+      label {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+        margin: 16px 0;
+      }
+      #state {
+        padding: 14px;
+        background: var(--selected);
+        color: var(--selected-fg);
+        border-radius: 9px;
+      }
+      #state:empty,
+      [hidden] {
+        display: none;
+      }
+      .primary,
+      .primary:hover {
+        background: var(--primary);
+        color: white;
+        padding-inline: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>VibeOne Personal</h1>
+        <button id="theme">切换主题</button>
+      </header>
+      <article>
+        <button class="pick" id="temporary">
+          Start.command<small>默认 · 临时使用，不读取或更改保留文件</small>
+        </button>
+        <button class="pick" id="open">
+          Start-with-local-data.command<small>仅限个人可信电脑 · 正常退出时明文保存</small>
+        </button>
+      </article>
+      <article class="console" hidden id="terminal">
+        <h2>VibeOne · 保留本机数据</h2>
+        <p><strong>正常退出时明文保存显示偏好、随手记和事项看板。</strong></p>
+        <p>~/VibeOne-personal-v1/desktop-local-data.json</p>
+        <p>勿在笔记或看板中填写密钥。下次仍需登录并信任插件。</p>
+        <p>强制结束可能丢失本次更改。正常退出桌面会停止本机 Host。</p>
+        <label
+          >输入 KEEP 继续，直接回车取消<input
+            aria-label="确认保留"
+            id="answer"
+            autocomplete="off"
+            spellcheck="false"
+        /></label>
+        <div class="actions">
+          <button id="cancel">取消</button><button id="confirm" class="primary">回车</button>
+        </div>
+      </article>
+      <article id="active" hidden>
+        <h2>保留模式 · 已启动</h2>
+        <p>此处模拟已保存的看板事项。</p>
+        <div class="actions">
+          <button id="crash">模拟异常结束</button
+          ><button class="primary" id="quit">正常退出</button>
+        </div>
+      </article>
+      <div id="state" role="status"></div>
+      <header>
+        <small>交互原型 · 无真实文件读写</small>
+        <select id="result" aria-label="模拟场景">
+          <option value="ok">正常启动</option>
+          <option value="busy">端口占用</option>
+          <option value="broken">文件损坏</option>
+          <option value="changed">运行中被改写</option>
+        </select>
+      </header>
+    </main>
+    <script>
+      const get = (id) => document.getElementById(id)
+      function complete(text) {
+        get('active').hidden = true
+        get('terminal').hidden = true
+        get('answer').value = ''
+        get('state').textContent = text
+        get('open').focus()
+      }
+      get('theme').onclick = () => document.documentElement.classList.toggle('dark')
+      get('temporary').onclick = () => complete('已进入临时模式，保留文件未改变。')
+      get('open').onclick = () => {
+        complete('')
+        get('terminal').hidden = false
+        get('answer').focus()
+      }
+      get('cancel').onclick = () => complete('已取消，未打开保留文件。')
+      get('confirm').onclick = () => {
+        if (get('answer').value !== 'KEEP') return get('cancel').click()
+        if (['broken', 'busy'].includes(get('result').value))
+          return complete('本机数据模式启动失败。请检查目录、端口和保留文件，原文件未改动。')
+        complete('')
+        get('active').hidden = false
+        get('quit').focus()
+      }
+      get('answer').onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === 'Escape') e.preventDefault()
+        if (e.key === 'Enter') get('confirm').click()
+        if (e.key === 'Escape') get('cancel').click()
+      }
+      get('quit').onclick = () =>
+        complete(
+          get('result').value === 'changed'
+            ? '文件已改变，为保护原数据，本次未保存。'
+            : '已正常退出并保存本机数据。',
+        )
+      get('crash').onclick = () => complete('本次更改未保存，保留上次正常退出时的数据。')
+    </script>
+  </body>
+</html>

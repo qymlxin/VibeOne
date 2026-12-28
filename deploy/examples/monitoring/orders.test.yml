@@ -1,0 +1,30 @@
+rule_files:
+  - orders.rules.yml
+evaluation_interval: 30s
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'up{job="orders",instance="orders.example:443"}'
+        values: "0 0 0 0 0 1 1"
+      - series: 'up{job="unrelated",instance="other.example:443"}'
+        values: "0 0 0 0 0 0 0"
+    alert_rule_test:
+      - eval_time: 1m30s
+        alertname: OrdersTargetDown
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: OrdersTargetDown
+        exp_alerts:
+          - exp_labels:
+              job: orders
+              instance: "orders.example:443"
+              severity: critical
+              vibeone_project: SHOP
+              vibeone_environment: live
+              vibeone_resource: api
+            exp_annotations:
+              summary: "Orders target unavailable"
+              description: "Scrape failed for orders.example:443. Check the service and scrape path."
+      - eval_time: 2m30s
+        alertname: OrdersTargetDown
+        exp_alerts: []

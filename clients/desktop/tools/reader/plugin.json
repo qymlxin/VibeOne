@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.reader",
+  "version": "0.1.0",
+  "name": "文档阅读",
+  "permissions": ["workspace.read"],
+  "panels": [{ "id": "reader", "title": "文档" }]
+}

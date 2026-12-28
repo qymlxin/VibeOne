@@ -1,0 +1,12 @@
+{
+  "hostname": "desk.corp.test",
+  "image": "registry.corp.test/platform/vibeone@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "settings": "vibeone-settings",
+  "credentials": "vibeone-credentials",
+  "claim": "vibeone-data",
+  "revision": "v1",
+  "pullSecret": "",
+  "route": {
+    "kind": "internal"
+  }
+}

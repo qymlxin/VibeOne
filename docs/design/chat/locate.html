@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 消息定位</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font: 14px/1.6 system-ui;
+      color: var(--fg);
+      background: var(--bg);
+      margin: 0;
+    }
+    main {
+      max-width: 740px;
+      padding: 14px;
+      margin: auto;
+    }
+    header,
+    footer,
+    .trail {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding: 10px;
+    }
+    footer {
+      margin-top: 32px;
+    }
+    .trail {
+      background: var(--selected);
+      color: var(--selected-fg);
+      padding: 6px 10px;
+      border-radius: 10px;
+      margin: 8px 0;
+      font-size: 13px;
+    }
+    .trail span {
+      margin-right: auto;
+    }
+    button {
+      font: inherit;
+      background: transparent;
+      border: 0;
+      padding: 6px 8px;
+      cursor: pointer;
+      color: inherit;
+      border-radius: 8px;
+    }
+    button:disabled {
+      color: var(--fg-muted);
+      opacity: 0.5;
+      cursor: default;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    article {
+      padding: 12px;
+      border-radius: 10px;
+    }
+    article:focus {
+      outline: 2px solid var(--ring);
+    }
+    small {
+      color: var(--fg-muted);
+    }
+    .question {
+      background: var(--user-bubble);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-left: auto;
+      width: fit-content;
+    }
+    textarea {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      height: 100px;
+      background: var(--surface);
+      color: inherit;
+      border-radius: 14px;
+      padding: 14px;
+      resize: vertical;
+      font: inherit;
+    }
+  </style>
+  <header><b>支付服务 · 配置核对</b><small>VibeOne</small></header>
+  <main>
+    <div class="trail">
+      <span id="range"></span><button id="prev">上一页</button><button id="next">下一页</button
+      ><button id="end">回到最新</button>
+    </div>
+    <article tabindex="-1">
+      <small id="num"></small>
+      <p class="question">重试的时间间隔是在哪一层设置的？</p>
+      <strong>架构师</strong><small> · Codex</small>
+      <p>先核对业务客户端的退避策略，再检查网关上是否启用了自动重试。</p>
+    </article>
+    <textarea aria-label="消息" placeholder="继续对话">已有的草稿</textarea>
+    <footer><button id="open">定位到第 61 轮</button><button id="missing">测试失效</button></footer>
+  </main>
+  <script>
+    if (matchMedia('(prefers-color-scheme: dark)').matches)
+      document.documentElement.classList.add('dark')
+    const el = (id) => document.getElementById(id),
+      entry = document.querySelector('article')
+    let seq = 61
+    function view(n) {
+      seq = n
+      const a = Math.max(1, n - 20),
+        b = Math.min(121, n + 19)
+      el('range').textContent = n ? '历史 · ' + a + '–' + b + ' / 121' : '目标已失效'
+      el('prev').disabled = !n || a === 1
+      el('next').disabled = !n || b === 121
+      entry.hidden = !n
+      el('num').textContent = '第 ' + n + ' 轮'
+      if (n) entry.focus()
+    }
+    el('prev').onclick = () => view(Math.max(1, seq - 40))
+    el('next').onclick = () => view(Math.min(121, seq + 40))
+    el('end').onclick = () => {
+      view(121)
+      el('range').textContent = '最新消息'
+    }
+    el('open').onclick = () => view(61)
+    el('missing').onclick = () => view(0)
+    view(61)
+  </script>
+</html>

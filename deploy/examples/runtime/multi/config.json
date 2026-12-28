@@ -1,0 +1,58 @@
+{
+  "project": "SHOP",
+  "environment": "canary",
+  "workspace": "https://delivery.example",
+  "package": "orders",
+  "port": 4321,
+  "rolloutSeconds": 180,
+  "profile": {
+    "kind": "traefik",
+    "name": "orders",
+    "port": 8088,
+    "probe": "/healthz",
+    "home": "/srv/shop",
+    "prefix": "/",
+    "host": "shop.example",
+    "pools": [
+      {
+        "pool": "blue",
+        "host": "127.0.0.1",
+        "port": 9101
+      },
+      {
+        "pool": "green",
+        "host": "127.0.0.1",
+        "port": 9102
+      },
+      {
+        "pool": "internal",
+        "host": "127.0.0.1",
+        "port": 9103
+      }
+    ],
+    "file": "/srv/edge/routes/orders.yaml",
+    "entryPoint": "web",
+    "paths": [
+      {
+        "prefix": "/orders/",
+        "pools": [
+          "blue",
+          "green"
+        ]
+      },
+      {
+        "prefix": "/orders/admin/",
+        "pools": [
+          "internal"
+        ]
+      },
+      {
+        "prefix": "/billing/",
+        "pools": [
+          "blue",
+          "green"
+        ]
+      }
+    ]
+  }
+}

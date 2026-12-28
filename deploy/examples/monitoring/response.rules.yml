@@ -1,0 +1,87 @@
+# Optional examples for one authenticated project scrape and one target.
+# Review thresholds with the on-call team before loading this file. No service levels are implied.
+# First install the dedicated external route in response.alertmanager.yml.
+groups:
+  - name: vibeone-response
+    interval: 30s
+    rules:
+      # Keep this group together. Later alerts use this sample from the same evaluation.
+      # Expect exactly one successful target within 90s and seven families x three severities.
+      - record: job_instance:vibeone_response_metrics:ready
+        expr: |
+          max by (job, instance) (
+            (up{job="vibeone-response"} == 1)
+            and (time() - timestamp(up{job="vibeone-response"}) <= 90)
+            and on () (count(up{job="vibeone-response"}) == 1)
+            and on (job, instance) (
+              count by (job, instance) (
+                count by (job, instance, __name__, severity) (
+                  {job="vibeone-response",severity=~"critical|warning|info",
+                   __name__=~"vibeone_(unacknowledged_incidents|oldest_unacknowledged_incident_age_seconds|oldest_unresolved_incident_age_seconds|handed_over_incidents|incidents_awaiting_review|open_corrective_actions|overdue_corrective_actions)"}
+                ) == 1
+              ) == 21
+            )
+          )
+
+      # Aggregate away all target labels, including job, instance and any project tags.
+      - alert: VibeOneUnclaimedCriticalIncident
+        expr: |
+          max(
+            vibeone_oldest_unacknowledged_incident_age_seconds{job="vibeone-response",severity="critical"}
+            and on (job, instance) job_instance:vibeone_response_metrics:ready{job="vibeone-response"}
+          ) >= 300
+        for: 2m
+        labels:
+          severity: critical
+          vibeone_route: external-response
+        annotations:
+          summary: "Check the unacknowledged critical incident queue."
+
+      - alert: VibeOneUnresolvedCriticalIncident
+        expr: |
+          max(
+            vibeone_oldest_unresolved_incident_age_seconds{job="vibeone-response",severity="critical"}
+            and on (job, instance) job_instance:vibeone_response_metrics:ready{job="vibeone-response"}
+          ) >= 3600
+        for: 5m
+        labels:
+          severity: critical
+          vibeone_route: external-response
+        annotations:
+          summary: "Review the current owner, handover and recovery plan."
+
+      - alert: VibeOneReviewsPending
+        expr: |
+          sum(
+            vibeone_incidents_awaiting_review{job="vibeone-response"}
+            and on (job, instance) job_instance:vibeone_response_metrics:ready{job="vibeone-response"}
+          ) >= 5
+        for: 30m
+        labels:
+          severity: warning
+          vibeone_route: external-response
+        annotations:
+          summary: "Assign the outstanding incident reviews."
+
+      - alert: VibeOneCorrectiveActionsOverdue
+        expr: |
+          sum(
+            vibeone_overdue_corrective_actions{job="vibeone-response"}
+            and on (job, instance) job_instance:vibeone_response_metrics:ready{job="vibeone-response"}
+          ) >= 1
+        for: 15m
+        labels:
+          severity: warning
+          vibeone_route: external-response
+        annotations:
+          summary: "Review open corrective actions past their UTC deadline."
+
+      - alert: VibeOneResponseMetricsUnavailable
+        expr: |
+          absent(max(job_instance:vibeone_response_metrics:ready{job="vibeone-response"}))
+        for: 2m
+        labels:
+          severity: warning
+          vibeone_route: external-response
+        annotations:
+          summary: "Check the project scrape, metric coverage and credentials."

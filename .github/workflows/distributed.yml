@@ -1,0 +1,118 @@
+name: Distributed delivery
+on:
+  push:
+    branches: [main, feat/distributed-delivery]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distributed-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+# Match deploy/cluster/Dockerfile using the hosted runner's Go and rustup launchers.
+env:
+  GOTOOLCHAIN: go1.26.12
+  RUSTUP_TOOLCHAIN: 1.97.1
+
+jobs:
+  core:
+    name: Rust client and browser ABI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
+      - name: Check native and WebAssembly builds
+        working-directory: crates/client-core
+        run: |
+          cargo fmt --check
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings
+          cargo build --locked --release --target wasm32-unknown-unknown
+      - run: node --experimental-strip-types --test apps/web/cluster/core.test.mjs
+
+  service:
+    name: Go, PostgreSQL and Chrome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PG_BIN: /usr/lib/postgresql/16/bin
+      VIBEONE_BROWSER: chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Prepare the browser and database tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-16 fonts-noto-cjk
+          google-chrome --version
+          "$PG_BIN/initdb" --version
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          npm ci --ignore-scripts
+      - name: Test the Go API against an isolated Unix socket
+        working-directory: services/delivery
+        run: |
+          go version
+          go mod download
+          go mod verify
+          go vet ./...
+          dir="$(mktemp -d /tmp/vo-ci.XXXXXXXX)"
+          cleanup() {
+            if [[ -f "$dir/data/postmaster.pid" ]]; then
+              "$PG_BIN/pg_ctl" -D "$dir/data" -w -m fast stop
+            fi
+            rm -rf -- "$dir"
+          }
+          trap cleanup EXIT
+          "$PG_BIN/initdb" -D "$dir/data" --username=vo --encoding=UTF8 --no-locale --auth-local=trust --auth-host=reject
+          "$PG_BIN/pg_ctl" -D "$dir/data" -l "$dir/server.log" -o "-c listen_addresses='' -k $dir -p 5432" -w start
+          export VIBEONE_TEST_DSN="host=$dir port=5432 dbname=postgres user=vo sslmode=disable"
+          go test -race -count=1 ./...
+      - name: Verify human delivery, plugins and read-only review
+        run: |
+          npm run typecheck
+          node apps/web/cluster/build.mjs
+          node apps/web/cluster/verify.mjs
+          node apps/web/cluster/verify-plugins.mjs
+          node apps/web/cluster/verify-review.mjs
+      - name: Verify two replicas with synthetic records
+        run: node --experimental-strip-types scripts/load-lab.ts --cluster --size 110 --clients 4 --cycles 2 --start direct
+
+  compose:
+    name: Container and separate plugin export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DOCKER_BUILDKIT: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and exercise an isolated deployment
+        run: |
+          docker compose version
+          docker build -f deploy/cluster/Dockerfile -t vibeone-cluster:local .
+          python3 -I deploy/cluster/verify.py
+      - name: Check the optional plugin packages byte for byte
+        run: |
+          docker build -f deploy/cluster/Dockerfile --target plugins --output "type=local,dest=$RUNNER_TEMP/plugins" .
+          diff -rq examples/cluster-plugins "$RUNNER_TEMP/plugins"

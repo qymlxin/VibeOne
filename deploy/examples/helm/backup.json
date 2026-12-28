@@ -1,0 +1,10 @@
+{
+  "action": "backup",
+  "namespace": "vo-helm",
+  "snapshot": "weekly",
+  "image": "registry.corp.test/team/vibeone@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "pullSecret": "",
+  "archive": "orders-archive",
+  "keySecret": "orders-sign",
+  "source": "orders-data"
+}

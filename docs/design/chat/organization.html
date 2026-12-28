@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" /><title>
+    VibeOne · 项目与分组
+  </title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fg: light-dark(#17191e, #eff1f6);
+      --muted: light-dark(#606978, #a2acb9);
+      --accent: light-dark(#2551cd, #a0bcff);
+      --surface: light-dark(white, #21232b);
+      --line: light-dark(#e4e6ea, #343944);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none;
+    }
+    body {
+      margin: 0;
+      display: flex;
+      gap: 28px;
+      flex-wrap: wrap;
+      padding: clamp(12px, 4vw, 50px);
+      background: light-dark(#f5f6f7, #17191c);
+      font: 14px/1.55 system-ui;
+      color: var(--fg);
+    }
+    section {
+      width: min(100%, 388px);
+      align-self: start;
+      border: 1px solid var(--line);
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--surface);
+    }
+    aside {
+      width: min(100%, 248px);
+    }
+    h3 {
+      margin: 0 0 12px;
+    }
+    h4,
+    small {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+      margin: 16px 0 4px;
+    }
+    button,
+    input {
+      font: inherit;
+      border: 0;
+      color: inherit;
+      background: transparent;
+      border-radius: 9px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-pressed='true'],
+    b {
+      background: #406ee416;
+      color: var(--accent);
+    }
+    button:focus-visible,
+    input:focus {
+      outline: 2px solid var(--accent);
+    }
+    b {
+      border-radius: 7px;
+      font-size: 11px;
+      padding: 6px;
+      min-width: 28px;
+      text-align: center;
+    }
+    input {
+      border: 1px solid var(--line);
+      width: 100%;
+    }
+    div {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+    div > button:first-child {
+      flex: 1;
+    }
+    div small {
+      margin: 0 0 0 auto;
+    }
+    #move {
+      background: #3564f5;
+      color: white;
+      margin-top: 10px;
+      justify-content: center;
+      width: 100%;
+    }
+    #group {
+      margin-top: 13px;
+    }
+    #record {
+      padding: 10px 22px;
+    }
+    button:disabled {
+      opacity: 0.45;
+    }
+    span {
+      overflow-wrap: anywhere;
+    }
+  </style>
+  <section>
+    <h3>切换项目</h3>
+    <input type="search" aria-label="搜索项目" placeholder="搜索项目名称或 ID" />
+    <h4>置顶项目</h4>
+    <div>
+      <button><b>VO</b> VibeOne <small>VO · 当前</small></button
+      ><button aria-label="置顶" id="pin" aria-pressed="true">●</button>
+    </div>
+    <h4>最近访问</h4>
+    <div>
+      <button><b>支付</b>支付中台 <small>PAY</small></button
+      ><button aria-label="置顶支付">○</button>
+    </div>
+  </section>
+  <aside>
+    <h3>项目成员</h3>
+    <div>
+      <button><b>管</b>管家<small>Codex</small></button><button>···</button>
+    </div>
+    <button id="group" aria-expanded="true">
+      ⌄ <span id="label">体验走查</span> <small>1</small>
+    </button>
+    <div id="record">
+      <button><b>设</b>设计评审</button><button>···</button>
+    </div>
+  </aside>
+  <section>
+    <h3>整理成员</h3>
+    <div>设计评审</div>
+    <label><input style="width: auto; display: inline" type="checkbox" /> 在本机置顶</label>
+    <h4><label for="name">展示分组</label></h4>
+    <input id="name" value="体验走查" placeholder="留空以移出分组" /><small
+      >仅调整本机列表，不改变成员权限。</small
+    >
+    <button id="move">保存整理</button>
+  </section>
+  <script>
+    const find = (id) => document.getElementById(id)
+    find('pin').onclick = (e) =>
+      e.currentTarget.setAttribute(
+        'aria-pressed',
+        e.currentTarget.getAttribute('aria-pressed') !== 'true',
+      )
+    find('group').onclick = () =>
+      find('group').setAttribute('aria-expanded', !(find('record').hidden = !find('record').hidden))
+    find('name').oninput = (e) =>
+      (find('move').disabled = Array.from(e.target.value.trim()).length > 24)
+    find('move').onclick = () =>
+      (find('label').textContent = find('name').value.trim() || '其他成员')
+  </script>
+</html>

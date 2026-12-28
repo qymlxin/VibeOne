@@ -1,0 +1,10 @@
+{
+  "id": "dev.vibeone.review-assist",
+  "name": "AI 辅助评审",
+  "description": "在需求概览中请求只读评审建议。需要项目配置独立的官方 SDK 执行器，正式审批由成员完成。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["workspace.read", "review.assist"],
+  "panels": [{ "id": "review", "title": "AI 辅助评审" }]
+}

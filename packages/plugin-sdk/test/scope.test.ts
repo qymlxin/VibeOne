@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Registry, Scope } from '../dist/index.js';
+import { Registry, Scope } from '../src/index.ts';
 
 test('scope cleans up in reverse order, once, even if a disposer fails', async () => {
   const scope = new Scope();

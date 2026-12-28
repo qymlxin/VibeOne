@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VibeOne · 工作台分栏原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--fg);
+        background: var(--sidebar);
+        font: 14px/1.7 system-ui;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 6px 10px;
+        border-radius: 9px;
+      }
+      button:hover,
+      .active {
+        color: var(--selected-fg);
+        background: var(--selected);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--ring);
+      }
+      header,
+      footer,
+      #stage,
+      section {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      header,
+      footer {
+        padding: 11px 15px;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      header strong,
+      footer span {
+        margin-right: auto;
+      }
+      #stage {
+        height: calc(100dvh - 112px);
+        min-height: 380px;
+        align-items: stretch;
+        gap: 0;
+        overflow: hidden;
+      }
+      #rail,
+      #tools {
+        flex: none;
+        width: 54px;
+        background: var(--rail-bg);
+        padding: 15px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 13px;
+        font-size: 18px;
+      }
+      #tools {
+        width: 46px;
+        background: transparent;
+      }
+      small,
+      footer,
+      output {
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+      aside,
+      article {
+        overflow: hidden;
+        flex: none;
+      }
+      aside > * {
+        margin: 12px;
+      }
+      aside p {
+        padding: 7px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+      }
+      h2 {
+        font-size: 16px;
+      }
+      h3 {
+        font-size: 14px;
+      }
+      aside div,
+      article div {
+        min-width: 176px;
+      }
+      article {
+        padding: 0 16px;
+      }
+      section {
+        padding: 13px 16px;
+        border-bottom: 1px solid var(--border);
+      }
+      section strong {
+        flex: 1;
+      }
+      main {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 13px;
+      }
+      main div {
+        flex: 1;
+        width: min(580px, 90%);
+        margin: 24px auto;
+      }
+      main p.active {
+        margin-left: auto;
+        width: fit-content;
+        border-radius: 12px;
+        background: var(--user-bubble);
+        color: var(--user-bubble-fg);
+        padding: 9px 14px;
+      }
+      main label {
+        align-self: center;
+        width: min(600px, 90%);
+        margin-bottom: 24px;
+        border: 1px solid var(--border-strong);
+        border-radius: 18px;
+        padding: 15px 19px 34px;
+        color: var(--fg-muted);
+      }
+      [role='separator'] {
+        flex: none;
+        position: relative;
+        width: 10px;
+        margin: 0 -5px;
+        cursor: col-resize;
+        outline: none;
+        touch-action: none;
+      }
+      [role='separator']::before {
+        content: '';
+        position: absolute;
+        top: 42%;
+        bottom: 42%;
+        left: 4px;
+        width: 2px;
+        background: var(--border-strong);
+        border-radius: 2px;
+      }
+      [role='separator']:is(:hover, :focus-visible, [data-moving])::before {
+        background: var(--primary);
+        top: 9px;
+        bottom: 9px;
+        width: 3px;
+      }
+      dialog {
+        background: var(--bg);
+        color: inherit;
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        width: min(320px, 92vw);
+      }
+      dialog::backdrop {
+        background: #0005;
+      }
+      #drawer,
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 759px) {
+        #rail,
+        #tools,
+        footer span {
+          display: none;
+        }
+        #drawer {
+          display: block;
+        }
+        #stage {
+          height: calc(100dvh - 152px);
+        }
+        main {
+          border-radius: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>VibeOne · 分栏原型</strong><button id="drawer">导航</button
+      ><button id="info">对话详情</button><button id="ref">对照阅读</button
+      ><button id="theme">切换外观</button>
+    </header>
+    <div id="stage">
+      <div id="rail">
+        <img width="26" src="../../../assets/brand/vibeone-stacked-mark.svg" alt="VibeOne" /><button
+          id="list"
+          aria-label="对话列表"
+        >
+          ☷
+        </button>
+      </div>
+      <aside id="left">
+        <div>
+          <h2>对话</h2>
+          <small>团队空间</small>
+          <p class="active">交付前的检查</p>
+          <p>导航可用性评审</p>
+          <p>本地工作区</p>
+        </div>
+      </aside>
+      <div
+        id="start"
+        role="separator"
+        aria-orientation="vertical"
+        tabindex="0"
+        aria-label="对话列表"
+        aria-controls="left"
+        title="拖动调整，双击收放"
+      ></div>
+      <main>
+        <section><strong>交付前的检查</strong><small>2 人</small></section>
+        <div>
+          <p class="active">请核对本次发布范围。</p>
+          <h3>评审员</h3>
+          <p>先看导航，再并排核对之前的记录。收起对照栏后可以从同一位置继续。</p>
+        </div>
+        <label>输入消息…</label>
+      </main>
+      <div
+        id="end"
+        role="separator"
+        aria-orientation="vertical"
+        tabindex="0"
+        aria-label="对话详情"
+        aria-controls="right"
+        title="拖动调整，双击收放"
+      ></div>
+      <article id="right">
+        <div>
+          <h2 id="label">对话详情</h2>
+          <p id="content">成员 · 评审员</p>
+          <small>交付前的检查</small>
+        </div>
+      </article>
+      <div id="tools"><button id="toggle" aria-label="切换右栏">◫</button></div>
+    </div>
+    <footer><span>拖动边缘调整 · 双击收放 · 方向键微调 · Esc 取消</span><output></output></footer>
+    <dialog>
+      <h2></h2>
+      <p></p>
+      <button id="close">关闭</button>
+    </dialog>
+    <script>
+      const el = (id) => document.getElementById(id)
+      const panes = [el('left'), el('right')],
+        bars = [el('start'), el('end')]
+      let active = 'info',
+        drag
+      const min = [200, 280],
+        widths = [246, 300],
+        visible = [true, true]
+      const mobile = () => innerWidth < 760
+      const hasRight = () => innerWidth >= (active === 'info' ? 1000 : 1180)
+      const label = () => el(active).textContent
+      function render() {
+        const room = innerWidth - 500,
+          right = hasRight() && visible[1],
+          left = !mobile() && visible[0]
+        let sizes = [left ? Math.min(480, widths[0], room - (right ? 280 : 0)) : 0, 0]
+        if (right) sizes[1] = Math.min(widths[1], room - sizes[0])
+        if (drag) sizes[drag.i] = drag.value > min[drag.i] / 2 ? drag.value : 0
+        sizes.forEach((size, i) => {
+          const pane = panes[i],
+            bar = bars[i]
+          bar.hidden = i ? !hasRight() : mobile()
+          pane.hidden = !size
+          pane.style.width = size + 'px'
+          pane.style.opacity = Math.max(0, (2 * size) / min[i] - 1)
+          bar.setAttribute('aria-valuemin', 0)
+          bar.setAttribute('aria-valuenow', size)
+          bar.setAttribute('aria-valuemax', Math.min(i ? room : 480, room - sizes[1 - i]))
+        })
+        el('end').setAttribute('aria-label', label())
+        el('label').textContent = label()
+        el('content').textContent = active === 'info' ? '成员 · 评审员' : '只读 · 导航可用性评审'
+        document.querySelector('output').textContent = mobile()
+          ? '窄屏 · 抽屉导航'
+          : '会话 ' + sizes[0] + ' px · ' + label() + ' ' + sizes[1] + ' px'
+      }
+      function stop(save = false) {
+        if (!drag) return
+        const { i, value, id } = drag
+        if (save) {
+          visible[i] = value > min[i] / 2
+          if (visible[i]) widths[i] = Math.max(min[i], value)
+        }
+        drag = null
+        const bar = bars[i]
+        delete bar.dataset.moving
+        if (bar.hasPointerCapture(id)) bar.releasePointerCapture(id)
+        render()
+      }
+      function toggle(i) {
+        visible[i] = !visible[i]
+        render()
+      }
+      bars.forEach((bar, i) => {
+        const max = () => Number(bar.getAttribute('aria-valuemax')),
+          value = () => Number(bar.getAttribute('aria-valuenow'))
+        bar.onpointerdown = (e) => {
+          if (drag || e.button !== 0 || !e.isPrimary) return
+          e.preventDefault()
+          bar.focus()
+          bar.setPointerCapture(e.pointerId)
+          bar.dataset.moving = ''
+          drag = {
+            i,
+            id: e.pointerId,
+            start: e.clientX,
+            initial: value(),
+            value: value(),
+            max: max(),
+          }
+        }
+        bar.onpointermove = (e) => {
+          if (drag?.id !== e.pointerId) return
+          drag.value = Math.round(
+            Math.min(drag.max, Math.max(0, drag.initial + (i ? -1 : 1) * (e.clientX - drag.start))),
+          )
+          render()
+        }
+        bar.onpointerup = (e) => {
+          if (drag?.id === e.pointerId) stop(true)
+        }
+        bar.onpointercancel = bar.onlostpointercapture = () => stop()
+        bar.ondblclick = () => toggle(i)
+        bar.onkeydown = (e) => {
+          if (drag) return
+          if (e.key === 'Home') visible[i] = false
+          else if (e.key === 'End') {
+            visible[i] = true
+            widths[i] = max()
+          } else if (e.key === 'Enter' || e.key === ' ') {
+            toggle(i)
+          } else if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+            const step = (i ? -1 : 1) * (e.key === 'ArrowRight' ? 24 : -24)
+            if (!visible[i]) visible[i] = step > 0
+            else widths[i] = Math.min(max(), Math.max(min[i], value() + step))
+          } else return
+          e.preventDefault()
+          render()
+        }
+      })
+      window.onkeydown = (e) => {
+        if (e.key === 'Escape') stop()
+      }
+      window.onblur = () => stop()
+      window.onresize = () => {
+        stop()
+        render()
+      }
+      el('theme').onclick = () => document.body.classList.toggle('dark')
+      el('list').onclick = () => toggle(0)
+      el('toggle').onclick = () => (hasRight() ? toggle(1) : show(active))
+      function show(type) {
+        const drawer = type === 'drawer'
+        if (!drawer && innerWidth >= (type === 'info' ? 1000 : 1180)) {
+          active = type
+          visible[1] = true
+          render()
+          return
+        }
+        const dialog = document.querySelector('dialog')
+        dialog.querySelector('h2').textContent = el(type).textContent
+        dialog.querySelector('p').textContent = drawer
+          ? '交付前的检查 · 导航可用性评审'
+          : type === 'info'
+            ? '成员 · 评审员'
+            : '只读 · 导航可用性评审'
+        dialog.showModal()
+      }
+      for (const type of ['info', 'ref', 'drawer']) el(type).onclick = () => show(type)
+      el('close').onclick = () => document.querySelector('dialog').close()
+      render()
+    </script>
+  </body>
+</html>

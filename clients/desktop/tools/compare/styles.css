@@ -1,0 +1,56 @@
+.snapshot-compare {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.snapshot-compare form {
+  display: flex;
+  gap: 4px;
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.snapshot-compare input,
+.snapshot-compare .path-line > div {
+  flex: 1;
+  min-width: 0;
+}
+.snapshot-compare button {
+  flex: none;
+}
+.snapshot-compare .path-line b {
+  overflow-wrap: anywhere;
+}
+.snapshot-compare .path-line small {
+  display: block;
+  white-space: normal;
+  font-size: 11px;
+}
+.snapshot-compare > small,
+.snapshot-compare > p,
+.plain-review {
+  display: block;
+  padding: 8px 12px;
+  margin: 0;
+}
+.snapshot-compare > small {
+  background: var(--bg-subtle);
+}
+.apply-snapshot:enabled {
+  color: white;
+  background: var(--primary);
+}
+.plain-review pre {
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  padding: 8px;
+  overflow: auto;
+  margin: 4px 0;
+  max-height: 34vh;
+}
+.snapshot-compare .pierre-diff {
+  display: block;
+  min-width: 0;
+}

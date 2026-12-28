@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 对照阅读</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      font: 14px/1.56 system-ui;
+      color: var(--fg);
+      background: var(--sidebar);
+      margin: 0;
+      padding: 7px;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      height: calc(100dvh - 14px);
+    }
+    section,
+    aside {
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      padding: 16px;
+      border-radius: 12px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    aside {
+      width: clamp(290px, 32vw, 430px);
+    }
+    header,
+    #tabs,
+    footer {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    header {
+      justify-content: space-between;
+    }
+    #tabs {
+      border-bottom: 1px solid var(--border);
+      padding: 0 0 5px;
+    }
+    button {
+      font: inherit;
+      font-size: 13px;
+      color: inherit;
+      cursor: pointer;
+      border: 0;
+      background: transparent;
+      border-radius: 8px;
+      padding: 6px 9px;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    [aria-selected='true'],
+    .brand {
+      background: var(--selected);
+      color: var(--selected-fg);
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      margin-top: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: inherit;
+      font: inherit;
+      padding: 14px;
+    }
+    small {
+      color: var(--fg-muted);
+    }
+    p {
+      background: var(--user-bubble);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    dialog {
+      width: min(420px, calc(100vw - 28px));
+      color: inherit;
+      background: var(--bg);
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      padding: 18px;
+    }
+    dialog::backdrop {
+      background: #11182855;
+    }
+    dialog[open] {
+      display: grid;
+      gap: 14px;
+    }
+    dialog footer {
+      justify-content: flex-end;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 740px) {
+      aside {
+        width: auto;
+        max-height: 90dvh;
+        position: absolute;
+        inset: 10vh 14px auto;
+        box-shadow: 0 0 0 100vmax #070a1244;
+      }
+    }
+  </style>
+  <main>
+    <section>
+      <header><strong id="title">上线计划</strong><button id="read">对照阅读</button></header>
+      <div id="tabs" role="tablist">
+        <button role="tab" aria-selected="true">上线计划</button
+        ><button role="tab" aria-selected="false">告警排查</button>
+      </div>
+      <p>批量重试如何避免高峰期流量翻倍？</p>
+      <strong>架构师</strong>
+      <div>先核对客户端和网关的重试层数，再依据流量预算设置次数上限。</div>
+      <footer>
+        <button>引用</button><button id="fork">引用新建</button
+        ><button id="retry">恢复到草稿</button>
+      </footer>
+      <textarea rows="4" id="draft">发布前还需要确认</textarea>
+    </section>
+    <aside>
+      <header><small>对照 · 只读</small><button id="close">关闭对照</button></header>
+      <strong>网关配置评审</strong>
+      <footer>
+        <button id="prev">上一页</button><small id="range">41–80 / 80</small
+        ><button id="now">最新</button>
+      </footer>
+      <p>失败重试的边界是什么？</p>
+      <div>网关上只保留一次回退，客户端增加随机延迟。</div>
+      <footer><button class="brand" id="quote">引用到主草稿</button></footer>
+    </aside>
+  </main>
+  <dialog id="review">
+    <strong id="label"></strong>
+    <textarea rows="5" id="selected" aria-label="核对正文"></textarea>
+    <small id="scope"></small>
+    <footer><button id="back">取消</button><button class="brand" id="accept"></button></footer>
+  </dialog>
+  <script>
+    if (matchMedia('(prefers-color-scheme:dark)').matches)
+      document.documentElement.classList.add('dark')
+    const el = (id) => document.getElementById(id),
+      tabs = [...document.querySelectorAll('[role=tab]')],
+      side = document.querySelector('aside')
+    el('close').onclick = () => {
+      side.hidden = true
+      el('read').focus()
+    }
+    el('read').onclick = () => {
+      side.hidden = false
+      el('close').focus()
+    }
+    el('prev').onclick = () => (el('range').textContent = '1–40 / 80')
+    el('now').onclick = () => (el('range').textContent = '41–80 / 80')
+    el('quote').onclick = () => {
+      el('draft').value += '\n> 网关上只保留一次回退，客户端增加随机延迟。'
+      el('close').click()
+    }
+    const panel = el('review')
+    function review(create) {
+      el('label').textContent = create ? '从引用新建对话' : '恢复到草稿 · 架构师'
+      el('selected').value = create
+        ? '> 先核对客户端和网关的重试层数。'
+        : '批量重试如何避免高峰期流量翻倍？'
+      el('scope').textContent = create
+        ? '确认成员后仅新建草稿。'
+        : '追加到现有草稿，接收人改为架构师。不会恢复原任务的图片、强度或多人指派。'
+      el('accept').textContent = create ? '创建对话' : '追加到草稿'
+      el('accept').disabled = false
+      el('selected').oninput = () => (el('accept').disabled = !el('selected').value.trim())
+      el('accept').onclick = () => {
+        panel.close()
+        if (create) {
+          el('title').textContent = '新对话'
+          el('draft').value = el('selected').value
+        } else el('draft').value += '\n' + el('selected').value
+        el('draft').focus()
+      }
+      panel.showModal()
+    }
+    el('retry').onclick = () => review(false)
+    el('fork').onclick = () => review(true)
+    el('back').onclick = () => panel.close()
+    let n = 0,
+      values = [el('draft').value, '第二份草稿']
+    tabs.forEach((tab, i) => {
+      tab.onclick = () => {
+        values[n] = el('draft').value
+        n = i
+        el('draft').value = values[i]
+        el('title').textContent = tab.textContent
+        tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)))
+        tab.focus()
+      }
+      tab.onkeydown = (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') tabs[1 - i].click()
+      }
+    })
+  </script>
+</html>

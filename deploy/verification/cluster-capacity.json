@@ -1,0 +1,1923 @@
+{
+  "comparisonRevision": "a7d988bd2a54fcac3e42fae80228401476060902",
+  "longHarnessRevision": "50ab62937ee95de10a52d80c6e11ff55ea9d0335",
+  "environment": {
+    "host": "Apple M4 24 GiB",
+    "os": "macOS 26.6.2 arm64",
+    "node": "22.22.0",
+    "go": "1.26.12",
+    "postgresql": "16.15",
+    "nginx": "1.27.5",
+    "traefik": "3.8.3"
+  },
+  "runs": {
+    "old-traefik-a": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 10.5,
+      "shutdownAndVerificationMs": 920.37,
+      "requestsPerSecond": 274.34,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 136.34,
+        "p95": 195.56,
+        "p99": 815.09,
+        "max": 4427.69
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 1085.75,
+          "p95": 3923.3,
+          "p99": 4265.67,
+          "max": 4265.67
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 143.31,
+          "p95": 193.04,
+          "p99": 302.11,
+          "max": 358.09
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 149.15,
+          "p95": 2404.31,
+          "p99": 3923.3,
+          "max": 4265.67
+        },
+        "active": {
+          "count": 240,
+          "p50": 142.67,
+          "p95": 265.24,
+          "p99": 339.2,
+          "max": 4427.69
+        },
+        "mine": {
+          "count": 240,
+          "p50": 132.33,
+          "p95": 186.38,
+          "p99": 212.77,
+          "max": 329.82
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 137.41,
+          "p95": 188.99,
+          "p99": 216.66,
+          "max": 346.58
+        },
+        "releases": {
+          "count": 240,
+          "p50": 136.04,
+          "p95": 189.25,
+          "p99": 216.8,
+          "max": 317.13
+        },
+        "search": {
+          "count": 240,
+          "p50": 139.95,
+          "p95": 191.52,
+          "p99": 244.21,
+          "max": 360.76
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 133.95,
+          "p95": 188.87,
+          "p99": 212.97,
+          "max": 363.83
+        },
+        "detail": {
+          "count": 240,
+          "p50": 129.81,
+          "p95": 180.22,
+          "p99": 207.97,
+          "max": 343.78
+        },
+        "write": {
+          "count": 240,
+          "p50": 135.65,
+          "p95": 185.16,
+          "p99": 216.27,
+          "max": 313.82
+        },
+        "replay": {
+          "count": 240,
+          "p50": 135.28,
+          "p95": 184.82,
+          "p99": 212.72,
+          "max": 304.22
+        },
+        "intake": {
+          "count": 240,
+          "p50": 131.41,
+          "p95": 189.3,
+          "p99": 309.6,
+          "max": 352.24
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 134.22,
+          "p95": 185.32,
+          "p99": 264.13,
+          "max": 389.89
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 4424,
+        "active": 8115,
+        "mine": 9756,
+        "reviews": 8177,
+        "releases": 10632,
+        "search": 9657,
+        "backlog": 3914,
+        "detail": 5350,
+        "write": 68,
+        "replay": 68,
+        "intake": 91,
+        "duplicate": 90
+      },
+      "server": {
+        "connectionEvents": 47,
+        "connectionSinceStartMs": {
+          "count": 47,
+          "p50": 1090.02,
+          "p95": 3749.37,
+          "p99": 4101.21,
+          "max": 4101.21
+        },
+        "workspaceRequestToFinishMs": {
+          "count": 240,
+          "p50": 6.09,
+          "p95": 7.08,
+          "p99": 7.94,
+          "max": 10.07
+        }
+      },
+      "bytes": 158662656,
+      "eventLoopP99Ms": 185.34,
+      "tickets": 241,
+      "comments": 241,
+      "integrity": "ok"
+    },
+    "new-traefik-a": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 0.7,
+      "shutdownAndVerificationMs": 1977.91,
+      "requestsPerSecond": 4127.08,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 10.21,
+        "p95": 23.76,
+        "p99": 32.14,
+        "max": 48.29
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 27.25,
+          "p95": 43.06,
+          "p99": 48.29,
+          "max": 48.29
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 9.56,
+          "p95": 19.93,
+          "p99": 31.39,
+          "max": 31.76
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 10.62,
+          "p95": 35.25,
+          "p99": 43.06,
+          "max": 48.29
+        },
+        "active": {
+          "count": 240,
+          "p50": 10.23,
+          "p95": 20.12,
+          "p99": 29,
+          "max": 30.28
+        },
+        "mine": {
+          "count": 240,
+          "p50": 12.06,
+          "p95": 22.6,
+          "p99": 30.6,
+          "max": 31.54
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 11.99,
+          "p95": 23.52,
+          "p99": 29.24,
+          "max": 30.25
+        },
+        "releases": {
+          "count": 240,
+          "p50": 11.58,
+          "p95": 22.54,
+          "p99": 26.49,
+          "max": 29.99
+        },
+        "search": {
+          "count": 240,
+          "p50": 17.61,
+          "p95": 32.21,
+          "p99": 36.24,
+          "max": 37.63
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 9.67,
+          "p95": 20.5,
+          "p99": 22.9,
+          "max": 30.49
+        },
+        "detail": {
+          "count": 240,
+          "p50": 8.37,
+          "p95": 16.55,
+          "p99": 18.25,
+          "max": 23.12
+        },
+        "write": {
+          "count": 240,
+          "p50": 8.79,
+          "p95": 15.43,
+          "p99": 18.64,
+          "max": 23.28
+        },
+        "replay": {
+          "count": 240,
+          "p50": 8.32,
+          "p95": 14.31,
+          "p99": 18.22,
+          "max": 19.41
+        },
+        "intake": {
+          "count": 240,
+          "p50": 7.83,
+          "p95": 14.28,
+          "p99": 18.22,
+          "max": 20.89
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 8.75,
+          "p95": 14.32,
+          "p99": 17.66,
+          "max": 17.99
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 3027,
+        "active": 8116,
+        "mine": 9757,
+        "reviews": 8178,
+        "releases": 10633,
+        "search": 9658,
+        "backlog": 3915,
+        "detail": 5161,
+        "write": 59,
+        "replay": 59,
+        "intake": 92,
+        "duplicate": 91
+      },
+      "verifiedQueues": {
+        "active": 10000,
+        "mine": 208,
+        "reviews": 5000,
+        "releases": 15000,
+        "search": 1087,
+        "backlog": 10000
+      },
+      "cluster": true,
+      "server": {
+        "runtime": "go",
+        "replicas": 2,
+        "database": "postgresql",
+        "restartedReplicas": 2,
+        "pageChecksums": "ok"
+      },
+      "bytes": 99286039,
+      "requirements": 25000,
+      "audit": 25482,
+      "tickets": 241,
+      "comments": 241,
+      "requests": 241,
+      "receipts": 241,
+      "integrity": "ok"
+    },
+    "new-traefik-b": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 0.68,
+      "shutdownAndVerificationMs": 1963.14,
+      "requestsPerSecond": 4209.89,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 9.69,
+        "p95": 25.32,
+        "p99": 34.44,
+        "max": 46.5
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 31.25,
+          "p95": 45.38,
+          "p99": 46.5,
+          "max": 46.5
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 8.95,
+          "p95": 18.5,
+          "p99": 25.21,
+          "max": 26.15
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 9.74,
+          "p95": 37.2,
+          "p99": 45.38,
+          "max": 46.5
+        },
+        "active": {
+          "count": 240,
+          "p50": 9.98,
+          "p95": 19.83,
+          "p99": 26.16,
+          "max": 29.05
+        },
+        "mine": {
+          "count": 240,
+          "p50": 11.33,
+          "p95": 18.99,
+          "p99": 25.91,
+          "max": 29.05
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 12.6,
+          "p95": 23.09,
+          "p99": 30.04,
+          "max": 31.78
+        },
+        "releases": {
+          "count": 240,
+          "p50": 13.29,
+          "p95": 28.72,
+          "p99": 33.12,
+          "max": 37.55
+        },
+        "search": {
+          "count": 240,
+          "p50": 20.43,
+          "p95": 33.45,
+          "p99": 37.56,
+          "max": 39.01
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 8.85,
+          "p95": 19.23,
+          "p99": 21.55,
+          "max": 23.21
+        },
+        "detail": {
+          "count": 240,
+          "p50": 6.21,
+          "p95": 13.75,
+          "p99": 22.89,
+          "max": 23.03
+        },
+        "write": {
+          "count": 240,
+          "p50": 7.74,
+          "p95": 19.18,
+          "p99": 23.55,
+          "max": 24.95
+        },
+        "replay": {
+          "count": 240,
+          "p50": 6.05,
+          "p95": 14.54,
+          "p99": 18.29,
+          "max": 27.45
+        },
+        "intake": {
+          "count": 240,
+          "p50": 6.63,
+          "p95": 13.24,
+          "p99": 16.8,
+          "max": 21.73
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 7.9,
+          "p95": 13.33,
+          "p99": 21.8,
+          "max": 29.43
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 3027,
+        "active": 8116,
+        "mine": 9757,
+        "reviews": 8178,
+        "releases": 10633,
+        "search": 9658,
+        "backlog": 3915,
+        "detail": 5161,
+        "write": 59,
+        "replay": 59,
+        "intake": 92,
+        "duplicate": 91
+      },
+      "verifiedQueues": {
+        "active": 10000,
+        "mine": 208,
+        "reviews": 5000,
+        "releases": 15000,
+        "search": 1087,
+        "backlog": 10000
+      },
+      "cluster": true,
+      "server": {
+        "runtime": "go",
+        "replicas": 2,
+        "database": "postgresql",
+        "restartedReplicas": 2,
+        "pageChecksums": "ok"
+      },
+      "bytes": 99523607,
+      "requirements": 25000,
+      "audit": 25482,
+      "tickets": 241,
+      "comments": 241,
+      "requests": 241,
+      "receipts": 241,
+      "integrity": "ok"
+    },
+    "old-traefik-b": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 10.51,
+      "shutdownAndVerificationMs": 908.81,
+      "requestsPerSecond": 274.13,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 135.04,
+        "p95": 187.6,
+        "p99": 833.69,
+        "max": 4419.4
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 1091.87,
+          "p95": 3914.05,
+          "p99": 4256.3,
+          "max": 4256.3
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 142.05,
+          "p95": 184.35,
+          "p99": 263.83,
+          "max": 344.18
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 152.83,
+          "p95": 2410.61,
+          "p99": 3914.05,
+          "max": 4256.3
+        },
+        "active": {
+          "count": 240,
+          "p50": 140.96,
+          "p95": 276.01,
+          "p99": 340.68,
+          "max": 4419.4
+        },
+        "mine": {
+          "count": 240,
+          "p50": 131.4,
+          "p95": 180.96,
+          "p99": 213.97,
+          "max": 337.38
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 136.54,
+          "p95": 184.36,
+          "p99": 200.89,
+          "max": 367.25
+        },
+        "releases": {
+          "count": 240,
+          "p50": 133.54,
+          "p95": 187.48,
+          "p99": 243.39,
+          "max": 342.82
+        },
+        "search": {
+          "count": 240,
+          "p50": 138.61,
+          "p95": 187.24,
+          "p99": 283.45,
+          "max": 349.73
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 135.66,
+          "p95": 181.09,
+          "p99": 230.94,
+          "max": 339.46
+        },
+        "detail": {
+          "count": 240,
+          "p50": 128.88,
+          "p95": 177.73,
+          "p99": 200.91,
+          "max": 362.68
+        },
+        "write": {
+          "count": 240,
+          "p50": 134.54,
+          "p95": 181.42,
+          "p99": 192.03,
+          "max": 329.97
+        },
+        "replay": {
+          "count": 240,
+          "p50": 132.95,
+          "p95": 180.85,
+          "p99": 190.54,
+          "max": 305.25
+        },
+        "intake": {
+          "count": 240,
+          "p50": 130.51,
+          "p95": 178.81,
+          "p99": 303.29,
+          "max": 339.26
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 133.03,
+          "p95": 181.29,
+          "p99": 255.62,
+          "max": 331.84
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 4424,
+        "active": 8115,
+        "mine": 9756,
+        "reviews": 8177,
+        "releases": 10632,
+        "search": 9657,
+        "backlog": 3914,
+        "detail": 5350,
+        "write": 68,
+        "replay": 68,
+        "intake": 91,
+        "duplicate": 90
+      },
+      "server": {
+        "connectionEvents": 47,
+        "connectionSinceStartMs": {
+          "count": 47,
+          "p50": 1096.34,
+          "p95": 3752.69,
+          "p99": 4091.71,
+          "max": 4091.71
+        },
+        "workspaceRequestToFinishMs": {
+          "count": 240,
+          "p50": 6.14,
+          "p95": 7.02,
+          "p99": 7.61,
+          "max": 8.78
+        }
+      },
+      "bytes": 158666752,
+      "eventLoopP99Ms": 178,
+      "tickets": 241,
+      "comments": 241,
+      "integrity": "ok"
+    },
+    "old-traefik-c": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 10.49,
+      "shutdownAndVerificationMs": 906.97,
+      "requestsPerSecond": 274.68,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 133.85,
+        "p95": 188.21,
+        "p99": 831.57,
+        "max": 4416.74
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 1093.06,
+          "p95": 3911.25,
+          "p99": 4255.81,
+          "max": 4255.81
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 141.72,
+          "p95": 184,
+          "p99": 260.54,
+          "max": 266.02
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 151.41,
+          "p95": 2416.01,
+          "p99": 3911.25,
+          "max": 4255.81
+        },
+        "active": {
+          "count": 240,
+          "p50": 140.83,
+          "p95": 261.94,
+          "p99": 338.91,
+          "max": 4416.74
+        },
+        "mine": {
+          "count": 240,
+          "p50": 130.05,
+          "p95": 183.41,
+          "p99": 219.06,
+          "max": 337.83
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 132.68,
+          "p95": 183.66,
+          "p99": 275.53,
+          "max": 338.09
+        },
+        "releases": {
+          "count": 240,
+          "p50": 134.01,
+          "p95": 184.39,
+          "p99": 253.91,
+          "max": 334.54
+        },
+        "search": {
+          "count": 240,
+          "p50": 136.06,
+          "p95": 184.83,
+          "p99": 204.4,
+          "max": 364.14
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 131.28,
+          "p95": 182.66,
+          "p99": 195.96,
+          "max": 359.31
+        },
+        "detail": {
+          "count": 240,
+          "p50": 127.36,
+          "p95": 176.08,
+          "p99": 195.26,
+          "max": 319.93
+        },
+        "write": {
+          "count": 240,
+          "p50": 134.28,
+          "p95": 184.34,
+          "p99": 198.87,
+          "max": 338.28
+        },
+        "replay": {
+          "count": 240,
+          "p50": 133.07,
+          "p95": 183.34,
+          "p99": 269.68,
+          "max": 329.87
+        },
+        "intake": {
+          "count": 240,
+          "p50": 129.94,
+          "p95": 179.48,
+          "p99": 269.92,
+          "max": 282.88
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 131.25,
+          "p95": 186.86,
+          "p99": 203.95,
+          "max": 273.74
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 4424,
+        "active": 8115,
+        "mine": 9756,
+        "reviews": 8177,
+        "releases": 10632,
+        "search": 9657,
+        "backlog": 3914,
+        "detail": 5350,
+        "write": 68,
+        "replay": 68,
+        "intake": 91,
+        "duplicate": 90
+      },
+      "server": {
+        "connectionEvents": 47,
+        "connectionSinceStartMs": {
+          "count": 47,
+          "p50": 1097.71,
+          "p95": 3750.09,
+          "p99": 4092.52,
+          "max": 4092.52
+        },
+        "workspaceRequestToFinishMs": {
+          "count": 240,
+          "p50": 6.2,
+          "p95": 7.17,
+          "p99": 7.71,
+          "max": 7.8
+        }
+      },
+      "bytes": 158658560,
+      "eventLoopP99Ms": 182.32,
+      "tickets": 241,
+      "comments": 241,
+      "integrity": "ok"
+    },
+    "new-traefik-c": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 0.69,
+      "shutdownAndVerificationMs": 1959.64,
+      "requestsPerSecond": 4195.75,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 9.42,
+        "p95": 23.42,
+        "p99": 36.27,
+        "max": 59.93
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 36.31,
+          "p95": 58.45,
+          "p99": 59.93,
+          "max": 59.93
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 8.46,
+          "p95": 19.79,
+          "p99": 29.4,
+          "max": 29.92
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 9.43,
+          "p95": 47,
+          "p99": 58.45,
+          "max": 59.93
+        },
+        "active": {
+          "count": 240,
+          "p50": 10.06,
+          "p95": 21.39,
+          "p99": 30.87,
+          "max": 31.25
+        },
+        "mine": {
+          "count": 240,
+          "p50": 11.23,
+          "p95": 23.64,
+          "p99": 31.87,
+          "max": 34.45
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 12.87,
+          "p95": 22.98,
+          "p99": 30.65,
+          "max": 31.73
+        },
+        "releases": {
+          "count": 240,
+          "p50": 12.76,
+          "p95": 21.81,
+          "p99": 26.51,
+          "max": 32.2
+        },
+        "search": {
+          "count": 240,
+          "p50": 16.82,
+          "p95": 31,
+          "p99": 37.31,
+          "max": 42.33
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 10.69,
+          "p95": 19.86,
+          "p99": 25.52,
+          "max": 29.82
+        },
+        "detail": {
+          "count": 240,
+          "p50": 7.23,
+          "p95": 14.99,
+          "p99": 18.96,
+          "max": 22.85
+        },
+        "write": {
+          "count": 240,
+          "p50": 7.84,
+          "p95": 15.36,
+          "p99": 18.09,
+          "max": 23.38
+        },
+        "replay": {
+          "count": 240,
+          "p50": 6.79,
+          "p95": 14.35,
+          "p99": 16.74,
+          "max": 18.9
+        },
+        "intake": {
+          "count": 240,
+          "p50": 6.86,
+          "p95": 14.91,
+          "p99": 19.86,
+          "max": 21.86
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 7.62,
+          "p95": 14.25,
+          "p99": 19.03,
+          "max": 21.17
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 3027,
+        "active": 8116,
+        "mine": 9757,
+        "reviews": 8178,
+        "releases": 10633,
+        "search": 9658,
+        "backlog": 3915,
+        "detail": 5161,
+        "write": 59,
+        "replay": 59,
+        "intake": 92,
+        "duplicate": 91
+      },
+      "verifiedQueues": {
+        "active": 10000,
+        "mine": 208,
+        "reviews": 5000,
+        "releases": 15000,
+        "search": 1087,
+        "backlog": 10000
+      },
+      "cluster": true,
+      "server": {
+        "runtime": "go",
+        "replicas": 2,
+        "database": "postgresql",
+        "restartedReplicas": 2,
+        "pageChecksums": "ok"
+      },
+      "bytes": 100350999,
+      "requirements": 25000,
+      "audit": 25482,
+      "tickets": 241,
+      "comments": 241,
+      "requests": 241,
+      "receipts": 241,
+      "integrity": "ok"
+    },
+    "old-direct-a": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 10.32,
+      "shutdownAndVerificationMs": 386.98,
+      "requestsPerSecond": 279.14,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 131.22,
+        "p95": 183.66,
+        "p99": 808.41,
+        "max": 4395.08
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 1150.73,
+          "p95": 4046.79,
+          "p99": 4395.08,
+          "max": 4395.08
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 141.78,
+          "p95": 182.74,
+          "p99": 196.75,
+          "max": 256.02
+        }
+      },
+      "gateway": null,
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 150.64,
+          "p95": 2530.55,
+          "p99": 4046.79,
+          "max": 4395.08
+        },
+        "active": {
+          "count": 240,
+          "p50": 139.59,
+          "p95": 273.79,
+          "p99": 333.65,
+          "max": 348.51
+        },
+        "mine": {
+          "count": 240,
+          "p50": 126.52,
+          "p95": 177.01,
+          "p99": 256.98,
+          "max": 334.28
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 129.58,
+          "p95": 180.59,
+          "p99": 258.37,
+          "max": 325.23
+        },
+        "releases": {
+          "count": 240,
+          "p50": 130.18,
+          "p95": 178.75,
+          "p99": 247,
+          "max": 344.43
+        },
+        "search": {
+          "count": 240,
+          "p50": 130,
+          "p95": 178.71,
+          "p99": 191.99,
+          "max": 375.75
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 121.94,
+          "p95": 170.66,
+          "p99": 194.72,
+          "max": 339.59
+        },
+        "detail": {
+          "count": 240,
+          "p50": 122.74,
+          "p95": 171.16,
+          "p99": 184.84,
+          "max": 319.8
+        },
+        "write": {
+          "count": 240,
+          "p50": 132.03,
+          "p95": 180.24,
+          "p99": 196.06,
+          "max": 311.91
+        },
+        "replay": {
+          "count": 240,
+          "p50": 131.29,
+          "p95": 178.93,
+          "p99": 190.53,
+          "max": 271.39
+        },
+        "intake": {
+          "count": 240,
+          "p50": 130.8,
+          "p95": 179.97,
+          "p99": 194.12,
+          "max": 260.07
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 130.09,
+          "p95": 179.68,
+          "p99": 193.98,
+          "max": 253.34
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 4424,
+        "active": 8115,
+        "mine": 9756,
+        "reviews": 8177,
+        "releases": 10632,
+        "search": 9657,
+        "backlog": 3914,
+        "detail": 5350,
+        "write": 68,
+        "replay": 68,
+        "intake": 91,
+        "duplicate": 90
+      },
+      "server": {
+        "connectionEvents": 47,
+        "connectionSinceStartMs": {
+          "count": 47,
+          "p50": 1066.14,
+          "p95": 3710.78,
+          "p99": 4048.1,
+          "max": 4048.1
+        },
+        "workspaceRequestToFinishMs": {
+          "count": 240,
+          "p50": 6.02,
+          "p95": 6.93,
+          "p99": 7.2,
+          "max": 7.41
+        }
+      },
+      "bytes": 158670848,
+      "eventLoopP99Ms": 183.11,
+      "tickets": 241,
+      "comments": 241,
+      "integrity": "ok"
+    },
+    "new-direct-a": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 0.56,
+      "shutdownAndVerificationMs": 911.42,
+      "requestsPerSecond": 5115.78,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 7.77,
+        "p95": 21.58,
+        "p99": 31.61,
+        "max": 57.66
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 20.71,
+          "p95": 37.23,
+          "p99": 41.23,
+          "max": 41.23
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 7.27,
+          "p95": 14.43,
+          "p99": 22.52,
+          "max": 24.18
+        }
+      },
+      "gateway": null,
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 8.13,
+          "p95": 24.94,
+          "p99": 37.23,
+          "max": 41.23
+        },
+        "active": {
+          "count": 240,
+          "p50": 7.97,
+          "p95": 17.21,
+          "p99": 26.31,
+          "max": 34.55
+        },
+        "mine": {
+          "count": 240,
+          "p50": 9.44,
+          "p95": 16.99,
+          "p99": 20.73,
+          "max": 22.26
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 10.98,
+          "p95": 21.2,
+          "p99": 27.22,
+          "max": 29.52
+        },
+        "releases": {
+          "count": 240,
+          "p50": 10.54,
+          "p95": 22.01,
+          "p99": 29.14,
+          "max": 35.32
+        },
+        "search": {
+          "count": 240,
+          "p50": 16.76,
+          "p95": 31.89,
+          "p99": 33.57,
+          "max": 57.66
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 7.9,
+          "p95": 19.38,
+          "p99": 21.65,
+          "max": 23.3
+        },
+        "detail": {
+          "count": 240,
+          "p50": 5.17,
+          "p95": 11.11,
+          "p99": 14.77,
+          "max": 15.16
+        },
+        "write": {
+          "count": 240,
+          "p50": 6.98,
+          "p95": 15.66,
+          "p99": 30.64,
+          "max": 45.24
+        },
+        "replay": {
+          "count": 240,
+          "p50": 4.23,
+          "p95": 12.74,
+          "p99": 15.54,
+          "max": 24.23
+        },
+        "intake": {
+          "count": 240,
+          "p50": 4.4,
+          "p95": 11.72,
+          "p99": 18.46,
+          "max": 29.96
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 5.18,
+          "p95": 11.99,
+          "p99": 34.94,
+          "max": 41.2
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 3027,
+        "active": 8116,
+        "mine": 9757,
+        "reviews": 8178,
+        "releases": 10633,
+        "search": 9658,
+        "backlog": 3915,
+        "detail": 5161,
+        "write": 59,
+        "replay": 59,
+        "intake": 92,
+        "duplicate": 91
+      },
+      "verifiedQueues": {
+        "active": 10000,
+        "mine": 208,
+        "reviews": 5000,
+        "releases": 15000,
+        "search": 1087,
+        "backlog": 10000
+      },
+      "cluster": true,
+      "server": {
+        "runtime": "go",
+        "replicas": 2,
+        "database": "postgresql",
+        "restartedReplicas": 2,
+        "pageChecksums": "ok"
+      },
+      "bytes": 99318807,
+      "requirements": 25000,
+      "audit": 25482,
+      "tickets": 241,
+      "comments": 241,
+      "requests": 241,
+      "receipts": 241,
+      "integrity": "ok"
+    },
+    "new-nginx-a": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 0.69,
+      "shutdownAndVerificationMs": 893.72,
+      "requestsPerSecond": 4151.63,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 9.92,
+        "p95": 24.71,
+        "p99": 32.42,
+        "max": 140.15
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 30.99,
+          "p95": 45.8,
+          "p99": 50.76,
+          "max": 50.76
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 8.16,
+          "p95": 20.57,
+          "p99": 27.68,
+          "max": 29.55
+        }
+      },
+      "gateway": "nginx",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 10.02,
+          "p95": 38.46,
+          "p99": 45.8,
+          "max": 50.76
+        },
+        "active": {
+          "count": 240,
+          "p50": 10.7,
+          "p95": 21.88,
+          "p99": 27.64,
+          "max": 30.93
+        },
+        "mine": {
+          "count": 240,
+          "p50": 11.81,
+          "p95": 24.48,
+          "p99": 29.91,
+          "max": 140.15
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 12.28,
+          "p95": 24.75,
+          "p99": 27.44,
+          "max": 28.42
+        },
+        "releases": {
+          "count": 240,
+          "p50": 12.73,
+          "p95": 24.62,
+          "p99": 27.99,
+          "max": 32.79
+        },
+        "search": {
+          "count": 240,
+          "p50": 17.7,
+          "p95": 29.47,
+          "p99": 33.2,
+          "max": 46.74
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 9.79,
+          "p95": 20.75,
+          "p99": 24.64,
+          "max": 26.98
+        },
+        "detail": {
+          "count": 240,
+          "p50": 7.59,
+          "p95": 12.45,
+          "p99": 18.26,
+          "max": 21.91
+        },
+        "write": {
+          "count": 240,
+          "p50": 7.53,
+          "p95": 15.91,
+          "p99": 17.85,
+          "max": 19.32
+        },
+        "replay": {
+          "count": 240,
+          "p50": 6.72,
+          "p95": 12.64,
+          "p99": 15.44,
+          "max": 15.78
+        },
+        "intake": {
+          "count": 240,
+          "p50": 6.38,
+          "p95": 13.33,
+          "p99": 16.28,
+          "max": 16.53
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 6.65,
+          "p95": 15.5,
+          "p99": 18.52,
+          "max": 18.57
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 3027,
+        "active": 8116,
+        "mine": 9757,
+        "reviews": 8178,
+        "releases": 10633,
+        "search": 9658,
+        "backlog": 3915,
+        "detail": 5161,
+        "write": 59,
+        "replay": 59,
+        "intake": 92,
+        "duplicate": 91
+      },
+      "verifiedQueues": {
+        "active": 10000,
+        "mine": 208,
+        "reviews": 5000,
+        "releases": 15000,
+        "search": 1087,
+        "backlog": 10000
+      },
+      "cluster": true,
+      "server": {
+        "runtime": "go",
+        "replicas": 2,
+        "database": "postgresql",
+        "restartedReplicas": 2,
+        "pageChecksums": "ok"
+      },
+      "bytes": 99286039,
+      "requirements": 25000,
+      "audit": 25482,
+      "tickets": 241,
+      "comments": 241,
+      "requests": 241,
+      "receipts": 241,
+      "integrity": "ok"
+    },
+    "old-nginx-a": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 9.96,
+      "shutdownAndVerificationMs": 388.09,
+      "requestsPerSecond": 289.29,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 117.85,
+        "p95": 508.9,
+        "p99": 519.98,
+        "max": 524.17
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 141.09,
+          "p95": 259.82,
+          "p99": 269.96,
+          "max": 269.96
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 140.04,
+          "p95": 255.83,
+          "p99": 283.81,
+          "max": 288.8
+        }
+      },
+      "gateway": "nginx",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 141.09,
+          "p95": 255.83,
+          "p99": 278.67,
+          "max": 288.8
+        },
+        "active": {
+          "count": 240,
+          "p50": 277.88,
+          "p95": 290.9,
+          "p99": 293.4,
+          "max": 294.89
+        },
+        "mine": {
+          "count": 240,
+          "p50": 195.16,
+          "p95": 276.92,
+          "p99": 286.11,
+          "max": 290.36
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 105.95,
+          "p95": 122.35,
+          "p99": 123.56,
+          "max": 123.7
+        },
+        "releases": {
+          "count": 240,
+          "p50": 118.37,
+          "p95": 131.97,
+          "p99": 133.9,
+          "max": 135.16
+        },
+        "search": {
+          "count": 240,
+          "p50": 322.34,
+          "p95": 496.48,
+          "p99": 512.82,
+          "max": 520.13
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 509.49,
+          "p95": 522.16,
+          "p99": 523.52,
+          "max": 524.17
+        },
+        "detail": {
+          "count": 240,
+          "p50": 260.56,
+          "p95": 477.63,
+          "p99": 497.7,
+          "max": 503.09
+        },
+        "write": {
+          "count": 240,
+          "p50": 22.26,
+          "p95": 27.38,
+          "p99": 27.87,
+          "max": 28.21
+        },
+        "replay": {
+          "count": 240,
+          "p50": 9.63,
+          "p95": 16.21,
+          "p99": 17.83,
+          "max": 18.47
+        },
+        "intake": {
+          "count": 240,
+          "p50": 9.25,
+          "p95": 16.35,
+          "p99": 17.4,
+          "max": 17.62
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 9.34,
+          "p95": 13.05,
+          "p99": 16.52,
+          "max": 17.34
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 4424,
+        "active": 8115,
+        "mine": 9756,
+        "reviews": 8177,
+        "releases": 10632,
+        "search": 9657,
+        "backlog": 3914,
+        "detail": 5350,
+        "write": 68,
+        "replay": 68,
+        "intake": 91,
+        "duplicate": 90
+      },
+      "server": {
+        "connectionEvents": 2880,
+        "connectionSinceStartMs": {
+          "count": 2880,
+          "p50": 5439.7,
+          "p95": 9935.02,
+          "p99": 9953.28,
+          "max": 9955.19
+        },
+        "workspaceRequestToFinishMs": {
+          "count": 240,
+          "p50": 5.29,
+          "p95": 6.54,
+          "p99": 7.65,
+          "max": 11.84
+        }
+      },
+      "bytes": 158101504,
+      "eventLoopP99Ms": 15.06,
+      "tickets": 241,
+      "comments": 241,
+      "integrity": "ok"
+    },
+    "old-traefik-pooled": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 5,
+      "seconds": 10.48,
+      "shutdownAndVerificationMs": 910.68,
+      "requestsPerSecond": 274.73,
+      "milliseconds": {
+        "count": 2880,
+        "p50": 137.55,
+        "p95": 208.38,
+        "p99": 759.51,
+        "max": 4386.96
+      },
+      "workspace": {
+        "start": "pooled",
+        "preparedConnections": 48,
+        "preparedConnectionsUsed": 48,
+        "preparationMs": 21.06,
+        "openingMs": {
+          "count": 48,
+          "p50": 1144.23,
+          "p95": 3969.18,
+          "p99": 4386.96,
+          "max": 4386.96
+        },
+        "subsequentMs": {
+          "count": 192,
+          "p50": 144.74,
+          "p95": 203.25,
+          "p99": 337.34,
+          "max": 368.82
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 240,
+          "p50": 150.54,
+          "p95": 2502.57,
+          "p99": 3969.18,
+          "max": 4386.96
+        },
+        "active": {
+          "count": 240,
+          "p50": 145.28,
+          "p95": 261.91,
+          "p99": 355.88,
+          "max": 411.45
+        },
+        "mine": {
+          "count": 240,
+          "p50": 132.3,
+          "p95": 198.92,
+          "p99": 214.93,
+          "max": 340.01
+        },
+        "reviews": {
+          "count": 240,
+          "p50": 136.07,
+          "p95": 207.14,
+          "p99": 286.09,
+          "max": 343.25
+        },
+        "releases": {
+          "count": 240,
+          "p50": 136.29,
+          "p95": 202.51,
+          "p99": 213.25,
+          "max": 289.24
+        },
+        "search": {
+          "count": 240,
+          "p50": 137.05,
+          "p95": 207.34,
+          "p99": 214.41,
+          "max": 328.18
+        },
+        "backlog": {
+          "count": 240,
+          "p50": 134.78,
+          "p95": 207.47,
+          "p99": 214.09,
+          "max": 332.75
+        },
+        "detail": {
+          "count": 240,
+          "p50": 128.51,
+          "p95": 199.59,
+          "p99": 274.87,
+          "max": 402.56
+        },
+        "write": {
+          "count": 240,
+          "p50": 134.54,
+          "p95": 204.14,
+          "p99": 246.57,
+          "max": 378.99
+        },
+        "replay": {
+          "count": 240,
+          "p50": 134.94,
+          "p95": 201.1,
+          "p99": 237.56,
+          "max": 303.24
+        },
+        "intake": {
+          "count": 240,
+          "p50": 133.96,
+          "p95": 203.22,
+          "p99": 328.37,
+          "max": 394.27
+        },
+        "duplicate": {
+          "count": 240,
+          "p50": 134.22,
+          "p95": 203.47,
+          "p99": 213.33,
+          "max": 314.48
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 4424,
+        "active": 8115,
+        "mine": 9756,
+        "reviews": 8177,
+        "releases": 10632,
+        "search": 9657,
+        "backlog": 3914,
+        "detail": 5350,
+        "write": 68,
+        "replay": 68,
+        "intake": 91,
+        "duplicate": 90
+      },
+      "server": {
+        "connectionEvents": 42,
+        "connectionSinceStartMs": {
+          "count": 42,
+          "p50": 1237.22,
+          "p95": 3667,
+          "p99": 3991.78,
+          "max": 3991.78
+        },
+        "workspaceRequestToFinishMs": {
+          "count": 240,
+          "p50": 6.06,
+          "p95": 7.05,
+          "p99": 7.56,
+          "max": 7.94
+        }
+      },
+      "bytes": 158658560,
+      "eventLoopP99Ms": 203.42,
+      "tickets": 241,
+      "comments": 241,
+      "integrity": "ok"
+    },
+    "new-traefik-long": {
+      "size": 25000,
+      "clients": 48,
+      "cycles": 128,
+      "seconds": 16.97,
+      "shutdownAndVerificationMs": 4192.81,
+      "requestsPerSecond": 4344.26,
+      "milliseconds": {
+        "count": 73728,
+        "p50": 9.72,
+        "p95": 21.42,
+        "p99": 29.6,
+        "max": 157.04
+      },
+      "workspace": {
+        "start": "direct",
+        "preparedConnections": 0,
+        "preparedConnectionsUsed": 0,
+        "preparationMs": 0,
+        "openingMs": {
+          "count": 48,
+          "p50": 35.02,
+          "p95": 42.19,
+          "p99": 43.68,
+          "max": 43.68
+        },
+        "subsequentMs": {
+          "count": 6096,
+          "p50": 9.99,
+          "p95": 22.43,
+          "p99": 31.33,
+          "max": 122.66
+        }
+      },
+      "gateway": "traefik",
+      "operations": {
+        "workspace": {
+          "count": 6144,
+          "p50": 10.03,
+          "p95": 22.94,
+          "p99": 38.77,
+          "max": 122.66
+        },
+        "active": {
+          "count": 6144,
+          "p50": 9.15,
+          "p95": 17.87,
+          "p99": 24.33,
+          "max": 113.28
+        },
+        "mine": {
+          "count": 6144,
+          "p50": 9.75,
+          "p95": 20.72,
+          "p99": 28.68,
+          "max": 109.17
+        },
+        "reviews": {
+          "count": 6144,
+          "p50": 10.35,
+          "p95": 22.63,
+          "p99": 30.34,
+          "max": 141.57
+        },
+        "releases": {
+          "count": 6144,
+          "p50": 10.04,
+          "p95": 21.64,
+          "p99": 29.96,
+          "max": 148.58
+        },
+        "search": {
+          "count": 6144,
+          "p50": 14.93,
+          "p95": 28.3,
+          "p99": 39.45,
+          "max": 157.04
+        },
+        "backlog": {
+          "count": 6144,
+          "p50": 9.32,
+          "p95": 21.1,
+          "p99": 26,
+          "max": 119.93
+        },
+        "detail": {
+          "count": 6144,
+          "p50": 8.32,
+          "p95": 14.31,
+          "p99": 20.74,
+          "max": 124.55
+        },
+        "write": {
+          "count": 6144,
+          "p50": 9.73,
+          "p95": 18.05,
+          "p99": 24.5,
+          "max": 138.35
+        },
+        "replay": {
+          "count": 6144,
+          "p50": 9.11,
+          "p95": 15.29,
+          "p99": 21.19,
+          "max": 140.94
+        },
+        "intake": {
+          "count": 6144,
+          "p50": 9.15,
+          "p95": 15.43,
+          "p99": 21.8,
+          "max": 139.94
+        },
+        "duplicate": {
+          "count": 6144,
+          "p50": 9.22,
+          "p95": 15.62,
+          "p99": 22.69,
+          "max": 137.81
+        }
+      },
+      "warmupBodyBytes": {
+        "workspace": 3027,
+        "active": 8116,
+        "mine": 9757,
+        "reviews": 8178,
+        "releases": 10633,
+        "search": 9658,
+        "backlog": 3915,
+        "detail": 5161,
+        "write": 59,
+        "replay": 59,
+        "intake": 92,
+        "duplicate": 91
+      },
+      "verifiedQueues": {
+        "active": 10000,
+        "mine": 208,
+        "reviews": 5000,
+        "releases": 15000,
+        "search": 1087,
+        "backlog": 10000
+      },
+      "cluster": true,
+      "server": {
+        "runtime": "go",
+        "replicas": 2,
+        "database": "postgresql",
+        "restartedReplicas": 2,
+        "pageChecksums": "ok"
+      },
+      "bytes": 113048599,
+      "requirements": 25000,
+      "audit": 37290,
+      "tickets": 6145,
+      "comments": 6145,
+      "requests": 6145,
+      "receipts": 6145,
+      "integrity": "ok"
+    }
+  }
+}

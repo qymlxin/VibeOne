@@ -1,0 +1,125 @@
+/* Keep the settings trigger mounted for Radix focus restoration, but show
+   just the current sheet above its backdrop. */
+.sheet:has(> .device-trigger[aria-expanded='true']) {
+  opacity: 0;
+  pointer-events: none;
+}
+.login .device-entry {
+  width: 100%;
+  justify-content: center;
+  color: var(--selected-fg);
+  margin: -6px 0 10px;
+}
+.device-panel,
+.device-feed,
+.device-project,
+.device-record {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-panel p {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.device-project {
+  gap: 2px;
+}
+.device-record {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.device-panel small {
+  display: block;
+}
+.device-panel small.row {
+  display: inline-flex;
+}
+.device-record form {
+  gap: 10px;
+}
+.device-record .device-remove {
+  background: color-mix(in srgb, var(--destructive) 9%, var(--bg));
+  justify-content: center;
+}
+.device-code {
+  width: 100%;
+  color: var(--selected-fg);
+  background: var(--selected);
+  text-align: center;
+  border-radius: 10px;
+  padding: 14px 6px;
+  font:
+    600 clamp(14px, 4vw, 18px) / 1.6 'JetBrains Mono',
+    monospace;
+  word-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.device-panel .device-feed {
+  max-height: 54dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 8px;
+  padding: 2px;
+  scrollbar-gutter: stable;
+}
+.device-panel .device-session {
+  text-align: start;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+.device-session strong {
+  font-weight: 500;
+}
+.device-prompt,
+.device-answer {
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+.device-prompt {
+  border-radius: 12px;
+  padding: 8px 12px;
+  background: var(--user-bubble);
+  color: var(--user-bubble-fg);
+}
+@media (max-width: 520px) {
+  .device-panel button {
+    min-height: 42px;
+  }
+}
+.device-address {
+  background: var(--bg-subtle);
+  border-radius: 10px;
+}
+.device-address > button {
+  color: var(--selected-fg);
+  font-weight: 500;
+  width: 100%;
+}
+.device-address > button svg:last-child {
+  margin-left: auto;
+}
+.device-address > button[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.device-address > div {
+  padding: 8px 12px 14px;
+  text-align: center;
+}
+.device-address > div svg {
+  display: block;
+  width: min(196px, 100%);
+  height: auto;
+  margin: 0 auto 8px;
+  border-radius: 6px;
+  forced-color-adjust: none;
+}
+.device-address bdi {
+  display: block;
+  margin: 6px 0;
+  font:
+    13px/1.6 'JetBrains Mono',
+    monospace;
+}

@@ -1,0 +1,11 @@
+{
+  "id": "dev.vibeone.references",
+  "name": "本地引用",
+  "description": "检索自己选择的文件或文件夹，预览本层名称清单或单个文本片段，核对后插入草稿。",
+  "version": "1.1.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["composer.write"],
+  "commands": [{ "id": "run", "title": "插入引用" }],
+  "panels": [{ "id": "detail", "title": "选择本地文本" }]
+}

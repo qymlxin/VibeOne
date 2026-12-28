@@ -1,78 +1,118 @@
-# VibeOne
+# VibeOne · Project conversations
 
-基于 ACP 的 Agent 工作台设计，面向桌面操作与手机远程查看、控制和审批。
+[简体中文](README.zh-CN.md) · [Architecture](docs/adr/0004-chat-hosts.md) · [Migration checklist](docs/guides/main-parity.md) · [Build previews](docs/guides/chat-build.md) · [Project memory](MEMORY.md)
 
-当前提供 Electron + React 主要功能预览版：独立 Rust Host、ACP v2、项目空间、固定管家、命名Agent与会话组、执行队列、SQLite恢复、代码和差异、交互终端、Chromium网页预览、JS/TS插件，以及HTTPS手机控制。新增空间管理先开放本机桌面，手机保留既有会话和审批功能。详见[项目空间](docs/project-spaces.md)、[Electron桌面实现](docs/electron-desktop.md)与[体验清单](docs/acceptance.md)。
+Plan a change with a project steward, ask an engineer to propose a patch and send a reviewer the passage you selected. The Host preserves the queue and history while you move between the browser, desktop and terminal. Each agent keeps its own context. Connecting to a different Host does not copy data.
 
-## 体验桌面应用（macOS）
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chat-workbench-dark.png">
+  <img src="docs/images/chat-workbench.png" alt="A synthetic release review showing conversation tabs, a routing change and a draft addressed to another agent">
+</picture>
 
-```sh
-npm ci
-npm run desktop
-```
+| Component | How it runs |
+| --- | --- |
+| Personal Host | [Rust and SQLite](docs/design/chat/local-host.md) on loopback. The native process serves the UI without a separate database server, Node.js or a model installation. |
+| Team Host | [Go replicas and PostgreSQL](docs/design/chat/server-host.md) share project receipts, history and execution leases. Use the [NGINX and TLS deployment](deploy/chat/README.md). |
+| Clients | [React](docs/design/chat/continuity.md), [Electron](clients/desktop/README.md), [Rust CLI](docs/design/chat/cli.md) and [short-lived read-only device pairing](docs/design/chat/devices.md). They use the same [Host API](docs/design/chat/host-v1.md). |
+| Execution | A separate [TypeScript node](deploy/chat/node-kit/README.md) uses only the official Codex SDK and Claude Agent SDK. No ACP, login extraction, account pooling or substitute model transport. The Host can accept queued work without a node. |
+| Extensions | [Eight optional chat Apps](docs/design/chat/apps.md) and [twelve local desktop tools](clients/desktop/README.md). Review the source and permissions before activating each App. Business services remain separate. |
 
-当前交付macOS Apple Silicon本机开发包；从源码构建需要Rust工具链和Xcode Command Line Tools。进入项目空间可管理命名Agent和会话组；首次进入准备固定管家。Codex和Claude Code使用本机已有认证，工具入口可用不代表已登录。
+## Try chat
 
-如果出现Authentication required，请在工作主机上使用相应官方CLI完成登录，再回到VibeOne新建会话重试。本机已安装官方CLI时，Codex使用 `codex login`，Claude Code使用 `claude auth login`；这些入口已用本机CLI的help核对。登录由用户在官方流程中完成，VibeOne不要求把令牌填入聊天或插件配置。仅从源码安装依赖而没有全局Codex命令时，也可在仓库目录运行 `node node_modules/@openai/codex/bin/codex.js login`。
-
-日常开发使用固定的 `~/Applications/VibeOne.app`，界面通过Vite热更新，主进程修改重启同一应用。Rust/共享资源更新时运行 `npm run desktop:prepare`，任务结束后在设置重启工作主机。
-
-构建不依赖Vite的本地应用：`npm run desktop:bundle`。Electron产物位于`target/desktop-builds.noindex/VibeOne-darwin-arm64/VibeOne.app`（平台/架构随机器变化）；`npm run desktop:build`使用release Host。实现见[Electron桌面说明](docs/electron-desktop.md)。Tauri兼容源码及依赖已移除，`bundle:smoke`检查Electron包内的Host资源。当前为本机开发包，正式签名、公证与跨平台验收后置。
-
-桌面通过loopback HTTP/WS与Host通信；手机使用HTTPS/WSS和可撤销设备凭据。关闭Electron窗口退出桌面，独立Host继续运行。会话、消息、审批、队列、空间成员与组记录保存在SQLite中；失败或取消后暂停，重启不自动续跑。旧会话默认恢复原Agent上下文，失败明确提示，不静默替换上下文。
-
-工作台提供对话、文件、只读变更、执行记录、文本产物和 Agent 当前配置；设置中管理工作区、Profile、可信本地插件、设备与通知。手机按工作区和角色共享会话事实，支持新建、发送、审批、补充输入、停止、查看变更和重连。UI 继续沿用紧凑布局、系统字体及亮暗模式。
-
-统一数据根目录优先为 `~/.vibeone`（主目录不可写时，桌面自动使用现有可写的 `~/.config/vibeone` 或 `~/.local/share/vibeone`，实际路径显示于设置），数据库为 `~/.vibeone/vibeone.sqlite3`，插件与托管项目也位于此处。首次升级会在旧 Host 空闲后停止它，将旧应用数据目录原子迁移到此处，并保留旧目录的兼容别名；有执行时先附着旧 Host，待空闲后重启迁移，不覆盖已有目标目录。已有工程目录不会被搬动。可通过 `VIBEONE_DATA_DIR` 或 Host `--data-dir` 覆盖数据位置。
-
-插件可用 JS/TS/TSX 开发，构建为 JS ESM；支持 App 面板、命令、设置、声明式 ACP Provider、通知渠道和 Node Worker。安装与更新经过候选准备和发布，已有 Provider 会话保留代次租约。SDK 与插件均为仓库内预览 API，未开放插件市场与跨插件依赖解析。
-
-ACP 显式使用 `protocolVersion: 2`（官方 Draft），Rust SDK 锁定 `5.0.0`，不静默降级 v1。prompt 回执表示接受，执行完成等待独立的会话 idle 更新。Plugin RPC v1 保持独立。
-
-测试：`npm run check` 验证 SDK、作者工具、ACP、队列、审批竞争、Host、文件范围、插件消费与 SQLite 恢复；`npm run desktop:test` 验证真实 Host 的桌面与动态 React 插件；`npm run remote:test` 验证 TLS、配对、角色、手机页面与设备撤销。浏览器测试在 macOS 默认使用本机 Chrome，其他环境可设置 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`。
-
-完整消息与工具记录支持分页阅读、旧数据回填与重连补齐；运行窗口保持有界。通知设置分别管理本设备开关和系统授权。详见 [持久会话历史](docs/conversation-history.md) 与 [通知权限](docs/notifications.md)。
-
-## 运行真实插件链路
-
-环境：Node.js 22+、npm 10+、支持 Rust 2024 edition 的 Rust 工具链。
+For a throwaway project, start from the root with Node.js 22.18+, npm 10, a C toolchain and Rust managed by rustup.
 
 ```sh
 npm ci
-npm run build
-cargo run -p vibeone-host -- plugin scan --workspace .
+rustup target add wasm32-unknown-unknown
+npm run demo:chat
 ```
 
-也可运行 `npm run plugin:scan` 扫描当前项目。CLI 启动 Node runner，加载由 TS 编译出的工作区工具插件；插件通过反向 RPC 请求 Rust 读取所选目录，再返回结构化结果。进度与插件日志写入 stderr，最终 JSON 结果写入 stdout。目录只读、最多返回 500 项；绝对路径、父目录越界和符号链接越界会被拒绝。
+Open the printed loopback URL. Use the key in the temporary file shown by the launcher. No execution node starts. Press Ctrl+C to delete the demo data. For the server demo, install Go 1.26 and PostgreSQL 16 tools, set `PG_BIN` to their bin directory when needed and run `npm run demo:chat:server`.
 
-该CLI命令用于源码内验证；桌面独立包见上文。插件尚无操作系统级沙箱。插件作为可信本机代码运行，宿主 API 的路径限制不限制其自行使用 Node API。
+1. Create a conversation or [team](docs/design/chat/team-editor.md). Pick a recipient with @ or confirm an ordered dispatch to multiple roles. Each role uses a separate turn. A one-agent conversation is visible to the project's authorized members.
+2. Check the queue before starting the [execution node](docs/design/chat/node-setup.md). Pending work may incur charges. Each project has one active execution lease. [Claude questions and file confirmations](docs/design/chat/decisions.md) require explicit operator configuration.
+3. Use [tabs and reference reading](docs/design/chat/parallel.md), [search](docs/design/chat/lookup.md) and [reviewed excerpts](docs/design/chat/excerpts.md) to compare proposals. [Local intake files](docs/design/chat/intake-bridge.md) provide an optional handoff to a separate system.
 
-验证：`npm run check`（构建、Node 子进程集成测试、Rust 跨语言测试）。Rust 测试依赖 Node 构建产物，单独执行 `cargo test --workspace` 前先运行 `npm run build`。
+## Desktop and migration
 
-代码入口：`packages/plugin-sdk`、`packages/plugin-runtime`、`crates/plugin-host`、`crates/host`；示例位于 `examples/plugins/workspace-tools`。
+For persistent use, choose the [personal macOS ZIP](docs/design/chat/personal-launch.md) or initialize a [private Host directory](docs/design/chat/local-host.md). In the workspace edition press Cmd/Ctrl J. Select local project roots and enable only the tools needed for files, Git, terminal, preview or review. The node's [execution directory](docs/design/chat/session-roots.md) is configured separately. Use the [opt-in local storage launcher](docs/design/chat/personal-retain.md) only on a private Mac.
 
-## 运行原型
+Keep legacy backups separate. [Compare features](docs/guides/main-parity.md) before importing. This is an unsigned development preview. See [verification and release boundaries](docs/guides/chat-status.md) and the [48-reader measurement](docs/design/chat/load.md).
+
+## Independent delivery projects
+
+[Pilot scope](docs/guides/release-0.3.md) · [Verification](docs/guides/release-0.3-verification.md) · [Delivery design](docs/design/delivery/product.md)
+
+Bring chat messages and issues into a shared requirement. Review the design, split implementation work, verify a release and connect production incidents back to the original request. Companies host their own instance and use their own credentials. Coding runs are limited to the official Codex SDK and Claude Agent SDK.
+
+![A requirement with acceptance criteria, tasks, sources and delivery stages](docs/images/workspace.png)
+
+## Distributed preview
+
+[Try the local demo](docs/guides/cluster-demo.md) · [Run two replicas](docs/guides/cluster-deploy.md) · [Extension lifecycle](docs/design/delivery/cluster-plugins.md) · [Capacity results](docs/guides/cluster-capacity.md)
+
+The React browser runs a single-threaded Rust WebAssembly core for dependency checks and plugin generations. Go API replicas share sessions and transactions in PostgreSQL. Separate Go workers send signed project events. Each company runs an isolated deployment. The [three optional Apps](examples/cluster-plugins/) provide delivery checks, task dependency analysis and read-only review advice. The API and event workers run without Node.js. Frontend builds and the optional isolated official SDK runner use Node.js.
+
+This profile covers intake via manual entry, CloudEvents or GitHub, task planning, independent reviews, acceptance evidence and one manual verification environment. The 0.3.1 pilot below retains the broader channel and operations integrations. Keep the databases separate. There is no production migration from SQLite in this preview.
+
+[Plugin center screenshot](docs/images/cluster-plugins.png) · [Review panel screenshot](docs/images/cluster-review.png)
+
+## 0.3.1 delivery pilot demo
+
+[Walk through a weekly report in 17 steps](docs/guides/walkthrough.md) · [Compare first and sustained requests behind NGINX and Traefik](docs/guides/capacity-0.3.md)
+
+Use Node.js 22.18+ and npm 10. From the project root run the following.
 
 ```sh
 npm ci
-npm run prototype
+npm run demo
 ```
 
-访问 `http://127.0.0.1:4173`。支持三种桌面布局、手机预览、亮暗主题、审批与离线状态模拟。
+Open [the workspace](http://127.0.0.1:4317/). The loopback demo signs in automatically and needs no external account. Its projects are samples. Keep private data out of the demo.
 
-构建检查：`npm run prototype:build`。
+- Combine a customer request and a support ticket in [the inbox](http://127.0.0.1:4317/#/VO/inbox) or [try the sample CSV](docs/guides/ticket-imports.md).
+- Resolve the equal-price ordering question in [VO-123](http://127.0.0.1:4317/#/VO/work/VO-123/overview) and inspect the decision history.
+- Verify a two-page replenishment prototype in [VO-125](http://127.0.0.1:4317/#/VO/work/VO-125/design).
+- Compare the returned checkout design with its resubmission in [VO-127](http://127.0.0.1:4317/#/VO/work/VO-127/design). Open **对比方案**, then see code review in [VO-126](http://127.0.0.1:4317/#/VO/work/VO-126/design).
+- Record acceptance results in [VO-124](http://127.0.0.1:4317/#/VO/work/VO-124/overview) and verify a downloaded delivery snapshot in [VO-120](http://127.0.0.1:4317/#/VO/work/VO-120/delivery).
+- Inspect [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/tasks) for dependencies and handoffs, then see the observation gate in [VO-121](http://127.0.0.1:4317/#/VO/work/VO-121/delivery).
+- Follow the slow export incident in [VO-128](http://127.0.0.1:4317/#/VO/work/VO-128/delivery) and check the [notification queue](http://127.0.0.1:4317/#/VO/notifications). Use the [installer](http://127.0.0.1:4317/#/VO/install) to preview a private deployment.
 
-## 设计入口
+## 0.3.1 enterprise pilot
 
-- [体验与验收清单](docs/acceptance.md)
-- [插件作者指南](docs/plugin-authoring.md)
-- [文档索引](docs/README.md)
-- [核心功能设计](docs/core-functions.md)
-- [插件机制设计](docs/plugin-design.md)
-- [服务划分与通信协议](docs/diagrams/plugin-service-boundaries.svg)
-- [插件后台调用时序](docs/diagrams/plugin-call-flow.svg)
-- [架构设计](docs/architecture.md)
-- [实施计划](docs/implementation-plan.md)
-- [原型说明](prototype/README.md)
+Use the new instance wizard in [Integrations](http://127.0.0.1:4317/#/VO/integrations) to choose roles, review policies and service options for a new company. Preview the downloaded credential-free file on the installation machine. A [six-person example](deploy/examples/company.setup.json) is also available.
 
-功能设计文档使用中文。工程技能配置位于 `AGENTS.md` 与 `docs/agents/`，任务追踪采用本地 Markdown。
+| Guide | What to set up |
+| --- | --- |
+| [Pilot package](docs/guides/pilot.md) | Source, offline UI study, API contracts, dependency inventories and an optional Docker image. |
+| [Install and sign in](docs/guides/install.md) | Company instance, project access, six human roles, OIDC and personal keys. |
+| [Run on Linux](docs/guides/host-install.md) | systemd or PM2 for the workspace, service account maintenance and [NGINX or Traefik HTTPS](docs/guides/host-proxy.md). |
+| [Deliver a requirement](docs/guides/workflow.md) | Nine stages, ten AI roles, versioned prototypes, task evidence, reviews and isolated coding workers. |
+| [Review design changes](docs/guides/design-comparison.md) | [Findings](docs/guides/review-threads.md), [criterion coverage](docs/guides/criteria-map.md), [workload](docs/guides/iteration-workload.md) and [handoff](docs/guides/ownership-handover.md). |
+| [Prepare a code review](docs/guides/review.md) | Verified patch replay and optional GitHub or GitLab drafts on a separate review host. |
+| [Connect project services](docs/guides/connections.md) | Private configuration plans, credentials, activation history and rollback. |
+| [Integrate channels](docs/guides/integration.md) | Feishu, DingTalk, [WeCom](docs/guides/wecom-intake.md), GitHub, GitLab Issues, [Jira Cloud visibility checks](docs/guides/jira-visibility.md), CloudEvents, CDEvents builds and signed receipts. |
+| [Intake drafts](docs/guides/intake-drafts.md) | Optional Ark, Bailian or company HTTPS drafting service. Review [source replies](docs/guides/source-replies.md) and [Feishu questions](docs/guides/feishu-questions.md) before adoption or sending. |
+| [Kubernetes releases](docs/guides/kubernetes.md) | Optional isolated receiver, approved digests, live verification and independently approved rollback. |
+| [Host and gateway releases](docs/guides/runtimes.md) | Docker, Podman, Compose, Swarm, PM2, systemd, Supervisor and weighted routing with NGINX, Traefik, Caddy or HAProxy. |
+| [Deploy and operate](docs/guides/operations.md) | Compose and Kubernetes, fourteen resource types, scheduled checks, Prometheus, incidents, recovery and rollback. |
+| [Respond to incidents](docs/guides/incident-review.md) | Acknowledgement, handoff, recovery, postmortem, corrective work and [on-call metrics](docs/guides/response-metrics.md). |
+| [Verify delivery](docs/guides/offline-acceptance.md) | Sixteen local checks, private evidence references, unresolved items, [SDK acceptance](docs/guides/sdk-acceptance.md) and [volume recovery](docs/guides/claim-recovery.md). |
+| [Extension SDK](packages/plugin-sdk/README.md) | Signed event receivers, ticket envelopes, build and deployment helpers. |
+
+Use one instance per company with a single SQLite writer. Keep workers, vendor credentials and production deployment authority separate. A customer pipeline or a separately authorized receiver applies the approved change. A human approves each gate. Operators need a verified result and fresh observations to close a delivery. The current UI is in Simplified Chinese.
+
+## Verify the delivery pilot
+
+```sh
+npm run check
+npm run verify:integrations
+npx playwright install chromium
+VIBEONE_BROWSER=chromium npm run test:ui
+```
+
+The integration exercise uses temporary loopback endpoints and a simulated pipeline. An offline Kubernetes check and exercises with real Prometheus, Alertmanager, PostgreSQL, MySQL, Redis, Elasticsearch, OpenSearch, Tempo, node_exporter and Loki are described in [operations](docs/guides/operations.md). See [all designs](docs/README.md) and [research](docs/design/delivery/research.md).
+
+## Legacy desktop history
+
+Keep the [original source at 2820a8a](https://github.com/qymlxin/VibeOne/tree/2820a8a) and use backup copies with the [desktop v2](docs/design/chat/history-v2.md) or [indexed](docs/design/chat/history-import.md) importer. Eligible standalone conversations become paused archives. The [personal library](docs/design/chat/portable-library.md) can retain supported group and individual transcripts as read-only documents. Provider sessions and login state stay out of the migration. Port old executable plugins through the reviewed App SDK.

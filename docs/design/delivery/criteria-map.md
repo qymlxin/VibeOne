@@ -1,0 +1,25 @@
+# Trace a frozen acceptance criterion to planned work
+
+[简体中文](criteria-map.zh-CN.md) · [Acceptance](acceptance.md) · [Task returns](task-rework.md) · [Delivery evidence](evidence.md)
+
+## Problem and references
+
+One requirement can have 30 acceptance criteria and 100 tasks. Today a reviewer can see the two lists but cannot tell which work is intended to satisfy each standard. The same wording can occur in several criteria. A test suggestion or a completed task alone cannot establish coverage.
+
+[TestLink documents version-specific coverage links](https://github.com/TestLinkOpenSourceTRMS/testlink-code/wiki). Its [requirement manager](https://github.com/TestLinkOpenSourceTRMS/testlink-code/blob/testlink_1_9_20_fixed/lib/functions/requirement_mgr.class.php) explicitly collects coverage. [GitLab's requirements reports](https://docs.gitlab.com/user/project/requirements/) show how verification can refer to numbered requirements. Here people explicitly associate planned work with the immutable positions already used by `review.check`. The independent acceptance workflow remains authoritative for test results.
+
+## Rules
+
+- After scope confirmation, a product member, developer or administrator can link a task during design with `task.save.value.criterionIndices`. Use distinct zero-based integers within this requirement's locked list. Sort them on write. Omission preserves existing links. An explicit empty list clears them. A criterion may have several tasks and a task may cover several criteria. Count each linked criterion once regardless of the number or completion state of its tasks.
+- Reuse project membership, stage and role checks, active-run protection, revision checks, idempotency and the existing transaction. Include changed numbers in the original task audit event. Removing a task removes only its current links. A returned design can be revised without changing the copy frozen in `Design.submittedPlan`. Preserve associations across reassignment, rework, withdrawal, restoration, release and rollback. A follow-up requirement starts with its own scope.
+- Associations are optional. Unlinked criteria, old plans and adopted suggestions never block design or code submission, review, testing, deployment or rollback. Do not infer links from text, titles, dependencies, AI output, checks or previous versions. Keep proposal and SDK schemas unchanged. No new prompt, provider, webhook or plugin field is needed.
+- At an acceptance decision capture the previous status and owner of explicitly linked tasks once per task, before a return reopens them. Keep the original finisher ID, audit sequence and completion digest when available. Join only to the corresponding reviewed design version. Never substitute a current task for a missing historical link. Existing check attempts still provide the observed result and evidence per criterion and submission. An authenticated project member can request an individual linked completion for that acceptance submission. Verify its recorded project, requirement, task, actor, sequence and digest using the same checks as a rework proof. No arbitrary event lookup or automatic evidence download.
+- The delivery snapshot allowlist may include the optional numeric indices in frozen plans and final tasks, and the compact linked-task states for acceptance decisions. Preserve old snapshot digests. Keep names, criteria text, completion and test bodies out of these additions. Existing redacted plugin envelopes stay unchanged.
+
+## Screens and verification
+
+Use the current task editor. Place a collapsed optional checklist next to the task's prerequisite choices. Show the human-readable position and full criterion, other associations and whether a change would leave a criterion unlinked. Warn on removal of a last link without blocking it. Use a compact expandable summary on Tasks, the selected design and the submission and review forms. Show the linked fraction and remaining gaps before expanding. Let people filter to gaps. Expand one criterion to see task IDs, titles, owners and statuses. Current tasks open through the established keyboard-focusable task route. Label the submission-time plan and suppress links from superseded plans.
+
+Keep acceptance results and task coverage separate on the checklist. Place related work beneath each criterion. Historical rows show only verified submission-time associations, statuses at the acceptance decision and an explicit evidence action. Missing, empty, long, waiting, returned and read-failure states remain readable in both themes. Retain the existing form pending, error and stale states.
+
+Before product changes verify the interactive study at desktop, tablet and 320 px in light and dark, including keyboard selection, duplicates, last-link removal, long data, no mappings, historical changes and a failed proof read. Test project and role isolation, invalid and stale updates, adoption, frozen plans, current and historical views, failed and passed checks, return and reassignment, evidence integrity, old documents, SDK and plugin boundaries and keyboard navigation in an isolated browser project.

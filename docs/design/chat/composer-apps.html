@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 输入与引用</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(white, #1b1d25);
+      --fg: light-dark(#131927, #f3f5f8);
+      --muted: light-dark(#596476, #adb6c6);
+      --line: light-dark(#d9dfe8, #393e47);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      display: grid;
+      align-items: center;
+      justify-items: center;
+      min-height: 100vh;
+      background: light-dark(#f6f7f8, #101115);
+      font: 14px/1.55 system-ui;
+      color: var(--fg);
+      padding: 12px;
+    }
+    main {
+      width: min(100%, 660px);
+      min-width: 0;
+    }
+    section,
+    textarea,
+    dialog {
+      display: block;
+      max-width: 100%;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      color: inherit;
+      font: inherit;
+      box-shadow: 0 5px 16px #0001;
+    }
+    dialog {
+      display: revert;
+      width: min(94%, 460px);
+      color: inherit;
+    }
+    section {
+      width: min(100%, 344px);
+      margin-bottom: 6px;
+    }
+    small {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px;
+    }
+    button {
+      font: inherit;
+      background: transparent;
+      color: inherit;
+      border: none;
+      border-radius: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+    button:hover,
+    button[aria-current] {
+      background: #4378ed1c;
+    }
+    button:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid #467aec;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      margin: 8px 0;
+    }
+    footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    footer button {
+      width: auto;
+    }
+    button#insert {
+      background: #3059cf;
+      color: white;
+    }
+    h3 {
+      margin: 0 0 10px;
+    }
+  </style>
+  <main>
+    <section>
+      <small>会话成员</small><button>管家<small>Codex</small></button>
+      <hr style="border: 0; border-top: 1px solid var(--line)" />
+      <small>插件 · 插入草稿</small>
+      <button id="choose" aria-current="true">本地引用 <small>@references</small></button>
+      <button>协作提纲 <small>@brief</small></button>
+    </section>
+    <textarea id="draft" rows="4">请核对 @ref 的内容</textarea>
+  </main>
+  <dialog>
+    <h3>本地引用</h3>
+    <small id="path">所选文件夹</small>
+    <button id="enter">设计记录 <small>进入目录 ›</small></button>
+    <button id="list">预览本层清单</button>
+    <textarea id="preview" rows="3" aria-label="复核清单" readonly>请选择内容</textarea>
+    <footer><button id="cancel">取消</button><button id="insert">插入引用</button></footer>
+  </dialog>
+  <script>
+    const get = (id) => document.getElementById(id)
+    const dialog = document.querySelector('dialog')
+    get('choose').onclick = () => dialog.showModal()
+    get('cancel').onclick = () => dialog.close()
+    get('enter').onclick = () => {
+      get('path').textContent = '所选文件夹 / 设计记录'
+      get('enter').textContent = '返回上级'
+    }
+    get('list').onclick = () => (get('preview').value = '变更说明.md\n结构.json')
+    get('insert').onclick = () => {
+      get('draft').value = get('draft').value.replace('@ref', get('preview').value)
+      dialog.close()
+      get('draft').focus()
+    }
+  </script>
+</html>

@@ -1,0 +1,9 @@
+# Keyboard access to composer Apps
+
+[中文](composer-apps.zh-CN.md) · [Prototype](composer-apps.html) · [Original menus](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md) · [App lifecycle](apps.md)
+
+Use only currently enabled project Apps with composer.write. In the client listbox, “/” keeps templates first and “@” keeps conversation members first. Both append a visually separate, searchable group for draft Apps, with name, compact alias from the manifest ID and App marker. A duplicate alias remains identifiable by full ID. Enable no App implicitly. With all Apps disabled, templates and member selection still work. The trigger string, draft and session identity never go to an App through the SDK.
+
+Choosing an App opens the existing command sheet filtered to this package. It has the same panel, file picker, error handling and final manual command. Enter, Tab and click on the suggestion only open it. Preserve the input including its trigger until that explicit command inserts text. Bind the pending replacement to the current session, draft revision and package. Recheck on use. Only replace the trigger at the caret, preserve surrounding text, attachments and recipients. A closed, stale or failed action leaves the old text. Standard toolbar actions keep appending at the end. No command may send, invoke a model or signal approval.
+
+The optional local references App will also rank matches by name and path, support directory navigation and offer a reviewed list of visible children. Bound the list, flag omissions and never include a directory recursively. Only user-selected names are available. Keep exclusions, per-file reading, explicit text review, cleanup and maximum combined bytes. Test keyboard and pointer, IME, escaped triggers, stale selection, denial, cancellation, focus, removal, narrow widths and both themes.

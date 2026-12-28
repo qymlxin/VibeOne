@@ -1,0 +1,22 @@
+{
+  "version": "4",
+  "status": "firing",
+  "alerts": [
+    {
+      "fingerprint": "435a1dabcaefabc4",
+      "status": "firing",
+      "startsAt": "2026-11-11T08:12:00Z",
+      "labels": {
+        "severity": "critical",
+        "alertname": "HighOrderLatency",
+        "vibeone_requirement": "SHOP-1",
+        "vibeone_environment": "live",
+        "vibeone_resource": "api"
+      },
+      "annotations": {
+        "summary": "Order latency over threshold",
+        "description": "Examine the application dashboard."
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+# Standalone routing example. Merge the first child above all other matching routes.
+# Preserve the existing root and exclude vibeone_route="external-response" on every
+# VibeOne incident webhook. Do not send these alerts to a workspace or chat intake bot.
+route:
+  receiver: example-unmatched
+  routes:
+    - receiver: external-oncall
+      matchers:
+        - 'vibeone_route="external-response"'
+      continue: false
+      group_by: ["alertname", "severity"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+
+receivers:
+  - name: example-unmatched
+  - name: external-oncall
+    webhook_configs:
+      - url: https://oncall.example/alertmanager
+        send_resolved: true
+        http_config:
+          follow_redirects: false
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/EXTERNAL_ONCALL

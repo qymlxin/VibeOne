@@ -1,0 +1,45 @@
+.web-notes {
+  border-top: 1px solid var(--border);
+  max-height: 46%;
+  overflow: auto;
+  padding: 3px 12px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+}
+.web-notes header,
+.web-notes form div,
+.web-notes article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.web-notes header button {
+  padding-inline: 0;
+}
+.web-notes input {
+  flex: 1;
+  background: var(--bg);
+}
+.web-notes article,
+.web-notes form {
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.web-notes small {
+  display: block;
+  font-size: 11px;
+}
+.web-notes form small {
+  margin-bottom: 4px;
+}
+.web-notes button {
+  flex: none;
+}
+.desktop-browser .native-browser-surface {
+  min-height: 0;
+}
+.desktop-browser form {
+  overflow: auto;
+}

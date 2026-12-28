@@ -1,0 +1,107 @@
+{{- include "vibeone.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "vibeone.meta" . | nindent 2 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "vibeone.selector" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        vibeone.io/config-revision: {{ .Values.revision | quote }}
+      labels:
+        {{- include "vibeone.selector" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.pullSecret }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      containers:
+        - name: server
+          image: {{ .Values.image | quote }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: VIBEONE_PORT
+              value: "4318"
+            - name: VIBEONE_ORIGIN
+              value: {{ printf "https://%s" .Values.hostname | quote }}
+            - name: VIBEONE_CONFIG
+              value: /etc/vibeone/project.json
+          ports:
+            - name: http
+              containerPort: 4318
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              port: http
+              path: /readyz
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              port: http
+              path: /healthz
+            initialDelaySeconds: 15
+            timeoutSeconds: 4
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              port: http
+              path: /readyz
+            timeoutSeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/vibeone
+            - name: config
+              mountPath: /etc/vibeone
+              readOnly: true
+            - name: secrets
+              mountPath: /run/vibeone/secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.claim | quote }}
+        - name: config
+          configMap:
+            name: {{ .Values.settings | quote }}
+            items:
+              - key: project.json
+                path: project.json
+        - name: secrets
+          secret:
+            secretName: {{ .Values.credentials | quote }}
+            defaultMode: 288
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

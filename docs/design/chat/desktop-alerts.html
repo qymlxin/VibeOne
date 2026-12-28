@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VibeOne · 本机提醒原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--sidebar);
+        color: var(--fg);
+        font: 13px/1.6 system-ui;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      header {
+        padding: 11px 14px;
+      }
+      header img {
+        width: 20px;
+      }
+      header b {
+        flex: 1 0 68px;
+      }
+      main {
+        max-width: 840px;
+        margin: 12px auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(215px, 0.6fr);
+        gap: 12px;
+        padding: 0 12px;
+      }
+      article,
+      aside,
+      dialog {
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        color: inherit;
+        overflow: hidden;
+      }
+      aside {
+        align-self: start;
+      }
+      nav,
+      section {
+        padding: 14px;
+      }
+      nav {
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--border);
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0;
+      }
+      p,
+      small {
+        font-size: 12px;
+        color: var(--fg-muted);
+        margin: 8px 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 7px;
+        padding: 6px 9px;
+      }
+      button:hover {
+        background: var(--accent);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--ring);
+      }
+      .primary {
+        background: var(--selected);
+        color: var(--selected-fg);
+        border-color: transparent;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .grow {
+        flex: 1;
+      }
+      #markers {
+        margin: 8px 0;
+      }
+      #markers div {
+        padding: 8px 10px;
+        background: var(--selected);
+        color: var(--selected-fg);
+        border-radius: 8px;
+        margin: 5px 0;
+      }
+      dialog {
+        width: min(90%, 420px);
+      }
+      dialog::backdrop {
+        background: #0005;
+      }
+      @media (max-width: 670px) {
+        main {
+          grid-template-columns: 1fr;
+        }
+      }
+      @media (max-width: 399px) {
+        #badge {
+          font-size: 0;
+        }
+        #badge::before {
+          content: '●';
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="../../../assets/brand/vibeone-stacked-mark.svg" alt="" /><b>VibeOne</b
+      ><button id="theme">切换外观</button>
+    </header>
+    <main>
+      <article>
+        <nav>
+          <strong class="grow">本机工具</strong
+          ><button class="primary" aria-label="查看本机提醒" id="badge" hidden>
+            ● 查看本机提醒</button
+          ><button id="install">启用本机提醒</button>
+        </nav>
+        <section>
+          <h2>本机提醒</h2>
+          <p>仅显示当前对话中观察到的执行结束或新待办。后台没有收到状态更新时可能漏掉变化。</p>
+          <div id="markers" aria-live="polite">
+            <div id="pending" hidden>● 有待办</div>
+            <div id="done" hidden>● 执行已结束</div>
+          </div>
+          <p role="status" id="status"></p>
+          <div class="row">
+            <button id="toggle" class="primary">开启本次提醒</button
+            ><button id="ack">清除本机标记</button>
+          </div>
+          <p>清除标记不处理待办。切换对话或断开后自动停止。没有系统通知、声音或外部投递。</p>
+        </section>
+      </article>
+      <aside>
+        <section>
+          <h2>托盘菜单示意</h2>
+          <p id="menu">托盘未开启</p>
+          <button id="tray">模拟开启托盘</button>
+        </section>
+        <section>
+          <h2>合成状态</h2>
+          <p>这里的模拟按钮仅供原型验证。</p>
+          <div class="row">
+            <button id="run">开始执行</button><button id="ask">出现待办</button
+            ><button id="resolve">待办消失</button> <button id="idle">执行结束</button
+            ><button id="unknown">待办未知</button><button id="lost">断开</button
+            ><button id="switch">切换对话</button>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <dialog>
+      <h2>为当前对话开启本机提醒？</h2>
+      <p>只在本机工具和已开启的托盘菜单显示固定提示。不会申请系统通知权限。</p>
+      <div class="row">
+        <button id="cancel" autofocus>取消</button
+        ><button class="primary" id="allow">开启提醒</button>
+      </div>
+    </dialog>
+    <script>
+      const el = (id) => document.getElementById(id)
+      const prompt = document.querySelector('dialog')
+      let installed = false,
+        tray = false,
+        watch = false,
+        active = false,
+        waiting = false,
+        done = false,
+        pending = false
+      function render() {
+        const unread = done || pending
+        el('badge').hidden = !unread
+        el('install').textContent = installed ? '停用本机提醒' : '启用本机提醒'
+        el('pending').hidden = !pending
+        el('done').hidden = !done
+        el('toggle').hidden = !installed
+        el('toggle').disabled = active === undefined
+        el('toggle').textContent = watch ? '停止本次提醒' : '开启本次提醒'
+        el('ack').hidden = !watch
+        el('ack').disabled = !unread
+        el('status').textContent = !installed
+          ? '插件已停用。'
+          : active === undefined
+            ? '未连接到可用对话。'
+            : !watch
+              ? '本次提醒已关闭。'
+              : unread
+                ? '请回到聊天页核对最新状态。'
+                : '观察中，暂无新标记。'
+        el('menu').textContent = !tray
+          ? '托盘未开启'
+          : 'VibeOne' + (pending ? ' · ● 有待办' : '') + (done ? ' · ● 执行已结束' : '')
+        el('tray').textContent = tray ? '模拟停用托盘' : '模拟开启托盘'
+      }
+      function clear() {
+        done = pending = false
+        render()
+      }
+      function stop() {
+        watch = false
+        clear()
+      }
+      function observe(run, wait) {
+        if (run === undefined) stop()
+        if (watch) {
+          if (active === true && run === false) done = true
+          if (wait !== true) pending = false
+          else if (waiting === false) pending = true
+        }
+        active = run
+        waiting = wait
+        render()
+      }
+      el('theme').onclick = () => {
+        const dark = document.body.classList.toggle('dark')
+        document.querySelector('header img').src =
+          '../../../assets/brand/vibeone-stacked-mark' + (dark ? '-dark' : '') + '.svg'
+      }
+      el('install').onclick = () => {
+        installed = !installed
+        stop()
+      }
+      el('tray').onclick = () => {
+        tray = !tray
+        render()
+      }
+      el('badge').onclick = () => el('ack').focus()
+      el('toggle').onclick = () => (watch ? stop() : prompt.showModal())
+      el('allow').onclick = () => {
+        prompt.close()
+        watch = true
+        render()
+      }
+      el('cancel').onclick = () => prompt.close()
+      el('ack').onclick = clear
+      el('run').onclick = () => observe(true, false)
+      el('ask').onclick = () => observe(true, true)
+      el('resolve').onclick = () => observe(true, false)
+      el('idle').onclick = () => observe(false, false)
+      el('unknown').onclick = () => observe(true, undefined)
+      el('lost').onclick = () => observe(undefined, undefined)
+      el('switch').onclick = () => {
+        stop()
+        observe(false, false)
+      }
+      render()
+    </script>
+  </body>
+</html>

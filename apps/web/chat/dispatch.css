@@ -1,0 +1,94 @@
+.box .compose-actions {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.box .compose-actions .target {
+  max-width: min(38%, 180px);
+}
+.box .compose-actions .effort {
+  width: auto;
+  max-width: 80px;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--fg-muted);
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.box .compose-actions .effort:hover {
+  border-color: var(--border-strong);
+}
+.compose-actions .multiple[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.outgoing-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  max-height: 22dvh;
+  overflow: auto;
+  border-radius: 10px;
+}
+.box .compose-expand {
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  color: var(--fg-muted);
+  width: 26px;
+  height: 26px;
+}
+.box textarea {
+  padding-right: 28px;
+}
+.box.expanded textarea {
+  max-height: min(42dvh, 420px);
+}
+@media (max-width: 550px) {
+  .box .compose-actions {
+    gap: 2px;
+  }
+  .box .compose-actions button.icon {
+    width: 29px;
+    height: 34px;
+  }
+  .box .compose-actions button.send {
+    width: 33px;
+    height: 33px;
+  }
+  .box .compose-actions .target {
+    max-width: 27%;
+    gap: 3px;
+    padding-inline: 2px;
+  }
+  .box .target svg:last-child {
+    display: none;
+  }
+  .box .compose-actions .effort {
+    max-width: 62px;
+    padding-inline: 1px;
+  }
+}
+
+.dispatch-name {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 484px) {
+  .dispatch-list .item {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 1px 8px;
+  }
+  .dispatch-list .item > .dispatch-name + small {
+    grid-column: 3;
+    grid-row: 2;
+    margin: 0;
+  }
+  .dispatch-list .item > .highlight {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "format": "io.vibeone.connections.v1",
+  "project": "WATCH",
+  "revision": "new",
+  "changes": [
+    {
+      "kind": "http",
+      "key": "resource/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "name": "Orders readiness",
+        "environment": "stage",
+        "owner": "Platform",
+        "url": "https://orders.example/ready",
+        "auth": "no",
+        "assertion": "text",
+        "textValue": "ok"
+      }
+    },
+    {
+      "kind": "prometheus",
+      "key": "resource/orders-up",
+      "action": "add",
+      "values": {
+        "id": "orders-up",
+        "name": "Orders service health",
+        "owner": "Platform",
+        "environment": "stage",
+        "url": "https://metrics.example",
+        "auth": "yes",
+        "checkWindow": "yes",
+        "metric": "up",
+        "seriesLabels": "job=orders\nenvironment=stage",
+        "windowSeconds": "300",
+        "maxGapSeconds": "45",
+        "expectedSeries": "2",
+        "operator": "gte",
+        "threshold": "1"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-up",
+      "action": "add",
+      "values": {
+        "id": "orders-up",
+        "interval": "60",
+        "failures": "3",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "dependency",
+      "key": "dependency/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "dependsOn": "orders-up"
+      }
+    },
+    {
+      "kind": "manual",
+      "key": "environment/stage",
+      "action": "add",
+      "values": {
+        "id": "stage",
+        "name": "Orders acceptance",
+        "checks": "orders-ready,orders-up"
+      }
+    }
+  ]
+}

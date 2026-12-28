@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibeOne · 本地引用原型</title>
+<link rel="stylesheet" href="../../apps/web/chat/palette.css">
+<script>document.documentElement.classList.toggle('dark',matchMedia('(prefers-color-scheme: dark)').matches)</script>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light}.dark{color-scheme:dark}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;background:linear-gradient(#0f15232b,#0f15232b),var(--bg);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--fg)}
+main{width:min(460px,calc(100vw - 28px));max-height:90dvh;overflow:auto;padding:22px;border-radius:16px;border:1px solid var(--border-strong);background:var(--popover);box-shadow:var(--popover-shadow);display:grid;gap:10px}
+header,footer,.row{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+h2{font-size:18px;margin:0}strong{font-weight:600}
+header{padding-bottom:12px;border-bottom:1px solid var(--border)}
+small{font-size:12px;color:var(--fg-muted)}
+button,input,textarea{font:inherit;background:var(--bg);color:inherit;border-radius:8px;border:1px solid var(--border-strong);padding:7px 11px}
+button{cursor:pointer}button:hover{background:var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ring);outline-offset:-1px}
+button:disabled{opacity:.5;cursor:default}
+.pickers button{flex:1;min-width:106px}.pickers{display:flex;gap:8px;flex-wrap:wrap}
+input,textarea{width:100%;min-width:0}textarea{resize:vertical;display:block;min-height:144px;font:13px/1.6 'JetBrains Mono',monospace}
+#list{max-height:166px;overflow:auto}
+#list button{display:flex;align-items:center;text-align:left;width:100%;gap:9px;border:none}
+#list button:hover{background:var(--selected)}
+#list button span{display:grid;flex:1}i{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;color:var(--selected-fg);background:var(--selected);font:600 11px monospace}
+section{display:grid;gap:8px}section[hidden]{display:none}
+#put{justify-self:end;background:var(--primary);color:white;border:0;padding:9px 15px}
+#notice{color:var(--destructive)}
+@media(max-width:570px){main{padding:16px}input,textarea{font-size:16px}}
+</style>
+<main>
+<header><h2>插件命令</h2><button id="close" aria-label="关闭">×</button></header>
+<strong>本地引用</strong>
+<small>只读取点选的文本。插入前请移除敏感信息。</small>
+<div class="pickers"><button id="folder">选择文件夹</button><button id="files">选择文件</button></div>
+<section id="browse">
+<input type="search" aria-label="搜索相对路径" placeholder="搜索文件名或相对路径">
+<small>3 项匹配 · 仅显示可用文本</small>
+<div id="list">
+<button><i>TS</i><span>queue.ts<small>src / chat</small></span><small>4.8 KB</small></button>
+<button><i>MD</i><span>README.md<small>docs</small></span><small>1.4 KB</small></button>
+<button><i>TS</i><span>worker.ts<small>src / chat</small></span><small>2.5 KB</small></button>
+</div>
+</section>
+<section id="preview" hidden>
+<div class="row"><strong>src/chat/queue.ts</strong><button id="back">返回列表</button></div>
+<textarea aria-label="引用预览" spellcheck="false">export function nextTurn(queue) {
+  const first = queue.find(
+    turn => turn.status === 'queued'
+  )
+  return first
+}</textarea>
+<footer><button id="crop">仅保留选区</button><button id="reset">还原</button><small id="size"></small></footer>
+</section>
+<small role="status" id="notice" hidden></small>
+<button id="put">插入引用</button>
+</main>
+<script>
+const find=id=>document.getElementById(id),text=document.querySelector('textarea'),sample=text.value
+function update(){find('size').textContent=new TextEncoder().encode(text.value).length+' / 32,000 字节';find('crop').disabled=text.selectionStart===text.selectionEnd}
+function choose(open){find('browse').hidden=open;find('preview').hidden=!open;find('notice').hidden=true;text.value=sample;update()}
+for(const b of document.querySelectorAll('#list button'))b.onclick=()=>choose(true)
+for(const id of ['folder','files','back','close'])find(id).onclick=()=>choose(false)
+text.onselect=update;text.oninput=update
+find('crop').onclick=()=>{text.value=text.value.slice(text.selectionStart,text.selectionEnd);update()}
+find('reset').onclick=()=>{text.value=sample;update()}
+find('put').onclick=()=>{find('notice').textContent=find('preview').hidden?'请先选择一份文本文件。':'引用已加入草稿。';find('notice').hidden=false}
+</script>
+</html>

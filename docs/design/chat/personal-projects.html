@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 管理个人项目原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font:
+        14px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 900px;
+      padding: 22px;
+      margin: auto;
+    }
+    header,
+    section,
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 18px;
+    }
+    h2 {
+      font-size: 14px;
+    }
+    button,
+    input {
+      color: inherit;
+      background: transparent;
+      border: 0;
+      font: inherit;
+      padding: 9px 12px;
+      border-radius: 8px;
+      min-width: 0;
+    }
+    button {
+      color: var(--selected-fg);
+      cursor: pointer;
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    .primary {
+      background: var(--primary);
+      color: white;
+    }
+    button:not(.primary):hover {
+      background: var(--accent);
+    }
+    .muted,
+    small,
+    p {
+      color: var(--fg-muted);
+      font-size: 13px;
+    }
+    .error,
+    .danger {
+      color: var(--destructive);
+    }
+    input {
+      width: 100%;
+      border: 1px solid var(--border-strong);
+      margin: 6px 0 0;
+      background: var(--surface);
+    }
+    dialog {
+      color: var(--fg);
+      background: var(--popover);
+      padding: 20px;
+      border-radius: 16px;
+      width: min(460px, calc(100% - 28px));
+      max-height: 90dvh;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--popover-shadow);
+    }
+    dialog::backdrop {
+      background: #0f152344;
+    }
+    section,
+    form,
+    article {
+      display: grid;
+      gap: 12px;
+    }
+    section {
+      grid-template-columns: 1fr auto;
+    }
+    form {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    article {
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+    code {
+      font-size: 11px;
+      display: block;
+      color: var(--fg-muted);
+    }
+    small {
+      display: block;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 460px) {
+      main,
+      dialog {
+        padding: 16px;
+      }
+      input {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>VibeOne · 项目切换</h1>
+      <button id="theme">切换主题</button>
+    </header>
+    <article>
+      <p>原型只使用示例数据，不创建真实文件。</p>
+      <button id="open">管理个人项目</button>
+    </article>
+  </main>
+  <dialog aria-labelledby="title">
+    <header>
+      <h1 id="title">管理个人项目</h1>
+      <button id="close">关闭</button>
+    </header>
+    <article>
+      <section><strong>个人工作区</strong><small>默认 · VO</small></section>
+      <button class="primary" id="new">创建项目</button>
+      <form hidden>
+        <label>项目名称<input required autocomplete="off" placeholder="例如 客户门户" /></label>
+        <div class="line">
+          <button type="button" id="cancel">取消</button
+          ><button class="primary" id="submit">创建并进入</button>
+        </div>
+      </form>
+      <small>项目有独立管家与执行节点密钥。目录和节点需另行配置。</small>
+      <div role="alert" class="error"></div>
+    </article>
+    <div id="records"></div>
+    <p role="status"></p>
+  </dialog>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      panel = $('dialog'),
+      form = $('form'),
+      input = $('input')
+    const items = [
+      { name: '订单中心', id: 'P02a29016f872452ab83bdd83bcee9681' },
+      { name: '仓库迁移', id: 'P97b6b70755424788b978517a90af313c', archive: true },
+    ]
+    let edit, confirming
+    const text = (el, value, parent) => {
+      const n = document.createElement(el)
+      n.textContent = value
+      parent.append(n)
+      return n
+    }
+    const btn = (name, fn, parent) => {
+      const n = text('button', name, parent)
+      n.onclick = fn
+      return n
+    }
+    const status = (msg) => ($('[role=status]').textContent = msg)
+    function hide() {
+      form.hidden = true
+      $('#new').hidden = false
+      edit = undefined
+      input.value = ''
+      $('.error').textContent = ''
+    }
+    function show(item) {
+      edit = item
+      form.hidden = false
+      $('#new').hidden = true
+      input.value = item?.name || ''
+      $('#submit').textContent = item ? '保存名称' : '创建并进入'
+      input.focus()
+    }
+    function render() {
+      const list = $('#records')
+      list.replaceChildren()
+      for (const archived of [false, true]) {
+        const visible = items.filter((x) => Boolean(x.archive) === archived)
+        if (!visible.length) continue
+        text('h2', archived ? '已归档' : '使用中', list)
+        for (const item of visible) {
+          const card = text('article', '', list)
+          text('strong', item.name, card)
+          text('code', 'node.' + item.id + '.key', card)
+          const line = text('div', '', card)
+          line.className = 'line'
+          if (archived) {
+            btn(
+              '恢复并进入',
+              () => {
+                item.archive = false
+                render()
+                status('已恢复项目')
+              },
+              line,
+            )
+            continue
+          }
+          if (confirming === item) {
+            text('p', '归档将撤销该项目的设备配对。历史和工作目录会保留。', line)
+            btn(
+              '取消归档',
+              () => {
+                confirming = undefined
+                render()
+              },
+              line,
+            )
+            btn(
+              '确认归档',
+              () => {
+                item.archive = true
+                confirming = undefined
+                render()
+                status('已归档项目')
+              },
+              line,
+            ).className = 'danger'
+          } else {
+            btn('重命名', () => show(item), line)
+            btn(
+              '归档',
+              () => {
+                hide()
+                confirming = item
+                render()
+              },
+              line,
+            )
+          }
+        }
+      }
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      const name = input.value.trim()
+      if (
+        !name ||
+        Array.from(name).length > 120 ||
+        name === '个人工作区' ||
+        items.some((x) => x !== edit && x.name.toLowerCase() === name.toLowerCase())
+      ) {
+        $('.error').textContent = '请填写 1 到 120 个字符的唯一名称。'
+        input.focus()
+        return
+      }
+      if (edit) edit.name = name
+      else items.push({ name, id: 'P0000000000000000000000000000000' + items.length })
+      status(edit ? '已保存名称' : '已创建项目')
+      hide()
+      render()
+      $('#new').focus()
+    }
+    $('#open').onclick = () => {
+      panel.showModal()
+      render()
+    }
+    $('#close').onclick = () => panel.close()
+    $('#new').onclick = () => show()
+    $('#cancel').onclick = () => {
+      hide()
+      $('#new').focus()
+    }
+    $('#theme').onclick = () => document.documentElement.classList.toggle('dark')
+  </script>
+</html>

@@ -1,0 +1,40 @@
+.raster-preview {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: auto;
+}
+.raster-preview input {
+  flex: 1;
+}
+.raster-preview button {
+  flex: none;
+}
+.raster-preview .path-line {
+  flex-wrap: wrap;
+}
+.raster-preview > small,
+.raster-preview > p {
+  padding: 5px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.raster-canvas {
+  flex: 1;
+  display: flex;
+  min-height: 80px;
+  overflow: auto;
+  justify-content: safe center;
+  align-items: safe center;
+  background: var(--bg-subtle);
+}
+.raster-canvas img {
+  flex: none;
+  background: repeating-conic-gradient(var(--border) 0% 25%, var(--bg) 0% 50%) 50% / 16px 16px;
+}
+.raster-canvas .fit {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}

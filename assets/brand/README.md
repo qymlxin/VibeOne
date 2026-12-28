@@ -1,21 +1,11 @@
-# VibeOne Brand Assets
+# VibeOne brand assets
 
-The current brand consists of three transparent-background SVG assets:
+The approved VibeOne symbol has four centered rounded bars of decreasing width. See the [original supplied artwork](https://github.com/qymlxin/VibeOne/commit/ef5a987) and [desktop component](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/src/components/ui/brand.tsx). The two existing transparent SVG files are the geometry and color references. Preserve their paths, colors and proportions.
 
-| Asset | Content |
+| Surface | Asset |
 | --- | --- |
-| [Symbol](vibeone-logo-mark.svg) | Two editable vector paths, no embedded images or fonts |
-| [Wordmark](vibeone-logo-wordmark.svg) | Live system-font SVG text |
-| [Lockup](vibeone-logo-lockup.svg) | Vector symbol with system-font text |
+| Light workspace and login | [vibeone-stacked-mark.svg](vibeone-stacked-mark.svg) |
+| Dark workspace and login | [vibeone-stacked-mark-dark.svg](vibeone-stacked-mark-dark.svg) |
+| Browser icon | [vibeone-app-icon.svg](vibeone-app-icon.svg) |
 
-The prototype uses the symbol with live HTML text. Lettering uses `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`, weight 700 and tracking -0.025em. No font files are distributed; letter shapes may vary between operating systems.
-
-The SVGs use `currentColor` with no background. Inline SVG can inherit CSS color; the prototype adapts the standalone symbol for dark mode.
-
-To regenerate the wordmark and lockup, run `python3 docs/tools/generate_brand_wordmark.py`. The symbol SVG is the editable source for its geometry.
-
-## 当前正式标志
-
-正式桌面使用用户确认的四层圆角横条标志，图形直接由 SVG 绘制，背景透明。亮色用 `vibeone-stacked-mark.svg`，暗色用 `vibeone-stacked-mark-dark.svg`；界面中的同构图形由 `apps/desktop/src/Brand.jsx` 随主题切换，文字使用系统字体，Vibe 500 / One 700。品牌紫色独立于可调整的界面强调色。
-
-`vibeone-app-icon.svg` 是带底色的原生应用图标源，Tauri CLI 生成当前 icon.icns 和 icon.png。原 `vibeone-logo-*` 文件是早期原型资产，正式桌面不再引用它们。
+Set Vibe in the system font at weight 500 and One at 700 with the same purple as the short bottom bar. Theme colors are `#5B3FF5` and `#9C8CFF`. Keep the UI’s blue action color independent. Do not recolor the symbol with filters. `vibeone-logo-*` contains archived V1 studies. Keep those out of application surfaces, prototypes and new images.

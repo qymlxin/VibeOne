@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 加载状态</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      color: var(--fg);
+      background: var(--sidebar);
+      font: 14px/1.6 system-ui;
+    }
+    main {
+      background: var(--bg);
+      border-radius: 16px;
+      width: min(390px, 90vw);
+      padding: 24px;
+      box-shadow: var(--card-shadow);
+    }
+    h1 {
+      font-size: 23px;
+      margin: 16px 0 5px;
+    }
+    small,
+    label {
+      color: var(--fg-muted);
+      display: block;
+    }
+    label {
+      margin: 22px 0 8px;
+    }
+    button,
+    input {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      color: inherit;
+      padding: 10px 13px;
+      background: var(--bg);
+      width: 100%;
+      margin-top: 8px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.65;
+    }
+    #login {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    img {
+      width: 28px;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    b {
+      font-size: 18px;
+    }
+    [role='alert'] {
+      color: var(--destructive);
+      padding: 10px 0;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--ring);
+    }
+  </style>
+  <main>
+    <img src="../../../assets/brand/vibeone-stacked-mark.svg" alt="" /><b>VibeOne</b>
+    <h1>连接项目空间</h1>
+    <small>用当前 Host 的访问密钥打开项目和对话。</small>
+    <label>访问密钥<input id="key" type="password" readonly value="demo-only" /></label>
+    <div role="alert" id="error" hidden>
+      工作台资源加载失败。请检查网络并重新加载页面。<button id="reload">重新加载页面</button>
+    </div>
+    <button id="login">连接</button>
+    <button id="secondary">预览辅助功能故障</button>
+    <div id="error2" hidden>
+      <p>此功能暂时无法加载。其他对话功能仍可使用。</p>
+      <button id="close">关闭对照</button>
+    </div>
+  </main>
+  <script>
+    if (matchMedia('(prefers-color-scheme:dark)').matches)
+      document.documentElement.classList.add('dark')
+    const el = (id) => document.getElementById(id)
+    el('login').onclick = () => {
+      el('key').value = ''
+      el('login').disabled = true
+      el('login').textContent = '加载工作台…'
+      setTimeout(() => {
+        el('login').disabled = false
+        el('login').textContent = '连接'
+        el('error').hidden = false
+        el('reload').focus()
+      }, 220)
+    }
+    el('reload').onclick = () => location.reload()
+    el('secondary').onclick = () => {
+      el('error2').hidden = false
+      el('close').focus()
+    }
+    el('close').onclick = () => {
+      el('error2').hidden = true
+      el('secondary').focus()
+    }
+  </script>
+</html>

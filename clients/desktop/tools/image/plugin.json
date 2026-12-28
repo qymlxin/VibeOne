@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.image",
+  "version": "0.1.0",
+  "name": "图片预览",
+  "permissions": ["workspace.read"],
+  "panels": [{ "id": "image", "title": "图片" }]
+}
