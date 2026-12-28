@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>VibeOne · 转交建议</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#fff, #1d212a);
+      --ink: light-dark(#111827, #eaeff8);
+      --muted: light-dark(#5e6876, #b2bac9);
+      --line: light-dark(#dce1e8, #39404e);
+      --primary: light-dark(#3564f5, #365ccf);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 14px/1.6 system-ui;
+      background: light-dark(#f5f6f8, #101218);
+      color: var(--ink);
+      padding: 12px;
+    }
+    main {
+      width: min(100%, 490px);
+      padding: 18px;
+      margin: 3vh auto;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      display: grid;
+      gap: 12px;
+    }
+    h3,
+    p {
+      margin: 0;
+    }
+    section {
+      display: grid;
+      gap: 6px;
+      padding: 12px;
+      background: #5080fc13;
+      border-radius: 12px;
+    }
+    input,
+    button,
+    textarea {
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      padding: 8px 10px;
+      border-radius: 9px;
+      font: inherit;
+    }
+    input,
+    textarea {
+      width: 100%;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:focus-visible,
+    textarea:focus {
+      outline: 3px solid #6789ef;
+    }
+    footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    footer button:last-child {
+      background: var(--primary);
+      color: white;
+    }
+    small {
+      color: var(--muted);
+    }
+  </style>
+  <main>
+    <h3>转交给会话成员</h3>
+    <section>
+      <strong>转交建议 · 测试工程师</strong>
+      <p>请核对退款状态变化，补充边界用例。</p>
+      <button id="choose">采用转交建议</button>
+    </section>
+    <label>接收成员<input id="who" readonly value="研发 · Codex" /></label>
+    <label>交接内容<textarea rows="4" id="text">请评审以下方案。</textarea></label>
+    <small>追加后仍可编辑。发送前请核对接收人和任务。</small>
+    <footer><button>取消</button><button>添加到草稿</button></footer>
+  </main>
+  <script>
+    let drafts = ['请评审以下方案。', '请核对退款状态变化，补充边界用例。'],
+      index = 0
+    const find = (id) => document.getElementById(id)
+    find('choose').onclick = () => {
+      drafts[index] = find('text').value
+      index = 1 - index
+      find('text').value = drafts[index]
+      find('who').value = index ? '测试工程师 · Claude Code' : '研发 · Codex'
+      find('choose').textContent = index ? '返回手动引用' : '采用转交建议'
+      find('text').focus()
+    }
+  </script>
+</html>
