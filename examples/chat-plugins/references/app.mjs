@@ -11,8 +11,25 @@ const unsafeText =
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]|-----BEGIN [^-\r\n]*PRIVATE KEY-----|(?:api[_-]?key|password|access[_-]?token|client[_-]?secret)\s*["']?\s*[:=]\s*["']?\S+/i
 const bytes = (s) => new TextEncoder().encode(s).length
 
+function rank(path, term) {
+  if (!term) return 1
+  const lower = path.toLowerCase()
+  const name = lower.split('/').at(-1)
+  if (name === term || lower === term) return 1
+  if (name.startsWith(term)) return 2
+  if (lower.startsWith(term)) return 3
+  if (lower.includes(term)) return 4
+  let start = 0
+  for (const char of term) {
+    const at = lower.indexOf(char, start)
+    if (at === -1) return 0
+    start = at + char.length
+  }
+  return 5
+}
+
 // Only names chosen in the file picker are available. Strip the picker root,
-// never use a native file path, and never put a path in the draft.
+// never use a native file path. Directory previews list immediate names only.
 function relative(file, folder) {
   const raw = folder ? file.webkitRelativePath : file.name
   if (
@@ -55,6 +72,7 @@ export default {
       epoch = 0,
       reader,
       query = '',
+      directory,
       selected = '',
       original = '',
       text = '',
@@ -77,6 +95,7 @@ export default {
       resetPreview()
       files.clear()
       query = focus = ''
+      directory = undefined
       skipped = 0
     }
     hooks.on('chat.commands.closed', clear)
@@ -103,6 +122,35 @@ export default {
       }
       skipped = list.length - files.size
       if (!files.size) note = '没有可引用的文本。请选择不超过 128 KiB 的普通 UTF-8 文本文件。'
+    }
+    function children(prefix) {
+      const names = new Set()
+      for (const path of files.keys()) {
+        if (!path.startsWith(prefix)) continue
+        const slash = path.indexOf('/', prefix.length)
+        names.add(slash < 0 ? path : path.slice(0, slash + 1))
+      }
+      return [...names].sort(
+        (a, b) => Number(b.endsWith('/')) - Number(a.endsWith('/')) || a.localeCompare(b),
+      )
+    }
+    function listing(entries) {
+      resetPreview()
+      const names = []
+      let budget = 30000
+      for (const path of entries.slice(0, 60)) {
+        const name = path.slice(directory.length)
+        budget -= bytes(name) + 1
+        if (budget < 0) break
+        names.push(name)
+      }
+      const missing = entries.length - names.length
+      selected =
+        '本层清单 · ' + names.length + ' 项' + (missing ? ' · 省略 ' + missing + ' 项' : '')
+      original = text =
+        '本层可见条目（只含名称）\n' +
+        names.join('\n') +
+        (missing ? '\n… 已省略 ' + missing + ' 项' : '')
     }
     function load(path) {
       if (!files.has(path)) return
@@ -215,10 +263,66 @@ export default {
       function browse() {
         if (!files.size) return null
         const term = query.trim().toLowerCase()
-        const matches = [...files.keys()].filter((path) => path.toLowerCase().includes(term)).sort()
+        const tree = directory !== undefined
+        const entries = tree ? children(directory) : [...files.keys()]
+        const matches = entries
+          .map((path) => ({ path, score: rank(tree ? path.slice(directory.length) : path, term) }))
+          .filter((row) => row.score)
+          .sort(
+            (a, b) =>
+              a.score - b.score ||
+              Number(b.path.endsWith('/')) - Number(a.path.endsWith('/')) ||
+              a.path.localeCompare(b.path),
+          )
+          .map((row) => row.path)
+        function navigate(to) {
+          directory = to
+          query = ''
+        }
         return h(
           'div',
           { style: stack },
+          h(
+            'div',
+            { style: flex },
+            h(
+              'button',
+              {
+                type: 'button',
+                style: button,
+                onClick: action(() => navigate(tree ? undefined : '')),
+              },
+              tree ? '全部文件' : '浏览目录',
+            ),
+            tree && directory
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    style: button,
+                    onClick: action(() =>
+                      navigate(directory.slice(0, directory.slice(0, -1).lastIndexOf('/') + 1)),
+                    ),
+                  },
+                  '返回上级',
+                )
+              : null,
+            tree
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    disabled: !!term,
+                    style: button,
+                    onClick: action(() => listing(entries)),
+                  },
+                  '预览本层清单',
+                )
+              : null,
+          ),
+          tree
+            ? small((directory || '所选文件夹') + (term ? ' · 清空筛选后可预览本层清单' : ''))
+            : null,
           h('input', {
             type: 'search',
             placeholder: '搜索文件名或相对路径',
@@ -242,6 +346,19 @@ export default {
             'div',
             { style: { maxHeight: 166, overflowY: 'auto' } },
             ...matches.slice(0, 60).map((path) => {
+              if (path.endsWith('/'))
+                return h(
+                  'button',
+                  {
+                    type: 'button',
+                    key: path,
+                    'aria-label': '进入目录 ' + path,
+                    style: { width: '100%', minHeight: 44 },
+                    onClick: action(() => navigate(path)),
+                  },
+                  h('span', { style: { ...stack, flex: 1 } }, path.slice(directory.length)),
+                  small('进入 ›'),
+                )
               const parts = path.split('/'),
                 name = parts.pop(),
                 ext = name.split('.').at(-1).toUpperCase()

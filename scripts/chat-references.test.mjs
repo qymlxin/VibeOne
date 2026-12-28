@@ -244,3 +244,52 @@ test('large and ambiguous selections stay bounded', async (t) => {
   assert.ok(find('预览 60.md'))
   assert.equal(reads.length, 0)
 })
+
+test('folder lists include only the current safe names and require review without opening contents', async (t) => {
+  const { find, reads, choose, run, inserted, close } = await fixture(t)
+  choose(
+    [
+      'root/doc/draft.md',
+      'root/doc/api/changelog.md',
+      'root/doc/secrets/test.md',
+      'root/lib/other.md',
+      'root/notes.txt',
+    ].map((p) => file(p, 'unread')),
+    true,
+  )
+  find('浏览目录').props.onClick()
+  assert.ok(find('进入目录 doc/'))
+  assert.equal(find('预览 doc/draft.md'), undefined)
+  find('进入目录 doc/').props.onClick()
+  assert.ok(find('预览 doc/draft.md'))
+  assert.equal(find('进入目录 doc/secrets/'), undefined)
+  find('进入目录 doc/api/').props.onClick()
+  assert.ok(find('预览 doc/api/changelog.md'))
+  find('返回上级').props.onClick()
+  find('搜索相对路径').props.onChange({ currentTarget: { value: 'drft' } })
+  assert.ok(find('预览 doc/draft.md'))
+  assert.equal(find('预览本层清单').props.disabled, true)
+  find('搜索相对路径').props.onChange({ currentTarget: { value: '' } })
+  find('预览本层清单').props.onClick()
+  assert.equal(find('引用预览').props.value, '本层可见条目（只含名称）\napi/\ndraft.md')
+  assert.equal(reads.length, 0)
+  assert.deepEqual(inserted, [])
+  run()
+  assert.deepEqual(inserted, ['本层可见条目（只含名称）\napi/\ndraft.md'])
+  close()
+  assert.equal(find('浏览目录'), undefined)
+})
+
+test('large lists report omissions and do not expose the chosen root', async (t) => {
+  const { find, choose, reads } = await fixture(t)
+  choose(
+    Array.from({ length: 71 }, (_, i) => file('root/' + i + '.ts')),
+    true,
+  )
+  find('浏览目录').props.onClick()
+  find('预览本层清单').props.onClick()
+  const text = find('引用预览').props.value
+  assert.match(text, /省略 11 项/)
+  assert.doesNotMatch(text, /root/)
+  assert.equal(reads.length, 0)
+})
