@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { mkdtempSync, writeFileSync, mkdirSync, symlinkSync, rmSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -77,5 +79,18 @@ test('reject absent, linked, binary and contradictory notice texts', (t) => {
   assert.throws(
     () => browserNotices([...inputs, 'other/node_modules/testlib/other.js'], root),
     /Conflicting/,
+  )
+})
+
+test('ship both the QR component and its embedded encoder notices', () => {
+  const fromWeb = createRequire(new URL('../apps/web/package.json', import.meta.url))
+  const [qr] = browserNotices([fromWeb.resolve('qrcode.react')])
+  assert.equal(qr?.identifier, 'ISC')
+  assert.match(qr.files.find((file) => file.name === 'LICENSE')?.text ?? '', /Paul O/)
+  const embedded = qr.files.find((file) => file.name === 'LICENSE.qrcodegen')
+  assert.ok(embedded)
+  assert.equal(
+    createHash('sha256').update(embedded.text).digest('hex'),
+    'ba5a977288ff7463c51ea0cc5bf5a34372707985655c1ccc054f2a0caa3d9bff',
   )
 })
