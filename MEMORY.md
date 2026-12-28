@@ -1041,3 +1041,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Updated both personal tools to preview the new 660 px panel width. Retested the wide flow in light and dark while preserving the 320 px layout.
 - Added the opt-in Journal with only storage.local, explicit save, search, favorites and manual plain-text selection. Verified SDK cleanup, rejected writes, real two-tab conflict recovery as an unsaved copy, narrow layout, disable, reactivation and confirmed local erase using an isolated Rust Host.
 - Use a disposable context per scenario to exercise competing App edits in two tabs of the same temporary profile.
+- Retain the four-bar mark, separate the member directory and tools, filter solo and group sessions, and move mobile actions to the drawer. Both Hosts passed Chrome keyboard navigation, team and original chat regression tests.

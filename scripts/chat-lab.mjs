@@ -223,6 +223,7 @@ try {
         await (await import('./chat-teams.mjs')).verifyTeams(env)
         await (await import('./chat-shelf.mjs')).verifyShelf(env)
         await (await import('./chat-insights.mjs')).verifyInsights(env)
+        await (await import('./chat-navigation.mjs')).verifyNavigation(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)

@@ -1,0 +1,409 @@
+/* Project navigation and the independent tools rail */
+.shell {
+  background: var(--sidebar);
+}
+.workspace-navigation {
+  width: clamp(270px, 24vw, 334px);
+  border: 0;
+}
+.workspace-navigation.compact {
+  width: 54px;
+}
+.shell > .work {
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 13px;
+  margin-block: 7px;
+  overflow: hidden;
+}
+.vo-navigation {
+  padding: 0;
+  gap: 0;
+  flex-direction: row;
+  min-width: 0;
+  color: var(--fg);
+}
+.vo-rail,
+.workspace-utilities {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 54px;
+  flex: none;
+  gap: 8px;
+  padding: 13px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.vo-rail {
+  background: var(--rail-bg);
+}
+.vo-rail button.icon,
+.workspace-utilities button.icon {
+  width: 36px;
+  height: 36px;
+  position: relative;
+  color: var(--fg);
+  border-radius: 10px;
+}
+:is(.vo-rail, .workspace-utilities) button.icon:is([aria-pressed='true'], .selected) {
+  color: var(--selected-fg);
+}
+.vo-rail button.icon svg.lucide,
+.workspace-utilities button.icon svg.lucide {
+  height: 19px;
+  width: 19px;
+}
+.vo-rail .vo-home {
+  margin-bottom: 12px;
+}
+.vo-home > .brand > span {
+  display: none;
+}
+.vo-home .brand img {
+  width: 25px;
+}
+.vo-rail button.icon:last-child {
+  color: var(--fg-muted);
+}
+.vo-sessions {
+  padding: 12px 12px 0;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vo-sessions .vo-title {
+  height: 35px;
+  gap: 0;
+  flex: none;
+  padding-left: 7px;
+}
+.vo-sessions .vo-title h2 {
+  font-size: 17px;
+}
+.vo-sessions .vo-title button {
+  color: var(--fg);
+}
+.vo-title button.icon:hover,
+.vo-space:hover {
+  background: var(--border);
+}
+.vo-sessions .vo-space {
+  gap: 6px;
+  padding: 2px 7px;
+  max-width: 100%;
+  align-self: flex-start;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.vo-space i,
+.active-indicator,
+.pending-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--fg-muted);
+}
+.vo-space i.online,
+.active-indicator {
+  background: var(--success);
+}
+.vo-sessions .vo-find {
+  flex: none;
+  gap: 8px;
+  height: 38px;
+  margin: 16px 1px 13px;
+  color: var(--fg-muted);
+  background: var(--accent);
+  border: 1px solid transparent;
+  font-size: 13px;
+}
+.vo-sessions .vo-find:hover {
+  border-color: var(--border-strong);
+}
+.vo-find kbd {
+  font-size: 11px;
+}
+.vo-channels {
+  display: flex;
+  gap: 2px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.vo-channels button {
+  font-size: 12.5px;
+  border-radius: 8px;
+  padding: 6px 11px;
+}
+.vo-channels button[aria-pressed='true'],
+.vo-preset {
+  color: var(--selected-fg);
+  background: var(--selected);
+}
+.vo-sessions .navscroll {
+  padding: 0 0 16px;
+  overscroll-behavior: contain;
+}
+.vo-sessions h4 {
+  margin: 0;
+  min-height: 37px;
+  padding: 10px 7px 5px;
+  gap: 6px;
+  justify-content: flex-start;
+}
+.vo-sessions h4 > span {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.vo-sessions h4 > button.grow {
+  padding: 4px 0;
+  gap: 3px;
+}
+.vo-sessions h4 > button.grow:hover {
+  background: none;
+  color: var(--fg);
+}
+.vo-sessions section + section {
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+.vo-sessions .thread-row {
+  gap: 0;
+  position: relative;
+  border-radius: 10px;
+}
+.vo-sessions .thread-row > button.grow {
+  padding: 10px 5px 10px 9px;
+  gap: 10px;
+  height: auto;
+  min-height: 58px;
+  min-width: 0;
+}
+.vo-sessions .thread-row .agent-avatar-root,
+.group-badge {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+.group-badge {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--fg-muted);
+}
+.thread-row.selected .group-badge {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.vo-description {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vo-description > span {
+  font-weight: 500;
+  line-height: 1.5;
+}
+.vo-description small {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.vo-sessions .thread-row button.icon {
+  height: 26px;
+  width: 24px;
+}
+.vo-sessions .thread-row .active-indicator {
+  position: absolute;
+  right: 12px;
+  pointer-events: none;
+}
+.vo-sessions .thread-row:is(:hover, :focus-within) .active-indicator {
+  display: none;
+}
+.vo-no-rows {
+  padding: 22px 10px;
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.vo-preset,
+.vo-more {
+  font-size: 12px;
+  margin: 4px 0 6px;
+  width: 100%;
+  justify-content: center;
+}
+.vo-more {
+  color: var(--fg-muted);
+}
+.workspace-utilities {
+  width: 46px;
+  gap: 9px;
+  padding: 17px 3px;
+}
+.workspace-utilities button.icon {
+  color: var(--fg-muted);
+  width: 34px;
+  height: 34px;
+}
+.rail-rule {
+  height: 1px;
+  width: 20px;
+  background: var(--border-strong);
+  margin: 3px;
+}
+.pending-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--primary);
+}
+.workspace-utilities button.icon > b {
+  position: absolute;
+  right: 0;
+  top: -3px;
+  background: var(--primary);
+  font-size: 10px;
+  line-height: 16px;
+  color: white;
+  border-radius: 9px;
+  min-width: 16px;
+  text-align: center;
+}
+.vo-conversation-header {
+  display: flex;
+  height: 62px;
+  justify-content: space-between;
+  padding: 0 18px;
+  gap: 8px;
+}
+.vo-conversation-header > .row:first-child {
+  min-width: 0;
+  gap: 10px;
+}
+.vo-conversation-header > .row:last-child {
+  flex: none;
+}
+.vo-header-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.vo-header-info .caption {
+  font-weight: 600;
+  font-size: 14px;
+  display: block;
+  max-width: 100%;
+  padding: 0 4px;
+}
+.vo-header-info .project {
+  padding: 0 4px;
+  gap: 2px;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+.vo-conversation-header .agent-avatar-root,
+.vo-conversation-header .group-badge {
+  width: 32px;
+  height: 32px;
+}
+.shell > .right {
+  border: none;
+  padding-inline: 12px 0;
+  background: transparent;
+}
+.shell > .right > .row:first-child {
+  height: 68px;
+}
+.vo-navigation .navitem.small {
+  width: auto;
+}
+@media (max-width: 1140px) {
+  .workspace-navigation {
+    width: 264px;
+  }
+  .vo-sessions {
+    padding-inline: 9px;
+  }
+  .vo-rail {
+    width: 49px;
+  }
+  .workspace-utilities {
+    width: 42px;
+  }
+  .shell > .right {
+    width: 236px;
+  }
+}
+@media (max-width: 759px) {
+  .shell > .work {
+    border: 0;
+    border-radius: 0;
+    margin: 0;
+  }
+  .vo-conversation-header {
+    height: 56px;
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .vo-conversation-header > .row:first-child {
+    gap: 3px;
+  }
+  .vo-conversation-header > .row:last-child {
+    gap: 0;
+  }
+  .vo-conversation-header .project,
+  .vo-header-info .caption {
+    padding: 1px 2px;
+  }
+  .sheet.drawer {
+    padding: 0;
+    width: min(360px, 96vw);
+  }
+  .sheet.drawer > .row:first-child {
+    padding: 10px 12px 7px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sheet.drawer .vo-navigation {
+    margin: -14px 0 0;
+  }
+  .sheet.drawer .navscroll {
+    padding-bottom: 32px;
+  }
+  .vo-rail {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .vo-sessions .vo-title h2 {
+    font-size: 16px;
+  }
+  .active-indicator {
+    display: none;
+  }
+  .vo-sessions .thread-row > button.grow {
+    gap: 7px;
+  }
+}
+@media (hover: none) {
+  .active-indicator {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .vo-sessions .vo-find {
+    margin-block: 5px;
+  }
+  .vo-rail {
+    gap: 2px;
+  }
+  .vo-sessions h4 {
+    min-height: 24px;
+  }
+}

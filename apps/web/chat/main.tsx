@@ -8,6 +8,7 @@ import { useThemeSync } from './appearance.ts'
 import { DeviceEntry } from './devices.tsx'
 import { Workspace } from './workspace.tsx'
 import './style.css'
+import './navigation.css'
 type Connection = { host: Host; profile: Profile; cache: QueryClient }
 function App() {
   const [connection, set] = useState<Connection>()

@@ -2,16 +2,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
-  Inbox,
   ArchiveRestore,
-  LibraryBig,
   ListOrdered,
   Check,
   ChevronDown,
   CircleX,
   Ellipsis,
   PanelsTopLeft,
-  Home as House,
   Menu,
   MessageSquare,
   PanelLeft,
@@ -23,7 +20,6 @@ import {
   Plus,
   RotateCcw,
   Search,
-  Settings,
   SquarePen,
   Users,
   UsersRound,
@@ -38,7 +34,7 @@ import {
   type Session,
 } from './host.ts'
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
-import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
+import { Avatar, AvatarProject, AppearanceEditor } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
 import { DecisionPanel, useInbox } from './decisions.tsx'
 import { PersonalProjects } from './projects.tsx'
@@ -49,10 +45,10 @@ import { useReading, WindowBar } from './locate.tsx'
 import { Library } from './library.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
-import { Puzzle } from 'lucide-react'
 import { Composer, Drafts } from './composer.tsx'
 import { Transcript, goTo, useHistory } from './transcript.tsx'
-import { Brand, Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
+import { Navigation, ToolRail } from './navigation.tsx'
+import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
 const Teams = lazy(() => import('./teams.tsx'))
 const titles = {
@@ -123,6 +119,7 @@ export function Workspace({
   const project = profile.projects.find((p) => p.id === pid)!
   const writable = project.role !== 'viewer',
     admin = project.role === 'admin'
+  const [team, setTeam] = useState('chats')
   const [id, chooseSession] = useState(''),
     [home, setHome] = useState(false)
   const [quotation, quote] = useState('')
@@ -220,6 +217,7 @@ export function Workspace({
   function open(s: string, p = pid) {
     if (lock.current) return
     reading.exit()
+    setTeam('chats')
     chooseProject(p)
     chooseSession(s)
     setHome(false)
@@ -284,7 +282,11 @@ export function Workspace({
         document.querySelector('[role=dialog]')
       )
         return
-      if (e.key.toLowerCase() === 'k') {
+      if (e.key.toLowerCase() === 'n' && writable) {
+        e.preventDefault()
+        start()
+      }
+      if (['k', 'f'].includes(e.key.toLowerCase())) {
         e.preventDefault()
         dialog('search')
       }
@@ -311,6 +313,7 @@ export function Workspace({
         void cache.invalidateQueries({ queryKey: ['history', pid, sid] })
       if (command.type === 'session.clear')
         void cache.invalidateQueries({ queryKey: ['history', pid, command.id] })
+      if (command.type === 'agent.create') setTeam('people')
       lock.current = false
       dialog()
       after?.(result)
@@ -375,146 +378,41 @@ export function Workspace({
       </button>
     )
   }
-  function list(pinned: boolean) {
-    const items = active.filter((s) => s.pinned === pinned)
-    if (!items.length) return null
-    return (
-      <>
-        <h4>{pinned ? '置顶' : '最近对话'}</h4>
-        {items.map((s) => (
-          <div
-            className={'row navitem ' + (s.id === sid ? 'selected' : '')}
-            key={s.id}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              more(s)
-            }}
-          >
-            <button
-              className="grow"
-              aria-current={s.id === sid ? 'page' : undefined}
-              onClick={() => open(s.id)}
-            >
-              {s.pinned ? <Pin /> : s.agentIds.length > 1 ? <Users /> : <MessageSquare />}
-              <span className="cut">{s.title}</span>
-              {(s.queued > 0 || s.active || s.paused) && (
-                <small>{s.paused ? '暂停' : s.active ? '执行中' : s.queued}</small>
-              )}
-            </button>
-            <button className="icon" aria-label={'管理 ' + s.title} onClick={() => more(s)}>
-              <Ellipsis />
-            </button>
-          </div>
-        ))}
-      </>
-    )
-  }
+  const expanded = mobile || rail === 'open'
+  const utility = { writable, personal, pending: !!pending, dialog }
   const sidebar = (
-    <nav aria-label="项目导航">
-      {!mobile && (
-        <div className="row between">
-          <Brand />
-          <button className="icon" aria-label="收起导航" onClick={() => toggle('closed')}>
-            <PanelLeft />
-          </button>
-        </div>
-      )}
-      <button
-        className={home ? 'selected' : ''}
-        onClick={() => {
-          if (!busy) {
-            dialog()
-            reading.exit()
-            setHome(true)
-          }
-        }}
-      >
-        <House />
-        首页
-      </button>
-      {writable && (
-        <button onClick={() => start()}>
-          <SquarePen />
-          新建对话
-        </button>
-      )}
-      <button onClick={() => dialog('search')}>
-        <Search />
-        搜索
-        <span className="grow" />
-        <kbd>⌘ K</kbd>
-      </button>
-      <div className="navscroll">
-        <h4>
-          项目成员
-          {admin && (
-            <>
-              <button
-                className="icon"
-                aria-label="团队预设"
-                title="团队预设"
-                onClick={() => dialog('team')}
-              >
-                <UsersRound />
-              </button>
-              <button className="icon" aria-label="创建成员" onClick={() => edit()}>
-                <Plus />
-              </button>
-            </>
-          )}
-        </h4>
-        {agents.map((a) => (
-          <div className="row navitem" key={a.id}>
-            <button
-              className="grow"
-              title={a.role}
-              onClick={() => {
-                const solo = active.find((s) => s.agentIds.length === 1 && s.agentIds[0] === a.id)
-                if (solo) open(solo.id)
-                else if (writable) start(a)
-                else notify('暂无可查看的单聊')
-              }}
-            >
-              <Avatar agent={a} animated />
-              <span className="cut">{a.name}</span>
-            </button>
-            {admin && !a.fixed && (
-              <button className="icon" aria-label={'编辑 ' + a.name} onClick={() => edit(a)}>
-                <Pencil />
-              </button>
-            )}
-          </div>
-        ))}
-        {list(true)}
-        {list(false)}
-      </div>
-      {writable && (
-        <button onClick={() => dialog('inbox')} aria-label="我的待办">
-          <Inbox />
-          我的待办{pending && <span className="decision-count">1</span>}
-        </button>
-      )}
-      <button onClick={() => dialog('apps')}>
-        <Puzzle />
-        项目插件
-      </button>
-      {personal && (
-        <button onClick={() => dialog('library')}>
-          <LibraryBig />
-          个人资料库
-        </button>
-      )}
-      <button onClick={() => dialog('archive')}>
-        <Archive />
-        已归档对话
-      </button>
-      <button onClick={() => dialog('settings')}>
-        <Settings />
-        设置
-        <span className="grow" />
-        <small className="cut">{profile.user.name}</small>
-      </button>
-    </nav>
+    <Navigation
+      key={pid}
+      {...utility}
+      {...{
+        admin,
+        home,
+        project,
+        active,
+        agents,
+        sid,
+        mobile,
+        expanded,
+        start,
+        edit,
+        open,
+        more,
+        team,
+        setTeam,
+      }}
+      user={profile.user.name}
+      notice={notify}
+      online={!!space.data?.engines.length && !space.isError}
+      expand={(value) => toggle(value ? 'open' : 'closed')}
+      homepage={() => {
+        if (!busy) {
+          dialog()
+          reading.exit()
+          setHome(true)
+          setTeam('chats')
+        }
+      }}
+    />
   )
   const inspector = session && (
     <div className="inspect">
@@ -561,6 +459,7 @@ export function Workspace({
   const search = (
     <input
       type="search"
+      autoFocus={modal === 'search'}
       value={query}
       aria-label="搜索内容"
       placeholder={modal === 'search' ? '搜索对话和历史消息' : '按名称搜索'}
@@ -575,34 +474,55 @@ export function Workspace({
   return (
     <AvatarProject userId={profile.user.id} projectId={pid}>
       <div className="shell">
-        {!mobile && rail === 'open' && <aside>{sidebar}</aside>}
+        {!mobile && (
+          <aside className={'workspace-navigation' + (expanded ? '' : ' compact')}>{sidebar}</aside>
+        )}
         <main className="work">
-          <header>
+          <header className="vo-conversation-header">
             <div className="row">
-              {(mobile || rail !== 'open') && (
+              {(mobile || !expanded) && (
                 <button
                   className="icon"
+                  title="打开导航"
                   aria-label="打开导航"
                   onClick={() => (mobile ? dialog('drawer') : toggle('open'))}
                 >
                   {mobile ? <Menu /> : <PanelLeft />}
                 </button>
               )}
-              <span className="caption cut">{home ? '首页' : (session?.title ?? '项目空间')}</span>
+              {session &&
+                !mobile &&
+                (members.length === 1 && members[0] ? (
+                  <Avatar agent={members[0]} />
+                ) : (
+                  <span className="group-badge">
+                    <Users />
+                  </span>
+                ))}
+              <div className="vo-header-info">
+                <span className="caption cut">
+                  {home ? '首页' : (session?.title ?? '项目空间')}
+                </span>
+                <button
+                  className="project"
+                  aria-label={'切换项目，当前 ' + project.name}
+                  onClick={() => dialog('projects')}
+                >
+                  <span className="cut">
+                    {project.name}
+                    {session
+                      ? ' · ' +
+                        (members.length === 1 && members[0]
+                          ? engineName[members[0].engine]
+                          : members.length + ' 位成员')
+                      : ''}
+                  </span>
+                  <ChevronDown size={13} />
+                </button>
+              </div>
             </div>
-            <button
-              className="project"
-              aria-label={'切换项目，当前 ' + project.name}
-              onClick={() => dialog('projects')}
-            >
-              <b style={{ background: PRESET_ACCENTS[tint(pid) % PRESET_ACCENTS.length]?.color }}>
-                {initials(project.name)}
-              </b>
-              <span className="cut">{project.name}</span>
-              <ChevronDown size={14} />
-            </button>
             <div className="row">
-              {desktop && (
+              {mobile && desktop && (
                 <button
                   className="icon"
                   aria-label="本机工具"
@@ -612,17 +532,31 @@ export function Workspace({
                   <PanelsTopLeft />
                 </button>
               )}
+              <button
+                className="icon"
+                aria-label="在项目中搜索"
+                title="搜索 · ⌘/Ctrl K"
+                onClick={() => dialog('search')}
+              >
+                <Search />
+              </button>
               {session && (
                 <>
+                  {mobile && (
+                    <button
+                      className="icon"
+                      aria-label="对话详情"
+                      onClick={() => dialog('details')}
+                    >
+                      <PanelRight />
+                    </button>
+                  )}
                   <button
                     className="icon"
-                    aria-label="对话详情"
-                    aria-pressed={peek}
-                    onClick={() => (narrow ? dialog('details') : show(peek ? 'closed' : 'open'))}
+                    aria-label="管理对话"
+                    title="管理对话"
+                    onClick={() => more(session)}
                   >
-                    <PanelRight />
-                  </button>
-                  <button className="icon" aria-label="管理对话" onClick={() => more(session)}>
                     <Ellipsis />
                   </button>
                 </>
@@ -747,6 +681,16 @@ export function Workspace({
             </div>
             {inspector}
           </aside>
+        )}
+        {!mobile && (
+          <ToolRail
+            {...utility}
+            session={session}
+            desktop={desktop ? () => desktop.toggle() : undefined}
+            peek={peek}
+            details={() => (narrow ? dialog('details') : show(peek ? 'closed' : 'open'))}
+            queue={() => session && more(session, 'queue')}
+          />
         )}
         {notice && (
           <div className="toast" role="status">
