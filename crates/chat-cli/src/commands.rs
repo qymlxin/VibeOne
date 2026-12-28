@@ -1,4 +1,5 @@
 //! Validated Host commands. Read prompts and roles from bounded stdin only.
+pub(crate) mod queue;
 use super::*;
 
 pub(super) fn writable(name: &str) -> bool {
@@ -17,6 +18,9 @@ pub(super) fn writable(name: &str) -> bool {
             | "resume"
             | "cancel"
             | "clear"
+            | "dispatch"
+            | "order"
+            | "revise"
             | "agent-new"
             | "agent-edit"
             | "agent-remove"
@@ -104,6 +108,11 @@ pub(super) fn build(cmd: &str, args: &[String], role: &str) -> Result<Value> {
             }
             message(id, who, &read(32000)?)
         }
+        ("dispatch", [id, ids, tail @ ..]) if tail.len() <= 1 => {
+            queue::dispatch(id, ids, tail.first().map(String::as_str))
+        }
+        ("order", [id, previous, next]) => queue::order(id, previous, next),
+        ("revise", [id]) => queue::revise(id),
         ("rename", [id, title]) => {
             uuid(id)?;
             Ok(json!({"type":"session.rename","id":id,"title":label(title,240)?}))

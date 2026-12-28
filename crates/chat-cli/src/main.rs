@@ -29,6 +29,10 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   reset PROJECT SESSION --forget-context
   clear PROJECT SESSION TOTAL_TURN_COUNT
   cancel PROJECT TURN
+  queue PROJECT SESSION
+  order PROJECT SESSION CURRENT_TURNS NEW_TURNS
+  revise PROJECT TURN < change.json
+  dispatch PROJECT SESSION AGENT[,AGENT] [low|medium|high] < draft.txt
   agent-new PROJECT codex|claude NAME < role.txt
   agent-edit PROJECT AGENT NAME < role.txt
   agent-remove PROJECT AGENT --confirm-remove
@@ -37,7 +41,7 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   attach PROJECT SESSION [AGENT]
 
 For local HTTP set CHAT_KEY_FILE. For HTTPS set CHAT_SERVER_FILE.\nCHAT_ORIGIN must match the selected Host.
-Retry the same write and input only. Sending or resuming can start billable work.";
+Use comma lists and exact previous/text strings in change.json.\nRetry identical writes only. Each dispatch recipient can incur costs.\nSending or resuming can start billable work.";
 
 #[derive(Deserialize)]
 struct Receipt {
@@ -224,6 +228,7 @@ async fn run(args: &[String]) -> Result<()> {
                 space.show()
             }
         }
+        ("queue", [id]) => return commands::queue::show(&client, id).await,
         ("history", [id, tail @ ..]) if tail.len() <= 1 => {
             let page = client.page(id, tail.first().map(String::as_str)).await?;
             page.session.show();

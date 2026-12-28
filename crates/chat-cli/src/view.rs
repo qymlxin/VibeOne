@@ -2,14 +2,15 @@
 //! Unknown fields, SDK state and provider events are never printed.
 use serde::Deserialize;
 
+pub(crate) fn control(c: char) -> bool {
+    c.is_control()
+        || matches!(c,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+}
+
 pub(crate) fn clean(text: &str) -> String {
-    text.chars().map(|c| {
-        if c.is_control() || matches!(c,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}') {
-            '�'
-        } else {
-            c
-        }
-    }).collect()
+    text.chars()
+        .map(|c| if control(c) { '�' } else { c })
+        .collect()
 }
 
 pub(crate) fn body(text: &str) -> String {

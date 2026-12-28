@@ -330,3 +330,6 @@ async fn administrators_manage_only_supported_nonfixed_agents() {
     .await;
     rejected(&["agent-remove", "VO", NEXT], "", "admin").await;
 }
+
+#[path = "cases/queue.rs"]
+mod queue;

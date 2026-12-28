@@ -17,8 +17,8 @@ $ vibeone-chat list VO
 @AGENT  Tester  claude
 SESSION  Check  [steward,AGENT]  turns=2  queued=2  pinned paused
 $ vibeone-chat queue VO SESSION
-1  FIRST  #1  steward  locked  Draft
-2  SECOND  #2  AGENT    locked  Draft
+1  FIRST  #1  steward  locked  "Draft"
+2  SECOND  #2  AGENT    locked  "Draft"
 ```
 
 `status` 可查看已连接的 Host 和项目数。`history PROJECT SESSION [BEFORE]` 或 `attach PROJECT SESSION [AGENT]` 展示轮次、步骤、用量、失败状态及可用的指派信息。交互附着时选定成员并具备写权限才能主动输入 `/send 消息`、`/cancel TURN`、`/pause` 或 `/resume`。`/retry` 只重试当前尚未确认的请求。`/quit` 退出。`plugins list` 查阅已发布的公开 App 目录和申请权限。安装、核对、启停和移除仍由各客户端独立管理。终端不会向静态资源发送用户凭证或下载可执行插件包。
@@ -40,6 +40,21 @@ $ vibeone-chat queue VO SESSION
 | `queue PROJECT SESSION`、`order PROJECT SESSION CURRENT NEW` | 展示实际执行顺序或重排相同的全量等待编号。不会改变执行中的租约。 |
 | `revise PROJECT TURN` | 从标准输入接收仅含精确原文 `previous` 和新正文 `text` 的 JSON 对象。只可调整本人的可编辑、单人等待任务。 |
 | `library PROJECT [OFFSET]`、`document PROJECT DOCUMENT [OFFSET]` | 在个人 Host 从偏移量零开始分页阅读[私人导入资料](portable-library.zh-CN.md)。历史名称未经核验，不会生成上下文、提示词或任务。 |
+
+### 核对等待队列
+
+先读取队列。第一列为执行位置，第二列为轮次编号。带引号的正文为精确 JSON 字符串，保留转义符。修改标为 `editable` 的一行时，把该字符串复制到私人 `change.json` 的 `previous`，新正文写入 `text`。避免通过命令参数传递正文。修改全量等待顺序之前重新查看队列。
+
+```json
+{"previous":"Draft\n","text":"Include the migration steps.\n"}
+```
+
+```sh
+vibeone-chat queue VO "$SESSION"
+vibeone-chat revise VO "$TURN" < change.json
+vibeone-chat queue VO "$SESSION"
+vibeone-chat order VO "$SESSION" "$FIRST,$SECOND" "$SECOND,$FIRST"
+```
 
 ## 传输与核对
 

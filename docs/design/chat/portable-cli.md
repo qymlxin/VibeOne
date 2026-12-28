@@ -17,8 +17,8 @@ $ vibeone-chat list VO
 @AGENT  Tester  claude
 SESSION  Check  [steward,AGENT]  turns=2  queued=2  pinned paused
 $ vibeone-chat queue VO SESSION
-1  FIRST  #1  steward  locked  Draft
-2  SECOND  #2  AGENT    locked  Draft
+1  FIRST  #1  steward  locked  "Draft"
+2  SECOND  #2  AGENT    locked  "Draft"
 ```
 
 Use `status` for the connected Host and project count. Use `history PROJECT SESSION [BEFORE]` or `attach PROJECT SESSION [AGENT]` for turns, steps, usage, failure state and available dispatch metadata. In writable interactive attachment, explicitly use `/send message`, `/cancel TURN`, `/pause` or `/resume`. Use `/retry` only for the pending request. Exit with `/quit`. Use `plugins list` to inspect the public staged App catalog. The catalog describes available packages and requested permissions. Installation, review, activation and removal remain local to each App client. Never send a bearer credential to static assets or fetch executable bundles from the terminal.
@@ -40,6 +40,21 @@ The project ID follows the command. A comma list preserves order. Use the curren
 | `queue PROJECT SESSION`, `order PROJECT SESSION CURRENT NEW` | Show actual execution order or reorder the same complete set of waiting UUIDs. No active lease changes. |
 | `revise PROJECT TURN` | Read a JSON object containing exact `previous` and `text` strings from stdin. Only editable, pending, single-recipient work belonging to the caller can change. |
 | `library PROJECT [OFFSET]`, `document PROJECT DOCUMENT [OFFSET]` | Read pages of [private imported records](portable-library.md) on the personal Host, starting at offset zero. Imported names are unverified labels. No context, prompt or execution is created. |
+
+### Reviewing a queue
+
+Read the queue first. The first column is the execution position and the second is the turn ID. The quoted prompt is an exact JSON string, including escapes. To revise a row marked `editable`, copy that string into the `previous` field of a private `change.json` alongside the revised `text`. Avoid passing prompts as command arguments. Review a fresh queue before changing its full order.
+
+```json
+{"previous":"Draft\n","text":"Include the migration steps.\n"}
+```
+
+```sh
+vibeone-chat queue VO "$SESSION"
+vibeone-chat revise VO "$TURN" < change.json
+vibeone-chat queue VO "$SESSION"
+vibeone-chat order VO "$SESSION" "$FIRST,$SECOND" "$SECOND,$FIRST"
+```
 
 ## Transport and review
 
