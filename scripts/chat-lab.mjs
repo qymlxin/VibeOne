@@ -143,6 +143,7 @@ try {
     }),
     { mode: 0o600 },
   )
+  if (mode === 'verify') await (await import('./chat-records.mjs')).verifyRecords()
   cpSync('apps/web/chat/dist', web, { recursive: true })
   for (const kind of types) {
     if (shutdown.signal.aborted) break
