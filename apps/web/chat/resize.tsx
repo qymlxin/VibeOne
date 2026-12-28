@@ -84,11 +84,15 @@ export function useWorkspaceResize(options: Options) {
     !!reference && (preview?.pane === 'reference' ? !preview.open : hidden === comparison)
 
   useLayoutEffect(() => {
+    // AvatarProject replaces the shell on account/project changes. Never apply
+    // a zero-width notification from a retired or temporarily hidden shell.
     const shell = root.current!
-    const observer = new ResizeObserver(() => resize(shell.clientWidth))
+    const observer = new ResizeObserver(() => {
+      if (shell === root.current && shell.clientWidth) resize(shell.clientWidth)
+    })
     observer.observe(shell)
     return () => observer.disconnect()
-  }, [])
+  }, [key])
   useLayoutEffect(() => {
     if (hidden !== comparison) hide(undefined)
   }, [comparison, hidden])
