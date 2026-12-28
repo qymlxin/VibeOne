@@ -94,6 +94,22 @@ export class Host {
   me() {
     return this.#request<Profile>('me')
   }
+  devices<T>(project: string, action?: object, signal?: AbortSignal) {
+    return this.#request<T>(
+      'projects/' + encodeURIComponent(project) + '/devices',
+      signal,
+      action ? JSON.stringify(action) : undefined,
+      action ? crypto.randomUUID() : undefined,
+    )
+  }
+  resource<T>(project: string, kind: string, id: string, signal?: AbortSignal) {
+    if (![kind, id].every((value) => /^[a-zA-Z0-9_-]+(?:\.[0-9]+)?$/.test(value)))
+      throw new Error('无效的资源标识')
+    return this.#request<T>(
+      'projects/' + encodeURIComponent(project) + '/resources/' + kind + '/' + id,
+      signal,
+    )
+  }
   space(project: string, signal?: AbortSignal) {
     return this.#request<Space>('projects/' + encodeURIComponent(project) + '/space', signal)
   }
