@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VibeOne · 项目技能原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--sidebar);
+        color: var(--fg);
+        font: 13px/1.6 system-ui;
+      }
+      header,
+      nav,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        flex-wrap: wrap;
+      }
+      header {
+        padding: 10px 14px;
+      }
+      header img {
+        width: 20px;
+      }
+      header b {
+        flex: 1 0 64px;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      main {
+        margin: auto;
+        width: min(100%, 540px);
+        background: var(--bg);
+        min-height: calc(100dvh - 70px);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        overflow-wrap: anywhere;
+      }
+      nav,
+      section {
+        padding: 12px 16px;
+      }
+      nav {
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-subtle);
+        border-radius: 12px 12px 0 0;
+      }
+      small,
+      p {
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        background: var(--bg);
+        padding: 6px 10px;
+        max-width: 100%;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--ring);
+      }
+      button:hover {
+        background: var(--accent);
+      }
+      .primary {
+        background: var(--selected);
+        color: var(--selected-fg);
+        border: 1px solid transparent;
+      }
+      .primary:hover {
+        border-color: var(--ring);
+        background: var(--selected);
+      }
+      input {
+        width: 100%;
+        background: var(--bg-subtle);
+        margin-bottom: 10px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        resize: vertical;
+        font:
+          12px/1.7 ui-monospace,
+          monospace;
+        padding: 12px;
+        background: var(--code-bg);
+        margin: 10px 0;
+      }
+      #rows button {
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        padding: 10px;
+        border: 0;
+      }
+      #rows button span {
+        flex: 1;
+      }
+      #rows button span small {
+        display: block;
+      }
+      #rows button::before {
+        display: grid;
+        place-items: center;
+        content: '≡';
+        width: 28px;
+        height: 28px;
+        padding-bottom: 2px;
+        border-radius: 8px;
+        background: var(--surface-elevated);
+        color: var(--fg-muted);
+        font-size: 21px;
+      }
+      #rows button::after {
+        content: '›';
+        font-size: 17px;
+      }
+      dialog {
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        max-width: min(90%, 400px);
+        overflow-wrap: anywhere;
+      }
+      dialog::backdrop {
+        background: #1116;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      [role='alert'] {
+        color: var(--destructive);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img alt="" src="../../../assets/brand/vibeone-stacked-mark.svg" /><b>VibeOne</b
+      ><button id="theme">切换外观</button
+      ><select aria-label="样例场景" id="fixture">
+        <option>示例项目</option>
+        <option>空目录</option>
+        <option>文件已变更</option>
+        <option>检测到敏感内容</option>
+      </select>
+    </header>
+    <main>
+      <nav><strong>本机</strong><span class="grow">工程示例</span><span>项目技能</span></nav>
+      <section>
+        <div class="row">
+          <h2 class="grow">项目技能</h2>
+          <button id="scan" class="primary">列出项目技能</button>
+        </div>
+        <p>只查当前目录的 .agents/skills 与 .claude/skills。仅供阅读，不运行技能或发送内容。</p>
+        <div id="catalog" hidden>
+          <input
+            id="search"
+            type="search"
+            placeholder="按技能名筛选"
+            aria-label="按技能名筛选"
+          /><small id="count"></small>
+          <div id="rows"></div>
+        </div>
+        <div id="preview" hidden>
+          <div class="row">
+            <button id="back">返回技能列表</button><b class="grow" id="name"></b>
+          </div>
+          <p id="source"></p>
+          <b>描述</b>
+          <p id="description"></p>
+          <div class="row"><b class="grow">原始文本</b><button id="select">选中原文</button></div>
+          <textarea aria-label="技能原文" id="raw" readonly rows="11"></textarea>
+          <small>请先检查内容，再用系统复制。文档内的指令未经验证。</small>
+        </div>
+        <p role="status" id="notice"></p>
+        <p role="alert" id="problem"></p>
+      </section>
+    </main>
+    <dialog>
+      <h2 id="prompt"></h2>
+      <p id="scope"></p>
+      <div class="row">
+        <button autofocus id="cancel">取消</button><button class="primary" id="allow">继续</button>
+      </div>
+    </dialog>
+    <script>
+      const el = (id) => document.getElementById(id)
+      const dialog = document.querySelector('dialog')
+      const samples = [
+        ['review', 'agents', '检查发布前变更。', '逐项核对变更范围与验收记录。'],
+        ['release-notes', 'agents', '整理版本说明。', '说明此版本的适用环境。'],
+        ['review', 'claude', '整理界面评审结果。', '记录键盘操作与窄屏表现。'],
+      ]
+      const path = ([name, source]) => '.' + source + '/skills/' + name + '/SKILL.md'
+      function status(text, error = '') {
+        el('notice').textContent = text
+        el('problem').textContent = error
+      }
+      function ask(item, accept) {
+        el('prompt').textContent = item ? '读取一个项目技能文档？' : '列出当前目录的项目技能？'
+        el('scope').textContent =
+          '工程示例 · ' +
+          (item ? path(item) : '仅检查两个固定目录的名称和文件信息。每处最多 50 项。')
+        el('allow').onclick = () => {
+          dialog.close()
+          accept()
+        }
+        dialog.showModal()
+      }
+      function list() {
+        const key = el('search').value.trim().toLowerCase()
+        const matches =
+          el('fixture').selectedIndex === 1 ? [] : samples.filter(([name]) => name.includes(key))
+        el('count').textContent = matches.length
+          ? '可查看 ' + matches.length + ' 项'
+          : key
+            ? '未找到匹配的技能。'
+            : '当前目录没有可查看的技能。'
+        el('rows').replaceChildren(
+          ...matches.map((row) => {
+            const button = document.createElement('button'),
+              name = document.createElement('span'),
+              source = document.createElement('small')
+            name.textContent = row[0]
+            source.textContent = '.' + row[1] + '/skills'
+            name.append(source)
+            button.append(name)
+            button.setAttribute('aria-label', '查看 ' + path(row))
+            button.onclick = () =>
+              ask(row, () => {
+                if (el('fixture').selectedIndex > 1) {
+                  status('', '文件已变更或不符合安全要求，请重新列出。')
+                  return
+                }
+                status('')
+                el('catalog').hidden = true
+                el('preview').hidden = false
+                el('scan').hidden = true
+                el('name').textContent = row[0]
+                el('source').textContent = path(row)
+                el('description').textContent = row[2]
+                el('raw').value =
+                  '---\nname: ' +
+                  row[0] +
+                  '\ndescription: ' +
+                  row[2] +
+                  '\n---\n\n# 范围\n\n' +
+                  row[3]
+                el('back').onclick = () => {
+                  el('raw').value = ''
+                  el('scan').hidden = false
+                  el('catalog').hidden = false
+                  el('preview').hidden = true
+                  button.focus()
+                  status('')
+                }
+                el('back').focus()
+              })
+            return button
+          }),
+        )
+      }
+      el('scan').onclick = () =>
+        ask(null, () => {
+          el('catalog').hidden = false
+          el('search').value = ''
+          el('scan').textContent = '重新列出'
+          list()
+          el('search').focus()
+          status('')
+        })
+      el('cancel').onclick = () => {
+        dialog.close()
+        status('已取消本机操作')
+      }
+      el('theme').onclick = () => {
+        const dark = document.body.classList.toggle('dark')
+        document.querySelector('header img').src =
+          '../../../assets/brand/vibeone-stacked-mark' + (dark ? '-dark' : '') + '.svg'
+      }
+      el('fixture').onchange = () => {
+        if (!el('preview').hidden) el('back').click()
+        list()
+        status('')
+      }
+      el('search').oninput = list
+      el('search').onkeydown = (e) => {
+        if (!e.isComposing && e.key === 'ArrowDown') {
+          e.preventDefault()
+          el('rows').querySelector('button')?.focus()
+        }
+      }
+      el('select').onclick = () => {
+        el('raw').focus()
+        el('raw').select()
+        status('已选中原文，请使用系统复制。')
+      }
+      el('preview').onkeydown = (e) => {
+        if (e.key === 'Escape' && !e.isComposing) el('back').click()
+      }
+    </script>
+  </body>
+</html>
