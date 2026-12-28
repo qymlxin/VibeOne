@@ -1,5 +1,8 @@
 //! Read only the staged metadata shared with the Web client. An on-disk
 //! package or digest is never proof of activation in a different client.
+mod files;
+pub(crate) mod offline;
+mod signature;
 use super::*;
 use std::collections::HashSet;
 
@@ -107,6 +110,18 @@ impl Bundle {
     }
 }
 
+impl Catalog {
+    fn valid(&self) -> bool {
+        let mut seen = HashSet::new();
+        self.project.as_deref().is_none_or(valid_project)
+            && self.apps.len() <= 32
+            && self
+                .apps
+                .iter()
+                .all(|b| b.valid() && seen.insert(&b.manifest.id))
+    }
+}
+
 pub(super) async fn show(host: &Host, me: &Me) -> Result<()> {
     let catalog: Catalog = match host.get(PATH).await {
         Ok(catalog) => catalog,
@@ -125,13 +140,7 @@ pub(super) async fn show(host: &Host, me: &Me) -> Result<()> {
         println!("No App packages available to your projects.");
         return Ok(());
     }
-    let mut seen = HashSet::new();
-    if catalog.apps.len() > 32
-        || !catalog
-            .apps
-            .iter()
-            .all(|b| b.valid() && seen.insert(&b.manifest.id))
-    {
+    if !catalog.valid() {
         return Err("Invalid public App catalog.");
     }
     println!("Staged web packages. Review and activate in the Web client.");

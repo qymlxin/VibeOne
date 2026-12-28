@@ -29,6 +29,8 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   personal rename PROJECT REVISION NAME
   personal archive|restore PROJECT REVISION
   plugins list
+  plugins verify --source DIR --signature FILE.sig --signers FILE.signers
+      --principal NAME --sha256 EXPECTED_DIGEST [--revocations FILE.pub|FILE.krl]
   list PROJECT
   new PROJECT AGENT[,AGENT] TITLE
   rename PROJECT SESSION TITLE
@@ -65,6 +67,14 @@ fn uuid(s: &str) -> Result<Uuid> {
     }
     Ok(id)
 }
+fn valid_project(project: &str) -> bool {
+    project.len() <= 48
+        && project.starts_with(|c: char| c.is_ascii_alphabetic())
+        && project
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+}
+
 fn agent(s: &str) -> bool {
     s == "steward" || uuid(s).is_ok()
 }
@@ -196,6 +206,12 @@ async fn run(args: &[String]) -> Result<()> {
     if retry.is_some() && !commands::writable(cmd) && cmd != "personal" {
         return Err(INVALID);
     }
+    if cmd == "plugins"
+        && let [subcommand, flags @ ..] = params
+        && subcommand == "verify"
+    {
+        return catalog::offline::run(flags);
+    }
     let host = Host::load()?;
     let me: Me = host.get("/v1/me").await?;
     if cmd == "personal" {
@@ -217,12 +233,7 @@ async fn run(args: &[String]) -> Result<()> {
     let [project, rest @ ..] = params else {
         return Err(INVALID);
     };
-    if project.len() > 48
-        || !project.starts_with(|c: char| c.is_ascii_alphabetic())
-        || !project
-            .bytes()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-    {
+    if !valid_project(project) {
         return Err(INVALID);
     }
     let access = me
