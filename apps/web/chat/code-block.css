@@ -68,3 +68,21 @@
 .markdown p {
   white-space: pre-line;
 }
+.markdown .message-source {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.75 'JetBrains Mono',
+    monospace;
+  max-height: min(68dvh, 760px);
+}
+.markdown .message-format {
+  color: var(--fg-muted);
+  font-size: 12px;
+  padding: 4px 6px;
+  gap: 4px;
+}
+.markdown .message-format svg {
+  width: 14px;
+  height: 14px;
+}
