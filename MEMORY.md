@@ -1087,3 +1087,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Unpacked all four native arm64 archives and checked SHA-256. The personal web root contains eight optional Apps, matching the unsigned review archive byte for byte. Generic web and server roots stayed empty.
 - The real extracted arm64 desktop, bundled Rust Host and web root passed onboarding and plugin activation, draft insertion and disable. CI now verifies the archive checksum and embedded ICNS against the approved four-bar mark.
 - Verified the switcher and display groups prototype at 320, 393, 1040 and 1320 px in Chrome, including keyboard expansion and the label length guard.
+- Verified the interactive splitter prototype in both themes at 320, 760, 1024 and 1280 px before implementation. Preserve fixed rails, pointer reversal, Escape, keyboard controls, responsive sheets and separate widths for navigation, details and comparison.
