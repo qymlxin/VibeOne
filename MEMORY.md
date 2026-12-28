@@ -1061,3 +1061,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - A lazy read-only pane replaces details and becomes a dialog below 1180px. Verified page replacement, retries, dismissal, archive, viewer mode and manual quotes on both Hosts with 42 turns.
 - The prototype now checks destination review, cancellation, edits, blank content and explicit confirmation in light and dark modes.
 - Any readable turn can supply a quote for a new ordinary draft with a fresh SDK context. Both Hosts passed blank, oversize, cancel, mobile, viewer and no-send checks.
+- Designed a removable diagnostics App using only insights.read. Checked its synthetic prototype at 320, 360, 760 and 1100 px in light and dark Chrome, including keyboard selection, retry, offline state and exact downloaded bytes.

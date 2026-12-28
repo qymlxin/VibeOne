@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>导出脱敏诊断 · VibeOne 原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg-subtle);
+        font:
+          14px/1.55 system-ui,
+          sans-serif;
+        color: var(--fg);
+      }
+      .dark {
+        color-scheme: dark;
+      }
+      nav,
+      header,
+      footer,
+      .counts {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      nav,
+      main {
+        width: min(660px, calc(100% - 28px));
+        margin: 16px auto;
+      }
+      nav {
+        justify-content: flex-start;
+      }
+      main {
+        background: var(--popover);
+        padding: 18px;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        box-shadow: var(--popover-shadow);
+      }
+      section {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+        overflow-wrap: anywhere;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0;
+      }
+      p,
+      small {
+        color: var(--fg-muted);
+        font-size: 13px;
+        margin: 0;
+      }
+      strong {
+        font-weight: 600;
+      }
+      header,
+      .counts {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 12px;
+        margin-bottom: 12px;
+      }
+      .counts {
+        margin: 0;
+        justify-content: flex-start;
+        gap: 6px 22px;
+      }
+      .online {
+        color: var(--mint-fg);
+      }
+      textarea {
+        width: 100%;
+        min-width: 0;
+        resize: vertical;
+        font:
+          13px/1.55 ui-monospace,
+          Menlo,
+          monospace;
+        padding: 12px;
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        background: var(--code-bg);
+        color: var(--code-fg);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        cursor: pointer;
+        padding: 8px 10px;
+        min-height: 42px;
+        border-radius: 8px;
+      }
+      button:hover {
+        background: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 1px;
+      }
+      .primary {
+        padding-inline: 15px;
+      }
+      .primary,
+      .primary:hover {
+        background: var(--primary);
+        color: white;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <nav aria-label="原型控制">
+      <small>合成数据</small><button id="theme">切换主题</button
+      ><button id="offline">切换节点状态</button><button id="error">模拟失败</button>
+    </nav>
+    <main>
+      <header>
+        <h1>导出脱敏诊断</h1>
+        <button id="back">返回项目插件</button>
+      </header>
+      <div id="entry" hidden>
+        <p role="alert" hidden>项目汇总不可用，请检查权限和 Host 版本后重试。</p>
+        <button id="run">预览脱敏诊断</button>
+      </div>
+      <section aria-label="脱敏诊断预览">
+        <div class="counts">
+          <strong id="state"></strong><span>12 个对话</span><span>104 轮</span><span>2 轮失败</span>
+        </div>
+        <p>仅含版本、项目计数和节点状态。计数可能透露业务规模，下载前请核对。</p>
+        <textarea
+          readonly
+          autocomplete="off"
+          spellcheck="false"
+          rows="12"
+          aria-label="脱敏诊断 JSON"
+        ></textarea>
+        <footer>
+          <button id="select">选中全部</button
+          ><button id="download" class="primary">下载诊断 JSON</button>
+        </footer>
+        <small>桌面端或浏览器限制下载时，可选中上方内容手动复制。</small>
+      </section>
+    </main>
+    <script>
+      const get = (q) => document.querySelector(q)
+      const field = get('textarea')
+      let online = true
+      function show() {
+        get('#entry').hidden = true
+        get('section').hidden = false
+        get('#state').textContent = online ? '节点在线' : '节点离线'
+        get('#state').classList.toggle('online', online)
+        field.value =
+          JSON.stringify(
+            {
+              formatVersion: 1,
+              appApiVersion: '0.1',
+              schemaVersion: 1,
+              agents: 3,
+              sessions: 12,
+              archived: 2,
+              node: { online, engines: online ? ['codex', 'claude'] : [] },
+              total: {
+                turns: 104,
+                queued: 1,
+                running: 0,
+                cancelling: 0,
+                failed: 2,
+                interrupted: 1,
+                contextErrors: 1,
+              },
+            },
+            null,
+            2,
+          ) + '\n'
+      }
+      function exit(error) {
+        field.value = ''
+        get('section').hidden = true
+        get('#entry').hidden = false
+        get('[role=alert]').hidden = !error
+        get('#run').focus()
+      }
+      get('#theme').onclick = () => document.documentElement.classList.toggle('dark')
+      get('#offline').onclick = () => {
+        online = !online
+        show()
+      }
+      get('#error').onclick = () => exit(true)
+      get('#back').onclick = () => exit(false)
+      get('#run').onclick = () => {
+        show()
+        get('#back').focus()
+      }
+      get('#select').onclick = () => {
+        field.focus()
+        field.select()
+      }
+      get('#download').onclick = (event) => {
+        if (!event.isTrusted || !field.value) return
+        const url = URL.createObjectURL(new Blob([field.value], { type: 'application/json' }))
+        try {
+          const anchor = document.createElement('a')
+          anchor.download = 'vibeone-diagnostics.json'
+          anchor.href = url
+          anchor.click()
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      }
+      show()
+    </script>
+  </body>
+</html>
