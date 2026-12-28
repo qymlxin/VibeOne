@@ -1010,3 +1010,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Each optional App retains a single grant. Design revision-checked local records or user-triggered anonymous counts with no combined privileges, outbound transport or direct execution.
 - An App can be opened without a conversation. Local record deletion requires a second step after disable. Verified prototype focus, cancel, removal and activation in light, dark and narrow views.
 - Closing the panel, hiding or minimizing the workspace now clears unused terminal gestures and pending file and browser approvals without disposing tabs. A real isolated Electron hide and restore rejected stale save approval and preserved the unsaved draft.
+- Reviewed both original role templates and validated rollback on the last member, actor-scoped replay, order and zero new turns in a synthetic SQLite prototype. Hosts accept an administrator-only team.create command. Presets remain client data.
