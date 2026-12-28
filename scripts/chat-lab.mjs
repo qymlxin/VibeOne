@@ -219,6 +219,7 @@ try {
         await verifyContract(env)
         console.log(kind, 'HTTP contract passed')
         await verifyNode(env)
+        await (await import('./chat-node-options.mjs')).verifyNodeOptions(env)
         console.log(kind, 'SDK doubles passed')
         await (await import('./chat-inbox.mjs')).verifyInbox(env)
         await (await import('./chat-window.mjs')).verifyWindow(env)
