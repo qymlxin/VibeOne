@@ -87,8 +87,15 @@ export async function openTools(options, origin, chatSession) {
     }
   }
   let terminalDeadline = 0
+  let interaction = 0
+  function suspend() {
+    interaction++
+    terminalDeadline = 0
+    requests?.revoke()
+    web.revoke()
+  }
   function gesture(event) {
-    if (visible && source(event, wc) && event.senderFrame.url === local)
+    if (visible && awake() && source(event, wc) && event.senderFrame.url === local)
       terminalDeadline = performance.now() + 5000
   }
   function release() {
@@ -116,7 +123,7 @@ export async function openTools(options, origin, chatSession) {
     web.layout(bounds, visible)
   }
   function toggle() {
-    terminalDeadline = 0
+    if (visible) suspend()
     expanded = false
     visible = !visible
     layout()
@@ -131,7 +138,8 @@ export async function openTools(options, origin, chatSession) {
     send('state', snapshot())
   }
   async function confirmChange({ message, detail, button }) {
-    if (!visible || win.isDestroyed()) return false
+    if (!visible || !awake()) return false
+    const version = interaction
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning',
       message,
@@ -141,7 +149,7 @@ export async function openTools(options, origin, chatSession) {
       cancelId: 0,
       noLink: true,
     })
-    return response === 1 && visible && !win.isDestroyed()
+    return response === 1 && visible && awake() && version === interaction
   }
   function context(event, data) {
     if (!source(event, chat.webContents) || !event.senderFrame.url.startsWith(origin + '/')) return
@@ -156,7 +164,7 @@ export async function openTools(options, origin, chatSession) {
         binary,
         roots,
         async ({ path, created }) => {
-          if (!visible || win.isDestroyed()) return false
+          if (!visible || !awake()) return false
           const { response } = await dialog.showMessageBox(win, {
             type: 'warning',
             message: '删除这份本机产物？',
@@ -169,7 +177,7 @@ export async function openTools(options, origin, chatSession) {
             defaultId: 0,
             cancelId: 0,
           })
-          return response === 1 && !win.isDestroyed()
+          return response === 1 && visible && awake()
         },
         confirmChange,
       )
@@ -204,8 +212,10 @@ export async function openTools(options, origin, chatSession) {
     if (action === 'toggle') return toggle()
     if (key !== epoch || !roots) throw Error('当前会话已切换')
     const [plugin, id, command, params] = args
+    const version = interaction
+    const current = () => key === epoch && visible && awake() && version === interaction
+    if (action !== 'desktop' && action !== 'request' && !current()) throw Error('请先打开本机工具')
     if (action === 'diagnostics') {
-      if (!visible || !awake()) throw Error('请先打开本机工具')
       return report()
     }
     if (action === 'fold' && visible) {
@@ -248,7 +258,7 @@ export async function openTools(options, origin, chatSession) {
         title: '仅选择受信任的本机项目目录',
         properties: ['openDirectory', 'multiSelections', 'createDirectory'],
       })
-      if (key !== epoch || result.canceled) return
+      if (!current() || result.canceled) return
       roots.add(result.filePaths)
       release()
     } else if (action === 'select' || action === 'remove') {
@@ -265,7 +275,7 @@ export async function openTools(options, origin, chatSession) {
           defaultId: 0,
           cancelId: 0,
         })
-        if (response !== 1 || key !== epoch || win.isDestroyed()) return
+        if (response !== 1 || !current()) return
       }
       roots.change(action, id, count)
       release()
@@ -281,7 +291,7 @@ export async function openTools(options, origin, chatSession) {
             defaultId: 0,
             cancelId: 0,
           })
-          if (key !== epoch || response !== 1) return
+          if (!current() || response !== 1) return
         }
         roots.enable(plugin, action === 'enable')
         if (action === 'disable') {
@@ -302,7 +312,7 @@ export async function openTools(options, origin, chatSession) {
                   title: '为当前工作树或子模块选择主仓库根目录',
                   properties: ['openDirectory'],
                 })
-                if (result.canceled || key !== epoch || !visible || win.isDestroyed()) return
+                if (result.canceled || !current()) return
                 return result.filePaths[0]
               }
             : undefined,
@@ -311,7 +321,7 @@ export async function openTools(options, origin, chatSession) {
         if (plugin === 'editor' && command === '/sessions/' + id + '/save') {
           const root = roots.authorize(id, plugin)
           if (
-            !visible ||
+            !current() ||
             !params ||
             !['path', 'original', 'text'].every((k) => typeof params[k] === 'string') ||
             params.path.length > 1024 ||
@@ -322,7 +332,7 @@ export async function openTools(options, origin, chatSession) {
           const checked = await nativeRead(binary, root, 'file', { path: params.path })
           if (checked.binary || checked.truncated || checked.text !== params.original)
             throw Error('文件已更改，请先保留草稿并重新读取')
-          if (key !== epoch || !visible) throw Error('当前会话已切换')
+          if (!current()) throw Error('当前会话已切换')
           const { response } = await dialog.showMessageBox(win, {
             type: 'warning',
             message: '替换本机文件？',
@@ -336,16 +346,17 @@ export async function openTools(options, origin, chatSession) {
             cancelId: 0,
           })
           if (response !== 1) throw Error('已取消保存，修改仍在本页')
-          if (key !== epoch || !visible) throw Error('请返回原会话并重新确认')
+          if (!current()) throw Error('请返回原会话并重新确认')
           return nativeRead(binary, roots.authorize(id, plugin), 'save', params)
         }
         return requests.run(plugin, id, command, params)
       } else if (action === 'desktop') {
+        if (command === 'open_external' && !current()) throw Error('请先打开本机工具')
         if (plugin === 'browser' && roots.read().enabled.includes(plugin))
           return web.invoke(command, params)
         if (plugin === 'terminal') {
           if (command === 'terminal_open') {
-            const approved = visible && performance.now() < terminalDeadline
+            const approved = current() && performance.now() < terminalDeadline
             terminalDeadline = 0
             if (!approved) throw Error('请点击本机工具区中的终端按钮')
           }
@@ -360,6 +371,8 @@ export async function openTools(options, origin, chatSession) {
   win.contentView.addChildView(panel)
   layout()
   win.on('resize', layout)
+  win.on('hide', suspend)
+  win.on('minimize', suspend)
   for (const contents of [wc, chat.webContents]) {
     contents.on('before-input-event', (event, key) => {
       const shortcut =

@@ -251,6 +251,23 @@ try {
   await panel.getByText(/已取消保存/).waitFor()
   assert.equal(readFileSync(manual, 'utf8'), 'outside')
   await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = async (win) => {
+      await new Promise((done) => {
+        win.once('hide', done)
+        win.hide()
+      })
+      await new Promise((done) => {
+        win.once('show', done)
+        win.show()
+      })
+      return { response: 1 }
+    }
+  })
+  await click('保存文件')
+  await panel.getByText(/请返回原会话并重新确认/).waitFor()
+  assert.equal(await editor.inputValue(), 'confirmed content')
+  assert.equal(readFileSync(manual, 'utf8'), 'outside')
+  await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({ response: 1 })
   })
   await click('保存文件')

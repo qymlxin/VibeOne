@@ -246,6 +246,12 @@ test('opening the system browser requires a current affirmative OS dialog', asyn
   await external()
   assert.deepEqual(opened, [])
   native.dialog.showMessageBox = async () => ({ response: 1 })
+  await tools.invoke('browser_open', request)
+  const hidden = external()
+  tools.revoke()
+  await hidden
+  assert.deepEqual(opened, [])
+  assert.equal(tools.count(), 1)
   const stale = external()
   tools.close()
   await stale
