@@ -76,14 +76,16 @@ pub fn resource(db: &Connection, p: &str, kind: &str, id: &str, user: &User) -> 
                 |_| Ok(()),
             )?;
             let mut q = db.prepare_cached(
-                "SELECT id,seq,agent,text FROM turns
-                WHERE project=?1 AND session=?2 AND status='queued' ORDER BY seq LIMIT 20",
+                "SELECT t.id,t.seq,t.agent,t.text,coalesce(m.actor=?3 AND m.total=1,0)
+                FROM turns t LEFT JOIN turn_meta m ON m.project=t.project AND m.turn=t.id
+                WHERE t.project=?1 AND t.session=?2 AND t.status='queued' ORDER BY t.seq LIMIT 20",
             )?;
             let items = q
-                .query_map(params![p, id], |r| {
+                .query_map(params![p, id, user.id], |r| {
                     Ok(json!({
                         "id":r.get::<_,String>(0)?,"seq":r.get::<_,i64>(1)?,
-                        "agentId":r.get::<_,String>(2)?,"text":r.get::<_,String>(3)?
+                        "agentId":r.get::<_,String>(2)?,"text":r.get::<_,String>(3)?,
+                        "editable":r.get::<_,bool>(4)?
                     }))
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;

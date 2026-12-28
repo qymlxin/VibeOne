@@ -78,3 +78,30 @@ impl Submission {
         Ok(batch)
     }
 }
+
+pub(super) fn revise(
+    db: &Connection,
+    p: &str,
+    user: &User,
+    id: &str,
+    previous: &str,
+    text: &str,
+    now: i64,
+) -> Result<()> {
+    check(uuid(id) && valid(previous, 32000) && valid(text, 32000))?;
+    let (sid, owned, allowed):(String,bool,bool)=db.query_row(
+        "SELECT t.session,coalesce(m.actor=?3,0),coalesce(t.status='queued' AND t.text=?4 AND m.total=1,0)
+         FROM turns t LEFT JOIN turn_meta m ON m.project=t.project AND m.turn=t.id
+         WHERE t.project=?1 AND t.id=?2",
+         params![p,id,user.id,previous],
+         |r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
+    if !owned {
+        return Err(Error::Forbidden);
+    }
+    conflict_if(!allowed)?;
+    db.execute(
+        "UPDATE turns SET text=?3,updated=?4 WHERE project=?1 AND id=?2",
+        params![p, id, text, now],
+    )?;
+    super::touch(db, p, &sid, now)
+}

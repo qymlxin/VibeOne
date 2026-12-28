@@ -176,6 +176,8 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 			return "", err
 		}
 		err = t.QueryRow(ctx, "INSERT INTO chat_sessions(project,title,agents,updated) VALUES($1,$2,$3,$4) RETURNING id", p, title, ids, t.now).Scan(&id)
+	case "turn.revise":
+		err = t.revise(ctx, u.ID, id, f)
 	case "turn.cancel":
 		if !f.allowed("type", "id") || !uuid.MatchString(id) {
 			return "", invalid

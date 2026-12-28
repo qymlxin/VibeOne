@@ -62,6 +62,12 @@ enum Command {
         text: String,
         agent_ids: Vec<String>,
     },
+    #[serde(rename = "turn.revise")]
+    Revise {
+        id: String,
+        previous: String,
+        text: String,
+    },
     #[serde(rename = "turn.cancel")]
     Cancel { id: String },
 }
@@ -271,6 +277,10 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             {
                 touch(db, p, &id, now)?;
             }
+            id
+        }
+        Command::Revise { id, previous, text } => {
+            dispatch::revise(db, p, user, &id, &previous, &text, now)?;
             id
         }
         Command::Cancel { id } => {

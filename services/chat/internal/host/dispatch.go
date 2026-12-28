@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"github.com/jackc/pgx/v5"
 	"slices"
 )
 
@@ -58,4 +60,33 @@ func (t txProject) dispatch(ctx context.Context, u user, s session, f fields, ki
 	_, err := t.Exec(ctx, `UPDATE chat_sessions SET turns=turns+$3,queued=queued+$3,updated=$4
           WHERE project=$1 AND id=$2`, t.project, s.ID, len(ids), t.now)
 	return batch, err
+}
+
+func (t txProject) revise(ctx context.Context, actor, id string, f fields) error {
+	previous, text := f.str("previous"), f.str("text")
+	if !uuid.MatchString(id) || !f.allowed("type", "id", "previous", "text") || !label(previous, 32000) || !label(text, 32000) {
+		return invalid
+	}
+	var session string
+	var owned, allowed bool
+	err := t.QueryRow(ctx, `SELECT q.session,coalesce(m.actor=$3,false),coalesce(q.status='queued' AND q.prompt=$4 AND m.total=1,false)
+       FROM chat_turns q LEFT JOIN chat_turn_meta m ON m.project=q.project AND m.turn=q.id
+       WHERE q.project=$1 AND q.id=$2`, t.project, id, actor, previous).Scan(&session, &owned, &allowed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return missing
+	}
+	if err != nil {
+		return err
+	}
+	if !owned {
+		return forbidden
+	}
+	if !allowed {
+		return conflict
+	}
+	if _, err = t.Exec(ctx, "UPDATE chat_turns SET prompt=$3,updated=$4 WHERE project=$1 AND id=$2", t.project, id, text, t.now); err != nil {
+		return err
+	}
+	_, err = t.Exec(ctx, "UPDATE chat_sessions SET updated=$3 WHERE project=$1 AND id=$2", t.project, session, t.now)
+	return err
 }

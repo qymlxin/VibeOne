@@ -25,6 +25,16 @@ export async function verifyWorkbench(h) {
     [origin, peer, origin, peer].map((at) => command(dispatch, { at, key })),
   )
   assert.equal(new Set(ids).size, 1)
+  const queue = async (token) =>
+    (await h.request('/v1/projects/VO/resources/queue/' + id, { at: peer, token })).items
+  assert.deepEqual(
+    (await queue()).map((x) => x.editable),
+    [false, false],
+  )
+  await command(
+    { type: 'turn.revise', id: ids[0], previous: dispatch.text, text: 'changed' },
+    { status: 409 },
+  )
   const history = await page(id)
   assert.equal(history.session.queued, 2)
   assert.deepEqual(
@@ -41,6 +51,27 @@ export async function verifyWorkbench(h) {
     assert.equal(job.context, undefined)
     await finish(job, { context: randomUUID() })
   }
+  const turn = await send(id, '初始草稿')
+  assert.deepEqual(
+    (await queue()).map((x) => x.editable),
+    [true],
+  )
+  assert.deepEqual(
+    (await queue(viewer)).map((x) => x.editable),
+    [false],
+  )
+  const revise = { type: 'turn.revise', id: turn, previous: '初始草稿', text: '修订正文' }
+  await command(revise, { token: viewer, status: 403 })
+  const editKey = randomUUID()
+  assert.equal(await command(revise, { key: editKey }), turn)
+  assert.equal(await command(revise, { key: editKey, at: peer }), turn)
+  await command(revise, { at: peer, status: 409 })
+  assert.equal((await queue())[0].text, '修订正文')
+  const job = await poll()
+  assert.equal(job.text, '修订正文')
+  await command({ ...revise, previous: job.text }, { at: peer, status: 409 })
+  await finish(job)
+  assert.deepEqual(await queue(), [])
   await command({ ...dispatch, text: '不同' }, { at: peer, key, status: 409 })
   await control('pause', id, true)
   for (let i = 0; i < 9; i++) await command(dispatch)
@@ -48,9 +79,9 @@ export async function verifyWorkbench(h) {
   await command(dispatch, { at: peer, status: 429 })
   const full = await page(id)
   assert.equal(full.session.queued, 19)
-  assert.equal(full.session.turnCount, 21)
+  assert.equal(full.session.turnCount, 22)
   assert.ok(!('dispatch' in full.turns.at(-1)))
-  await command({ type: 'session.clear', id, turnCount: 21 })
+  await command({ type: 'session.clear', id, turnCount: 22 })
   await control('archive', id, true)
   await command(dispatch, { at: peer, status: 409 })
   assert.equal(await poll(peer), null)

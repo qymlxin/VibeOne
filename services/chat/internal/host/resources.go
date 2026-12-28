@@ -3,10 +3,11 @@ package host
 import "context"
 
 type waitingTurn struct {
-	ID    string `json:"id"`
-	Seq   int    `json:"seq"`
-	Agent string `json:"agentId"`
-	Text  string `json:"text"`
+	Editable bool   `json:"editable"`
+	ID       string `json:"id"`
+	Seq      int    `json:"seq"`
+	Agent    string `json:"agentId"`
+	Text     string `json:"text"`
 }
 
 // The desktop-only archive is deliberately absent on team deployments.
@@ -19,8 +20,9 @@ func (t txProject) resource(ctx context.Context, kind, id, actor string) (object
 		if _, err := t.session(ctx, id); err != nil {
 			return nil, err
 		}
-		items, err := collect[waitingTurn](ctx, t, `SELECT id,seq,agent,prompt FROM chat_turns
-          WHERE project=$1 AND session=$2 AND status='queued' ORDER BY seq LIMIT 20`, t.project, id)
+		items, err := collect[waitingTurn](ctx, t, `SELECT coalesce(m.actor=$3 AND m.total=1,false),t.id,t.seq,t.agent,t.prompt
+          FROM chat_turns t LEFT JOIN chat_turn_meta m ON m.project=t.project AND m.turn=t.id
+          WHERE t.project=$1 AND t.session=$2 AND t.status='queued' ORDER BY t.seq LIMIT 20`, t.project, id, actor)
 		return object{"items": items}, err
 	default:
 		return nil, missing
