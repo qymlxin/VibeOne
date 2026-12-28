@@ -1168,3 +1168,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Reproduced a failed isolated build. The team preset is missing from the build context and only the lazy workspace references the Wasm module. Limit the repair to a single input and same-origin asset checks.
 - The isolated build now admits only the required teams.json file in chat-presets. Both Compose configurations passed. The native trial built the web client and reached the legacy entry-only Wasm check.
 - Verified all nine JavaScript assets over TLS with a clean native build, two Go Hosts, NGINX and PostgreSQL. Provenance, type, module count, cyclic links and restart checks passed. No model or Docker daemon needed for this local trial.
+- An independent reader prototype passed four viewports in Chrome with both themes, keyboard, source selection, local navigation, diagram controls and retry. Keep it optional and offline.

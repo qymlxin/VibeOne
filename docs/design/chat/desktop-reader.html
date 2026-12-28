@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VibeOne · 离线阅读原型</title>
+    <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font: 13px/1.65 system-ui;
+        color: var(--fg);
+        background: var(--sidebar);
+      }
+      main {
+        max-width: 660px;
+        margin: 24px auto;
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        background: var(--bg);
+        overflow: hidden;
+      }
+      header,
+      form,
+      nav,
+      footer,
+      aside {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 8px 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      header {
+        background: var(--bg-subtle);
+        padding: 10px 14px;
+      }
+      header img {
+        width: 19px;
+        margin-right: 4px;
+      }
+      button,
+      input,
+      select {
+        min-height: 28px;
+        font: inherit;
+        color: inherit;
+        border-radius: 6px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg);
+        padding: 3px 8px;
+        min-width: 0;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--bg-subtle);
+      }
+      :focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 1px;
+      }
+      input {
+        flex: 1 1 135px;
+      }
+      b {
+        margin-right: auto;
+      }
+      nav button {
+        border: 0;
+      }
+      button[aria-pressed='true'] {
+        color: var(--primary);
+        background: var(--user-bubble);
+      }
+      small,
+      footer,
+      aside {
+        font-size: 12px;
+        color: var(--fg-muted);
+      }
+      small {
+        margin-left: auto;
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        border-bottom: 0;
+      }
+      article {
+        padding: 6px clamp(14px, 4vw, 32px) 20px;
+        min-height: 330px;
+        font-size: 14px;
+        line-height: 1.78;
+        overflow: auto;
+        overflow-wrap: anywhere;
+      }
+      h1 {
+        font-size: 22px;
+        letter-spacing: -0.4px;
+        margin: 12px 0 8px;
+      }
+      h2 {
+        font-size: 16px;
+        margin-bottom: 4px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 13px;
+      }
+      th,
+      td {
+        border: 1px solid var(--border-strong);
+        padding: 7px 10px;
+        text-align: left;
+      }
+      th,
+      pre {
+        background: var(--bg-subtle);
+      }
+      pre {
+        position: relative;
+        border-radius: 8px;
+        padding: 14px;
+        overflow: auto;
+        font: 12px/1.75 monospace;
+      }
+      pre button {
+        float: right;
+      }
+      article > button {
+        color: var(--primary);
+        padding: 0 3px;
+        border: none;
+      }
+      #art {
+        height: 278px;
+        display: grid;
+        place-items: center;
+        background: repeating-conic-gradient(var(--border) 0% 25%, transparent 0% 50%) 50%/22px 22px;
+      }
+      #art[data-theme='浅色'] {
+        background: #fff;
+      }
+      #art[data-theme='深色'] {
+        background: #191c22;
+      }
+      #art img {
+        width: 88px;
+      }
+      section {
+        padding: 24px;
+        white-space: pre-wrap;
+        font: 13px/1.75 monospace;
+        min-height: 280px;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 660px) {
+        main {
+          margin: 0;
+          border: 0;
+          border-radius: 0;
+        }
+        nav,
+        form {
+          padding: 7px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../../../assets/brand/vibeone-app-icon.svg" alt="" /><b>本机工具</b
+        >项目资料　/　文档
+      </header>
+      <form><input aria-label="相对路径" value="docs/rollout.md" /><button>重新读取</button></form>
+      <nav>
+        <button id="read" aria-pressed="true">阅读</button
+        ><button id="raw" aria-pressed="false">源码</button
+        ><small id="kind">Markdown · 284 B</small>
+      </nav>
+      <article tabindex="0">
+        <h1>灰度发布清单</h1>
+        先向试用项目开放，观察请求延迟和任务积压。
+        <h2>验证顺序</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>阶段</th>
+              <th>负责人</th>
+              <th>进度</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>数据备份</td>
+              <td>容器运维</td>
+              <td>已验证</td>
+            </tr>
+            <tr>
+              <td>小流量验证</td>
+              <td>项目管家</td>
+              <td>待确认</td>
+            </tr>
+          </tbody>
+        </table>
+        <h2>查看本次变化</h2>
+        <pre><button id="select">选中代码</button><code>git diff --stat</code></pre>
+        另见 <button id="next">路由示意图.svg</button>
+      </article>
+      <section hidden tabindex="0"></section>
+      <aside hidden>
+        <button id="back">返回</button
+        ><select aria-label="画布背景">
+          <option>网格</option>
+          <option>浅色</option>
+          <option>深色</option></select
+        ><button id="again">重播</button>
+      </aside>
+      <div id="art" hidden><img src="../../../assets/brand/vibeone-app-icon.svg" alt="示意" /></div>
+      <p role="status" hidden></p>
+      <footer>仅在本机阅读 · 不执行脚本或加载外部资源</footer>
+    </main>
+    <script>
+      document.documentElement.classList.toggle(
+        'dark',
+        matchMedia('(prefers-color-scheme:dark)').matches,
+      )
+      const q = (s) => document.querySelector(s),
+        input = q('input')
+      function show(raw = false) {
+        const svg = input.value.endsWith('.svg')
+        q('article').hidden = raw || svg
+        q('aside').hidden = q('#art').hidden = raw || !svg
+        q('#kind').textContent = svg ? 'SVG · 1.8 KiB' : 'Markdown · 284 B'
+        q('section').hidden = !raw
+        q('section').textContent = svg
+          ? '<svg>…</svg>'
+          : '# 灰度发布清单\n\n先向试用项目开放，观察请求延迟和任务积压。'
+        q('#raw').setAttribute('aria-pressed', raw)
+        q('#read').setAttribute('aria-pressed', !raw)
+      }
+      q('#raw').onclick = () => show(true)
+      q('#read').onclick = () => show()
+      q('#next').onclick = () => {
+        input.value = 'docs/路由示意图.svg'
+        show()
+        q('#back').focus()
+      }
+      q('#back').onclick = () => {
+        input.value = 'docs/rollout.md'
+        show()
+        q('#next').focus()
+      }
+      q('select').onchange = (e) => (q('#art').dataset.theme = e.target.value)
+      q('#again').onclick = () =>
+        q('#art img').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
+      q('#select').onclick = () => {
+        const r = new Range()
+        r.selectNodeContents(q('code'))
+        getSelection().removeAllRanges()
+        getSelection().addRange(r)
+      }
+      q('form').onsubmit = (e) => {
+        e.preventDefault()
+        const s = q('[role=status]')
+        s.hidden = false
+        s.textContent = '正在读取…'
+        setTimeout(() => {
+          s.hidden = /\.(md|svg)$/.test(input.value)
+          s.textContent = '请选择受支持的文档，再试一次。'
+          if (s.hidden) show()
+        }, 110)
+      }
+    </script>
+  </body>
+</html>
