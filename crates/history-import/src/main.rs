@@ -17,7 +17,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, &'static str>;
-const USAGE: &str = "vibeone-history-import [--source desktop-v2] --backup FILE --session ID (--target CHAT_DB --config FILE --project ID --owner ID --title TITLE [--archive-engine codex|claude] | --export NEW_FILE) [--apply --confirm SHA256]\nDesktop v2 archives require --archive-engine for future messages only.\nvibeone-history-import export-group --backup FILE --group UUID --export NEW_FILE.json [--apply --confirm SHA256]\nvibeone-history-import archive-desktop --backup FILE --group UUID --title TITLE --target CHAT_DB --config FILE --project ID --owner ID [--apply --confirm SHA256]";
+const USAGE: &str = "vibeone-history-import [--source desktop-v2] --backup FILE --session ID (--target CHAT_DB --config FILE --project ID --owner ID --title TITLE [--archive-engine codex|claude] | --export NEW_FILE) [--apply --confirm SHA256]\nDesktop v2 archives require --archive-engine for future messages only.\nvibeone-history-import export-group --backup FILE --group UUID --export NEW_FILE.json [--apply --confirm SHA256]\nvibeone-history-import archive-desktop --backup FILE (--group UUID --title TITLE | --batch FILE.json) --target CHAT_DB --config FILE --project ID --owner ID [--apply --confirm SHA256]";
 const INVALID: &str = "无法验证旧版备份中所选会话的完整性，未导入。";
 const TARGET: &str = "请检查离线目标库的版本、项目、权限和本地私人配置。";
 const FILE: &str = "请检查文件权限和独立备份，不能使用链接或含附属文件的数据库。";

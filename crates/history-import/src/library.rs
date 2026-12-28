@@ -2,7 +2,8 @@
 //! turns, infer a reply target, import credentials or follow an asset path.
 use super::*;
 use rusqlite::{TransactionBehavior, params};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use uuid::Uuid;
 
 #[derive(Serialize)]
@@ -191,6 +192,80 @@ impl Location {
     }
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Group,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Selection {
+    kind: Kind,
+    id: String,
+    title: String,
+}
+
+impl Selection {
+    fn parse(mut flags: BTreeMap<String, String>) -> Result<Vec<Self>> {
+        let items = if let Some(path) = flags.remove("--batch") {
+            let path = selected(&path)?;
+            private(&path, false)?;
+            require(path.metadata().map_err(|_| FILE)?.len() <= 64 << 10, LIMIT)?;
+            serde_json::from_slice::<Vec<Self>>(&fs::read(path).map_err(|_| FILE)?)
+                .map_err(|_| USAGE)?
+        } else {
+            vec![Self {
+                kind: Kind::Group,
+                id: flags.remove("--group").ok_or(USAGE)?,
+                title: flags.remove("--title").ok_or(USAGE)?,
+            }]
+        };
+        require(flags.is_empty() && (1..=32).contains(&items.len()), USAGE)?;
+        let mut seen = HashSet::new();
+        for item in &items {
+            require(
+                legacy::desktop::uuid(&item.id) && group::safe_text(&item.title, 240, false),
+                USAGE,
+            )?;
+            require(seen.insert(&item.id), DUPLICATE)?;
+        }
+        Ok(items)
+    }
+}
+
+#[derive(Default)]
+struct Counts {
+    groups: usize,
+    messages: usize,
+    attachments: usize,
+    artifacts: usize,
+    omitted: usize,
+    bytes: usize,
+}
+
+impl Counts {
+    fn include(&mut self, doc: &Document) -> Result<()> {
+        require((1..=5000).contains(&doc.entries.len()), LIMIT)?;
+        self.groups += usize::from(doc.kind == "group");
+        self.omitted += doc.omitted;
+        self.bytes += doc.title.len();
+        for entry in &doc.entries {
+            match entry.kind.as_str() {
+                "agent" | "user" => self.messages += 1,
+                "attachment" => self.attachments += 1,
+                "artifact" => self.artifacts += 1,
+                _ => return Err(INVALID),
+            }
+            self.bytes += entry.sender.len() + entry.text.len();
+        }
+        require(
+            self.messages + self.artifacts + self.attachments <= 20000 && self.bytes <= 32 << 20,
+            LIMIT,
+        )
+    }
+}
+
 pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
     let (mut flags, confirmation) = arguments(args)?;
     let dst = Location {
@@ -200,16 +275,19 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
         project: flags.remove("--project").ok_or(USAGE)?,
         owner: flags.remove("--owner").ok_or(USAGE)?,
     };
-    let id = flags.remove("--group").ok_or(USAGE)?;
-    let title = flags.remove("--title").ok_or(USAGE)?;
-    require(
-        flags.is_empty() && group::safe_text(&title, 240, false),
-        USAGE,
-    )?;
+    let selection = Selection::parse(flags)?;
     let cfg = dst.verify()?;
     let file_id = target::file_id(&dst.backup)?;
     let source = database(&dst.backup, false)?;
-    let docs = [Document::group(&source, &id, title)?];
+    let mut docs = Vec::with_capacity(selection.len());
+    let mut counts = Counts::default();
+    for item in selection {
+        let doc = match item.kind {
+            Kind::Group => Document::group(&source, &item.id, item.title)?,
+        };
+        counts.include(&doc)?;
+        docs.push(doc);
+    }
     drop(source);
     no_sidecars(&dst.backup)?;
     require(target::file_id(&dst.backup)? == file_id, CONFIRM)?;
@@ -217,6 +295,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
     let proof = dst.save(&docs, confirmation, &file_id, &cfg)?;
     Ok(json!({
         "mode":"archive-desktop","source":"desktop-v2","applied":applied,"confirmation":proof,
-        "documents":1,"groups":1,"messages":docs[0].entries.len(),"attachments":0,"artifacts":0,"omitted":0
+        "documents":docs.len(),"groups":counts.groups,"messages":counts.messages,
+        "attachments":counts.attachments,"artifacts":counts.artifacts,"omitted":counts.omitted
     }))
 }

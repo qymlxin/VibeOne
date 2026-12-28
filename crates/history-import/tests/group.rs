@@ -529,3 +529,136 @@ fn library_rejects_stale_evidence_permissions_and_project_changes_before_writing
     failure(&mut archive(&tmp));
     assert_eq!(fs::read(&output).unwrap(), pristine);
 }
+
+fn batch(tmp: &TempDir) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_vibeone-history-import"));
+    cmd.current_dir(tmp.path()).env_clear().args([
+        "archive-desktop",
+        "--backup",
+        BACKUP,
+        "--batch",
+        "selection.json",
+        "--target",
+        "personal.sqlite",
+        "--config",
+        "host.json",
+        "--project",
+        "VO",
+        "--owner",
+        "owner",
+    ]);
+    cmd
+}
+
+fn manifest(tmp: &TempDir, entries: &Value) {
+    let path = tmp.path().join("selection.json");
+    fs::write(&path, serde_json::to_vec(entries).unwrap()).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o600)).unwrap();
+}
+
+fn two_groups(tmp: &TempDir) -> Value {
+    let db = Connection::open(tmp.path().join(BACKUP)).unwrap();
+    let groups: String = db
+        .query_one(
+            "SELECT value FROM kv_state WHERE key='space_groups'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let groups: Value = serde_json::from_str(&groups).unwrap();
+    let other = &groups[1];
+    let event = json!({"seq":42,"timestamp":31,"payload":{"event":"group_message_added",
+        "groupId":other["id"],"message":other["messages"][0]}});
+    db.execute(
+        "INSERT INTO events(timestamp,session_id,payload) VALUES (31,NULL,?1)",
+        [event.to_string()],
+    )
+    .unwrap();
+    json!([
+        {"kind":"group","id":GROUP,"title":"hidden-first"},
+        {"kind":"group","id":other["id"],"title":"hidden-second"}
+    ])
+}
+
+#[test]
+fn batch_requires_a_reviewed_private_and_unambiguous_selection() {
+    let tmp = fixture();
+    private_host(&tmp);
+    let manifest_file = tmp.path().join("selection.json");
+    let selection = two_groups(&tmp);
+    let first = &selection[0];
+    let second = &selection[1];
+    for bad in [
+        json!([]),
+        json!([first, first]),
+        json!([first,{"kind":"group","id":second["id"],"title":"hidden","extra":true}]),
+        json!([{"kind":"group","id":GROUP,"title":"\u{202e}hidden"}]),
+        json!(vec![first; 33]),
+    ] {
+        manifest(&tmp, &bad);
+        failure(&mut batch(&tmp));
+    }
+    fs::write(&manifest_file, vec![b' '; 65537]).unwrap();
+    failure(&mut batch(&tmp));
+    manifest(&tmp, &selection);
+    fs::set_permissions(&manifest_file, fs::Permissions::from_mode(0o644)).unwrap();
+    failure(&mut batch(&tmp));
+    manifest(&tmp, &selection);
+    failure(batch(&tmp).args(["--group", GROUP]));
+    let preview = success(&mut batch(&tmp));
+    assert_eq!(preview["documents"], 2);
+    assert_eq!(preview["groups"], 2);
+    assert_eq!(preview["messages"], 7);
+    let proof = preview["confirmation"].as_str().unwrap();
+    manifest(&tmp, &json!([second, first]));
+    failure(batch(&tmp).args(["--apply", "--confirm", proof]));
+    manifest(&tmp, &selection);
+    let applied = success(batch(&tmp).args(["--apply", "--confirm", proof]));
+    assert_eq!(applied["applied"], true);
+    failure(&mut batch(&tmp));
+    failure(&mut archive(&tmp));
+    let db = Connection::open(tmp.path().join("personal.sqlite")).unwrap();
+    assert_eq!(
+        db.query_one("SELECT count(*) FROM vo_library", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        2
+    );
+    assert_eq!(
+        db.query_one("SELECT count(*) FROM vo_library_entries", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        7
+    );
+}
+
+#[test]
+fn batch_rolls_back_document_and_entries_on_second_insert_failure() {
+    let tmp = fixture();
+    private_host(&tmp);
+    let mut selection = two_groups(&tmp);
+    selection[1]["title"] = selection[0]["title"].clone();
+    manifest(&tmp, &selection);
+    let path = tmp.path().join("personal.sqlite");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("../src/library.sql"))
+        .unwrap();
+    db.execute_batch("CREATE UNIQUE INDEX simulate_write_error ON vo_library(title)")
+        .unwrap();
+    drop(db);
+    let plan = success(&mut batch(&tmp));
+    failure(batch(&tmp).args([
+        "--apply",
+        "--confirm",
+        plan["confirmation"].as_str().unwrap(),
+    ]));
+    let db = Connection::open(&path).unwrap();
+    for table in ["vo_library", "vo_library_entries", "turns"] {
+        assert_eq!(
+            db.query_one(&format!("SELECT count(*) FROM {table}"), [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
+}
