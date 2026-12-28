@@ -326,3 +326,59 @@ fn no_argument_mode_keeps_explicit_config_and_database() {
     server.stop(&[&a, &b]);
     assert!(db.is_file() && !dir.join("chat.sqlite").exists());
 }
+
+#[test]
+fn only_an_explicit_personal_launch_uses_the_desktop_lifetime_pipe() {
+    let tmp = TempDir::new().unwrap();
+    let dir = tmp.path().join("profile");
+    assert!(init(&dir).status.success());
+    let mut cli = Command::new(BINARY);
+    cli.env_clear()
+        .arg("serve")
+        .arg(&dir)
+        .arg("--until-stdin-closes");
+    // A file, terminal or inherited /dev/null cannot supervise a desktop.
+    let rejected = cli.stdin(Stdio::null()).output().unwrap();
+    assert_eq!(rejected.status.code(), Some(1));
+    assert!(!dir.join("chat.sqlite").exists());
+    for unexpected in [false, true] {
+        let mut cmd = Command::new(BINARY);
+        cmd.env_clear()
+            .arg("serve")
+            .arg(&dir)
+            .arg("--until-stdin-closes")
+            .stdin(Stdio::piped());
+        let mut server = Running::start(cmd, true);
+        let child = server.child.as_mut().unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        if unexpected {
+            pipe.write_all(b"x").unwrap()
+        } else {
+            drop(pipe)
+        }
+        for _ in 0..200 {
+            if child.try_wait().unwrap().is_some() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(15));
+        }
+        assert!(
+            child
+                .try_wait()
+                .unwrap()
+                .is_some_and(|status| status.success())
+        );
+        assert!(!dir.join("chat.sqlite-wal").exists());
+        assert!(!dir.join("chat.sqlite-shm").exists());
+    }
+    let mut basic = Command::new(BINARY);
+    basic
+        .env_clear()
+        .arg("serve")
+        .arg(&dir)
+        .stdin(Stdio::piped());
+    let mut server = Running::start(basic, true);
+    drop(server.child.as_mut().unwrap().stdin.take());
+    assert_eq!(server.request("/healthz", "", None, 200)["status"], "ok");
+    server.stop(&[]);
+}

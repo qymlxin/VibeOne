@@ -273,9 +273,44 @@ fn app(host: Arc<Host>) -> Router {
     Router::new().fallback(serve).with_state(host)
 }
 
-const USAGE: &str = "usage: vibeone-local [init DIR | serve DIR]";
+// The packaged personal desktop holds an empty, private pipe for the life
+// of its Host. EOF (or unexpected input) is a stop signal, never a command.
+#[cfg(unix)]
+fn desktop_lifetime() -> Result<impl Future<Output = ()>> {
+    use rustix::fs::{FileType, fstat};
+    use tokio::net::{UnixStream, unix::pipe::Receiver};
+    enum Channel {
+        Pipe(Receiver),
+        Socket(UnixStream),
+    }
+    let input = rustix::io::dup(std::io::stdin()).map_err(|_| Error::Invalid)?;
+    let stat = fstat(&input).map_err(|_| Error::Invalid)?;
+    let channel = match FileType::from_raw_mode(stat.st_mode) {
+        FileType::Fifo => {
+            Channel::Pipe(Receiver::from_owned_fd(input).map_err(|_| Error::Invalid)?)
+        }
+        // Node may implement child stdin with a Unix socket pair.
+        FileType::Socket => {
+            let stream = std::os::unix::net::UnixStream::from(input);
+            stream.peer_addr().map_err(|_| Error::Invalid)?;
+            stream.set_nonblocking(true).map_err(|_| Error::Invalid)?;
+            Channel::Socket(UnixStream::from_std(stream).map_err(|_| Error::Unavailable)?)
+        }
+        _ => return Err(Error::Invalid),
+    };
+    Ok(async move {
+        let _ = match channel {
+            Channel::Pipe(p) => p.readable().await,
+            Channel::Socket(s) => s.readable().await,
+        };
+    })
+}
+
+const USAGE: &str = "usage: vibeone-local [init DIR | serve DIR [--until-stdin-closes]]";
 async fn run() -> Result<()> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
+    #[cfg(unix)]
+    let mut lifetime = None;
     let directory: Option<PathBuf> = match args.as_slice() {
         [] => None,
         [help] if help == "--help" => {
@@ -292,6 +327,11 @@ async fn run() -> Result<()> {
         }
         #[cfg(unix)]
         [op, path] if op == "serve" => Some(PathBuf::from(path)),
+        #[cfg(unix)]
+        [op, path, flag] if op == "serve" && flag == "--until-stdin-closes" => {
+            lifetime = Some(desktop_lifetime()?);
+            Some(PathBuf::from(path))
+        }
         _ => {
             eprintln!("{USAGE}");
             return Err(Error::Invalid);
@@ -339,7 +379,17 @@ async fn run() -> Result<()> {
     });
     eprintln!("VibeOne local Host listening on {listen}");
     let result = axum::serve(socket, app(host.clone()))
-        .with_graceful_shutdown(shutdown())
+        .with_graceful_shutdown(async move {
+            #[cfg(unix)]
+            if let Some(pipe) = lifetime {
+                tokio::select! {
+                    _ = shutdown() => (),
+                    _ = pipe => (),
+                }
+                return;
+            }
+            shutdown().await;
+        })
         .await;
     maintenance.abort();
     let _ = maintenance.await;
