@@ -8,7 +8,7 @@ use std::{
     fs,
     os::unix::fs::{PermissionsExt, symlink},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 use tempfile::TempDir;
 use tower::ServiceExt;
@@ -29,13 +29,7 @@ fn secret(path: &Path) -> String {
 fn open(dir: &Path) -> Arc<Host> {
     let (policy, path) = personal::load(dir, ORIGIN.to_owned(), ADDRESS.parse().unwrap()).unwrap();
     let db = store::open(&path, &policy).unwrap();
-    db.execute_batch(include_str!("devices.sql")).unwrap();
-    install(&db, &policy).unwrap();
-    Arc::new(Host {
-        policy,
-        db: Mutex::new(db),
-        web: None,
-    })
+    Arc::new(Host::new(policy, db, None).unwrap())
 }
 impl Personal {
     fn new() -> Self {
@@ -83,7 +77,7 @@ fn request(token: &str, path: &str, data: Value) -> Request<Body> {
     if data.is_null() {
         return builder.body(Body::empty()).unwrap();
     }
-    if !path.starts_with("/v1/nodes/") {
+    if !path.starts_with("/v1/nodes/") && !path.ends_with("/lookup") {
         builder = builder.header("idempotency-key", Uuid::new_v4().to_string())
     }
     builder
@@ -206,7 +200,11 @@ async fn nodes_history_and_devices_stay_in_one_active_project() {
         .owner(&path(&a, "devices"), json!({"action":"start"}), 200)
         .await;
     let peer = open(&f.dir);
+    let lookup = path(&a, "lookup");
+    let result = f.owner(&lookup, json!({"query":"complete"}), 200).await;
+    assert_eq!(result["items"][0]["sessionId"], s);
     f.owner(MANAGE, archive, 200).await;
+    call(&peer, &f.owner, &lookup, json!({"query":"complete"}), 403).await;
     call(&peer, &ka, &poll(&a), work.clone(), 401).await;
     for op in ["space", &history, "resources/library/0", "devices"] {
         call(&peer, &f.owner, &path(&a, op), Value::Null, 403).await;
@@ -293,11 +291,7 @@ async fn identical_explicit_configuration_cannot_manage_registered_projects() {
     })
     .unwrap();
     let db = store::open(&f.dir.join("chat.sqlite"), &policy).unwrap();
-    let explicit = Arc::new(Host {
-        policy,
-        db: Mutex::new(db),
-        web: None,
-    });
+    let explicit = Arc::new(Host::new(policy, db, None).unwrap());
     let profile = call(&explicit, &f.owner, "/v1/me", Value::Null, 200).await;
     assert!(profile.get("personalProjects").is_none());
     assert_eq!(profile["projects"].as_array().unwrap().len(), 1);

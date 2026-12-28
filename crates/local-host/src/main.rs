@@ -7,6 +7,7 @@ mod node;
 #[cfg(unix)]
 mod personal;
 mod projects;
+mod search;
 mod store;
 mod web;
 
@@ -36,9 +37,21 @@ use tokio::net::TcpListener;
 struct Host {
     policy: Policy,
     db: Mutex<Connection>,
+    reader: search::Reader,
     web: Option<Web>,
 }
 impl Host {
+    fn new(policy: Policy, connection: Connection, web: Option<Web>) -> Result<Self> {
+        connection.execute_batch(include_str!("devices.sql"))?;
+        projects::install(&connection, &policy)?;
+        let reader = search::Reader::open(&connection)?;
+        Ok(Self {
+            policy,
+            db: Mutex::new(connection),
+            reader,
+            web,
+        })
+    }
     fn transaction<T>(&self, op: impl FnOnce(&Connection, i64) -> Result<T>) -> Result<T> {
         let mut db = self.db.lock().map_err(|_| Error::Unavailable)?;
         let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -109,10 +122,20 @@ impl Host {
             }))?;
         }
         let management = route == ["personal", "projects"];
-        if management && !get && one(headers, "origin")? != Some(self.policy.origin.as_str()) {
+        let lookup = matches!(&route[..], ["projects", _, "lookup"]);
+        if (management || lookup)
+            && !get
+            && one(headers, "origin")? != Some(self.policy.origin.as_str())
+        {
             return Err(Error::Forbidden);
         }
-        let max = if management { 4096 } else { 2 << 20 };
+        let max = if lookup {
+            1024
+        } else if management {
+            4096
+        } else {
+            2 << 20
+        };
         let data = tokio::time::timeout(Duration::from_secs(10), to_bytes(body, max))
             .await
             .map_err(|_| Error::Invalid)?
@@ -129,6 +152,15 @@ impl Host {
             }
             ["personal", "projects"] => {
                 projects::manage(self, self.policy.user(&credential)?, key, &data, get)?
+            }
+            ["projects", p, "lookup"] if !get => {
+                check(key.is_none())?;
+                let owner = if self.policy.managed(p) {
+                    Some(self.policy.user(&credential)?.id.clone())
+                } else {
+                    None
+                };
+                self.reader.lookup(p, owner, &data).await?
             }
             ["projects", p, tail @ ..] => {
                 let user = self.policy.user(&credential)?;
@@ -275,10 +307,7 @@ async fn run() -> Result<()> {
         .await
         .map_err(|_| Error::Unavailable)?;
     let connection = store::open(&path, &policy)?;
-    connection.execute_batch(include_str!("devices.sql"))?;
-    projects::install(&connection, &policy)?;
-    let db = Mutex::new(connection);
-    let host = Arc::new(Host { policy, db, web });
+    let host = Arc::new(Host::new(policy, connection, web)?);
     let sweeper = host.clone();
     tokio::spawn(async move {
         loop {

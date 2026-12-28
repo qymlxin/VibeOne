@@ -1,4 +1,5 @@
 mod decisions;
+mod search;
 use super::*;
 use axum::{
     body::Body,
@@ -28,9 +29,9 @@ fn policy() -> Policy {
 }
 fn host(dir: &Path) -> Arc<Host> {
     let policy = policy();
-    let db = Mutex::new(store::open(&dir.join("test.sqlite"), &policy).unwrap());
+    let db = store::open(&dir.join("test.sqlite"), &policy).unwrap();
     let web = Some(Web::open(dir).unwrap());
-    Arc::new(Host { policy, db, web })
+    Arc::new(Host::new(policy, db, web).unwrap())
 }
 fn fresh() -> (TempDir, Arc<Host>) {
     let tmp = TempDir::new().unwrap();

@@ -27,12 +27,7 @@ fn host(dir: &Path, owner: &str) -> Arc<Host> {
     )
     .unwrap();
     let db = crate::store::open(&dir.join("test.sqlite"), &policy).unwrap();
-    db.execute_batch(include_str!("devices.sql")).unwrap();
-    Arc::new(Host {
-        policy,
-        db: std::sync::Mutex::new(db),
-        web: None,
-    })
+    Arc::new(Host::new(policy, db, None).unwrap())
 }
 fn req(who: &str, path: &str, data: Value) -> Request<Body> {
     let mut b = Request::builder()
