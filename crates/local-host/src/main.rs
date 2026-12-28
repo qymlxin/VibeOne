@@ -1,6 +1,7 @@
 mod additions;
 mod commands;
 mod config;
+mod devices;
 mod error;
 mod node;
 #[cfg(unix)]
@@ -67,11 +68,14 @@ impl Host {
                 Err(Error::Missing)
             };
         }
+        let route: Vec<_> = path[4..].split('/').collect();
+        if matches!(&route[..], ["devices", ..] | ["projects", _, "devices"]) {
+            return devices::handle(self, &route, &parts, body).await;
+        }
         let token = one(headers, "authorization")?
             .and_then(|a| a.strip_prefix("Bearer "))
             .ok_or(Error::Unauthorized)?;
         let credential = config::hash(token.as_bytes());
-        let route: Vec<_> = path[4..].split('/').collect();
         if let ["nodes", p, _] = &route[..] {
             self.policy.node(&credential, p)?;
         } else {
@@ -227,7 +231,9 @@ async fn run() -> Result<()> {
     let socket = TcpListener::bind(listen)
         .await
         .map_err(|_| Error::Unavailable)?;
-    let db = Mutex::new(store::open(&path, &policy)?);
+    let connection = store::open(&path, &policy)?;
+    connection.execute_batch(include_str!("devices.sql"))?;
+    let db = Mutex::new(connection);
     let host = Arc::new(Host { policy, db, web });
     let sweeper = host.clone();
     tokio::spawn(async move {

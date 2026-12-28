@@ -175,6 +175,35 @@ impl Policy {
             Err(Error::Forbidden)
         }
     }
+    pub fn device_identity(&self, owner: &str, p: &str) -> Result<([u8; 32], &str)> {
+        let (credential, _) = self
+            .users
+            .iter()
+            .find(|(_, u)| u.id == owner)
+            .ok_or(Error::Unauthorized)?;
+        let project = self
+            .projects
+            .iter()
+            .find(|x| x.id == p)
+            .ok_or(Error::Unauthorized)?;
+        let role = project
+            .members
+            .iter()
+            .find(|m| m.id == owner)
+            .ok_or(Error::Unauthorized)?
+            .role;
+        let role = match role {
+            Role::Admin => "admin",
+            Role::Member => "member",
+            Role::Viewer => "viewer",
+        };
+        let binding = Sha256::new()
+            .chain_update(b"vo-device-v1\0")
+            .chain_update(format!("{}\0{p}\0{owner}\0{role}\0", self.origin))
+            .chain_update(credential)
+            .finalize();
+        Ok((binding.into(), &project.name))
+    }
     pub fn me(&self, u: &User) -> Value {
         let projects: Vec<_> = self
             .projects
