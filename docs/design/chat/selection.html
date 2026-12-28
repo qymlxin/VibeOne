@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>处理选段 · VibeOne</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --accent: light-dark(#315ece, #9dbaff);
+      --bg: light-dark(#fff, #20222b);
+      --border: #77889944;
+      --mute: light-dark(#576372, #bdc2cd);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 14px/1.6 system-ui;
+      display: grid;
+      place-items: center;
+      background: light-dark(#eff3f8, #11141b);
+      min-height: 100dvh;
+    }
+    dialog {
+      width: min(460px, 92vw);
+      background: var(--bg);
+      padding: 20px;
+      border-radius: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 30px #12162622;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      font: inherit;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--accent);
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    button:focus-visible,
+    textarea:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    textarea {
+      font: inherit;
+      width: 100%;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px;
+      color: inherit;
+    }
+    h1 {
+      font-size: 17px;
+      margin: 0;
+    }
+    p,
+    small {
+      color: var(--mute);
+      font-size: 13px;
+    }
+    section {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+      margin-top: 14px;
+    }
+    #run {
+      color: white;
+      background: #315bd6;
+    }
+  </style>
+  <button onclick="document.querySelector('dialog').showModal()">✂ 处理选段</button>
+  <dialog>
+    <header>
+      <h1>处理选段</h1>
+      <button id="cancel">关闭</button>
+    </header>
+    <p>先移除敏感信息。执行命令时，仅将下方正文与项目 ID 交给所选插件。</p>
+    <textarea aria-label="核对选段" rows="5">
+内部记录
+为服务健康页加上回滚入口。
+客户联系方式</textarea>
+    <footer>
+      <small role="status"></small><button id="crop">只保留选中部分</button
+      ><button id="clear">清空</button>
+    </footer>
+    <section>
+      <strong>交接片段</strong>
+      <p>核对本机 JSON 文件，需要时手动下载。</p>
+      <button id="run">导出交接文件</button>
+    </section>
+  </dialog>
+  <script>
+    const f = (x) => document.querySelector(x),
+      t = f('textarea')
+    function sync() {
+      f('#crop').disabled = t.selectionStart === t.selectionEnd
+      f('#run').disabled = !t.value.trim()
+      f('small').textContent = t.value.length + ' 个 UTF-16 单元'
+    }
+    t.oninput = t.onselect = sync
+    f('#crop').onclick = () => {
+      t.value = t.value.slice(t.selectionStart, t.selectionEnd)
+      sync()
+      t.focus()
+    }
+    f('#clear').onclick = () => {
+      t.value = ''
+      sync()
+      t.focus()
+    }
+    f('#cancel').onclick = () => f('dialog').close()
+    f('#run').onclick = () => (f('small').textContent = '已核对')
+    f('dialog').showModal()
+    sync()
+  </script>
+</html>
