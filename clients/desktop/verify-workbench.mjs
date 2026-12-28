@@ -15,24 +15,55 @@ const base = fileURLToPath(new URL('./', import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'vo-access-'))
 const data = join(root, 'owner')
 const project = join(root, 'local-project')
-const local = join(
-  base,
-  '../../crates/local-host/target',
-  process.argv.includes('--release-host') ? 'release' : 'debug',
-  'vibeone-local',
-)
-const packaged = process.argv.includes('--packaged')
-const executablePath = packaged
-  ? join(
+const personal = process.argv.includes('--personal-zip')
+const runtime = join(root, 'VibeOne Personal/runtime')
+const local = personal
+  ? join(runtime, 'vibeone-local')
+  : join(
       base,
-      'dist/workspace',
-      'VibeOne-' + process.platform + '-' + process.arch,
-      process.platform === 'darwin' ? 'VibeOne.app/Contents/MacOS/VibeOne' : 'VibeOne',
+      '../../crates/local-host/target',
+      process.argv.includes('--release-host') ? 'release' : 'debug',
+      'vibeone-local',
     )
-  : binary
+const packaged = process.argv.includes('--packaged')
+const executablePath = personal
+  ? join(runtime, 'VibeOne.app/Contents/MacOS/VibeOne')
+  : packaged
+    ? join(
+        base,
+        'dist/workspace',
+        'VibeOne-' + process.platform + '-' + process.arch,
+        process.platform === 'darwin' ? 'VibeOne.app/Contents/MacOS/VibeOne' : 'VibeOne',
+      )
+    : binary
 const port = createServer()
 let host, desktop
 try {
+  if (personal) {
+    if (!packaged || process.platform !== 'darwin')
+      throw Error('Personal preview requires a packaged macOS build')
+    const dist = join(base, 'dist')
+    execFileSync('/usr/bin/shasum', ['-a', '256', '-c', 'VibeOne-personal-mac.zip.sha256'], {
+      cwd: dist,
+    })
+    execFileSync('/usr/bin/ditto', ['-x', '-k', join(dist, 'VibeOne-personal-mac.zip'), root])
+    const { checkKit } = await import('../../scripts/chat-catalog-kit.mjs')
+    const contents = join(runtime, 'VibeOne.app/Contents')
+    const icon = execFileSync(
+      '/usr/bin/plutil',
+      ['-extract', 'CFBundleIconFile', 'raw', '-o', '-', join(contents, 'Info.plist')],
+      { encoding: 'utf8' },
+    ).trim()
+    assert.match(icon, /^[a-zA-Z0-9_-]+\.icns$/)
+    assert.ok(
+      readFileSync(join(base, 'dist/vibeone.icns')).equals(
+        readFileSync(join(contents, 'Resources', icon)),
+      ),
+      'Personal archive must carry the approved brand mark',
+    )
+    await checkKit(join(runtime, 'web'), 'personal')
+    await checkKit(join(base, '../../apps/web/chat/dist'))
+  }
   mkdirSync(project)
   writeFileSync(join(project, 'readme.md'), 'Synthetic local example')
   port.listen(0, '127.0.0.1')
@@ -49,7 +80,11 @@ try {
   }
   execFileSync(local, ['init', data], { env, stdio: 'ignore' })
   host = spawn(local, ['serve', data], {
-    env: { ...env, CHAT_LISTEN: address, CHAT_WEB: join(base, '../../apps/web/chat/dist') },
+    env: {
+      ...env,
+      CHAT_LISTEN: address,
+      CHAT_WEB: personal ? join(runtime, 'web') : join(base, '../../apps/web/chat/dist'),
+    },
     stdio: 'ignore',
   })
   for (let i = 0; i < 60; i++) {
@@ -89,6 +124,27 @@ try {
   await chat.getByRole('dialog').locator('input:not([type=checkbox])').fill('个人工作区验收')
   await button(chat, '创建对话').click()
   await chat.locator('.box textarea').waitFor()
+  if (personal) {
+    const editor = chat.locator('.box textarea')
+    assert.equal(await chat.getByRole('button', { name: '插件命令', exact: true }).count(), 0)
+    await button(chat, '项目插件').click()
+    await button(chat, '信任并启用 协作提纲').waitFor()
+    assert.equal(await chat.getByRole('button', { name: /^信任并启用 / }).count(), 8)
+    await button(chat, '信任并启用 协作提纲').click()
+    await button(chat, '停用 协作提纲').waitFor()
+    await chat.keyboard.press('Escape')
+    await button(chat, '插件命令').click()
+    await button(chat, '插入协作提纲').click()
+    await chat.waitForFunction(() =>
+      document.querySelector('.box textarea')?.value.includes('请先给出协作计划'),
+    )
+    await editor.fill('')
+    await button(chat, '项目插件').click()
+    await button(chat, '停用 协作提纲').click()
+    await button(chat, '信任并启用 协作提纲').waitFor()
+    await chat.keyboard.press('Escape')
+    await button(chat, '插件命令').waitFor({ state: 'detached' })
+  }
   await button(chat, '本机工具').click()
   await button(panel, '添加工作目录').click()
   await button(panel, '启用文件浏览').click()
@@ -109,7 +165,7 @@ try {
   await desktop.close()
   desktop = undefined
   assert.equal((await space()).sessions[0].id, conversation.id)
-  console.info('Rust -> React -> desktop project and conversation verified', { packaged })
+  console.info('Rust -> React -> desktop project and conversation verified', { packaged, personal })
 } finally {
   await desktop?.close().catch(() => {})
   if (host && host.exitCode === null) {

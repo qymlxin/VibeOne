@@ -1,5 +1,6 @@
 // Use a real personal Host and a window double to inspect process boundaries.
 import assert from 'node:assert/strict'
+import { populateKit } from '../../../scripts/chat-catalog-kit.mjs'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import {
@@ -81,6 +82,7 @@ try {
   mkdirSync(join(app, 'Resources'))
   symlinkSync(fileURLToPath(new URL('Start.command', import.meta.url)), launch)
   cpSync(join(root, 'apps/web/chat/dist'), join(runtime, 'web'), { recursive: true })
+  const preview = await populateKit(join(runtime, 'web'))
   symlinkSync(
     join(root, 'crates/local-host/target/release/vibeone-local'),
     join(runtime, 'vibeone-local'),
@@ -98,6 +100,8 @@ mv "$HOME/access.tmp" "$HOME/access"
   reject({ VO_PERSONAL_PORT: '443' })
   assert.ok(!existsSync(data))
   await start()
+  const kit = await (await fetch(origin + '/assets/apps/catalog.json')).json()
+  assert.deepEqual(kit, preview)
   const key = readFileSync(join(data, 'owner.key'), 'utf8').trim()
   const node = readFileSync(join(data, 'node.key'), 'utf8').trim()
   reject()

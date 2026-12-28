@@ -1,16 +1,15 @@
 // Assemble on macOS from the freshly built and verified independent components.
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { checkKit, populateKit } from '../../../scripts/chat-catalog-kit.mjs'
 import { fileURLToPath } from 'node:url'
 
 if (process.platform !== 'darwin') throw Error('The personal desktop archive requires macOS')
 const base = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(base, 'dist')
 const web = join(base, '../../apps/web/chat/dist')
-const catalog = JSON.parse(readFileSync(join(web, 'assets/apps/catalog.json'), 'utf8'))
-if (catalog.project !== null || catalog.apps.length !== 0)
-  throw Error('Expected a clean chat build')
+await checkKit(web)
 const stage = mkdtempSync(join(dist, '.personal-'))
 const folder = join(stage, 'VibeOne Personal')
 const runtime = join(folder, 'runtime')
@@ -24,6 +23,8 @@ try {
     join(runtime, 'vibeone-local'),
   )
   ditto(web, join(runtime, 'web'))
+  await populateKit(join(runtime, 'web'))
+  await checkKit(web)
   ditto(
     join(dist, 'workspace', 'VibeOne-darwin-' + process.arch, 'VibeOne.app'),
     join(runtime, 'VibeOne.app'),

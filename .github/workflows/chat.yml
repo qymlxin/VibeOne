@@ -110,6 +110,7 @@ jobs:
           npm run build:chat
           npm run desktop:assemble
           node clients/desktop/verify-workbench.mjs --packaged --release-host
+          node clients/desktop/verify-workbench.mjs --packaged --personal-zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: workspace-mac-${{ github.sha }}-${{ github.run_attempt }}
