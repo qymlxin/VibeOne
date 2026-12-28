@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>已归档对话 · 删除确认原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font:
+        14px/1.6 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+    }
+    main,
+    aside,
+    dialog {
+      width: min(460px, 100%);
+      margin: 0 auto 12px;
+    }
+    main,
+    dialog {
+      padding: 20px;
+      background: var(--popover);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: var(--popover-shadow);
+      color: var(--fg);
+    }
+    dialog {
+      margin: auto;
+      max-width: calc(100vw - 28px);
+      max-height: 90dvh;
+    }
+    dialog::backdrop {
+      background: #13172166;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    h2 {
+      color: var(--destructive);
+    }
+    small,
+    aside {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    button,
+    textarea {
+      border: 0;
+      border-radius: 8px;
+      min-height: 42px;
+      padding: 8px 12px;
+      background: none;
+      color: var(--selected-fg);
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover:not(:disabled) {
+      background: var(--accent);
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+    button.danger {
+      color: var(--destructive);
+    }
+    #confirm {
+      background: var(--destructive);
+      color: white;
+    }
+    textarea {
+      border: 1px solid var(--border-strong);
+      color: var(--fg);
+      width: 100%;
+      cursor: text;
+      display: block;
+      margin: 6px 0 14px;
+      resize: vertical;
+      font-size: 16px;
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+    label,
+    article,
+    output {
+      display: block;
+      margin-top: 14px;
+    }
+    article {
+      border-block: 1px solid var(--border);
+      padding-block: 12px;
+    }
+    strong {
+      white-space: pre-wrap;
+    }
+    #issue {
+      color: var(--destructive);
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <aside class="row">
+    <span>仅合成数据 · 不写入 Host</span><button id="theme">切换主题</button
+    ><label><input type="checkbox" id="conflict" />模拟冲突</label>
+  </aside>
+  <main>
+    <h1>已归档对话</h1>
+    <article id="entry">
+      <strong id="title">产品 评审 &lt;阶段一&gt;</strong>
+      <div class="row">
+        <small>项目工作区 · 16 轮</small><button id="open" class="danger">彻底删除</button>
+      </div>
+    </article>
+    <output id="state" aria-live="polite"></output>
+  </main>
+  <dialog id="sheet" aria-labelledby="heading">
+    <h2 id="heading">彻底删除对话</h2>
+    <article><strong id="copy"></strong><br /><small>项目工作区 · 16 轮</small></article>
+    <p>所有项目成员都将失去这条对话、消息、附件和审批记录。删除后无法撤销。</p>
+    <small>保留旧版导入资料、备份及 SDK 的本机数据。</small>
+    <label
+      >输入完整对话名称<textarea
+        id="check"
+        rows="2"
+        autocomplete="off"
+        spellcheck="false"
+      ></textarea>
+    </label>
+    <p role="alert" id="issue" hidden>
+      会话已变化、仍有任务或属于受保护的旧版导入记录。请返回重新核对。
+    </p>
+    <div class="row">
+      <button id="back" autofocus>返回</button><button id="confirm" disabled>确认彻底删除</button>
+    </div>
+  </dialog>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const title = $('title').textContent
+    let busy = false
+    $('theme').onclick = () => document.documentElement.classList.toggle('dark')
+    $('open').setAttribute('aria-label', '彻底删除 ' + title)
+    $('open').onclick = () => {
+      $('copy').textContent = title
+      $('check').value = ''
+      $('check').disabled = $('back').disabled = false
+      $('confirm').disabled = $('issue').hidden = true
+      $('sheet').showModal()
+    }
+    $('sheet').oncancel = (e) => {
+      if (busy) e.preventDefault()
+    }
+    $('back').onclick = () => $('sheet').close()
+    $('check').oninput = () => {
+      $('confirm').disabled = $('check').value !== title
+    }
+    $('confirm').onclick = () => {
+      if (busy || $('check').value !== title) return
+      busy = $('check').disabled = $('back').disabled = $('confirm').disabled = true
+      $('confirm').textContent = '正在删除…'
+      setTimeout(() => {
+        busy = false
+        $('confirm').textContent = '确认彻底删除'
+        if ($('conflict').checked) {
+          $('issue').hidden = $('back').disabled = false
+          $('back').focus()
+          return
+        }
+        $('sheet').close()
+        $('entry').hidden = true
+        $('state').textContent = '对话已彻底删除。'
+      }, 400)
+    }
+  </script>
+</html>

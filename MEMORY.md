@@ -1044,3 +1044,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Retain the four-bar mark, separate the member directory and tools, filter solo and group sessions, and move mobile actions to the drawer. Both Hosts passed Chrome keyboard navigation, team and original chat regression tests.
 - Added plain-text table entries with named cells, frozen headers, bounded rows and columns, confirmation before dropping content and manual tab-separated copying. The real staged workbench passed the 320 px dark theme edit, conflict, search, copy and erase checks.
 - The notebook uses the existing local grant. The disposable Chrome scenario exercised real competing tabs, retained data and deletion.
+- Plan administrator confirmation against an exact title, timestamp and turn count with receipt replay, protected imports and database-only cleanup. The synthetic prototype passed keyboard, cancellation, conflicts and both themes at 320 to 1100 px.

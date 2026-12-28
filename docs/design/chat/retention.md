@@ -1,0 +1,27 @@
+# Permanently delete a single archived conversation
+
+[简体中文](retention.zh-CN.md) · [Interactive study](retention.html) · [Host contract](host-v1.md) · [Original kernel](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/core/src/kernel.rs#L1744)
+
+## Administrator interaction
+
+The old desktop removed an individual session and protected project leaders. Keep project identities and agent definitions independent. Do not cancel running work implicitly. The supported operation deletes one previously archived, inactive conversation in the current Host. No bulk operation or project deletion. This transaction belongs to the trusted Host. The browser and desktop use the same administrator UI. No new extension grant, plugin command, event transmission or setting.
+
+Use **已归档对话** and a separately labelled **彻底删除** button for a project administrator only. Keep **恢复** available. Open **彻底删除对话** with the selected title, project, number of turns and effects visible. Freeze the reviewed state. Explain that the action affects all members and that old imported records and external backups are separate. Draw on [GitHub's typed confirmation](https://docs.github.com/en/repositories/creating-and-managing-repositories/deleting-a-repository). The initial focus is **返回**. Require the user to enter the full title in **输入完整对话名称**. Compare exact text, including case and internal whitespace. Do not autofill, normalize, trim or submit on Enter from the field. Require activating **确认彻底删除**. Disable controls while the request is pending.
+
+On success, remove the selected session from local state. Discard its draft, active selection, history, queue and related decision caches. Refresh project and archive lists. Other users may still have previously loaded data. A conflict requires a fresh review. A transport failure may have arrived after commit. Retry the identical operation with the original key. Check light and dark themes, 320 px layouts, keyboard navigation, cancellation, changed records and ambiguous responses using synthetic data.
+
+## Protocol and checks
+
+Use the existing primary Bearer administrator route, same Host Origin and a new Idempotency-Key on `POST /v1/projects/{project}/commands`. Only accept `{type:"session.delete",id,title,updatedAt,turnCount}`. The typed title is a separate user input. Require the session UUID, the exact stored title, the reviewed Unix millisecond update value and the nonnegative turn count. Missing, extra or malformed fields fail. Revalidate administrator status before consulting receipts. Devices, execution nodes, ordinary members and viewers cannot use the operation. There is no deletion service in the App SDK. Install only reviewed same-origin Apps, which are trusted code.
+
+Acquire the SQLite immediate transaction or the PostgreSQL project lock already used for commands. Serialize a restore, rename or repeated request against deletion. Advance session timestamps on archive, restore and edits of archived metadata even within the same millisecond. Reject mismatched snapshots, active or queued work, pending tool decisions, live leases and inconsistent references. Count actual child rows. A missing session is 404. Failed guards and protected foreign keys give 409 with rollback. An accepted response returns only `{id}`. Retain the existing project, actor, receipt key, request digest and result ID. Identical retries replay the receipt without reconstructing anything. Reusing a key with changed bytes fails. Replaying a previous create or send receipt must never recreate a deleted row.
+
+## Data boundary
+
+| Remove atomically                                                                            | Retain                                                                                                                           |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Selected project and session's turns with prompt, reply, events, usage and status            | Project, agents, other sessions and their contexts                                                                               |
+| Attached image batches, turn metadata, queue ordering and completed tool request data        | Command receipts including original creation and deletion                                                                        |
+| SQLite membership and context references, or PostgreSQL context references, then the session | Imported sessions with `vo_legacy_archives` receipts, separate private documents, source backups and operator-managed references |
+
+Use the existing [SQLite](https://www.sqlite.org/foreignkeys.html) and [PostgreSQL](https://www.postgresql.org/docs/current/ddl-constraints.html) foreign keys and their per-turn cascades. Protect SQLite legacy imports explicitly. Honor restrictive PostgreSQL foreign keys by rolling the transaction back. Never rewrite the source archive. No SDK, provider, filesystem, Git, terminal, workspace, plugin storage or external API action is involved. This is permanent removal from the live Host, with no in-product undo. It makes no guarantee of physical block erasure or deletion from database logs, backups, other clients or SDK-managed storage. Summary totals reflect the remaining rows on the next read.
