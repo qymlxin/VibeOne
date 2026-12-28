@@ -1176,3 +1176,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Linux Chrome 158 found the folder control but timed out selecting the directory twice. Verified the real folder scenario on desktop Chrome 159 and the Playwright Chromium 161 shell with both Hosts.
 - The Linux chat job installs the locked Chromium shell and checks folder mode, real selection and navigation. Passed 16 repeated scenarios across two Host types and two browser versions. Desktop passed 54 tests and both new ZIP launches, icon and checksum checks.
 - Reproduced the main CI focus loss when focus moved to a newly inserted group before the next paint. A four-viewport prototype preserves the user choice and ordinary keyboard return.
+- Move focus restoration to the sheet lifecycle. A deterministic regression failed before the fix. Chrome 159 and Chromium 161 passed 24 repetitions across both Hosts, including the mobile drawer and ordinary saves.

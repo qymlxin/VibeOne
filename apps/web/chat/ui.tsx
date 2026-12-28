@@ -51,6 +51,7 @@ export function Sheet({
   close,
   children,
   side = false,
+  focusOnOpen,
   focusAfter,
   error,
   busy = false,
@@ -59,6 +60,7 @@ export function Sheet({
   close: () => void
   children: ReactNode
   side?: boolean
+  focusOnOpen?: (content: HTMLElement) => boolean
   focusAfter?: () => boolean
   error?: string
   busy?: boolean
@@ -77,9 +79,12 @@ export function Sheet({
           className={'sheet' + (side ? ' drawer' : '')}
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => {
-            const first = (e.target as HTMLElement).querySelector<HTMLElement>(
-              '[data-initial-focus]',
-            )
+            const content = e.target as HTMLElement
+            if (focusOnOpen?.(content)) {
+              e.preventDefault()
+              return
+            }
+            const first = content.querySelector<HTMLElement>('[data-initial-focus]')
             if (first) {
               e.preventDefault()
               first.focus()
