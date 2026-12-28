@@ -1173,3 +1173,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Pinned Marked and parse5 for the optional document worker. Three tests cover GFM, inert HTML, local link scope, SVG image mode and depth, size and node limits.
 - Reader is the twelfth optional local tool. Tested real Electron navigation, empty and unsupported files, GFM and SVG with 390 px dark and 540 px light layouts. Four trimmed builds include the worker and notices only when selected.
 - Desktop usage and the migration checklist name all twelve optional tools. Document reading strips page execution and outside resources, with source access for omitted material.
+- Linux Chrome 158 found the folder control but timed out selecting the directory twice. Verified the real folder scenario on desktop Chrome 159 and the Playwright Chromium 161 shell with both Hosts.
