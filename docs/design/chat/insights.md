@@ -8,6 +8,10 @@ The original desktop showed token counts in individual turns. Keep that detail a
 
 Use the existing sheet, project palette and keyboard focus. Lead with a period selector for seven or thirty days, including today in UTC. Show prompt and completion token counts and how many turns supplied usage. Compare the last seven or thirty daily turn counts. Offer an accessible table or explicit day labels alongside the graph. Separate all-time engine totals, current status counts and anonymous Host health from the period summary. Refresh explicitly, discard late responses on project changes and show loading, no history, unavailable usage, offline and retry states. At 320 px everything wraps without horizontal scrolling. Test light and dark themes, keyboard activation and a very large decimal total.
 
+## Deployment
+
+Include [the standalone bundle](../../../examples/chat-plugins/insights/) in the [reviewed catalog](apps.md) alongside the other Apps selected for this deployment. It declares only `insights.read`. Select **项目插件**, then **信任并启用 用量与诊断** and **查看项目用量**. Only that user gesture may invoke `insights.current`. A period change or expanding daily details reuses the local snapshot. To refresh, select **返回项目插件** and run the command again. Closing the dialog aborts the command. A failed request stays in the catalog with a retry message. Choosing **停用 用量与诊断** removes the entry point.
+
 ## Host projection
 
 `GET /v1/projects/{project}/resources/insights/current` accepts the primary project member's Bearer authorization, including a viewer. Reject unrelated projects, paired device credentials, node credentials, alternate resource IDs and parameters. One request returns one read-only snapshot. Never return individual turns, prompts, replies, steps, commands, error text, file names, titles, identifiers, provider handles, configuration, prices or exact timestamps. The only dates are UTC calendar days. Do not partition usage by user or session. The section about [OpenTelemetry token metrics](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/README.md) informed the input and output split. No telemetry is sent.

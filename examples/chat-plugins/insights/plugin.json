@@ -1,0 +1,11 @@
+{
+  "id": "dev.vibeone.insights",
+  "name": "用量与诊断",
+  "description": "手动查看项目轮次、SDK 已上报的 Token 用量、每日趋势与执行节点状态。只读汇总，不含单条消息。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["insights.read"],
+  "commands": [{ "id": "run", "title": "查看项目用量" }],
+  "panels": [{ "id": "detail", "title": "用量与诊断" }]
+}
