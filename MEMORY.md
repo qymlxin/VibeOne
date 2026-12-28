@@ -925,3 +925,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Defined optional on-demand resources, bounded image dispatch, recoverable queue changes and one-time SDK questions. Validated archive pagination across two synthetic owners.
 - Validated local recovery, compare, split layouts and ephemeral web notes with simulated data at 340 and 980 pixels in both themes. New tools must remain isolated from network chat.
 - The offline archive-desktop command writes ordered group text and stable sender numbers into optional owner-scoped tables after a count-only preview and confirmation. It checks file permissions, evidence, config and target version without creating turns. Twenty importer tests and Clippy passed.
+- Added responsive two-pane tabs to the isolated desktop tools view. Verified PTY continuity, pinning, keyboard resize, swapping, reset and single-pane recovery in an isolated Electron profile.

@@ -84,7 +84,7 @@ class Boundary extends React.Component {
 }
 
 // Each tab has a distinct SDK lifetime, including two instances of the same App.
-export function AppTab({ tab, state, active, edit }) {
+export function AppTab({ tab, state, active, edit, dark }) {
   // The Files App reports its selected path in an effect keyed by this callback.
   // Keep it stable when other tabs render or the activity snapshot changes.
   const title = useCallback(
@@ -168,7 +168,7 @@ export function AppTab({ tab, state, active, edit }) {
         workspaceId={state.current}
         sessionId={state.current}
         panelId={name}
-        theme={state.hint.dark ? 'dark' : 'light'}
+        theme={dark ? 'dark' : 'light'}
         visible={active && state.visible}
         fileTarget={target.current}
         onTitle={title}

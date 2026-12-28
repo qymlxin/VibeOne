@@ -37,7 +37,7 @@ async function start(server) {
 let app, panel
 async function shot(name) {
   if (process.env.VO_SCREEN)
-    await panel.screenshot({ path: join(process.env.VO_SCREEN, name + '.png') })
+    await panel.screenshot({ path: join(process.env.VO_SCREEN, name + '.png'), scale: 'css' })
 }
 const env = {
   PATH: process.env.PATH,
@@ -177,6 +177,30 @@ try {
     document.querySelector('.xterm-rows')?.textContent.includes('native-OK'),
   )
   await shot('tools-terminal')
+  await click('并排显示')
+  const grip = panel.getByRole('separator', { name: '调整分栏比例' })
+  assert.equal(await panel.locator('.pane:visible').count(), 2)
+  assert.equal(await grip.getAttribute('aria-orientation'), 'horizontal')
+  await visible('sample baseline')
+  await grip.press('ArrowDown')
+  await panel.locator('.split-grip[aria-valuenow="55"]').waitFor()
+  await grip.dblclick()
+  await panel.locator('.split-grip[aria-valuenow="50"]').waitFor()
+  await shot('tools-split')
+  await click('变更')
+  await visible('工作树')
+  assert.ok(await panel.locator('.pane.secondary .xterm-rows').isVisible())
+  await panel.locator('.tabs .pinned button:first-child').click()
+  assert.ok(await panel.locator('.pane:not(.secondary) .xterm-rows').isVisible())
+  await panel.evaluate(() => localPanel.call('width', null, 850))
+  if (await panel.evaluate(() => innerWidth >= 740)) {
+    await panel.locator('.split-grip[aria-orientation="vertical"]').waitFor()
+    await shot('tools-split-wide')
+  }
+  await panel.evaluate(() => localPanel.call('width', null, 540))
+  await click('恢复单栏')
+  assert.equal(await panel.locator('.pane:visible').count(), 1)
+  assert.ok((await panel.locator('.xterm-rows').textContent()).includes('native-OK'))
   await click('打开终端')
   await panel.locator('.xterm-rows').nth(1).waitFor({ state: 'attached' })
   await click('收起本机工具')

@@ -14,6 +14,8 @@ import {
   Search,
   History,
   Archive,
+  Columns2,
+  Square,
   X,
   Minus,
 } from 'lucide-react'
@@ -41,6 +43,7 @@ function Divider() {
   const resize = (width) => api.call('width', null, width)
   return (
     <div
+      className="outer-grip"
       role="separator"
       aria-orientation="vertical"
       aria-label="调整工具宽度"
@@ -61,6 +64,54 @@ function Divider() {
       onLostPointerCapture={() => {
         drag.current = null
       }}
+    />
+  )
+}
+function SplitGrip({ value, update }) {
+  const [stacked, setStacked] = useState(innerWidth < 740)
+  useEffect(() => {
+    const measure = () => setStacked(innerWidth < 740)
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+  const resize = (level) => update(Math.min(70, Math.max(30, Math.round(level))))
+  const gesture = (active) =>
+    window.dispatchEvent(new CustomEvent('vibeone:panel-resize', { detail: { active } }))
+  useEffect(() => () => gesture(false), [])
+  return (
+    <div
+      className="split-grip"
+      role="separator"
+      aria-label="调整分栏比例"
+      aria-orientation={stacked ? 'horizontal' : 'vertical'}
+      aria-valuemin={30}
+      aria-valuemax={70}
+      aria-valuenow={value}
+      title="拖动或按方向键调整 · 双击平分"
+      tabIndex={0}
+      onDoubleClick={() => resize(50)}
+      onKeyDown={(event) => {
+        const delta = { ArrowUp: -5, ArrowDown: 5, ArrowLeft: -5, ArrowRight: 5 }[event.key]
+        if (delta) resize(value + delta)
+        else if (event.key === 'Home') resize(30)
+        else if (event.key === 'End') resize(70)
+        else if (event.key === 'Enter') resize(50)
+        else return
+        event.preventDefault()
+      }}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId)
+        gesture(true)
+      }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+        const box = event.currentTarget.parentElement.getBoundingClientRect()
+        const fraction = stacked
+          ? (event.clientY - box.top) / box.height
+          : (event.clientX - box.left) / box.width
+        resize(100 * fraction)
+      }}
+      onLostPointerCapture={() => gesture(false)}
     />
   )
 }
@@ -93,6 +144,9 @@ function Workspace({ state }) {
   const { roots, current, enabled, epoch, hint } = state
   const [tabs, edit] = useState([])
   const [active, show] = useState('manager')
+  const [companion, pin] = useState()
+  const [share, resize] = useState(50)
+  const split = active !== 'manager' && !!companion
   const [failure, fail] = useState('')
   const [theme, setTheme] = useState()
   const [busy, wait] = useState(false)
@@ -103,8 +157,12 @@ function Workspace({ state }) {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
   useEffect(() => {
-    bar.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest' })
-  }, [active])
+    bar.current
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    // Two equal panes can trade positions without triggering ResizeObserver.
+    window.dispatchEvent(new Event('resize'))
+  }, [active, companion])
   async function perform(action, plugin, id) {
     if (busy) return
     fail('')
@@ -113,6 +171,7 @@ function Workspace({ state }) {
       await api.call(action, epoch, plugin, id)
       if (action === 'disable') {
         edit((list) => list.filter((t) => (extra[t.name] ?? t.name) !== plugin))
+        pin(undefined)
         show('manager')
       }
     } catch (e) {
@@ -131,8 +190,19 @@ function Workspace({ state }) {
   }
   function close(id) {
     const left = tabs.filter((t) => t.id !== id)
-    if (id === active) show(left.at(-1)?.id ?? 'manager')
+    if (id === companion || left.length < 2) pin(undefined)
+    if (id === active)
+      show(left.filter((t) => t.id !== companion).at(-1)?.id ?? left.at(-1)?.id ?? 'manager')
     edit(left)
+  }
+  function select(id) {
+    if (id === companion) pin(active === 'manager' ? undefined : active)
+    show(id)
+  }
+  function toggleSplit() {
+    if (split) return pin(undefined)
+    pin(active)
+    show(tabs.filter((t) => t.id !== active).at(-1).id)
   }
   function launcher(name) {
     const [Icon, label] = tools[name]
@@ -197,11 +267,13 @@ function Workspace({ state }) {
           <PanelRightClose />
         </button>
       </header>
-      <nav className="launch">
-        {catalog.filter((t) => enabled.includes(t.name)).map((t) => launcher(t.name))}
-        {Object.keys(extra)
-          .filter((t) => enabled.includes(extra[t]))
-          .map(launcher)}
+      <nav className="launch-bar">
+        <div className="launch">
+          {catalog.filter((t) => enabled.includes(t.name)).map((t) => launcher(t.name))}
+          {Object.keys(extra)
+            .filter((t) => enabled.includes(extra[t]))
+            .map(launcher)}
+        </div>
         <button
           aria-label="本机插件"
           title="本机插件"
@@ -213,17 +285,30 @@ function Workspace({ state }) {
         </button>
       </nav>
       {tabs.length > 0 && (
-        <nav className="tabs" ref={bar}>
-          {tabs.map((t) => (
-            <span key={t.id}>
-              <button aria-pressed={t.id === active} onClick={() => show(t.id)}>
-                {t.title || tools[t.name][1]}
-              </button>
-              <button onClick={() => close(t.id)} aria-label={'关闭' + tools[t.name][1]}>
-                <X />
-              </button>
-            </span>
-          ))}
+        <nav className="tab-bar">
+          <div className="tabs" ref={bar}>
+            {tabs.map((t) => (
+              <span key={t.id} className={split && companion === t.id ? 'pinned' : undefined}>
+                <button aria-pressed={t.id === active} onClick={() => select(t.id)}>
+                  {t.title || tools[t.name][1]}
+                </button>
+                <button onClick={() => close(t.id)} aria-label={'关闭' + tools[t.name][1]}>
+                  <X />
+                </button>
+              </span>
+            ))}
+          </div>
+          {tabs.length > 1 && active !== 'manager' && (
+            <button
+              className="split-action"
+              aria-label={split ? '恢复单栏' : '并排显示'}
+              title={split ? '恢复单栏' : '固定此标签，与上一个标签并排显示'}
+              onClick={toggleSplit}
+            >
+              {split ? <Square /> : <Columns2 />}
+              <span>{split ? '单栏' : '分栏'}</span>
+            </button>
+          )}
         </nav>
       )}
       {failure && (
@@ -268,18 +353,30 @@ function Workspace({ state }) {
           })}
         </section>
       )}
-      {tabs.map((tab) => {
-        const visible = tab.id === active
-        return (
-          <section className="pane" key={tab.id} hidden={!visible}>
-            {extra[tab.name] ? (
-              <Supplement state={state} mode={tab.name} open={open} />
-            ) : (
-              <AppTab state={state} tab={tab} active={visible} edit={edit} />
-            )}
-          </section>
-        )
-      })}
+      <div
+        className={split ? 'tab-surface split' : 'tab-surface'}
+        hidden={active === 'manager'}
+        style={{ '--main-share': share + 'fr', '--side-share': 100 - share + 'fr' }}
+      >
+        {split && <SplitGrip key="split-grip" value={share} update={resize} />}
+        {tabs.map((tab) => {
+          const secondary = split && tab.id === companion
+          const visible = tab.id === active || secondary
+          return (
+            <section
+              className={secondary ? 'pane secondary' : 'pane'}
+              key={tab.id}
+              hidden={!visible}
+            >
+              {extra[tab.name] ? (
+                <Supplement state={state} mode={tab.name} open={open} />
+              ) : (
+                <AppTab state={state} tab={tab} active={visible} edit={edit} dark={dark} />
+              )}
+            </section>
+          )
+        })}
+      </div>
       <footer className="context">
         <span>
           {hint.project}　/　{root?.name ?? '未选目录'}
