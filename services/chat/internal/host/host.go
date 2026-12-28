@@ -222,7 +222,8 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 		return object{"host": "server", "user": object{"id": user.ID, "name": user.Name}, "projects": projects}, nil
 	}
 	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/"), "/")
-	if len(parts) < 3 || len(parts) > 4 || !identifier.MatchString(parts[1]) {
+	resource := len(parts) == 5 && parts[0] == "projects" && parts[2] == "resources"
+	if len(parts) < 3 || len(parts) > 4 && !resource || !identifier.MatchString(parts[1]) {
 		return nil, missing
 	}
 	kind, p, op := parts[0], parts[1], parts[2]
@@ -276,6 +277,10 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 					return nil, invalid
 				}
 			}
+		} else if resource {
+			if r.URL.RawQuery != "" || r.URL.ForceQuery || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
+				return nil, invalid
+			}
 		} else if op != "space" || len(parts) != 3 {
 			return nil, missing
 		} else if r.URL.RawQuery != "" {
@@ -288,7 +293,9 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 		err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
 			t := txProject{Tx: tx, project: p}
 			var e error
-			if op == "space" {
+			if resource {
+				out, e = t.resource(ctx, parts[3], parts[4], user.ID)
+			} else if op == "space" {
 				out, e = t.space(ctx, s.policy.configured[p])
 			} else {
 				out, e = t.page(ctx, parts[3], before, limit)

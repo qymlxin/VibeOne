@@ -1,3 +1,4 @@
+mod additions;
 mod commands;
 mod config;
 mod error;
@@ -107,6 +108,13 @@ impl Host {
             ["projects", p, "sessions", id] if get => {
                 check(commands::uuid(id))?;
                 self.transaction(|db, _| store::detail(db, p, id, query))?
+            }
+            ["projects", p, "resources", kind, id] if get => {
+                let user = self.policy.user(&credential)?;
+                if matches!(*kind, "library" | "archive") {
+                    self.policy.solo_admin(user, p)?;
+                }
+                self.transaction(|db, _| additions::resource(db, p, kind, id, user))?
             }
             ["projects", p, "commands"] if !get => {
                 let user = self.policy.user(&credential)?;

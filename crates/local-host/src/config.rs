@@ -165,6 +165,16 @@ impl Policy {
             .map(|m| m.role)
             .ok_or(Error::Forbidden)
     }
+    pub fn solo_admin(&self, u: &User, p: &str) -> Result<()> {
+        if self.projects.iter().any(|project| {
+            project.id == p
+                && matches!(project.members.as_slice(), [m] if m.id == u.id && m.role == Role::Admin)
+        }) {
+            Ok(())
+        } else {
+            Err(Error::Forbidden)
+        }
+    }
     pub fn me(&self, u: &User) -> Value {
         let projects: Vec<_> = self
             .projects
