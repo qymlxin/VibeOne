@@ -72,6 +72,7 @@ pub fn open(path: &Path, policy: &Policy) -> Result<Connection> {
     }
     tx.execute_batch(include_str!("dispatch.sql"))?;
     tx.execute_batch(include_str!("decisions.sql"))?;
+    tx.execute_batch(include_str!("node_options.sql"))?;
     for p in policy.projects() {
         tx.execute("INSERT INTO agents VALUES (?1,'steward','管家','项目协调','codex') ON CONFLICT(project,id) DO NOTHING",[p])?;
     }
@@ -138,17 +139,29 @@ pub fn space(db: &Connection, p: &str, now: i64, configured: bool) -> Result<Val
     let sessions = q
         .query_map([p], session)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let engines = if configured {
+    let live = if configured {
         db.query_row(
-            "SELECT engines FROM nodes WHERE project=?1 AND seen>?2",
+            "SELECT n.engines,coalesce(i.effort,0),coalesce(i.jpeg,0)
+             FROM nodes n LEFT JOIN vo_node_inputs i USING (project,instance,seen)
+             WHERE n.project=?1 AND n.seen>?2",
             params![p, now - 45_000],
-            |r| stored(r, 0),
+            |r| {
+                let mut inputs = Vec::new();
+                if r.get::<_, bool>(1)? {
+                    inputs.push("effort");
+                }
+                if r.get::<_, bool>(2)? {
+                    inputs.push("jpeg");
+                }
+                Ok((stored(r, 0)?, inputs))
+            },
         )
         .optional()?
     } else {
         None
     };
-    Ok(json!({"agents":agents,"sessions":sessions,"engines":engines.unwrap_or_else(||json!([]))}))
+    let (engines, inputs) = live.unwrap_or_else(|| (json!([]), Vec::new()));
+    Ok(json!({"agents":agents,"sessions":sessions,"engines":engines,"inputs":inputs}))
 }
 
 fn page(query: Option<&str>) -> Result<(i64, usize)> {

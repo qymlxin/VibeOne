@@ -1,5 +1,6 @@
 mod decisions;
 mod insights;
+mod node_options;
 mod retention;
 mod search;
 use super::*;
@@ -129,7 +130,7 @@ async fn authentication_project_scope_and_validation() {
     );
     assert_eq!(
         get(&h, SPACE).await,
-        json!({"agents":[{"id":"steward","name":"管家","role":"项目协调","engine":"codex","fixed":true}],"sessions":[],"engines":[]})
+        json!({"agents":[{"id":"steward","name":"管家","role":"项目协调","engine":"codex","fixed":true}],"sessions":[],"engines":[],"inputs":[]})
     );
     for token in ["", "NODE", "unknown"] {
         response(&h, request(SPACE, token, "", ""), 401).await;

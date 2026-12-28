@@ -60,6 +60,16 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
          SET instance=excluded.instance,engines=excluded.engines,seen=excluded.seen",
         params![p, instance, json!(engines).to_string(), now],
     )?;
+    // Even a busy poll replaces the previous declaration. Older nodes omit
+    // inputs, which clears both flags rather than inheriting them.
+    let effort = supports("effort");
+    let jpeg = supports("jpeg");
+    db.execute(
+        "INSERT INTO vo_node_inputs(project,instance,seen,effort,jpeg) VALUES(?1,?2,?3,?4,?5)
+         ON CONFLICT(project) DO UPDATE SET instance=excluded.instance,seen=excluded.seen,
+         effort=excluded.effort,jpeg=excluded.jpeg",
+        params![p, instance, now, effort, jpeg],
+    )?;
     if leased {
         return Ok(Value::Null);
     }
@@ -79,7 +89,7 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
      ON prior.project=q.project AND prior.turn=q.id WHERE q.project=t.project AND q.session=t.session
      AND q.status='queued' AND coalesce(prior.place,q.seq)<coalesce(moved.place,t.seq))
  ORDER BY t.ordinal LIMIT 1",
-        params![p, engines[0], engines.get(1), instance,supports("effort"),supports("jpeg")],
+        params![p, engines[0], engines.get(1), instance,effort,jpeg],
         |r| {
  let mut order = json!({
             "id": r.get::<_,String>(0)?,
@@ -215,6 +225,12 @@ pub fn report(db: &Connection, p: &str, raw: &[u8], now: i64, finish: bool) -> R
  (context IS NULL OR (context=?4 AND instance=?5))",params![p,session,agent,handle,instance])?;
         conflict_if(count != 1)?;
     }
+    // Carry forward only options from this same validated registration.
+    db.execute(
+        "UPDATE vo_node_inputs SET seen=?2 WHERE project=?1 AND instance=?3
+         AND seen=(SELECT seen FROM nodes WHERE project=?1)",
+        params![p, now, instance],
+    )?;
     db.execute("UPDATE nodes SET seen=?2 WHERE project=?1", params![p, now])?;
     touch(db, p, &session, now)?;
     let steps = v.steps.map(|s| json!(s).to_string());
