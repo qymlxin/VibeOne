@@ -39,16 +39,33 @@ const common = (item) =>
 
 const capacity = 256
 const pageSize = 8
-const kinds = { note: '笔记', snippet: '片段' }
-const plain = (item) => item.body
+const kinds = { note: '笔记', snippet: '片段', table: '表格' }
+const plain = (item) =>
+  item.kind === 'table' ? item.body.map((row) => row.join('\t')).join('\n') : item.body
+function tableValid(rows) {
+  if (!Array.isArray(rows) || rows.length < 2 || rows.length > 41 || !Array.isArray(rows[0]))
+    return false
+  const width = rows[0].length
+  return (
+    width >= 1 &&
+    width <= 8 &&
+    rows.every(
+      (row) =>
+        Array.isArray(row) &&
+        row.length === width &&
+        row.every((value) => text(value, 400) && !/[\r\n\t]/.test(value)),
+    ) &&
+    rows[0].every((value) => value.trim()) &&
+    rows.slice(1).some((row) => row.some((value) => value.trim()))
+  )
+}
 function valid(item) {
   return (
     exact(item, 'body favorite id kind title updated') &&
     common(item) &&
     typeof item.favorite === 'boolean' &&
     Object.hasOwn(kinds, item.kind) &&
-    text(item.body, 64000) &&
-    !!item.body.trim()
+    (item.kind === 'table' ? tableValid(item.body) : text(item.body, 64000) && !!item.body.trim())
   )
 }
 
@@ -357,13 +374,155 @@ export default {
       }
 
       function compose(kind) {
-        edit({ id: crypto.randomUUID(), title: '', body: '', kind, favorite: false, updated: 0 })
+        edit({
+          id: crypto.randomUUID(),
+          title: '',
+          body:
+            kind === 'table'
+              ? [
+                  ['项目', '说明'],
+                  ['', ''],
+                ]
+              : '',
+          kind,
+          favorite: false,
+          updated: 0,
+        })
+      }
+      function table(rows) {
+        const width = rows[0].length
+        const style = { padding: 5, border: '1px solid var(--border)', minWidth: 100 }
+        const cell = (i, j) =>
+          h('input', {
+            'aria-label': i ? '第 ' + i + ' 行第 ' + (j + 1) + ' 列' : '第 ' + (j + 1) + ' 列标题',
+            value: rows[i][j],
+            maxLength: 400,
+            autoComplete: 'off',
+            disabled: !!s.busy,
+            style: { fontWeight: i ? 400 : 600, padding: '7px 8px' },
+            onChange: act((e) => {
+              rows[i][j] = e.currentTarget.value
+              s.message = ''
+            }),
+          })
+        function drop(label, filled, remove) {
+          if (filled) ask('移除有内容的' + label + '？', remove)
+          else remove()
+        }
+        const heading = h(
+          'tr',
+          null,
+          h(
+            'th',
+            {
+              scope: 'col',
+              style: {
+                ...muted,
+                position: 'sticky',
+                left: 0,
+                zIndex: 1,
+                background: 'var(--popover)',
+              },
+            },
+            '行',
+          ),
+          ...rows[0].map((_, j) => {
+            const label = '第 ' + (j + 1) + ' 列'
+            return h(
+              'th',
+              { key: j, scope: 'col', style },
+              cell(0, j),
+              btn(
+                '删列',
+                () =>
+                  drop(
+                    label,
+                    rows.some((r) => r[j]),
+                    () => rows.forEach((r) => r.splice(j, 1)),
+                  ),
+                muted,
+                { 'aria-label': '移除' + label, disabled: width <= 1 },
+              ),
+            )
+          }),
+        )
+        const body = rows.slice(1).map((row, index) => {
+          const i = index + 1
+          const label = '第 ' + i + ' 行'
+          return h(
+            'tr',
+            { key: i },
+            h(
+              'th',
+              {
+                scope: 'row',
+                style: {
+                  ...style,
+                  minWidth: 56,
+                  position: 'sticky',
+                  left: 0,
+                  background: 'var(--popover)',
+                },
+              },
+              small(i, { display: 'block' }),
+              btn('移除', () => drop(label, row.some(Boolean), () => rows.splice(i, 1)), muted, {
+                'aria-label': '移除' + label,
+                disabled: rows.length <= 2,
+              }),
+            ),
+            ...row.map((_, j) => h('td', { key: j, style }, cell(i, j))),
+          )
+        })
+        return wrap(
+          grid,
+          wrap(
+            row,
+            btn('添加行', () => rows.push(Array(width).fill('')), accent, {
+              disabled: rows.length >= 41,
+            }),
+            btn(
+              '添加列',
+              () => rows.forEach((r, i) => r.push(i ? '' : '列 ' + (width + 1))),
+              accent,
+              { disabled: width >= 8 },
+            ),
+            small(rows.length - 1 + ' / 40 行 · ' + width + ' / 8 列'),
+          ),
+          h(
+            'div',
+            {
+              role: 'region',
+              tabIndex: 0,
+              'aria-label': '表格编辑区域',
+              style: {
+                overflow: 'auto',
+                maxHeight: '34dvh',
+                borderRadius: 6,
+                scrollPaddingTop: 86,
+                scrollPaddingLeft: 58,
+              },
+            },
+            h(
+              'table',
+              { 'aria-label': '表格内容', style: { borderCollapse: 'collapse', width: '100%' } },
+              h(
+                'thead',
+                { style: { position: 'sticky', top: 0, zIndex: 2, background: 'var(--popover)' } },
+                heading,
+              ),
+              h('tbody', null, ...body),
+            ),
+          ),
+          small('填写列标题和至少一个数据格。每格 400 字符以内。'),
+        )
       }
       function editor() {
         const item = s.draft
         const submit = () => {
           if (!validTitle(item.title)) s.error = '请填写标题。'
-          else if (!item.body.trim()) s.error = '请填写正文。'
+          else if (item.kind === 'table' && !tableValid(item.body))
+            s.error = '请填写列标题和至少一个数据格。'
+          else if (item.kind !== 'table' && !item.body.trim()) s.error = '请填写正文。'
           else apply(item)
         }
         return wrap(
@@ -378,17 +537,19 @@ export default {
               s.message = ''
             }),
           }),
-          field('正文', 'textarea', {
-            value: item.body,
-            rows: 7,
-            maxLength: 64000,
-            spellCheck: false,
-            style: item.kind === 'snippet' ? { fontFamily: 'JetBrains Mono,monospace' } : {},
-            onChange: act((e) => {
-              item.body = e.currentTarget.value
-              s.message = ''
-            }),
-          }),
+          item.kind === 'table'
+            ? table(item.body)
+            : field('正文', 'textarea', {
+                value: item.body,
+                rows: 7,
+                maxLength: 64000,
+                spellCheck: false,
+                style: item.kind === 'snippet' ? { fontFamily: 'JetBrains Mono,monospace' } : {},
+                onChange: act((e) => {
+                  item.body = e.currentTarget.value
+                  s.message = ''
+                }),
+              }),
           h(
             'label',
             { style: { ...row, flexDirection: 'row' } },
@@ -408,7 +569,17 @@ export default {
       function line(item) {
         const star = item.favorite ? '取消收藏' : '收藏'
         const date = new Date(item.updated)
-        const summary = plain(item).replace(/\s+/g, ' ').slice(0, 160)
+        const summary = (
+          item.kind === 'table'
+            ? item.body[0].length +
+              ' 列 · ' +
+              (item.body.length - 1) +
+              ' 行 · ' +
+              item.body[0].join('、')
+            : plain(item)
+        )
+          .replace(/\s+/g, ' ')
+          .slice(0, 160)
         const toggle = () =>
           save(
             s,
@@ -448,7 +619,7 @@ export default {
         return wrap(
           grid,
           small('仅保存在当前浏览器、账号和项目。请勿记录敏感信息。'),
-          wrap(row, search('搜索记录', '搜索标题和内容…')),
+          wrap(row, search('搜索记录', '搜索标题、内容和表格…')),
           options({ all: '全部', ...kinds, favorite: '收藏' }),
           wrap(
             row,
