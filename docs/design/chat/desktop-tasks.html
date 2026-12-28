@@ -142,6 +142,7 @@
       ><button id="theme">切换外观</button><button id="wide">展开</button>
     </header>
     <nav>
+      <button id="launch" aria-label="查找本机工具">＋</button>
       <button id="tab" aria-pressed="true">本机任务</button
       ><button id="settings" aria-pressed="false">偏好设置</button>
     </nav>
@@ -215,8 +216,41 @@
       <button autofocus value="cancel">取消</button><button class="primary" value="ok">确认</button>
     </form>
   </dialog>
+  <dialog id="picker" aria-label="本机工具选择器">
+    <header>
+      <input aria-label="查找工具或标签" autofocus placeholder="查找工具或标签" /><button
+        id="dismiss"
+      >
+        关闭
+      </button>
+    </header>
+    <article>
+      <button data-view="task">本机任务</button><button data-view="settings">偏好设置</button>
+    </article>
+    <p>↓ 选择 · Enter 打开 · Esc 关闭</p>
+  </dialog>
   <script>
     const get = (id) => document.getElementById(id)
+    const choices = [...document.querySelectorAll('#picker [data-view]')]
+    const search = document.querySelector('#picker input')
+    get('launch').onclick = () => {
+      search.value = ''
+      choices.forEach((node) => (node.hidden = false))
+      get('picker').showModal()
+    }
+    get('dismiss').onclick = () => get('picker').close()
+    search.oninput = () =>
+      choices.forEach((node) => (node.hidden = !node.textContent.includes(search.value)))
+    search.onkeydown = (e) => {
+      if (e.key === 'ArrowDown') choices.find((node) => !node.hidden)?.focus()
+    }
+    choices.forEach(
+      (node) =>
+        (node.onclick = () => {
+          get('picker').close()
+          openSettings(node.dataset.view === 'settings')
+        }),
+    )
     const out = (message) => (document.querySelector('output').textContent = message)
     const dialog = document.querySelector('dialog')
     const ask = (message, op) => {
@@ -246,7 +280,16 @@
         ? '还原宽度'
         : '展开')
     document.onkeydown = (e) => {
-      if (e.key === 'Escape' && !dialog.open && document.querySelector('main.wide'))
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !dialog.open) {
+        e.preventDefault()
+        get('launch').click()
+      }
+      if (
+        e.key === 'Escape' &&
+        !dialog.open &&
+        !get('picker').open &&
+        document.querySelector('main.wide')
+      )
         get('wide').click()
     }
     get('settings').onclick = () => openSettings(true)
