@@ -46,3 +46,9 @@ For explicitly configured projects the selected owner must remain the sole liste
 ## Validation
 
 Exercise table creation, owner isolation, pagination, duplicate and rollback behavior in a disposable database. Use synthetic records to check reordered group events, mixed personal and group rounds, missing or changed evidence, metadata-only attachment recovery, malformed selections, stale confirmation, duplicate copies, permissions, unchanged source bytes and an empty execution queue. Run `cargo test --locked --manifest-path crates/history-import/Cargo.toml`.
+
+## Bulk group validation
+
+The desktop journal has no group index. A preview of 32 groups reads the same journal 32 times. Use one bound list of selected group IDs and one pass through the group snapshot array. Query matching events in one scan. Match each event by both group and message UUID. Reject any missing, duplicate, crossed or unexpected evidence before writing. Keep sender numbering per group and materialize the documents in manifest order. A manifest without groups must never require a group snapshot.
+
+A disposable 33,042,432-byte database with 32 groups, 256 selected messages and 8,000 unrelated events returned exactly 256 rows. The query plan had one `SCAN events`. The old release binary took a median 768 ms across three previews on this development machine. Compare both binaries against the same fresh fixture, requiring identical preview counts and confirmation hashes. These measurements cover a local offline operation only.
