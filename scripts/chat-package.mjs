@@ -1,6 +1,7 @@
 // Build on the target platform. Keep generated runtime data outside the source tree.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { prepareNodeKit } from './chat-node-kit.mjs'
 import { checkKit, populateKit } from './chat-catalog-kit.mjs'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -24,6 +25,9 @@ try {
     run(dir, 'tar', ['-czf', path, ...entries])
     sums.push(createHash('sha256').update(readFileSync(path)).digest('hex') + '  ' + file)
   }
+  const nodeDir = join(build, 'node-source')
+  mkdirSync(nodeDir)
+  archive('node-source', nodeDir, await prepareNodeKit(nodeDir))
   for (const [name, programs] of Object.entries({
     personal: ['vibeone-local'],
     server: ['chat-host'],

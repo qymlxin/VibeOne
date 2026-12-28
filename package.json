@@ -21,7 +21,7 @@
     "desktop:test": "npm run build:chat && cargo build --locked --manifest-path crates/local-host/Cargo.toml && npm --prefix clients/desktop run verify:tools",
     "demo:chat": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo local",
     "demo:chat:server": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs demo server",
-    "verify:chat": "npm run build:chat && node --experimental-strip-types --test tests/chat-*.test.ts tests/chat-notify.test.mjs scripts/chat-references.test.mjs scripts/chat-registry.test.mjs scripts/chat-catalog-kit.test.mjs && node --experimental-strip-types scripts/chat-lab.mjs verify",
+    "verify:chat": "npm run build:chat && node --experimental-strip-types --test tests/chat-*.test.ts tests/chat-notify.test.mjs scripts/chat-references.test.mjs scripts/chat-registry.test.mjs scripts/chat-catalog-kit.test.mjs scripts/chat-node-kit.test.mjs && node --experimental-strip-types scripts/chat-lab.mjs verify",
     "verify:chat:load": "npm run build:chat && node --experimental-strip-types scripts/chat-lab.mjs load",
     "package:chat": "npm run build:chat && node scripts/chat-package.mjs",
     "build:chat": "node --experimental-strip-types apps/web/chat/build.mjs",
