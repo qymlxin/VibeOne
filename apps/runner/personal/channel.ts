@@ -15,11 +15,27 @@ export interface Parent {
 
 type Runtime = {
   available: (engine: Engine) => Promise<boolean>
-  run: (config: PersonalSettings, signal: AbortSignal) => Promise<void>
+  run: (config: PersonalSettings, signal: AbortSignal, ready: () => void) => Promise<void>
 }
 const runtime: Runtime = {
   available: engineAvailable,
-  run: (config, signal) => serve(config, connect(config, signal), signal),
+  run(config, signal, ready) {
+    const host = connect(config, signal)
+    return serve(
+      config,
+      {
+        ...host,
+        async poll(control) {
+          const job = await host.poll(control)
+          // SDK availability alone does not confirm the Host accepted the grant.
+          control.throwIfAborted()
+          ready()
+          return job
+        },
+      },
+      signal,
+    )
+  },
 }
 
 function stopMessage(value: unknown) {
@@ -78,9 +94,13 @@ export function supervise(
           if (!(await worker.available(engine))) throw new LaunchError('sdk')
         }
         if (signal.aborted) return
-        send({ type: 'ready' })
-        if (!connected || signal.aborted) return
-        await worker.run(config, signal)
+        let pending = true
+        await worker.run(config, signal, () => {
+          if (!pending || signal.aborted || !connected) return
+          pending = false
+          send({ type: 'ready' })
+          if (!connected) control.abort()
+        })
         if (!signal.aborted) failure = 'offline'
       } catch (error) {
         if (!signal.aborted) failure = error instanceof LaunchError ? error.reason : 'offline'

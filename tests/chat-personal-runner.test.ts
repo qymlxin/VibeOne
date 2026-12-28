@@ -397,8 +397,11 @@ test('the private channel checks only the selected adapters and stops cleanly af
         checked.push(engine)
         return true
       },
-      async run(config, control) {
+      async run(config, control, ready) {
         assert.deepEqual(enginesFor(config), engines)
+        assert.deepEqual(port.replies, [])
+        ready()
+        ready()
         assert.deepEqual(port.replies, [{ type: 'ready' }])
         port.emit('active')
         await once(control, 'abort')
@@ -458,7 +461,8 @@ test('stop during package loading, a second grant, and loss of the parent fail c
       async available() {
         return true
       },
-      async run(_config, control) {
+      async run(_config, control, ready) {
+        ready()
         runs++
         port.emit('active')
         if (mode === 'host') throw new Error(start.worker)
@@ -490,6 +494,21 @@ test('stop during package loading, a second grant, and loss of the parent fail c
           : [{ type: 'error', reason: mode === 'repeat' ? 'invalid' : 'offline' }]),
     ])
   }
+})
+
+test('a rejected first desktop poll fails setup before reporting ready', async (t) => {
+  const { start, home } = fixture(t)
+  const port = new Port()
+  let polled = false
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    polled = url === 'http://127.0.0.1:4331/v1/nodes/VO/poll'
+    return new Response(null, { status: 403 })
+  })
+  const exit = supervise(port, home, new AbortController().signal)
+  port.request(start)
+  assert.equal(await exit, 1)
+  assert.equal(polled, true)
+  assert.deepEqual(port.replies, [{ type: 'error', reason: 'offline' }])
 })
 
 test('polling sends only the approved engines and ephemeral worker grant, with abortable reports', async (t) => {
