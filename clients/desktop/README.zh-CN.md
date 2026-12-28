@@ -2,13 +2,19 @@
 
 [English](README.md) · [Host 决策](../../docs/adr/0004-chat-hosts.zh-CN.md) · [工作台与原型](../../docs/design/chat/workbench.zh-CN.md) · [迁移验收与恢复](../../docs/design/chat/desktop-acceptance.zh-CN.md)
 
-## macOS 个人预览包
+## Apple Silicon 个人桌面版
 
-完成根目录依赖安装，安装 Rust 的 `wasm32-unknown-unknown` 目标后，在 macOS 执行 `npm run desktop:prepare` 和 `npm run desktop:personal`。用 `clients/desktop/dist/VibeOne-personal-mac.zip.sha256` 校验同目录的 ZIP。完整解压后，双击 **VibeOne Personal** 下的 **Start.command**。[启动器](../../docs/design/chat/personal-launch.zh-CN.md)会启动独立 Rust Host 并打开工作区版。此包未正式签名，不自动更新。
+请阅读[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)。解压 **VibeOne-personal-mac.zip** 并打开 **VibeOne.app**。应用管理 4331 端口上的 Rust Host，通过私有管道验证本次启动，仅允许本次聊天窗口接入。核对项目和目录后启用只读执行。由 Codex 官方运行时使用默认本机认证。Claude 需主动安装 SDK 并在每次启用时填写开发者密钥。退出应用会停止执行进程和 Host。不会导入服务端配置。
+
+参见[构建与核验](../../docs/guides/chat-build.zh-CN.md)。应用使用临时签名，没有 Developer ID、Apple 公证或自动更新。更换启动方式前请退出并备份共用的个人数据目录。
+
+## 支持浏览器接入的 Mac 手动包
+
+完整解压 **VibeOne-manual-mac.zip**，双击 **VibeOne Personal** 下的 **Start.command**。[手动启动器](../../docs/design/chat/personal-launch.zh-CN.md)会启动独立 Rust Host 并打开工作区版。
 
 保持终端开启。私下打开 `~/VibeOne-personal-v1/owner.key`，将个人访问密钥输入登录页。不要把数据目录放入共享工作区。浏览器可访问 `http://127.0.0.1:4331`。端口占用时停止启动，指定其他 `VO_PERSONAL_PORT` 会改变来源和本机目录绑定。关窗后 Host 继续运行。请先完成任务并保存编辑草稿，然后在启动终端按 Ctrl+C 停止。重新双击即可再启动。包内不含模型凭据、执行节点和旧历史。要执行排队消息，请单独配置[官方 SDK 节点](../../docs/design/chat/execution-node.zh-CN.md)。解压后启动桌面和 Host 无需另装 Node.js。
 
-## 个人数据与启动
+## 手动包的数据与启动
 
 默认启动器保留 Host 的 SQLite 历史，聊天窗口使用临时浏览器存储。私人 Mac 如需[保留本地设置与应用记录](../../docs/design/chat/personal-retain.zh-CN.md)，请选 **Start-with-local-data.command** 并在每次启动时输入 `KEEP`。此模式固定使用回环端口 4331，将指定外观偏好、随手记和事项看板明文保存在 `~/VibeOne-personal-v1/desktop-local-data.json`，请勿记录密钥。每次仍需登录和批准插件。正常退出会保存已提交的修改，并停止本次启动的 Host。异常退出可能丢失本次改动。已启用收起到托盘时，隐藏窗口会保留进程。
 

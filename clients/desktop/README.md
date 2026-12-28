@@ -2,13 +2,19 @@
 
 [简体中文](README.zh-CN.md) · [Host decision](../../docs/adr/0004-chat-hosts.md) · [Workbench and prototype](../../docs/design/chat/workbench.md) · [Migration checks and recovery](../../docs/design/chat/desktop-acceptance.md)
 
-## Personal macOS preview
+## Personal desktop on Apple Silicon
 
-Run `npm run desktop:prepare` after the normal root install, then `npm run desktop:personal` on macOS with Rust's `wasm32-unknown-unknown` target installed. Verify `clients/desktop/dist/VibeOne-personal-mac.zip.sha256` against the ZIP in that directory. Extract the complete ZIP. Double click **Start.command** in **VibeOne Personal**. The [launcher](../../docs/design/chat/personal-launch.md) starts a dedicated Rust Host and opens the workspace edition. The build is unsigned and has no automatic update path.
+Follow the [first-use guide](../../docs/guides/personal-desktop.md). Open **VibeOne.app** from **VibeOne-personal-mac.zip**. It manages its own Rust Host on port 4331 and verifies the current launch over private pipes. Only the chat window connects. Confirm a local project and directory before enabling a read-only worker. The official Codex runtime can use default local authentication. Claude requires an explicit SDK installation and a developer key per activation. Quit stops the worker and Host. No server configuration is imported.
+
+See [build and verification](../../docs/guides/chat-build.md). The apps have ad hoc signatures, no Developer ID, no Apple notarization and no automatic updates. Quit and back up the shared personal data directory before switching launchers.
+
+## Manual Mac package for browser access
+
+Extract **VibeOne-manual-mac.zip**. Double-click **Start.command** in **VibeOne Personal**. The [manual launcher](../../docs/design/chat/personal-launch.md) starts an independent Rust Host and opens the workspace edition.
 
 Keep the terminal open. Open `~/VibeOne-personal-v1/owner.key` privately and enter the key at login. Keep the data directory outside all shared workspaces. The browser can connect at `http://127.0.0.1:4331`. A port collision stops startup. A different `VO_PERSONAL_PORT` changes the origin and local workspace bindings. Closing the desktop leaves the Host running. Finish tasks and save drafts before pressing Ctrl+C in the launch terminal. Restart with the same command. The package omits model credentials, the execution node and legacy history. To run queued turns, configure an [official SDK node](../../docs/design/chat/execution-node.md) separately. No Node.js installation is needed to launch the extracted client and Host.
 
-## Personal storage and startup
+## Manual launcher storage and startup
 
 The default launcher retains the Host's SQLite history. Its chat window uses temporary browser storage. For [local settings and App records](../../docs/design/chat/personal-retain.md) on a private Mac, choose **Start-with-local-data.command** instead and enter `KEEP` at each launch. Use the fixed loopback port 4331. This mode writes approved appearance preferences, journal entries and board records in plaintext to `~/VibeOne-personal-v1/desktop-local-data.json`. Keep secrets out. Sign in and approve Apps again. A normal quit saves committed changes and stops this instance of the Host. A crash can lose the current session's changes. Closing to an enabled tray keeps the process open.
 
