@@ -138,7 +138,7 @@
       ⌄ <span id="label">体验走查</span> <small>1</small>
     </button>
     <div id="record">
-      <button><b>设</b>设计评审</button><button>···</button>
+      <button><b>设</b>设计评审</button><button id="arrange" aria-label="整理设计评审">···</button>
     </div>
   </aside>
   <section>
@@ -162,7 +162,13 @@
       find('group').setAttribute('aria-expanded', !(find('record').hidden = !find('record').hidden))
     find('name').oninput = (e) =>
       (find('move').disabled = Array.from(e.target.value.trim()).length > 24)
-    find('move').onclick = () =>
-      (find('label').textContent = find('name').value.trim() || '其他成员')
+    find('move').onclick = () => {
+      find('label').textContent = find('name').value.trim() || '其他成员'
+      const before = document.activeElement
+      queueMicrotask(() => {
+        if (document.activeElement === before)
+          find(find('record').hidden ? 'group' : 'arrange').focus()
+      })
+    }
   </script>
 </html>
