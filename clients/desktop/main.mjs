@@ -38,12 +38,17 @@ app.on('select-client-certificate', (event, _contents, _url, _certificates, call
   callback()
 })
 
+const keep = app.commandLine.hasSwitch('keep-personal-data')
 let mainWindow
 async function open(origin) {
   await app.whenReady()
   Menu.setApplicationMenu(null)
   const isolated = session.fromPartition('chat-' + randomUUID(), { cache: false })
-  restrictSession(isolated, origin)
+  let retained
+  if (keep) {
+    if (!withTools || !app.isPackaged || process.platform !== 'darwin') throw Error()
+    retained = await (await import('./personal/retain.mjs')).startPersonal(isolated, origin)
+  } else restrictSession(isolated, origin)
   const icon = nativeImage.createFromPath(
     join(app.getAppPath(), app.isPackaged ? '' : 'dist', 'vibeone.png'),
   )
@@ -73,13 +78,16 @@ async function open(origin) {
     mainWindow.removeMenu()
     page = mainWindow.webContents
   }
+  retained?.attach(page)
   while (!mainWindow.isDestroyed()) {
     try {
       await page.loadURL(origin + '/')
+      retained?.loaded()
       if (!mainWindow.isDestroyed()) mainWindow.show()
       return
     } catch {
       if (mainWindow.isDestroyed()) return
+      if (retained) throw Error()
       const zh = app.getLocale().startsWith('zh')
       const { response } = await dialog.showMessageBox({
         type: 'warning',
@@ -105,7 +113,11 @@ if (!origin || app.commandLine.hasSwitch('no-sandbox')) {
   app.exit(1)
 } else {
   void open(origin).catch(() => {
-    console.error('The desktop window could not start.')
+    console.error(
+      keep
+        ? '本机数据模式启动失败，请检查目录、端口和保留文件。原文件未改动。Check the personal package, port and data.'
+        : 'The desktop window could not start.',
+    )
     app.exit(1)
   })
 }

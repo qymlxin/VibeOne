@@ -29,6 +29,11 @@ try {
   copyFileSync(join(out, 'vibeone.png'), join(dir, 'vibeone.png'))
   const tools = process.argv.includes('--tools')
   if (tools) {
+    if (process.platform === 'darwin') {
+      mkdirSync(join(dir, 'personal'))
+      for (const item of ['retain.mjs', 'state.mjs', 'storage.cjs'])
+        copyFileSync(join(root, 'personal', item), join(dir, 'personal', item))
+    }
     mkdirSync(join(dir, 'tools'))
     for (const item of [
       'browser.mjs',

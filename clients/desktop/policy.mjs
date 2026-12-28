@@ -46,15 +46,25 @@ export const preferences = Object.freeze({
   disableDialogs: true,
 })
 
-export function restrictSession(session, origin) {
+export function restrictSession(session, origin, retained) {
   session.setPermissionCheckHandler(() => false)
   session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.setDevicePermissionHandler(() => false)
   session.setDisplayMediaRequestHandler((_request, callback) => callback(null))
   session.on('will-download', (event) => event.preventDefault())
-  session.webRequest.onBeforeRequest((details, callback) =>
-    callback({ cancel: !permitted(origin, details) }),
-  )
+  session.webRequest.onBeforeRequest((details, callback) => {
+    if (retained) {
+      if (!retained.alive()) return callback({ cancel: true })
+      if (details.webContentsId === retained.helper)
+        return callback({
+          cancel:
+            details.method !== 'GET' ||
+            details.resourceType !== 'mainFrame' ||
+            details.url !== origin + '/healthz',
+        })
+    }
+    callback({ cancel: !permitted(origin, details) })
+  })
 }
 
 export function restrictContents(contents) {

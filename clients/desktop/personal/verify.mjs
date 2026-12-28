@@ -23,6 +23,7 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const home = mkdtempSync(join(tmpdir(), 'vo personal '))
 const data = join(home, 'VibeOne-personal-v1')
 const launch = join(home, 'Start.command')
+const retained = join(home, 'Start-with-local-data.command')
 const runtime = join(home, 'runtime')
 const app = join(runtime, 'VibeOne.app/Contents')
 const state = join(home, 'access')
@@ -81,22 +82,38 @@ try {
   mkdirSync(join(app, 'MacOS'), { recursive: true })
   mkdirSync(join(app, 'Resources'))
   symlinkSync(fileURLToPath(new URL('Start.command', import.meta.url)), launch)
+  symlinkSync(fileURLToPath(new URL('Start-with-local-data.command', import.meta.url)), retained)
   cpSync(join(root, 'apps/web/chat/dist'), join(runtime, 'web'), { recursive: true })
   const preview = await populateKit(join(runtime, 'web'))
-  symlinkSync(
+  cpSync(
     join(root, 'crates/local-host/target/release/vibeone-local'),
     join(runtime, 'vibeone-local'),
   )
-  symlinkSync('/usr/bin/true', join(app, 'Resources/vibeone-tools'))
+  writeFileSync(join(app, 'Resources/vibeone-tools'), '#!/bin/sh\nexit 0\n', { mode: 0o700 })
   writeFileSync(
     join(app, 'MacOS/VibeOne'),
     `#!/bin/sh
 if env | grep -q forbidden; then exit 2; fi
-printf '%s\\n' "$CHAT_ORIGIN" "$1" > "$HOME/access.tmp"
+printf '%s\\n' "$CHAT_ORIGIN" "$@" > "$HOME/access.tmp"
 mv "$HOME/access.tmp" "$HOME/access"
 `,
     { mode: 0o700 },
   )
+  function keep(input, overrides = {}, status = 0) {
+    const result = spawnSync(retained, [], {
+      env: { ...env, VO_PERSONAL_PORT: '4331', ...overrides },
+      input,
+      timeout: 5000,
+    })
+    assert.equal(result.status, status)
+    return result.stdout.toString()
+  }
+  for (const reply of ['', '\n', 'keep\n', 'KEEP \n']) {
+    const text = keep(reply)
+    assert.ok(text.includes('plaintext') && text.includes('Cancelled'))
+    assert.ok(!existsSync(data) && !existsSync(state))
+  }
+  keep('KEEP\n', { VO_PERSONAL_PORT: '4332' }, 1)
   reject({ VO_PERSONAL_PORT: '443' })
   assert.ok(!existsSync(data))
   await start()
@@ -116,7 +133,22 @@ mv "$HOME/access.tmp" "$HOME/access"
   mkdirSync(secondary)
   symlinkSync(data, join(secondary, 'VibeOne-personal-v1'))
   reject({ HOME: secondary })
-  console.log('Personal startup, isolation, port collision, restart and shutdown verified')
+  keep('KEEP\n', { HOME: secondary }, 1)
+  const retainedHome = join(home, 'retained')
+  mkdirSync(retainedHome)
+  const rootDir = join(retainedHome, 'VibeOne-personal-v1')
+  const text = keep('KEEP\n', { HOME: retainedHome })
+  assert.deepEqual(readFileSync(join(retainedHome, 'access'), 'utf8').trimEnd().split('\n'), [
+    'http://127.0.0.1:4331',
+    '--user-data-dir=' + join(rootDir, 'desktop-local'),
+    '--keep-personal-data',
+  ])
+  for (const role of ['owner', 'node'])
+    assert.ok(!text.includes(readFileSync(join(rootDir, role + '.key'), 'utf8').trim()))
+  assert.ok(!existsSync(join(rootDir, 'desktop-local-data.json')))
+  console.log(
+    'Personal temporary startup, explicit local choice, isolation, port collision, restart and shutdown verified',
+  )
 } finally {
   await stop()
   rmSync(home, { recursive: true, force: true })

@@ -17,7 +17,8 @@ const file = 'VibeOne-personal-mac.zip'
 try {
   mkdirSync(runtime, { recursive: true })
   const ditto = (...args) => execFileSync('/usr/bin/ditto', args)
-  copyFileSync(join(base, 'personal/Start.command'), join(folder, 'Start.command'))
+  for (const file of ['Start.command', 'Start-with-local-data.command'])
+    copyFileSync(join(base, 'personal', file), join(folder, file))
   copyFileSync(
     join(base, '../../crates/local-host/target/release/vibeone-local'),
     join(runtime, 'vibeone-local'),
