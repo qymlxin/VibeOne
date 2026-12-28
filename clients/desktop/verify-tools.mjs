@@ -150,6 +150,29 @@ try {
   assert.equal(await panel.locator('.plugin').count(), 1)
   await panel.getByLabel('筛选本机插件').fill('')
   await panel.getByText('本机偏好设置', { exact: true }).click()
+  const inspection = await app.evaluateHandle(({ dialog }) => {
+    const previous = dialog.showMessageBox
+    const answer = Promise.withResolvers()
+    dialog.showMessageBox = async (_win, info) => {
+      dialog.showMessageBox = previous
+      answer.resolve(info)
+      return { response: 0 }
+    }
+    return { result: answer.promise }
+  })
+  await click('查看桌面诊断')
+  const report = await Promise.race([
+    inspection.evaluate((value) => value.result),
+    wait(4500).then(() => {
+      throw Error('Desktop diagnostics dialog did not open')
+    }),
+  ])
+  assert.equal(report.message, '桌面诊断')
+  assert.match(report.detail, /可用插件 9 · 终端 0 · 网页 0/)
+  assert.ok(
+    ![project, origin, 'tester', '工程 one'].some((s) => JSON.stringify(report).includes(s)),
+  )
+  await inspection.dispose()
   await panel.getByLabel('终端字号').fill('14')
   await panel.getByLabel('强调色').selectOption('teal')
   await click('保存偏好')

@@ -200,5 +200,5 @@ export function terminalTools({ binary, emit }) {
   async function close() {
     await Promise.all([...children].map((tab) => tab.stop()))
   }
-  return { invoke, close }
+  return { invoke, close, count: () => tabs.size }
 }

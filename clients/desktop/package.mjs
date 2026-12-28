@@ -33,6 +33,7 @@ try {
     for (const item of [
       'browser.mjs',
       'chat.cjs',
+      'diagnostics.mjs',
       'local.cjs',
       'operations.mjs',
       'preferences.mjs',

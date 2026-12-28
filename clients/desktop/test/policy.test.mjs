@@ -76,6 +76,10 @@ test('the renderer has no native privileges, external navigation or unrestricted
   assert.equal(callbacks.setPermissionCheckHandler(), false)
   assert.equal(callbacks.setDevicePermissionHandler(), false)
   callbacks.setPermissionRequestHandler({}, 'media', (result) => assert.equal(result, false))
+  assert.equal(callbacks.setPermissionCheckHandler({}, 'notifications', origin), false)
+  callbacks.setPermissionRequestHandler({}, 'notifications', (result) =>
+    assert.equal(result, false),
+  )
   callbacks.setDisplayMediaRequestHandler({}, (result) => assert.equal(result, null))
   assert.deepEqual(callbacks.setWindowOpenHandler({ url: origin }), { action: 'deny' })
   callbacks.before({ url: 'https://other.example' }, (result) =>
@@ -87,6 +91,7 @@ test('the renderer has no native privileges, external navigation or unrestricted
     'will-frame-navigate',
     'will-redirect',
     'will-attach-webview',
+    'page-title-updated',
   ]) {
     let blocked = false
     events.emit(name, {

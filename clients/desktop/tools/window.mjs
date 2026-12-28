@@ -8,6 +8,7 @@ import { Roots } from './roots.mjs'
 import { Requests, nativeRead } from './requests.mjs'
 import { terminalTools } from './pty.mjs'
 import { browserTools } from './browser.mjs'
+import { diagnostics } from './diagnostics.mjs'
 
 const local = 'vo-local://panel/index.html'
 const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html' }
@@ -64,6 +65,27 @@ export async function openTools(options, origin, chatSession) {
   const emit = (channel, event) => send('stream', channel, event)
   const term = terminalTools({ binary, emit })
   const web = browserTools({ win, origin, emit })
+  let reporting = false
+  const awake = () => !win.isDestroyed() && win.isVisible() && !win.isMinimized()
+  async function report() {
+    if (reporting || win.isDestroyed()) return
+    reporting = true
+    try {
+      const info = diagnostics(win, {
+        version: app.getVersion(),
+        runtime: process.versions.electron,
+        apps: catalog.length,
+        terminals: term.count(),
+        websites: web.count(),
+      })
+      if (awake()) await dialog.showMessageBox(win, info)
+      else await dialog.showMessageBox(info)
+    } catch {
+      throw Error('无法打开桌面诊断，请重试')
+    } finally {
+      reporting = false
+    }
+  }
   let terminalDeadline = 0
   function gesture(event) {
     if (visible && source(event, wc) && event.senderFrame.url === local)
@@ -182,6 +204,10 @@ export async function openTools(options, origin, chatSession) {
     if (action === 'toggle') return toggle()
     if (key !== epoch || !roots) throw Error('当前会话已切换')
     const [plugin, id, command, params] = args
+    if (action === 'diagnostics') {
+      if (!visible || !awake()) throw Error('请先打开本机工具')
+      return report()
+    }
     if (action === 'fold' && visible) {
       width = roots.view().preferences.width
       toggle()

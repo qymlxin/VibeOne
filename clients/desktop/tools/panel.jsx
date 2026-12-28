@@ -484,6 +484,7 @@ function Workspace({ state }) {
             initial={state.preferences}
             busy={busy}
             save={(changes) => perform('preferences', changes)}
+            report={() => perform('diagnostics')}
           />
           <input
             className="plugin-filter"

@@ -4,7 +4,7 @@ import { catalog } from 'pinned-panels'
 
 const installed = (name) => catalog.some((item) => item.name === name)
 
-export function Preferences({ initial, busy, save }) {
+export function Preferences({ initial, busy, save, report }) {
   const [draft, edit] = useState(initial)
   const [message, status] = useState('')
   useEffect(() => edit((previous) => ({ ...previous, theme: initial.theme })), [initial.theme])
@@ -87,6 +87,11 @@ export function Preferences({ initial, busy, save }) {
         </div>
         {message && <small role="status">{message}</small>}
       </form>
+      <div className="desktop-mode">
+        <button type="button" disabled={busy} onClick={report}>
+          查看桌面诊断
+        </button>
+      </div>
     </details>
   )
 }

@@ -274,5 +274,5 @@ export function browserTools({ win, origin, emit }, native = require('electron')
     pending = undefined
     for (const tab of tabs.values()) remove(tab)
   }
-  return { invoke, layout, close }
+  return { invoke, layout, close, count: () => tabs.size }
 }
