@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   CircleX,
+  Columns2,
   Ellipsis,
   PanelsTopLeft,
   Menu,
@@ -55,8 +56,10 @@ import { ChatTabs } from './tabs.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
+const Reference = lazy(() => import('./reference.tsx').then((m) => ({ default: m.Reference })))
 const Teams = lazy(() => import('./teams.tsx'))
 const titles = {
+  compare: '选择对照对话',
   team: '团队预设',
   start: '新建对话',
   fork: '从引用新建对话',
@@ -143,6 +146,8 @@ export function Workspace({
   const [trajectory, changeTrajectory] = useTrajectoryDisplayMode()
   const mobile = useNarrow(759),
     narrow = useNarrow(999)
+  const overlay = useNarrow(1179)
+  const [comparison, compare] = useState<{ project: string; main: string; other: string }>()
   const follow = useRef(true)
   const lock = useRef(false)
   const [byProject] = useState(() => new Map(profile.projects.map((p) => [p.id, new Drafts()])))
@@ -168,6 +173,25 @@ export function Workspace({
   const target = modal === 'more' ? latest : snapshot
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id
+  const reference =
+    comparison && comparison.project === pid && comparison.main === sid && !session?.archived
+      ? active.find((s) => s.id === comparison.other && s.id !== sid)
+      : undefined
+  useEffect(() => {
+    if (comparison && !reference) compare(undefined)
+  }, [comparison, reference])
+  function closeReference() {
+    compare(undefined)
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLButtonElement>(
+          mobile
+            ? 'header [aria-label="管理对话"]'
+            : '.workspace-utilities [aria-label="对照阅读"]',
+        )
+        ?.focus(),
+    )
+  }
   const live = useHistory(host, pid, session)
   const reading = useReading(host, pid, session, live, follow)
   const { history } = reading
@@ -488,7 +512,7 @@ export function Workspace({
       ))}
     </div>
   )
-  const peek = !narrow && details === 'open' && !!session
+  const peek = !reference && !narrow && details === 'open' && !!session
   const search = (
     <input
       type="search"
@@ -733,6 +757,27 @@ export function Workspace({
             </>
           )}
         </main>
+        {reference && (!overlay || !modal) && (
+          <Suspense fallback={<small role="status">加载对照…</small>}>
+            <Reference
+              key={pid + ':' + reference.id}
+              {...{ host, agents, overlay, busy }}
+              project={pid}
+              session={reference}
+              close={closeReference}
+              open={() => open(reference.id)}
+              insert={
+                canSend
+                  ? (text) => {
+                      if (!drafts.insert) throw Error('当前草稿不可用。')
+                      drafts.insert(text)
+                      if (overlay) compare(undefined)
+                    }
+                  : undefined
+              }
+            />
+          </Suspense>
+        )}
         {peek && (
           <aside className="right">
             <div className="row between">
@@ -750,7 +795,13 @@ export function Workspace({
             session={session}
             desktop={desktop ? () => desktop.toggle() : undefined}
             peek={peek}
-            details={() => (narrow ? dialog('details') : show(peek ? 'closed' : 'open'))}
+            compare={() => (reference ? closeReference() : dialog('compare'))}
+            comparing={!!reference}
+            details={() => {
+              compare(undefined)
+              if (narrow) dialog('details')
+              else show(peek ? 'closed' : 'open')
+            }}
             queue={() => session && more(session, 'queue')}
           />
         )}
@@ -785,6 +836,32 @@ export function Workspace({
             )}
             {modal === 'drawer' && sidebar}
             {modal === 'details' && inspector}
+            {modal === 'compare' && (
+              <>
+                <small>仅查看本项目其他对话的文字。引用只会加入当前草稿。</small>
+                {search}
+                {active
+                  .filter((s) => s.id !== sid && match(s.title, query))
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      disabled={busy || !sid || session?.archived}
+                      onClick={() => {
+                        if (!sid || session?.archived) return
+                        compare({ project: pid, main: sid, other: s.id })
+                        dialog()
+                      }}
+                    >
+                      <MessageSquare />
+                      <span className="grow cut">{s.title}</span>
+                      <small>{s.turnCount} 轮</small>
+                    </button>
+                  ))}
+                {!active.some((s) => s.id !== sid && match(s.title, query)) && (
+                  <small role="status">没有其他可对照的对话</small>
+                )}
+              </>
+            )}
             {modal === 'projects' && (
               <>
                 {profile.personalProjects && (
@@ -994,6 +1071,12 @@ export function Workspace({
             {modal === 'more' && target && (
               <>
                 <strong className="cut">{target.title}</strong>
+                {target.id === sid && !target.archived && (
+                  <button onClick={() => dialog('compare')}>
+                    <Columns2 />
+                    对照阅读
+                  </button>
+                )}
                 <button onClick={() => open(target.id)}>
                   <MessageSquare />
                   打开对话

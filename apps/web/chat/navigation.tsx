@@ -10,6 +10,7 @@ import {
   MessagesSquare,
   PanelsTopLeft,
   PanelLeftClose,
+  Columns2,
   PanelRight,
   Pencil,
   Pin,
@@ -95,6 +96,8 @@ export function ToolRail({
   session,
   desktop,
   details,
+  compare,
+  comparing,
   peek,
   queue,
   ...tools
@@ -103,6 +106,8 @@ export function ToolRail({
   desktop?: () => void
   details: () => void
   queue: () => void
+  compare: () => void
+  comparing: boolean
   peek: boolean
 }) {
   return (
@@ -125,6 +130,17 @@ export function ToolRail({
             <button title="执行队列" aria-label="查看执行队列" className="icon" onClick={queue}>
               <ListOrdered />
               {!!session.queued && <b>{session.queued}</b>}
+            </button>
+          )}
+          {!session.archived && (
+            <button
+              title="对照阅读"
+              className="icon"
+              aria-label="对照阅读"
+              aria-pressed={comparing}
+              onClick={compare}
+            >
+              <Columns2 />
             </button>
           )}
           <button

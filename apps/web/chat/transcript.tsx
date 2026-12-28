@@ -4,6 +4,7 @@ import { Handoff, quote } from './handoff.tsx'
 import { ArrowRightLeft, ArrowDown, Copy, MessageSquareQuote, Share2, Square } from 'lucide-react'
 import {
   active,
+  statuses,
   engineName,
   mergePage,
   type Agent,
@@ -90,15 +91,6 @@ export function useHistory(host: Host, project: string, session?: Session) {
     error: latest.isError,
     refresh,
   }
-}
-const statuses = {
-  queued: '排队中',
-  running: '执行中',
-  cancelling: '正在停止',
-  cancelled: '已取消',
-  failed: '执行失败',
-  interrupted: '执行中断',
-  succeeded: '已完成',
 }
 const issues: Record<string, string> = {
   context_error: '无法恢复原上下文。检查执行节点后再继续，或明确重置。',

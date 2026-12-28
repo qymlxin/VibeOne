@@ -36,6 +36,15 @@ export type Turn = {
   error?: string
   usage?: { input: number; output: number }
 }
+export const statuses = {
+  queued: '排队中',
+  running: '执行中',
+  cancelling: '正在停止',
+  cancelled: '已取消',
+  failed: '执行失败',
+  interrupted: '执行中断',
+  succeeded: '已完成',
+}
 export type LookupHit = {
   sessionId: string
   title: string
