@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
 import {
   copyFile,
   link,
@@ -11,10 +14,12 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { prepareNodeKit } from './chat-node-kit.mjs'
 
 const repo = fileURLToPath(new URL('../', import.meta.url))
@@ -190,3 +195,95 @@ test('rejects divergent manifest, missing dependencies and untrusted lock entrie
   await assert.rejects(build(out))
   assert.deepEqual(await readdir(out), [])
 })
+
+// The default tests are offline. Only this opt-in probe may install the official packages.
+if (process.env.CHAT_NODE_KIT_INSTALL === '1') {
+  test('a clean npm installation supports configuration checks without Host or model work', async (t) => {
+    const base = await temporary(t)
+    const [source, kit, home, workspace, state] = await Promise.all(
+      ['stage', 'install', 'home', 'workspace', 'state'].map(async (name) => {
+        const dir = join(base, name)
+        await mkdir(dir, { mode: 0o700 })
+        return dir
+      }),
+    )
+    const run = promisify(execFile)
+    const archive = join(base, 'node-source.tar.gz')
+    const env = { HOME: home, PATH: dirname(process.execPath) + ':/usr/bin:/bin' }
+    const entries = await prepareNodeKit(source)
+    await run('tar', ['-czf', archive, ...entries], { cwd: source, env })
+    const list = await run('tar', ['-tzf', archive], { cwd: source, env })
+    assert.deepEqual(list.stdout.trim().split('\n').sort(), files)
+    await run('tar', ['-xzf', archive], { cwd: kit, env })
+    const npm = {
+      ...env,
+      npm_config_registry: 'https://registry.npmjs.org/',
+      npm_config_cache: join(base, 'cache'),
+      npm_config_globalconfig: join(base, 'global-npmrc'),
+      npm_config_userconfig: join(base, 'user-npmrc'),
+    }
+    await writeFile(npm.npm_config_userconfig, '')
+    await writeFile(npm.npm_config_globalconfig, '')
+    const opts = { cwd: kit, env: npm, timeout: 600_000 }
+    await run('npm', ['ci', '--no-audit', '--no-fund'], opts)
+    await run('npm', ['ls', '--all', '--offline'], opts)
+    const lock = (await json(join(kit, 'package-lock.json'))).packages
+    const target = process.platform + '-' + process.arch
+    const platform = ['@openai/codex-' + target, '@anthropic-ai/claude-agent-sdk-' + target]
+    for (const name of [...Object.keys(lock[''].dependencies), ...platform]) {
+      const path = 'node_modules/' + name
+      const installed = await json(join(kit, path, 'package.json'))
+      assert.equal(installed.version, lock[path].version)
+    }
+
+    let attempts = 0
+    const host = createServer((socket) => {
+      attempts++
+      socket.destroy()
+    })
+    host.listen(0, '127.0.0.1')
+    await once(host, 'listening')
+    t.after(() => host.close())
+    const synthetic = () => randomBytes(32).toString('hex')
+    const settings = {
+      ...env,
+      CHAT_ORIGIN: 'http://127.0.0.1:' + host.address().port,
+      CHAT_PROJECT: 'VO',
+      CHAT_INSTANCE: 'probe',
+      CHAT_NODE: synthetic(),
+      CHAT_WORKSPACE: workspace,
+      CHAT_STATE: state,
+    }
+    for (const engines of [[], ['codex'], ['claude'], ['codex', 'claude']]) {
+      const keys = {}
+      if (engines.includes('codex')) keys.OPENAI_API_KEY = synthetic()
+      if (engines.includes('claude')) keys.ANTHROPIC_API_KEY = synthetic()
+      const result = await run(
+        process.execPath,
+        ['--experimental-strip-types', 'chat/main.ts', '--check'],
+        { env: { ...settings, ...keys }, cwd: kit, timeout: 10_000 },
+      ).catch((err) => err)
+      const { stdout, stderr } = result
+      for (const key of [settings.CHAT_NODE, ...Object.values(keys)])
+        assert.ok(
+          !(stdout + stderr).includes(key),
+          'configuration output contained a synthetic credential',
+        )
+      if (engines.length) {
+        assert.equal(result.code, undefined)
+        assert.deepEqual(JSON.parse(stdout), {
+          project: 'VO',
+          instance: 'probe',
+          engines,
+          edit: false,
+        })
+      } else {
+        assert.equal(result.code, 1)
+        assert.equal(stdout, '')
+      }
+    }
+    assert.deepEqual(await readdir(state), [])
+    assert.deepEqual(await readdir(workspace), [])
+    assert.equal(attempts, 0)
+  })
+}
