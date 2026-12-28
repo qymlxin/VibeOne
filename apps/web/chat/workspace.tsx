@@ -38,6 +38,7 @@ import {
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
+import { DevicePanel } from './devices.tsx'
 import { QueuePanel } from './queue.tsx'
 import { Library } from './library.tsx'
 import { Home } from './home.tsx'
@@ -950,6 +951,7 @@ export function Workspace({
                   <Archive />
                   已归档对话
                 </button>
+                <DevicePanel key={project.id} host={host} project={project} />
                 <button className="danger" onClick={disconnect}>
                   断开连接
                 </button>

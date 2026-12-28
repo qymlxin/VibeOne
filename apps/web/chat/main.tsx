@@ -5,6 +5,7 @@ import { ArrowRight, LockKeyhole } from 'lucide-react'
 import { Host, HostError, type Profile } from './host.ts'
 import { Brand, usePref } from './ui.tsx'
 import { useThemeSync } from './appearance.ts'
+import { DeviceEntry } from './devices.tsx'
 import { Workspace } from './workspace.tsx'
 import './style.css'
 type Connection = { host: Host; profile: Profile; cache: QueryClient }
@@ -97,6 +98,7 @@ function App() {
             <ArrowRight />
           </button>
         </form>
+        <DeviceEntry disabled={busy} />
         <small className="row">
           <LockKeyhole size={13} />
           {location.host} · 密钥仅保留在内存

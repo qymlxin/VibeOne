@@ -220,6 +220,8 @@ try {
         await verifyLibrary(env)
         const { verifyWorkbenchUI } = await import('./chat-workbench-browser.mjs')
         await verifyWorkbenchUI(env)
+        const { verifyDevices } = await import('./chat-devices.mjs')
+        await verifyDevices(env)
         console.log(kind, 'browser passed')
       }
     }
