@@ -36,8 +36,10 @@ use tokio::net::TcpListener;
 
 struct Host {
     policy: Policy,
-    db: Mutex<Connection>,
+    // Close readers first. SQLite needs a writable final connection to
+    // checkpoint and clean up the WAL during a sole-owner shutdown.
     reader: search::Reader,
+    db: Mutex<Connection>,
     web: Option<Web>,
 }
 impl Host {
@@ -309,7 +311,7 @@ async fn run() -> Result<()> {
     let connection = store::open(&path, &policy)?;
     let host = Arc::new(Host::new(policy, connection, web)?);
     let sweeper = host.clone();
-    tokio::spawn(async move {
+    let maintenance = tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(5)).await;
             if sweeper.transaction(|_, _| Ok(())).is_err() {
@@ -318,10 +320,13 @@ async fn run() -> Result<()> {
         }
     });
     eprintln!("VibeOne local Host listening on {listen}");
-    axum::serve(socket, app(host))
+    let result = axum::serve(socket, app(host.clone()))
         .with_graceful_shutdown(shutdown())
-        .await
-        .map_err(|_| Error::Unavailable)
+        .await;
+    maintenance.abort();
+    let _ = maintenance.await;
+    host.reader.close().await;
+    result.map_err(|_| Error::Unavailable)
 }
 async fn shutdown() {
     #[cfg(unix)]

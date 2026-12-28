@@ -31,3 +31,7 @@ CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestLookupLoad$' -v ./internal/
 ```
 
 测试使用独立 schema 和 2.5 万轮合成数据，48 个并发客户端分别检查常见词、无命中和连续 7 个窗口。双 Host 在同一进程使用独立连接池。计时包括身份验证、PostgreSQL 和 JSON 编解码，不包含外部网络和网关。脚本打印分位数，各机器不强制相同耗时。
+
+### 停机与离线导入
+
+正常退出时先等待 HTTP 请求结束，停止租约维护，再在写连接仍然打开时关闭只读连接。阻塞任务可能比取消的请求活得更久，退出时需要先取得读取锁，等后台任务释放连接。普通析构也按 [Rust 字段声明顺序](https://doc.rust-lang.org/reference/destructors.html) 先释放读取端，再释放写入端。由 SQLite 自行完成 [WAL 清理](https://www.sqlite.org/walformat.html)，不手工删除文件或放宽导入校验。测试个人 Host 在没有其他连接时接收 SIGTERM，验证 WAL 与共享内存文件释放，重启仍可见提交过的数据。

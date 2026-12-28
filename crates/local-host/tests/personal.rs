@@ -126,7 +126,12 @@ impl Running {
         tcp.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
         let method = if body.is_some() { "POST" } else { "GET" };
         let body = body.unwrap_or("");
-        write!(tcp,"{method} {route} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\nIdempotency-Key: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",self.addr,Uuid::new_v4(),body.len()).unwrap();
+        let receipt = if route.ends_with("/lookup") {
+            format!("Origin: http://{}", self.addr)
+        } else {
+            format!("Idempotency-Key: {}", Uuid::new_v4())
+        };
+        write!(tcp,"{method} {route} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\n{receipt}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",self.addr,body.len()).unwrap();
         let mut reply = String::new();
         tcp.read_to_string(&mut reply).unwrap();
         let (header, data) = reply.split_once("\r\n\r\n").unwrap();
@@ -217,7 +222,18 @@ fn private_keys_survive_restarts_and_never_fall_back_to_environment() {
     );
     let send = json!({"id":result["id"],"type":"turn.send","text":"模拟排队"});
     server.request(command, &a, Some(&send.to_string()), 200);
+    let page = server.request(
+        "/v1/projects/VO/lookup",
+        &a,
+        Some(r#"{"query":"模拟"}"#),
+        200,
+    );
+    assert_eq!(page["items"][0]["seq"], 1);
     server.stop(&[&a, &b]);
+    // A clean sole-owner stop must leave a checkpointed database for the
+    // offline importer. Never remove SQLite sidecars from application code.
+    assert!(!dir.join("chat.sqlite-wal").try_exists().unwrap());
+    assert!(!dir.join("chat.sqlite-shm").try_exists().unwrap());
     permissions(&dir.join("chat.sqlite"), 0o600);
     assert!(!dir.join("ignored.sqlite").exists());
     let server = Running::directory(&dir, true);

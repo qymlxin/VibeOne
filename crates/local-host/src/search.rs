@@ -30,7 +30,7 @@ struct Input {
     before: Option<String>,
 }
 
-pub struct Reader(Arc<Mutex<Connection>>);
+pub struct Reader(Arc<Mutex<Option<Connection>>>);
 struct Stop(Arc<AtomicBool>);
 impl Drop for Stop {
     fn drop(&mut self) {
@@ -72,7 +72,13 @@ impl Reader {
             |r| r.get(0),
         )?;
         check(valid)?;
-        Ok(Self(Arc::new(Mutex::new(reader))))
+        Ok(Self(Arc::new(Mutex::new(Some(reader)))))
+    }
+
+    pub async fn close(&self) {
+        // A cancelled request can leave a blocking scan unwinding. Wait for
+        // its guard and drop the connection here even if an Arc still exists.
+        drop(self.0.lock().await.take());
     }
 
     pub async fn lookup(&self, project: &str, owner: Option<String>, body: &[u8]) -> Result<Value> {
@@ -94,7 +100,7 @@ impl Reader {
         tokio::time::timeout(DEADLINE, async {
             let mut db = self.0.clone().lock_owned().await;
             tokio::task::spawn_blocking(move || {
-                let tx = db.transaction()?;
+                let tx = db.as_mut().ok_or(Error::Unavailable)?.transaction()?;
                 if let Some(owner) = owner {
                     projects::name(&tx, &owner, &p)?;
                 }

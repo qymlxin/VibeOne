@@ -31,3 +31,7 @@ CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestLookupLoad$' -v ./internal/
 ```
 
 This uses a private schema and synthetic data. It measures 48 concurrent authenticated handlers across 25,000 turns, including common hits, missing terms and seven consecutive windows. Two Host instances use separate pools in one process. The probe includes PostgreSQL and JSON encoding. It excludes external HTTP transport and gateway costs. It prints timings without imposing a machine-dependent test threshold.
+
+### Shutdown and offline imports
+
+On a graceful stop, drain HTTP requests, stop lease maintenance and close the read connection while the writer is still alive. A cancelled blocking task can outlive its HTTP request. Acquire the reader mutex during shutdown so that task releases its connection first. Declare the reader before the writer for ordinary [Rust field destruction](https://doc.rust-lang.org/reference/destructors.html). Leave [WAL cleanup](https://www.sqlite.org/walformat.html) to SQLite. Never remove sidecars manually or relax importer checks. On a private Host with no external connections, verify a graceful SIGTERM releases both sidecars and committed data survives a restart.
