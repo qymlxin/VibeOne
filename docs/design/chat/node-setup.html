@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>接入执行节点 · VibeOne</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fg: light-dark(#1c2028, #eef2ff);
+      --muted: light-dark(#62697a, #a8b0c7);
+      --accent: light-dark(#315edc, #acc0ff);
+      --sub: light-dark(#f3f5f9, #2b2e3a);
+    }
+    body {
+      font: 14px/1.65 system-ui;
+      background: light-dark(#eef0f6, #14151b);
+      color: var(--fg);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    dialog {
+      padding: 20px;
+      border: 1px solid #97a0b537;
+      background: light-dark(white, #20212b);
+      color: inherit;
+      border-radius: 16px;
+      width: min(460px, 93vw);
+      max-height: 90dvh;
+      overflow: auto;
+      box-shadow: 0 18px 55px #10142324;
+    }
+    h1 {
+      font-size: 17px;
+      margin: 0;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    strong {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 13px;
+    }
+    b {
+      background: var(--sub);
+      color: var(--accent);
+      font-size: 12px;
+      width: 22px;
+      line-height: 22px;
+      text-align: center;
+      border-radius: 7px;
+    }
+    button,
+    select {
+      font: inherit;
+      border: 1px solid #97a0b53d;
+      background: transparent;
+      border-radius: 8px;
+      padding: 5px 9px;
+      color: inherit;
+      cursor: pointer;
+    }
+    button {
+      color: var(--accent);
+    }
+    p {
+      margin: 7px 0;
+      font-size: 13px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+    pre {
+      padding: 8px 10px;
+      background: var(--sub);
+      border-radius: 8px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+      margin: 7px 0;
+    }
+    nav {
+      font-size: 13px;
+      margin-top: 8px;
+    }
+    *:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    footer {
+      margin-top: 14px;
+      border: 1px solid #97a0b543;
+      border-radius: 11px;
+      padding: 8px 14px;
+    }
+  </style>
+  <button id="start">接入执行节点</button>
+  <dialog>
+    <header>
+      <h1>接入执行节点</h1>
+      <button aria-label="关闭">×</button>
+    </header>
+    <strong><b>1</b>绑定项目</strong>
+    <pre>
+http://127.0.0.1:4331
+VO · node.key</pre>
+    <p>用项目节点密钥和独立的官方 API 密钥配置执行机。请勿将密钥粘贴进对话。</p>
+    <strong><b>2</b>在执行机离线检查</strong>
+    <nav>
+      <select aria-label="安装方式">
+        <option>独立源码包</option>
+        <option>仓库源码</option></select
+      ><button id="copy">复制检查命令</button>
+    </nav>
+    <pre id="command">node --experimental-strip-types chat/main.ts --doctor</pre>
+    <p role="status">只核对配置格式与双 SDK 入口。不会连接模型。</p>
+    <strong><b>3</b>启动前核对任务</strong>
+    <p>默认只读。节点上线会处理等待中的任务，可能产生费用。</p>
+    <footer>
+      <header><span id="state">● 离线</span><button id="check">刷新状态</button></header>
+      <p>按最近 45 秒的联系状态显示。未验证 SDK 登录与额度。</p>
+    </footer>
+  </dialog>
+  <script>
+    const find = (x) => document.querySelector(x),
+      d = find('dialog')
+    find('#start').onclick = () => d.showModal()
+    find('header button').onclick = () => d.close()
+    find('select').onchange = (e) =>
+      (find('#command').textContent =
+        'node --experimental-strip-types ' +
+        (e.target.selectedIndex ? 'apps/runner/' : '') +
+        'chat/main.ts --doctor')
+    find('#copy').onclick = () =>
+      (find('[role=status]').textContent = '演示 · 剪贴板不可用，请手动复制。')
+    let retry = true
+    find('#check').onclick = () => {
+      find('#state').textContent = retry ? '未同步' : '● 已联系'
+      retry = false
+    }
+    d.showModal()
+  </script>
+</html>

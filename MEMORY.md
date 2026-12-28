@@ -1144,3 +1144,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Inspect Markdown source without running markup or requesting remote content. A 320px dark-mode round trip preserves literal source, labeling invisible controls explicitly. Both Hosts passed.
 - The optional desktop bridge adds two booleans for observed activity and current unexpired prompts. Unknown states stay absent. Viewer, field list and cancel transitions passed on both Hosts.
 - The one-way chat preload now accepts only two optional boolean observations in addition to its existing fields. The desktop enforces sender, visibility, scope and App grants, clears stale status and omits the controller when excluded. Fourteen policy, bridge, state and tray tests passed.
+- An operator guide prototype passed at 320–1320 px with source and kit command choices, clipboard denial, retry, keyboard and Escape. The UI cannot install, sign in or start work.
