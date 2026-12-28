@@ -12,12 +12,13 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { once } from 'node:events'
+import { once, EventEmitter } from 'node:events'
 import { runTurn, serve } from '../apps/runner/chat/node.ts'
 import type { CodexFactory } from '../apps/runner/chat/codex.ts'
 import type { ClaudeFactory } from '../apps/runner/chat/claude.ts'
 import type { Host, Claim, Finish } from '../apps/runner/chat/host.ts'
 import { join } from 'node:path'
+import { supervise, type Parent } from '../apps/runner/personal/channel.ts'
 import { personalSettings } from '../apps/runner/personal/config.ts'
 import { enginesFor, settings } from '../apps/runner/chat/settings.ts'
 import { buildSync } from 'esbuild'
@@ -26,7 +27,7 @@ test('the CommonJS personal worker can load either official ESM package independ
   // Inspect compiler metadata only. No SDK code is bundled or run.
   const official = ['@anthropic-ai/claude-agent-sdk', '@openai/codex-sdk']
   const result = buildSync({
-    entryPoints: ['apps/runner/chat/node.ts'],
+    entryPoints: ['apps/runner/personal/worker.ts'],
     platform: 'node',
     target: 'node22',
     format: 'cjs',
@@ -329,4 +330,122 @@ test('the desktop worker stops on lease loss without publishing stale output or 
   await assert.rejects(serve(config, host, controller.signal, { codex }))
   assert.equal(polled, 1)
   assert.equal(done.length, 0)
+})
+
+class Port extends EventEmitter implements Parent {
+  replies: Parameters<Parent['postMessage']>[0][] = []
+  postMessage(reply: Parameters<Parent['postMessage']>[0]) {
+    this.replies.push(reply)
+  }
+  request(data: unknown) {
+    this.emit('message', { data })
+  }
+}
+
+test('the private channel checks only the selected adapters and stops cleanly after cancellation', async (t) => {
+  const { start, home } = fixture(t)
+  for (const engines of [['codex'], ['claude'], ['codex', 'claude']]) {
+    const port = new Port()
+    const checked: string[] = []
+    const running = once(port, 'active')
+    const signal = new AbortController().signal
+    let closed = false
+    const exit = supervise(port, home, signal, {
+      async available(engine) {
+        checked.push(engine)
+        return true
+      },
+      async run(config, control) {
+        assert.deepEqual(enginesFor(config), engines)
+        assert.deepEqual(port.replies, [{ type: 'ready' }])
+        port.emit('active')
+        await once(control, 'abort')
+        closed = true
+      },
+    })
+    const message = {
+      ...start,
+      codex: engines.includes('codex'),
+      ...(engines.includes('claude') ? { claudeKey: randomBytes(32).toString('hex') } : {}),
+    }
+    port.request(message)
+    await running
+    port.request({ type: 'stop' })
+    assert.equal(await exit, 0)
+    assert.ok(closed)
+    assert.deepEqual(checked, engines)
+    port.request(message)
+    assert.deepEqual(port.replies, [{ type: 'ready' }, { type: 'stopped' }])
+  }
+})
+
+test('a failed check emits only its allowlisted category and never opens a Host connection', async (t) => {
+  const { start, home } = fixture(t)
+  for (const [reason, message] of [
+    ['invalid', { ...start, endpoint: 'https://untrusted.invalid' }],
+    ['invalid', { ...start, extra: start.worker }],
+    ['workspace', { ...start, workspace: home }],
+    ['sdk', start],
+  ] as const) {
+    const port = new Port()
+    let invoked = false
+    const exit = supervise(port, home, new AbortController().signal, {
+      async available() {
+        return false
+      },
+      async run() {
+        invoked = true
+      },
+    })
+    port.request(message)
+    assert.equal(await exit, 1)
+    assert.equal(invoked, false)
+    assert.deepEqual(port.replies, [{ type: 'error', reason }])
+  }
+})
+
+test('stop during package loading, a second grant, and loss of the parent fail closed', async (t) => {
+  const { start, home } = fixture(t)
+  for (const mode of ['stop', 'repeat', 'close', 'abort', 'host'] as const) {
+    const port = new Port()
+    const lifetime = new AbortController()
+    let runs = 0,
+      stopped = false
+    const active = once(port, 'active')
+    const exit = supervise(port, home, lifetime.signal, {
+      async available() {
+        return true
+      },
+      async run(_config, control) {
+        runs++
+        port.emit('active')
+        if (mode === 'host') throw new Error(start.worker)
+        await once(control, 'abort')
+        stopped = true
+      },
+    })
+    port.request(start)
+    if (mode === 'stop') {
+      port.request({ type: 'stop' })
+      assert.equal(await exit, 0)
+      assert.equal(runs, 0)
+      assert.deepEqual(port.replies, [{ type: 'stopped' }])
+      continue
+    }
+    await active
+    assert.equal(runs, 1)
+    if (mode === 'repeat') port.request({ ...start, project: 'P' + 'a'.repeat(32) })
+    if (mode === 'close') port.emit('close')
+    if (mode === 'abort') lifetime.abort()
+    assert.equal(await exit, mode === 'abort' ? 0 : 1)
+    assert.equal(stopped, mode !== 'host')
+    assert.deepEqual(port.replies, [
+      { type: 'ready' },
+      ...(mode === 'close'
+        ? []
+        : mode === 'abort'
+          ? [{ type: 'stopped' }]
+          : [{ type: 'error', reason: mode === 'repeat' ? 'invalid' : 'offline' }]),
+    ])
+  }
 })
