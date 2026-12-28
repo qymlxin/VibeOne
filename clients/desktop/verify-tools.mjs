@@ -213,15 +213,42 @@ try {
     await visible('观察中，暂无新标记。')
     await click('停止本次提醒')
     await visible('本次提醒已关闭。')
+    await click('收起本机工具')
+    await panel.waitForFunction(async () => !(await localPanel.call('state')).visible)
+    await assert.rejects(forged({}), /本机提醒请求无效/)
+    await chat.getByText('Local').click()
     await click('开启本次提醒')
     await visible('观察中，暂无新标记。')
+    await click('收起本机工具')
+    await panel.waitForFunction(async () => !(await localPanel.call('state')).visible)
+    // Only an arriving sample can change the marker while tools are folded.
+    assert.equal((await state()).alerts.ended, false)
     await signal(false, false)
+    assert.equal((await state()).alerts.ended, true)
+    await chat.getByText('Local').click()
     await visible('执行已结束')
     await click('本机插件')
     await click('停用本机提醒')
     await unavailable()
     assert.ok(!('alerts' in (await state())))
     await assert.rejects(forged({}), /本机提醒请求无效/)
+    await click('启用本机提醒')
+    await click('打开本机提醒')
+    await visible('本次提醒已关闭。')
+    await click('开启本次提醒')
+    await visible('观察中，暂无新标记。')
+    await chat.evaluate(() => window.vibeonePanel.clear())
+    await panel.waitForFunction(async () => !(await localPanel.call('state')).hint)
+    assert.ok(!('alerts' in (await state())))
+    await signal(false, false)
+    await chat.getByText('Local').click()
+    assert.deepEqual((await state()).alerts, {
+      ready: true,
+      watching: false,
+      ended: false,
+      pending: false,
+    })
+    await click('停用本机提醒')
   }
   await click('添加工作目录')
   await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })

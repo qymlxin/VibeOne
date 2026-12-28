@@ -146,6 +146,23 @@ try {
     await button(chat, '插件命令').waitFor({ state: 'detached' })
   }
   await button(chat, '本机工具').click()
+  await button(panel, '添加工作目录').waitFor()
+  const reminders = button(panel, '启用本机提醒')
+  // Files-only builds deliberately omit reminders. In the full build the
+  // production renderer must identify a valid conversation before any grant.
+  if (await reminders.count()) {
+    const snapshot = () => panel.evaluate(() => localPanel.call('state'))
+    assert.ok(!('alerts' in (await snapshot())))
+    await reminders.click()
+    await panel.waitForFunction(async () => (await localPanel.call('state')).alerts?.ready)
+    const { alerts, hint, roots } = await snapshot()
+    assert.deepEqual(alerts, { ready: true, watching: false, ended: false, pending: false })
+    assert.ok(!('running' in hint) && !('waiting' in hint))
+    assert.deepEqual(roots, [])
+    await button(panel, '停用本机提醒').click()
+    await reminders.waitFor()
+    assert.ok(!('alerts' in (await snapshot())))
+  }
   await button(panel, '添加工作目录').click()
   await button(panel, '启用文件浏览').click()
   await button(panel, '打开文件').click()
