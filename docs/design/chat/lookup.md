@@ -22,6 +22,8 @@ Scan in descending insertion order. The optional cursor is the last examined tur
 
 Keep the ordinary SQLite writer free. Open one verified, read-only [WAL](https://www.sqlite.org/wal.html) connection at startup with no symlink following. Recheck personal project membership in the read transaction. Use one bounded [Tokio blocking task](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html) at a time and stop abandoned work. Limit Go lookup concurrency independently of ordinary requests. Use a PostgreSQL read-only snapshot, a request deadline and bounded transfers. Test long answers, Unicode, cursor isolation, revisions, archived projects, viewer reads, device and node denial, cancellation, stale responses, 25,000 turns and concurrent readers using only synthetic data.
 
+For a release-mode SQLite check with interleaved space requests, use the [local history workload](insights.md#implementation-and-verification).
+
 ### Reproducing the Go check
 
 The Go Host starts with 32 rows and only fetches the remaining allowance when needed in the same snapshot. Set `CHAT_TEST_DATABASE_URL` to a disposable PostgreSQL database, then run the following command from `services/chat`.

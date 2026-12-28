@@ -42,3 +42,9 @@ To measure the Go path, set `CHAT_TEST_DATABASE_URL` to a disposable PostgreSQL 
 ```sh
 CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestInsightsLoad$' -v ./internal/host
 ```
+
+For the local Host, run the following from `crates/local-host`. It creates a temporary SQLite database with 25,000 turns. Each scenario measures one, eight and 24 simultaneous reads of a summary or a history window while making ten ordinary space requests. The personal Host accepts at most 32 in-flight requests. This probe deliberately leaves room for the normal workspace. Timings include the in-process HTTP handler and JSON. No gateway, external client or model is involved.
+
+```sh
+cargo test --release --locked measure_local_history_reads -- --ignored --nocapture
+```

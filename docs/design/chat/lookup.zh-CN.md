@@ -22,6 +22,8 @@
 
 保持 SQLite 原写连接可用。启动时额外打开一条核验身份的只读 [WAL](https://www.sqlite.org/wal.html) 连接，拒绝跟随符号链接。在只读事务内复核个人项目状态。每次只执行一个有限的 [Tokio 后台阻塞任务](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html)，停止已放弃的任务。Go 单独限制查询并发，使用 PostgreSQL 只读快照、请求截止时间和有界数据传输。用合成数据验证长回答、中文、游标隔离、编辑、归档、只读权限、设备与节点拒绝、取消、过时响应、2.5 万轮和并发读取。
 
+SQLite 发布版复测及穿插工作区请求的方法见[个人 Host 历史读取负载](insights.zh-CN.md#实现与验证)。
+
 ### 复测 Go 查询
 
 Go Host 在同一只读快照中先检查 32 轮，仅在需要时读取剩余额度。将 `CHAT_TEST_DATABASE_URL` 指向一次性 PostgreSQL，在 `services/chat` 下执行以下命令。

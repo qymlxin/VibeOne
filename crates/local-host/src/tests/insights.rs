@@ -124,21 +124,26 @@ async fn utc_buckets_include_today_and_exclude_the_previous_day() {
     assert_eq!(summary["days"][29]["turns"], 1);
 }
 
-#[tokio::test]
-async fn exact_large_usage_keeps_the_writer_free_and_the_response_small() {
-    let (dir, h) = fresh();
-    let sid = session(&h, json!(["steward"])).await;
+async fn seed_volume(h: &Arc<Host>, usage: &str) {
+    let sid = session(h, json!(["steward"])).await;
     h.transaction(|db, now| {
         db.execute(
             "WITH RECURSIVE series(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM series WHERE n<25000)
-            INSERT INTO turns(project,session,id,seq,agent,author,text,status,created,updated,usage)
+            INSERT INTO turns(project,session,id,seq,agent,author,text,status,created,updated,usage,answer)
             SELECT 'VO',?1,printf('00000000-0000-4000-8000-%012x',n),n,'steward','a','OK',
-            'succeeded',?2,?2,?3 FROM series",
-            params![sid, now, r#"{"input":9007199254740991,"output":3}"#],
+            'succeeded',?2,?2,?3,?4 FROM series",
+            params![sid, now, usage, "普通消息思考".repeat(8)],
         )?;
+        db.execute("UPDATE sessions SET count=25000 WHERE project='VO' AND id=?1",[sid])?;
         Ok(())
     })
     .unwrap();
+}
+
+#[tokio::test]
+async fn exact_large_usage_keeps_the_writer_free_and_the_response_small() {
+    let (dir, h) = fresh();
+    seed_volume(&h, r#"{"input":9007199254740991,"output":3}"#).await;
     let mut writer = store::open(&dir.path().join("test.sqlite"), &h.policy).unwrap();
     let tx = writer
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -160,4 +165,67 @@ async fn exact_large_usage_keeps_the_writer_free_and_the_response_small() {
     tx.rollback().unwrap();
     let stopped = crate::insights::read(&writer, "VO", 3, true, store::clock().unwrap(), &|| true);
     assert!(matches!(stopped, Err(Error::Unavailable)));
+}
+
+// Optional in-process timings. Leave headroom under the local Host's 32
+// in-flight request cap to exercise the normal space endpoint concurrently.
+#[tokio::test]
+#[ignore = "run the synthetic workload in release mode"]
+async fn measure_local_history_reads() {
+    use std::time::Instant;
+    use tokio::{sync::Barrier, task::JoinSet};
+
+    let (_dir, host) = fresh();
+    seed_volume(&host, r#"{"input":1599,"output":671}"#).await;
+    for workload in ["report", "common", "absent"] {
+        for readers in [1, 8, 24] {
+            let mut jobs = JoinSet::new();
+            let barrier = Arc::new(Barrier::new(readers + 1));
+            for _ in 0..readers {
+                let host = host.clone();
+                let start = barrier.clone();
+                jobs.spawn(async move {
+                    start.wait().await;
+                    let begin = Instant::now();
+                    if workload == "report" {
+                        let data = get(&host, REPORT).await;
+                        assert_eq!(data["total"]["turns"], 25_000);
+                    } else {
+                        let query = if workload == "common" {
+                            "ok"
+                        } else {
+                            "missing"
+                        };
+                        let page = post(
+                            &host,
+                            "/v1/projects/VO/lookup",
+                            "VIEWER",
+                            json!({"query":query}),
+                            200,
+                        )
+                        .await;
+                        assert_eq!(
+                            page["scanned"],
+                            if workload == "common" { 20 } else { 4096 }
+                        );
+                    }
+                    begin.elapsed()
+                });
+            }
+            barrier.wait().await;
+            let mut space_max = Duration::ZERO;
+            for _ in 0..10 {
+                tokio::task::yield_now().await;
+                let begin = Instant::now();
+                get(&host, SPACE).await;
+                space_max = space_max.max(begin.elapsed());
+            }
+            let mut times = jobs.join_all().await;
+            times.sort();
+            let p95 = times[(times.len() * 95).div_ceil(100) - 1];
+            eprintln!(
+                "{workload}, {readers} readers, P95 {p95:?}, interleaved space max {space_max:?}"
+            );
+        }
+    }
 }

@@ -42,3 +42,9 @@
 ```sh
 CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestInsightsLoad$' -v ./internal/host
 ```
+
+个人 Host 在 `crates/local-host` 下执行以下命令。测试创建临时 SQLite 库，生成 2.5 万轮消息，分别以 1、8 和 24 个并发请求读取汇总或历史窗口，期间穿插 10 次常规 space 请求。个人 Host 最多接受 32 个进行中的请求，测试为正常工作区操作保留余量。耗时包括进程内 HTTP 处理与 JSON 编解码，不涉及网关、外部客户端或模型。
+
+```sh
+cargo test --release --locked measure_local_history_reads -- --ignored --nocapture
+```
