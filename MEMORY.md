@@ -1130,3 +1130,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Completed questions can be edited and appended to a single recipient after review. Cancel and viewer restrictions, draft focus and unchanged history passed in Chrome on both Hosts.
 - Quote up to eight passages from forty loaded completed turns in chronological order. The 320px dark and desktop checks cover byte bounds, Esc, no later answers, no automatic dispatch and unchanged source history on both Hosts.
 - Independent drafts keep a dismissible window-only source link in their own project. A round trip focuses the original history window and preserves both drafts. Permanent deletion clears related links. Verified on Rust and Go.
+- Reading prototype passed folding, wrapping, raw and formatted views in keyboard and pointer checks at four widths. Copy uses only a user gesture. No new data access.
