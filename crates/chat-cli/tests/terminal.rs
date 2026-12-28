@@ -43,6 +43,56 @@ fn session() -> Value {
         "turnCount":5,"pinned":true,"paused":true,"archived":false,"active":false,"updatedAt":1234})
 }
 
+async fn exchange(tcp: tokio::net::TcpStream, reply: Option<Value>) -> Request {
+    let mut reader = BufReader::new(tcp);
+    let mut line = String::new();
+    reader.read_line(&mut line).await.unwrap();
+    let mut req = Request {
+        line: line.trim().into(),
+        key: None,
+        body: Value::Null,
+        authorized: false,
+    };
+    let mut size = 0;
+    loop {
+        let mut line = String::new();
+        reader.read_line(&mut line).await.unwrap();
+        if line == "\r\n" {
+            break;
+        }
+        let (key, value) = line.trim().split_once(": ").unwrap();
+        match key.to_ascii_lowercase().as_str() {
+            "authorization" => {
+                assert!(value == format!("Bearer {KEY}"));
+                req.authorized = true;
+            }
+            "content-length" => size = value.parse().unwrap(),
+            "idempotency-key" => req.key = Some(value.into()),
+            _ => (),
+        }
+    }
+    if size > 0 {
+        let mut body = vec![0u8; size];
+        reader.read_exact(&mut body).await.unwrap();
+        req.body = serde_json::from_slice(&body).unwrap();
+    }
+    if let Some(reply) = reply {
+        let response = reply.to_string();
+        reader
+            .get_mut()
+            .write_all(
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",
+                    response.len()
+                )
+                .as_bytes(),
+            )
+            .await
+            .unwrap();
+    }
+    req
+}
+
 async fn cli(args: &[&str], input: &str, replies: Vec<Value>) -> ResultPage {
     let tmp = tempfile::tempdir().unwrap();
     fs::set_permissions(tmp.path(), fs::Permissions::from_mode(0o700)).unwrap();
@@ -68,39 +118,18 @@ async fn cli(args: &[&str], input: &str, replies: Vec<Value>) -> ResultPage {
         child.wait_with_output().unwrap()
     });
     let mut requests = Vec::new();
-    let output=timeout(Duration::from_secs(8),async{
+    let output = timeout(Duration::from_secs(8), async {
         loop {
-            let tcp=tokio::select! {
+            let tcp = tokio::select! {
                 output=&mut job => break output.unwrap(),
                 connected=listener.accept()=>connected.unwrap().0,
             };
-            let mut reader=BufReader::new(tcp);
-            let mut line=String::new();
-            reader.read_line(&mut line).await.unwrap();
-            let mut req=Request{line:line.trim().into(),key:None,body:Value::Null,authorized:false};
-            let mut size=0;
-            loop {
-                let mut line=String::new();
-                reader.read_line(&mut line).await.unwrap();
-                if line=="\r\n" {break;}
-                let (key,value)=line.trim().split_once(": ").unwrap();
-                match key.to_ascii_lowercase().as_str(){
-                    "authorization"=>{assert!(value==format!("Bearer {KEY}"));req.authorized=true;},
-                    "content-length"=>size=value.parse().unwrap(),
-                    "idempotency-key"=>req.key=Some(value.into()),
-                    _=>(),
-                }
-            }
-            if size>0 {
-                let mut body=vec![0u8;size];
-                reader.read_exact(&mut body).await.unwrap();
-                req.body=serde_json::from_slice(&body).unwrap();
-            }
-            let response=replies.get(requests.len()).cloned().unwrap_or(Value::Null).to_string();
-            requests.push(req);
-            reader.get_mut().write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}",response.len()).as_bytes()).await.unwrap();
+            let reply = replies.get(requests.len()).cloned().unwrap_or(Value::Null);
+            requests.push(exchange(tcp, Some(reply)).await);
         }
-    }).await.unwrap();
+    })
+    .await
+    .unwrap();
     let stdout = String::from_utf8(output.stdout).unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
     for s in [&stdout, &stderr] {

@@ -1,6 +1,9 @@
 //! Read a bounded projection from the user's Host. Agent prompts are
 //! untrusted display data and cannot supply commands or decisions.
+pub(super) mod review;
+mod terminal;
 use super::*;
+const STALE: &str = "Request unavailable, changed or expired. Check the inbox.";
 use std::collections::HashSet;
 
 const REQUEST: &str = "Unexpected or unsupported tool request.";
@@ -145,6 +148,13 @@ impl Prompt {
 }
 
 impl Inbox {
+    fn pending(&self, id: &str) -> Result<&Pending> {
+        self.items
+            .iter()
+            .find(|p| p.request.id() == id && p.expires_at > self.now)
+            .ok_or(STALE)
+    }
+
     fn validate(&self) -> Result<()> {
         let mut ids = HashSet::new();
         let valid = |id: &str| uuid(id).is_ok();

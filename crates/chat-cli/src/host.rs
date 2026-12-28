@@ -19,6 +19,9 @@ const NETWORK: &str = "Host unavailable or interrupted. Check the configured ori
 const RESPONSE: &str = "Unexpected or oversized Host response.";
 const ORIGIN: &str = "Use numeric loopback HTTP with a port or an exact HTTPS server origin.";
 
+pub(crate) fn uncertain(error: &str) -> bool {
+    matches!(error, NETWORK | RESPONSE)
+}
 fn address(origin: &str) -> Result<SocketAddr> {
     let addr: SocketAddr = origin
         .strip_prefix("http://")
@@ -132,6 +135,9 @@ impl Host {
             endpoint,
             auth,
         })
+    }
+    pub fn origin(&self) -> &str {
+        &self.origin
     }
     pub fn local(&self) -> bool {
         matches!(self.endpoint, Endpoint::Local(_))

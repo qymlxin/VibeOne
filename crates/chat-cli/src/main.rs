@@ -41,6 +41,7 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   clear PROJECT SESSION TOTAL_TURN_COUNT
   cancel PROJECT TURN
   inbox PROJECT
+  review PROJECT REQUEST_UUID   (local foreground terminal only)
   queue PROJECT SESSION
   order PROJECT SESSION CURRENT_TURNS NEW_TURNS
   revise PROJECT TURN < change.json
@@ -260,6 +261,7 @@ async fn run(args: &[String]) -> Result<()> {
         (cmd @ ("library" | "document"), args) => {
             return library::read(&client, &me.host, &access.role, cmd, args).await;
         }
+        ("review", [id]) => return decisions::review::run(&client, &me, project, id).await,
         ("inbox", []) => return decisions::show(&client).await,
         ("queue", [id]) => return commands::queue::show(&client, id).await,
         ("history", [id, tail @ ..]) if tail.len() <= 1 => {
