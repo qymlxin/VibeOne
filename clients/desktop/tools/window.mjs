@@ -154,6 +154,14 @@ export async function openTools(options, origin, chatSession) {
     }
     if (key !== epoch || !roots) throw Error('当前会话已切换')
     const [plugin, id, command, params] = args
+    if (action === 'check') {
+      const data = roots.read()
+      const root = data.roots.find((r) => r.id === id && id === data.selection[roots.key])
+      if (!visible || !root) throw Error('请选择本机工作目录')
+      const result = await nativeRead(binary, root, 'check', {})
+      if (key !== epoch || !visible) throw Error('当前会话已切换')
+      return result.ready === true
+    }
     if (action === 'add') {
       const result = await dialog.showOpenDialog(win, {
         title: '仅选择受信任的本机项目目录',

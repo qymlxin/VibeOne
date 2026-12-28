@@ -140,6 +140,37 @@ function Desktop() {
     )
   return <Workspace state={state} key={state.epoch} />
 }
+function Diagnostics({ state }) {
+  const [checking, pending] = useState(false)
+  const [message, set] = useState('')
+  const count = catalog.filter(({ name }) => state.enabled.includes(name)).length
+  async function check() {
+    pending(true)
+    try {
+      const ready = await api.call('check', state.epoch, null, state.current)
+      set(ready ? '本机工具可用，目录身份一致' : '本机工具未响应，请重试')
+    } catch {
+      set('检查失败，请重试或重新关联目录')
+    } finally {
+      pending(false)
+    }
+  }
+  return (
+    <div className="diagnostics">
+      <div>
+        <b>
+          已启用 {count} / {catalog.length}
+        </b>
+        <small role="status">
+          {checking ? '正在检查…' : message || '仅检查工具连接和目录身份'}
+        </small>
+      </div>
+      <button disabled={checking} onClick={check}>
+        目录自检
+      </button>
+    </div>
+  )
+}
 function Workspace({ state }) {
   const { roots, current, enabled, epoch, hint } = state
   const [tabs, edit] = useState([])
@@ -331,16 +362,24 @@ function Workspace({ state }) {
           )}
           <h2>本机插件</h2>
           <p>按项目启用，关闭插件会释放对应标签和进程。</p>
+          {root && <Diagnostics state={state} />}
           {catalog.map(({ name, manifest }) => {
             const [Icon, , description] = tools[name]
             const on = enabled.includes(name)
             return (
               <div className="plugin" key={name}>
                 <Icon />
-                <span>
+                <div>
                   <b>{manifest.name}</b>
                   <small>{description}</small>
-                </span>
+                  <details>
+                    <summary>权限与版本 · {manifest.version}</summary>
+                    <code>{manifest.id}</code>
+                    {manifest.permissions.map((scope) => (
+                      <code key={scope}>{scope}</code>
+                    ))}
+                  </details>
+                </div>
                 <button
                   disabled={busy}
                   aria-label={(on ? '停用' : '启用') + manifest.name}

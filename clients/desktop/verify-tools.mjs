@@ -107,6 +107,18 @@ try {
   const visible = (label) => panel.getByText(label, { exact: true }).first().waitFor()
   await click('添加工作目录')
   await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })
+  await click('目录自检')
+  await visible('本机工具可用，目录身份一致')
+  await assert.rejects(
+    panel.evaluate(async () => {
+      const { epoch, roots } = await localPanel.call('state')
+      await localPanel.call('check', epoch, null, roots[1].id)
+    }),
+    /请选择本机工作目录/,
+  )
+  await panel.locator('.plugin summary').first().click()
+  await visible('workspace.read')
+  await panel.locator('.plugin summary').first().click()
   for (const appName of ['文件浏览', '变更审阅', '交互终端', '网页预览'])
     await click('启用' + appName)
   await assert.rejects(

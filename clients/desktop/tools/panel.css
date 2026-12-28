@@ -281,16 +281,39 @@ small,
   height: 18px;
   color: var(--muted);
 }
-.plugin span {
+.plugin > div {
   flex: 1;
+  min-width: 0;
 }
+.plugin details {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.plugin code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.diagnostics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-subtle);
+  padding: 10px 12px;
+  border-radius: 8px;
+  gap: 8px;
+  font-size: 12px;
+}
+.diagnostics small,
 .plugin small,
 .match small,
 .match code {
   display: block;
   margin-top: 3px;
 }
+.diagnostics button,
 .plugin button {
+  flex: none;
   border: 1px solid var(--line);
   font-size: 12px;
   padding: 4px 12px;
