@@ -26,7 +26,7 @@ type Server struct {
 	web               *os.Root
 	origin, authority string
 	slots             chan struct{}
-	lookupSlots       chan struct{}
+	historySlots      chan struct{}
 }
 
 func openWeb(path string) (*os.Root, error) {
@@ -303,6 +303,14 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 			return nil, missing
 		} else if r.URL.RawQuery != "" {
 			return nil, invalid
+		}
+		if resource && parts[3] == "insights" {
+			if parts[4] != "current" {
+				return nil, missing
+			}
+			return s.historySnapshot(ctx, func(ctx context.Context, tx pgx.Tx) (object, error) {
+				return (txProject{Tx: tx, project: p}).insights(ctx, len(s.policy.roles[p]), s.policy.configured[p])
+			})
 		}
 		if err := s.recover(ctx, p); err != nil {
 			return nil, err

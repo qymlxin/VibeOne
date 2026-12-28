@@ -32,3 +32,9 @@ Use nonnegative decimal strings for `input` and `output` to preserve exact token
 Keep aggregation off the normal space path and away from writer locks. The personal Host reuses its verified read-only WAL connection. Revalidate dynamic project ownership inside the snapshot, bound the task to four seconds, check cancellation by row and accumulate in 128-bit integers to avoid [SQLite integer overflow](https://www.sqlite.org/lang_aggfunc.html). Go shares the bounded search pool, uses a four-second deadline, a read-only PostgreSQL snapshot and [exact aggregate sums](https://www.postgresql.org/docs/current/functions-aggregate.html) with at most 62 engine and date groups. No materialized usage table or additional write work.
 
 Use synthetic Host messages to check project and credential isolation, absent and zero reports, status totals, exact large counters, UTC boundaries, archive and cancellation semantics, node freshness, response size and independent writer activity during a 25,000-turn read. Verify opening the App is the only trigger for the request apart from explicit refresh and retry.
+
+To measure the Go path, set `CHAT_TEST_DATABASE_URL` to a disposable PostgreSQL database. From `services/chat` run the command below. This opt-in test uses 48 concurrent in-process HTTP handlers with 25,000 synthetic reports, one or two Host instances and ten interleaved space requests. It excludes external network and gateway time.
+
+```sh
+CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestInsightsLoad$' -v ./internal/host
+```

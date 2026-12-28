@@ -1025,3 +1025,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Exercise malformed and duplicate fields, mid-batch conflicts, viewer rejection, ordered binding, a shared receipt across four calls and zero SDK turns in disposable Rust and Go Hosts.
 - Four display sizes passed pre-implementation checks for conflicts and cancel-first team confirmation. A single-role fork will keep only a public responsibility and engine.
 - Replaced two prototype header placeholders with the approved horizontal four-bar asset and aligned the sample raster with the Electron fixture. Both prototype suites passed at 340 and 980 px in both themes. Packaged artwork is unchanged.
+- Share the bounded history reader budget and keep exact per-engine and UTC aggregates out of the writer path. PostgreSQL race, privacy and size checks passed. The opt-in 25,000-turn 48-reader in-process test measured P95 around 148 ms on one Host and 161 ms on two, without gateways.

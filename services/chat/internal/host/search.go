@@ -23,7 +23,7 @@ const (
 
 func (s *Server) initLookup(ctx context.Context) error {
 	// Leave ordinary reads, writes and node heartbeats their own pool capacity.
-	s.lookupSlots = make(chan struct{}, 4)
+	s.historySlots = make(chan struct{}, 4)
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(8223061001);
           CREATE INDEX IF NOT EXISTS chat_lookup_order ON chat_turns(project,ticket DESC)`)
@@ -53,27 +53,35 @@ func (s *Server) lookup(ctx context.Context, w http.ResponseWriter, r *http.Requ
 		return nil, invalid
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	select {
-	case s.lookupSlots <- struct{}{}:
-		defer func() { <-s.lookupSlots }()
-	case <-ctx.Done():
-		return nil, unavailable
-	}
-	var out object
-	err = pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+	return s.historySnapshot(ctx, func(ctx context.Context, tx pgx.Tx) (object, error) {
 		edge := int64(math.MaxInt64)
 		if before != "" {
 			err := tx.QueryRow(ctx, "SELECT ticket FROM chat_turns WHERE project=$1 AND id=$2", p, before).Scan(&edge)
 			if errors.Is(err, pgx.ErrNoRows) {
-				return missing
+				return nil, missing
 			}
 			if err != nil {
-				return err
+				return nil, err
 			}
 		}
-		result, err := lookupWindow(ctx, tx, p, edge, q)
+		return lookupWindow(ctx, tx, p, edge, q)
+	})
+}
+
+// Share a bounded reader budget across opt-in history views. Keep request
+// deadlines inclusive of queueing and leave room for primary Host traffic.
+func (s *Server) historySnapshot(ctx context.Context, read func(context.Context, pgx.Tx) (object, error)) (object, error) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	select {
+	case s.historySlots <- struct{}{}:
+		defer func() { <-s.historySlots }()
+	case <-ctx.Done():
+		return nil, unavailable
+	}
+	var out object
+	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{AccessMode: pgx.ReadOnly, IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
+		result, err := read(ctx, tx)
 		out = result
 		return err
 	})

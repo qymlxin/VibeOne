@@ -32,3 +32,9 @@
 保持统计独立于常规 space 请求和写锁。个人 Host 复用经核验的只读 WAL 连接，在快照中复核动态项目所有权，四秒超时，逐行检查是否取消。用 128 位整数累加以避免 [SQLite 整数溢出](https://www.sqlite.org/lang_aggfunc.html)。Go 复用搜索并发上限，使用四秒超时、PostgreSQL 只读快照和[精确的聚合结果](https://www.postgresql.org/docs/current/functions-aggregate.html)，最多生成 62 组 SDK 与日期组合。不额外维护统计表，不增加日常写入工作。
 
 用合成数据验证项目与凭证隔离、未上报与零的区别、状态合计、超大用量精度、UTC 日期边界、归档与取消、节点心跳、响应体大小和读 2.5 万轮期间的独立写入。除用户主动刷新和重试外，只有打开应用才发起请求。
+
+复测 Go 路径时，将 `CHAT_TEST_DATABASE_URL` 指向一次性 PostgreSQL 数据库。在 `services/chat` 目录执行以下命令。按需执行的测试使用 2.5 万轮合成报告，48 个进程内 HTTP 并发请求，分别经过一或两个 Host 实例，期间另发 10 次 space 请求，不含外部网络与网关耗时。
+
+```sh
+CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestInsightsLoad$' -v ./internal/host
+```
