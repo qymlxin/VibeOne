@@ -21,6 +21,7 @@ const UNAVAILABLE: &str = "无法读取工作目录，请检查目录和权限";
 const CONFLICT: &str = "文件已更改或正在保存，请保留草稿并重新读取";
 const CANNOT_SAVE: &str = "无法保存，请检查文件权限和磁盘空间";
 const INVALID_TEXT: &str = "只能编辑完整的 UTF-8 文本，最大 256 KiB";
+pub mod operations;
 
 fn ambiguous(c: char) -> bool {
     c.is_control()
@@ -339,9 +340,7 @@ impl Drop for DirectoryLock<'_> {
     }
 }
 
-/// Called only by the separately authorized Editor after native confirmation.
-/// Compare full bytes twice, keeping original and parent descriptors pinned.
-pub fn save(root: &Path, path: &str, original: &str, text: &str) -> Result<Value, String> {
+fn write_target<'a>(root: &Path, path: &'a str) -> Result<(&'a str, &'a str), String> {
     if !allowed(path)
         || root.iter().chain(Path::new(path).iter()).any(|part| {
             part.as_encoded_bytes()
@@ -351,13 +350,24 @@ pub fn save(root: &Path, path: &str, original: &str, text: &str) -> Result<Value
     {
         return Err(DENIED.into());
     }
-    if original.len() > MAX_FILE
-        || text.len() > MAX_FILE
-        || read(text.as_bytes()).map_err(|_| INVALID_TEXT)?.binary
-    {
+    Ok(path.rsplit_once('/').unwrap_or((".", path)))
+}
+
+fn valid_text(text: &str) -> Result<(), String> {
+    if text.len() > MAX_FILE || read(text.as_bytes()).map_err(|_| INVALID_TEXT)?.binary {
         return Err(INVALID_TEXT.into());
     }
-    let (dir, name) = path.rsplit_once('/').unwrap_or((".", path));
+    Ok(())
+}
+
+/// The authorized Editor and Compare Apps use the same confirmed replacement.
+/// Compare full bytes twice, keeping original and parent descriptors pinned.
+pub fn save(root: &Path, path: &str, original: &str, text: &str) -> Result<Value, String> {
+    let (dir, name) = write_target(root, path)?;
+    if original.len() > MAX_FILE {
+        return Err(INVALID_TEXT.into());
+    }
+    valid_text(text)?;
     let parent = resolve(root, dir, true)?;
     // The directory lock survives replacement of a file's inode. A stale
     // second Editor must never win by acquiring a lock on the old inode.

@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.fileops",
+  "version": "0.1.0",
+  "name": "文件操作",
+  "permissions": ["workspace.read", "workspace.manage"],
+  "panels": [{ "id": "fileops", "title": "操作" }]
+}

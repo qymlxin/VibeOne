@@ -55,7 +55,11 @@ fn run() -> Result<Option<Value>, String> {
         root(path.into(), dev, ino)?;
         return Ok(Some(json!({"ready":true})));
     }
-    let limit = if action == "save" { 1_048_576 } else { 16384 };
+    let limit = if matches!(action.as_str(), "save" | "manage") {
+        1_048_576
+    } else {
+        16384
+    };
     let mut body = Vec::new();
     io::stdin()
         .take(limit + 1)
@@ -65,6 +69,12 @@ fn run() -> Result<Option<Value>, String> {
         return Err("请求过长".into());
     }
     let root = root(path.into(), dev, ino)?;
+    if action == "manage" {
+        let req = serde_json::from_slice(&body).map_err(|_| "文件操作请求格式错误")?;
+        let result = files::operations::run(&root, req)?;
+        crate::root(root, dev, ino)?;
+        return Ok(Some(result));
+    }
     if action == "save" {
         let req: Save = serde_json::from_slice(&body).map_err(|_| "保存请求格式错误")?;
         let value = files::save(&root, &req.path, &req.original, &req.text)?;

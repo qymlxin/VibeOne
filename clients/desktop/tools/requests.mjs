@@ -3,11 +3,13 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { writeFileSync, unlinkSync } from 'node:fs'
 import { validId, readPrivate, saveJSON } from './roots.mjs'
+import { manage } from './operations.mjs'
 
 export function nativeRead(binary, root, action, body, signal) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body)
-    if (Buffer.byteLength(data) > (action === 'save' ? 1048576 : 16384)) throw Error('请求过长')
+    if (Buffer.byteLength(data) > (['save', 'manage'].includes(action) ? 1048576 : 16384))
+      throw Error('请求过长')
     const child = execFile(
       binary,
       [action, root.path, root.dev, root.ino],
@@ -36,6 +38,7 @@ export function nativeRead(binary, root, action, body, signal) {
 const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
+  fileops: ['file', 'create'],
   compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
   changes: ['changes', 'file', 'diff', 'history'],
 }
@@ -135,6 +138,11 @@ export class Requests {
       url.origin !== 'https://local.invalid'
     )
       throw Error('工作区请求无权限')
+    if (plugin === 'fileops' && action !== 'file') {
+      return this.change(root, plugin, (confirm, read) =>
+        manage({ action, root, body, confirm, read }),
+      )
+    }
     if (['artifacts', 'saved', 'snapshot', 'forget', 'restore'].includes(action)) {
       this.roots.requireDirectory(root)
       const rows = this.roots.artifacts(id)

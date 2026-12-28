@@ -264,3 +264,37 @@ test('an exhausted recovery quota blocks restoration without replacing the worki
   )
   assert.equal(readFileSync(file, 'utf8'), 'unpublished')
 })
+
+function operations(t) {
+  const setup = fixture(t)
+  const { current, jobs, roots } = setup
+  const manage = (action, body) =>
+    jobs.run('fileops', current, '/sessions/' + current + '/' + action, body)
+  roots.enable('fileops', true)
+  return { ...setup, manage }
+}
+
+test('new-file approval is bound to the selected directory and cannot replace a late collision', async (t) => {
+  const { project, manage, jobs, call } = operations(t)
+  const body = { path: 'new.txt', text: 'new' }
+  const file = join(project, body.path)
+  await assert.rejects(call('create', body), /无权限/)
+  await assert.rejects(manage('manage', body), /无权限/)
+  await assert.rejects(manage('create', body), /确认/)
+  jobs.confirmChange = () => false
+  await assert.rejects(manage('create', body), /取消/)
+  assert.ok(!readdirSync(project).includes(body.path))
+  jobs.confirmChange = () => {
+    writeFileSync(file, 'late')
+    return true
+  }
+  await assert.rejects(manage('create', body), /存在/)
+  assert.equal(readFileSync(file, 'utf8'), 'late')
+  unlinkSync(file)
+  jobs.confirmChange = () => true
+  await assert.rejects(manage('create', { ...body, path: '../other' }))
+  await assert.rejects(manage('create', { ...body, path: 'secret.txt' }))
+  await manage('create', body)
+  assert.equal(readFileSync(file, 'utf8'), 'new')
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+})
