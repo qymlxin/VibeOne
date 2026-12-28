@@ -1,5 +1,6 @@
 //! Preserve verified content as read-only documents. Never create execution
 //! turns, infer a reply target, import credentials or follow an asset path.
+mod conversation;
 use super::*;
 use rusqlite::{TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
@@ -196,6 +197,8 @@ impl Location {
 #[serde(rename_all = "lowercase")]
 enum Kind {
     Group,
+    Conversation,
+    Agent,
 }
 
 #[derive(Deserialize)]
@@ -215,9 +218,16 @@ impl Selection {
             serde_json::from_slice::<Vec<Self>>(&fs::read(path).map_err(|_| FILE)?)
                 .map_err(|_| USAGE)?
         } else {
+            let (kind, id) = if let Some(id) = flags.remove("--group") {
+                (Kind::Group, id)
+            } else if let Some(id) = flags.remove("--agent-session") {
+                (Kind::Agent, id)
+            } else {
+                (Kind::Conversation, flags.remove("--session").ok_or(USAGE)?)
+            };
             vec![Self {
-                kind: Kind::Group,
-                id: flags.remove("--group").ok_or(USAGE)?,
+                kind,
+                id,
                 title: flags.remove("--title").ok_or(USAGE)?,
             }]
         };
@@ -284,6 +294,12 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
     for item in selection {
         let doc = match item.kind {
             Kind::Group => Document::group(&source, &item.id, item.title)?,
+            Kind::Agent | Kind::Conversation => conversation::read(
+                &source,
+                &item.id,
+                item.title,
+                matches!(item.kind, Kind::Agent),
+            )?,
         };
         counts.include(&doc)?;
         docs.push(doc);

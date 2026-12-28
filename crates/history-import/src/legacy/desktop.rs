@@ -7,19 +7,19 @@ pub(crate) const MAX_TIME: i64 = 9_007_199_254_740_991;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Session {
-    id: String,
+pub(crate) struct Session {
+    pub id: String,
     title: String,
     workspace_path: String,
     status: String,
-    created_at: i64,
-    updated_at: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
     queued_messages: Vec<IgnoredAny>,
-    artifacts: Vec<IgnoredAny>,
-    turns: Vec<Pair>,
+    pub artifacts: Vec<IgnoredAny>,
+    pub turns: Vec<Pair>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub project_id: Option<String>,
     // Ignored fields are never used to determine authorship, engine or scope.
-    #[serde(rename = "projectId")]
-    _project: IgnoredAny,
     #[serde(rename = "profileId")]
     _profile: IgnoredAny,
     #[serde(rename = "model")]
@@ -40,16 +40,16 @@ struct Session {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Pair {
-    id: String,
+pub(crate) struct Pair {
+    pub id: String,
     session_id: String,
     status: String,
-    started_at: i64,
-    ended_at: i64,
-    user_message: String,
-    assistant_message: String,
+    pub started_at: i64,
+    pub ended_at: i64,
+    pub user_message: String,
+    pub assistant_message: String,
     error: Option<IgnoredAny>,
-    attachments: Vec<IgnoredAny>,
+    pub attachments: Vec<IgnoredAny>,
     steps: Vec<Step>,
     changed_files: Vec<IgnoredAny>,
     #[serde(rename = "usage")]
@@ -119,7 +119,7 @@ pub(crate) fn uuid(id: &str) -> bool {
     Uuid::parse_str(id).is_ok_and(|u| u.get_version_num() == 4 && u.to_string() == id)
 }
 
-fn standalone(db: &Connection, id: &str) -> Result<()> {
+pub(crate) fn standalone(db: &Connection, id: &str) -> Result<()> {
     // Check only the two relationship catalogs. No lookup of stored profiles,
     // remote access keys or directories. Missing catalogs mean empty lists.
     const UNBOUND: &str = "
@@ -205,12 +205,19 @@ fn check_pair(pair: &Pair, rows: &mut rusqlite::Rows<'_>) -> Result<()> {
     )
 }
 
-pub fn read(path: &Path, id: &str, engine: Option<String>) -> Result<Source> {
+pub(crate) struct Verified {
+    pub session: Session,
+    pub identity: String,
+    pub proof: String,
+    pub omitted: usize,
+}
+
+// Shared evidence checks cover every recorded round, including those which
+// the private library will exclude because they were routed from a group.
+pub(crate) fn verified(db: &Connection, id: &str) -> Result<Verified> {
     require(uuid(id), INVALID)?;
-    let db = database(path, false)?;
-    standalone(&db, id)?;
     let (workspace, title, status, updated, raw): (String, String, String, i64, String) = db
-        .query_row(
+        .query_one(
             "SELECT workspace_path,title,status,updated_at,payload FROM sessions WHERE id=?1",
             [id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
@@ -239,29 +246,22 @@ pub fn read(path: &Path, id: &str, engine: Option<String>) -> Result<Source> {
     let mut rows = stmt.query([id]).map_err(|_| INVALID)?;
     let mut seen = HashSet::new();
     let mut previous = session.created_at;
-    let mut omitted = session.artifacts.len();
-    let mut runs = Vec::new();
-    let mut messages = Vec::new();
-    for pair in session.turns {
+    let mut omitted = 0;
+    for pair in &session.turns {
         require(
             pair.session_id == id
                 && uuid(&pair.id)
                 && seen.insert(pair.id.clone())
                 && pair.status == "idle"
                 && pair.error.is_none()
-                && pair.attachments.is_empty()
                 && previous <= pair.started_at
                 && pair.started_at <= pair.ended_at
-                && pair.ended_at <= updated
-                && !pair.user_message.contains("[来自 Agent 群组「"),
+                && pair.ended_at <= updated,
             INVALID,
         )?;
         require(
-            plain(&pair.user_message, 32000) && plain(&pair.assistant_message, 128 << 10),
-            LIMIT,
-        )?;
-        require(
-            omitted + pair.steps.len() + pair.changed_files.len() <= 50_000,
+            omitted + session.artifacts.len() + pair.steps.len() + pair.changed_files.len()
+                <= 50_000,
             LIMIT,
         )?;
         let mut steps = HashSet::new();
@@ -271,9 +271,40 @@ pub fn read(path: &Path, id: &str, engine: Option<String>) -> Result<Source> {
                 .all(|s| !s.id.is_empty() && steps.insert(&s.id) && s.settled()),
             INVALID,
         )?;
-        check_pair(&pair, &mut rows)?;
+        check_pair(pair, &mut rows)?;
         previous = pair.ended_at;
         omitted += pair.steps.len() + pair.changed_files.len();
+    }
+    require(rows.next().map_err(|_| INVALID)?.is_none(), INVALID)?;
+    Ok(Verified {
+        identity: digest(&[b"vibeone-desktop-v2-2820a8a", id.as_bytes()]),
+        proof: digest(&[b"desktop-v2", raw.as_bytes()]),
+        session,
+        omitted,
+    })
+}
+
+pub fn read(path: &Path, id: &str, engine: Option<String>) -> Result<Source> {
+    require(uuid(id), INVALID)?;
+    let db = database(path, false)?;
+    standalone(&db, id)?;
+    let Verified {
+        session,
+        identity,
+        proof,
+        omitted,
+    } = verified(&db, id)?;
+    let mut runs = Vec::new();
+    let mut messages = Vec::new();
+    for pair in session.turns {
+        require(
+            pair.attachments.is_empty() && !pair.user_message.contains("[来自 Agent 群组「"),
+            INVALID,
+        )?;
+        require(
+            plain(&pair.user_message, 32000) && plain(&pair.assistant_message, 128 << 10),
+            LIMIT,
+        )?;
         runs.push(Run {
             id: pair.id.clone(),
             status: "completed".into(),
@@ -297,15 +328,14 @@ pub fn read(path: &Path, id: &str, engine: Option<String>) -> Result<Source> {
             });
         }
     }
-    require(rows.next().map_err(|_| INVALID)?.is_none(), INVALID)?;
     no_sidecars(path)?;
     Ok(Source {
-        identity: digest(&[b"vibeone-desktop-v2-2820a8a", id.as_bytes()]),
-        desktop_proof: Some(digest(&[b"desktop-v2", raw.as_bytes()])),
-        revision: updated,
+        identity,
+        desktop_proof: Some(proof),
+        revision: session.updated_at,
         engine: engine.unwrap_or_default(),
         messages,
-        omitted,
+        omitted: omitted + session.artifacts.len(),
         runs,
     })
 }
