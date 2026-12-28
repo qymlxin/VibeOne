@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  renameSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -16,7 +17,7 @@ import { once, EventEmitter } from 'node:events'
 import { runTurn, serve } from '../apps/runner/chat/node.ts'
 import type { CodexFactory } from '../apps/runner/chat/codex.ts'
 import type { ClaudeFactory } from '../apps/runner/chat/claude.ts'
-import type { Host, Claim, Finish } from '../apps/runner/chat/host.ts'
+import { connect, HostError, type Host, type Claim, type Finish } from '../apps/runner/chat/host.ts'
 import { join } from 'node:path'
 import { supervise, type Parent } from '../apps/runner/personal/channel.ts'
 import { personalSettings } from '../apps/runner/personal/config.ts'
@@ -447,5 +448,89 @@ test('stop during package loading, a second grant, and loss of the parent fail c
           ? [{ type: 'stopped' }]
           : [{ type: 'error', reason: mode === 'repeat' ? 'invalid' : 'offline' }]),
     ])
+  }
+})
+
+test('polling sends only the approved engines and ephemeral worker grant, with abortable reports', async (t) => {
+  const { config, job, controller, start } = execution(t)
+  const requests: { url: string; init: RequestInit }[] = []
+  let revoked = false
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    requests.push({ url, init })
+    if (requests.length === 1) return Response.json({ ...job, engine: 'claude' })
+    if (requests.length === 2) return Response.json(null)
+    assert.ok(init.signal)
+    await once(init.signal, 'abort')
+    revoked = true
+    throw Error('aborted')
+  })
+  const host = connect(config, controller.signal)
+  await assert.rejects(
+    host.poll(controller.signal),
+    (error) => error instanceof HostError && error.status === 409,
+  )
+  assert.equal(await host.poll(controller.signal), null)
+  const request = requests[0]!
+  assert.equal(request.url, 'http://127.0.0.1:4331/v1/nodes/VO/poll')
+  assert.equal(request.init.method, 'POST')
+  assert.equal(request.init.redirect, 'error')
+  assert.equal(request.init.credentials, 'omit')
+  assert.deepEqual(Object.keys(request.init.headers ?? {}).sort(), [
+    'Authorization',
+    'Content-Type',
+  ])
+  assert.ok(new Headers(request.init.headers).get('authorization') === 'Bearer ' + start.worker)
+  assert.deepEqual(JSON.parse(String(request.init.body)), {
+    instance: 'personal-desktop',
+    engines: ['codex'],
+    inputs: ['effort', 'jpeg'],
+  })
+  const beat = host.heartbeat({ id: job.id, lease: job.lease, answer: '', steps: [] })
+  controller.abort()
+  await assert.rejects(beat)
+  assert.equal(revoked, true)
+  assert.equal(requests.length, 3)
+})
+
+test('a replaced Git directory or a parent cancellation cannot start an SDK turn', async (t) => {
+  const { config, controller, job, start, host, done } = execution(t)
+  const git = join(start.workspace, '.git')
+  renameSync(git, join(start.workspace, 'previous'))
+  mkdirSync(git)
+  let opened = false
+  const providers = {
+    codex() {
+      opened = true
+      throw Error('unexpected')
+    },
+  }
+  await runTurn(config, job, host, controller.signal, providers)
+  assert.equal(done[0]?.error, 'offline')
+  controller.abort()
+  await runTurn(config, job, host, controller.signal, providers)
+  assert.equal(opened, false)
+  assert.equal(done.length, 1)
+})
+
+test('a synthetic SDK context cannot carry another engine key or worker grant to the Host', async (t) => {
+  const { start, home, job, controller, host, done } = execution(t)
+  const claudeKey = randomBytes(32).toString('hex')
+  const cfg = personalSettings({ ...start, claudeKey }, home)
+  for (const id of [start.worker, 'context-' + claudeKey]) {
+    const codex: CodexFactory = () => {
+      const thread: ReturnType<ReturnType<CodexFactory>['startThread']> = {
+        async runStreamed() {
+          return {
+            events: (async function* () {
+              yield { type: 'thread.started' as const, thread_id: id }
+            })(),
+          }
+        },
+      }
+      return { startThread: () => thread, resumeThread: () => thread }
+    }
+    await runTurn(cfg, job, host, controller.signal, { codex })
+    assert.ok(!done.at(-1)?.context)
+    assert.equal(done.at(-1)?.error, 'context_error')
   }
 })

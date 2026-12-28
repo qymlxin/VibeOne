@@ -149,6 +149,13 @@ export async function runTurn(
     const output: Output = {
       bind(id) {
         controller.signal.throwIfAborted()
+        // A context is sent separately from redacted answer text.
+        if (
+          !context &&
+          settings.personal &&
+          (typeof id !== 'string' || secrets.some((secret) => id.includes(secret)))
+        )
+          throw new Failure('context_error')
         if (!context) secrets.push(id)
         context = local.bind(id)
       },
