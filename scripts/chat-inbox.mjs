@@ -40,7 +40,29 @@ export function verifyInbox(env) {
         ],
       }
       await beat(job, ask)
+      await page.addInitScript(() => {
+        window.vibeonePanel = {
+          context: (value) => {
+            window.traceHint = value
+          },
+          clear: () => {
+            window.traceHint = undefined
+          },
+          toggle: () => {},
+        }
+      })
+      const hint = () => page.evaluate(() => window.traceHint)
       await login()
+      await expect.poll(hint).toMatchObject({ session: sid, running: true, waiting: true })
+      expect(Object.keys(await hint()).sort()).toEqual([
+        'dark',
+        'project',
+        'revision',
+        'running',
+        'session',
+        'user',
+        'waiting',
+      ])
       await click('查看待办')
       await expect(button('关闭')).toBeFocused()
       await expect(modal).toContainText(q.question)
@@ -111,6 +133,9 @@ export function verifyInbox(env) {
       await expect(button('仅允许这一次')).toHaveCount(0)
       assert.deepEqual(await beat(job, late), { cancel: true })
       await finish(job)
+      await expect
+        .poll(hint, { timeout: 9500 })
+        .toMatchObject({ session: sid, running: false, waiting: false })
       assert.ok(
         !(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).includes(
           '仅作测试',
@@ -119,6 +144,8 @@ export function verifyInbox(env) {
       await page.setViewportSize({ width: 1280, height: 760 })
       await login(viewer)
       await expect(button('我的待办')).toHaveCount(0)
+      await expect.poll(hint).toMatchObject({ session: sid, running: false })
+      expect(await hint()).not.toHaveProperty('waiting')
       await command({ type: 'session.archive', id: sid, value: true })
     },
   )

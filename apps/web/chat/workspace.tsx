@@ -108,6 +108,8 @@ declare global {
         session: string
         revision: number
         dark: boolean
+        running?: boolean
+        waiting?: boolean
       }): void
       clear(): void
       toggle(): void
@@ -227,6 +229,19 @@ export function Workspace({
   const pending = !inbox.isError ? inbox.data?.items[0] : undefined
   const desktop = window.vibeonePanel
   const revision = session && !session.active ? session.updatedAt : 0
+  // The local alert App observes transitions. An unavailable read is not a completion.
+  const running =
+    space.isSuccess && !space.isPaused && session && !session.archived ? session.active : undefined
+  const waiting =
+    !writable || running === undefined
+      ? undefined
+      : !running
+        ? false
+        : inbox.isSuccess && !inbox.isPaused
+          ? inbox.data.items.some(
+              (item) => item.sessionId === sid && item.expiresAt > inbox.data.now,
+            )
+          : undefined
   useEffect(() => {
     if (!desktop) return
     const send = () =>
@@ -235,13 +250,15 @@ export function Workspace({
         project: pid,
         session: sid ?? '@home',
         revision,
+        ...(running === undefined ? {} : { running }),
+        ...(waiting === undefined ? {} : { waiting }),
         dark: document.documentElement.classList.contains('dark'),
       })
     const observer = new MutationObserver(send)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
     send()
     return () => observer.disconnect()
-  }, [desktop, profile.user.id, pid, sid, revision])
+  }, [desktop, profile.user.id, pid, sid, revision, running, waiting])
   useEffect(() => () => desktop?.clear(), [desktop])
   const members =
     session?.agentIds.map((i) => agents.find((a) => a.id === i)).filter((a): a is Agent => !!a) ??
