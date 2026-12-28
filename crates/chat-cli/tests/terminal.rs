@@ -94,12 +94,21 @@ async fn exchange(tcp: tokio::net::TcpStream, reply: Option<Value>) -> Request {
 }
 
 async fn cli(args: &[&str], input: &str, replies: Vec<Value>) -> ResultPage {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    cli_at(&listener, args, input, replies).await
+}
+
+async fn cli_at(
+    listener: &TcpListener,
+    args: &[&str],
+    input: &str,
+    replies: Vec<Value>,
+) -> ResultPage {
     let tmp = tempfile::tempdir().unwrap();
     fs::set_permissions(tmp.path(), fs::Permissions::from_mode(0o700)).unwrap();
     let key = tmp.path().join("owner.key");
     fs::write(&key, KEY).unwrap();
     fs::set_permissions(&key, fs::Permissions::from_mode(0o600)).unwrap();
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_vibeone-chat"));
     cmd.env_clear()
         .env("CHAT_KEY_FILE", &key)
@@ -377,3 +386,6 @@ mod decisions;
 
 #[path = "cases/lookup.rs"]
 mod lookup;
+
+#[path = "cases/teams.rs"]
+mod teams;

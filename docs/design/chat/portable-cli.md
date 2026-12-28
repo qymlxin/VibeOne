@@ -29,6 +29,7 @@ The project ID follows the command. A comma list preserves order. Use the curren
 
 | Command | Effect and guards |
 | --- | --- |
+| `team list`, `team PROJECT PRESET ENGINE[,ENGINE]` | List [bundled team presets](teams.md) offline or preview one new conversation and its ordered new agents. Only administrators may preview and apply with `--apply --confirm DIGEST`. No message is sent. |
 | `rename PROJECT SESSION TITLE`, `pin`, `unpin`, `archive`, `restore` | The four switches take `PROJECT SESSION` only. Archiving requires an idle conversation. |
 | `members PROJECT SESSION CURRENT NEW` | Compare ordered lists of 1–8 different agents. The Host protects existing history. |
 | `reset PROJECT SESSION --forget-context` | Explicitly discard SDK bindings for this idle conversation. Retain the transcript. |

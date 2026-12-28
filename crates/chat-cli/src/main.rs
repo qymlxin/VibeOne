@@ -6,12 +6,14 @@ mod host;
 mod library;
 mod lookup;
 mod personal;
+mod teams;
 mod view;
 use view::{Me, Page, Space, clean};
 
 use host::Host;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     env,
     io::{self, BufRead, IsTerminal, Read},
@@ -30,6 +32,8 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   personal create NAME
   personal rename PROJECT REVISION NAME
   personal archive|restore PROJECT REVISION
+  team list
+  team PROJECT PRESET ENGINE[,ENGINE] [--apply --confirm DIGEST]
   plugins list
   plugins verify|publish --source DIR --signature FILE.sig --signers FILE.signers
       --principal NAME --sha256 EXPECTED_DIGEST [--revocations FILE.pub|FILE.krl]\n      Add --web WEB_ROOT for publish. Preview before --apply --confirm DIGEST.
@@ -63,6 +67,13 @@ Use comma lists and exact previous/text strings in change.json.\nRetry identical
 #[derive(Deserialize)]
 struct Receipt {
     id: String,
+}
+
+fn digest(data: &[u8]) -> String {
+    Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 fn uuid(s: &str) -> Result<Uuid> {
@@ -208,8 +219,14 @@ async fn run(args: &[String]) -> Result<()> {
     let [cmd, params @ ..] = args else {
         return Err(INVALID);
     };
-    if retry.is_some() && !commands::writable(cmd) && cmd != "personal" {
+    if retry.is_some() && !commands::writable(cmd) && !matches!(cmd.as_str(), "personal" | "team") {
         return Err(INVALID);
+    }
+    if cmd == "team" && params == ["list"] {
+        if retry.is_some() {
+            return Err(INVALID);
+        }
+        return teams::list();
     }
     if cmd == "plugins"
         && let [subcommand, flags @ ..] = params
@@ -252,6 +269,7 @@ async fn run(args: &[String]) -> Result<()> {
         write: matches!(access.role.as_str(), "admin" | "member"),
     };
     match (cmd.as_str(), rest) {
+        ("team", args) => return teams::run(&client, access, me.user.as_ref(), args, retry).await,
         ("list" | "status", []) => {
             let space: Space = client.host.get(&format!("{}/space", client.base)).await?;
             if cmd == "status" {

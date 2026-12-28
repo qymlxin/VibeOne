@@ -7,19 +7,12 @@ use super::{
     json,
     signature::{self, Policy},
 };
+use crate::digest;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path};
 
 const OPTIONS: &str = "Expected --source DIR --signature FILE.sig --signers FILE.signers --principal NAME --sha256 EXPECTED_DIGEST [--revocations FILE.pub|FILE.krl].";
 const PACKAGE: &str = "App catalog, expected digest or referenced bundle is invalid.";
-
-fn digest(data: &[u8]) -> String {
-    Sha256::digest(data)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
 
 struct Options<'a>(BTreeMap<&'a str, &'a str>);
 

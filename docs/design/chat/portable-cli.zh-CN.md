@@ -29,6 +29,7 @@ $ vibeone-chat queue VO SESSION
 
 | 命令 | 作用及保护 |
 | --- | --- |
+| `team list`、`team PROJECT PRESET ENGINE[,ENGINE]` | 离线列出[内置团队模板](teams.zh-CN.md)，或预览一个新群聊及其有序新成员。仅管理员可预览并通过 `--apply --confirm DIGEST` 提交。不会发送消息。 |
 | `rename PROJECT SESSION TITLE`、`pin`、`unpin`、`archive`、`restore` | 后四个开关仅需 `PROJECT SESSION`。归档要求会话空闲。 |
 | `members PROJECT SESSION CURRENT NEW` | 按原顺序核对成员列表，每组 1 至 8 名不同成员。Host 保护已有历史。 |
 | `reset PROJECT SESSION --forget-context` | 显式清除空闲会话的 SDK 绑定，保留消息历史。 |
