@@ -1050,3 +1050,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The Journal list now uses its own compact spacing inside the workbench sheet. Repeated the staged six-App scenario in both themes including the 320 px viewport.
 - Both local Apps now verify revision and persisted JSON before clearing edits. Rejected updates, malformed receipts and a 512 KiB multibyte limit test retained drafts. The seven-App staged bundle passed both browser scenarios against an isolated Rust Host.
 - Checked eight recent project tabs, bounded read-only comparisons and explicit draft recovery in a light and dark prototype down to 320px.
+- The private lifecycle test occasionally received a TCP reset after a complete unauthorized POST response. Send each small request together and validate HTTP status, unique length, exact bytes and parsed JSON. All 35 focused repeats and the full crate suite passed.

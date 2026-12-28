@@ -4,7 +4,7 @@ use rustix::process::{Pid, Signal, kill_process};
 use serde_json::{Value, json};
 use std::{
     fs,
-    io::{Read, Seek, Write},
+    io::{BufRead, BufReader, Read, Seek, Write},
     net::{SocketAddr, TcpListener, TcpStream},
     os::unix::fs::{FileExt, MetadataExt, PermissionsExt, symlink},
     path::Path,
@@ -131,12 +131,37 @@ impl Running {
         } else {
             format!("Idempotency-Key: {}", Uuid::new_v4())
         };
-        write!(tcp,"{method} {route} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\n{receipt}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",self.addr,body.len()).unwrap();
-        let mut reply = String::new();
-        tcp.read_to_string(&mut reply).unwrap();
-        let (header, data) = reply.split_once("\r\n\r\n").unwrap();
-        assert!(header.starts_with(&format!("HTTP/1.1 {expected} ")));
-        serde_json::from_str(data).unwrap()
+        let wire = format!(
+            "{method} {route} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\n{receipt}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            self.addr,
+            body.len()
+        );
+        tcp.write_all(wire.as_bytes()).unwrap();
+        // A rejected POST can close the socket with an unread request body.
+        // Validate the full framed response without requiring a clean EOF.
+        let mut reader = BufReader::new(tcp);
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        assert!(line.starts_with(&format!("HTTP/1.1 {expected} ")));
+        let mut length = None;
+        loop {
+            line.clear();
+            assert!(reader.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+            let (name, value) = line.split_once(':').unwrap();
+            assert!(!name.eq_ignore_ascii_case("transfer-encoding"));
+            if name.eq_ignore_ascii_case("content-length") {
+                assert!(length.is_none());
+                length = Some(value.trim().parse::<usize>().unwrap());
+            }
+        }
+        let length = length.unwrap();
+        assert!((1..=64 * 1024).contains(&length));
+        let mut data = vec![0; length];
+        reader.read_exact(&mut data).unwrap();
+        serde_json::from_slice(&data).unwrap()
     }
     fn stop(mut self, secrets: &[&str]) {
         let child = self.child.take().unwrap();
