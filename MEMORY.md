@@ -1174,3 +1174,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Reader is the twelfth optional local tool. Tested real Electron navigation, empty and unsupported files, GFM and SVG with 390 px dark and 540 px light layouts. Four trimmed builds include the worker and notices only when selected.
 - Desktop usage and the migration checklist name all twelve optional tools. Document reading strips page execution and outside resources, with source access for omitted material.
 - Linux Chrome 158 found the folder control but timed out selecting the directory twice. Verified the real folder scenario on desktop Chrome 159 and the Playwright Chromium 161 shell with both Hosts.
+- The Linux chat job installs the locked Chromium shell and checks folder mode, real selection and navigation. Passed 16 repeated scenarios across two Host types and two browser versions. Desktop passed 54 tests and both new ZIP launches, icon and checksum checks.

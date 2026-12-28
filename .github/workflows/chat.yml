@@ -21,7 +21,6 @@ jobs:
     timeout-minutes: 40
     env:
       PG_BIN: /usr/lib/postgresql/16/bin
-      VIBEONE_BROWSER: chrome
       GOTOOLCHAIN: go1.26.12
       RUSTUP_TOOLCHAIN: 1.97.1
     steps:
@@ -36,9 +35,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends postgresql-16 fonts-noto-cjk
-          google-chrome --version
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
           npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps --only-shell chromium
       - run: sh scripts/chat-check.sh
       - run: npm run typecheck
       - run: npm run verify:chat

@@ -28,7 +28,11 @@ export function verifyFolders(env) {
       'true',
     )
     await input.press('Enter')
-    await page.getByLabel('选择文件夹', { exact: true }).setInputFiles(root)
+    const picker = modal.getByLabel('选择文件夹', { exact: true })
+    await expect(picker).toBeVisible()
+    await expect(picker).toHaveJSProperty('webkitdirectory', true)
+    await picker.setInputFiles(root)
+    await expect(button('浏览目录')).toBeEnabled()
     await click('浏览目录')
     await click('进入目录 设计/')
     await expect(button('预览 设计/private.txt')).toHaveCount(0)
