@@ -1,16 +1,18 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  Codex,
-  type Input as CodexInput,
-  type CodexOptions,
-  type ThreadEvent,
-  type ThreadOptions,
+import type {
+  Input as CodexInput,
+  CodexOptions,
+  ThreadEvent,
+  ThreadOptions,
 } from '@openai/codex-sdk'
 import { environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
-export const publicApiAvailable = typeof Codex === 'function'
+const load = () => import('@openai/codex-sdk')
+export async function publicApiAvailable() {
+  return typeof (await load()).Codex === 'function'
+}
 
 type Stream = {
   runStreamed(
@@ -23,11 +25,12 @@ export type CodexFactory = (options: CodexOptions) => {
   resumeThread(id: string, options: ThreadOptions): Stream
 }
 
-export async function codex(
-  input: Input,
-  output: Output,
-  create: CodexFactory = (options) => new Codex(options),
-) {
+export async function codex(input: Input, output: Output, create?: CodexFactory) {
+  if (!create) {
+    const { Codex } = await load()
+    create = (options) => new Codex(options)
+  }
+  input.controller.signal.throwIfAborted()
   const env = environment(input.home)
   const sdk = create({
     apiKey: input.key,
