@@ -44,6 +44,10 @@ test('the CommonJS personal worker can load either official ESM package independ
   assert.ok(imports.every((item) => item.external && item.kind === 'dynamic-import'))
 })
 
+function syntheticDeveloperKey() {
+  return 'sk-ant-api03-' + randomBytes(32).toString('hex')
+}
+
 function fixture(t: TestContext) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vo-worker-')))
   t.after(() => rmSync(root, { recursive: true, force: true }))
@@ -73,7 +77,7 @@ test('only explicit desktop grants enable a local profile and only for the chose
   assert.equal(cfg.interactive, false)
   assert.deepEqual(cfg.keys, {})
   assert.deepEqual(enginesFor(cfg), ['codex'])
-  const claudeKey = randomBytes(32).toString('hex')
+  const claudeKey = syntheticDeveloperKey()
   assert.deepEqual(enginesFor(personalSettings({ ...start, claudeKey }, home)), ['codex', 'claude'])
   const project = 'P' + 'b'.repeat(32)
   const workspace = join(data, 'quick-projects', project)
@@ -108,6 +112,43 @@ test('only explicit desktop grants enable a local profile and only for the chose
       CHAT_PERSONAL: '1',
     }),
   )
+})
+
+test('desktop Claude only accepts explicit developer API key formats within bounds', (t) => {
+  const { home, start } = fixture(t)
+  const prefix = 'sk-ant-api03-'
+  const ordinary = randomBytes(32).toString('hex')
+  for (const claudeKey of [
+    prefix.padEnd(32, 'x'),
+    prefix.padEnd(4096, 'x'),
+    'sk-ant-api7-' + ordinary,
+  ]) {
+    const config = personalSettings({ ...start, codex: false, claudeKey }, home)
+    assert.deepEqual(enginesFor(config), ['claude'])
+  }
+  for (const claudeKey of [
+    ordinary,
+    prefix.padEnd(31, 'x'),
+    prefix.padEnd(4097, 'x'),
+    prefix + ordinary + '\n',
+    prefix + ordinary + ' ',
+    prefix + ordinary + 'é',
+    ...['admin', 'oauth', 'api', 'apiA', 'API03'].map((kind) => 'sk-ant-' + kind + '-' + ordinary),
+  ]) {
+    assert.throws(() => personalSettings({ ...start, claudeKey }, home), /invalid/)
+  }
+  // Explicit server deployments retain their existing credential rules.
+  const server = settings({
+    CHAT_NODE: start.worker,
+    CHAT_ORIGIN: 'http://127.0.0.1:4331',
+    CHAT_PROJECT: start.project,
+    CHAT_INSTANCE: 'standalone',
+    CHAT_WORKSPACE: start.workspace,
+    CHAT_STATE: start.state,
+    ANTHROPIC_API_KEY: ordinary,
+  })
+  assert.deepEqual(enginesFor(server), ['claude'])
+  assert.equal(server.personal, undefined)
 })
 
 test('personal workspace and private state cannot alias or cover home, credentials or another project', (t) => {
@@ -174,7 +215,7 @@ function execution(t: TestContext) {
 
 test('official local Codex mode isolates images, credentials, resumptions and public output', async (t) => {
   const { start, home, controller, job, host, done } = execution(t)
-  const claudeKey = randomBytes(32).toString('hex')
+  const claudeKey = syntheticDeveloperKey()
   const boot = { ...start, claudeKey }
   const config = personalSettings(boot, home)
   const id = randomUUID()
@@ -263,7 +304,7 @@ test('official local Codex mode isolates images, credentials, resumptions and pu
 
 test('Claude requires its explicit key and keeps its session home separate from local Codex', async (t) => {
   const { start, home, controller, job, host, done, config } = execution(t)
-  const key = randomBytes(32).toString('hex')
+  const key = syntheticDeveloperKey()
   const claudeJob: Claim = { ...job, engine: 'claude' }
   let calls = 0
   const claude: ClaudeFactory = ({ options }) => {
@@ -367,7 +408,7 @@ test('the private channel checks only the selected adapters and stops cleanly af
     const message = {
       ...start,
       codex: engines.includes('codex'),
-      ...(engines.includes('claude') ? { claudeKey: randomBytes(32).toString('hex') } : {}),
+      ...(engines.includes('claude') ? { claudeKey: syntheticDeveloperKey() } : {}),
     }
     port.request(message)
     await running
@@ -514,7 +555,7 @@ test('a replaced Git directory or a parent cancellation cannot start an SDK turn
 
 test('a synthetic SDK context cannot carry another engine key or worker grant to the Host', async (t) => {
   const { start, home, job, controller, host, done } = execution(t)
-  const claudeKey = randomBytes(32).toString('hex')
+  const claudeKey = syntheticDeveloperKey()
   const cfg = personalSettings({ ...start, claudeKey }, home)
   for (const id of [start.worker, 'context-' + claudeKey]) {
     const codex: CodexFactory = () => {

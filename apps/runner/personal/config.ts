@@ -13,7 +13,9 @@ const start = z.strictObject({
   codex: z.boolean(),
   claudeKey: z
     .string()
-    .regex(/^[\x21-\x7e]{32,4096}$/)
+    .min(32)
+    .max(4096)
+    .regex(/^sk-ant-api[0-9]+-[\x21-\x7e]+$/)
     .optional(),
 })
 
