@@ -305,11 +305,12 @@ export function Transcript({
                       </small>
                     )
                   )}
-                  {apply && ['failed', 'interrupted', 'cancelled'].includes(t.status) && (
-                    <button className="chip" disabled={busy} onClick={() => recover(t)}>
-                      恢复到草稿
-                    </button>
-                  )}
+                  {apply &&
+                    ['succeeded', 'failed', 'interrupted', 'cancelled'].includes(t.status) && (
+                      <button className="chip" disabled={busy} onClick={() => recover(t)}>
+                        {t.status === 'succeeded' ? '复用提问' : '恢复到草稿'}
+                      </button>
+                    )}
                   {apply && active(t) && t.status !== 'cancelling' && (
                     <button
                       disabled={busy}

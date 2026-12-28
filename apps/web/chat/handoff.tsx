@@ -151,7 +151,7 @@ export function RestoreDraft({
   }
   return (
     <Sheet
-      title="恢复到草稿"
+      title={turn.status === 'succeeded' ? '复用提问' : '恢复到草稿'}
       close={() => done()}
       error={problem}
       focusAfter={() => confirmed.current && !!drafts.focus?.()}
@@ -184,7 +184,7 @@ export function RestoreDraft({
         <button onClick={() => done()}>取消</button>
         <button
           className="primary"
-          disabled={!text.trim() || bytes(text) > 32000 || !member}
+          disabled={!text.trim() || text.includes('\0') || bytes(text) > 32000 || !member}
           onClick={append}
         >
           追加到草稿
