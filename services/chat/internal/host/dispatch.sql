@@ -11,3 +11,12 @@ CREATE TABLE IF NOT EXISTS chat_turn_meta (
     PRIMARY KEY (project,turn),
     FOREIGN KEY (project,turn) REFERENCES chat_turns(project,id) ON DELETE CASCADE
 );
+
+-- A moved item keeps its history sequence. Unmoved v1 rows need no migration.
+CREATE TABLE IF NOT EXISTS chat_turn_order (
+    project TEXT NOT NULL,
+    turn TEXT NOT NULL,
+    place INTEGER NOT NULL CHECK(place>0),
+    PRIMARY KEY (project,turn),
+    FOREIGN KEY(project,turn) REFERENCES chat_turns(project,id) ON DELETE CASCADE
+);

@@ -82,6 +82,40 @@ export async function verifyWorkbench(h) {
   assert.equal(full.session.turnCount, 22)
   assert.ok(!('dispatch' in full.turns.at(-1)))
   await command({ type: 'session.clear', id, turnCount: 22 })
+  const previous = [
+    await send(id, '最早', agent),
+    await send(id, '中间', 'steward'),
+    await send(id, '最后', 'steward'),
+  ]
+  const turnIds = [previous[2], previous[0], previous[1]]
+  const order = { type: 'session.order', id, previous, turnIds }
+  await command({ ...order, turnIds: [previous[0], previous[0], previous[1]] }, { status: 400 })
+  await command({ ...order, turnIds: [previous[0], previous[1], randomUUID()] }, { status: 400 })
+  await command(order, { token: viewer, status: 403 })
+  const orderKey = randomUUID()
+  await command(order, { key: orderKey })
+  await command(order, { key: orderKey, at: peer })
+  await command(order, { status: 409, at: peer })
+  const last = await send(id, '追加', 'steward')
+  assert.deepEqual(
+    (await queue()).map((t) => t.id),
+    [...turnIds, last],
+  )
+  assert.deepEqual(
+    (await page(id)).turns.slice(-4).map((t) => t.id),
+    [...previous, last],
+  )
+  await control('pause', id, false)
+  const head = await poll(peer, ['codex'])
+  assert.equal(head.id, turnIds[0])
+  await command({ ...order, previous: turnIds, turnIds: previous }, { status: 409 })
+  await finish(head)
+  assert.equal(await poll(peer, ['codex']), null)
+  for (const turnId of [...turnIds.slice(1), last]) {
+    const claimed = await poll()
+    assert.equal(claimed.id, turnId)
+    await finish(claimed)
+  }
   await control('archive', id, true)
   await command(dispatch, { at: peer, status: 409 })
   assert.equal(await poll(peer), null)

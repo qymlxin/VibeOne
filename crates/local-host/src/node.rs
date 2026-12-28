@@ -55,9 +55,12 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
  FROM turns t JOIN sessions s ON s.project=t.project AND s.id=t.session
  JOIN members m ON m.project=t.project AND m.session=t.session AND m.agent=t.agent
  JOIN agents a ON a.project=t.project AND a.id=t.agent
+ LEFT JOIN turn_order moved ON moved.project=t.project AND moved.turn=t.id
  WHERE t.project=?1 AND t.status='queued' AND s.paused=0 AND s.archived=0
  AND a.engine IN (?2,?3) AND (m.instance IS NULL OR m.instance=?4)
- AND NOT EXISTS(SELECT 1 FROM turns q WHERE q.project=t.project AND q.session=t.session AND q.status='queued' AND q.seq<t.seq)
+ AND NOT EXISTS(SELECT 1 FROM turns q LEFT JOIN turn_order prior
+     ON prior.project=q.project AND prior.turn=q.id WHERE q.project=t.project AND q.session=t.session
+     AND q.status='queued' AND coalesce(prior.place,q.seq)<coalesce(moved.place,t.seq))
  ORDER BY t.ordinal LIMIT 1",
         params![p, engines[0], engines.get(1), instance],
         |r| {

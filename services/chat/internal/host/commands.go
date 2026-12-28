@@ -200,6 +200,8 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 		}
 	case "session.members":
 		err = t.changeMembers(ctx, id, f)
+	case "session.order":
+		err = t.order(ctx, id, f)
 	case "session.clear":
 		err = t.clearQueue(ctx, id, f)
 	case "session.rename", "session.reset", "session.pin", "session.archive", "session.pause", "turn.send", "turn.dispatch":

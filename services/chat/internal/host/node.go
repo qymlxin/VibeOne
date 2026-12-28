@@ -18,11 +18,12 @@ const nextTurn = `
  SELECT q.id,q.session,q.agent,a.name,a.role,a.engine,q.prompt,coalesce(c.handle,'')
  FROM chat_turns q JOIN chat_sessions s ON (s.project,s.id)=(q.project,q.session)
  JOIN chat_agents a ON (a.project,a.id)=(q.project,q.agent)
+ LEFT JOIN chat_turn_order moved ON moved.project=q.project AND moved.turn=q.id
  LEFT JOIN chat_contexts c ON (c.project,c.session,c.agent)=(q.project,q.session,q.agent)
  WHERE q.project=$1 AND q.status='queued' AND NOT s.archived AND NOT s.paused AND NOT s.active
  AND a.engine=ANY($2) AND (c.instance IS NULL OR c.instance=$3)
- AND NOT EXISTS (SELECT FROM chat_turns prior WHERE prior.project=q.project
-  AND prior.session=q.session AND prior.status='queued' AND prior.seq<q.seq)
+ AND NOT EXISTS (SELECT FROM chat_turns prior LEFT JOIN chat_turn_order pos ON pos.project=prior.project AND pos.turn=prior.id WHERE prior.project=q.project
+  AND prior.session=q.session AND prior.status='queued' AND coalesce(pos.place,prior.seq)<coalesce(moved.place,q.seq))
  ORDER BY q.ticket LIMIT 1`
 
 func (t txProject) poll(ctx context.Context, f fields) (any, error) {

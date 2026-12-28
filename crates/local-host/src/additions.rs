@@ -78,7 +78,8 @@ pub fn resource(db: &Connection, p: &str, kind: &str, id: &str, user: &User) -> 
             let mut q = db.prepare_cached(
                 "SELECT t.id,t.seq,t.agent,t.text,coalesce(m.actor=?3 AND m.total=1,0)
                 FROM turns t LEFT JOIN turn_meta m ON m.project=t.project AND m.turn=t.id
-                WHERE t.project=?1 AND t.session=?2 AND t.status='queued' ORDER BY t.seq LIMIT 20",
+                LEFT JOIN turn_order o ON o.project=t.project AND o.turn=t.id
+                WHERE t.project=?1 AND t.session=?2 AND t.status='queued' ORDER BY coalesce(o.place,t.seq) LIMIT 20",
             )?;
             let items = q
                 .query_map(params![p, id, user.id], |r| {

@@ -90,3 +90,43 @@ func (t txProject) revise(ctx context.Context, actor, id string, f fields) error
 	_, err = t.Exec(ctx, "UPDATE chat_sessions SET updated=$3 WHERE project=$1 AND id=$2", t.project, session, t.now)
 	return err
 }
+
+func (t txProject) order(ctx context.Context, id string, f fields) error {
+	var old, next []string
+	if !uuid.MatchString(id) || !f.allowed("type", "id", "previous", "turnIds") ||
+		json.Unmarshal(f["previous"], &old) != nil || json.Unmarshal(f["turnIds"], &next) != nil ||
+		!unique(old, 20, uuid.MatchString) || !unique(next, 20, uuid.MatchString) || len(old) != len(next) {
+		return invalid
+	}
+	for _, turn := range next {
+		if !slices.Contains(old, turn) {
+			return invalid
+		}
+	}
+	s, err := t.session(ctx, id)
+	if err != nil {
+		return err
+	}
+	if s.Archived || s.Queued != len(old) {
+		return conflict
+	}
+	var current []string
+	if err = t.QueryRow(ctx, `SELECT array_agg(t.id ORDER BY coalesce(o.place,t.seq))
+       FROM chat_turns t LEFT JOIN chat_turn_order o ON o.project=t.project AND o.turn=t.id
+       WHERE t.project=$1 AND t.session=$2 AND t.status='queued'`, t.project, id).Scan(&current); err != nil {
+		return err
+	}
+	if !slices.Equal(current, old) {
+		return conflict
+	}
+	if slices.Equal(old, next) {
+		return nil
+	}
+	if _, err = t.Exec(ctx, `INSERT INTO chat_turn_order(project,turn,place)
+         SELECT $1,turn,place::int FROM unnest($2::text[]) WITH ORDINALITY AS moved(turn,place)
+         ON CONFLICT(project,turn) DO UPDATE SET place=EXCLUDED.place`, t.project, next); err != nil {
+		return err
+	}
+	_, err = t.Exec(ctx, "UPDATE chat_sessions SET updated=$3 WHERE project=$1 AND id=$2", t.project, id, t.now)
+	return err
+}

@@ -38,6 +38,12 @@ enum Command {
         previous: Vec<String>,
         agent_ids: Vec<String>,
     },
+    #[serde(rename = "session.order")]
+    Order {
+        id: String,
+        previous: Vec<String>,
+        turn_ids: Vec<String>,
+    },
     #[serde(rename = "session.clear")]
     Clear { id: String, turn_count: i32 },
     #[serde(rename = "session.rename")]
@@ -259,6 +265,14 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             agent_ids,
         } => {
             change_members(db, p, &id, &previous, &agent_ids, now)?;
+            id
+        }
+        Command::Order {
+            id,
+            previous,
+            turn_ids,
+        } => {
+            dispatch::order(db, p, &id, &previous, &turn_ids, now)?;
             id
         }
         Command::Clear { id, turn_count } => {

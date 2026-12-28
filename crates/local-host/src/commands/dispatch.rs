@@ -105,3 +105,54 @@ pub(super) fn revise(
     )?;
     super::touch(db, p, &sid, now)
 }
+
+pub(super) fn order(
+    db: &Connection,
+    p: &str,
+    sid: &str,
+    previous: &[String],
+    ids: &[String],
+    now: i64,
+) -> Result<()> {
+    fn unique(ids: &[String]) -> bool {
+        (1..=20).contains(&ids.len())
+            && ids
+                .iter()
+                .enumerate()
+                .all(|(i, id)| uuid(id) && !ids[..i].contains(id))
+    }
+    check(
+        uuid(sid)
+            && unique(previous)
+            && unique(ids)
+            && ids.len() == previous.len()
+            && ids.iter().all(|id| previous.contains(id)),
+    )?;
+    let archived: bool = db.query_row(
+        "SELECT archived FROM sessions WHERE project=?1 AND id=?2",
+        params![p, sid],
+        |r| r.get(0),
+    )?;
+    conflict_if(archived)?;
+    let current = db
+        .prepare_cached(
+            "SELECT t.id FROM turns t LEFT JOIN turn_order o ON o.project=t.project AND o.turn=t.id
+         WHERE t.project=?1 AND t.session=?2 AND t.status='queued'
+         ORDER BY coalesce(o.place,t.seq) LIMIT 21",
+        )?
+        .query_map(params![p, sid], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    conflict_if(current != previous)?;
+    if previous == ids {
+        return Ok(());
+    }
+    // All outstanding turns receive dense ranks. New seq values always exceed them.
+    let mut save = db.prepare_cached(
+        "INSERT INTO turn_order(project,turn,place)
+        VALUES(?1,?2,?3) ON CONFLICT(project,turn) DO UPDATE SET place=excluded.place",
+    )?;
+    for (i, id) in ids.iter().enumerate() {
+        save.execute(params![p, id, i as i64 + 1])?;
+    }
+    super::touch(db, p, sid, now)
+}

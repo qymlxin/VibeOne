@@ -22,7 +22,8 @@ func (t txProject) resource(ctx context.Context, kind, id, actor string) (object
 		}
 		items, err := collect[waitingTurn](ctx, t, `SELECT coalesce(m.actor=$3 AND m.total=1,false),t.id,t.seq,t.agent,t.prompt
           FROM chat_turns t LEFT JOIN chat_turn_meta m ON m.project=t.project AND m.turn=t.id
-          WHERE t.project=$1 AND t.session=$2 AND t.status='queued' ORDER BY t.seq LIMIT 20`, t.project, id, actor)
+          LEFT JOIN chat_turn_order o ON o.project=t.project AND o.turn=t.id
+          WHERE t.project=$1 AND t.session=$2 AND t.status='queued' ORDER BY coalesce(o.place,t.seq) LIMIT 20`, t.project, id, actor)
 		return object{"items": items}, err
 	default:
 		return nil, missing
