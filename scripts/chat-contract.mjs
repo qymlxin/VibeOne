@@ -1,6 +1,7 @@
 // Exercise a fresh, disposable Host v1 over HTTP. The caller owns both
 // processes and all secrets. Only this simulated execution node writes answers.
 import assert from 'node:assert/strict'
+import { verifyWorkbench } from './chat-workbench-contract.mjs'
 import { randomUUID } from 'node:crypto'
 
 const root = '/v1/projects/VO'
@@ -322,4 +323,20 @@ export async function verifyContract({ origin, peer, admin, viewer, node, kind }
     assert.equal(result.sessions.length, 2)
     assert.ok(result.sessions.every((s) => s.archived && !s.active && s.queued === 0))
   }
+  await verifyWorkbench({
+    origin,
+    peer,
+    admin,
+    viewer,
+    node,
+    agent,
+    command,
+    send,
+    request,
+    control,
+    poll,
+    finish,
+    report,
+    page,
+  })
 }

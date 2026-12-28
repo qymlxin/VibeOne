@@ -70,6 +70,7 @@ pub fn open(path: &Path, policy: &Policy) -> Result<Connection> {
     } else {
         check(app == 1448035121 && version == 1)?;
     }
+    tx.execute_batch(include_str!("dispatch.sql"))?;
     for p in policy.projects() {
         tx.execute("INSERT INTO agents VALUES (?1,'steward','管家','项目协调','codex') ON CONFLICT(project,id) DO NOTHING",[p])?;
     }
@@ -164,8 +165,10 @@ pub fn detail(db: &Connection, p: &str, id: &str, query: Option<&str>) -> Result
     let (before, limit) = page(query)?;
     let session = db.query_row(&format!("{SESSIONS} AND s.id=?2"), params![p, id], session)?;
     let mut history = db.prepare_cached(
-        "SELECT id,seq,text,agent,author,status,answer,steps,created,updated,error,usage
- FROM turns WHERE project=?1 AND session=?2 AND seq<?3 ORDER BY seq DESC LIMIT ?4",
+        "SELECT id,seq,text,agent,author,status,answer,steps,created,updated,error,usage,
+ m.batch,m.position,m.total,m.image_count,m.effort
+ FROM turns t LEFT JOIN turn_meta m ON m.project=t.project AND m.turn=t.id
+ WHERE t.project=?1 AND session=?2 AND seq<?3 ORDER BY seq DESC LIMIT ?4",
     )?;
     let mut rows = history
         .query_map(params![p, id, before, limit as i64 + 1], |r| {
@@ -186,6 +189,15 @@ pub fn detail(db: &Connection, p: &str, id: &str, query: Option<&str>) -> Result
             }
             if !matches!(r.get_ref(11)?, rusqlite::types::ValueRef::Null) {
                 v["usage"] = stored(r, 11)?;
+            }
+            if let Some(batch) = r.get::<_, Option<String>>(12)? {
+                let total:i64 = r.get(14)?;
+                let images:i64 = r.get(15)?;
+                let effort:String = r.get(16)?;
+                if total>1 || images>0 || !effort.is_empty() {
+                   v["dispatch"]=json!({"id":batch,"index":r.get::<_,i64>(13)?,"total":total,"images":images});
+                   if !effort.is_empty() { v["dispatch"]["effort"]=Value::String(effort); }
+                }
             }
             Ok(v)
         })?

@@ -11,6 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+//go:embed dispatch.sql
+var dispatchSchema string
+
 //go:embed schema.sql
 var schema string
 
@@ -30,6 +33,9 @@ func migrate(ctx context.Context, db *pgxpool.Pool, c config) error {
 			if _, err := tx.Exec(ctx, schema+"\nINSERT INTO chat_migrations VALUES(1)"); err != nil {
 				return err
 			}
+		}
+		if _, err := tx.Exec(ctx, dispatchSchema); err != nil {
+			return err
 		}
 		for _, p := range c.Projects {
 			if _, err := tx.Exec(ctx, "INSERT INTO chat_projects(project) VALUES ($1) ON CONFLICT DO NOTHING", p.ID); err != nil {
@@ -118,6 +124,7 @@ type turn struct {
 	CreatedAt int64           `json:"createdAt"`
 	UpdatedAt int64           `json:"updatedAt"`
 	Error     string          `json:"error,omitempty"`
+	Dispatch  json.RawMessage `json:"dispatch,omitempty"`
 	Usage     json.RawMessage `json:"usage,omitempty"`
 }
 
@@ -167,8 +174,12 @@ func (t txProject) page(ctx context.Context, id string, before int64, limit int)
 	if err != nil {
 		return nil, err
 	}
-	turns, err := collect[turn](ctx, t, `SELECT id,seq,prompt,agent,author,status,answer,steps,created,updated,error,usage FROM chat_turns
- WHERE project=$1 AND session=$2 AND seq<$3::bigint ORDER BY seq DESC LIMIT $4`, t.project, id, before, limit+1)
+	turns, err := collect[turn](ctx, t, `SELECT id,seq,prompt,agent,author,status,answer,steps,created,updated,error,
+ CASE WHEN m.total>1 OR m.image_count>0 OR m.effort<>'' THEN
+ jsonb_strip_nulls(jsonb_build_object('id',m.batch,'index',m.position,'total',m.total,
+                                   'images',m.image_count,'effort',NULLIF(m.effort,''))) END,
+ usage FROM chat_turns t LEFT JOIN chat_turn_meta m ON m.project=t.project AND m.turn=t.id
+ WHERE t.project=$1 AND session=$2 AND seq<$3::bigint ORDER BY seq DESC LIMIT $4`, t.project, id, before, limit+1)
 	if err != nil {
 		return nil, err
 	}

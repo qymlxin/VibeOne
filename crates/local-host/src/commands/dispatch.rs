@@ -1,0 +1,80 @@
+use super::{new_id, uuid, valid, valid_members};
+use crate::{
+    config::User,
+    error::{Error, Result, check, conflict_if},
+};
+use rusqlite::{Connection, params};
+
+pub(super) struct Submission {
+    pub id: String,
+    pub text: String,
+    pub agents: Vec<String>,
+}
+
+impl Submission {
+    pub fn single(id: String, text: String, recipient: Option<String>) -> Self {
+        Self {
+            id,
+            text,
+            agents: vec![recipient.unwrap_or_default()],
+        }
+    }
+
+    pub fn queue(mut self, db: &Connection, p: &str, user: &User, now: i64) -> Result<String> {
+        check(uuid(&self.id) && valid(&self.text, 32000))?;
+        let (archived, seq): (bool, i64) = db.query_row(
+            "SELECT archived,count+1 FROM sessions WHERE project=?1 AND id=?2",
+            params![p, self.id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        conflict_if(archived)?;
+        let members = db
+            .prepare_cached(
+                "SELECT agent FROM members WHERE project=?1 AND session=?2 ORDER BY position",
+            )?
+            .query_map(params![p, self.id], |r| r.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if self.agents.len() == 1 && self.agents[0].is_empty() {
+            self.agents[0] = members.first().ok_or(Error::Conflict)?.clone();
+        }
+        check(valid_members(&self.agents))?;
+        conflict_if(self.agents.iter().any(|id| !members.contains(id)))?;
+        let count: i64 = db.query_row(
+            "SELECT COUNT(*) FROM turns WHERE project=?1 AND session=?2 AND status='queued'",
+            params![p, self.id],
+            |r| r.get(0),
+        )?;
+        let total = self.agents.len() as i64;
+        if count + total > 20 {
+            return Err(Error::Full);
+        }
+        let batch = new_id();
+        let mut insert = db.prepare_cached(
+            "INSERT INTO turns(project,session,id,seq,agent,author,text,status,created,updated)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,'queued',?8,?8)",
+        )?;
+        let mut meta = db.prepare_cached(
+            "INSERT INTO turn_meta(project,turn,actor,batch,position,total)
+             VALUES (?1,?2,?3,?4,?5,?6)",
+        )?;
+        for (index, chosen) in self.agents.iter().enumerate() {
+            let turn = if index == 0 { batch.clone() } else { new_id() };
+            insert.execute(params![
+                p,
+                self.id,
+                turn,
+                seq + index as i64,
+                chosen,
+                user.name,
+                self.text,
+                now
+            ])?;
+            meta.execute(params![p, turn, user.id, batch, index as i64 + 1, total])?;
+        }
+        db.execute(
+            "UPDATE sessions SET count=count+?3,updated=?4 WHERE project=?1 AND id=?2",
+            params![p, self.id, total, now],
+        )?;
+        Ok(batch)
+    }
+}

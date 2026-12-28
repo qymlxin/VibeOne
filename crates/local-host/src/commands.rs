@@ -1,8 +1,10 @@
+mod dispatch;
 use crate::{
     config::{Role, User, hash},
     error::{Error, Result, check, conflict_if, decode},
     store::touch,
 };
+use dispatch::Submission;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -53,6 +55,12 @@ enum Command {
         id: String,
         text: String,
         agent_id: Option<String>,
+    },
+    #[serde(rename = "turn.dispatch")]
+    Dispatch {
+        id: String,
+        text: String,
+        agent_ids: Vec<String>,
     },
     #[serde(rename = "turn.cancel")]
     Cancel { id: String },
@@ -291,43 +299,20 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             id
         }
         Command::Send { id, text, agent_id } => {
-            check(uuid(&id) && valid(&text, 32000))?;
-            let (archived, seq): (bool, i64) = db.query_row(
-                "SELECT archived,count+1 FROM sessions WHERE project=?1 AND id=?2",
-                params![p, id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )?;
-            conflict_if(archived)?;
-            let agent_id = agent_id.unwrap_or_default();
-            check(agent_id.is_empty() || agent(&agent_id))?;
-            let chosen: String = db
-                .query_row(
-                    "SELECT agent FROM members WHERE project=?1 AND session=?2
-                 AND (agent=?3 OR ?3='') ORDER BY position LIMIT 1",
-                    params![p, id, agent_id],
-                    |r| r.get(0),
-                )
-                .optional()?
-                .ok_or(Error::Conflict)?;
-            let count: i64 = db.query_row(
-                "SELECT COUNT(*) FROM turns WHERE project=?1 AND session=?2 AND status='queued'",
-                params![p, id],
-                |r| r.get(0),
-            )?;
-            if count >= 20 {
-                return Err(Error::Full);
+            Submission::single(id, text, agent_id).queue(db, p, user, now)?
+        }
+        Command::Dispatch {
+            id,
+            text,
+            agent_ids,
+        } => {
+            check(valid_members(&agent_ids))?;
+            Submission {
+                id,
+                text,
+                agents: agent_ids,
             }
-            let turn = new_id();
-            db.execute(
-                "INSERT INTO turns(project,session,id,seq,agent,author,text,status,created,updated)
- VALUES (?1,?2,?3,?4,?5,?6,?7,'queued',?8,?8)",
-                params![p, id, turn, seq, chosen, user.name, text, now],
-            )?;
-            db.execute(
-                "UPDATE sessions SET count=?3,updated=?4 WHERE project=?1 AND id=?2",
-                params![p, id, seq, now],
-            )?;
-            turn
+            .queue(db, p, user, now)?
         }
         ref action => {
             let id = match action {

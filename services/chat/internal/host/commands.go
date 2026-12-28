@@ -32,7 +32,7 @@ func (t txProject) command(ctx context.Context, u user, role, key string, raw []
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err
 	}
-	id, err = t.apply(ctx, u.Name, f, kind)
+	id, err = t.apply(ctx, u, f, kind)
 	if err != nil {
 		var pe *pgconn.PgError
 		if errors.As(err, &pe) && (pe.Code == "23505" || pe.Code == "23503") {
@@ -130,7 +130,7 @@ func (t txProject) clearQueue(ctx context.Context, id string, f fields) error {
 	return nil
 }
 
-func (t txProject) apply(ctx context.Context, author string, f fields, kind string) (string, error) {
+func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (string, error) {
 	id, p := f.str("id"), t.project
 	name, role, title := strings.TrimSpace(f.str("name")), strings.TrimSpace(f.str("role")), strings.TrimSpace(f.str("title"))
 	var err error
@@ -200,7 +200,7 @@ func (t txProject) apply(ctx context.Context, author string, f fields, kind stri
 		err = t.changeMembers(ctx, id, f)
 	case "session.clear":
 		err = t.clearQueue(ctx, id, f)
-	case "session.rename", "session.reset", "session.pin", "session.archive", "session.pause", "turn.send":
+	case "session.rename", "session.reset", "session.pin", "session.archive", "session.pause", "turn.send", "turn.dispatch":
 		if !uuid.MatchString(id) {
 			return "", invalid
 		}
@@ -224,31 +224,8 @@ func (t txProject) apply(ctx context.Context, author string, f fields, kind stri
 			if _, err = t.Exec(ctx, "DELETE FROM chat_contexts WHERE project=$1 AND session=$2", p, id); err == nil {
 				_, err = t.Exec(ctx, "UPDATE chat_sessions SET updated=$3 WHERE project=$1 AND id=$2", p, id, t.now)
 			}
-		case "turn.send":
-			text, a := f.str("text"), f.str("agentId")
-			if !f.allowed("type", "id", "text", "agentId") || !label(text, 32000) || f["agentId"] != nil && f["agentId"][0] != '"' {
-				return "", invalid
-			}
-			if a == "" {
-				a = s.AgentIDs[0]
-			}
-			if !validAgent(a) {
-				return "", invalid
-			}
-			if !slices.Contains(s.AgentIDs, a) {
-				return "", conflict
-			}
-			if s.Archived {
-				return "", conflict
-			}
-			if s.Queued >= 20 {
-				return "", full
-			}
-			err = t.QueryRow(ctx, `INSERT INTO chat_turns(project,session,seq,author,prompt,agent,status,created,updated)
-    VALUES($1,$2,$3,$4,$5,$6,'queued',$7,$7) RETURNING id`, p, s.ID, s.TurnCount+1, author, text, a, t.now).Scan(&id)
-			if err == nil {
-				_, err = t.Exec(ctx, `UPDATE chat_sessions SET turns=turns+1,queued=queued+1,updated=$3 WHERE project=$1 AND id=$2`, p, s.ID, t.now)
-			}
+		case "turn.send", "turn.dispatch":
+			return t.dispatch(ctx, u, s, f, kind)
 		default:
 			v, e := f.flag("value")
 			if !f.allowed("type", "id", "value") || e != nil {
