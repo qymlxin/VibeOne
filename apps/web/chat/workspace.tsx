@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
@@ -26,6 +26,7 @@ import {
   Settings,
   SquarePen,
   Users,
+  UsersRound,
 } from 'lucide-react'
 import {
   engineName,
@@ -53,7 +54,9 @@ import { Composer, Drafts } from './composer.tsx'
 import { Transcript, goTo, useHistory } from './transcript.tsx'
 import { Brand, Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
+const Teams = lazy(() => import('./teams.tsx'))
 const titles = {
+  team: '团队预设',
   start: '新建对话',
   fork: '从引用新建对话',
   library: '个人资料库',
@@ -311,7 +314,10 @@ export function Workspace({
       dialog()
       after?.(result)
     } catch (e) {
-      if (command.type === 'turn.respond') {
+      if (command.type === 'team.create' && e instanceof HostError && e.status === 409) {
+        void space.refetch()
+        warn('创建未完成。请确认项目中没有重名的成员。')
+      } else if (command.type === 'turn.respond') {
         void cache.invalidateQueries({ queryKey: ['inbox', pid] })
         warn(
           e instanceof HostError && e.status === 409
@@ -441,9 +447,19 @@ export function Workspace({
         <h4>
           项目成员
           {admin && (
-            <button className="icon" aria-label="创建成员" onClick={() => edit()}>
-              <Plus />
-            </button>
+            <>
+              <button
+                className="icon"
+                aria-label="团队预设"
+                title="团队预设"
+                onClick={() => dialog('team')}
+              >
+                <UsersRound />
+              </button>
+              <button className="icon" aria-label="创建成员" onClick={() => edit()}>
+                <Plus />
+              </button>
+            </>
           )}
         </h4>
         {agents.map((a) => (
@@ -846,7 +862,25 @@ export function Workspace({
               </>
             )}
             {modal === 'start' && (
-              <Start initial={subject?.id ?? 'steward'} {...{ agents, apply, busy, open }} />
+              <>
+                {admin && (
+                  <button onClick={() => dialog('team')}>
+                    <UsersRound />
+                    从团队预设开始
+                  </button>
+                )}
+                <Start initial={subject?.id ?? 'steward'} {...{ agents, apply, busy, open }} />
+              </>
+            )}
+            {modal === 'team' && admin && (
+              <Suspense fallback={<p role="status">加载团队预设…</p>}>
+                <Teams
+                  project={project.name}
+                  {...{ agents, apply, open, busy }}
+                  engines={space.data?.engines ?? []}
+                  existing={() => start()}
+                />
+              </Suspense>
             )}
             {(modal === 'agent' || modal === 'edit') && (
               <AgentForm agent={subject} {...{ apply, busy }} />

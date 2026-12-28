@@ -47,7 +47,9 @@ export type LookupHit = {
 export type LookupResult = { items: LookupHit[]; before?: string; scanned: number }
 export type History = { session: Session; turns: Turn[]; hasMore: boolean }
 export type ResponseValue = { choices: number[] } | { text: string }
+export type TeamMember = Pick<Agent, 'name' | 'role' | 'engine'>
 export type Command =
+  | { type: 'team.create'; title: string; members: TeamMember[] }
   | {
       type: 'turn.respond'
       id: string
