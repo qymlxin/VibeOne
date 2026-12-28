@@ -171,6 +171,7 @@ try {
         'examples/chat-plugins/insights',
         'examples/chat-plugins/journal',
         'examples/chat-plugins/board',
+        'examples/chat-plugins/diagnostics',
       ],
       'VO',
       web,
@@ -228,6 +229,7 @@ try {
         await (await import('./chat-navigation.mjs')).verifyNavigation(env)
         await (await import('./chat-journal.mjs')).verifyJournal(env)
         await (await import('./chat-board.mjs')).verifyBoard(env)
+        await (await import('./chat-diagnostics.mjs')).verifyDiagnostics(env)
         await (await import('./chat-tabs.mjs')).verifyTabs(env)
         await (await import('./chat-retention.mjs')).verifyRetention(env)
         await (await import('./chat-reference.mjs')).verifyReference(env)
