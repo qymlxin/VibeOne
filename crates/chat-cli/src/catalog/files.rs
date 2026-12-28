@@ -87,6 +87,14 @@ impl Directory {
     }
 
     pub fn optional(&self, name: &OsStr) -> Result<Option<Vec<u8>>> {
+        self.bounded(name, MAX)
+    }
+
+    pub fn source(&self, name: &str, max: u64) -> Result<Vec<u8>> {
+        self.bounded(name.as_ref(), max)?.ok_or(FILE)
+    }
+
+    fn bounded(&self, name: &OsStr, max: u64) -> Result<Option<Vec<u8>>> {
         if Path::new(name).file_name() != Some(name) {
             return Err(FILE);
         }
@@ -97,11 +105,11 @@ impl Directory {
         };
         let file = File::from(fd);
         let meta = trusted(&file)?;
-        if !meta.is_file() || meta.nlink() != 1 || !(1..=MAX).contains(&meta.len()) {
+        if !meta.is_file() || meta.nlink() != 1 || !(1..=max).contains(&meta.len()) {
             return Err(FILE);
         }
         let mut data = Vec::new();
-        file.take(MAX + 1)
+        file.take(max + 1)
             .read_to_end(&mut data)
             .map_err(|_| FILE)?;
         if data.len() as u64 != meta.len() {

@@ -1,5 +1,6 @@
 //! Read only the staged metadata shared with the Web client. An on-disk
 //! package or digest is never proof of activation in a different client.
+pub(crate) mod author;
 mod files;
 pub(crate) mod offline;
 mod signature;
@@ -62,15 +63,10 @@ fn items(rows: &[Item]) -> bool {
     })
 }
 
-impl Bundle {
+impl Manifest {
     fn valid(&self) -> bool {
-        let m = &self.manifest;
-        self.digest.len() == 64
-            && self
-                .digest
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-            && m.id.len() <= 120
+        let m = self;
+        m.id.len() <= 120
             && m.id.contains('.')
             && m.id.split('.').all(valid_id)
             && label(&m.name, 64)
@@ -94,6 +90,17 @@ impl Bundle {
             && items(&m.commands)
             && m.panels.len() <= 8
             && items(&m.panels)
+    }
+}
+
+impl Bundle {
+    fn valid(&self) -> bool {
+        self.digest.len() == 64
+            && self
+                .digest
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+            && self.manifest.valid()
     }
 
     fn show(&self) {
