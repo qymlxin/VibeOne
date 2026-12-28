@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>我的设备 · 站点入口原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font:
+        14px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+    }
+    main {
+      width: min(100%, 520px);
+      padding: 16px;
+      margin: 5vh auto;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header {
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+    }
+    article {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--popover-shadow);
+      overflow-wrap: anywhere;
+    }
+    p,
+    small {
+      display: block;
+      color: var(--fg-muted);
+      margin: 0;
+      font-size: 13px;
+    }
+    button,
+    select {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font: inherit;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      min-height: 42px;
+      cursor: pointer;
+    }
+    option {
+      color: var(--fg);
+      background: var(--surface);
+    }
+    button:hover,
+    select:hover {
+      background: var(--accent);
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+    .primary {
+      background: var(--primary);
+      color: white;
+      padding-inline: 16px;
+    }
+    #address {
+      background: var(--bg-subtle);
+      border-radius: 10px;
+    }
+    #toggle {
+      width: 100%;
+      color: var(--selected-fg);
+    }
+    #toggle span {
+      margin-left: auto;
+      transition: transform 0.1s;
+    }
+    #toggle[aria-expanded='true'] span {
+      transform: rotate(180deg);
+    }
+    #content {
+      text-align: center;
+      padding: 8px 12px 14px;
+    }
+    #content svg {
+      display: block;
+      width: min(196px, 100%);
+      height: auto;
+      margin: 0 auto 8px;
+      border-radius: 6px;
+    }
+    bdi {
+      font:
+        13px/1.6 'SF Mono',
+        monospace;
+      display: block;
+      margin: 6px 0;
+    }
+    footer {
+      text-align: center;
+      margin-top: 22px;
+      color: var(--fg-muted);
+      font-size: 12px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+  <main>
+    <header>
+      <select aria-label="原型场景" id="mode">
+        <option value="online">HTTPS 站点</option>
+        <option value="local">本机地址</option>
+        <option value="error">组件未加载</option>
+        <option value="offline">连接中断</option>
+      </select>
+      <button id="theme" aria-pressed="false">深色外观</button>
+    </header>
+    <article>
+      <h1>我的设备</h1>
+      <div><strong>产品研发</strong><small id="site">work.example.org · 仅本人设备</small></div>
+      <p>另一台设备可浏览本项目近期对话和进度，无法发送消息、审批或操作工具。</p>
+      <div id="address">
+        <button id="toggle" aria-controls="content" aria-expanded="false">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M2 2H8V8H2ZM12 2H18V8H12ZM2 12H8V18H2ZM12 11V15H16M12 18H18V12" /></svg
+          ><strong id="label">显示站点二维码</strong><span aria-hidden="true">⌄</span>
+        </button>
+        <div id="content" hidden>
+          <div id="stamp">
+            <svg height="196" width="196" viewBox="0 0 33 33" role="img">
+              <title>站点入口二维码</title>
+              <path fill="#FFFFFF" d="M0,0 h33v33H0z" shape-rendering="crispEdges"></path>
+              <path
+                fill="#000000"
+                d="M4 4h7v1H4zM14 4h2v1H14zM17 4h1v1H17zM22,4 h7v1H22zM4 5h1v1H4zM10 5h1v1H10zM12 5h5v1H12zM20 5h1v1H20zM22 5h1v1H22zM28,5 h1v1H28zM4 6h1v1H4zM6 6h3v1H6zM10 6h1v1H10zM12 6h4v1H12zM19 6h2v1H19zM22 6h1v1H22zM24 6h3v1H24zM28,6 h1v1H28zM4 7h1v1H4zM6 7h3v1H6zM10 7h1v1H10zM12 7h1v1H12zM15 7h3v1H15zM19 7h2v1H19zM22 7h1v1H22zM24 7h3v1H24zM28,7 h1v1H28zM4 8h1v1H4zM6 8h3v1H6zM10 8h1v1H10zM13 8h1v1H13zM16 8h2v1H16zM20 8h1v1H20zM22 8h1v1H22zM24 8h3v1H24zM28,8 h1v1H28zM4 9h1v1H4zM10 9h1v1H10zM18 9h1v1H18zM20 9h1v1H20zM22 9h1v1H22zM28,9 h1v1H28zM4 10h7v1H4zM12 10h1v1H12zM14 10h1v1H14zM16 10h1v1H16zM18 10h1v1H18zM20 10h1v1H20zM22,10 h7v1H22zM12 11h1v1H12zM14 11h1v1H14zM4 12h1v1H4zM10 12h1v1H10zM12 12h3v1H12zM16 12h4v1H16zM21 12h2v1H21zM25 12h3v1H25zM6 13h2v1H6zM9 13h1v1H9zM11 13h2v1H11zM15 13h2v1H15zM18 13h2v1H18zM23 13h5v1H23zM4 14h2v1H4zM8 14h1v1H8zM10 14h4v1H10zM16 14h1v1H16zM18 14h2v1H18zM21 14h1v1H21zM23 14h3v1H23zM27,14 h2v1H27zM5 15h2v1H5zM8 15h2v1H8zM11 15h4v1H11zM18 15h1v1H18zM21 15h1v1H21zM23 15h1v1H23zM25 15h1v1H25zM28,15 h1v1H28zM4 16h1v1H4zM7 16h1v1H7zM9 16h2v1H9zM12 16h2v1H12zM16 16h1v1H16zM18 16h1v1H18zM22 16h1v1H22zM28,16 h1v1H28zM4 17h1v1H4zM12 17h3v1H12zM17 17h1v1H17zM19 17h3v1H19zM23 17h1v1H23zM27 17h1v1H27zM4 18h1v1H4zM10 18h1v1H10zM13 18h8v1H13zM22 18h4v1H22zM27,18 h2v1H27zM4 19h1v1H4zM7 19h3v1H7zM14 19h2v1H14zM18 19h1v1H18zM23 19h1v1H23zM25 19h2v1H25zM28,19 h1v1H28zM4 20h1v1H4zM6 20h1v1H6zM8 20h3v1H8zM12 20h13v1H12zM26 20h1v1H26zM12 21h1v1H12zM16 21h2v1H16zM20 21h1v1H20zM24 21h1v1H24zM4 22h7v1H4zM14 22h2v1H14zM20 22h1v1H20zM22 22h1v1H22zM24 22h1v1H24zM28,22 h1v1H28zM4 23h1v1H4zM10 23h1v1H10zM13 23h3v1H13zM18 23h3v1H18zM24 23h1v1H24zM27,23 h2v1H27zM4 24h1v1H4zM6 24h3v1H6zM10 24h1v1H10zM13 24h12v1H13zM26 24h1v1H26zM4 25h1v1H4zM6 25h3v1H6zM10 25h1v1H10zM14 25h3v1H14zM21 25h2v1H21zM27,25 h2v1H27zM4 26h1v1H4zM6 26h3v1H6zM10 26h1v1H10zM13 26h1v1H13zM17 26h1v1H17zM20 26h1v1H20zM25 26h2v1H25zM28,26 h1v1H28zM4 27h1v1H4zM10 27h1v1H10zM13 27h3v1H13zM20 27h1v1H20zM23 27h2v1H23zM28,27 h1v1H28zM4 28h7v1H4zM12 28h1v1H12zM14 28h3v1H14zM19 28h2v1H19zM25 28h1v1H25zM28,28 h1v1H28z"
+                shape-rendering="crispEdges"
+              ></path>
+            </svg>
+          </div>
+          <p id="fallback" role="status" hidden>二维码未能加载，请在本人设备上手动输入下方地址。</p>
+          <bdi dir="ltr">https://work.example.org/</bdi>
+          <small
+            >扫码仅打开登录页。请先核对地址，再点「添加设备」，在本人设备上选择「使用配对码」。</small
+          >
+        </div>
+      </div>
+      <small id="local" hidden
+        >当前地址指向本机，手机无法连接。仅可在这台电脑的其他浏览器中配对。</small
+      >
+      <div class="row">
+        <button class="primary" id="start">添加设备</button><button id="refresh">刷新</button>
+      </div>
+      <small id="notice" role="status">暂无已配对设备</small>
+    </article>
+    <footer>仅演示界面 · 示例站点无登录与配对服务</footer>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id)
+    function show(open) {
+      el('toggle').setAttribute('aria-expanded', String(open))
+      el('label').textContent = open ? '收起站点二维码' : '显示站点二维码'
+      el('content').hidden = !open
+    }
+    function reset() {
+      show(false)
+      const mode = el('mode').value
+      el('site').textContent =
+        (mode === 'local' ? '127.0.0.1:4331' : 'work.example.org') + ' · 仅本人设备'
+      el('local').hidden = mode !== 'local'
+      el('address').hidden = !['online', 'error'].includes(mode)
+      el('stamp').hidden = mode === 'error'
+      el('fallback').hidden = mode !== 'error'
+      el('start').disabled = mode === 'offline'
+      el('notice').textContent =
+        mode === 'offline' ? '连接中断，恢复后会自动重试。' : '暂无已配对设备'
+    }
+    el('theme').onclick = () =>
+      el('theme').setAttribute(
+        'aria-pressed',
+        String(document.documentElement.classList.toggle('dark')),
+      )
+    el('mode').onchange = reset
+    el('toggle').onclick = () => show(el('content').hidden)
+    el('refresh').onclick = reset
+    el('start').onclick = () => {
+      show(false)
+      el('address').hidden = true
+      el('notice').textContent = '将在此处单独显示配对码。原型不签发配对码。'
+    }
+  </script>
+</html>
