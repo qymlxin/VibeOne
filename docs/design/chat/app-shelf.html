@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 项目插件</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      font: 14px/1.6 system-ui;
+      color: var(--fg);
+      background: var(--bg-subtle);
+      margin: 0;
+      padding: 14px;
+    }
+    main {
+      max-width: 460px;
+      padding: 20px;
+      margin: 4vh auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--popover-shadow);
+    }
+    h1 {
+      font-size: 17px;
+    }
+    h2 {
+      font-size: 14px;
+    }
+    p,
+    small {
+      margin: 4px 0;
+      color: var(--fg-muted);
+    }
+    section {
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+    }
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      justify-content: flex-end;
+      margin-top: 9px;
+    }
+    button {
+      font: inherit;
+      background: transparent;
+      border: 0;
+      padding: 7px 9px;
+      cursor: pointer;
+      color: inherit;
+      border-radius: 8px;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    .danger {
+      color: var(--destructive);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--ring);
+    }
+    .primary,
+    .primary:hover {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    strong {
+      color: var(--selected-fg);
+    }
+  </style>
+  <main>
+    <h1>项目插件</h1>
+    <small>仅启用已核对来源的应用。当前账号和项目单独授权。</small>
+    <section id="note">
+      <h2>随手记 · 1.0.0</h2>
+      <p>记录项目笔记、常用片段与表格。内容留在此浏览器。</p>
+      <small>VibeOne · 在本机读写本应用数据 · vibeone.notes</small>
+      <details>
+        <summary>SHA-256 · f47a12345678</summary>
+        f47a12345678
+      </details>
+      <footer>
+        <button id="clear">管理本地数据</button
+        ><button class="primary" id="enable">信任并启用</button>
+      </footer>
+    </section>
+    <section id="delete" hidden>
+      <h2>清除随手记的本地数据？</h2>
+      <p>当前账号在本项目中约 9 KiB 的记录会被永久移除。</p>
+      <footer>
+        <button id="cancel">返回</button><button class="danger" id="erase">确认清除</button>
+      </footer>
+    </section>
+    <section>
+      <h2>用量与诊断 · 1.0.0</h2>
+      <p>查看当前项目已上报的用量和执行状态。</p>
+      <small>VibeOne · 手动读取项目汇总 · vibeone.insights</small>
+      <footer><button>停用</button><button class="primary">查看项目用量</button></footer>
+    </section>
+    <small id="state" role="status"></small>
+  </main>
+  <script>
+    if (matchMedia('(prefers-color-scheme:dark)').matches)
+      document.documentElement.classList.add('dark')
+    const el = (id) => document.getElementById(id)
+    function view(visible) {
+      el('delete').hidden = !visible
+      el('note').hidden = visible
+      el(visible ? 'cancel' : 'clear').focus()
+    }
+    el('clear').onclick = () => view(true)
+    el('cancel').onclick = () => view(false)
+    el('erase').onclick = () => {
+      view(false)
+      el('state').textContent = '已清除本地记录。'
+    }
+    el('enable').onclick = () => {
+      el('state').textContent = '已启用'
+      el('clear').hidden = true
+      el('enable').textContent = '打开随手记'
+    }
+  </script>
+</html>
