@@ -183,6 +183,7 @@ pub fn load_as(
             Err(_) => return Err(Error::Invalid),
         }
     }
+    policy.desktop = desktop_owner.is_some();
     policy.personal_root = Some(root);
     Ok((policy, dir.join("chat.sqlite")))
 }

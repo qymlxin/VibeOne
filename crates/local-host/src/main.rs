@@ -2,6 +2,7 @@ mod activity;
 mod additions;
 mod commands;
 mod config;
+mod desktop;
 mod devices;
 mod error;
 mod insights;
@@ -48,6 +49,9 @@ impl Host {
     fn new(policy: Policy, connection: Connection, web: Option<Web>) -> Result<Self> {
         connection.execute_batch(include_str!("devices.sql"))?;
         projects::install(&connection, &policy)?;
+        if policy.desktop {
+            connection.execute_batch(include_str!("desktop.sql"))?;
+        }
         let reader = search::Reader::open(&connection)?;
         Ok(Self {
             policy,
@@ -89,6 +93,9 @@ impl Host {
         }
         let route: Vec<_> = path[4..].split('/').collect();
         if matches!(&route[..], ["devices", ..] | ["projects", _, "devices"]) {
+            if self.policy.desktop {
+                return Err(Error::Forbidden);
+            }
             return devices::handle(self, &route, &parts, body).await;
         }
         let token = one(headers, "authorization")?
@@ -98,12 +105,18 @@ impl Host {
         // Static configuration is immutable. Personal projects can be archived
         // while the body arrives, so resolve their membership inside the transaction.
         let static_role = if let ["nodes", p, _] = &route[..] {
+            if self.policy.desktop {
+                return Err(Error::Unauthorized);
+            }
             if !self.policy.managed(p) {
                 self.policy.node(&credential, p)?;
             }
             None
         } else {
             let user = self.policy.user(&credential)?;
+            if self.policy.desktop && !get && origin != Some(self.policy.origin.as_str()) {
+                return Err(Error::Forbidden);
+            }
             match &route[..] {
                 ["projects", p, ..] if !self.policy.managed(p) => {
                     Some(self.policy.member(user, p)?)
@@ -137,6 +150,10 @@ impl Host {
             4096
         } else {
             2 << 20
+        };
+        let admission = match &route[..] {
+            ["projects", p, "commands"] if !get => desktop::Admission::capture(self, p)?,
+            _ => desktop::Admission::Ordinary,
         };
         let data = tokio::time::timeout(Duration::from_secs(10), to_bytes(body, max))
             .await
@@ -180,7 +197,12 @@ impl Host {
                     None
                 };
                 let members = self.policy.member_count(p)?;
-                let configured = managed || self.policy.has_runner(p);
+                let configured = if self.policy.desktop {
+                    let db = self.db.lock().map_err(|_| Error::Unavailable)?;
+                    self.runner_visible(&db, p)?
+                } else {
+                    managed || self.policy.has_runner(p)
+                };
                 self.reader
                     .snapshot(p, owner, move |db, p, stop| {
                         insights::read(db, p, members, configured, store::clock()?, stop)
@@ -195,12 +217,7 @@ impl Host {
                         None => self.policy.project_role(db, user, p)?,
                     };
                     match tail {
-                        ["space"] if get => store::space(
-                            db,
-                            p,
-                            now,
-                            self.policy.has_runner(p) || self.policy.managed(p),
-                        ),
+                        ["space"] if get => store::space(db, p, now, self.runner_visible(db, p)?),
                         ["sessions", id] if get => {
                             check(commands::uuid(id))?;
                             store::detail(db, p, id, query)
@@ -216,6 +233,7 @@ impl Host {
                         }
                         ["commands"] if !get => {
                             let scope = commands::Scope {
+                                admission,
                                 same_origin: origin == Some(self.policy.origin.as_str()),
                                 project: p,
                                 user,

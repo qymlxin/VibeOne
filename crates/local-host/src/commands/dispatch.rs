@@ -24,7 +24,14 @@ impl Submission {
         }
     }
 
-    pub fn queue(mut self, db: &Connection, p: &str, user: &User, now: i64) -> Result<String> {
+    pub fn queue(
+        mut self,
+        db: &Connection,
+        p: &str,
+        user: &User,
+        now: i64,
+        admission: crate::desktop::Admission,
+    ) -> Result<String> {
         check(uuid(&self.id) && valid(&self.text, 32000))?;
         check(matches!(
             self.effort.as_deref(),
@@ -47,6 +54,14 @@ impl Submission {
         }
         check(valid_members(&self.agents))?;
         conflict_if(self.agents.iter().any(|id| !members.contains(id)))?;
+        let generation = admission.admit(
+            db,
+            p,
+            &self.id,
+            &self.agents,
+            now,
+            (self.effort.is_some(), self.images.is_some()),
+        )?;
         let count: i64 = db.query_row(
             "SELECT COUNT(*) FROM turns WHERE project=?1 AND session=?2 AND status='queued'",
             params![p, self.id],
@@ -91,6 +106,12 @@ impl Submission {
                 self.effort.as_deref().unwrap_or_default(),
                 images.len() as i64
             ])?;
+            if let Some(generation) = generation {
+                db.execute(
+                    "INSERT INTO temp.vo_desktop_turns(project,turn,generation) VALUES (?1,?2,?3)",
+                    params![p, turn, generation],
+                )?;
+            }
         }
         if !images.is_empty() {
             let data = serde_json::to_string(&images).map_err(|_| Error::Unavailable)?;
