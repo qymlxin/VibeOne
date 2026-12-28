@@ -16,7 +16,8 @@ import (
 
 func (t txProject) command(ctx context.Context, u user, role, key string, raw []byte, f fields) (object, error) {
 	kind := f.str("type")
-	if role == "viewer" || (strings.HasPrefix(kind, "agent.") || kind == "team.create") && role != "admin" {
+	adminOnly := strings.HasPrefix(kind, "agent.") || kind == "team.create" || kind == "session.delete"
+	if role == "viewer" || adminOnly && role != "admin" {
 		return nil, forbidden
 	}
 	digest := sha256.Sum256(raw)
@@ -249,6 +250,8 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 		err = t.order(ctx, id, f)
 	case "session.clear":
 		err = t.clearQueue(ctx, id, f)
+	case "session.delete":
+		err = t.deleteArchive(ctx, id, f)
 	case "session.rename", "session.reset", "session.pin", "session.archive", "session.pause", "turn.send", "turn.dispatch":
 		if !uuid.MatchString(id) {
 			return "", invalid
@@ -257,12 +260,14 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 		if e != nil {
 			return "", e
 		}
+		// Advance the review timestamp even if two archive operations share
+		// a millisecond. An earlier confirmation must stay invalid.
 		switch kind {
 		case "session.rename":
 			if !f.allowed("type", "title", "id") || !label(f.str("title"), 240) {
 				return "", invalid
 			}
-			_, err = t.Exec(ctx, "UPDATE chat_sessions SET title=$3,updated=$4 WHERE project=$1 AND id=$2", p, id, title, t.now)
+			_, err = t.Exec(ctx, "UPDATE chat_sessions SET title=$3,updated=greatest(updated+1,$4) WHERE project=$1 AND id=$2", p, id, title, t.now)
 		case "session.reset":
 			if !f.allowed("type", "id") {
 				return "", invalid
@@ -271,7 +276,7 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 				return "", conflict
 			}
 			if _, err = t.Exec(ctx, "DELETE FROM chat_contexts WHERE project=$1 AND session=$2", p, id); err == nil {
-				_, err = t.Exec(ctx, "UPDATE chat_sessions SET updated=$3 WHERE project=$1 AND id=$2", p, id, t.now)
+				_, err = t.Exec(ctx, "UPDATE chat_sessions SET updated=greatest(updated+1,$3) WHERE project=$1 AND id=$2", p, id, t.now)
 			}
 		case "turn.send", "turn.dispatch":
 			return t.dispatch(ctx, u, s, f, kind)
@@ -284,7 +289,7 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 				return "", conflict
 			}
 			col := map[string]string{"session.pin": "pinned", "session.pause": "paused", "session.archive": "archived"}[kind]
-			_, err = t.Exec(ctx, "UPDATE chat_sessions SET "+col+"=$3,updated=$4 WHERE project=$1 AND id=$2", p, id, v, t.now)
+			_, err = t.Exec(ctx, "UPDATE chat_sessions SET "+col+"=$3,updated=greatest(updated+1,$4) WHERE project=$1 AND id=$2", p, id, v, t.now)
 		}
 	default:
 		return "", invalid

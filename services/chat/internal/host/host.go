@@ -344,6 +344,9 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 	if err != nil {
 		return nil, err
 	}
+	if op == "commands" && f.str("type") == "session.delete" && r.Header.Get("Origin") != s.origin {
+		return nil, forbidden
+	}
 	var out any
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		t, e := lock(ctx, tx, p)
