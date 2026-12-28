@@ -23,7 +23,7 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   send PROJECT SESSION AGENT < draft.txt
   attach PROJECT SESSION [AGENT]
 
-Set CHAT_KEY_FILE to a private user key and CHAT_ORIGIN to a loopback Host.
+For local HTTP set CHAT_KEY_FILE. For HTTPS set CHAT_SERVER_FILE.\nCHAT_ORIGIN must match the selected Host.
 Retry only the same new or send request. A send can start billable work.";
 
 #[derive(Deserialize)]

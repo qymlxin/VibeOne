@@ -1,3 +1,4 @@
+mod tls;
 use crate::{INVALID, Result};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::{Request, body::Bytes, client::conn::http1, header::HeaderValue};
@@ -14,9 +15,9 @@ use tokio::{net::TcpStream, time::timeout};
 use uuid::Uuid;
 
 const PRIVATE: &str = "Set CHAT_KEY_FILE to a private human key (directory 0700, file 0600).";
-const NETWORK: &str = "Host unavailable or interrupted. Check the loopback address.";
+const NETWORK: &str = "Host unavailable or interrupted. Check the configured origin.";
 const RESPONSE: &str = "Unexpected or oversized Host response.";
-const ORIGIN: &str = "Use http://127.0.0.1:PORT or http://[::1]:PORT.";
+const ORIGIN: &str = "Use numeric loopback HTTP with a port or an exact HTTPS server origin.";
 
 fn address(origin: &str) -> Result<SocketAddr> {
     let addr: SocketAddr = origin
@@ -30,10 +31,10 @@ fn address(origin: &str) -> Result<SocketAddr> {
     Ok(addr)
 }
 
-fn credential(path: &Path) -> Result<HeaderValue> {
+fn private_file(path: &Path, max: u64) -> Result<String> {
     let parent = path.parent().ok_or(PRIVATE)?;
     let name = path.file_name().ok_or(PRIVATE)?;
-    if !path.is_absolute() || name == "node.key" {
+    if !path.is_absolute() || name.as_encoded_bytes().eq_ignore_ascii_case(b"node.key") {
         return Err(PRIVATE);
     }
     let flags =
@@ -50,14 +51,30 @@ fn credential(path: &Path) -> Result<HeaderValue> {
     owned(&dir, 0o700)?;
     let file = File::from(openat(&dir, name, flags, Mode::empty()).map_err(|_| PRIVATE)?);
     let m = owned(&file, 0o600)?;
-    if !m.is_file() || m.nlink() != 1 || m.len() > 4097 {
+    if !m.is_file() || m.nlink() != 1 || m.len() > max {
         return Err(PRIVATE);
     }
     let mut text = String::new();
-    file.take(4098)
+    file.take(max + 1)
         .read_to_string(&mut text)
         .map_err(|_| PRIVATE)?;
-    let key = text.strip_suffix('\n').unwrap_or(&text);
+    if text.len() as u64 > max {
+        return Err(PRIVATE);
+    }
+    Ok(text)
+}
+
+fn credential(path: &Path) -> Result<HeaderValue> {
+    let text = private_file(path, 4097)?;
+    // A compact server profile can itself contain only printable ASCII.
+    // Never treat the entire profile as a local bearer key.
+    if text.starts_with('{') {
+        return Err(PRIVATE);
+    }
+    bearer(text.strip_suffix('\n').unwrap_or(&text))
+}
+
+fn bearer(key: &str) -> Result<HeaderValue> {
     if !(32..=4096).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
         return Err(PRIVATE);
     }
@@ -66,17 +83,53 @@ fn credential(path: &Path) -> Result<HeaderValue> {
     Ok(auth)
 }
 
+enum Endpoint {
+    Local(SocketAddr),
+    Server(tls::Server),
+}
+
 pub struct Host {
-    addr: SocketAddr,
+    origin: String,
+    endpoint: Endpoint,
     auth: HeaderValue,
+}
+
+async fn exchange<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static>(
+    io: S,
+    req: Request<Full<Bytes>>,
+) -> Result<hyper::Response<hyper::body::Incoming>> {
+    let (mut client, conn) = http1::handshake(TokioIo::new(io))
+        .await
+        .map_err(|_| NETWORK)?;
+    tokio::spawn(conn);
+    client.send_request(req).await.map_err(|_| NETWORK)
 }
 
 impl Host {
     pub fn load() -> Result<Self> {
-        let origin = env::var_os("CHAT_ORIGIN").unwrap_or_else(|| "http://127.0.0.1:4320".into());
+        let origin = env::var_os("CHAT_ORIGIN")
+            .unwrap_or_else(|| "http://127.0.0.1:4320".into())
+            .into_string()
+            .map_err(|_| ORIGIN)?;
+        let (endpoint, auth) = match (
+            env::var_os("CHAT_KEY_FILE"),
+            env::var_os("CHAT_SERVER_FILE"),
+        ) {
+            (Some(path), None) if !origin.starts_with("https://") => (
+                Endpoint::Local(address(&origin)?),
+                credential(Path::new(&path))?,
+            ),
+            (None, Some(path)) if origin.starts_with("https://") => {
+                let (server, auth) = tls::Server::load(&origin, Path::new(&path))?;
+                (Endpoint::Server(server), auth)
+            }
+            (None, None) if !origin.starts_with("https://") => return Err(PRIVATE),
+            _ => return Err(tls::PROFILE),
+        };
         Ok(Self {
-            addr: address(origin.to_str().ok_or(ORIGIN)?)?,
-            auth: credential(Path::new(&env::var_os("CHAT_KEY_FILE").ok_or(PRIVATE)?))?,
+            origin,
+            endpoint,
+            auth,
         })
     }
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
@@ -90,8 +143,8 @@ impl Host {
         timeout(Duration::from_secs(12), async {
             let mut req = Request::builder()
                 .uri(path)
-                .header("Host", self.addr.to_string())
-                .header("Origin", format!("http://{}", self.addr))
+                .header("Host", self.origin.split_once("://").ok_or(ORIGIN)?.1)
+                .header("Origin", &self.origin)
                 .header("Authorization", self.auth.clone())
                 .header("Connection", "close");
             let body = if let Some((key, bytes)) = post {
@@ -104,12 +157,12 @@ impl Host {
                 Bytes::new()
             };
             let req = req.body(Full::new(body)).map_err(|_| INVALID)?;
-            let io = TcpStream::connect(self.addr).await.map_err(|_| NETWORK)?;
-            let (mut client, conn) = http1::handshake(TokioIo::new(io))
-                .await
-                .map_err(|_| NETWORK)?;
-            tokio::spawn(conn);
-            let response = client.send_request(req).await.map_err(|_| NETWORK)?;
+            let response = match &self.endpoint {
+                Endpoint::Local(addr) => {
+                    exchange(TcpStream::connect(addr).await.map_err(|_| NETWORK)?, req).await?
+                }
+                Endpoint::Server(server) => exchange(server.connect().await?, req).await?,
+            };
             match response.status().as_u16() {
                 200 => {}
                 301..=399 => return Err("Host redirect refused."),
@@ -160,6 +213,14 @@ mod tests {
         fs::write(&path, format!("{}\n", Uuid::new_v4())).unwrap();
         fs::set_permissions(&path, Permissions::from_mode(0o600)).unwrap();
         assert!(credential(&path).unwrap().is_sensitive());
+        let profile = dir.path().join("server.json");
+        fs::write(
+            &profile,
+            r#"{"origin":"https://example.invalid","key":"fixture-only"}"#,
+        )
+        .unwrap();
+        fs::set_permissions(&profile, Permissions::from_mode(0o600)).unwrap();
+        assert!(credential(&profile).is_err());
         let link = dir.path().join("alias");
         symlink(&path, &link).unwrap();
         assert!(credential(&link).is_err());
