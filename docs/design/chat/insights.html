@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>用量与诊断 · VibeOne 原型</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+    }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: var(--bg-subtle);
+      color: var(--fg);
+      font:
+        14px/1.55 -apple-system,
+        BlinkMacSystemFont,
+        'PingFang SC',
+        sans-serif;
+    }
+    main,
+    aside {
+      width: min(460px, 100%);
+      margin: 0 auto 12px;
+    }
+    main {
+      padding: 18px;
+      background: var(--popover);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: var(--popover-shadow);
+    }
+    .row,
+    .tools {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 17px;
+    }
+    h2 {
+      font-size: 14px;
+      margin: 12px 0 6px;
+    }
+    small,
+    aside,
+    .hint,
+    summary {
+      font-size: 12px;
+      color: var(--fg-muted);
+    }
+    button {
+      border: 0;
+      border-radius: 8px;
+      min-height: 40px;
+      padding: 8px;
+      background: none;
+      color: var(--selected-fg);
+      cursor: pointer;
+      font: inherit;
+    }
+    button:hover {
+      background: var(--accent);
+    }
+    button[aria-pressed='true'] {
+      background: var(--selected);
+    }
+    :focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 1px;
+    }
+    section {
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+      padding-top: 6px;
+    }
+    summary {
+      cursor: pointer;
+      padding: 7px 0;
+    }
+    .values {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding-block: 10px;
+    }
+    strong {
+      display: block;
+      font-size: 21px;
+      font-variant-numeric: tabular-nums;
+    }
+    .chart {
+      display: flex;
+      align-items: end;
+      gap: 3px;
+      height: 68px;
+      margin: 14px 0 5px;
+    }
+    .chart span {
+      flex: 1;
+      min-width: 0;
+      background: var(--primary);
+      border-radius: 3px 3px 1px 1px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      table-layout: fixed;
+      font-variant-numeric: tabular-nums;
+    }
+    td,
+    th {
+      text-align: right;
+      padding-block: 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--mint-fg);
+    }
+    [hidden] {
+      display: none;
+    }
+    #message {
+      padding: 18px 0;
+    }
+  </style>
+  <aside class="tools">
+    <span>合成数据 · 交互原型</span>
+    <button id="theme">切换主题</button>
+    <button id="none">空项目</button>
+    <button id="missing">无用量</button>
+    <button id="fail">模拟离线</button>
+  </aside>
+  <main>
+    <div class="row">
+      <h1>用量与诊断</h1>
+      <button id="reload">刷新</button>
+    </div>
+    <p id="message" role="status" hidden></p>
+    <div id="data">
+      <div class="row">
+        <div class="tools">
+          <button id="seven" aria-pressed="true">近 7 天</button
+          ><button id="thirty" aria-pressed="false">近 30 天</button>
+        </div>
+        <small>UTC · 含今天</small>
+      </div>
+      <div class="values">
+        <div><small>输入 Token</small><strong id="input"></strong></div>
+        <div><small>输出 Token</small><strong id="output"></strong></div>
+      </div>
+      <p id="summary" class="hint"></p>
+      <div id="chart" class="chart" aria-hidden="true"></div>
+      <div class="row">
+        <small id="first"></small><small>每日轮次</small><small>12 月 28 日</small>
+      </div>
+      <details>
+        <summary>每日明细</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>轮次</th>
+            </tr>
+          </thead>
+          <tbody id="days"></tbody>
+        </table>
+      </details>
+      <section>
+        <h2>全部历史</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>SDK</th>
+              <th>轮次</th>
+              <th>输入</th>
+              <th>输出</th>
+            </tr>
+          </thead>
+          <tbody id="engines"></tbody>
+        </table>
+        <p class="hint" id="states"></p>
+      </section>
+    </div>
+    <section>
+      <div class="row">
+        <h2>项目诊断</h2>
+        <span class="status" id="node">执行节点在线</span>
+      </div>
+      <p id="counts">2 位成员 · 3 个 Agent · 16 个会话</p>
+      <p class="hint" id="info">数据库结构版本 1 · Codex、Claude Code</p>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    let period = 7,
+      mode = 'normal',
+      timer
+    const values = Array.from({ length: 30 }, (_, i) => (i * 11 + 4) % 13)
+    const date = (i) => new Date(Date.UTC(2026, 10, 29 + i)).toISOString().slice(5, 10)
+    function render(next) {
+      clearTimeout(timer)
+      mode = next
+      $('data').hidden = ['none', 'fail', 'loading'].includes(mode)
+      $('message').hidden = !$('data').hidden
+      $('message').textContent =
+        { none: '还没有会话记录。', fail: '无法连接 Host，请重试。', loading: '正在读取项目用量…' }[
+          mode
+        ] || ''
+      $('reload').textContent = mode === 'fail' ? '重试' : '刷新'
+      $('node').textContent =
+        mode === 'normal'
+          ? '执行节点在线'
+          : mode === 'loading'
+            ? '正在检查'
+            : mode === 'fail'
+              ? '状态未知'
+              : '节点离线'
+      $('counts').textContent =
+        mode === 'none'
+          ? '1 位成员 · 1 个 Agent · 0 个会话'
+          : mode === 'normal' || mode === 'missing'
+            ? '2 位成员 · 3 个 Agent · 16 个会话'
+            : ''
+      $('info').textContent =
+        mode === 'normal'
+          ? '数据库结构版本 1 · Codex、Claude Code'
+          : mode === 'loading' || mode === 'fail'
+            ? ''
+            : '数据库结构版本 1'
+      $('seven').setAttribute('aria-pressed', String(period === 7))
+      $('thirty').setAttribute('aria-pressed', String(period === 30))
+      const lines = values.slice(-period)
+      const turns = lines.reduce((a, b) => a + b, 0)
+      const missing = mode === 'missing'
+      $('input').textContent = missing ? '未上报' : ((turns - 2) * 512).toLocaleString()
+      $('output').textContent = missing ? '未上报' : ((turns - 2) * 91).toLocaleString()
+      $('summary').textContent = turns + ' 轮对话，' + (missing ? 0 : turns - 2) + ' 轮上报了用量'
+      $('chart').replaceChildren()
+      $('days').replaceChildren()
+      $('first').textContent = period === 7 ? '12 月 22 日' : '11 月 29 日'
+      lines.forEach((v, i) => {
+        const bar = document.createElement('span')
+        bar.style.height = (v / 12) * 100 + '%'
+        $('chart').append(bar)
+        const row = $('days').insertRow()
+        row.insertCell().textContent = date(i + 30 - period)
+        row.insertCell().textContent = v
+      })
+      $('engines').replaceChildren()
+      for (const [engine, count] of [
+        ['Codex', 130],
+        ['Claude Code', 82],
+      ]) {
+        const row = $('engines').insertRow()
+        for (const text of [
+          engine,
+          count,
+          missing ? '—' : ((count - 2) * 512).toLocaleString(),
+          missing ? '—' : ((count - 2) * 91).toLocaleString(),
+        ])
+          row.insertCell().textContent = text
+      }
+      $('states').textContent = '206 轮成功 · 2 轮失败 · 2 轮取消 · 2 轮排队'
+    }
+    $('theme').onclick = () => document.documentElement.classList.toggle('dark')
+    $('seven').onclick = () => {
+      period = 7
+      render(mode)
+    }
+    $('thirty').onclick = () => {
+      period = 30
+      render(mode)
+    }
+    for (const m of ['none', 'missing', 'fail']) $(m).onclick = () => render(m)
+    $('reload').onclick = () => {
+      render('loading')
+      timer = setTimeout(() => render('normal'), 400)
+    }
+    render('normal')
+  </script>
+</html>
