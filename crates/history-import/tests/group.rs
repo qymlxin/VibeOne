@@ -363,3 +363,169 @@ fn maximum_message_count_is_inclusive() {
     }
     assert!(!tmp.path().join(OUTPUT).exists());
 }
+
+fn private_host(tmp: &TempDir) {
+    let dir = tmp.path();
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(
+        dir.join("host.json"),
+        r#"{"users":[{"id":"owner","name":"Local","key":"CHAT_OWNER"}],"projects":[{"id":"VO","name":"Local project","members":[{"id":"owner","role":"admin"}],"runnerKey":"CHAT_NODE"}]}"#,
+    )
+    .unwrap();
+    let dest = Connection::open(dir.join("personal.sqlite")).unwrap();
+    dest.execute_batch(include_str!("../../local-host/src/schema.sql"))
+        .unwrap();
+    dest.execute_batch("INSERT INTO agents VALUES('VO','steward','管家','项目协调','codex'); PRAGMA journal_mode=WAL;").unwrap();
+    drop(dest);
+    for name in ["host.json", "personal.sqlite", BACKUP] {
+        fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o600)).unwrap();
+    }
+}
+
+fn archive(tmp: &TempDir) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_vibeone-history-import"));
+    cmd.current_dir(tmp.path()).env_clear().args([
+        "archive-desktop",
+        "--backup",
+        BACKUP,
+        "--group",
+        GROUP,
+        "--target",
+        "personal.sqlite",
+        "--config",
+        "host.json",
+        "--project",
+        "VO",
+        "--owner",
+        "owner",
+        "--title",
+        "hidden-local-title",
+    ]);
+    cmd
+}
+
+#[test]
+fn library_import_preserves_group_order_and_keeps_execution_state_untouched() {
+    let tmp = fixture();
+    private_host(&tmp);
+    let src = tmp.path().join(BACKUP);
+    let output = tmp.path().join("personal.sqlite");
+    let old = fs::read(&src).unwrap();
+    let pristine = fs::read(&output).unwrap();
+    let plan = success(&mut archive(&tmp));
+    assert_eq!(plan["documents"], 1);
+    assert_eq!(plan["groups"], 1);
+    assert_eq!(plan["messages"], 6);
+    assert_eq!(plan["applied"], false);
+    assert_eq!(fs::read(&output).unwrap(), pristine);
+    let proof = plan["confirmation"].as_str().unwrap();
+    failure(archive(&tmp).args(["--apply", "--confirm", "not-reviewed"]));
+    assert_eq!(fs::read(&output).unwrap(), pristine);
+    let applied = success(archive(&tmp).args(["--apply", "--confirm", proof]));
+    assert_eq!(applied["applied"], true);
+    assert_eq!(fs::read(&src).unwrap(), old);
+
+    let db = Connection::open(&output).unwrap();
+    let id:String=db.query_one("SELECT id FROM vo_library WHERE project='VO' AND owner='owner' AND title='hidden-local-title' AND count=6 AND updated=18 AND kind='group'",[],|r|r.get(0)).unwrap();
+    assert_ne!(id, GROUP);
+    assert!(Uuid::parse_str(&id).is_ok());
+    let mut stmt=db.prepare("SELECT seq,sender,sender_index,text,bytes FROM vo_library_entries WHERE archive=?1 ORDER BY seq").unwrap();
+    let result = stmt
+        .query_map([&id], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, i64>(4)?,
+            ))
+        })
+        .unwrap()
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(result.len(), 6);
+    for (n, (seq, label, sender, text, size)) in result.iter().enumerate() {
+        assert_eq!(*seq, n as i64 + 1);
+        assert_eq!(*sender, [1, 1, 2, 3, 2, 1][n]);
+        assert_eq!(label, if *sender == 1 { "你" } else { NAME });
+        assert_eq!(*size, text.len() as i64);
+    }
+    assert_eq!(result[3].3, "答复二\n文本");
+    assert_eq!(result.last().unwrap().3, "没有回复");
+    for table in ["sessions", "turns", "members", "nodes", "receipts"] {
+        let count: i64 = db
+            .query_one(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+    assert_eq!(
+        db.query_one("SELECT count(*) FROM agents", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    drop(stmt);
+    drop(db);
+    failure(&mut archive(&tmp));
+    failure(archive(&tmp).args(["--apply", "--confirm", proof]));
+    let bytes = fs::read(&output).unwrap();
+    for omitted in [
+        GROUP,
+        HIDDEN,
+        "hidden-title",
+        "hidden-color",
+        "hidden-do-not-parse",
+        "hidden-never-parse-this",
+    ] {
+        assert!(
+            !bytes
+                .windows(omitted.len())
+                .any(|w| w == omitted.as_bytes())
+        );
+    }
+}
+
+#[test]
+fn library_rejects_stale_evidence_permissions_and_project_changes_before_writing() {
+    let tmp = fixture();
+    private_host(&tmp);
+    let plan = success(&mut archive(&tmp));
+    let digest = plan["confirmation"].as_str().unwrap();
+    let src = tmp.path().join(BACKUP);
+    let cfg = tmp.path().join("host.json");
+    let output = tmp.path().join("personal.sqlite");
+    let pristine = fs::read(&output).unwrap();
+    let config = fs::read_to_string(&cfg).unwrap();
+    fs::write(&cfg, config.replace("Local project", "Another")).unwrap();
+    failure(archive(&tmp).args(["--apply", "--confirm", digest]));
+    fs::write(
+        &cfg,
+        config.replace(r#""role":"admin""#, r#""role":"viewer""#),
+    )
+    .unwrap();
+    failure(&mut archive(&tmp));
+    fs::write(&cfg, &config).unwrap();
+    for file in [&src, &cfg, &output] {
+        fs::set_permissions(file, fs::Permissions::from_mode(0o644)).unwrap();
+        failure(&mut archive(&tmp));
+        fs::set_permissions(file, fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    let journal = tmp.path().join("personal.sqlite-wal");
+    fs::write(&journal, b"").unwrap();
+    failure(&mut archive(&tmp));
+    fs::remove_file(journal).unwrap();
+    let plan = success(&mut archive(&tmp));
+    let digest = plan["confirmation"].as_str().unwrap();
+    let db = Connection::open(&src).unwrap();
+    db.execute(
+        "UPDATE kv_state SET value=json_set(value,'$[0].updatedAt',20) WHERE key='space_groups'",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    failure(archive(&tmp).args(["--apply", "--confirm", digest]));
+    let db = Connection::open(&src).unwrap();
+    db.execute("DELETE FROM events WHERE seq=3", []).unwrap();
+    drop(db);
+    failure(&mut archive(&tmp));
+    assert_eq!(fs::read(&output).unwrap(), pristine);
+}

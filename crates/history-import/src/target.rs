@@ -51,85 +51,104 @@ fn id() -> String {
     Uuid::new_v4().to_string()
 }
 
-impl Archive {
-    fn private_project(&self) -> Result<()> {
-        require(
-            legacy::plain(&self.title, 240) && !self.title.contains(char::is_control),
-            TARGET,
-        )?;
-        require(
-            self.config.metadata().map_err(|_| TARGET)?.len() <= 2 << 20,
-            TARGET,
-        )?;
-        let config: Config = serde_json::from_slice(&fs::read(&self.config).map_err(|_| TARGET)?)
-            .map_err(|_| TARGET)?;
-        require(
-            config.users.iter().filter(|u| u.id == self.owner).count() == 1,
-            TARGET,
-        )?;
-        let mut projects = config.projects.iter().filter(|p| p.id == self.project);
-        let project = projects.next().ok_or(TARGET)?;
-        require(
-            projects.next().is_none()
-                && project.members.len() == 1
-                && project.members[0].id == self.owner
-                && project.members[0].role == "admin",
-            TARGET,
-        )
-    }
-    fn compatible(&self, db: &Connection, identity: &str) -> Result<()> {
-        let valid: bool = db
-            .query_row(
-                "SELECT (SELECT application_id FROM pragma_application_id)=1448035121
+pub fn private_config(config_path: &Path, project_id: &str, owner: &str) -> Result<Vec<u8>> {
+    require(
+        group::safe_text(project_id, 256, false) && group::safe_text(owner, 256, false),
+        TARGET,
+    )?;
+    require(
+        config_path.metadata().map_err(|_| TARGET)?.len() <= 2 << 20,
+        TARGET,
+    )?;
+    let raw = fs::read(config_path).map_err(|_| TARGET)?;
+    let config: Config = serde_json::from_slice(&raw).map_err(|_| TARGET)?;
+    require(
+        config.users.iter().filter(|u| u.id == owner).count() == 1,
+        TARGET,
+    )?;
+    let mut projects = config.projects.iter().filter(|p| p.id == project_id);
+    let project = projects.next().ok_or(TARGET)?;
+    require(
+        projects.next().is_none()
+            && project.members.len() == 1
+            && project.members[0].id == owner
+            && project.members[0].role == "admin",
+        TARGET,
+    )?;
+    Ok(raw)
+}
+pub fn compatible(db: &Connection, project: &str, identity: &str) -> Result<()> {
+    let valid: bool = db
+        .query_row(
+            "SELECT (SELECT application_id FROM pragma_application_id)=1448035121
     AND (SELECT user_version FROM pragma_user_version)=1
     AND (SELECT count(*) FROM sqlite_schema WHERE type='table'
      AND name IN ('agents','sessions','members','turns','nodes','receipts'))=6
     AND EXISTS(SELECT 1 FROM agents WHERE project=?1 AND id='steward' AND engine='codex')",
-                [&self.project],
+            [project],
+            |r| r.get(0),
+        )
+        .map_err(|_| TARGET)?;
+    require(valid, TARGET)?;
+
+    for table in ["vo_legacy_archives", "vo_library"] {
+        let exists: bool = db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?1)",
+                [table],
                 |r| r.get(0),
             )
             .map_err(|_| TARGET)?;
-        require(valid, TARGET)?;
-        let exists:bool=db.query_row(
-   "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='vo_legacy_archives')",
-   [],|r|r.get(0)).map_err(|_|TARGET)?;
         if exists {
             let known: bool = db
                 .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM vo_legacy_archives WHERE source_hash=?1)",
+                    &format!("SELECT EXISTS(SELECT 1 FROM {table} WHERE source_hash=?1)"),
                     [identity],
                     |r| r.get(0),
                 )
                 .map_err(|_| TARGET)?;
             require(!known, DUPLICATE)?;
         }
-        Ok(())
     }
+    Ok(())
+}
+
+pub fn file_id(path: &Path) -> Result<String> {
+    // A different personal database restored to the same path must be reviewed again.
+    let meta = path.metadata().map_err(|_| TARGET)?;
+    let modified = meta
+        .modified()
+        .map_err(|_| TARGET)?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| TARGET)?
+        .as_nanos();
+    #[cfg(unix)]
+    let file_id = {
+        use std::os::unix::fs::MetadataExt;
+        format!("{}-{}-{}-{}", meta.dev(), meta.ino(), meta.len(), modified)
+    };
+    #[cfg(not(unix))]
+    let file_id = format!("{}-{}", meta.len(), modified);
+
+    Ok(file_id)
+}
+
+impl Archive {
     pub fn import(
         &self,
         source: &legacy::Source,
         confirm: Option<String>,
         result: &mut Value,
     ) -> Result<()> {
-        self.private_project()?;
+        require(
+            legacy::plain(&self.title, 240) && !self.title.contains(char::is_control),
+            TARGET,
+        )?;
+        private_config(&self.config, &self.project, &self.owner)?;
         let turns = source.pairs()?;
         let latest = turns.iter().map(|v| v.finished).max().ok_or(PAIRS)?;
         let payload = serde_json::to_vec(&turns).map_err(|_| INVALID)?;
-        // A different personal database restored to the same path must be reviewed again.
-        let meta = self.target.metadata().map_err(|_| TARGET)?;
-        let modified = meta
-            .modified()
-            .map_err(|_| TARGET)?
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|_| TARGET)?
-            .as_nanos();
-        #[cfg(unix)]
-        let file_id = {
-            use std::os::unix::fs::MetadataExt;
-            format!("{}-{}-{}-{}", meta.dev(), meta.ino(), meta.len(), modified)
-        };
-        #[cfg(not(unix))]
-        let file_id = format!("{}-{}", meta.len(), modified);
+        let file_id = file_id(&self.target)?;
         let plan = digest(&[
             file_id.as_bytes(),
             b"archive-v1",
@@ -146,7 +165,7 @@ impl Archive {
         result["turns"] = json!(turns.len());
         result["confirmation"] = json!(plan);
         let preview = database(&self.target, false)?;
-        self.compatible(&preview, &source.identity)?;
+        compatible(&preview, &self.project, &source.identity)?;
         drop(preview);
         let Some(confirm) = confirm else {
             return Ok(());
@@ -156,7 +175,7 @@ impl Archive {
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Exclusive)
             .map_err(|_| TARGET)?;
-        self.compatible(&tx, &source.identity)?;
+        compatible(&tx, &self.project, &source.identity)?;
         tx.execute_batch(RECEIPTS).map_err(|_| TARGET)?;
         let session = id();
         let agent = id();

@@ -62,19 +62,26 @@ struct Added {
 // may contain the project ID and must never be used as an output label.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Visible<'a> {
-    timestamp: i64,
-    sender_kind: &'a str,
-    sender_name: &'a str,
-    sender_index: usize,
-    content: &'a str,
+pub struct Visible {
+    pub timestamp: i64,
+    pub sender_kind: String,
+    pub sender_name: String,
+    pub sender_index: usize,
+    pub content: String,
+}
+
+pub struct Transcript {
+    pub updated: i64,
+    pub proof: String,
+    pub senders: usize,
+    pub messages: Vec<Visible>,
 }
 
 fn valid_id(id: &str) -> bool {
     !id.trim().is_empty() && id.len() <= 256 && !id.contains(char::is_control)
 }
 
-fn safe_text(value: &str, max: usize, multiline: bool) -> bool {
+pub fn safe_text(value: &str, max: usize, multiline: bool) -> bool {
     legacy::plain(value, max)
         && !value.chars().any(|c| {
             (c.is_control() && !(multiline && matches!(c, '\n' | '\r' | '\t')))
@@ -127,8 +134,8 @@ fn snapshot(db: &Connection, id: &str) -> Result<(Group, String)> {
             && group.messages.len() == count
             && group
                 .messages
-                .last()
-                .is_some_and(|m| m.timestamp <= group.updated_at),
+                .iter()
+                .all(|m| m.timestamp <= group.updated_at),
         BAD_GROUP,
     )?;
     Ok((group, digest(&[FORMAT.as_bytes(), raw.as_bytes()])))
@@ -205,6 +212,30 @@ fn verify(db: &Connection, group: &Group) -> Result<()> {
     require(pending.is_empty(), BAD_GROUP)
 }
 
+pub fn transcript(db: &Connection, id: &str) -> Result<Transcript> {
+    require(uuid(id), USAGE)?;
+    let (group, proof) = snapshot(db, id)?;
+    verify(db, &group)?;
+    let mut senders = HashMap::new();
+    let mut messages = Vec::with_capacity(group.messages.len());
+    for m in group.messages {
+        let next = senders.len() + 1;
+        messages.push(Visible {
+            timestamp: m.timestamp,
+            sender_kind: m.sender_kind,
+            sender_name: m.sender_name,
+            sender_index: *senders.entry(m.sender_id).or_insert(next),
+            content: m.content,
+        });
+    }
+    Ok(Transcript {
+        updated: group.updated_at,
+        proof,
+        senders: senders.len(),
+        messages,
+    })
+}
+
 pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
     // This command promises private Unix creation permissions.
     require(cfg!(unix), FILE)?;
@@ -218,21 +249,13 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
         UNSAFE,
     )?;
     let db = database(&backup, false)?;
-    let (group, proof) = snapshot(&db, &id)?;
-    verify(&db, &group)?;
+    let Transcript {
+        proof,
+        senders,
+        messages,
+        ..
+    } = transcript(&db, &id)?;
     no_sidecars(&backup)?;
-    let mut senders = HashMap::new();
-    let mut messages = Vec::with_capacity(group.messages.len());
-    for m in &group.messages {
-        let next = senders.len() + 1;
-        messages.push(Visible {
-            timestamp: m.timestamp,
-            sender_kind: &m.sender_kind,
-            sender_name: &m.sender_name,
-            sender_index: *senders.entry(&m.sender_id).or_insert(next),
-            content: &m.content,
-        });
-    }
     let bytes = serde_json::to_vec_pretty(&json!({
         "format":FORMAT,"senderIdentityVerified":false,"messages":messages
     }))
@@ -249,7 +272,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
     }
     Ok(
         json!({"mode":"export-group","source":"desktop-v2","messages":messages.len(),
-        "senders":senders.len(),"applied":confirmation.is_some(),
+        "senders":senders,"applied":confirmation.is_some(),
         "confirmation":fingerprint,"fileSha256":hex(&Sha256::digest(&bytes))}),
     )
 }
