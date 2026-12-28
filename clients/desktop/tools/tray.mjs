@@ -14,6 +14,8 @@ export function workspaceTray(
   let retiring = false
   let prompting = false
   let exiting = false
+  let pending = false
+  let ended = false
   const active = () => !!tray && !retiring
   const shown = () => !win.isDestroyed() && win.isVisible() && !win.isMinimized()
 
@@ -69,6 +71,8 @@ export function workspaceTray(
     })
     const items = [{ label: windowStatus(win), enabled: false }, command('打开 VibeOne', reveal)]
     if (active()) {
+      if (pending) items.push({ label: '● 有待办', enabled: false })
+      if (ended) items.push({ label: '● 执行已结束', enabled: false })
       if (shown()) items.push(command('收起窗口', fold))
       items.push(command('桌面诊断…', () => active() && report().catch(() => {})))
     }
@@ -87,6 +91,16 @@ export function workspaceTray(
       // The last valid menu always contains Open and Quit. Keep both routes
       // available even if the desktop environment rejects a status change.
     }
+  }
+  // A disabled tray stays disabled. No OS notification, click action, title or
+  // caller-supplied string can be attached to an indicator.
+  function indicators(state) {
+    const request = state?.watching === true && state.pending === true
+    const execution = state?.watching === true && state.ended === true
+    if (request === pending && execution === ended) return
+    pending = request
+    ended = execution
+    if (active()) refresh()
   }
   function dispose() {
     if (!tray) return
@@ -142,5 +156,5 @@ export function workspaceTray(
       prompting = false
     }
   }
-  return { active, enable, disable, dispose }
+  return { active, enable, disable, dispose, indicators }
 }

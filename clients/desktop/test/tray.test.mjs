@@ -242,3 +242,41 @@ test('overlapping and replaced approvals cannot revive a tray or quit the next s
   assert.ok(mode.active())
   mode.dispose()
 })
+
+test('a separately approved tray exposes only fixed, inert indicators until withdrawal', async () => {
+  const { state, mode, win, item, enable } = setup()
+  const flags = {
+    watching: true,
+    pending: true,
+    ended: true,
+    title: 'sensitive-text',
+    id: 'private',
+  }
+  mode.indicators(flags)
+  assert.equal(state.tray, undefined)
+  await enable()
+  const labels = ['● 有待办', '● 执行已结束']
+  for (const label of labels) assert.deepEqual(item(label), { label, enabled: false })
+  assert.ok(!JSON.stringify(state.tray.items).includes('sensitive-text'))
+  const menu = state.tray.items
+  mode.indicators({ ...flags })
+  assert.equal(state.tray.items, menu)
+  win.close()
+  assert.equal(state.visible, false)
+  mode.indicators({ watching: true, pending: 'private', ended: true })
+  assert.equal(item(labels[0]), undefined)
+  assert.ok(item(labels[1]))
+  assert.equal(state.visible, false)
+  for (const state of [
+    { pending: true, ended: true },
+    { watching: true, ended: false },
+    undefined,
+  ]) {
+    mode.indicators(state)
+    for (const label of labels) assert.equal(item(label), undefined)
+  }
+  mode.indicators(flags)
+  mode.disable()
+  for (const label of labels) assert.equal(item(label), undefined)
+  assert.ok(item('打开 VibeOne'))
+})
