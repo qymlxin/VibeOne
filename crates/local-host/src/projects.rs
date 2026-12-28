@@ -200,6 +200,7 @@ pub fn manage(
             return Ok(json!({"id":id}));
         }
         let action: Action = decode(data)?;
+        let archive = matches!(action, Action::Archive { .. });
         let id = if let Action::Create { name } = action {
             let folded = folded(&name, default)?;
             let id = format!("P{}", Uuid::new_v4().simple());
@@ -232,6 +233,9 @@ pub fn manage(
         } else {
             update(db, user, default, action)?
         };
+        if archive && host.policy.desktop {
+            crate::desktop::revoke(db, Some(&id), now)?;
+        }
         db.execute(
             "INSERT INTO vo_personal_project_receipts(owner,receipt,fingerprint,project)
            VALUES(?1,?2,?3,?4)",

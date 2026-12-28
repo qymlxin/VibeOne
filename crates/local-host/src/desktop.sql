@@ -17,3 +17,10 @@ CREATE TEMP TABLE vo_desktop_turns (
     PRIMARY KEY(project,turn),
     FOREIGN KEY(project,generation) REFERENCES vo_desktop_grant(project,generation) ON DELETE CASCADE
 ) WITHOUT ROWID;
+-- Release completed or cancelled tags as the user works. The TEMP trigger is
+-- confined to this connection and never changes the on-disk schema.
+CREATE TEMP TRIGGER vo_desktop_retire AFTER UPDATE OF status ON main.turns
+WHEN NEW.status IN ('interrupted','failed','succeeded','cancelled')
+BEGIN
+    DELETE FROM vo_desktop_turns WHERE project=NEW.project AND turn=NEW.id;
+END;

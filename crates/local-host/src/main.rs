@@ -106,9 +106,12 @@ impl Host {
         // while the body arrives, so resolve their membership inside the transaction.
         let static_role = if let ["nodes", p, _] = &route[..] {
             if self.policy.desktop {
-                return Err(Error::Unauthorized);
-            }
-            if !self.policy.managed(p) {
+                if origin.is_some() {
+                    return Err(Error::Forbidden);
+                }
+                let db = self.db.lock().map_err(|_| Error::Unavailable)?;
+                desktop::worker(&db, p, &credential)?;
+            } else if !self.policy.managed(p) {
                 self.policy.node(&credential, p)?;
             }
             None
@@ -246,12 +249,17 @@ impl Host {
                 })?
             }
             ["nodes", p, action] if !get => self.transaction(|db, now| {
-                if self.policy.managed(p) {
+                let supervised = self.policy.desktop;
+                if supervised {
+                    desktop::worker(db, p, &credential)?;
+                } else if self.policy.managed(p) {
                     projects::node(db, &self.policy, p, &credential)?;
                 }
                 match *action {
-                    "poll" => node::poll(db, p, &data, now),
-                    "heartbeat" | "finish" => node::report(db, p, &data, now, *action == "finish"),
+                    "poll" => node::poll(db, p, &data, now, supervised),
+                    "heartbeat" | "finish" => {
+                        node::report(db, p, &data, now, *action == "finish", supervised)
+                    }
                     _ => Err(Error::Missing),
                 }
             })?,

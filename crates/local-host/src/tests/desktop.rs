@@ -207,3 +207,116 @@ async fn a_delayed_request_cannot_cross_activation_boundaries() {
     }
     assert_eq!(available(&h).await["sessions"][0]["queued"], 0);
 }
+
+fn authorize(h: &Host, name: &str) {
+    h.transaction(|db, _| {
+        db.execute(
+            "INSERT INTO temp.vo_desktop_grant(slot,project,generation,credential,engines)
+             VALUES(1,'VO',?1,?2,?3)",
+            params![
+                key(),
+                config::hash(name.repeat(9).as_bytes()),
+                json!(["codex", "claude"]).to_string()
+            ],
+        )?;
+        Ok(())
+    })
+    .unwrap()
+}
+
+async fn node_request(h: &Arc<Host>, route: &str, secret: &str, body: Value, status: u16) -> Value {
+    let mut req = local(route, secret, &body.to_string(), "");
+    req.headers_mut().remove("origin");
+    response(h, req, status).await
+}
+
+fn disable(h: &Host) {
+    h.transaction(|db, now| crate::desktop::revoke(db, None, now))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn grant_only_claims_new_heads_and_interrupts_its_own_lease() {
+    let (_tmp, h) = fixture();
+    let one = create(&h, json!(["steward"])).await;
+    let two = create(&h, json!(["steward"])).await;
+    authorize(&h, "first");
+    let request = poll(INSTANCE);
+    node_request(&h, POLL, OWNER, request.clone(), 401).await;
+    node_request(&h, "/v1/nodes/other/poll", "first", request.clone(), 401).await;
+    node_request(&h, POLL, "first", poll("elsewhere"), 403).await;
+    node_request(
+        &h,
+        POLL,
+        "first",
+        json!({"instance":INSTANCE,"engines":["claude"]}),
+        403,
+    )
+    .await;
+    response(&h, local(POLL, "first", &request.to_string(), ""), 403).await;
+    assert_eq!(available(&h).await["engines"], json!([]));
+    assert_eq!(
+        node_request(&h, POLL, "first", request.clone(), 200).await,
+        Value::Null
+    );
+    assert_eq!(available(&h).await["engines"], request["engines"]);
+    let receipt = key();
+    let prior = send(&one, "old");
+    let old = action(&h, prior.clone(), &receipt, 200).await;
+    disable(&h);
+    node_request(&h, POLL, "first", request.clone(), 401).await;
+    assert_eq!(available(&h).await["engines"], json!([]));
+    authorize(&h, "second");
+    assert_eq!(
+        node_request(&h, POLL, "second", request.clone(), 200).await,
+        Value::Null
+    );
+    assert_eq!(action(&h, prior, &receipt, 200).await, old);
+    let behind = action(&h, send(&one, "blocked"), &key(), 200).await;
+    let free = action(&h, send(&two, "free"), &key(), 200).await;
+    let claim = node_request(&h, POLL, "second", request.clone(), 200).await;
+    assert_eq!(claim["id"], free["id"]);
+    assert_eq!(
+        node_request(&h, POLL, "second", request.clone(), 200).await,
+        Value::Null
+    );
+    node_request(&h, FINISH, "first", finish(&claim), 401).await;
+    node_request(
+        &h,
+        BEAT,
+        "second",
+        json!({"id":claim["id"],"lease":"0".repeat(64)}),
+        409,
+    )
+    .await;
+    node_request(&h, FINISH, "second", finish(&claim), 200).await;
+    assert_eq!(
+        node_request(&h, POLL, "second", request.clone(), 200).await,
+        Value::Null
+    );
+    action(
+        &h,
+        json!({"type":"turn.cancel","id":old["id"]}),
+        &key(),
+        200,
+    )
+    .await;
+    let job = node_request(&h, POLL, "second", request, 200).await;
+    assert_eq!(job["id"], behind["id"]);
+    let beat = json!({"id":job["id"],"lease":job["lease"]});
+    node_request(&h, BEAT, "second", beat.clone(), 200).await;
+    disable(&h);
+    disable(&h);
+    node_request(&h, FINISH, "second", finish(&job), 401).await;
+    authorize(&h, "third");
+    node_request(&h, BEAT, "third", beat, 409).await;
+    let detail = response(
+        &h,
+        local(&format!("/v1/projects/VO/sessions/{one}"), OWNER, "", ""),
+        200,
+    )
+    .await;
+    assert_eq!(detail["session"]["paused"], true);
+    assert_eq!(detail["turns"][1]["status"], "interrupted");
+    assert_eq!(detail["turns"][0]["status"], "cancelled");
+}
