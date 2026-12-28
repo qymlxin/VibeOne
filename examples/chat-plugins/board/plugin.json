@@ -1,0 +1,21 @@
+{
+  "id": "dev.vibeone.board",
+  "name": "事项看板",
+  "description": "按状态和本地日期整理个人事项，手动复制文本。不会排队或触发执行。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["storage.local"],
+  "commands": [
+    {
+      "id": "run",
+      "title": "打开事项看板"
+    }
+  ],
+  "panels": [
+    {
+      "id": "detail",
+      "title": "事项看板"
+    }
+  ]
+}
