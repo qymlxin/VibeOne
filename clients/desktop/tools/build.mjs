@@ -43,6 +43,7 @@ copyFileSync(join(dir, 'tools/index.html'), join(out, 'index.html'))
 // Isolated offline origin. Each panel module is loaded on demand and shares React.
 const generated = catalog.map(({ name, manifest }) => {
   const path = source(name)
+  const accessory = name === 'browser' ? ',accessory:()=>import("./tools/browser/notes.jsx")' : ''
   return (
     '{name:' +
     JSON.stringify(name) +
@@ -50,7 +51,9 @@ const generated = catalog.map(({ name, manifest }) => {
     JSON.stringify(manifest) +
     ',load:()=>import("' +
     path +
-    'app.jsx")}'
+    'app.jsx")' +
+    accessory +
+    '}'
   )
 })
 const styles = names.map((name) => 'import "' + source(name) + 'styles.css"').join('\n')

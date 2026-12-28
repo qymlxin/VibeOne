@@ -4,7 +4,7 @@ import { catalog } from 'pinned-panels'
 
 const streams = new Map()
 export function deliver(id, event) {
-  streams.get(id)?.onmessage?.(event)
+  streams.get(id)?.(event)
 }
 export function request(state, name, endpoint, body) {
   return window.localPanel.call('request', state.epoch, name, state.current, endpoint, body)
@@ -17,7 +17,13 @@ function services({ epoch, current }, name, describe) {
     available: true,
     streamChannel() {
       const events = { id: crypto.randomUUID() }
-      streams.set(events.id, events)
+      streams.set(events.id, (event) => {
+        if (name === 'browser') {
+          const origin = event.state === 'loaded' ? URL.parse(event.url)?.origin : undefined
+          describe((previous) => ({ origin, page: (previous?.page ?? 0) + (origin ? 1 : 0) }))
+        }
+        events.onmessage?.(event)
+      })
       channels.add(events.id)
       return {
         events,
@@ -103,11 +109,11 @@ export function AppTab({ tab, state, active, edit, dark }) {
   const [retry, again] = useState(0)
   const target = useRef(path ? { path } : undefined)
   useEffect(() => {
-    const { manifest: m, load } = catalog.find((item) => item.name === name)
+    const { manifest: m, load, accessory } = catalog.find((item) => item.name === name)
     const runtime = new AppRuntime()
     let closed = false
     const activate = async () => {
-      const app = await load()
+      const [app, companion] = await Promise.all([load(), accessory?.()])
       if (closed) return
       const config = Object.fromEntries(
         Object.entries(m.config ?? {}).map(([k, v]) => [k, v.default]),
@@ -128,7 +134,7 @@ export function AppTab({ tab, state, active, edit, dark }) {
       runtime.publish(prepared)
       const Panel = prepared.panels.get(name)
       if (!Panel) throw Error()
-      set(() => Panel)
+      set({ Panel, Accessory: companion?.default })
     }
     activate().catch(() => {
       if (!closed) fail(true)
@@ -140,7 +146,7 @@ export function AppTab({ tab, state, active, edit, dark }) {
     }
   }, [name, retry, local])
   useEffect(() => local.update(state.hint.revision), [local, state.hint.revision])
-  const Panel = component
+  const { Panel, Accessory } = component ?? {}
   if (failure)
     return (
       <p role="alert">
@@ -173,6 +179,7 @@ export function AppTab({ tab, state, active, edit, dark }) {
         fileTarget={target.current}
         onTitle={title}
       />
+      {Accessory && <Accessory meta={meta} />}
     </Boundary>
   )
 }
