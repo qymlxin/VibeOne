@@ -16,6 +16,7 @@ try {
         instance: config.instance,
         engines: Object.keys(config.keys),
         edit: config.edit,
+        ...(config.interactive ? { interactive: true } : {}),
       }),
     )
   } else {

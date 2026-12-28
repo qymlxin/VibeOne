@@ -30,6 +30,7 @@ export type Settings = {
   selectRoot: ReturnType<typeof sessionRoots>
   stateIdentity: string
   edit: boolean
+  interactive: boolean
   keys: Partial<Record<Engine, string>>
 }
 
@@ -104,6 +105,7 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
     secrets.length < 2 ||
     secrets.some((k) => !token.test(k)) ||
     new Set(secrets).size !== secrets.length ||
+    !['0', '1'].includes(env.CHAT_INTERACTIVE ?? '0') ||
     !['0', '1'].includes(env.CHAT_EDIT ?? '0')
   )
     throw new Failure('offline')
@@ -144,6 +146,7 @@ export function settings(env: NodeJS.ProcessEnv): Settings {
     stateIdentity: directoryId(state),
     keys,
     edit: env.CHAT_EDIT === '1',
+    interactive: env.CHAT_INTERACTIVE === '1',
   }
 }
 

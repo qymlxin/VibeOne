@@ -1,10 +1,12 @@
 import {
   query,
   type HookCallback,
+  type CanUseTool,
   type Options,
   type SDKMessage,
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
+import { answersFor, describe } from './decisions.ts'
 import { isAbsolute } from 'node:path'
 import { allowedPath, environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
@@ -13,12 +15,63 @@ export type ClaudeFactory = (args: {
   prompt: string | AsyncIterable<SDKUserMessage>
   options: Options
 }) => AsyncIterable<SDKMessage> & { close(): void }
+function permission(input: Input): CanUseTool {
+  return async (tool, raw, { signal, mcpServer, agentID, blockedPath }) => {
+    const denied = {
+      behavior: 'deny' as const,
+      message: 'The requested operation was not authorized.',
+    }
+    if (
+      !input.ask ||
+      mcpServer ||
+      agentID ||
+      blockedPath ||
+      signal.aborted ||
+      input.controller.signal.aborted
+    )
+      return denied
+    try {
+      const args = structuredClone(raw)
+      const prompt = describe(input.cwd, input.edit, tool, args)
+      if (!prompt) return denied
+      const reply = await input.ask(prompt, signal)
+      if (
+        signal.aborted ||
+        input.controller.signal.aborted ||
+        !reply.allow ||
+        reply.id !== prompt.id
+      )
+        return denied
+      if (prompt.tool === 'AskUserQuestion') {
+        const answers = answersFor(prompt, reply)
+        return answers ? { behavior: 'allow', updatedInput: { ...args, answers } } : denied
+      }
+      if (reply.answers || !allowedPath(input.cwd, args.file_path)) return denied
+      return { behavior: 'allow', updatedInput: args }
+    } catch {
+      return denied
+    }
+  }
+}
 export function options(input: Input): Options {
   const tools = ['Read', 'Glob', 'Grep']
   if (input.edit) tools.push('Edit', 'Write')
+  if (input.ask) tools.push('AskUserQuestion')
   const boundary: HookCallback = async (event) => {
     if (event.hook_event_name !== 'PreToolUse') return {}
     const args = event.tool_input as { path?: unknown; file_path?: unknown; pattern?: unknown }
+    if (input.ask && ['AskUserQuestion', 'Edit', 'Write'].includes(event.tool_name)) {
+      const projected = args && describe(input.cwd, input.edit, event.tool_name, args)
+      return {
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: projected ? 'ask' : 'deny',
+          permissionDecisionReason: projected
+            ? 'Confirmation is required.'
+            : 'Outside the approved scope.',
+        },
+      }
+    }
     const search = event.tool_name === 'Glob' || event.tool_name === 'Grep'
     const file = search ? (args?.path ?? '.') : args?.file_path
     if (
@@ -44,8 +97,9 @@ export function options(input: Input): Options {
     ...(input.effort ? { effort: input.effort } : {}),
     env: { ...environment(input.home), ANTHROPIC_API_KEY: input.key },
     tools,
-    allowedTools: tools,
-    permissionMode: 'dontAsk',
+    allowedTools: input.ask ? ['Read', 'Glob', 'Grep'] : tools,
+    permissionMode: input.ask ? 'default' : 'dontAsk',
+    ...(input.ask ? { canUseTool: permission(input) } : {}),
     settingSources: [],
     skills: [],
     plugins: [],
@@ -59,7 +113,7 @@ export function options(input: Input): Options {
     maxTurns: 32,
   }
 }
-async function* withImages(input: Input): AsyncGenerator<SDKUserMessage> {
+async function* messages(input: Input): AsyncGenerator<SDKUserMessage> {
   input.controller.signal.throwIfAborted()
   yield {
     type: 'user',
@@ -79,7 +133,7 @@ async function* withImages(input: Input): AsyncGenerator<SDKUserMessage> {
 
 export async function claude(input: Input, output: Output, run: ClaudeFactory = query) {
   const stream = run({
-    prompt: input.images ? withImages(input) : input.prompt,
+    prompt: input.images || input.ask ? messages(input) : input.prompt,
     options: options(input),
   })
   let started = false,

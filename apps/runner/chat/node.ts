@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises'
 import { claude, type ClaudeFactory } from './claude.ts'
 import { codex, type CodexFactory } from './codex.ts'
+import { Decisions } from './decisions.ts'
 import {
   HostError,
   type Host,
@@ -63,10 +64,18 @@ export async function runTurn(
     if (reason === 'cancelled' || !error) error = reason
     controller.abort()
   }
+  const decisions =
+    settings.interactive && job.engine === 'claude'
+      ? new Decisions(controller.signal, secrets, () => interrupt('cancelled'))
+      : undefined
   const shutdown = () => interrupt('offline')
   async function heartbeat() {
     try {
-      if ((await host.heartbeat(snapshot())).cancel) interrupt('cancelled')
+      const request = decisions?.current
+      const reply = await host.heartbeat({ ...snapshot(), ...(request ? { request } : {}) })
+      if (reply.cancel) interrupt('cancelled')
+      else if (reply.decision && !decisions?.deliver(request, reply.decision))
+        interrupt('sdk_error')
     } catch {
       // The Host may already have reassigned the lease. Never publish stale output.
       lost = true
@@ -115,7 +124,16 @@ export async function runTurn(
     }
     const local = session(settings, job)
     verifyRoot = local.verify
+    if (decisions) secrets.push(local.workspace, local.home)
     const input: Input = {
+      ask: decisions
+        ? async (prompt, signal) => {
+            local.verify()
+            const result = await decisions.ask(prompt, signal)
+            local.verify()
+            return result
+          }
+        : undefined,
       cwd: local.workspace,
       home: local.home,
       key,
@@ -161,6 +179,7 @@ export async function runTurn(
     controller.abort()
   } finally {
     stop.abort()
+    if (decisions?.current) interrupt('sdk_error')
     await running
     signal.removeEventListener('abort', shutdown)
   }

@@ -1,3 +1,4 @@
+import type { Ask } from './decisions.ts'
 import type { Step, Usage, Claim } from './host.ts'
 
 // Only this narrow, public projection may pass from an SDK into a Host turn.
@@ -6,6 +7,7 @@ export interface Input {
   cwd: string
   key: string
   edit: boolean
+  ask?: Ask
   controller: AbortController
   context?: string
   prompt: string

@@ -325,6 +325,7 @@ test('configuration rejects unsafe origins, shared credentials, storage overlap 
     { CHAT_ORIGIN: 'https://example.invalid/path' },
     { CHAT_INSTANCE: 'bad name' },
     { CHAT_EDIT: 'yes' },
+    { CHAT_INTERACTIVE: 'yes' },
     { CHAT_STATE: join(env.CHAT_WORKSPACE, 'sdk') },
     { OPENAI_API_KEY: env.CHAT_NODE },
     { ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '' },

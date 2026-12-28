@@ -1,3 +1,4 @@
+import { decision, type Decision, type Prompt } from './decisions.ts'
 import { z } from 'zod'
 import type { Settings } from './settings.ts'
 
@@ -33,7 +34,7 @@ const claim = z.strictObject({
   images: z.array(jpeg).min(1).max(2).optional(),
   effort: z.enum(['low', 'medium', 'high']).optional(),
 })
-const state = z.strictObject({ cancel: z.boolean() })
+const state = z.strictObject({ cancel: z.boolean(), decision: decision.optional() })
 const receipt = z.strictObject({ status: z.enum(['succeeded', 'failed', 'cancelled']) })
 export type Claim = z.infer<typeof claim>
 export type Engine = z.infer<typeof engine>
@@ -54,7 +55,9 @@ export type Finish = Snapshot & {
 }
 export interface Host {
   poll(signal: AbortSignal): Promise<Claim | null>
-  heartbeat(body: Snapshot): Promise<{ cancel: boolean }>
+  heartbeat(
+    body: Snapshot & { request?: Prompt },
+  ): Promise<{ cancel: boolean; decision?: Decision }>
   finish(body: Finish): Promise<void>
 }
 
