@@ -139,6 +139,8 @@ try {
   await click('已有文件')
   await click('预览文件')
   await visible('new notes')
+  await panel.getByLabel('外部编辑器').selectOption('code')
+  assert.ok(await panel.getByRole('button', { name: '外部打开' }).isEnabled())
   await click('移至恢复区')
   await visible('已移至本机恢复区')
   assert.ok(!existsSync(join(project, 'notes.txt')))

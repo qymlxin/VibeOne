@@ -352,3 +352,47 @@ test('a stale source inode after confirmation leaves no phantom recovery record'
   assert.deepEqual(await manage('recovery'), [])
   assert.equal(readFileSync(file, 'utf8'), body.original)
 })
+
+test('external editing passes one reviewed path to a fixed program and launches no other commands', async (t) => {
+  const { project, jobs, manage, call } = operations(t)
+  const path = 'notes $(echo invalid) ; file.txt'
+  const input = join(project, path)
+  const body = { editor: 'text', path, original: 'hello' }
+  writeFileSync(input, body.original)
+  const launched = []
+  jobs.editor = {
+    platform: 'darwin',
+    available: () => true,
+    launch: async (target) => {
+      launched.push(target)
+    },
+  }
+  jobs.confirmChange = () => false
+  await assert.rejects(call('external', body), /无权限/)
+  await assert.rejects(manage('external', body), /取消/)
+  jobs.confirmChange = () => true
+  await assert.rejects(manage('external', { ...body, editor: '/custom' }), /不支持/)
+  await assert.rejects(manage('external', { ...body, path: '../other' }))
+  jobs.confirmChange = () => {
+    renameSync(input, input + '.old')
+    writeFileSync(input, body.original)
+    return true
+  }
+  await assert.rejects(manage('external', body), /替换/)
+  assert.equal(launched.length, 0)
+  jobs.confirmChange = () => true
+  await manage('external', body)
+  assert.equal(launched[0].binary, '/usr/bin/open')
+  assert.deepEqual(launched[0].args, [
+    '-a',
+    '/System/Applications/TextEdit.app',
+    jobs.roots.read().roots[0].path + '/' + path,
+  ])
+  jobs.editor.platform = 'linux'
+  jobs.editor.available = (path) => path === '/usr/bin/gedit'
+  await assert.rejects(manage('external', { ...body, editor: 'code' }), /未在标准/)
+  await manage('external', body)
+  assert.equal(launched[1].binary, '/usr/bin/gedit')
+  assert.deepEqual(launched[1].args, [jobs.roots.read().roots[0].path + '/' + path])
+  assert.equal(launched.length, 2)
+})

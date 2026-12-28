@@ -38,7 +38,7 @@ export function nativeRead(binary, root, action, body, signal) {
 const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
-  fileops: ['file', 'create', 'trash', 'recovery', 'recover'],
+  fileops: ['file', 'create', 'trash', 'recovery', 'recover', 'external'],
   compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
   changes: ['changes', 'file', 'diff', 'history'],
 }
@@ -147,7 +147,7 @@ export class Requests {
           .map(({ key, path, bytes, created }) => ({ key, path, bytes, created }))
       }
       return this.change(root, plugin, (confirm, read) =>
-        manage({ action, root, body, confirm, read, roots: this.roots }),
+        manage({ action, root, body, confirm, read, roots: this.roots, editor: this.editor }),
       )
     }
     if (['artifacts', 'saved', 'snapshot', 'forget', 'restore'].includes(action)) {

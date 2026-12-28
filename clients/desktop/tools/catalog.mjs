@@ -3,7 +3,7 @@ export const policies = {
   files: ['workspace.read', 'artifact.write'],
   changes: ['workspace.read'],
   editor: ['workspace.read', 'workspace.edit'],
-  fileops: ['workspace.read', 'workspace.manage'],
+  fileops: ['workspace.read', 'workspace.manage', 'desktop.editor'],
   compare: ['workspace.read', 'artifact.write', 'workspace.edit'],
   terminal: ['workspace.read', 'desktop.terminal'],
   browser: ['desktop.browser'],

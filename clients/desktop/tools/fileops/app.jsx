@@ -5,6 +5,7 @@ function Operations({ sessionId, request, fileTarget }) {
   const [path, type] = useState(fileTarget?.path ?? '')
   const [mode, select] = useState(fileTarget ? 'review' : 'create')
   const [file, preview] = useState()
+  const [editor, choose] = useState('text')
   const [rows, list] = useState([])
   const [text, draft] = useState('')
   const [busy, wait] = useState(false)
@@ -40,6 +41,14 @@ function Operations({ sessionId, request, fileTarget }) {
         preview(undefined)
         status('已移至本机恢复区')
         select('recovery')
+      }
+      if (action === 'external') {
+        const result = await request(api + 'external', {
+          path: file.path,
+          original: file.text,
+          editor,
+        })
+        status('已请求使用 ' + result.label + ' 打开文件。')
       }
       if (action === 'recover') {
         await request(api + 'recover', { key: item.key })
@@ -126,6 +135,18 @@ function Operations({ sessionId, request, fileTarget }) {
               {file.text || '（空文件）'}
             </pre>
             <div className="path-line review-actions">
+              <select
+                aria-label="外部编辑器"
+                value={editor}
+                disabled={busy}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="text">文本编辑器</option>
+                <option value="code">VS Code</option>
+              </select>
+              <button disabled={busy} onClick={() => act('external')}>
+                外部打开
+              </button>
               <button disabled={busy} onClick={() => act('trash')}>
                 移至恢复区
               </button>
