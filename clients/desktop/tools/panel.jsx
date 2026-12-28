@@ -10,6 +10,8 @@ import {
   Globe,
   Settings2,
   PanelRightClose,
+  Maximize2,
+  Minimize2,
   Sun,
   Moon,
   Search,
@@ -47,32 +49,60 @@ const tools = {
 }
 const extra = { search: 'files', history: 'changes', saved: 'files' }
 const api = window.localPanel
-function Divider() {
+function paneGesture(active) {
+  window.dispatchEvent(new CustomEvent('vibeone:panel-resize', { detail: { active } }))
+}
+function Divider({ state, fail }) {
   const drag = useRef()
-  const resize = (width) => api.call('width', null, width)
+  const resize = (width, commit = true) =>
+    api.call('width', state.epoch, width, commit).catch(() => fail('无法保存面板宽度，请重试。'))
+  function stop(cancel = false) {
+    const data = drag.current
+    if (!data) return
+    drag.current = null
+    paneGesture(false)
+    if (data.next !== undefined) return resize(cancel ? data.previous : data.next, !cancel)
+  }
+  useEffect(
+    () => () => {
+      if (drag.current) paneGesture(false)
+    },
+    [],
+  )
   return (
     <div
       className="outer-grip"
       role="separator"
       aria-orientation="vertical"
       aria-label="调整工具宽度"
+      title="左右键调整 · Home 收起 · End 展开 · 双击收起"
       tabIndex={0}
       onDoubleClick={() => api.call('toggle')}
       onKeyDown={(e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
           resize(innerWidth + (e.key === 'ArrowLeft' ? 32 : -32))
-        if (e.key === 'Enter') api.call('toggle')
+        else if (e.key === 'Enter' || e.key === 'Home') api.call('toggle')
+        else if (e.key === 'End') resize(2600)
+        else return
+        e.preventDefault()
       }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = innerWidth + e.screenX
+        drag.current = { from: innerWidth + e.screenX, previous: state.preferences.width }
+        paneGesture(true)
       }}
       onPointerMove={(e) => {
-        if (drag.current) resize(drag.current - e.screenX)
+        const data = drag.current
+        if (!data) return
+        data.next = data.from - e.screenX
+        if (data.next < 180) {
+          drag.current = null
+          paneGesture(false)
+          void api.call('fold', state.epoch).catch(() => fail('无法收起面板，请重试。'))
+        } else resize(data.next, false)
       }}
-      onLostPointerCapture={() => {
-        drag.current = null
-      }}
+      onPointerCancel={() => stop(true)}
+      onLostPointerCapture={() => stop()}
     />
   )
 }
@@ -84,9 +114,7 @@ function SplitGrip({ value, update }) {
     return () => window.removeEventListener('resize', measure)
   }, [])
   const resize = (level) => update(Math.min(70, Math.max(30, Math.round(level))))
-  const gesture = (active) =>
-    window.dispatchEvent(new CustomEvent('vibeone:panel-resize', { detail: { active } }))
-  useEffect(() => () => gesture(false), [])
+  useEffect(() => () => paneGesture(false), [])
   return (
     <div
       className="split-grip"
@@ -110,7 +138,7 @@ function SplitGrip({ value, update }) {
       }}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)
-        gesture(true)
+        paneGesture(true)
       }}
       onPointerMove={(event) => {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
@@ -120,7 +148,7 @@ function SplitGrip({ value, update }) {
           : (event.clientX - box.left) / box.width
         resize(100 * fraction)
       }}
-      onLostPointerCapture={() => gesture(false)}
+      onLostPointerCapture={() => paneGesture(false)}
     />
   )
 }
@@ -201,6 +229,30 @@ function Workspace({ state }) {
   )
   const bar = useRef()
   useEffect(() => {
+    function onKey(event) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.target.closest?.('.interactive-terminal')
+      )
+        return
+      if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
+        event.preventDefault()
+        void api.call('toggle')
+      } else if (
+        event.key === 'Escape' &&
+        state.expanded &&
+        !event.target.closest?.('input,textarea,select,[contenteditable]')
+      ) {
+        event.preventDefault()
+        void api.call('expand', epoch)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [state.expanded, epoch])
+  useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.dataset.accent = accent
   }, [dark, accent])
@@ -271,7 +323,7 @@ function Workspace({ state }) {
   }
   return (
     <div className={'review-app desktop-right-panel ' + (dark ? 'dark' : 'light')}>
-      <Divider />
+      <Divider state={state} fail={fail} />
       <header className="roots">
         <strong>本机</strong>
         <select
@@ -311,6 +363,14 @@ function Workspace({ state }) {
           aria-label="切换本机外观"
         >
           {dark ? <Sun /> : <Moon />}
+        </button>
+        <button
+          onClick={() => perform('expand')}
+          disabled={busy}
+          aria-label={state.expanded ? '还原工具宽度' : '展开本机工具'}
+          title={state.expanded ? '还原宽度 · Esc' : '展开工具'}
+        >
+          {state.expanded ? <Minimize2 /> : <Maximize2 />}
         </button>
         <button
           onClick={() => api.call('toggle')}

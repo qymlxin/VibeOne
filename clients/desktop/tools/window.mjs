@@ -56,6 +56,7 @@ export async function openTools(options, origin, chatSession) {
     roots,
     requests,
     width = 540,
+    expanded = false,
     visible = false
   const send = (...args) => {
     if (!wc.isDestroyed()) wc.send('vo:update', ...args)
@@ -79,12 +80,12 @@ export async function openTools(options, origin, chatSession) {
     const project = roots?.view()
     if (project)
       project.enabled = project.enabled.filter((name) => catalog.some((item) => item.name === name))
-    return { epoch, hint, visible, ...project }
+    return { epoch, hint, visible, expanded, ...project }
   }
   function layout() {
     if (win.isDestroyed()) return
     const [w, h] = win.getContentSize()
-    const right = visible ? (w < 820 ? w : Math.max(390, Math.min(width, w - 400))) : 0
+    const right = visible ? (expanded || w < 820 ? w : Math.max(390, Math.min(width, w - 400))) : 0
     const bounds = { x: w - right, y: 0, width: right, height: h }
     panel.setVisible(visible)
     chat.setVisible(right < w)
@@ -94,6 +95,7 @@ export async function openTools(options, origin, chatSession) {
   }
   function toggle() {
     terminalDeadline = 0
+    expanded = false
     visible = !visible
     layout()
     send('state', snapshot())
@@ -123,7 +125,9 @@ export async function openTools(options, origin, chatSession) {
     if (!source(event, chat.webContents) || !event.senderFrame.url.startsWith(origin + '/')) return
     if (!data || ![data.user, data.project, data.session].every(label)) return reset()
     const { user, project, session } = data
-    if (!hint || user !== hint.user || project !== hint.project || session !== hint.session) {
+    const switched =
+      !hint || user !== hint.user || project !== hint.project || session !== hint.session
+    if (switched) {
       release()
       roots = new Roots(join(app.getPath('userData'), 'local-projects'), origin, data)
       requests = new Requests(
@@ -157,7 +161,14 @@ export async function openTools(options, origin, chatSession) {
       dark: data.dark === true,
     }
     try {
-      send('state', snapshot())
+      const state = snapshot()
+      if (switched) {
+        width = state.preferences.width
+        expanded = false
+        state.expanded = false
+        layout()
+      }
+      send('state', state)
     } catch {
       reset()
     }
@@ -169,13 +180,29 @@ export async function openTools(options, origin, chatSession) {
     if (!source(event, wc) || event.senderFrame.url !== local) throw Error('拒绝访问本机工具')
     if (action === 'state') return snapshot()
     if (action === 'toggle') return toggle()
-    if (action === 'width' && Number.isFinite(args[0])) {
-      width = Math.max(390, Math.min(2600, args[0]))
-      layout()
-      return
-    }
     if (key !== epoch || !roots) throw Error('当前会话已切换')
     const [plugin, id, command, params] = args
+    if (action === 'fold' && visible) {
+      width = roots.view().preferences.width
+      toggle()
+      return
+    }
+    if (action === 'expand' && visible) {
+      expanded = !expanded
+      layout()
+      send('state', snapshot())
+      return
+    }
+    if (action === 'width' && visible && Number.isFinite(args[0])) {
+      const next = Math.round(Math.max(390, Math.min(2600, args[0])))
+      if (args[1] === true) roots.configure({ width: next }, requests.installed)
+      const wasExpanded = expanded
+      expanded = false
+      width = next
+      layout()
+      if (args[1] === true || wasExpanded) send('state', snapshot())
+      return
+    }
     if (action === 'preferences') {
       if (!visible) throw Error('请先打开本机工具')
       roots.configure(args[0], requests.installed)
@@ -309,7 +336,9 @@ export async function openTools(options, origin, chatSession) {
   win.on('resize', layout)
   for (const contents of [wc, chat.webContents]) {
     contents.on('before-input-event', (event, key) => {
-      if ((key.meta || key.control) && key.key?.toLowerCase() === 'j' && key.type === 'keyDown') {
+      const shortcut =
+        key.key?.toLowerCase() === 'j' || (contents === chat.webContents && key.key === '\\')
+      if ((key.meta || key.control) && !key.isComposing && shortcut && key.type === 'keyDown') {
         event.preventDefault()
         if (!key.isAutoRepeat) toggle()
       }

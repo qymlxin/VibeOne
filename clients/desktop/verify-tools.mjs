@@ -114,6 +114,36 @@ try {
   const visible = (label) => panel.getByText(label, { exact: true }).first().waitFor()
   await click('添加工作目录')
   await panel.getByRole('option', { name: '1 · 工程 one' }).waitFor({ state: 'attached' })
+  const outer = panel.getByRole('separator', { name: '调整工具宽度' })
+  const waitForWidth = (width) =>
+    panel.waitForFunction(
+      async (value) => (await localPanel.call('state')).preferences.width === value,
+      width,
+    )
+  await outer.press('ArrowLeft')
+  await waitForWidth(572)
+  await outer.press('ArrowRight')
+  await waitForWidth(540)
+  await click('展开本机工具')
+  await panel.getByRole('button', { name: '还原工具宽度' }).waitFor()
+  await panel.keyboard.press('Escape')
+  await panel.getByRole('button', { name: '展开本机工具' }).waitFor()
+  await outer.press('End')
+  await waitForWidth(2600)
+  await panel.evaluate(async () =>
+    localPanel.call('width', (await localPanel.call('state')).epoch, 540, true),
+  )
+  await outer.press('Home')
+  await panel.waitForFunction(async () => !(await localPanel.call('state')).visible)
+  await chat.keyboard.press(process.platform === 'darwin' ? 'Meta+Backslash' : 'Control+Backslash')
+  await panel.waitForFunction(async () => (await localPanel.call('state')).visible)
+  await panel.mouse.move(2, 80)
+  await panel.mouse.down()
+  await panel.mouse.move(402, 80)
+  await panel.mouse.up()
+  await panel.waitForFunction(async () => !(await localPanel.call('state')).visible)
+  await chat.getByText('Local').click()
+  await waitForWidth(540)
   await click('目录自检')
   await visible('本机工具可用，目录身份一致')
   await panel.getByLabel('筛选本机插件').fill('desktop.terminal')
@@ -303,12 +333,16 @@ try {
   assert.ok(await panel.locator('.pane.secondary .xterm-rows').isVisible())
   await panel.locator('.tabs .pinned button:first-child').click()
   assert.ok(await panel.locator('.pane:not(.secondary) .xterm-rows').isVisible())
-  await panel.evaluate(() => localPanel.call('width', null, 850))
+  await panel.evaluate(async () =>
+    localPanel.call('width', (await localPanel.call('state')).epoch, 850),
+  )
   if (await panel.evaluate(() => innerWidth >= 740)) {
     await panel.locator('.split-grip[aria-orientation="vertical"]').waitFor()
     await shot('tools-split-wide')
   }
-  await panel.evaluate(() => localPanel.call('width', null, 540))
+  await panel.evaluate(async () =>
+    localPanel.call('width', (await localPanel.call('state')).epoch, 540),
+  )
   await click('恢复单栏')
   assert.equal(await panel.locator('.pane:visible').count(), 1)
   assert.ok((await panel.locator('.xterm-rows').textContent()).includes('native-OK'))
