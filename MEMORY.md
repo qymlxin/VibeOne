@@ -1154,3 +1154,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Verified the 14-file kit before installing dependencies and after a clean npm ci on macOS arm64. Both --doctor and --check covered missing keys, each engine separately and both together with synthetic settings, no Host requests and no session files. The targeted node and packaging suite passed 29 checks.
 - The desktop guide distinguishes the default and opt-in macOS launchers and describes all eleven tools including reviewed project skills and local attention indicators.
 - Updated the bilingual comparison with original workflows, supported replacements, personal history recovery, approval limits, independent project scopes and remaining device and distribution checks.
+- Build guidance now covers the two macOS ZIPs and checksums, personal Apps, minimal server, tools, isolated node kit and candidate App catalog.

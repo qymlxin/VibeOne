@@ -1,13 +1,38 @@
-# 原生预览包
+# 构建与核验原生预览包
 
-[English](chat-build.md) · [Host v1](../design/chat/host-v1.zh-CN.md) · [桌面端](../../clients/desktop/README.zh-CN.md)
+[English](chat-build.md) · [桌面端](../../clients/desktop/README.zh-CN.md) · [节点运维指南](../../deploy/chat/node-kit/README.zh-CN.md) · [迁移核对表](main-parity.zh-CN.md)
 
-准备好 macOS 桌面构建环境后，在仓库根目录运行 `npm run desktop:personal` 生成[合装预览包](../design/chat/personal-launch.zh-CN.md)。完整解压 ZIP，双击 Start.command 并保持终端开启。下面的独立 Host 包也可分别构建使用。
+## macOS
 
-在目标 Unix 主机安装仓库依赖、带 wasm32-unknown-unknown 的 Rust 和 Go。在根目录运行 `npm run package:chat`。构建在 dist/chat 下新建目录，分别生成个人包、服务端包、独立工具包和 SHA-256 校验文件。打包空插件目录的全新 Web 构建，不附带任何示例数据库或密钥。[桌面打包](../../clients/desktop/README.zh-CN.md)独立进行。
+在 Mac 上准备根目录依赖和 Rust `wasm32-unknown-unknown` 目标。首次执行 `npm run desktop:prepare`，每次构建执行 `npm run desktop:personal`。核验 ZIP 后完整解压。
 
-把个人包解压到空目录。首次运行 `./vibeone-local init "$HOME/VibeOne-private"`。用 `CHAT_WEB="$PWD/web" ./vibeone-local serve "$HOME/VibeOne-private"` 启动，打开[本地工作台](http://127.0.0.1:4320)，输入私有目录下 owner.key 的内容登录。重启继续使用同一目录。严禁把凭据放进 web。切换或关闭客户端时保持 Host 运行。
+```sh
+(cd clients/desktop/dist && shasum -a 256 -c VibeOne-personal-mac.zip.sha256)
+node clients/desktop/verify-tools.mjs --packaged
+node clients/desktop/verify-workbench.mjs --packaged --release-host
+node clients/desktop/verify-workbench.mjs --packaged --personal-zip
+```
 
-服务端包包含 chat-host 和 web。配置 CHAT_DATABASE_URL、CHAT_CONFIG、CHAT_LISTEN、CHAT_ORIGIN、配置引用的独立密钥环境变量及可选 CHAT_WEB 后运行 ./chat-host。参见[服务端示例](../../deploy/chat/README.zh-CN.md)。可选的执行节点单独安装。工具包包含[命令行接入端](../design/chat/cli.zh-CN.md) vibeone-chat、vibeone-history-import 和 chat-intake。请先预览再确认导入。
+选择 **Start.command** 可使用隔离的聊天窗口，Rust 会持久保留历史。保持终端打开。在本机私下打开 `~/VibeOne-personal-v1/owner.key` 输入访问密钥。只在私人 Mac 上使用 **Start-with-local-data.command** [保留指定本机数据](../design/chat/personal-retain.zh-CN.md)，正常退出桌面时一并停止此次启动的 Host。[流水线](../../.github/workflows/chat.yml)产出的独立工具版 ZIP 需要另行运行 Host 并显式指定 `CHAT_ORIGIN`。
 
-这些开发预览包用于内部评估。校验文件可发现传输差错。独立签名、适用平台的公证、原生依赖再分发审查、系统适配和生产数据验证仍需作为正式发行工作完成。
+## 独立 Unix 包
+
+在目标 Mac 或 Linux 上使用干净的代码副本，准备 Node.js 22.18 以上、npm、Go、含 WebAssembly 目标的 Rust 和本机编译工具。
+
+```sh
+npm ci --ignore-scripts
+rustup target add wasm32-unknown-unknown
+npm run package:chat
+```
+
+进入终端新输出的 `dist/chat` 子目录。macOS 执行 `shasum -a 256 -c SHA256SUMS`，Linux 执行 `sha256sum -c SHA256SUMS`。每份归档各自解压到空目录。五个包的文件名均以 `vibeone-` 开头，末尾有平台标识。
+
+| 包            | 内容与首次使用                                                                                                                                                                                                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `personal`    | [Rust Host](../design/chat/local-host.zh-CN.md)、网页端和八个未启用插件。首次执行 `./vibeone-local init "$HOME/VibeOne-private"`。通过 `CHAT_WEB="$PWD/web" ./vibeone-local serve "$HOME/VibeOne-private"` 启动。只用 `owner.key` 登录[回环地址](http://127.0.0.1:4320/)。 |
+| `server`      | [Go Host](../design/chat/server-host.zh-CN.md)和空插件目录。配置 `CHAT_DATABASE_URL`、`CHAT_CONFIG`、`CHAT_LISTEN`、`CHAT_ORIGIN` 和引用的密钥。设置 `CHAT_WEB` 可托管网页端，省略时只提供接口。参见[部署示例](../../deploy/chat/README.zh-CN.md)。                        |
+| `tools`       | [Rust 命令行](../design/chat/cli.zh-CN.md)、[历史导入工具](../design/chat/history-v2.zh-CN.md)和 [Go 信息接入桥](../design/chat/intake-bridge.zh-CN.md)。在私有备份副本上演练导入。                                                                                        |
+| `apps`        | 相同八个插件的[候选目录](../design/chat/catalog-kit.zh-CN.md)。在服务端使用前需独立审核范围、签名和发布。                                                                                                                                                                  |
+| `node-source` | [执行节点源码](../design/chat/node-kit.zh-CN.md)、锁定的依赖清单和指南。单独在干净环境安装。执行 `node --experimental-strip-types chat/main.ts --doctor` 做静态检查。实际启动可能处理队列任务并产生费用。                                                                  |
+
+包内无客户数据、访问密钥或 SDK 登录状态。校验和用于检查传输完整性。分发前仍需独立核对来源、依赖分发条款、平台支持、签名和公证。
