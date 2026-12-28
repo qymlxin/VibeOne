@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { Roots } from './roots.mjs'
-import { Requests } from './requests.mjs'
+import { Requests, skillProject } from './requests.mjs'
 
 test('the real helper binds reads and replayable snapshots to an active grant', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'vo-check-'))
@@ -598,4 +598,129 @@ test('task integrity, admission, revocation and unchanged states fail closed', a
   assert.equal(roots.artifactCount(current), 3)
   roots.enable('tasks', false)
   await assert.rejects(task('tasks'), /未授权/)
+})
+
+test('a skill list is a separate grant, never a general hidden file permission', async (t) => {
+  const { project, roots, current, jobs, call } = fixture(t)
+  const relative = '.agents/skills/review/SKILL.md'
+  const file = join(project, relative)
+  mkdirSync(join(project, '.agents/skills/review'), { recursive: true })
+  const text = '---\nname: review\ndescription: 查看差异\n---\n仅供查看\n'
+  writeFileSync(file, text)
+  const ask = (action, body) =>
+    jobs.run('skills', current, '/sessions/' + current + '/' + action, body)
+  const prompts = []
+  jobs.confirmChange = (info) => {
+    prompts.push(info)
+    return true
+  }
+  await assert.rejects(ask('skills'), /未授权/)
+  await assert.rejects(call('skills'), /无权限/)
+  await assert.rejects(call('file?path=' + relative))
+  roots.enable('skills', true)
+  for (const route of [
+    'file?path=' + relative,
+    'tree',
+    'changes',
+    'artifacts',
+    'save',
+    'terminal',
+    'tasks',
+  ]) {
+    await assert.rejects(ask(route), /无权限/)
+  }
+  await assert.rejects(ask('skills?path=/'), /仅可查看/)
+  await assert.rejects(ask('skills', { path: relative }), /不接受路径/)
+  await assert.rejects(ask('skill', { key: randomUUID() }), /失效/)
+  assert.deepEqual(prompts, [])
+  const list = await ask('skills')
+  assert.equal(prompts.length, 1)
+  assert.ok(prompts[0].detail.includes('project'))
+  assert.equal(list.entries.length, 1)
+  const [{ key }] = list.entries
+  assert.deepEqual(list, { partial: false, entries: [{ name: 'review', source: 'agents', key }] })
+  await assert.rejects(ask('skill', { key, path: relative }), /失效/)
+  assert.equal(prompts.length, 1)
+  assert.deepEqual(await ask('skill', { key }), { text, description: '查看差异' })
+  assert.equal(prompts.length, 2)
+  assert.ok(prompts[1].detail.includes(relative))
+  assert.ok(!JSON.stringify(prompts).includes(text))
+  await ask('skill', { key })
+  assert.equal(prompts.length, 3)
+  assert.deepEqual(readdirSync(roots.dir), ['roots.json'])
+  assert.ok(!readFileSync(roots.file, 'utf8').includes(key))
+  assert.equal(readFileSync(file, 'utf8'), text)
+  jobs.revoke()
+  await assert.rejects(ask('skill', { key }), /失效/)
+})
+
+test('skill selection is revoked by refresh, cancellation of authority or a file change', async (t) => {
+  const { project, roots, current, jobs } = fixture(t)
+  const dir = join(project, '.claude/skills/check')
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'SKILL.md')
+  writeFileSync(file, 'sample')
+  const ask = (action, body) =>
+    jobs.run('skills', current, '/sessions/' + current + '/' + action, body)
+  roots.enable('skills', true)
+  jobs.confirmChange = () => false
+  await assert.rejects(ask('skills'), /已取消/)
+  jobs.confirmChange = () => true
+  const choose = async () => ({ key: (await ask('skills')).entries[0].key })
+  const old = await choose()
+  const item = await choose()
+  await assert.rejects(ask('skill', old), /失效/)
+  jobs.confirmChange = () => false
+  await assert.rejects(ask('skill', item), /已取消/)
+  jobs.confirmChange = () => {
+    writeFileSync(file, 'new contents')
+    return true
+  }
+  await assert.rejects(ask('skill', item), /已变化/)
+  jobs.confirmChange = () => true
+  writeFileSync(file, 'password = fixture')
+  await assert.rejects(
+    ask('skill', await choose()),
+    (error) => !error.message.includes('fixture') && /安全/.test(error.message),
+  )
+  writeFileSync(file, 'before revocation')
+  const selected = await choose()
+  jobs.confirmChange = () => {
+    jobs.revoke()
+    return true
+  }
+  await assert.rejects(ask('skill', selected), /切换/)
+  await assert.rejects(ask('skill', selected), /失效/)
+  jobs.confirmChange = () => true
+  const active = await choose()
+  jobs.confirmChange = () => {
+    roots.enable('skills', false)
+    return true
+  }
+  await assert.rejects(ask('skill', active), /未授权/)
+})
+
+test('skill approval excludes the home directory, aliases and reserved ancestors', (t) => {
+  const { project, roots } = fixture(t)
+  const home = roots.read().roots[0].path
+  const alias = project + '-link'
+  symlinkSync(project, alias)
+  assert.equal(skillProject(home, home), false)
+  assert.equal(skillProject(home, alias), false)
+  assert.equal(skillProject(home, project + '-missing'), false)
+  for (const path of [
+    '/home/name',
+    '/Users/name',
+    '/root',
+    '/private/var/root',
+    '/System/Applications/demo',
+    '/usr/bin',
+    '/tmp/Example.app/Resources',
+    '/tmp/.claude/subdir',
+    '/tmp/node_modules/foo',
+    home + '/x\u202ey',
+  ]) {
+    assert.equal(skillProject(path, home), false, path)
+  }
+  assert.equal(skillProject(home + '/workspace', home), true)
 })

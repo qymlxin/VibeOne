@@ -332,6 +332,7 @@ export async function openTools(options, origin, chatSession) {
             : undefined,
         )
       } else if (action === 'request') {
+        if (plugin === 'skills' && !current()) throw Error('请先打开本机工具')
         if (plugin === 'editor' && command === '/sessions/' + id + '/save') {
           const root = roots.authorize(id, plugin)
           if (

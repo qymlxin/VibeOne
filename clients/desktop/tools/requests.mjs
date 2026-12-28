@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { writeFileSync, unlinkSync } from 'node:fs'
+import { writeFileSync, unlinkSync, realpathSync } from 'node:fs'
 import { identify, validId, readPrivate, saveJSON } from './roots.mjs'
 import { manage } from './operations.mjs'
 import { task, taskList } from './tasks.mjs'
@@ -40,6 +41,7 @@ const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
   image: ['image'],
+  skills: ['skills', 'skill'],
   tasks: ['tasks', 'begin', 'finish', 'page', 'detail', 'revert', 'discard'],
   fileops: ['file', 'create', 'trash', 'recovery', 'recover', 'external'],
   compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
@@ -50,6 +52,26 @@ function summary({ key, path, created, bytes, truncated }) {
 }
 function reference({ path, dev, ino }) {
   return { path, dev, ino }
+}
+
+// Resolve only the home directory identity for exclusion, never enumerate it.
+// Rust independently pins the approved project and checks every fixed child.
+export function skillProject(path, home = homedir()) {
+  if (
+    !home ||
+    /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/u.test(path) ||
+    /^\/(?:users|home)\/[^/]+$|^\/(?:(?:private\/)?var\/)?root(?:\/|$)/i.test(path) ||
+    /\/(?:\.|[^/]+\.app(?:\/|$)|(?:applications|library|node_modules|codex|claude-code|claude|openai|anthropic|etc|usr|system)(?:\/|$))/i.test(
+      path,
+    )
+  )
+    return false
+  try {
+    const canonical = realpathSync.native(home)
+    return path !== canonical && !canonical.startsWith(path + '/')
+  } catch {
+    return false
+  }
 }
 
 // Storage paths contain only a root UUID and a separate, host-generated body UUID.
@@ -126,9 +148,11 @@ export class Requests {
     this.generation = 0
     this.loading = new Set()
     this.images = 0
+    this.skills = new Map()
   }
   revoke() {
     this.generation++
+    this.skills.clear()
   }
   close() {
     this.revoke()
@@ -170,6 +194,44 @@ export class Requests {
       url.origin !== 'https://local.invalid'
     )
       throw Error('工作区请求无权限')
+    if (plugin === 'skills') {
+      if (endpoint !== '/sessions/' + id + '/' + action || !skillProject(root.path))
+        throw Error('仅可查看受信项目中的技能')
+      return this.change(root, plugin, async (confirm, read) => {
+        if (action === 'skills') {
+          if (body !== undefined) throw Error('技能列表不接受路径')
+          await confirm({
+            message: '列出当前目录的项目技能？',
+            detail:
+              root.path +
+              '\n\n仅检查 .agents/skills 与 .claude/skills 直属目录的名称及文件信息，每处最多 50 项。不读取正文。',
+            button: '列出技能',
+          })
+          this.skills.clear()
+          const { entries, partial } = await read('skills', { operation: 'list' })
+          return {
+            partial,
+            entries: entries.map(({ name, source, stamp }) => {
+              const key = randomUUID()
+              this.skills.set(key, { id, name, source, stamp })
+              return { key, name, source }
+            }),
+          }
+        }
+        const item = this.skills.get(body?.key)
+        if (!item || item.id !== id || Object.keys(body).length !== 1)
+          throw Error('技能选择已失效，请重新列出')
+        const { source, name, stamp } = item
+        await confirm({
+          message: '读取一个项目技能文档？',
+          detail:
+            join(root.path, '.' + source, 'skills', name, 'SKILL.md') +
+            '\n\n仅读取这一份纯文本，最多 64 KiB。请先确认文档不包含敏感信息。不会运行或发送。',
+          button: '读取原文',
+        })
+        return read('skills', { operation: 'document', source, name, stamp })
+      })
+    }
     if (plugin === 'tasks') {
       this.roots.requireDirectory(root)
       const available = (name) =>
