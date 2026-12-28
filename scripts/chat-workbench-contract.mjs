@@ -1,5 +1,6 @@
 // End-to-end against one Rust Host or two Go replicas. The parent harness
 // also checks response shapes and guards every user read against secret leaks.
+import { verifyDecisions } from './chat-decisions-contract.mjs'
 import assert from 'node:assert/strict'
 import { imageFixture } from './chat-fixture.mjs'
 import { randomUUID } from 'node:crypto'
@@ -178,4 +179,5 @@ export async function verifyWorkbench(h) {
   await control('archive', id, true)
   await command(dispatch, { at: peer, status: 409 })
   assert.equal(await poll(peer), null)
+  await verifyDecisions(h)
 }
