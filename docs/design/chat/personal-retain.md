@@ -29,3 +29,9 @@ Use a bounded, versioned file tied to the private Host installation. Validate th
 ## Checks
 
 Use only disposable directories, synthetic records and a local packaged Host. Check explicit consent, cancellation, compact light and dark layouts, default and retained launches, project separation, restart, disabled and cleared Apps, old snapshots, corrupt files, symlinks, concurrent changes, busy listener, closed pipe and renderer failure. Inspect the resulting JSON and confirm that login, trust, cookies, unknown preferences and cache entries never reappear. Confirm the unmodified temporary launcher and the generic desktop still work.
+
+### Startup check for the manual package
+
+Verify the first complete stderr line from the exact child before opening a temporary window. Compare its bytes with the Rust Host's fixed loopback readiness line, including the newline. Never interpret a stream chunk as a line or log the received data. Fail on an unexpected byte, wrong address, missing terminator, closed stream, process exit or deadline. Detach listeners and drain later output. Do not retry the launch or probe another process. This verification helper is excluded from both applications.
+
+A disposable run of 100 extracted Host starts produced 16 split messages. The old first-chunk assertion would have rejected 11 valid launches. The bounded comparison accepted every valid line in the fixture, including all 46 split positions and byte-by-byte delivery. Keep a regression for incomplete and unrelated output.

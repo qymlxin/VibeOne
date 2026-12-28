@@ -8,6 +8,7 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { _electron } from 'playwright'
+import { waitForTemporaryHost } from './verify-ready.mjs'
 
 const origin = 'http://127.0.0.1:4331'
 const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
@@ -125,8 +126,9 @@ export async function verifyRetained({ root, runtime, executablePath }) {
     })
     const closed = once(child, 'close')
     try {
-      const [line] = await once(child.stderr, 'data')
-      assert.ok(line.toString().includes('VibeOne local Host listening on 127.0.0.1:4331'))
+      await waitForTemporaryHost(child)
+      assert.equal(child.exitCode, null)
+      assert.equal(child.signalCode, null)
       const { page } = await open(false)
       assert.ok(
         await page.evaluate(
