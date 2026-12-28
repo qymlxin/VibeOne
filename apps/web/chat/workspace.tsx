@@ -41,6 +41,7 @@ import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
 import { DecisionPanel, useInbox } from './decisions.tsx'
+import { ProjectRows, useProjectOrder } from './switcher.tsx'
 import { PersonalProjects } from './projects.tsx'
 import { NodeOptions } from './node-options.tsx'
 import { DevicePanel } from './devices.tsx'
@@ -130,6 +131,7 @@ export function Workspace({
   const [profile, replaceProfile] = useState(initialProfile)
   const [pid, chooseProject] = useState(profile.projects[0]!.id)
   const project = profile.projects.find((p) => p.id === pid)!
+  const order = useProjectOrder(profile, pid)
   const writable = project.role !== 'viewer',
     admin = project.role === 'admin'
   const [team, setTeam] = useState('chats')
@@ -528,7 +530,13 @@ export function Workspace({
       autoFocus={modal === 'search'}
       value={query}
       aria-label="搜索内容"
-      placeholder={modal === 'search' ? '搜索对话和历史消息' : '按名称搜索'}
+      placeholder={
+        modal === 'search'
+          ? '搜索对话和历史消息'
+          : modal === 'projects'
+            ? '搜索项目名称或 ID'
+            : '按名称搜索'
+      }
       onChange={(e) => filter(e.target.value)}
     />
   )
@@ -892,15 +900,13 @@ export function Workspace({
                   />
                 )}
                 {search}
-                {profile.projects
-                  .filter((p) => match(p.name, query))
-                  .map((p) => (
-                    <button key={p.id} onClick={() => open('', p.id)}>
-                      <span className="grow cut">{p.name}</span>
-                      <small>{p.id}</small>
-                      {p.id === pid && <Check />}
-                    </button>
-                  ))}
+                <ProjectRows
+                  projects={profile.projects}
+                  current={pid}
+                  order={order}
+                  query={query}
+                  open={(p) => open('', p)}
+                />
               </>
             )}
             {(modal === 'search' || modal === 'archive') && (

@@ -238,6 +238,7 @@ try {
         await (await import('./chat-activity.mjs')).verifyActivity(env)
         await (await import('./chat-input-options.mjs')).verifyInputOptions(env)
         await (await import('./chat-startup.mjs')).verifyStartup(env)
+        await (await import('./chat-project-pins.mjs')).verifyProjectPins(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)

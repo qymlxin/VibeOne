@@ -1088,3 +1088,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The real extracted arm64 desktop, bundled Rust Host and web root passed onboarding and plugin activation, draft insertion and disable. CI now verifies the archive checksum and embedded ICNS against the approved four-bar mark.
 - Verified the switcher and display groups prototype at 320, 393, 1040 and 1320 px in Chrome, including keyboard expansion and the label length guard.
 - Verified the interactive splitter prototype in both themes at 320, 760, 1024 and 1280 px before implementation. Preserve fixed rails, pointer reversal, Escape, keyboard controls, responsive sheets and separate widths for navigation, details and comparison.
+- Project switcher uses profile-only rows and scoped, bounded device order. Verified both Hosts, ID filtering, cross-account isolation, keyboard focus after moves, denied storage and 320 px dark layout.

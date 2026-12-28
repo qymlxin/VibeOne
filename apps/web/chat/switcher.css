@@ -1,0 +1,37 @@
+.vo-monogram {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  font: 600 11px/1 system-ui;
+  display: grid;
+  place-items: center;
+  color: white;
+  overflow: hidden;
+}
+.vo-space .vo-monogram {
+  width: 21px;
+  height: 21px;
+  border-radius: 6px;
+  font-size: 10px;
+}
+.vo-project-rows h4 {
+  margin: 4px 6px;
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.vo-project-rows > div {
+  gap: 4px;
+}
+.vo-project-rows button.grow {
+  min-width: 0;
+  text-align: left;
+  padding: 8px 6px;
+}
+.vo-project-rows small {
+  max-width: 27%;
+}
+.vo-project-rows button[aria-pressed='true'],
+.vo-project-rows button[aria-current='page'] svg {
+  color: var(--selected-fg);
+}

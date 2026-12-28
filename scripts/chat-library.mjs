@@ -37,7 +37,7 @@ export async function verifyLibrary({ tmp, origin, admin, kind }) {
     await page.locator('input[name=key]').fill(admin)
     await click('连接')
     await click('切换项目，当前 VibeOne')
-    await page.getByRole('button', { name: /实验空间/ }).click()
+    await page.getByRole('button', { name: '实验空间 TEST', exact: true }).click()
     await click('个人资料库')
     await page.getByRole('button', { name: /历史群聊样例/ }).click()
     await expect(page.locator('.vo-reader article')).toHaveCount(12)

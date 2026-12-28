@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { Avatar } from './avatar.tsx'
 import { engineName, type Project, type Agent, type Session } from './host.ts'
+import { Monogram } from './switcher.tsx'
 import { Brand } from './ui.tsx'
 
 type Destination =
@@ -394,6 +395,7 @@ export function Navigation(props: NavigationProps) {
             )}
           </div>
           <button className="vo-space" onClick={() => dialog('projects')} aria-label="选择项目">
+            <Monogram project={project} />
             <i className={props.online ? 'online' : ''} />
             <span className="cut">{project.name}</span>
             <ChevronRight size={13} />
