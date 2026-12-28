@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { writeFileSync, unlinkSync } from 'node:fs'
 import { identify, validId, readPrivate, saveJSON } from './roots.mjs'
 import { manage } from './operations.mjs'
+import { task, taskList } from './tasks.mjs'
 
 export function nativeRead(binary, root, action, body, signal) {
   return new Promise((resolve, reject) => {
@@ -39,6 +40,7 @@ const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
   image: ['image'],
+  tasks: ['tasks', 'begin', 'finish', 'page', 'detail', 'revert', 'discard'],
   fileops: ['file', 'create', 'trash', 'recovery', 'recover', 'external'],
   compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
   changes: ['changes', 'file', 'diff', 'history'],
@@ -149,7 +151,7 @@ export class Requests {
           root.path +
           '\n\n主仓库 ' +
           repo.path +
-          '\n\n仅供变更审阅与提交记录读取所需的 Git 元数据。可在变更中解除关联，停用插件也会移除本项目的关联。',
+          '\n\n仅供变更审阅、提交记录和获准的本机任务读取必要 Git 元数据。可在变更中解除关联，停用变更插件也会移除本项目的关联。',
         button: '授权读取',
       })
       const result = await read('link', { repository: reference(repo) })
@@ -168,6 +170,24 @@ export class Requests {
       url.origin !== 'https://local.invalid'
     )
       throw Error('工作区请求无权限')
+    if (plugin === 'tasks') {
+      this.roots.requireDirectory(root)
+      const available = (name) =>
+        this.installed?.has(name) && this.roots.read().enabled.includes(name)
+      if (action === 'tasks') return taskList(this.roots, id, !!available('fileops'))
+      return this.change(root, plugin, (confirm, read) =>
+        task({
+          roots: this.roots,
+          root,
+          action,
+          body,
+          confirm,
+          read,
+          available,
+          backup: (data) => capture(this.roots, root, randomUUID(), data),
+        }),
+      )
+    }
     if (plugin === 'fileops' && action !== 'file') {
       this.roots.requireDirectory(root)
       if (action === 'recovery') {

@@ -470,3 +470,132 @@ test('image previews do not confer file, Git or mutation grants', async (t) => {
   }
   await assert.rejects(request('image?path=example.png'), /有效/)
 })
+
+function taskFixture(t) {
+  const setup = operations(t)
+  const { project, current, roots, jobs } = setup
+  const git = (...args) =>
+    execFileSync(
+      '/usr/bin/git',
+      ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args],
+      {
+        cwd: project,
+        env: { PATH: '/usr/bin:/bin', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+      },
+    )
+  git('init', '-q', '-b', 'main')
+  git('add', 'sample.txt')
+  git('commit', '-qm', 'initial')
+  roots.enable('tasks', true)
+  const task = (action, body, instance = jobs) =>
+    instance.run('tasks', current, '/sessions/' + current + '/' + action, body)
+  jobs.installed = new Set(['tasks', 'fileops'])
+  jobs.confirmChange = () => true
+  return { ...setup, task, git }
+}
+
+test('task reviews survive commits and restart, compare dirty baselines, retain backups and undo one reviewed path', async (t) => {
+  const { jobs, roots, current, project, file, call, task, git, open, manage } = taskFixture(t)
+  writeFileSync(file, 'before dirty\n')
+  const removed = join(project, 'missing.md')
+  const added = join(project, 'added.txt')
+  writeFileSync(removed, 'was present')
+  writeFileSync(join(project, '.env'), 'unlisted')
+  const body = { title: 'Local review', scope: '.' }
+  await assert.rejects(call('begin', body), /无权限/)
+  await assert.rejects(task('begin', { ...body, scope: '../' }), /范围/)
+  jobs.confirmChange = () => false
+  await assert.rejects(task('begin', body), /取消/)
+  assert.equal((await task('tasks')).records.length, 0)
+  jobs.confirmChange = () => true
+  const { key } = await task('begin', body)
+  await assert.rejects(task('begin', body), /先结束/)
+  await assert.rejects(task('page', { key, page: 0 }), /尚未/)
+  assert.equal(roots.artifactCount(current), 1)
+  assert.throws(() => roots.change('remove', current), /重新确认/)
+  const restart = new Requests(jobs.binary, open(), null, () => true)
+  assert.equal((await task('tasks', null, restart)).records[0].title, body.title)
+  writeFileSync(file, 'after\n')
+  git('add', 'sample.txt')
+  git('commit', '-qm', 'during review')
+  writeFileSync(added, 'new')
+  writeFileSync(join(project, 'binary'), Buffer.from([0, 1]))
+  unlinkSync(removed)
+  const result = await task('finish', { key }, restart)
+  assert.equal(result.changes, 4)
+  assert.equal(result.retained, false)
+  assert.equal(readdirSync(roots.dir).filter((file) => file.endsWith('.task')).length, 1)
+  const page = await task('page', { key, page: 0 })
+  assert.deepEqual(
+    page.changes.map((x) => x.path),
+    ['added.txt', 'binary', 'missing.md', 'sample.txt'],
+  )
+  assert.equal(page.changes[1].preview, false)
+  assert.ok(!JSON.stringify(page).includes('before dirty'))
+  const review = async (path) => {
+    const row = await task('detail', { key, path })
+    return { key, path, before: row.before?.digest ?? null, after: row.after?.digest ?? null }
+  }
+  const diff = await task('detail', { key, path: 'sample.txt' })
+  assert.equal(diff.before.text, 'before dirty\n')
+  assert.equal(diff.after.text, 'after\n')
+  const restore = await review('sample.txt')
+  await assert.rejects(task('revert', { ...restore, before: 'bad' }), /核对/)
+  writeFileSync(file, 'unreviewed')
+  await assert.rejects(task('revert', restore), /不同/)
+  assert.deepEqual(await task('detail', { key, path: 'sample.txt' }), diff)
+  writeFileSync(file, 'after\n')
+  jobs.confirmChange = () => false
+  await assert.rejects(task('revert', restore), /取消/)
+  assert.equal(readFileSync(file, 'utf8'), 'after\n')
+  jobs.confirmChange = () => true
+  await task('revert', restore)
+  assert.equal(readFileSync(file, 'utf8'), 'before dirty\n')
+  assert.equal(git('show', ':sample.txt').toString(), 'after\n')
+  assert.equal((await call('snapshot', (await call('saved'))[0])).text, 'after\n')
+  assert.equal(readFileSync(added, 'utf8'), 'new')
+  const undoAdd = await review('added.txt')
+  roots.enable('fileops', false)
+  await assert.rejects(task('revert', undoAdd), /文件操作/)
+  roots.enable('fileops', true)
+  await task('revert', undoAdd)
+  assert.equal((await manage('recovery'))[0].path, 'added.txt')
+  const undoDelete = await review('missing.md')
+  writeFileSync(removed, 'collision')
+  await assert.rejects(task('revert', undoDelete), /存在/)
+  assert.equal(readFileSync(removed, 'utf8'), 'collision')
+  unlinkSync(removed)
+  await task('revert', undoDelete)
+  assert.equal(readFileSync(removed, 'utf8'), 'was present')
+  await assert.rejects(task('revert', await review('binary')), /核对/)
+  await task('discard', { key })
+  assert.equal((await task('tasks')).records.length, 0)
+  assert.ok(!readdirSync(roots.dir).some((path) => path.endsWith('.task')))
+  assert.equal(readFileSync(file, 'utf8'), 'before dirty\n')
+})
+
+test('task integrity, admission, revocation and unchanged states fail closed', async (t) => {
+  const { jobs, roots, current, task } = taskFixture(t)
+  const body = { title: 'Simple', scope: 'sample.txt' }
+  jobs.confirmChange = () => {
+    jobs.revoke()
+    return true
+  }
+  await assert.rejects(task('begin', body), /切换/)
+  jobs.confirmChange = () => true
+  const pending = await task('begin', body)
+  const [slot] = readdirSync(roots.dir).filter((path) => path.endsWith('.task'))
+  writeFileSync(join(roots.dir, slot), '{}')
+  await assert.rejects(task('finish', pending), /不完整/)
+  await task('discard', pending)
+  for (let i = 0; i < 3; i++) {
+    const item = await task('begin', body)
+    const finished = await task('finish', item)
+    assert.equal(finished.changes, 0)
+    assert.equal((await task('page', { key: item.key, page: 0 })).total, 0)
+  }
+  await assert.rejects(task('begin', body), /已满/)
+  assert.equal(roots.artifactCount(current), 3)
+  roots.enable('tasks', false)
+  await assert.rejects(task('tasks'), /未授权/)
+})

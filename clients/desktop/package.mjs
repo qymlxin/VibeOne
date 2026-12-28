@@ -38,6 +38,7 @@ try {
       'pty.mjs',
       'requests.mjs',
       'roots.mjs',
+      'tasks.mjs',
       'window.mjs',
     ]) {
       copyFileSync(join(root, 'tools', item), join(dir, 'tools', item))

@@ -196,7 +196,41 @@ export class Roots {
   }
   artifactCount(id) {
     if (!this.read().roots.some((r) => r.id === id)) throw Error('目录未授权')
-    return this.artifacts(id).length + this.recovery(id).length
+    return this.artifacts(id).length + this.recovery(id).length + this.tasks(id).length
+  }
+  taskIndex(id) {
+    if (!validId(id)) throw Error('目录标识无效')
+    return join(this.dir, id + '.tasks.json')
+  }
+  tasks(id) {
+    const rows = loadJSON(this.taskIndex(id), [])
+    const receipt = (item) =>
+      validId(item?.id) && typeof item.digest === 'string' && /^[a-f0-9]{64}$/.test(item.digest)
+    const counts = (data) =>
+      [data?.files, data?.omitted, data?.metadata].every(
+        (value) => Number.isSafeInteger(value) && value >= 0,
+      )
+    if (
+      !Array.isArray(rows) ||
+      rows.length > 3 ||
+      new Set(rows.map((row) => row?.key)).size !== rows.length ||
+      !rows.every(
+        (row) =>
+          validId(row?.key) &&
+          typeof row.title === 'string' &&
+          typeof row.scope === 'string' &&
+          Number.isSafeInteger(row.started) &&
+          receipt(row.basis) &&
+          counts(row.before) &&
+          (!row.report ||
+            (receipt(row.report) &&
+              counts(row.after) &&
+              Number.isSafeInteger(row.ended) &&
+              Number.isSafeInteger(row.changes))),
+      )
+    )
+      throw Error('无法读取本机任务列表')
+    return rows
   }
   recoveryIndex(id) {
     if (!validId(id)) throw Error('目录标识无效')

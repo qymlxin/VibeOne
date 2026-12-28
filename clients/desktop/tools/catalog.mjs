@@ -6,10 +6,11 @@ export const policies = {
   fileops: ['workspace.read', 'workspace.manage', 'desktop.editor'],
   compare: ['workspace.read', 'artifact.write', 'workspace.edit'],
   image: ['workspace.read'],
+  tasks: ['workspace.read', 'git.read', 'artifact.write', 'workspace.edit'],
   terminal: ['workspace.read', 'desktop.terminal'],
   browser: ['desktop.browser'],
 }
-export const localApps = new Set(['editor', 'compare', 'fileops', 'image'])
+export const localApps = new Set(['editor', 'compare', 'fileops', 'image', 'tasks'])
 export function checked(name, m) {
   if (
     !Object.hasOwn(policies, name) ||

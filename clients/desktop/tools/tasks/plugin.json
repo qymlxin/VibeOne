@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.tasks",
+  "version": "0.1.0",
+  "name": "本机任务记录",
+  "permissions": ["workspace.read", "git.read", "artifact.write", "workspace.edit"],
+  "panels": [{ "id": "tasks", "title": "本机任务" }]
+}

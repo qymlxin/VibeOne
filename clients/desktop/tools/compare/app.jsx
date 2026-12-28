@@ -1,46 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { PierreDiff } from 'vibeone-plugins/changes/src/PierreCode.jsx'
+import { Comparison } from '../TextReview.jsx'
 import { ArrowLeft, Trash2, RefreshCw } from 'lucide-react'
 
 const info = (row) =>
   new Date(row.created).toLocaleString() + ' · ' + row.bytes.toLocaleString() + ' B'
-const limit = (text) => text.length > 40000 || text.split('\n', 1001).length > 1000
-function Comparison({ pair }) {
-  const { original, snapshot, item } = pair
-  const [raw, toggle] = useState(false)
-  if (original === snapshot) return <p role="status">快照与当前文件完全一致。</p>
-  // Large generated files and newline-only edits need a bounded, unambiguous preview.
-  const basic =
-    limit(original) ||
-    limit(snapshot) ||
-    original.replaceAll('\r', '') === snapshot.replaceAll('\r', '')
-  return (
-    <>
-      <div className="path-line">
-        <small>快照 → 当前文件</small>
-        {!basic && (
-          <button onClick={() => toggle(!raw)}>{raw ? '查看差异' : '查看完整文本'}</button>
-        )}
-      </div>
-      {basic || raw ? (
-        [
-          ['快照', snapshot],
-          ['当前文件', original],
-        ].map(([label, text]) => (
-          <div key={label} className="plain-review">
-            <small>
-              {label} · {new TextEncoder().encode(text).length} B ·{' '}
-              {text.endsWith('\n') ? '末尾有换行' : '末尾无换行'}
-            </small>
-            <pre tabIndex={0}>{text.replaceAll('\r', '␍') || '（空文件）'}</pre>
-          </div>
-        ))
-      ) : (
-        <PierreDiff path={item.path} oldText={snapshot} newText={original} />
-      )}
-    </>
-  )
-}
 function Compare({ sessionId, request, fileTarget, onTitle }) {
   const api = '/sessions/' + sessionId + '/'
   const [rows, list] = useState([])

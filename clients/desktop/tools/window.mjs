@@ -147,6 +147,7 @@ export async function openTools(options, origin, chatSession) {
         },
         confirmChange,
       )
+      requests.installed = new Set(catalog.map((app) => app.name))
     }
     hint = {
       user,
@@ -196,11 +197,11 @@ export async function openTools(options, origin, chatSession) {
       if (count) {
         const { response } = await dialog.showMessageBox(win, {
           type: 'question',
-          message: '保留本机副本与恢复区并解除目录关联？',
+          message: '保留本机记录并解除目录关联？',
           detail:
             '此目录仍有 ' +
             count +
-            ' 份本机副本或恢复记录。可先取消，在文件操作中恢复文件，或在产物面板移除副本。重新授权同一目录后可查看保留的内容。',
+            ' 份本机副本、任务或恢复记录。可先取消，在文件操作中恢复文件，或移除不需要的记录。重新授权同一目录后可查看保留的内容。',
           buttons: ['取消', '保留并解除关联'],
           defaultId: 0,
           cancelId: 0,
