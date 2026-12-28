@@ -1,0 +1,32 @@
+.lookup {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+  border-block: 1px solid var(--border);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.lookup .lookup-hit {
+  display: block;
+  width: 100%;
+  padding: 9px;
+  line-height: 1.6;
+}
+.lookup .lookup-text {
+  display: block;
+  margin-top: 4px;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.lookup mark {
+  border-radius: 2px;
+  color: var(--selected-fg);
+  background: var(--selected);
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  .lookup button {
+    min-height: 42px;
+  }
+}
