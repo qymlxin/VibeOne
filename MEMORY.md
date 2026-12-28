@@ -1081,3 +1081,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The combined lab checks live, legacy and changed input declarations on the drained node, then restores the fixture for client verification.
 - Isolate optional panels and Markdown formatting. Two-host 503 simulations preserved editing, escaped plain text, details and navigation despite four missing resources.
 - The offline parser rejected the shorthand API version. Switched to the required literal. All eight Apps pass syntax checks and the two-host diagnostics flow still passes.
+- Linux checks build and test the optional CLI parser and preflight every repository App without running it. Verified all eight sources and both default and optional separation.

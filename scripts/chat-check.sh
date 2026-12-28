@@ -36,3 +36,14 @@ for project in local-host history-import workspace-tools chat-cli; do
     cargo test --locked
   )
 done
+
+# The parser remains a development feature. Keep the distributed CLI lean.
+(
+  cd crates/chat-cli
+  cargo clippy --locked --all-targets --features app-syntax -- -D warnings
+  cargo test --locked --features app-syntax
+  cargo build --locked --features app-syntax --target-dir target
+)
+for app in "$PWD"/examples/chat-plugins/*; do
+  crates/chat-cli/target/debug/vibeone-chat plugins check "$app" --syntax
+done
