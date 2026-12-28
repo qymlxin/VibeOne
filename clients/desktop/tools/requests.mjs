@@ -41,6 +41,7 @@ const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
   image: ['image'],
+  reader: ['file'],
   skills: ['skills', 'skill'],
   tasks: ['tasks', 'begin', 'finish', 'page', 'detail', 'revert', 'discard'],
   fileops: ['file', 'create', 'trash', 'recovery', 'recover', 'external'],
@@ -291,6 +292,13 @@ export class Requests {
       query: url.searchParams.get('query') ?? '',
       text: url.searchParams.get('text') === 'true',
     }
+    if (
+      plugin === 'reader' &&
+      (body !== undefined ||
+        endpoint !== '/sessions/' + id + '/file?path=' + encodeURIComponent(input.path) ||
+        !/\.(?:md|mdx|markdown|html?|svg)$/i.test(input.path))
+    )
+      throw Error('文档阅读只接受单个 Markdown、HTML 或 SVG 相对路径')
     if (plugin === 'changes' && action !== 'file' && root.repository)
       input.repository = reference(root.repository)
     const controller = new AbortController()
@@ -308,6 +316,11 @@ export class Requests {
       const active = this.roots.authorize(id, plugin)
       if (plugin === 'changes' && active.repository?.id !== root.repository?.id)
         throw Error('主仓库关联已变化')
+      if (
+        plugin === 'reader' &&
+        (result.truncated || result.binary || typeof result.text !== 'string')
+      )
+        throw Error('只支持 256 KiB 以内的完整 UTF-8 文档')
       if (action !== 'artifacts') return result
       this.roots.requireDirectory(root)
       if (plugin === 'compare' && (result.truncated || result.binary))

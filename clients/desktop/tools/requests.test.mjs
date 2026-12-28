@@ -724,3 +724,45 @@ test('skill approval excludes the home directory, aliases and reserved ancestors
   }
   assert.equal(skillProject(home + '/workspace', home), true)
 })
+
+test('the optional reader gets one complete text document under the active root', async (t) => {
+  const { roots, current, jobs, project } = fixture(t)
+  const send = (name, data) =>
+    jobs.run('reader', current, '/sessions/' + current + '/' + name, data)
+  const read = (path) => send('file?path=' + encodeURIComponent(path))
+  writeFileSync(join(project, 'guide.md'), '# Project')
+  await assert.rejects(read('guide.md'), /未授权/)
+  roots.enable('reader', true)
+  assert.equal((await read('guide.md')).text, '# Project')
+  for (const ext of ['markdown', 'MDX', 'htm', 'HTML', 'svg']) {
+    const path = '本机 文件.' + ext
+    writeFileSync(join(project, path), 'preview')
+    assert.equal((await read(path)).path, path)
+  }
+  for (const name of [
+    'tree',
+    'changes',
+    'save',
+    'image',
+    'skill',
+    'history',
+    'artifacts',
+    'search',
+  ])
+    await assert.rejects(send(name), /无权限/)
+  await assert.rejects(read('sample.txt'), /只接受/)
+  await assert.rejects(send('file?path=guide.md&path=another.md'), /只接受/)
+  await assert.rejects(send('file?path=guide.md', {}), /只接受/)
+  await assert.rejects(read('../guide.md'))
+  symlinkSync(join(project, 'guide.md'), join(project, 'link.md'))
+  await assert.rejects(read('link.md'))
+  writeFileSync(join(project, 'binary.html'), Buffer.from([0, 255, 1]))
+  await assert.rejects(read('binary.html'), /UTF-8/)
+  writeFileSync(join(project, 'huge.md'), 'a'.repeat(256 * 1024 + 1))
+  await assert.rejects(read('huge.md'), /256 KiB/)
+  const pending = read('guide.md')
+  roots.enable('reader', false)
+  await assert.rejects(pending, /未授权/)
+  await assert.rejects(read('guide.md'), /未授权/)
+  assert.equal(roots.artifacts(current).length, 0)
+})
