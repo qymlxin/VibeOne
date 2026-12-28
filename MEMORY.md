@@ -1000,3 +1000,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Search only authorized prompt and reply excerpts. Keep terms out of SQL, use four read slots and probe 32 rows before continuing. Cross-replica and 25,000-turn race tests passed. A separate 48-client in-process load probe measured P95 of about 2 ms for common hits and 67 ms for a sparse first window, excluding gateways.
 - On a disposable Rust Host, a literal multilingual JSON search returned 20 + 1 matches, rejected an idempotency key and sent no query text through the URL. The CLI plan uses bounded stdin and explicit continuation.
 - Expose paged lookup to the main client with no query data in URLs, no cookie identity and no mutation receipt. Four browser-client unit tests passed.
+- The reading-window prototype exercised focus, previous and next, unavailable entries, draft retention and latest at 320, 393, 1040 and 1320 px before implementation.
