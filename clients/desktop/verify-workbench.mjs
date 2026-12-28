@@ -15,7 +15,7 @@ const base = fileURLToPath(new URL('./', import.meta.url))
 const root = mkdtempSync(join(tmpdir(), 'vo-access-'))
 const data = join(root, 'owner')
 const project = join(root, 'local-project')
-const personal = process.argv.includes('--personal-zip')
+const personal = process.argv.includes('--manual-zip')
 const runtime = join(root, 'VibeOne Personal/runtime')
 const local = personal
   ? join(runtime, 'vibeone-local')
@@ -41,12 +41,12 @@ let host, desktop
 try {
   if (personal) {
     if (!packaged || process.platform !== 'darwin')
-      throw Error('Personal preview requires a packaged macOS build')
+      throw Error('Manual preview requires a packaged macOS build')
     const dist = join(base, 'dist')
-    execFileSync('/usr/bin/shasum', ['-a', '256', '-c', 'VibeOne-personal-mac.zip.sha256'], {
+    execFileSync('/usr/bin/shasum', ['-a', '256', '-c', 'VibeOne-manual-mac.zip.sha256'], {
       cwd: dist,
     })
-    execFileSync('/usr/bin/ditto', ['-x', '-k', join(dist, 'VibeOne-personal-mac.zip'), root])
+    execFileSync('/usr/bin/ditto', ['-x', '-k', join(dist, 'VibeOne-manual-mac.zip'), root])
     const { checkKit } = await import('../../scripts/chat-catalog-kit.mjs')
     const contents = join(runtime, 'VibeOne.app/Contents')
     const icon = execFileSync(
@@ -59,7 +59,7 @@ try {
       readFileSync(join(base, 'dist/vibeone.icns')).equals(
         readFileSync(join(contents, 'Resources', icon)),
       ),
-      'Personal archive must carry the approved brand mark',
+      'Manual archive must carry the approved brand mark',
     )
     await checkKit(join(runtime, 'web'), 'personal')
     await checkKit(join(base, '../../apps/web/chat/dist'))
