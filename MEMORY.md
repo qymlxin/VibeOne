@@ -1040,3 +1040,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The opt-in app-syntax checker accepted six existing Apps and the generated sample and rejected bad syntax, imports, undeclared registrations and oversized trees. Default and optional release builds passed 52 and 53 tests respectively plus Clippy. The default dependency tree excludes parser packages.
 - Updated both personal tools to preview the new 660 px panel width. Retested the wide flow in light and dark while preserving the 320 px layout.
 - Added the opt-in Journal with only storage.local, explicit save, search, favorites and manual plain-text selection. Verified SDK cleanup, rejected writes, real two-tab conflict recovery as an unsaved copy, narrow layout, disable, reactivation and confirmed local erase using an isolated Rust Host.
+- Use a disposable context per scenario to exercise competing App edits in two tabs of the same temporary profile.

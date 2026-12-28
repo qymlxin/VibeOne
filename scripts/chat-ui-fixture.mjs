@@ -7,10 +7,11 @@ export async function scenario({ origin, peer, admin, viewer, node }, example) {
   const browser = await chromium.launch({ channel: process.env.VIBEONE_BROWSER || undefined })
   try {
     const errors = []
-    const page = await browser.newPage({
+    const context = await browser.newContext({
       viewport: { width: 1280, height: 760 },
       reducedMotion: 'reduce',
     })
+    const page = await context.newPage()
     page.setDefaultTimeout(12000)
     page.on('pageerror', (e) => errors.push(e.message))
     const button = (name) => page.getByRole('button', { name, exact: true })
