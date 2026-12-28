@@ -612,3 +612,66 @@ small,
   font-size: 12px;
   margin-block: 6px;
 }
+.launch-bar .new-tool {
+  margin-left: 4px;
+  box-shadow: 1px 0 var(--border);
+  color: var(--primary);
+}
+.tool-picker {
+  background: var(--bg);
+  color: var(--fg);
+  border-radius: 12px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  width: min(470px, calc(100% - 24px));
+  box-shadow: 0 20px 60px #10182829;
+}
+.tool-picker::backdrop {
+  background: #0005;
+}
+.tool-picker header {
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.tool-picker input {
+  border: none;
+  flex: 1;
+  background: var(--bg-subtle);
+}
+.tool-options {
+  max-height: 58vh;
+  padding: 6px;
+  overflow: auto;
+}
+.tool-options button {
+  width: 100%;
+  padding: 8px;
+  justify-content: start;
+  gap: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.tool-options button:focus-visible {
+  background: var(--selected);
+}
+.tool-options small {
+  display: block;
+  font-size: 11px;
+}
+.tool-options > small,
+.tool-options > p,
+.tool-picker footer {
+  padding: 6px 10px;
+  color: var(--muted);
+}
+.tool-options > small {
+  font-weight: 600;
+}
+.tool-picker footer {
+  font-size: 11px;
+  border-top: 1px solid var(--border);
+}

@@ -24,11 +24,13 @@ import {
   Square,
   X,
   Minus,
+  Plus,
 } from 'lucide-react'
 import { catalog } from 'pinned-panels'
 import { AppTab, deliver } from './runtime.jsx'
 import { Supplement } from './supplements.jsx'
 import { Preferences } from './Preferences.jsx'
+import { ToolPicker } from './ToolPicker.jsx'
 import '../../../apps/web/chat/palette.css'
 import './panel.css'
 
@@ -217,10 +219,15 @@ function Workspace({ state }) {
   const split = active !== 'manager' && !!companion
   const [failure, fail] = useState('')
   const [filter, find] = useState('')
+  const [picker, pick] = useState(false)
   const [busy, wait] = useState(false)
   const { theme, accent } = state.preferences
   const dark = theme === 'follow' ? hint.dark : theme === 'dark'
   const root = roots.find((r) => r.id === current)
+  const names = [
+    ...catalog.filter((app) => enabled.includes(app.name)).map((app) => app.name),
+    ...Object.keys(extra).filter((name) => enabled.includes(extra[name])),
+  ]
   const filtered = catalog.filter(({ name, manifest }) =>
     [manifest.name, manifest.id, tools[name][2], ...manifest.permissions]
       .join(' ')
@@ -228,6 +235,9 @@ function Workspace({ state }) {
       .includes(filter.trim().toLowerCase()),
   )
   const bar = useRef()
+  useEffect(() => {
+    if (!state.visible) pick(false)
+  }, [state.visible])
   useEffect(() => {
     function onKey(event) {
       if (
@@ -237,11 +247,15 @@ function Workspace({ state }) {
         event.target.closest?.('.interactive-terminal')
       )
         return
-      if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        pick((current) => !current)
+      } else if ((event.ctrlKey || event.metaKey) && event.key === '\\') {
         event.preventDefault()
         void api.call('toggle')
       } else if (
         event.key === 'Escape' &&
+        !picker &&
         state.expanded &&
         !event.target.closest?.('input,textarea,select,[contenteditable]')
       ) {
@@ -251,7 +265,7 @@ function Workspace({ state }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [state.expanded, epoch])
+  }, [state.expanded, epoch, picker])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
     document.documentElement.dataset.accent = accent
@@ -299,6 +313,17 @@ function Workspace({ state }) {
   function select(id) {
     if (id === companion) pin(active === 'manager' ? undefined : active)
     show(id)
+  }
+  function moveTab(event, index) {
+    const previous = (index + tabs.length - 1) % tabs.length
+    const next = (index + 1) % tabs.length
+    const target = { ArrowRight: next, ArrowLeft: previous, Home: 0, End: tabs.length - 1 }[
+      event.key
+    ]
+    if (!Number.isInteger(target)) return
+    event.preventDefault()
+    select(tabs[target].id)
+    bar.current.querySelectorAll('button[aria-pressed]')[target]?.focus()
   }
   function toggleSplit() {
     if (split) return pin(undefined)
@@ -381,12 +406,17 @@ function Workspace({ state }) {
         </button>
       </header>
       <nav className="launch-bar">
+        <button
+          className="new-tool"
+          aria-label="查找本机工具"
+          title="查找工具或标签 · ⌘/Ctrl K"
+          onClick={() => pick(true)}
+        >
+          <Plus />
+        </button>
         <div className="launch">
           {!enabled.length && <small>先在本机插件中启用工具</small>}
-          {catalog.filter((t) => enabled.includes(t.name)).map((t) => launcher(t.name))}
-          {Object.keys(extra)
-            .filter((t) => enabled.includes(extra[t]))
-            .map(launcher)}
+          {names.map(launcher)}
         </div>
         <button
           aria-label="本机插件"
@@ -401,9 +431,13 @@ function Workspace({ state }) {
       {tabs.length > 0 && (
         <nav className="tab-bar">
           <div className="tabs" ref={bar}>
-            {tabs.map((t) => (
+            {tabs.map((t, index) => (
               <span key={t.id} className={split && companion === t.id ? 'pinned' : undefined}>
-                <button aria-pressed={t.id === active} onClick={() => select(t.id)}>
+                <button
+                  aria-pressed={t.id === active}
+                  onKeyDown={(e) => moveTab(e, index)}
+                  onClick={() => select(t.id)}
+                >
                   {t.title || tools[t.name][1]}
                 </button>
                 <button onClick={() => close(t.id)} aria-label={'关闭' + tools[t.name][1]}>
@@ -527,7 +561,7 @@ function Workspace({ state }) {
                 <AppTab
                   state={state}
                   tab={tab}
-                  active={visible}
+                  active={visible && !picker}
                   edit={edit}
                   dark={dark}
                   open={open}
@@ -543,6 +577,17 @@ function Workspace({ state }) {
         </span>
         <span>{busy ? '正在处理…' : '本机 · ⌘/Ctrl J'}</span>
       </footer>
+      {picker && (
+        <ToolPicker
+          tools={tools}
+          names={names}
+          tabs={tabs}
+          root={root}
+          dismiss={() => pick(false)}
+          open={open}
+          select={select}
+        />
+      )}
     </div>
   )
 }
