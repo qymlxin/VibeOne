@@ -1052,3 +1052,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Checked eight recent project tabs, bounded read-only comparisons and explicit draft recovery in a light and dark prototype down to 320px.
 - The private lifecycle test occasionally received a TCP reset after a complete unauthorized POST response. Send each small request together and validate HTTP status, unique length, exact bytes and parsed JSON. All 35 focused repeats and the full crate suite passed.
 - Protect imported histories and require a same-origin project administrator with an exact title, timestamp and turn count. In one transaction delete only directly owned chat data and retain receipts. Verified replay, rollback, identity and pending work guards with synthetic SQLite databases.
+- Both the Rust Host and the replicated Go Host now exercise the seven-App catalog, including board transitions and notebook edits in isolated browser storage.
