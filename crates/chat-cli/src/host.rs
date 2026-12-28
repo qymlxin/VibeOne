@@ -92,6 +92,12 @@ enum Endpoint {
     Server(tls::Server),
 }
 
+enum Operation<'a> {
+    Get,
+    Lookup(&'a [u8]),
+    Command(Uuid, &'a [u8]),
+}
+
 pub struct Host {
     origin: String,
     endpoint: Endpoint,
@@ -143,15 +149,23 @@ impl Host {
         matches!(self.endpoint, Endpoint::Local(_))
     }
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
-        self.request(path, None).await
+        self.request(path, Operation::Get).await
     }
-    pub async fn request<T: DeserializeOwned>(
+    pub async fn command<T: DeserializeOwned>(
         &self,
         path: &str,
-        post: Option<(Uuid, &[u8])>,
+        key: Uuid,
+        bytes: &[u8],
     ) -> Result<T> {
+        self.request(path, Operation::Command(key, bytes)).await
+    }
+    pub async fn lookup<T: DeserializeOwned>(&self, base: &str, bytes: &[u8]) -> Result<T> {
+        self.request(&format!("{base}/lookup"), Operation::Lookup(bytes))
+            .await
+    }
+    async fn request<T: DeserializeOwned>(&self, path: &str, op: Operation<'_>) -> Result<T> {
         timeout(Duration::from_secs(12), async {
-            let public = path == catalog::PATH && post.is_none();
+            let public = path == catalog::PATH && matches!(op, Operation::Get);
             let mut req = Request::builder()
                 .uri(path)
                 .header("Host", self.origin.split_once("://").ok_or(ORIGIN)?.1)
@@ -162,14 +176,17 @@ impl Host {
             } else if !public {
                 return Err(INVALID);
             }
-            let body = if let Some((key, bytes)) = post {
-                req = req
-                    .method("POST")
-                    .header("Idempotency-Key", key.to_string())
-                    .header("Content-Type", "application/json");
-                Bytes::copy_from_slice(bytes)
-            } else {
-                Bytes::new()
+            let body = match op {
+                Operation::Get => Bytes::new(),
+                Operation::Lookup(bytes) | Operation::Command(_, bytes) => {
+                    req = req
+                        .method("POST")
+                        .header("Content-Type", "application/json");
+                    if let Operation::Command(key, _) = op {
+                        req = req.header("Idempotency-Key", key.to_string());
+                    }
+                    Bytes::copy_from_slice(bytes)
+                }
             };
             let req = req.body(Full::new(body)).map_err(|_| INVALID)?;
             let response = match &self.endpoint {
@@ -188,7 +205,13 @@ impl Host {
                 429 => return Err("Host busy. Retry later."),
                 _ => return Err("Host rejected the request."),
             }
-            let limit = if public { 1 << 20 } else { 16 << 20 };
+            let limit = if public {
+                1 << 20
+            } else if matches!(op, Operation::Lookup(_)) {
+                128 << 10
+            } else {
+                16 << 20
+            };
             let bytes = Limited::new(response.into_body(), limit)
                 .collect()
                 .await

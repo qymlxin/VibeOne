@@ -88,7 +88,7 @@ pub(super) async fn run(host: &Host, me: &Me, args: &[String], retry: Option<Uui
     let bytes = serde_json::to_vec(&request).map_err(|_| INVALID)?;
     let key = retry.unwrap_or_else(Uuid::new_v4);
     eprintln!("Request UUID {key}");
-    let receipt: Receipt = host.request(PATH, Some((key, &bytes))).await?;
+    let receipt: Receipt = host.command(PATH, key, &bytes).await?;
     if request.get("id").is_some_and(|prior| prior != &receipt.id) {
         return Err("Unexpected project receipt.");
     }

@@ -4,6 +4,7 @@ mod commands;
 mod decisions;
 mod host;
 mod library;
+mod lookup;
 mod personal;
 mod view;
 use view::{Me, Page, Space, clean};
@@ -52,6 +53,7 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   library PROJECT [OFFSET]
   document PROJECT DOCUMENT [OFFSET]
   history PROJECT SESSION [BEFORE]
+  lookup PROJECT [BEFORE_UUID] < query.txt
   send PROJECT SESSION AGENT < draft.txt
   attach PROJECT SESSION [AGENT]
 
@@ -95,7 +97,7 @@ impl Client {
         eprintln!("Request UUID {key}");
         let result: Receipt = self
             .host
-            .request(&format!("{}/commands", self.base), Some((key, &bytes)))
+            .command(&format!("{}/commands", self.base), key, &bytes)
             .await?;
         println!("{}", uuid(&result.id)?);
         Ok(())
@@ -264,6 +266,7 @@ async fn run(args: &[String]) -> Result<()> {
         ("review", [id]) => return decisions::review::run(&client, &me, project, id).await,
         ("inbox", []) => return decisions::show(&client).await,
         ("queue", [id]) => return commands::queue::show(&client, id).await,
+        ("lookup", args) => return lookup::run(&client, project, args).await,
         ("history", [id, tail @ ..]) if tail.len() <= 1 => {
             let page = client.page(id, tail.first().map(String::as_str)).await?;
             page.session.show();

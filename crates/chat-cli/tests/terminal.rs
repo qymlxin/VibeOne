@@ -374,3 +374,6 @@ mod personal;
 
 #[path = "cases/decisions.rs"]
 mod decisions;
+
+#[path = "cases/lookup.rs"]
+mod lookup;

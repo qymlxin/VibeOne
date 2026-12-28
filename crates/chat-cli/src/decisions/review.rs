@@ -115,11 +115,7 @@ async fn submit(
             return Err(STALE);
         }
         terminal.display(&format!("Request UUID {key}"))?;
-        match client
-            .host
-            .request::<Receipt>(&path, Some((key, &bytes)))
-            .await
-        {
+        match client.host.command::<Receipt>(&path, key, &bytes).await {
             Ok(receipt) if body["id"] == receipt.id => {
                 return terminal.display("Decision recorded. Check the turn for the tool outcome.");
             }
