@@ -22,7 +22,7 @@ struct Config {
 struct User {
     id: String,
     #[serde(rename = "key")]
-    _key: String,
+    key: String,
     #[serde(rename = "name")]
     _name: String,
 }
@@ -34,7 +34,7 @@ struct Project {
     #[serde(rename = "name")]
     _name: String,
     #[serde(rename = "runnerKey")]
-    _runner_key: Option<String>,
+    runner_key: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -51,7 +51,26 @@ fn id() -> String {
     Uuid::new_v4().to_string()
 }
 
-pub fn private_config(config_path: &Path, project_id: &str, owner: &str) -> Result<Vec<u8>> {
+#[derive(PartialEq)]
+pub struct Scope {
+    pub proof: String,
+    project: String,
+    registered: bool,
+}
+
+fn default_personal(config: &Config) -> bool {
+    matches!(config.users.as_slice(),[u] if u.id=="owner" && u.key=="CHAT_OWNER")
+        && matches!(config.projects.as_slice(),[p] if p.id=="VO"
+            && p.runner_key.as_deref()==Some("CHAT_NODE")
+            && matches!(p.members.as_slice(),[m] if m.id=="owner" && m.role=="admin"))
+}
+
+pub fn private_config(
+    target: &Path,
+    config_path: &Path,
+    project_id: &str,
+    owner: &str,
+) -> Result<Scope> {
     require(
         group::safe_text(project_id, 256, false) && group::safe_text(owner, 256, false),
         TARGET,
@@ -67,30 +86,67 @@ pub fn private_config(config_path: &Path, project_id: &str, owner: &str) -> Resu
         TARGET,
     )?;
     let mut projects = config.projects.iter().filter(|p| p.id == project_id);
-    let project = projects.next().ok_or(TARGET)?;
-    require(
-        projects.next().is_none()
-            && project.members.len() == 1
-            && project.members[0].id == owner
-            && project.members[0].role == "admin",
-        TARGET,
-    )?;
-    Ok(raw)
+    let registered = if let Some(project) = projects.next() {
+        require(
+            projects.next().is_none()
+                && matches!(project.members.as_slice(),[m] if m.id==owner && m.role=="admin"),
+            TARGET,
+        )?;
+        false
+    } else {
+        // Only the standard private-directory layout can extend its original
+        // project through this registry. Do not inspect any key file.
+        require(
+            owner == "owner"
+                && default_personal(&config)
+                && project_id.len() == 33
+                && project_id.starts_with('P')
+                && project_id[1..]
+                    .bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+                && config_path.file_name().is_some_and(|n| n == "host.json")
+                && target == config_path.with_file_name("chat.sqlite"),
+            TARGET,
+        )?;
+        private(config_path, true)?;
+        private(target, true)?;
+        true
+    };
+    Ok(Scope {
+        proof: digest(&[config_path.as_os_str().as_encoded_bytes(), &raw]),
+        project: project_id.to_owned(),
+        registered,
+    })
 }
-pub fn compatible(db: &Connection, project: &str, identity: &str) -> Result<()> {
-    let valid: bool = db
-        .query_row(
-            "SELECT (SELECT application_id FROM pragma_application_id)=1448035121
+
+impl Scope {
+    pub fn check(&self, db: &Connection) -> Result<()> {
+        if self.registered {
+            let (owner, archived): (String, i64) = db
+                .query_one(
+                    "SELECT owner,archived FROM vo_personal_projects WHERE id=?1 COLLATE BINARY",
+                    [&self.project],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .map_err(|_| TARGET)?;
+            require(owner == "owner" && archived == 0, TARGET)?;
+        }
+        let valid: bool = db
+            .query_row(
+                "SELECT (SELECT application_id FROM pragma_application_id)=1448035121
     AND (SELECT user_version FROM pragma_user_version)=1
     AND (SELECT count(*) FROM sqlite_schema WHERE type='table'
      AND name IN ('agents','sessions','members','turns','nodes','receipts'))=6
     AND EXISTS(SELECT 1 FROM agents WHERE project=?1 AND id='steward' AND engine='codex')",
-            [project],
-            |r| r.get(0),
-        )
-        .map_err(|_| TARGET)?;
-    require(valid, TARGET)?;
+                [&self.project],
+                |r| r.get(0),
+            )
+            .map_err(|_| TARGET)?;
+        require(valid, TARGET)
+    }
+}
 
+pub fn unused(db: &Connection, identity: &str) -> Result<()> {
     for table in ["vo_legacy_archives", "vo_library"] {
         let exists: bool = db
             .query_row(
@@ -144,13 +200,14 @@ impl Archive {
             legacy::plain(&self.title, 240) && !self.title.contains(char::is_control),
             TARGET,
         )?;
-        private_config(&self.config, &self.project, &self.owner)?;
+        let scope = private_config(&self.target, &self.config, &self.project, &self.owner)?;
         let turns = source.pairs()?;
         let latest = turns.iter().map(|v| v.finished).max().ok_or(PAIRS)?;
         let payload = serde_json::to_vec(&turns).map_err(|_| INVALID)?;
-        let file_id = file_id(&self.target)?;
+        let revision = file_id(&self.target)?;
         let plan = digest(&[
-            file_id.as_bytes(),
+            revision.as_bytes(),
+            scope.proof.as_bytes(),
             b"archive-v1",
             source.confirmation_source(),
             &source.revision.to_be_bytes(),
@@ -165,7 +222,8 @@ impl Archive {
         result["turns"] = json!(turns.len());
         result["confirmation"] = json!(plan);
         let preview = database(&self.target, false)?;
-        compatible(&preview, &self.project, &source.identity)?;
+        scope.check(&preview)?;
+        unused(&preview, &source.identity)?;
         drop(preview);
         let Some(confirm) = confirm else {
             return Ok(());
@@ -175,7 +233,13 @@ impl Archive {
         let tx = db
             .transaction_with_behavior(TransactionBehavior::Exclusive)
             .map_err(|_| TARGET)?;
-        compatible(&tx, &self.project, &source.identity)?;
+        require(
+            private_config(&self.target, &self.config, &self.project, &self.owner)? == scope
+                && file_id(&self.target)? == revision,
+            CONFIRM,
+        )?;
+        scope.check(&tx)?;
+        unused(&tx, &source.identity)?;
         tx.execute_batch(RECEIPTS).map_err(|_| TARGET)?;
         let session = id();
         let agent = id();

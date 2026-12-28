@@ -54,6 +54,32 @@ fn selected(path: &str) -> Result<PathBuf> {
     }
     raw.canonicalize().map_err(|_| FILE)
 }
+fn private(path: &Path, writable: bool) -> Result<()> {
+    require(cfg!(unix), FILE)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let user = rustix::process::geteuid().as_raw();
+        let meta = path.symlink_metadata().map_err(|_| FILE)?;
+        let dir = path
+            .parent()
+            .ok_or(FILE)?
+            .symlink_metadata()
+            .map_err(|_| FILE)?;
+        require(
+            meta.is_file()
+                && meta.uid() == user
+                && meta.nlink() == 1
+                && (meta.mode() & 0o7777 == 0o600 || (!writable && meta.mode() & 0o7777 == 0o400))
+                && dir.is_dir()
+                && dir.uid() == user
+                && dir.mode() & 0o7777 == 0o700,
+            FILE,
+        )?;
+    }
+    Ok(())
+}
+
 fn absent(path: &Path) -> bool {
     matches!(path.symlink_metadata(), Err(e) if e.kind()==std::io::ErrorKind::NotFound)
 }

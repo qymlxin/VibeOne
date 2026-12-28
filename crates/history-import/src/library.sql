@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS vo_library (
     count INTEGER NOT NULL CHECK(count BETWEEN 1 AND 5000),
     source_hash TEXT UNIQUE NOT NULL
 );
-CREATE INDEX IF NOT EXISTS vo_library_recent ON vo_library(project,owner,updated DESC,id DESC);
+CREATE INDEX IF NOT EXISTS vo_library_recent ON vo_library(project,owner,updated DESC,id);
 
 CREATE TABLE IF NOT EXISTS vo_library_entries (
     archive TEXT NOT NULL,

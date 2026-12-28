@@ -349,3 +349,163 @@ fn missing_final_snapshot_or_ambiguous_assets_fail_closed() {
         run(&mut command(dir, "--session"), None, false);
     }
 }
+
+const PROJECT: &str = "P0123456789abcdef0123456789abcdef";
+
+fn extra(tmp: &TempDir, legacy: bool) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_vibeone-history-import"));
+    cmd.current_dir(tmp.path()).env_clear();
+    if legacy {
+        cmd.args(["--source", "desktop-v2", "--archive-engine", "codex"]);
+    } else {
+        cmd.arg("archive-desktop");
+    }
+    cmd.args([
+        "--backup",
+        DB,
+        "--session",
+        ID,
+        "--title",
+        "Recovered",
+        "--target",
+        TARGET,
+        "--config",
+        "host.json",
+        "--owner",
+        "owner",
+        "--project",
+        PROJECT,
+    ]);
+    cmd
+}
+
+fn registry() -> TempDir {
+    let tmp = direct();
+    let db = Connection::open(tmp.path().join(TARGET)).unwrap();
+    db.execute_batch(include_str!("../../../local-host/src/dispatch.sql"))
+        .unwrap();
+    db.execute_batch("CREATE TABLE vo_personal_projects(id TEXT PRIMARY KEY,owner TEXT NOT NULL,name TEXT NOT NULL,archived INTEGER NOT NULL,revision INTEGER NOT NULL)").unwrap();
+    db.execute(
+        "INSERT INTO agents VALUES (?1,'steward','管家','项目协调','codex')",
+        [PROJECT],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO vo_personal_projects VALUES (?1,'owner','Example',0,1)",
+        [PROJECT],
+    )
+    .unwrap();
+    tmp
+}
+
+#[test]
+fn private_project_imports_preserve_dispatch_tables_and_require_an_active_registry_row() {
+    for legacy in [false, true] {
+        let tmp = registry();
+        let path = tmp.path().join(TARGET);
+        let plan = run(&mut extra(&tmp, legacy), None, true);
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("UPDATE vo_personal_projects SET archived=1,revision=2")
+            .unwrap();
+        drop(db);
+        run(
+            &mut extra(&tmp, legacy),
+            plan["confirmation"].as_str(),
+            false,
+        );
+        run(&mut extra(&tmp, legacy), None, false);
+        let db = Connection::open(&path).unwrap();
+        db.execute_batch("UPDATE vo_personal_projects SET archived=0,revision=3")
+            .unwrap();
+        drop(db);
+        let plan = run(&mut extra(&tmp, legacy), None, true);
+        run(
+            &mut extra(&tmp, legacy),
+            plan["confirmation"].as_str(),
+            true,
+        );
+        let db = Connection::open(&path).unwrap();
+        let table = if legacy { "sessions" } else { "vo_library" };
+        let project: String = db
+            .query_one(&format!("SELECT project FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(project, PROJECT);
+        for t in ["turn_meta", "turn_order", "turn_images"] {
+            assert_eq!(
+                db.query_one(&format!("SELECT count(*) FROM {t}"), [], |r| r
+                    .get::<_, i64>(0))
+                    .unwrap(),
+                0
+            );
+        }
+        assert_eq!(
+            db.query_one("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
+    }
+}
+
+#[test]
+fn registry_cannot_grant_import_access_outside_the_personal_configuration() {
+    let tmp = registry();
+    let cfg = tmp.path().join("host.json");
+    let original = fs::read_to_string(&cfg).unwrap();
+    for replacement in [
+        original.replace("CHAT_OWNER", "OTHER"),
+        original.replace("CHAT_NODE", "OTHER"),
+        original.replace("\"VO\"", "\"OTHER\""),
+        original.replace("\"admin\"", "\"viewer\""),
+        original.replace(
+            "\"users\":[",
+            r#""users":[{"id":"other","name":"Other","key":"TEST"},"#,
+        ),
+    ] {
+        fs::write(&cfg, replacement).unwrap();
+        run(&mut extra(&tmp, false), None, false);
+    }
+    fs::write(&cfg, &original).unwrap();
+    for sql in [
+        "UPDATE vo_personal_projects SET owner='other'",
+        "UPDATE vo_personal_projects SET id=upper(id)",
+        "DELETE FROM agents WHERE project!='VO'",
+        "DROP TABLE vo_personal_projects",
+    ] {
+        let tmp = registry();
+        let db = Connection::open(tmp.path().join(TARGET)).unwrap();
+        db.execute_batch(sql).unwrap();
+        drop(db);
+        run(&mut extra(&tmp, false), None, false);
+    }
+}
+
+#[test]
+fn private_project_selection_keeps_explicit_multi_project_configs_independent() {
+    let tmp = registry();
+    let db = Connection::open(tmp.path().join(TARGET)).unwrap();
+    db.execute_batch("DROP TABLE vo_personal_projects").unwrap();
+    drop(db);
+    let cfg = tmp.path().join("host.json");
+    let mut settings: Value = serde_json::from_slice(&fs::read(&cfg).unwrap()).unwrap();
+    settings["users"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"viewer","name":"Viewer","key":"ANOTHER"}));
+    settings["projects"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":PROJECT,"name":"Private","members":[{"id":"owner","role":"admin"}]}));
+    fs::write(&cfg, settings.to_string()).unwrap();
+    let preview = run(&mut extra(&tmp, false), None, true);
+    settings["projects"][1]["members"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"viewer","role":"viewer"}));
+    fs::write(&cfg, settings.to_string()).unwrap();
+    run(
+        &mut extra(&tmp, false),
+        preview["confirmation"].as_str(),
+        false,
+    );
+    run(&mut extra(&tmp, false), None, false);
+}

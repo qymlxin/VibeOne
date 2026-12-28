@@ -92,32 +92,6 @@ impl Document {
     }
 }
 
-fn private(path: &Path, writable: bool) -> Result<()> {
-    require(cfg!(unix), FILE)?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        let user = rustix::process::geteuid().as_raw();
-        let meta = path.symlink_metadata().map_err(|_| FILE)?;
-        let dir = path
-            .parent()
-            .ok_or(FILE)?
-            .symlink_metadata()
-            .map_err(|_| FILE)?;
-        require(
-            meta.is_file()
-                && meta.uid() == user
-                && meta.nlink() == 1
-                && (meta.mode() & 0o7777 == 0o600 || (!writable && meta.mode() & 0o7777 == 0o400))
-                && dir.is_dir()
-                && dir.uid() == user
-                && dir.mode() & 0o7777 == 0o700,
-            FILE,
-        )?;
-    }
-    Ok(())
-}
-
 struct Location {
     backup: PathBuf,
     target: PathBuf,
@@ -127,7 +101,7 @@ struct Location {
 }
 
 impl Location {
-    fn verify(&self) -> Result<Vec<u8>> {
+    fn verify(&self) -> Result<target::Scope> {
         require(
             self.backup != self.target && self.config != self.target && self.backup != self.config,
             FILE,
@@ -140,7 +114,7 @@ impl Location {
             self.backup.metadata().map_err(|_| FILE)?.len() <= 512 << 20,
             LIMIT,
         )?;
-        target::private_config(&self.config, &self.project, &self.owner)
+        target::private_config(&self.target, &self.config, &self.project, &self.owner)
     }
 
     fn save(
@@ -148,13 +122,13 @@ impl Location {
         docs: &[Document],
         confirmation: Option<String>,
         file_id: &str,
-        cfg: &[u8],
+        scope: &target::Scope,
     ) -> Result<String> {
         let revision = target::file_id(&self.target)?;
         let plan = digest(&[
             b"vo-library-v1",
             revision.as_bytes(),
-            cfg,
+            scope.proof.as_bytes(),
             self.backup.as_os_str().as_encoded_bytes(),
             file_id.as_bytes(),
             self.target.as_os_str().as_encoded_bytes(),
@@ -164,8 +138,9 @@ impl Location {
             &serde_json::to_vec(&docs).map_err(|_| INVALID)?,
         ]);
         let preview = database(&self.target, false)?;
+        scope.check(&preview)?;
         for doc in docs {
-            target::compatible(&preview, &self.project, &doc.source_hash)?;
+            target::unused(&preview, &doc.source_hash)?;
         }
         drop(preview);
         let Some(confirm) = confirmation else {
@@ -177,15 +152,16 @@ impl Location {
             .transaction_with_behavior(TransactionBehavior::Exclusive)
             .map_err(|_| TARGET)?;
         require(
-            self.verify()? == cfg
+            self.verify()? == *scope
                 && target::file_id(&self.backup)? == file_id
                 && target::file_id(&self.target)? == revision,
             CONFIRM,
         )?;
+        scope.check(&tx)?;
         tx.execute_batch(include_str!("library.sql"))
             .map_err(|_| TARGET)?;
         for doc in docs {
-            target::compatible(&tx, &self.project, &doc.source_hash)?;
+            target::unused(&tx, &doc.source_hash)?;
             doc.save(&tx, &self.project, &self.owner)?;
         }
         tx.commit().map_err(|_| TARGET)?;
