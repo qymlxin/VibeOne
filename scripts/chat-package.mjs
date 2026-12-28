@@ -1,15 +1,8 @@
 // Build on the target platform. Keep generated runtime data outside the source tree.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { checkKit, populateKit } from './chat-catalog-kit.mjs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -24,9 +17,13 @@ const run = (cwd, name, args) => execFileSync(name, args, { cwd, stdio: 'inherit
 const sums = []
 try {
   const web = 'apps/web/chat/dist'
-  const catalog = JSON.parse(readFileSync(join(web, 'assets/apps/catalog.json'), 'utf8'))
-  if (catalog.apps.length || readdirSync(join(web, 'assets/apps')).length !== 1)
-    throw Error('Expected a clean web build')
+  await checkKit(web)
+  function archive(name, dir, entries) {
+    const file = 'vibeone-' + name + '-' + suffix + '.tar.gz'
+    const path = join(artifacts, file)
+    run(dir, 'tar', ['-czf', path, ...entries])
+    sums.push(createHash('sha256').update(readFileSync(path)).digest('hex') + '  ' + file)
+  }
   for (const [name, programs] of Object.entries({
     personal: ['vibeone-local'],
     server: ['chat-host'],
@@ -56,12 +53,18 @@ try {
         ])
       }
     }
-    if (name !== 'tools') cpSync(web, join(dir, 'web'), { recursive: true })
-    const file = 'vibeone-' + name + '-' + suffix + '.tar.gz'
-    const path = join(artifacts, file)
-    run(dir, 'tar', ['-czf', path, ...programs, ...(name === 'tools' ? [] : ['web'])])
-    sums.push(createHash('sha256').update(readFileSync(path)).digest('hex') + '  ' + file)
+    if (name !== 'tools') {
+      const copy = join(dir, 'web')
+      cpSync(web, copy, { recursive: true })
+      if (name === 'personal') {
+        await populateKit(copy)
+        // This standalone candidate has no trust policy or operator signature.
+        archive('apps', join(copy, 'assets'), ['apps'])
+      } else await checkKit(copy)
+    }
+    archive(name, dir, [...programs, ...(name === 'tools' ? [] : ['web'])])
   }
+  await checkKit(web)
   writeFileSync(join(artifacts, 'SHA256SUMS'), sums.join('\n') + '\n')
   console.log('Native chat preview packages:', artifacts)
 } finally {

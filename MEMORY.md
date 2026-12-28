@@ -1084,3 +1084,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Linux checks build and test the optional CLI parser and preflight every repository App without running it. Verified all eight sources and both default and optional separation.
 - Rehearsed deterministic staging in two isolated roots. Personal archives can include eight disabled Apps while web and server builds stay empty. Operators review and sign separately.
 - A dedicated build stage checks empty roots and eight explicit grants, module digests and file types. Rejected extra, reordered, mis-scoped, modified, missing and linked artifacts.
+- Unpacked all four native arm64 archives and checked SHA-256. The personal web root contains eight optional Apps, matching the unsigned review archive byte for byte. Generic web and server roots stayed empty.
