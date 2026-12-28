@@ -1,5 +1,7 @@
 //! Independent terminal access point for a running Host v1.
 mod host;
+mod view;
+use view::{Me, Page, Space, clean};
 
 use host::Host;
 use serde::Deserialize;
@@ -16,6 +18,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 const INVALID: &str = "Invalid command or identifier. Run vibeone-chat --help.";
 const READ_ONLY: &str = "This project is read-only.";
 const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
+  status [PROJECT]
   projects
   list PROJECT
   new PROJECT AGENT[,AGENT] TITLE
@@ -27,61 +30,10 @@ For local HTTP set CHAT_KEY_FILE. For HTTPS set CHAT_SERVER_FILE.\nCHAT_ORIGIN m
 Retry only the same new or send request. A send can start billable work.";
 
 #[derive(Deserialize)]
-struct Me {
-    projects: Vec<Project>,
-}
-#[derive(Deserialize)]
-struct Project {
-    id: String,
-    name: String,
-    role: String,
-}
-#[derive(Deserialize)]
-struct Space {
-    agents: Vec<Agent>,
-    sessions: Vec<Session>,
-}
-#[derive(Deserialize)]
-struct Agent {
-    id: String,
-    name: String,
-    engine: String,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Session {
-    id: String,
-    title: String,
-    agent_ids: Vec<String>,
-    queued: u64,
-    paused: bool,
-    archived: bool,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Page {
-    session: Session,
-    turns: Vec<Turn>,
-    has_more: bool,
-}
-#[derive(Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-struct Turn {
-    seq: u64,
-    author: String,
-    text: String,
-    agent_id: String,
-    status: String,
-    answer: String,
-}
-#[derive(Deserialize)]
 struct Receipt {
     id: String,
 }
 
-fn clean(text: &str) -> String {
-    text.chars().map(|c| if c.is_control() || matches!(c,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{2028}'..='\u{202e}'|'\u{2066}'..='\u{2069}'){'�'}else{c}).collect()
-}
 fn uuid(s: &str) -> Result<Uuid> {
     let id = Uuid::try_parse(s).map_err(|_| INVALID)?;
     if id.to_string() != s {
@@ -152,51 +104,6 @@ impl Client {
     }
 }
 
-impl Session {
-    fn show(&self) {
-        println!(
-            "{}  {}  [{}]  queued={}{}{}",
-            clean(&self.id),
-            clean(&self.title),
-            clean(&self.agent_ids.join(",")),
-            self.queued,
-            if self.paused { " paused" } else { "" },
-            if self.archived { " archived" } else { "" }
-        );
-    }
-}
-impl Page {
-    fn show(&self, previous: &[Turn]) {
-        if self.has_more
-            && previous.is_empty()
-            && let Some(first) = self.turns.first()
-        {
-            println!("Older history before {}", first.seq)
-        }
-        if let (Some(last), Some(first)) = (previous.last(), self.turns.first())
-            && first.seq > last.seq.saturating_add(1)
-        {
-            println!("History gap. Read history before {}", first.seq);
-        }
-        for t in &self.turns {
-            if previous.contains(t) {
-                continue;
-            }
-            println!(
-                "#{} [{}] {} > {}  {}",
-                t.seq,
-                clean(&t.status),
-                clean(&t.author),
-                clean(&t.agent_id),
-                clean(&t.text)
-            );
-            if !t.answer.is_empty() {
-                println!("  {}", clean(&t.answer));
-            }
-        }
-    }
-}
-
 // Block only this input reader, leaving the current-thread network loop free.
 fn lines() -> mpsc::Receiver<String> {
     let (tx, rx) = mpsc::channel(1);
@@ -232,6 +139,7 @@ async fn attach(client: &Client, id: &str, who: Option<&String>) -> Result<()> {
     page.session.show();
     page.show(&[]);
     let mut previous = page.turns;
+    let mut summary = page.session;
     let mut input = lines();
     let mut pending = None;
     let mut refresh = time::interval(Duration::from_secs(2));
@@ -241,7 +149,9 @@ async fn attach(client: &Client, id: &str, who: Option<&String>) -> Result<()> {
         tokio::select! {
             _=refresh.tick()=>{
                 let page=client.page(id,None).await?;
+                if page.session!=summary {page.session.show()}
                 page.show(&previous);
+                summary=page.session;
                 previous=page.turns;
             }
             next=input.recv()=>{
@@ -283,6 +193,10 @@ async fn run(args: &[String]) -> Result<()> {
     }
     let host = Host::load()?;
     let me: Me = host.get("/v1/me").await?;
+    if cmd == "status" && params.is_empty() {
+        println!("host={}  projects={}", clean(&me.host), me.projects.len());
+        return Ok(());
+    }
     if cmd == "projects" && params.is_empty() {
         for p in me.projects {
             println!("{}  {}  {}", clean(&p.id), clean(&p.name), clean(&p.role))
@@ -311,18 +225,12 @@ async fn run(args: &[String]) -> Result<()> {
         write: matches!(access.role.as_str(), "admin" | "member"),
     };
     match (cmd.as_str(), rest) {
-        ("list", []) => {
+        ("list" | "status", []) => {
             let space: Space = client.host.get(&format!("{}/space", client.base)).await?;
-            for a in space.agents {
-                println!(
-                    "@{}  {}  {}",
-                    clean(&a.id),
-                    clean(&a.name),
-                    clean(&a.engine)
-                )
-            }
-            for s in space.sessions {
-                s.show()
+            if cmd == "status" {
+                space.status(&me.host, access)
+            } else {
+                space.show()
             }
         }
         ("history", [id, tail @ ..]) if tail.len() <= 1 => {
