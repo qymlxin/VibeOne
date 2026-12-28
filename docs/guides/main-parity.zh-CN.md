@@ -19,9 +19,10 @@
 
 ## 本机工具
 
-[工具版](../../clients/desktop/README.zh-CN.md)有 11 个可选插件，离线本机视图与联网聊天分开。基础桌面、网页和配对设备没有本机桥接。每个项目最多选 32 个互不嵌套的目录，按会话记住选择。只有节点管理员能绑定[实际执行目录](../design/chat/session-roots.zh-CN.md)。
+[工具版](../../clients/desktop/README.zh-CN.md)有 12 个可选插件，离线本机视图与联网聊天分开。基础桌面、网页和配对设备没有本机桥接。每个项目最多选 32 个互不嵌套的目录，按会话记住选择。只有节点管理员能绑定[实际执行目录](../design/chat/session-roots.zh-CN.md)。
 
 - 文件、编辑、图片和文件操作支持浏览、检索、限量预览、核对后编辑文本、新建文本、受控恢复和打开已批准的编辑器。[产物](../design/chat/artifacts.zh-CN.md)和[对比](../design/chat/desktop-review.zh-CN.md)使用本机明文，请另留备份。
+- [文档阅读](../design/chat/desktop-reader.zh-CN.md)恢复 Markdown 排版、离线 HTML 阅读和独立 SVG 图片预览。被省略的内容可切换源码查看。不会执行 HTML 内的 CSS、表单与脚本。本机链接需明确点选，不执行 MDX。
 - 变更插件支持暂存区与工作区差异、最近提交，以及单独核准的链接工作树和符合标准布局的吸收式子模块。[任务](../design/chat/desktop-tasks.zh-CN.md)可手动记录前后快照，按文件逐一核对恢复。扫描不能判断变更作者，不自动提交、合并或回滚。
 - 终端以本机用户身份运行真实 Shell，能离开选中目录。脱离终端的进程可能继续运行。浏览器使用临时分区，支持页签内批注。[技能](../design/chat/desktop-skills.zh-CN.md)两次授权后查看选中的项目文档。[本机提醒](../design/chat/desktop-alerts.zh-CN.md)单独启用，只显示当前会话观察到的变化。
 - [个人启动器](../design/chat/personal-launch.zh-CN.md)分别启动 Rust 与 Electron。[保留模式](../design/chat/personal-retain.zh-CN.md)正常退出时仅保存指定偏好、已提交的随手记和看板数据。请勿存放密钥。

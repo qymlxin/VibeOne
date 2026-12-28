@@ -6,7 +6,7 @@
 
 先读[迁移清单](docs/guides/main-parity.zh-CN.md)、[工作台](docs/design/chat/continuity.zh-CN.md)和[验收边界](docs/guides/chat-status.zh-CN.md)。保留原四横条。网页、Electron、Rust CLI 和后续客户端各自独立接入。单线程 Rust Host 与私有 SQLite 负责个人项目，Go 副本与 PostgreSQL 负责团队项目。Host 管理授权、项目历史、持久队列以及每个项目同时一份的执行租约。[交付产品](docs/design/delivery/product.zh-CN.md)独立管理业务数据、凭据和审批。
 
-可选功能优先采用经过审查的 App。八个聊天插件、11 个本机工具和独立的[官方 SDK 执行节点](deploy/chat/node-kit/README.zh-CN.md)分别配置。不接 ACP，不借用 OAuth，不共享凭据，不直调模型接口，不替换运行时，不增加其他模型通道。Codex 和 Claude Agent SDK 凭据不得进入展示层或任何插件。启动计费节点前先核对队列。
+可选功能优先采用经过审查的 App。八个聊天插件、12 个本机工具和独立的[官方 SDK 执行节点](deploy/chat/node-kit/README.zh-CN.md)分别配置。不接 ACP，不借用 OAuth，不共享凭据，不直调模型接口，不替换运行时，不增加其他模型通道。Codex 和 Claude Agent SDK 凭据不得进入展示层或任何插件。启动计费节点前先核对队列。
 
 运行 `npm run demo:chat` 体验临时项目。用 `npm run verify:chat` 验证双 Host 和 SDK 替身。CLI、macOS 工作区、个人启动器另有[实包验证步骤](docs/guides/chat-build.zh-CN.md)。保留旧版备份，只导入受支持的副本，不搬运凭据和模型状态。真实 SDK 试用、手机真机验收、商业签名及生产就绪仍需验证。下方试点交接属于上一阶段。
 
@@ -1172,3 +1172,4 @@
 - 文档阅读复用 Rust 文件操作。真实临时目录测试通过，覆盖类型、大小、二进制、链接、拒绝无关操作和读取中收回权限。
 - 为可选文档解析线程锁定 Marked 和 parse5。三项测试覆盖 GFM、无交互 HTML、相对链接范围、SVG 图片模式，以及深度、大小和节点上限。
 - 阅读器成为第 12 个可选本机工具。在真实 Electron 下用 390 像素深色与 540 像素浅色验证导航、空文件、受限内容、GFM 和 SVG。四种裁剪构建只有选中阅读器时才带解析线程与依赖声明。
+- 桌面说明和迁移清单更新为 12 个可选本机工具。离线阅读不执行页面、不加载外部资源，可切换源码核对省略内容。

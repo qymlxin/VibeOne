@@ -37,13 +37,14 @@ npm run desktop:bundle
 | [文件操作](../../docs/design/chat/desktop-review.zh-CN.md) | 经逐次确认，在已有目录新建 UTF-8 文本、用获准的外部编辑器打开，或将本人持有的文本移入本机恢复区。限 256 KiB。恢复区须在同一文件系统，仅在原路径空闲时还原。清除应用数据前请先恢复。       |
 | 快照对比                                                   | 记录文本快照或打开完整的产物副本，与当前文件对比。确认后逐文件替换，写入前必须先留存备份。每目录明文副本与备份合计限 50 份。                                                              |
 | 图片预览                                                   | 预览 PNG、JPEG、WebP、GIF。限 2 MiB、4,194,304 像素、单边 4096 像素。Rust 工具生成不含源元数据的静态 PNG，预览单边最多 1024 像素。                                                        |
+| [文档阅读](../../docs/design/chat/desktop-reader.zh-CN.md) | 阅读 Markdown、按文本和 Markdown 处理的 MDX、简化排版的 HTML 和图片模式的 SVG。可切换源码，点选支持的相对链接后重新读取。上限 256 KiB。不执行脚本或加载外部资源。                         |
 | 本机任务                                                   | 手动开始、结束记录 Git 可见文件。每目录最多三条记录。查看保存的差异，逐项还原完整文本。增删路径另需启用文件操作。其他人的改动也可能在内，本机记录无法认定模型改了哪些文件。               |
 | 终端                                                       | 每个标签一个 Shell，最多八个。用户权限可越出目录。禁用登录脚本，环境受限。关闭标签后自行脱离的守护进程仍可能运行。                                                                        |
 | 网页                                                       | 独立临时浏览会话，仅限 HTTP(S)。不共享聊天登录，系统浏览器打开另需确认。每个标签可手动添加 50 条批注，关闭即清空。                                                                        |
 | [项目技能](../../docs/design/chat/desktop-skills.zh-CN.md) | 列出当前目录的技能与打开单份 SKILL.md 分别需要授权。仅查看不超过 64 KiB 的原文，不执行技能，不扫描厂商账号。                                                                              |
 | [本机提醒](../../docs/design/chat/desktop-alerts.zh-CN.md) | 启用插件后另行确认观察当前对话。仅已观察到的变化会更新本机面板和单独开启的托盘。标记不含消息详情，执行结束不代表成功。                                                                    |
 
-离线工具视图与网络聊天视图分开。聊天页能发送会话、外观、执行与待办状态提示以及面板切换请求，收不到本机数据。打包的本机插件共享一个可信视图，不能互相隔离。只允许构建时审核过的包。可通过 `VIBEONE_APPS=files,changes npm run desktop:bundle` 只构建选定插件。完整名称为 files、changes、editor、fileops、compare、image、skills、tasks、terminal、browser、alerts。普通桌面壳不含本机工具。网页和手机不因连接同一 Host 获得这些权限。AI 执行目录由[独立节点配置](../../docs/design/chat/session-roots.zh-CN.md)控制。
+离线工具视图与网络聊天视图分开。聊天页能发送会话、外观、执行与待办状态提示以及面板切换请求，收不到本机数据。打包的本机插件共享一个可信视图，不能互相隔离。只允许构建时审核过的包。可通过 `VIBEONE_APPS=files,changes npm run desktop:bundle` 只构建选定插件。完整名称为 files、changes、editor、fileops、compare、image、reader、skills、tasks、terminal、browser、alerts。普通桌面壳不含本机工具。网页和手机不因连接同一 Host 获得这些权限。AI 执行目录由[独立节点配置](../../docs/design/chat/session-roots.zh-CN.md)控制。
 
 macOS arm64 输出在 `clients/desktop/dist/workspace/VibeOne-darwin-arm64/VibeOne.app`。通过显式 CHAT_ORIGIN 启动。构建当前 Web 和调试版 Rust Host 后，可在本目录执行 `node verify-tools.mjs --packaged` 与 `node verify-workbench.mjs --packaged`。测试以临时目录和模拟的系统确认运行。
 

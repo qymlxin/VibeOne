@@ -15,7 +15,7 @@ Plan a change with a project steward, ask an engineer to propose a patch and sen
 | Team Host | [Go replicas and PostgreSQL](docs/design/chat/server-host.md) share project receipts, history and execution leases. Use the [NGINX and TLS deployment](deploy/chat/README.md). |
 | Clients | [React](docs/design/chat/continuity.md), [Electron](clients/desktop/README.md), [Rust CLI](docs/design/chat/cli.md) and [short-lived read-only device pairing](docs/design/chat/devices.md). They use the same [Host API](docs/design/chat/host-v1.md). |
 | Execution | A separate [TypeScript node](deploy/chat/node-kit/README.md) uses only the official Codex SDK and Claude Agent SDK. No ACP, login extraction, account pooling or substitute model transport. The Host can accept queued work without a node. |
-| Extensions | [Eight optional chat Apps](docs/design/chat/apps.md) and [eleven local desktop tools](clients/desktop/README.md). Review the source and permissions before activating each App. Business services remain separate. |
+| Extensions | [Eight optional chat Apps](docs/design/chat/apps.md) and [twelve local desktop tools](clients/desktop/README.md). Review the source and permissions before activating each App. Business services remain separate. |
 
 ## Try chat
 

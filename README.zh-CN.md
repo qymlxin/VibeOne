@@ -15,7 +15,7 @@
 | 团队 Host | [Go 副本与 PostgreSQL](docs/design/chat/server-host.zh-CN.md) 共用项目回执、历史和执行租约。参见 [NGINX 与 TLS 部署示例](deploy/chat/README.zh-CN.md)。 |
 | 接入端 | [React 网页](docs/design/chat/continuity.zh-CN.md)、[Electron 桌面](clients/desktop/README.zh-CN.md)、[Rust 命令行](docs/design/chat/cli.zh-CN.md)和[短期只读设备配对](docs/design/chat/devices.zh-CN.md)，使用同一套 [Host 接口](docs/design/chat/host-v1.zh-CN.md)。 |
 | 执行 | 独立的 [TypeScript 节点](deploy/chat/node-kit/README.zh-CN.md)只使用官方 Codex SDK 和 Claude Agent SDK。禁用 ACP，不提取登录态、不混用账号、不提供替代模型传输。没有节点也能先排队。 |
-| 扩展 | [八个可选聊天插件](docs/design/chat/apps.zh-CN.md)和 [11 个本机桌面工具](clients/desktop/README.zh-CN.md)。启用前逐一审查代码与权限。业务服务独立运行。 |
+| 扩展 | [八个可选聊天插件](docs/design/chat/apps.zh-CN.md)和 [12 个本机桌面工具](clients/desktop/README.zh-CN.md)。启用前逐一审查代码与权限。业务服务独立运行。 |
 
 ## 体验聊天
 
