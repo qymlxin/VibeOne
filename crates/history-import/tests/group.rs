@@ -662,3 +662,36 @@ fn batch_rolls_back_document_and_entries_on_second_insert_failure() {
         );
     }
 }
+
+#[test]
+fn batch_validates_evidence_within_each_selected_group() {
+    for invalid in [
+        "UPDATE events SET payload=json_set(payload,'$.payload.groupId',
+         (SELECT json_extract(value,'$[0].id') FROM kv_state WHERE key='space_groups'))
+         WHERE json_extract(payload,'$.seq')=42",
+        "UPDATE kv_state SET value=json_insert(value,'$[#]',json_extract(value,'$[1]'))
+         WHERE key='space_groups'",
+        "INSERT INTO events(timestamp,payload) SELECT timestamp,payload FROM events
+         WHERE json_extract(payload,'$.seq')=42",
+        "DELETE FROM events WHERE json_extract(payload,'$.seq')=42",
+        "UPDATE kv_state SET value=json_remove(value,'$[1]') WHERE key='space_groups'",
+    ] {
+        let tmp = fixture();
+        private_host(&tmp);
+        let selection = two_groups(&tmp);
+        manifest(&tmp, &selection);
+        let db = Connection::open(tmp.path().join(BACKUP)).unwrap();
+        // Identical message IDs in two independent snapshots must not cross-match.
+        db.execute_batch(
+            "UPDATE kv_state SET value=json_set(value,'$[1].messages[0].id',
+         json_extract(value,'$[0].messages[0].id')) WHERE key='space_groups';
+         UPDATE events SET payload=json_set(payload,'$.payload.message.id',
+         (SELECT json_extract(value,'$[0].messages[0].id') FROM kv_state WHERE key='space_groups'))
+         WHERE json_extract(payload,'$.seq')=42;",
+        )
+        .unwrap();
+        assert_eq!(success(&mut batch(&tmp))["messages"], 7);
+        db.execute_batch(invalid).unwrap();
+        failure(&mut batch(&tmp));
+    }
+}

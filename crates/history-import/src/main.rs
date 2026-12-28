@@ -21,6 +21,7 @@ const USAGE: &str = "vibeone-history-import [--source desktop-v2] --backup FILE 
 const INVALID: &str = "无法验证旧版备份中所选会话的完整性，未导入。";
 const TARGET: &str = "请检查离线目标库的版本、项目、权限和本地私人配置。";
 const FILE: &str = "请检查文件权限和独立备份，不能使用链接或含附属文件的数据库。";
+const MAX_ARCHIVE_ENTRIES: usize = 20_000;
 const LIMIT: &str = "会话过大或包含可能敏感的文本，拒绝导入。";
 const PAIRS: &str = "无法可靠匹配原始问答，可先预览独立档案导出。";
 const CONFIRM: &str = "未确认本次计划或源数据已变化，请重新预览。";

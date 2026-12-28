@@ -29,8 +29,7 @@ struct Document {
 }
 
 impl Document {
-    fn group(db: &Connection, id: &str, title: String) -> Result<Self> {
-        let group = group::transcript(db, id)?;
+    fn group(group: group::Transcript, id: &str, title: String) -> Self {
         let entries = group
             .messages
             .into_iter()
@@ -43,7 +42,7 @@ impl Document {
                 text: msg.content,
             })
             .collect();
-        Ok(Self {
+        Self {
             kind: "group",
             title,
             updated: group.updated,
@@ -51,7 +50,7 @@ impl Document {
             proof: group.proof,
             omitted: 0,
             entries,
-        })
+        }
     }
 
     fn save(&self, db: &Connection, project: &str, owner: &str) -> Result<()> {
@@ -246,7 +245,8 @@ impl Counts {
             self.bytes += entry.sender.len() + entry.text.len();
         }
         require(
-            self.messages + self.artifacts + self.attachments <= 20000 && self.bytes <= 32 << 20,
+            self.messages + self.artifacts + self.attachments <= MAX_ARCHIVE_ENTRIES
+                && self.bytes <= 32 << 20,
             LIMIT,
         )
     }
@@ -265,11 +265,21 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
     let cfg = dst.verify()?;
     let file_id = target::file_id(&dst.backup)?;
     let source = database(&dst.backup, false)?;
+    let group_ids: Vec<_> = selection
+        .iter()
+        .filter(|s| matches!(s.kind, Kind::Group))
+        .map(|s| s.id.as_str())
+        .collect();
+    let mut groups = group::transcripts(&source, &group_ids)?;
     let mut docs = Vec::with_capacity(selection.len());
     let mut counts = Counts::default();
     for item in selection {
         let doc = match item.kind {
-            Kind::Group => Document::group(&source, &item.id, item.title)?,
+            Kind::Group => Document::group(
+                groups.remove(&item.id).ok_or(INVALID)?,
+                &item.id,
+                item.title,
+            ),
             Kind::Agent | Kind::Conversation => conversation::read(
                 &source,
                 &item.id,

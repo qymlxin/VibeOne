@@ -89,7 +89,7 @@ pub fn safe_text(value: &str, max: usize, multiline: bool) -> bool {
         })
 }
 
-fn snapshot(db: &Connection, id: &str) -> Result<(Group, String)> {
+fn snapshots(db: &Connection, ids: &[&str], keys: &str) -> Result<Vec<(Group, String)>> {
     let ok: bool = db
         .query_one(
             "SELECT (SELECT count(*) FROM sqlite_schema WHERE type='table' AND name IN
@@ -102,26 +102,44 @@ fn snapshot(db: &Connection, id: &str) -> Result<(Group, String)> {
         )
         .map_err(|_| BAD_GROUP)?;
     require(ok, BAD_GROUP)?;
-    // query_one rejects duplicate group identities. Check the array size
-    // before deserializing the snapshot and preserve its original order.
-    let (raw, count): (String, i64) = db
-        .query_one(
+    // Inspect all id fields, including duplicates, before decoding a
+    // selected object. The strict decoder rejects duplicate JSON keys.
+    let mut stmt = db
+        .prepare(
             "SELECT g.value, json_array_length(g.value,'$.messages')
          FROM kv_state k, json_each(k.value) g WHERE k.key='space_groups'
          AND g.type='object' AND EXISTS(SELECT 1 FROM json_each(g.value)
-             WHERE key='id' AND value=?1)",
-            [id],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+             WHERE key='id' AND value IN (SELECT value FROM json_each(?1))) LIMIT ?2",
         )
         .map_err(|_| BAD_GROUP)?;
-    let count = usize::try_from(count).map_err(|_| BAD_GROUP)?;
-    require(count > 0, BAD_GROUP)?;
-    require(count <= MAX_MESSAGES, UNSAFE)?;
-    let group: Group = parse(&raw).map_err(|_| BAD_GROUP)?;
+    let rows = stmt
+        .query_map(rusqlite::params![keys, ids.len() as i64 + 1], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })
+        .map_err(|_| BAD_GROUP)?;
+    let mut remaining: HashSet<_> = ids.iter().copied().collect();
+    let mut selected = Vec::with_capacity(ids.len());
+    let mut total = 0;
+    for row in rows {
+        let (raw, count) = row.map_err(|_| BAD_GROUP)?;
+        let count = usize::try_from(count).map_err(|_| BAD_GROUP)?;
+        require(count > 0, BAD_GROUP)?;
+        require(count <= MAX_MESSAGES, UNSAFE)?;
+        total += count;
+        require(total <= MAX_ARCHIVE_ENTRIES, LIMIT)?;
+        let group: Group = parse(&raw).map_err(|_| BAD_GROUP)?;
+        require(remaining.remove(group.id.as_str()), BAD_GROUP)?;
+        validate_group(&group, count)?;
+        selected.push((group, digest(&[FORMAT.as_bytes(), raw.as_bytes()])));
+    }
+    require(remaining.is_empty(), BAD_GROUP)?;
+    Ok(selected)
+}
+
+fn validate_group(group: &Group, count: usize) -> Result<()> {
     let mut members = HashSet::new();
     require(
-        group.id == id
-            && valid_id(&group.project_id)
+        valid_id(&group.project_id)
             && !group.name.trim().is_empty()
             && group
                 .member_agent_ids
@@ -137,12 +155,11 @@ fn snapshot(db: &Connection, id: &str) -> Result<(Group, String)> {
                 .iter()
                 .all(|m| m.timestamp <= group.updated_at),
         BAD_GROUP,
-    )?;
-    Ok((group, digest(&[FORMAT.as_bytes(), raw.as_bytes()])))
+    )
 }
 
-fn verify(db: &Connection, group: &Group) -> Result<()> {
-    let mut pending = HashMap::new();
+fn index_messages(group: &Group) -> Result<HashMap<&str, &Message>> {
+    let mut pending = HashMap::with_capacity(group.messages.len());
     let mut turns = HashSet::new();
     for m in &group.messages {
         require(
@@ -173,26 +190,33 @@ fn verify(db: &Connection, group: &Group) -> Result<()> {
             UNSAFE,
         )?;
     }
+    Ok(pending)
+}
+
+fn verify(db: &Connection, groups: &[(Group, String)], keys: &str) -> Result<()> {
+    let mut pending = HashMap::new();
+    let mut messages = 0;
+    for (group, _) in groups {
+        messages += group.messages.len();
+        pending.insert(group.id.as_str(), index_messages(group)?);
+    }
     // Each save and event append was a separate await. Match by message UUID
     // instead of timestamp or journal order. The daemon's seq can restart.
     let mut stmt = db
         .prepare(
             "SELECT timestamp,session_id IS NULL,payload FROM events
         WHERE json_extract(payload,'$.payload.event')='group_message_added'
-        AND json_extract(payload,'$.payload.groupId')=?1 LIMIT ?2",
+        AND json_extract(payload,'$.payload.groupId') IN (SELECT value FROM json_each(?1)) LIMIT ?2",
         )
         .map_err(|_| BAD_GROUP)?;
     let rows = stmt
-        .query_map(
-            rusqlite::params![&group.id, group.messages.len() as i64 + 1],
-            |row| {
-                Ok((
-                    row.get::<_, i64>(0)?,
-                    row.get::<_, bool>(1)?,
-                    row.get::<_, String>(2)?,
-                ))
-            },
-        )
+        .query_map(rusqlite::params![keys, messages as i64 + 1], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, bool>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })
         .map_err(|_| BAD_GROUP)?;
     for row in rows {
         let (at, global, raw) = row.map_err(|_| BAD_GROUP)?;
@@ -204,18 +228,31 @@ fn verify(db: &Connection, group: &Group) -> Result<()> {
                 && at == event.timestamp
                 && (m.timestamp..=MAX_TIME).contains(&at)
                 && event.payload.event == "group_message_added"
-                && event.payload.group_id == group.id
-                && pending.remove(m.id.as_str()) == Some(m),
+                && pending
+                    .get_mut(event.payload.group_id.as_str())
+                    .and_then(|messages| messages.remove(m.id.as_str()))
+                    == Some(m),
             BAD_GROUP,
         )?;
     }
-    require(pending.is_empty(), BAD_GROUP)
+    require(pending.values().all(HashMap::is_empty), BAD_GROUP)
 }
 
-pub fn transcript(db: &Connection, id: &str) -> Result<Transcript> {
-    require(uuid(id), USAGE)?;
-    let (group, proof) = snapshot(db, id)?;
-    verify(db, &group)?;
+pub fn transcripts(db: &Connection, ids: &[&str]) -> Result<HashMap<String, Transcript>> {
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    require(ids.iter().all(|id| uuid(id)), USAGE)?;
+    let keys = serde_json::to_string(ids).map_err(|_| BAD_GROUP)?;
+    let groups = snapshots(db, ids, &keys)?;
+    verify(db, &groups, &keys)?;
+    Ok(groups
+        .into_iter()
+        .map(|(group, proof)| visible(group, proof))
+        .collect())
+}
+
+fn visible(group: Group, proof: String) -> (String, Transcript) {
     let mut senders = HashMap::new();
     let mut messages = Vec::with_capacity(group.messages.len());
     for m in group.messages {
@@ -228,12 +265,15 @@ pub fn transcript(db: &Connection, id: &str) -> Result<Transcript> {
             content: m.content,
         });
     }
-    Ok(Transcript {
-        updated: group.updated_at,
-        proof,
-        senders: senders.len(),
-        messages,
-    })
+    (
+        group.id,
+        Transcript {
+            updated: group.updated_at,
+            proof,
+            senders: senders.len(),
+            messages,
+        },
+    )
 }
 
 pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
@@ -254,7 +294,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<Value> {
         senders,
         messages,
         ..
-    } = transcript(&db, &id)?;
+    } = transcripts(&db, &[&id])?.remove(&id).ok_or(BAD_GROUP)?;
     no_sidecars(&backup)?;
     let bytes = serde_json::to_vec_pretty(&json!({
         "format":FORMAT,"senderIdentityVerified":false,"messages":messages
