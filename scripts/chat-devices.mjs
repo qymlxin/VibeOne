@@ -24,6 +24,10 @@ async function fits(page) {
 export async function verifyDevices({ origin, admin, kind }) {
   const browser = await chromium.launch({ channel: process.env.VIBEONE_BROWSER || undefined })
   try {
+    if (kind === 'local') {
+      const { verifyDeviceAddress } = await import('./chat-device-address.mjs')
+      await verifyDeviceAddress(browser)
+    }
     const owner = await browser.newPage({ viewport: { width: 1180, height: 810 } })
     const phone = await browser.newPage({
       viewport: { width: 320, height: 660 },
@@ -72,6 +76,9 @@ export async function verifyDevices({ origin, admin, kind }) {
     await click(owner, '连接')
     await owner.getByRole('button', { name: /^设置(?: |$)/ }).click()
     await click(owner, '我的设备')
+    await visible(owner.getByText(/当前地址指向本机，手机无法连接/))
+    await expect(button(owner, '添加设备')).toBeEnabled()
+    await expect(button(owner, '显示站点二维码')).toHaveCount(0)
     await click(owner, '添加设备')
     const output = owner.getByLabel('配对码', { exact: true })
     await visible(output)
@@ -81,6 +88,7 @@ export async function verifyDevices({ origin, admin, kind }) {
 
     await phone.goto(origin)
     await click(phone, '使用配对码')
+    await expect(button(phone, '显示站点二维码')).toHaveCount(0)
     await fits(phone)
     await phone.getByLabel('设备名称').fill('本人的手机')
     await phone.getByLabel('20 位配对码').fill(code)
