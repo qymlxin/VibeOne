@@ -47,6 +47,12 @@ try {
       cwd: dist,
     })
     execFileSync('/usr/bin/ditto', ['-x', '-k', join(dist, 'VibeOne-manual-mac.zip'), root])
+    execFileSync('/usr/bin/codesign', [
+      '--verify',
+      '--deep',
+      '--strict',
+      join(runtime, 'VibeOne.app'),
+    ])
     const { checkKit } = await import('../../scripts/chat-catalog-kit.mjs')
     const contents = join(runtime, 'VibeOne.app/Contents')
     const icon = execFileSync(

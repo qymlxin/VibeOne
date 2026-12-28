@@ -32,6 +32,10 @@ Claude 行原位展开。单独按钮确认按适用的 Anthropic 条款从 npm 
 
 通过独立的 Electron 辅助进程运行固定版本的 [npm ci](https://docs.npmjs.com/cli/v12/commands/npm-ci/)。Mac 应用包含 npm，无需全局安装 Node 或 SDK。只下载锁定的 Claude SDK 和依赖。使用全新私有暂存区、空用户与全局配置和私有缓存，明确确认后才联网，禁用包脚本和命令链接，不传递凭证。安装和启用前核验发行锁、文件名、内容和可执行标志。按原样复用随包 Codex 目录。校验失败停止启用。移除仅针对本次可选组件，保留项目、设置和官方安装。跳过或安装失败仍可使用 Codex。
 
+## 预览包完整性
+
+Apple Silicon 构建对 VibeOne 应用与 Electron 辅助包使用临时签名。先验证内部框架，只签需要封装的包。禁止重新签署 SDK 资源。解压后检查完整应用签名，逐个比对随包 SDK 与构建清单，发布 SHA-256 校验和。临时签名不提供可信开发者身份。预览包没有 Apple 公证。遵循 [Apple 发布指引](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac)及设备安全策略。
+
 ## 信任边界和生命周期
 
 1. 独立构建和启动入口，忽略服务端配置。只通过私有管道从本次启动且绑定指定回环端口的子进程取得 VibeOne 临时授权。长期 owner 和节点密钥不交给 Electron。仅为当前聊天主框架、精确同源和指定的本人请求使用授权。聊天页只有占位符和打开设置的能力。页面不得获取原始密钥、启动授权、访问本机路径、配对设备或访问节点。独立核验可信随包设置面板。网页和插件均无法启用执行器。

@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { sealPreview } from './seal.mjs'
 import './icon.mjs'
 
 const root = fileURLToPath(new URL('./', import.meta.url))
@@ -78,6 +79,9 @@ try {
     electronVersion: devDependencies.electron,
     icon: join(out, 'vibeone'),
   })
+  if (process.platform === 'darwin') {
+    for (const path of paths) sealPreview(join(path, productName + '.app'))
+  }
   console.info(paths.join('\n'))
 } finally {
   rmSync(stage, { recursive: true, force: true })

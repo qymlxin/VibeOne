@@ -66,6 +66,7 @@ async function checkArchive() {
     stdio: 'inherit',
   })
   execFileSync('/usr/bin/ditto', ['-x', '-k', join(dist, zip), lab])
+  execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', join(lab, 'VibeOne.app')])
   const read = (key) =>
     execFileSync(
       '/usr/bin/plutil',
@@ -176,7 +177,16 @@ async function reopen(chat) {
   return panel
 }
 async function closed(panel, action) {
-  await Promise.all([panel.waitForEvent('close', { timeout: 19000 }), action()])
+  // The modal closes on Escape keydown. Playwright can lose the target
+  // before keyup. Still require the actual close event and a live main page.
+  await Promise.all([
+    panel.waitForEvent('close', { timeout: 19000 }),
+    action().catch((error) => {
+      if (!/^keyboard\.press: Target page, context or browser has been closed/.test(error.message))
+        throw error
+    }),
+  ])
+  assert.ok(pages().some((p) => !p.isClosed() && p.url() === origin + '/'))
 }
 async function close() {
   const current = desktop
