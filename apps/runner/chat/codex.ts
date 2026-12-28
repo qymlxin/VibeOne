@@ -88,14 +88,32 @@ async function consume(thread: Stream, prompt: CodexInput, input: Input, output:
       if (item.type === 'agent_message' && item.phase !== 'commentary') {
         output.answer(item.text)
         if (event.type === 'item.completed' && item.phase !== 'partial_answer') final = true
-      } else if (item.type === 'command_execution' && event.type === 'item.started') {
-        output.step('tool', '执行命令')
+      } else if (item.type === 'command_execution') {
+        const label =
+          item.status === 'failed'
+            ? '命令执行失败'
+            : item.status !== 'completed'
+              ? '命令已开始'
+              : item.exit_code !== undefined && item.exit_code !== 0
+                ? '命令结束 · 非零退出'
+                : '命令已完成'
+        output.step('tool', label, 'cmd.' + item.id)
       } else if (item.type === 'file_change' && event.type === 'item.completed') {
-        output.step('tool', '文件变更 · ' + item.changes.length)
+        const counts = { add: 0, update: 0, delete: 0 }
+        for (const change of item.changes) {
+          if (change.kind === 'add' || change.kind === 'update' || change.kind === 'delete')
+            counts[change.kind]++
+        }
+        const summary = [item.status === 'completed' ? '文件变更已完成' : '文件变更未完成']
+        if (counts.add) summary.push('新增 ' + counts.add)
+        if (counts.update) summary.push('修改 ' + counts.update)
+        if (counts.delete) summary.push('删除 ' + counts.delete)
+        output.step('tool', summary.join(' · '), 'patch.' + item.id)
       } else if (item.type === 'todo_list') {
         output.step(
           'plan',
           '计划 · ' + item.items.filter((i) => i.completed).length + '/' + item.items.length,
+          'plan.' + item.id,
         )
       }
     }

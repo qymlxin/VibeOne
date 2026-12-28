@@ -304,6 +304,7 @@ test('oversized output and provider errors fail without leaking content or switc
   await runTurn(cfg, job, host, control.signal, fake)
   assert.equal(receipts[0]?.error, 'limit')
   assert.equal(receipts[0]?.steps.length, 80)
+  assert.equal(receipts[0]?.steps.at(-1)?.text, '步骤较多，仅保留前 79 项')
   await runTurn(cfg, job, host, control.signal, {
     codex: () => {
       throw Error('private')
@@ -403,4 +404,102 @@ test('HTTP polling uses the project node bearer, rejects redirects and never for
   redirect = true
   await assert.rejects(host.poll(new AbortController().signal))
   assert.equal(requests.length, 4)
+})
+
+test('Codex replaces public step summaries without leaking paths, commands or slot keys', async (t) => {
+  const { cfg, control, job, beats, receipts, host } = fixture(t)
+  const fake = fakeCodex(async function* () {
+    yield { type: 'thread.started', thread_id: randomUUID() }
+    const base = {
+      id: 'private-step',
+      type: 'command_execution' as const,
+      command: 'private-cli',
+      aggregated_output: 'private-output',
+    }
+    yield { type: 'item.started', item: { ...base, status: 'in_progress' } }
+    yield { type: 'item.updated', item: { ...base, status: 'in_progress' } }
+    yield {
+      type: 'item.started',
+      item: {
+        type: 'todo_list',
+        id: 'private-plan',
+        items: [{ text: 'private-plan-entry', completed: false }],
+      },
+    }
+    yield {
+      type: 'item.updated',
+      item: { type: 'agent_message', id: 'm', phase: 'partial_answer', text: 'work!' },
+    }
+    await observed(beats, 'work!')
+    yield { type: 'item.completed', item: { ...base, status: 'completed', exit_code: 0 } }
+    yield {
+      type: 'item.completed',
+      item: {
+        type: 'todo_list',
+        id: 'private-plan',
+        items: [{ text: 'private-plan-entry', completed: true }],
+      },
+    }
+    yield {
+      type: 'item.completed',
+      item: { ...base, id: 'private-2', status: 'failed', exit_code: 2 },
+    }
+    yield {
+      type: 'item.completed',
+      item: { ...base, id: 'private-3', status: 'completed', exit_code: 1 },
+    }
+    yield {
+      type: 'item.completed',
+      item: {
+        id: 'private-patch',
+        type: 'file_change',
+        status: 'completed',
+        changes: [
+          { kind: 'add', path: 'private-a' },
+          { kind: 'update', path: 'private-b' },
+          { kind: 'update', path: 'private-c' },
+          { kind: 'delete', path: 'private-d' },
+        ],
+      },
+    }
+    yield {
+      type: 'item.completed',
+      item: { id: 'p', type: 'file_change', status: 'failed', changes: [] },
+    }
+    yield {
+      type: 'item.completed',
+      item: { id: 'c', type: 'agent_message', phase: 'commentary', text: 'private-comment' },
+    }
+    yield { type: 'item.completed', item: { id: 'r', type: 'reasoning', text: 'private-thought' } }
+    yield { type: 'item.completed', item: { id: 'm', type: 'agent_message', text: 'ok!' } }
+    yield {
+      type: 'turn.completed',
+      usage: {
+        input_tokens: 3,
+        output_tokens: 5,
+        cached_input_tokens: 0,
+        cache_write_input_tokens: 0,
+        reasoning_output_tokens: 0,
+      },
+    }
+  })
+  await runTurn(cfg, job, host, control.signal, fake, 3)
+  assert.deepEqual(
+    beats.find((b) => b.answer === 'work!')?.steps.map((s) => s.text),
+    ['Codex', '命令已开始', '计划 · 0/1'],
+  )
+  assert.deepEqual(
+    receipts[0]?.steps.map((s) => s.text),
+    [
+      'Codex',
+      '命令已完成',
+      '计划 · 1/1',
+      '命令执行失败',
+      '命令结束 · 非零退出',
+      '文件变更已完成 · 新增 1 · 修改 2 · 删除 1',
+      '文件变更未完成',
+    ],
+  )
+  assert.equal(receipts[0]?.status, 'succeeded')
+  assert.doesNotMatch(JSON.stringify({ beats, receipts }), /private/)
 })

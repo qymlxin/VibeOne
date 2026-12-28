@@ -16,7 +16,8 @@ export interface Input {
 }
 export interface Output {
   bind(id: string): void
-  step(kind: Step['kind'], text: string): void
+  // The optional correlation key lives only for this turn. It must never reach the Host.
+  step(kind: Step['kind'], text: string, slot?: string): void
   answer(text: string): void
   usage(counts: Usage): void
 }

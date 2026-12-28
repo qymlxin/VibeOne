@@ -46,6 +46,8 @@ export async function runTurn(
   const controller = new AbortController()
   const stop = new AbortController()
   const steps: Step[] = []
+  const slots = new Map<string, number>()
+  let truncated = false
   const secrets = [settings.nodeKey, job.lease, ...Object.values(settings.keys)]
   let answer = '',
     context: string | undefined,
@@ -150,8 +152,21 @@ export async function runTurn(
         if (!context) secrets.push(id)
         context = local.bind(id)
       },
-      step(kind, text) {
-        if (steps.length < 80 && Buffer.byteLength(text) <= 1024) steps.push({ kind, text })
+      step(kind, text, slot) {
+        if (Buffer.byteLength(text) > 1024) return
+        const index = slot ? slots.get(slot) : undefined
+        // Replace instead of mutating a step that may be in an in-flight heartbeat.
+        if (index !== undefined) {
+          if (!truncated || index < 79) steps[index] = { kind, text }
+          return
+        }
+        if (steps.length >= 80) {
+          truncated = true
+          steps[79] = { kind: 'notice', text: '步骤较多，仅保留前 79 项' }
+          return
+        }
+        if (slot && slot.length <= 256) slots.set(slot, steps.length)
+        steps.push({ kind, text })
       },
       answer(text) {
         if (Buffer.byteLength(text) > 128 * 1024) throw new Failure('limit')
