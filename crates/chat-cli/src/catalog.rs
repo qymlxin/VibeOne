@@ -9,7 +9,7 @@ use std::collections::HashSet;
 pub(crate) const PATH: &str = "/assets/apps/catalog.json";
 pub(crate) const MISSING: &str = "No public App catalog is staged.";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Catalog {
     #[serde(deserialize_with = "Option::deserialize")]
@@ -17,14 +17,14 @@ struct Catalog {
     apps: Vec<Bundle>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Bundle {
     digest: String,
     manifest: Manifest,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
     id: String,
@@ -38,7 +38,7 @@ struct Manifest {
     panels: Vec<Item>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Item {
     id: String,

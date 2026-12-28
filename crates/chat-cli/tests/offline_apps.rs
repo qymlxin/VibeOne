@@ -241,3 +241,146 @@ fn pin_and_signature_check_the_exact_bytes_independently() {
     fs::set_permissions(&f.bundle, fs::Permissions::from_mode(0o666)).unwrap();
     run(&mut f.verify(SIGNER), false);
 }
+
+impl Fixture {
+    fn target(&self) -> PathBuf {
+        let web = self._tmp.path().join("web");
+        let dir = web.join("assets/apps");
+        fs::create_dir_all(&dir).unwrap();
+        for path in [&web, &web.join("assets"), &dir] {
+            fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        }
+        fs::write(dir.join("catalog.json"), br#"{"project":null,"apps":[]}"#).unwrap();
+        fs::set_permissions(dir.join("catalog.json"), fs::Permissions::from_mode(0o600)).unwrap();
+        web
+    }
+
+    fn publish(&self, web: &Path) -> Command {
+        let mut cmd = self.options("publish", SIGNER, &self.policy.join("approved.signers"));
+        cmd.arg("--web").arg(web);
+        cmd
+    }
+}
+
+#[test]
+fn publish_requires_preview_and_swaps_only_the_reviewed_catalog() {
+    let mut f = Fixture::new();
+    let web = f.target();
+    let target = web.join("assets/apps");
+    let index = target.join("catalog.json");
+    let old = fs::read(&index).unwrap();
+    let preview = run(&mut f.publish(&web), true);
+    assert_eq!(preview["added"], json!(["com.example.review"]));
+    assert_eq!(preview["applied"], false);
+    let confirm = preview["confirmation"].as_str().unwrap();
+    assert_eq!(fs::read_dir(&target).unwrap().count(), 1);
+    run(f.publish(&web).arg("--apply"), false);
+    run(
+        f.publish(&web).args(["--apply", "--confirm", "wrong"]),
+        false,
+    );
+    assert_eq!(fs::read(&index).unwrap(), old);
+    let applied = run(
+        f.publish(&web).args(["--apply", "--confirm", confirm]),
+        true,
+    );
+    assert_eq!(applied["applied"], true);
+    assert_eq!(
+        fs::read(&index).unwrap(),
+        fs::read(f.source.join("catalog.json")).unwrap()
+    );
+    assert_eq!(
+        fs::read(target.join(f.bundle.file_name().unwrap())).unwrap(),
+        CODE
+    );
+    assert_eq!(fs::read_dir(&target).unwrap().count(), 2);
+    run(
+        f.publish(&web).args(["--apply", "--confirm", confirm]),
+        false,
+    );
+    f.catalog["apps"][0]["manifest"]["version"] = json!("1.2.1");
+    f.sign(NS);
+    let preview = run(&mut f.publish(&web), true);
+    assert_eq!(preview["updated"], json!(["com.example.review"]));
+    run(
+        f.publish(&web).args([
+            "--apply",
+            "--confirm",
+            preview["confirmation"].as_str().unwrap(),
+        ]),
+        true,
+    );
+    f.catalog["apps"] = json!([]);
+    f.sign(NS);
+    let removal = run(&mut f.publish(&web), true);
+    assert_eq!(removal["removed"], json!(["com.example.review"]));
+    run(
+        f.publish(&web).args([
+            "--apply",
+            "--confirm",
+            removal["confirmation"].as_str().unwrap(),
+        ]),
+        true,
+    );
+    assert_eq!(
+        fs::read(&index).unwrap(),
+        fs::read(f.source.join("catalog.json")).unwrap()
+    );
+    assert_eq!(
+        fs::read(target.join(f.bundle.file_name().unwrap())).unwrap(),
+        CODE
+    );
+}
+
+#[test]
+fn stale_target_policy_conflicts_and_concurrent_publishers_keep_old_catalog() {
+    let f = Fixture::new();
+    let web = f.target();
+    let dir = web.join("assets/apps");
+    let index = dir.join("catalog.json");
+    let old = fs::read(&index).unwrap();
+    let preview = run(&mut f.publish(&web), true);
+    let key = preview["confirmation"].as_str().unwrap();
+    let apply = || {
+        let mut c = f.publish(&web);
+        c.args(["--apply", "--confirm", key]);
+        c
+    };
+    let altered = [old.clone(), b"\n".to_vec()].concat();
+    fs::write(&index, &altered).unwrap();
+    run(&mut apply(), false);
+    assert_eq!(fs::read(&index).unwrap(), altered);
+    fs::write(&index, &old).unwrap();
+    let signers = f.policy.join("approved.signers");
+    let policy = fs::read(&signers).unwrap();
+    fs::write(
+        &signers,
+        [policy.clone(), b"# revised policy\n".to_vec()].concat(),
+    )
+    .unwrap();
+    run(&mut apply(), false);
+    fs::write(signers, policy).unwrap();
+    let lock = fs::File::open(&dir).unwrap();
+    lock.try_lock().unwrap();
+    run(&mut apply(), false);
+    drop(lock);
+    let collision = dir.join(f.bundle.file_name().unwrap());
+    fs::write(&collision, b"wrong content").unwrap();
+    run(&mut apply(), false);
+    assert_eq!(fs::read(collision).unwrap(), b"wrong content");
+    assert_eq!(fs::read(index).unwrap(), old);
+}
+
+#[test]
+fn no_linked_web_root_or_package_inside_the_web_tree() {
+    let f = Fixture::new();
+    let web = f.target();
+    let alias = f._tmp.path().join("web-link");
+    symlink(&web, &alias).unwrap();
+    run(&mut f.publish(&alias), false);
+    run(&mut f.publish(f._tmp.path()), false);
+    let catalog = web.join("assets/apps/catalog.json");
+    fs::remove_file(&catalog).unwrap();
+    symlink(f.source.join("catalog.json"), &catalog).unwrap();
+    run(&mut f.publish(&web), false);
+}

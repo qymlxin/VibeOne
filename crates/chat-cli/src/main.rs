@@ -29,8 +29,8 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   personal rename PROJECT REVISION NAME
   personal archive|restore PROJECT REVISION
   plugins list
-  plugins verify --source DIR --signature FILE.sig --signers FILE.signers
-      --principal NAME --sha256 EXPECTED_DIGEST [--revocations FILE.pub|FILE.krl]
+  plugins verify|publish --source DIR --signature FILE.sig --signers FILE.signers
+      --principal NAME --sha256 EXPECTED_DIGEST [--revocations FILE.pub|FILE.krl]\n      Add --web WEB_ROOT for publish. Preview before --apply --confirm DIGEST.
   list PROJECT
   new PROJECT AGENT[,AGENT] TITLE
   rename PROJECT SESSION TITLE
@@ -208,9 +208,9 @@ async fn run(args: &[String]) -> Result<()> {
     }
     if cmd == "plugins"
         && let [subcommand, flags @ ..] = params
-        && subcommand == "verify"
+        && matches!(subcommand.as_str(), "verify" | "publish")
     {
-        return catalog::offline::run(flags);
+        return catalog::offline::run(subcommand, flags);
     }
     let host = Host::load()?;
     let me: Me = host.get("/v1/me").await?;

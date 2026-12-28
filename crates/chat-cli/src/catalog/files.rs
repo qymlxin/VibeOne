@@ -65,6 +65,23 @@ impl Directory {
         Ok(Self { handle, path: full })
     }
 
+    // Compare opened directories, including on case-insensitive volumes.
+    pub fn contains(&self, other: &Directory) -> Result<bool> {
+        let root = self.handle.metadata().map_err(|_| FILE)?;
+        let mut here = other.handle.try_clone().map_err(|_| FILE)?;
+        for _ in other.path.components() {
+            let meta = here.metadata().map_err(|_| FILE)?;
+            if (root.dev(), root.ino()) == (meta.dev(), meta.ino()) {
+                return Ok(true);
+            }
+            here = File::from(
+                openat(&here, "..", flags() | OFlags::DIRECTORY, Mode::empty())
+                    .map_err(|_| FILE)?,
+            );
+        }
+        Ok(false)
+    }
+
     pub fn read(&self, name: &OsStr) -> Result<Vec<u8>> {
         self.optional(name)?.ok_or(FILE)
     }

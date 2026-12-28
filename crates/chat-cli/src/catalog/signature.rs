@@ -15,7 +15,11 @@ use std::{
 const SIGNATURE: &str = "App signature verification failed. Check the approved signer, signature, revocations and system OpenSSH.";
 const NAMESPACE: &str = "vibeone-chat-apps";
 
-pub(super) fn external(path: &Path, excluded: &[&Path], extensions: &[&str]) -> Result<Vec<u8>> {
+pub(super) fn external(
+    path: &Path,
+    excluded: &[&Directory],
+    extensions: &[&str],
+) -> Result<Vec<u8>> {
     let name = path.file_name().ok_or(FILE)?;
     if !extensions.iter().any(|ext| {
         path.extension().is_some_and(|e| e == *ext)
@@ -24,8 +28,10 @@ pub(super) fn external(path: &Path, excluded: &[&Path], extensions: &[&str]) -> 
         return Err(FILE);
     }
     let dir = Directory::open(path.parent().ok_or(FILE)?)?;
-    if excluded.iter().any(|root| dir.path.starts_with(root)) {
-        return Err(FILE);
+    for root in excluded {
+        if root.contains(&dir)? {
+            return Err(FILE);
+        }
     }
     dir.read(name)
 }
@@ -39,7 +45,10 @@ pub(super) struct Policy {
 
 impl Policy {
     pub fn verify(&self, raw: &[u8]) -> Result<()> {
-        if !(1..=128).contains(&self.principal.len())
+        let signature = std::str::from_utf8(&self.signature).map_err(|_| SIGNATURE)?;
+        if signature.matches("-----BEGIN ").count() != 1
+            || signature.matches("-----END ").count() != 1
+            || !(1..=128).contains(&self.principal.len())
             || !self
                 .principal
                 .starts_with(|c: char| c.is_ascii_alphanumeric())

@@ -1,11 +1,13 @@
 //! Verify every byte locally, including the independently pinned catalog.
 //! Use strict arguments and never load a Host credential on this path.
+mod staging;
 use super::{
     Catalog, Result, clean,
     files::Directory,
     json,
     signature::{self, Policy},
 };
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeMap, path::Path};
 
@@ -26,6 +28,12 @@ impl<'a> Options<'a> {
         let mut opts = BTreeMap::new();
         let mut args = args.iter();
         while let Some(key) = args.next() {
+            if key == "--apply" {
+                if opts.insert(key.as_str(), "yes").is_some() {
+                    return Err(OPTIONS);
+                }
+                continue;
+            }
             let value = args.next().ok_or(OPTIONS)?;
             if !key.starts_with("--")
                 || value.is_empty()
@@ -40,7 +48,7 @@ impl<'a> Options<'a> {
     fn take(&mut self, key: &str) -> Result<&'a str> {
         self.0.remove(key).ok_or(OPTIONS)
     }
-    fn policy(&mut self, exclude: &[&Path]) -> Result<Policy> {
+    fn policy(&mut self, exclude: &[&Directory]) -> Result<Policy> {
         let signature =
             signature::external(Path::new(self.take("--signature")?), exclude, &["sig"])?;
         let signers =
@@ -75,11 +83,29 @@ fn verify(dir: &Directory, raw: &[u8]) -> Result<Catalog> {
     Ok(catalog)
 }
 
-pub(crate) fn run(args: &[String]) -> Result<()> {
+pub(crate) fn run(mode: &str, args: &[String]) -> Result<()> {
     let mut flags = Options::parse(args)?;
     let source = Directory::open(Path::new(flags.take("--source")?))?;
     let pin = flags.take("--sha256")?;
-    let policy = flags.policy(&[&source.path])?;
+    let apply = flags.0.remove("--apply").is_some();
+    let confirm = flags.0.remove("--confirm");
+    if apply != confirm.is_some() || (apply && mode != "publish") {
+        return Err(OPTIONS);
+    }
+    let mut exclude = vec![&source];
+    let target = if mode == "publish" {
+        Some(staging::Target::open(
+            Path::new(flags.take("--web")?),
+            &source,
+            apply,
+        )?)
+    } else {
+        None
+    };
+    if let Some(dst) = &target {
+        exclude.push(&dst.root);
+    }
+    let policy = flags.policy(&exclude)?;
     if !flags.0.is_empty() {
         return Err(OPTIONS);
     }
@@ -89,16 +115,27 @@ pub(crate) fn run(args: &[String]) -> Result<()> {
     }
     policy.verify(&raw)?;
     let catalog = verify(&source, &raw)?;
-    let apps:Vec<_>=catalog.apps.iter().map(|bundle|{
-        let m=&bundle.manifest;
-        json!({"id":m.id,"version":m.version,"name":clean(&m.name),"permission":m.permissions[0],"digest":bundle.digest,
-            "commands":m.commands.iter().map(|v|&v.id).collect::<Vec<_>>(),
-            "panels":m.panels.iter().map(|v|&v.id).collect::<Vec<_>>()})
-    }).collect();
-    println!(
-        "{}",
-        json!({"mode":"verify","project":catalog.project,"catalogSha256":pin,
-        "signer":policy.principal,"apps":apps})
-    );
+    let apps: Vec<_> = catalog
+        .apps
+        .iter()
+        .map(|bundle| {
+            let m = &bundle.manifest;
+            json!({
+                "id":m.id,"version":m.version,"name":clean(&m.name),
+                "author":clean(&m.author),"description":clean(&m.description),
+                "permission":m.permissions[0],"digest":bundle.digest,
+                "commands":m.commands.iter().map(|v|&v.id).collect::<Vec<_>>(),
+                "panels":m.panels.iter().map(|v|&v.id).collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    let mut report = json!({
+        "mode":mode,"project":catalog.project,"catalogSha256":pin,
+        "signer":policy.principal,"apps":apps
+    });
+    if let Some(dst) = target {
+        dst.publish(&source, &catalog, &raw, &policy, confirm, &mut report)?;
+    }
+    println!("{report}");
     Ok(())
 }
