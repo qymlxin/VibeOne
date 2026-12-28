@@ -930,3 +930,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added a user-initiated native helper and directory identity check, installed counts and per-App versions and permission details. Electron checks denied an unselected directory and exercised the selected one.
 - Primary clients have typed resource reads. The Rust library pages only the project owner’s ordered archive and is empty without an import. Go exposes only the waiting projection. Checked SQLite, PostgreSQL and TypeScript.
 - Added a lazy Browser extension for manually authored per-page notes. Electron verified navigation, folding, removal and clearing on close, with no query data in note labels and no access from the preview page.
+- The personal reader prototype separates original order from editable quotation. Chrome verified choose and return at 320, 393, 1040 and 1320 px in light and dark themes.

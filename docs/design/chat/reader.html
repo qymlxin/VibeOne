@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 个人资料库交互原型</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#fff, #1a1d21);
+      --base: light-dark(#e9ebee, #101216);
+      --fg: light-dark(#16202b, #f1f3f6);
+      --dim: light-dark(#5c6472, #a5adbb);
+      --line: light-dark(#d9dfe8, #393e48);
+      --accent: light-dark(#305dea, #a2bbff);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--base);
+      color: var(--fg);
+      font: 14px/1.6 system-ui;
+      display: grid;
+      min-height: 100dvh;
+      place-items: center;
+      padding: 14px;
+    }
+    main {
+      min-width: 0;
+      background: var(--bg);
+      padding: clamp(14px, 3vw, 24px);
+      width: min(490px, 100%);
+      border-radius: 14px;
+      box-shadow: 0 16px 64px #0001;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0 0 16px;
+    }
+    h3 {
+      margin: 12px 0 0;
+      font-size: 15px;
+    }
+    small {
+      display: block;
+      color: var(--dim);
+      font-size: 12px;
+    }
+    p {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 6px 0;
+    }
+    footer,
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      font: inherit;
+      background: none;
+      border: none;
+      border-radius: 7px;
+      padding: 7px 10px;
+      cursor: pointer;
+      color: var(--accent);
+    }
+    button:hover {
+      background: var(--base);
+    }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    button.primary {
+      background: #305dea;
+      color: white;
+    }
+    article {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 0;
+    }
+    textarea {
+      width: 100%;
+      margin: 12px 0 0;
+      background: var(--bg);
+      color: inherit;
+      font: inherit;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+    }
+    footer {
+      margin-top: 16px;
+    }
+  </style>
+  <main>
+    <h2>个人资料库</h2>
+    <section id="read">
+      <header><strong>支付回调与重试</strong><small>历史群聊 · 只读</small></header>
+      <article>
+        <header><small>#1 · 林墨 01 · 4 月 5 日 15:12</small><button>选取原文</button></header>
+        <p>请核对重复回调的处理逻辑，避免重复写入。</p>
+      </article>
+      <article>
+        <header><small>#2 · 评审 02 · 4 月 5 日 15:21</small><button>选取原文</button></header>
+        <p>建议以订单号和事件编号联合去重，重放时返回同一处理结果。</p>
+      </article>
+      <article>
+        <small>#3 · 附件信息</small>
+        <p>重试时序.png · 42 KiB</p>
+      </article>
+      <footer><small>第 1–3 条，共 3 条</small><button>返回目录</button></footer>
+    </section>
+    <section id="review" hidden>
+      <header><strong>核对引用</strong><button>返回原文</button></header>
+      <small>资料来自旧版备份。请移除敏感信息和不希望执行的指令。</small>
+      <textarea rows="6" aria-label="引用内容"></textarea>
+      <small>只填入草稿。新对话需要重新选择成员。</small>
+      <footer><button>加入当前草稿</button><button class="primary">新建对话并引用</button></footer>
+    </section>
+  </main>
+  <script>
+    const read = document.querySelector('#read'),
+      review = document.querySelector('#review'),
+      input = review.querySelector('textarea')
+    let trigger
+    for (const button of read.querySelectorAll('article button'))
+      button.onclick = () => {
+        trigger = button
+        input.value = button.closest('article').querySelector('p').textContent
+        read.hidden = true
+        review.hidden = false
+        input.focus()
+      }
+    review.querySelector('button').onclick = () => {
+      input.value = ''
+      review.hidden = true
+      read.hidden = false
+      trigger.focus()
+    }
+  </script>
+</html>
