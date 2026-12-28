@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 本机任务与偏好</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/palette.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 13px/1.55 system-ui;
+      color: var(--fg);
+      background: var(--bg-subtle);
+    }
+    main {
+      margin: auto;
+      background: var(--bg);
+      max-width: 840px;
+      min-height: 100dvh;
+      border-inline: 1px solid var(--border);
+    }
+    main.wide {
+      max-width: none;
+    }
+    header,
+    nav,
+    article,
+    form,
+    footer,
+    label,
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    header span,
+    article div,
+    label span,
+    input {
+      flex: 1;
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      border: none;
+      background: transparent;
+      min-width: 0;
+      padding: 6px 9px;
+      border-radius: 6px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    select {
+      background: var(--surface-elevated);
+    }
+    button[aria-pressed='true'],
+    output:not(:empty) {
+      background: var(--selected);
+      color: var(--selected-fg);
+    }
+    output:not(:empty) {
+      display: block;
+      padding: 6px 12px;
+    }
+    input,
+    select,
+    dialog {
+      border: 1px solid var(--border-strong);
+    }
+    .primary {
+      background: var(--primary);
+      color: white;
+    }
+    strong {
+      display: flex;
+      gap: 2px;
+      align-items: center;
+    }
+    i {
+      width: 3px;
+      height: 18px;
+      border-radius: 2px;
+      background: var(--fg);
+    }
+    i:first-child,
+    i:last-child {
+      height: 10px;
+    }
+    p,
+    pre {
+      padding: 10px 12px;
+      margin: 0;
+    }
+    small,
+    p,
+    footer {
+      display: block;
+      color: var(--fg-muted);
+      font-size: 12px;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: var(--code-bg);
+      color: var(--code-fg);
+    }
+    .minus {
+      color: var(--destructive);
+    }
+    .plus {
+      color: var(--success);
+    }
+    [hidden] {
+      display: none !important;
+    }
+    dialog {
+      background: var(--bg);
+      color: var(--fg);
+      border-radius: 10px;
+      max-width: 95vw;
+    }
+    dialog::backdrop {
+      background: #0005;
+    }
+    :focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+  </style>
+  <main>
+    <header>
+      <strong><i></i><i></i><i></i><i></i></strong><span>本机 · 示例</span
+      ><button id="theme">切换外观</button><button id="wide">展开</button>
+    </header>
+    <nav>
+      <button id="tab" aria-pressed="true">本机任务</button
+      ><button id="settings" aria-pressed="false">偏好设置</button>
+    </nav>
+    <output></output>
+    <section id="task">
+      <div id="empty">
+        <form>
+          <input required aria-label="记录名称" value="更新说明" /><button class="primary">
+            开始记录
+          </button>
+        </form>
+        <p>尚无记录。只采集这个目录内 Git 可见的文件。</p>
+      </div>
+      <div id="pending" hidden>
+        <article>
+          <div><b>更新说明 · 等待结束</b><small>17:42 · 已记录 36 个文件</small></div>
+          <button id="stop" class="primary">结束记录</button>
+        </article>
+        <p>操作完成后请手动结束，关页后仍能继续。</p>
+      </div>
+      <div id="report" hidden>
+        <article>
+          <div><b>更新说明 · 3 项变化</b><small>17:42 – 18:02 · 排除 2 项</small></div>
+          <button id="forget">移除记录</button>
+        </article>
+        <p>比较已保存的两个时点。其他工具也可能参与修改。</p>
+        <article>
+          <div><b>README.md</b><small>修改 · 18 → 32 B</small></div>
+          <button id="review">查看差异</button>
+        </article>
+        <div id="diff" hidden>
+          <pre># 本地示例
+<span class="minus">− 文档待更新</span>
+<span class="plus">+ 更新了使用说明</span></pre>
+          <div class="controls">
+            <button id="change">模拟外部变化</button
+            ><button id="restore" class="primary">还原任务前内容</button>
+          </div>
+        </div>
+        <article>
+          <div><b>notes.txt</b><small>仅结束时可见 · 100 B</small></div>
+          <button id="trash">移至恢复区</button>
+        </article>
+        <article>
+          <div><b>icon.png</b><small>二进制 · 仅记录元数据</small></div>
+        </article>
+      </div>
+    </section>
+    <section id="prefs" hidden>
+      <label
+        ><span>本机外观</span
+        ><select>
+          <option>跟随聊天</option>
+          <option>浅色</option>
+          <option>深色</option>
+        </select></label
+      >
+      <label
+        ><span>终端字号</span><input type="number" id="fontsize" value="12" min="10" max="24"
+      /></label>
+      <label><span>默认显示文件树</span><input type="checkbox" checked /></label>
+      <div class="controls"><button id="save" class="primary">保存偏好</button></div>
+      <p>仅当前账号和项目生效。插件配置用于新开的标签。</p>
+    </section>
+    <footer>交互原型 · 使用虚构数据</footer>
+  </main>
+  <dialog>
+    <b></b>
+    <p>仅对当前对象操作</p>
+    <form method="dialog">
+      <button autofocus value="cancel">取消</button><button class="primary" value="ok">确认</button>
+    </form>
+  </dialog>
+  <script>
+    const get = (id) => document.getElementById(id)
+    const out = (message) => (document.querySelector('output').textContent = message)
+    const dialog = document.querySelector('dialog')
+    const ask = (message, op) => {
+      dialog.querySelector('b').textContent = message
+      dialog.returnValue = ''
+      dialog.onclose = () => {
+        if (dialog.returnValue === 'ok') op()
+        else out('已取消')
+      }
+      dialog.showModal()
+    }
+    const view = (id) => {
+      for (const name of ['empty', 'pending', 'report']) get(name).hidden = id !== name
+      out('')
+    }
+    function openSettings(on) {
+      get('task').hidden = on
+      get('prefs').hidden = !on
+      get('tab').setAttribute('aria-pressed', String(!on))
+      get('settings').setAttribute('aria-pressed', String(on))
+      out('')
+    }
+    let changed = false
+    get('theme').onclick = () => document.documentElement.classList.toggle('dark')
+    get('wide').onclick = () =>
+      (get('wide').textContent = document.querySelector('main').classList.toggle('wide')
+        ? '还原宽度'
+        : '展开')
+    document.onkeydown = (e) => {
+      if (e.key === 'Escape' && !dialog.open && document.querySelector('main.wide'))
+        get('wide').click()
+    }
+    get('settings').onclick = () => openSettings(true)
+    get('tab').onclick = () => openSettings(false)
+    get('save').onclick = () =>
+      out(get('fontsize').checkValidity() ? '已保存' : '字号范围为 10 到 24')
+    document.querySelector('#empty form').onsubmit = (e) => {
+      e.preventDefault()
+      ask('开始记录本机目录？', () => view('pending'))
+    }
+    get('stop').onclick = () => ask('保存结束时的差异？', () => view('report'))
+    get('review').onclick = () => (get('diff').hidden = !get('diff').hidden)
+    get('change').onclick = () => {
+      changed = !changed
+      out(changed ? '已有外部变化' : '文件与记录一致')
+    }
+    get('restore').onclick = () =>
+      ask('还原 README.md？', () => out(changed ? '文件已变化，未还原' : '已保留当前副本并还原'))
+    get('trash').onclick = () => ask('移至恢复区？', () => out('已移至恢复区'))
+    get('forget').onclick = () =>
+      ask('只移除记录？', () => {
+        get('diff').hidden = true
+        view('empty')
+      })
+  </script>
+</html>
