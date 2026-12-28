@@ -1064,3 +1064,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Designed a removable diagnostics App using only insights.read. Checked its synthetic prototype at 320, 360, 760 and 1100 px in light and dark Chrome, including keyboard selection, retry, offline state and exact downloaded bytes.
 - Cancelled, interrupted and failed turns can restore edited text to the original recipient. The tests cover preserved drafts, cancellation, lengths, focus, viewer roles and no implicit retry.
 - Reviewed official event types and validated a responsive steps and navigation prototype. Keep the v1 summary, avoiding raw tool, reasoning and SDK payloads.
+- Added dev.vibeone.diagnostics with only insights.read and a strict field projection. Preview and explicit browser download share the same local JSON. Manual selection respects desktop download restrictions. Checked staged activation and preview on both Hosts in isolated Chrome.

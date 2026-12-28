@@ -1,0 +1,11 @@
+{
+  "id": "dev.vibeone.diagnostics",
+  "name": "导出脱敏诊断",
+  "description": "手动核对当前项目的版本、计数和节点状态，可在浏览器下载 JSON。不含身份、路径或消息。",
+  "version": "1.0.0",
+  "author": "VibeOne",
+  "app": "app.mjs",
+  "permissions": ["insights.read"],
+  "commands": [{ "id": "run", "title": "预览脱敏诊断" }],
+  "panels": [{ "id": "detail", "title": "导出脱敏诊断" }]
+}
