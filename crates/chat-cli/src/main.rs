@@ -1,4 +1,5 @@
 //! Independent terminal access point for a running Host v1.
+mod commands;
 mod host;
 mod view;
 use view::{Me, Page, Space, clean};
@@ -22,12 +23,21 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   projects
   list PROJECT
   new PROJECT AGENT[,AGENT] TITLE
+  rename PROJECT SESSION TITLE
+  pin|unpin|archive|restore|pause|resume PROJECT SESSION
+  members PROJECT SESSION CURRENT_AGENTS NEW_AGENTS
+  reset PROJECT SESSION --forget-context
+  clear PROJECT SESSION TOTAL_TURN_COUNT
+  cancel PROJECT TURN
+  agent-new PROJECT codex|claude NAME < role.txt
+  agent-edit PROJECT AGENT NAME < role.txt
+  agent-remove PROJECT AGENT --confirm-remove
   history PROJECT SESSION [BEFORE]
   send PROJECT SESSION AGENT < draft.txt
   attach PROJECT SESSION [AGENT]
 
 For local HTTP set CHAT_KEY_FILE. For HTTPS set CHAT_SERVER_FILE.\nCHAT_ORIGIN must match the selected Host.
-Retry only the same new or send request. A send can start billable work.";
+Retry the same write and input only. Sending or resuming can start billable work.";
 
 #[derive(Deserialize)]
 struct Receipt {
@@ -44,29 +54,6 @@ fn uuid(s: &str) -> Result<Uuid> {
 fn agent(s: &str) -> bool {
     s == "steward" || uuid(s).is_ok()
 }
-fn message(session: &str, who: &str, body: &str) -> Result<Value> {
-    uuid(session)?;
-    if !agent(who) || body.trim().is_empty() || body.len() > 32000 || body.contains('\0') {
-        return Err(INVALID);
-    }
-    Ok(json!({"type":"turn.send","id":session,"agentId":who,"text":body}))
-}
-fn new_session(ids: &str, title: &str) -> Result<Value> {
-    let ids: Vec<_> = ids.split(',').collect();
-    if title.trim().is_empty()
-        || title.len() > 240
-        || title.contains(char::is_control)
-        || !(1..=8).contains(&ids.len())
-        || ids
-            .iter()
-            .enumerate()
-            .any(|(i, id)| !agent(id) || ids[..i].contains(id))
-    {
-        return Err(INVALID);
-    }
-    Ok(json!({"type":"session.create","title":title,"agentIds":ids}))
-}
-
 struct Client {
     host: Host,
     base: String,
@@ -131,7 +118,9 @@ async fn attach(client: &Client, id: &str, who: Option<&String>) -> Result<()> {
         if !agent(a) || !page.session.agent_ids.contains(a) {
             return Err("Select an agent in this conversation.");
         }
-        eprintln!("Use /send MESSAGE or /retry. Sending can start billable work.");
+        eprintln!(
+            "Use /send MESSAGE, /cancel TURN, /pause, /resume or /retry. Sending or resuming can start billable work."
+        );
     } else {
         eprintln!("Read-only attachment.")
     }
@@ -159,11 +148,13 @@ async fn attach(client: &Client, id: &str, who: Option<&String>) -> Result<()> {
                 let line=line.trim_end_matches(['\r','\n']);
                 if line=="/quit"{return Ok(())}
                 let Some(who)=who else{eprintln!("Read-only. Use /quit to detach.");continue};
-                if let Some(body)=line.strip_prefix("/send ") && pending.is_none(){
-                    let Ok(value)=message(id,who,body) else {eprintln!("Invalid message.");continue};
+                if pending.is_none(){
+                    let Ok(value)=commands::interactive(line,id,who) else {
+                        eprintln!("Use /send MESSAGE, /cancel TURN, /pause, /resume or /quit.");continue
+                    };
                     pending=Some((Uuid::new_v4(),value));
-                }else if line!="/retry"||pending.is_none(){
-                    eprintln!("Use /send MESSAGE, /retry for a pending request, or /quit.");continue
+                }else if line!="/retry"{
+                    eprintln!("Use /retry for the pending request or /quit.");continue
                 }
                 if let Some((key,value))=&pending{
                     match client.submit(*key,value).await{
@@ -188,7 +179,7 @@ async fn run(args: &[String]) -> Result<()> {
     let [cmd, params @ ..] = args else {
         return Err(INVALID);
     };
-    if retry.is_some() && !matches!(cmd.as_str(), "new" | "send") {
+    if retry.is_some() && !commands::writable(cmd) {
         return Err(INVALID);
     }
     let host = Host::load()?;
@@ -241,28 +232,10 @@ async fn run(args: &[String]) -> Result<()> {
         ("attach", [id, tail @ ..]) if tail.len() <= 1 => {
             return attach(&client, id, tail.first()).await;
         }
-        ("new", [agents, title]) => {
+        (name, rest) if commands::writable(name) => {
+            let payload = commands::build(name, rest, &access.role)?;
             return client
-                .submit(
-                    retry.unwrap_or_else(Uuid::new_v4),
-                    &new_session(agents, title)?,
-                )
-                .await;
-        }
-        ("send", [id, who]) => {
-            if !client.write {
-                return Err(READ_ONLY);
-            }
-            let mut data = String::new();
-            io::stdin()
-                .take(32001)
-                .read_to_string(&mut data)
-                .map_err(|_| INVALID)?;
-            return client
-                .submit(
-                    retry.unwrap_or_else(Uuid::new_v4),
-                    &message(id, who, &data)?,
-                )
+                .submit(retry.unwrap_or_else(Uuid::new_v4), &payload)
                 .await;
         }
         _ => return Err(INVALID),
@@ -289,6 +262,7 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use commands::{message, new_session};
     #[test]
     fn rejects_ambiguous_or_invalid_members_and_payloads() {
         let id = Uuid::new_v4().to_string();

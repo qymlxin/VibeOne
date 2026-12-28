@@ -174,3 +174,159 @@ async fn history_handles_old_and_new_turns_without_exposing_private_state() {
     assert!(!p.stdout.contains("fixture-context"));
     assert!(p.requests[1].line.ends_with("?limit=32&before=5 HTTP/1.1"));
 }
+
+async fn submitted(args: &[&str], input: &str, body: Value) {
+    let p = cli(args, input, vec![me("admin"), json!({"id":TURN})]).await;
+    assert!(p.success, "{}", p.stderr);
+    assert_eq!(p.stdout.trim(), TURN);
+    assert_eq!(p.requests.len(), 2);
+    let req = &p.requests[1];
+    assert!(req.authorized);
+    assert_eq!(req.line, "POST /v1/projects/VO/commands HTTP/1.1");
+    let token = req.key.as_deref().unwrap();
+    assert!(uuid::Uuid::parse_str(token).is_ok());
+    assert!(p.stderr.contains(token));
+    assert_eq!(req.body, body);
+    if !input.is_empty() {
+        assert!(!p.stdout.contains(input) && !p.stderr.contains(input));
+    }
+    if args.first() == Some(&"--retry") {
+        assert_eq!(args[1], token);
+    }
+}
+
+async fn rejected(args: &[&str], input: &str, role: &str) {
+    let p = cli(args, input, vec![me(role)]).await;
+    assert!(!p.success && p.stdout.is_empty(), "{args:?}");
+    assert!(
+        p.requests
+            .iter()
+            .all(|r| r.line == "GET /v1/me HTTP/1.1" && r.body.is_null())
+    );
+}
+
+#[tokio::test]
+async fn session_controls_are_explicit_and_replayable() {
+    for (cmd, property, value) in [
+        ("pin", "session.pin", true),
+        ("unpin", "session.pin", false),
+        ("archive", "session.archive", true),
+        ("restore", "session.archive", false),
+        ("pause", "session.pause", true),
+        ("resume", "session.pause", false),
+    ] {
+        submitted(
+            &["--retry", NEXT, cmd, "VO", SESSION],
+            "",
+            json!({"type":property,"value":value,"id":SESSION}),
+        )
+        .await;
+    }
+    submitted(
+        &["rename", "VO", SESSION, "Roadmap"],
+        "",
+        json!({"type":"session.rename","id":SESSION,"title":"Roadmap"}),
+    )
+    .await;
+    submitted(&["members","VO",SESSION,"steward",&format!("{NEXT},steward")],"",json!({"type":"session.members","id":SESSION,"previous":["steward"],"agentIds":[NEXT,"steward"]})).await;
+    submitted(
+        &["reset", "VO", SESSION, "--forget-context"],
+        "",
+        json!({"type":"session.reset","id":SESSION}),
+    )
+    .await;
+    submitted(
+        &["clear", "VO", SESSION, "5"],
+        "",
+        json!({"type":"session.clear","id":SESSION,"turnCount":5}),
+    )
+    .await;
+    submitted(
+        &["cancel", "VO", TURN],
+        "",
+        json!({"type":"turn.cancel","id":TURN}),
+    )
+    .await;
+    submitted(
+        &["new", "VO", "steward", "Title"],
+        "",
+        json!({"type":"session.create","title":"Title","agentIds":["steward"]}),
+    )
+    .await;
+    submitted(
+        &["send", "VO", SESSION, "steward"],
+        "A\nB\n",
+        json!({"type":"turn.send","id":SESSION,"text":"A\nB\n","agentId":"steward"}),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn unsafe_session_commands_never_post() {
+    rejected(&["pause", "VO", SESSION], "", "viewer").await;
+    rejected(&["clear", "VO", SESSION, "-1"], "", "member").await;
+    rejected(&["clear", "VO", SESSION, "0x10"], "", "admin").await;
+    rejected(&["reset", "VO", SESSION], "", "member").await;
+    rejected(
+        &["members", "VO", SESSION, "steward", "steward,steward"],
+        "",
+        "member",
+    )
+    .await;
+    rejected(&["rename", "VO", SESSION, "title\u{202e}"], "", "member").await;
+    rejected(&["--retry", NEXT, "status", "VO"], "", "member").await;
+    rejected(&["cancel", "VO", "steward"], "", "member").await;
+    rejected(
+        &["send", "VO", SESSION, "steward"],
+        &"x".repeat(32001),
+        "admin",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn administrators_manage_only_supported_nonfixed_agents() {
+    submitted(
+        &["agent-new", "VO", "codex", "Reviewer"],
+        "Review carefully",
+        json!({"type":"agent.create","name":"Reviewer","engine":"codex","role":"Review carefully"}),
+    )
+    .await;
+    submitted(
+        &["agent-edit", "VO", NEXT, "Reviewer"],
+        "Review carefully",
+        json!({"type":"agent.edit","name":"Reviewer","id":NEXT,"role":"Review carefully"}),
+    )
+    .await;
+    submitted(
+        &["agent-remove", "VO", NEXT, "--confirm-remove"],
+        "",
+        json!({"type":"agent.remove","id":NEXT}),
+    )
+    .await;
+    rejected(
+        &["agent-new", "VO", "codex", "Reviewer"],
+        "Sample role",
+        "member",
+    )
+    .await;
+    rejected(
+        &["agent-new", "VO", "unknown", "Reviewer"],
+        "Sample role",
+        "admin",
+    )
+    .await;
+    rejected(
+        &["agent-new", "VO", "claude", "Reviewer"],
+        &"x".repeat(2049),
+        "admin",
+    )
+    .await;
+    rejected(
+        &["agent-edit", "VO", "steward", "Updated"],
+        "Sample role",
+        "admin",
+    )
+    .await;
+    rejected(&["agent-remove", "VO", NEXT], "", "admin").await;
+}
