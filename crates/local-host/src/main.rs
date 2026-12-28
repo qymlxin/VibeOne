@@ -359,11 +359,14 @@ fn desktop_lifetime() -> Result<impl Future<Output = ()>> {
     })
 }
 
-const USAGE: &str = "usage: vibeone-local [init DIR | serve DIR [--until-stdin-closes]]";
+const USAGE: &str =
+    "usage: vibeone-local [init DIR | serve DIR [--until-stdin-closes | --desktop]]";
 async fn run() -> Result<()> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
     #[cfg(unix)]
     let mut lifetime = None;
+    #[cfg(unix)]
+    let mut desktop = None;
     let directory: Option<PathBuf> = match args.as_slice() {
         [] => None,
         [help] if help == "--help" => {
@@ -381,6 +384,12 @@ async fn run() -> Result<()> {
         #[cfg(unix)]
         [op, path] if op == "serve" => Some(PathBuf::from(path)),
         #[cfg(unix)]
+        [op, path, flag] if op == "serve" && flag == "--desktop" => {
+            let root = PathBuf::from(path);
+            desktop = Some(desktop::control::Control::open(&root)?);
+            Some(root)
+        }
+        #[cfg(unix)]
         [op, path, flag] if op == "serve" && flag == "--until-stdin-closes" => {
             lifetime = Some(desktop_lifetime()?);
             Some(PathBuf::from(path))
@@ -397,7 +406,11 @@ async fn run() -> Result<()> {
     let origin = env::var("CHAT_ORIGIN").unwrap_or_else(|_| format!("http://{listen}"));
     let (policy, path) = match directory {
         #[cfg(unix)]
-        Some(dir) => personal::load(&dir, origin, listen).inspect_err(|_| {
+        Some(dir) => match &desktop {
+            Some(child) => personal::load_as(&dir, origin, listen, Some(&child.owner)),
+            None => personal::load(&dir, origin, listen),
+        }
+        .inspect_err(|_| {
             eprintln!("Personal Host private directory validation failed.");
         })?,
         #[cfg(not(unix))]
@@ -421,6 +434,11 @@ async fn run() -> Result<()> {
         .map_err(|_| Error::Unavailable)?;
     let connection = store::open(&path, &policy)?;
     let host = Arc::new(Host::new(policy, connection, web)?);
+    #[cfg(unix)]
+    if let Some(channel) = desktop.as_mut() {
+        drop(host.web.as_ref().ok_or(Error::Invalid)?.get("/")?);
+        channel.ready().await?;
+    }
     let sweeper = host.clone();
     let maintenance = tokio::spawn(async move {
         loop {
@@ -430,9 +448,27 @@ async fn run() -> Result<()> {
             }
         }
     });
-    eprintln!("VibeOne local Host listening on {listen}");
+    if !host.policy.desktop {
+        eprintln!("VibeOne local Host listening on {listen}");
+    }
+    #[cfg(unix)]
+    let supervised = host.clone();
     let result = axum::serve(socket, app(host.clone()))
         .with_graceful_shutdown(async move {
+            #[cfg(unix)]
+            if let Some(channel) = desktop {
+                tokio::select! {
+                    _ = shutdown() => (),
+                    _ = channel.listen(&supervised) => (),
+                }
+                if supervised
+                    .transaction(|db, now| desktop::revoke(db, None, now))
+                    .is_err()
+                {
+                    eprintln!("Could not interrupt the desktop lease.");
+                }
+                return;
+            }
             #[cfg(unix)]
             if let Some(pipe) = lifetime {
                 tokio::select! {

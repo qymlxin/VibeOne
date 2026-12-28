@@ -6,6 +6,9 @@ use crate::{
 };
 use rusqlite::{Connection, OptionalExtension, params};
 
+#[cfg(unix)]
+pub mod control;
+
 pub const INSTANCE: &str = "personal-desktop";
 
 impl Host {

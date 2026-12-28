@@ -56,10 +56,13 @@ fn dir_handle(path: &Path) -> Result<File> {
 fn valid_file(meta: &Metadata) -> bool {
     meta.is_file() && meta.nlink() == 1 && owned(meta, 0o600)
 }
-fn fresh_key() -> Result<String> {
+pub fn session_key() -> Result<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|_| Error::Unavailable)?;
-    let mut token = bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+fn fresh_key() -> Result<String> {
+    let mut token = session_key()?;
     token.push('\n');
     Ok(token)
 }
@@ -156,7 +159,7 @@ pub fn load_as(
         // Verify the installation without loading either persistent key.
         private_file(&root, "owner.key", 4097)?;
         private_file(&root, "node.key", 4097)?;
-        (owner.to_owned(), fresh_key()?.trim_end().to_owned())
+        (owner.to_owned(), session_key()?)
     } else {
         root.try_lock_shared().map_err(|_| Error::Conflict)?;
         (
