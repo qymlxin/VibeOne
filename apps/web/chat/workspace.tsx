@@ -139,7 +139,7 @@ export function Workspace({
   const lock = useRef(false)
   const [byProject] = useState(() => new Map(profile.projects.map((p) => [p.id, new Drafts()])))
   const drafts = byProject.get(pid)!
-  const apps = useApps(pid, profile.user.id, drafts, notify)
+  const apps = useApps(pid, profile.user.id, drafts, notify, host)
   const space = useQuery({
     queryKey: ['space', pid],
     refetchIntervalInBackground: apps.watching,

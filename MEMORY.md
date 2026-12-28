@@ -1015,3 +1015,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The client data file preserves the original two team titles and all five ordered roles. Checked each source string, byte bound and JSON import without loading a Host or SDK.
 - Bounded JSON belongs to one project, account and App on this browser. Two Chromium tabs exercised atomic edits, conflicting deletion, isolation, size limits, lost registration and unavailable storage. Typecheck passed.
 - Public App listing and offline signed publication accept storage.local or insights.read individually. Changed grants invalidate confirmation even for an unchanged script. Combined permissions fail before publication. Forty CLI tests and Clippy passed.
+- Extend the existing App bridge with isolated records and an invocation-only typed projection of project totals. Abort stale commands and drop unknown fields. Typecheck and grant tests passed.

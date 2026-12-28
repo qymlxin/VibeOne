@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { Puzzle, RefreshCw } from 'lucide-react'
 import { Extensions, type Panel } from './extensions.ts'
+import type { Host } from './host.ts'
 import type { Drafts } from './composer.tsx'
 import type { AppComponent } from '../../../packages/plugin-sdk/src/app.ts'
 import type { Json } from '../../../packages/plugin-sdk/src/protocol.ts'
@@ -30,10 +31,11 @@ export function useApps(
   user: string,
   drafts: Drafts,
   notify: (s: string) => void,
+  client: Host,
 ) {
   const host = useMemo(
-    () => new Extensions(project, user, drafts, notify),
-    [project, user, drafts, notify],
+    () => new Extensions(project, user, drafts, notify, client),
+    [project, user, drafts, notify, client],
   )
   const state = useSyncExternalStore(host.subscribe, host.snapshot)
   const [text, edit] = useState(''),
@@ -94,6 +96,8 @@ export function useApps(
                   {m.author} ·{' '}
                   {
                     {
+                      'storage.local': '在本机读写本应用数据',
+                      'insights.read': '手动读取匿名项目汇总',
                       'selection.read': '读取确认后的片段',
                       'composer.write': '插入草稿',
                       'activity.read': '读取会话标识和执行状态',

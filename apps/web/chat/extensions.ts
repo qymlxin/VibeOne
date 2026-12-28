@@ -7,6 +7,9 @@ import {
 import type { Json } from '../../../packages/plugin-sdk/src/protocol.ts'
 import { createRegistry, moduleLoader } from '../shared/registry.ts'
 import { catalog, type Bundle } from './catalog.ts'
+import { localRequest, record } from './records.ts'
+import { summary } from './summary.ts'
+import type { Host } from './host.ts'
 import type { Drafts } from './composer.tsx'
 
 const core = moduleLoader(
@@ -15,6 +18,13 @@ const core = moduleLoader(
     import.meta.url,
   ),
 )
+type Invocation = {
+  id: string
+  selection?: string
+  panel?: Panel
+  insert?: Drafts['insert']
+  abort: AbortController
+}
 type Live = { bundle: Bundle; registration: AppRegistration }
 export type Panel = { id: string; key: string; params?: Record<string, Json> }
 const label = (b: Bundle) => JSON.stringify(b)
@@ -49,7 +59,9 @@ export class Extensions {
   private readonly project: string
   private readonly key: string
   private readonly drafts: Drafts
-  private command?: { id: string; selection?: string; panel?: Panel; insert?: Drafts['insert'] }
+  private command?: Invocation
+  private readonly user: string
+  private readonly client: Host
   private closed = false
   private activity: Json = null
   private observers = new Set<() => void>()
@@ -79,7 +91,15 @@ export class Extensions {
     }
   }
   readonly snapshot = () => this.state
-  constructor(project: string, user: string, drafts: Drafts, notify: (s: string) => void) {
+  constructor(
+    project: string,
+    user: string,
+    drafts: Drafts,
+    notify: (s: string) => void,
+    client: Host,
+  ) {
+    this.user = user
+    this.client = client
     this.project = project
     this.key = 'vo:apps:' + project + ':' + user + ':'
     this.notify = notify
@@ -109,6 +129,24 @@ export class Extensions {
       this.update({ loading: false })
     }
   }
+  async retained(id: string, revision?: string) {
+    const eligible = () =>
+      !this.closed &&
+      !this.current.has(id) &&
+      this.state.apps.some(
+        (b) => b.manifest.id === id && b.manifest.permissions[0] === 'storage.local',
+      )
+    const value = await record(
+      [this.project, this.user, id],
+      eligible,
+      revision ? { expected: revision, value: null } : undefined,
+    )
+    return {
+      revision: value.revision,
+      bytes:
+        value.value === null ? 0 : new TextEncoder().encode(JSON.stringify(value.value)).length,
+    }
+  }
   private async activate(bundle: Bundle) {
     const { manifest: m } = bundle,
       id = m.id
@@ -119,6 +157,23 @@ export class Extensions {
     let candidate: AppRegistration | undefined
     const active = () => !this.closed && registry.active(id) === generation
     const invoking = () => active() && this.command?.id === id
+    const insights = async (endpoint: string, body?: Json): Promise<Json> => {
+      const handle = this.command
+      if (endpoint !== 'insights.current' || body !== undefined || !handle || !invoking())
+        throw Error('请从项目插件主动查询用量。')
+      try {
+        const raw = await this.client.resource(
+          this.project,
+          'insights',
+          'current',
+          handle.abort.signal,
+        )
+        if (this.command !== handle || !invoking()) throw Error()
+        return summary.parse(raw)
+      } catch {
+        throw Error('项目汇总不可用，请检查权限和 Host 版本后重试。')
+      }
+    }
     try {
       const app = await load(bundle.digest)
       if (this.closed) throw Error()
@@ -131,6 +186,12 @@ export class Extensions {
         app,
         {
           workbench: {
+            request:
+              m.permissions[0] === 'storage.local'
+                ? localRequest([this.project, this.user, id], active)
+                : m.permissions[0] === 'insights.read'
+                  ? insights
+                  : undefined,
             snapshot: () =>
               active() && m.permissions[0] === 'activity.read'
                 ? structuredClone(this.activity)
@@ -216,6 +277,7 @@ export class Extensions {
     if (prior) {
       const registry = await this.registry!
       registry.disable(id, prior.registration.identity.generation)
+      if (this.command?.id === id) this.clearSelection()
       this.current.delete(id)
       void this.runtime.unload(id)
     }
@@ -265,7 +327,8 @@ export class Extensions {
     const live = this.current.get(id),
       fn = live?.registration.commands.get(key)
     if (!live || !fn || this.command || this.closed) throw Error('插件未就绪')
-    const command: { id: string; selection?: string; panel?: Panel; insert?: Drafts['insert'] } = {
+    const command: Invocation = {
+      abort: new AbortController(),
       id,
       selection,
       insert: this.drafts.insert,
@@ -273,13 +336,21 @@ export class Extensions {
     this.command = command
     try {
       await fn()
-      if (!this.closed && this.current.get(id) === live && this.command === command)
-        return command.panel
+      if (
+        this.closed ||
+        this.current.get(id) !== live ||
+        this.command !== command ||
+        command.abort.signal.aborted
+      )
+        throw Error('当前插件命令已取消。')
+      return command.panel
     } finally {
+      command.abort.abort()
       if (this.command === command) this.command = undefined
     }
   }
   clearSelection() {
+    this.command?.abort.abort()
     this.command = undefined
     this.runtime.emit('chat.commands.closed', null)
   }
@@ -290,6 +361,7 @@ export class Extensions {
     this.observers.clear()
     this.activity = null
     this.listeners.clear()
+    this.command?.abort.abort()
     this.command = undefined
   }
 }
