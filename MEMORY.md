@@ -1049,3 +1049,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added the independent storage.local task board with searchable status groups, date filters, manual copy, progress and reopen actions. Real Rust Host and browser checks covered all transitions, editing, overdue filtering, deletion, disable, restore and erasure together with five other reviewed Apps.
 - The Journal list now uses its own compact spacing inside the workbench sheet. Repeated the staged six-App scenario in both themes including the 320 px viewport.
 - Both local Apps now verify revision and persisted JSON before clearing edits. Rejected updates, malformed receipts and a 512 KiB multibyte limit test retained drafts. The seven-App staged bundle passed both browser scenarios against an isolated Rust Host.
+- Checked eight recent project tabs, bounded read-only comparisons and explicit draft recovery in a light and dark prototype down to 320px.
