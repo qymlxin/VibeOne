@@ -21,3 +21,13 @@ Scan in descending insertion order. The optional cursor is the last examined tur
 [SQLite trigram search](https://www.sqlite.org/fts5.html#the_trigram_tokenizer) omits shorter full-text queries. [PostgreSQL trigram search](https://www.postgresql.org/docs/current/pgtrgm.html) can fall back to a full index scan. Keep literal semantics even for one Chinese character. Add one ordered project and ordinal or ticket index. Bound the work by row count and byte count. See [SQLite byte lengths](https://www.sqlite.org/lang_corefunc.html#octet_length), [PostgreSQL string functions](https://www.postgresql.org/docs/current/functions-string.html) and [ordered index reads](https://www.postgresql.org/docs/current/indexes-ordering.html). No new search daemon, provider or database extension. The database receives project, cursor and limits only. Search terms stay in Host process memory.
 
 Keep the ordinary SQLite writer free. Open one verified, read-only [WAL](https://www.sqlite.org/wal.html) connection at startup with no symlink following. Recheck personal project membership in the read transaction. Use one bounded [Tokio blocking task](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html) at a time and stop abandoned work. Limit Go lookup concurrency independently of ordinary requests. Use a PostgreSQL read-only snapshot, a request deadline and bounded transfers. Test long answers, Unicode, cursor isolation, revisions, archived projects, viewer reads, device and node denial, cancellation, stale responses, 25,000 turns and concurrent readers using only synthetic data.
+
+### Reproducing the Go check
+
+The Go Host starts with 32 rows and only fetches the remaining allowance when needed in the same snapshot. Set `CHAT_TEST_DATABASE_URL` to a disposable PostgreSQL database, then run the following command from `services/chat`.
+
+```sh
+CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestLookupLoad$' -v ./internal/host
+```
+
+This uses a private schema and synthetic data. It measures 48 concurrent authenticated handlers across 25,000 turns, including common hits, missing terms and seven consecutive windows. Two Host instances use separate pools in one process. The probe includes PostgreSQL and JSON encoding. It excludes external HTTP transport and gateway costs. It prints timings without imposing a machine-dependent test threshold.

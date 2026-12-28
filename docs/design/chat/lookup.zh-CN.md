@@ -21,3 +21,13 @@
 [SQLite 三元组全文检索](https://www.sqlite.org/fts5.html#the_trigram_tokenizer) 会忽略过短的查询，[PostgreSQL 三元组检索](https://www.postgresql.org/docs/current/pgtrgm.html) 在部分条件下会扫描整个索引。本方案允许匹配单个汉字。仅增加按项目与写入序号排序的索引，按行数与字节数限制每次工作量。参考 [SQLite 字节长度](https://www.sqlite.org/lang_corefunc.html#octet_length)、[PostgreSQL 字符串函数](https://www.postgresql.org/docs/current/functions-string.html) 和[有序索引读取](https://www.postgresql.org/docs/current/indexes-ordering.html)。无需新服务或数据库扩展。数据库只接收项目、游标与限制参数，搜索词保留在 Host 进程内存。
 
 保持 SQLite 原写连接可用。启动时额外打开一条核验身份的只读 [WAL](https://www.sqlite.org/wal.html) 连接，拒绝跟随符号链接。在只读事务内复核个人项目状态。每次只执行一个有限的 [Tokio 后台阻塞任务](https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html)，停止已放弃的任务。Go 单独限制查询并发，使用 PostgreSQL 只读快照、请求截止时间和有界数据传输。用合成数据验证长回答、中文、游标隔离、编辑、归档、只读权限、设备与节点拒绝、取消、过时响应、2.5 万轮和并发读取。
+
+### 复测 Go 查询
+
+Go Host 在同一只读快照中先检查 32 轮，仅在需要时读取剩余额度。将 `CHAT_TEST_DATABASE_URL` 指向一次性 PostgreSQL，在 `services/chat` 下执行以下命令。
+
+```sh
+CHAT_TEST_HISTORY_LOAD=1 go test -count=1 -run '^TestLookupLoad$' -v ./internal/host
+```
+
+测试使用独立 schema 和 2.5 万轮合成数据，48 个并发客户端分别检查常见词、无命中和连续 7 个窗口。双 Host 在同一进程使用独立连接池。计时包括身份验证、PostgreSQL 和 JSON 编解码，不包含外部网络和网关。脚本打印分位数，各机器不强制相同耗时。

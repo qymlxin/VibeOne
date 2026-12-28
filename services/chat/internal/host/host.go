@@ -26,6 +26,7 @@ type Server struct {
 	web               *os.Root
 	origin, authority string
 	slots             chan struct{}
+	lookupSlots       chan struct{}
 }
 
 func openWeb(path string) (*os.Root, error) {
@@ -100,6 +101,9 @@ func Open(ctx context.Context, dsn, path, web, origin string) (*Server, error) {
 	s.devicesByProject = newDeviceScopes(policy, origin)
 	if err = migrate(ctx, pool, policy); err == nil {
 		err = migrateDevices(ctx, pool)
+	}
+	if err == nil {
+		err = s.initLookup(ctx)
 	}
 	if err == nil {
 		err = s.recover(ctx, "")
@@ -253,6 +257,9 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 		}
 	default:
 		return nil, missing
+	}
+	if kind == "projects" && op == "lookup" && len(parts) == 3 && r.Method == http.MethodPost {
+		return s.lookup(ctx, w, r, p)
 	}
 	if kind == "projects" && r.Method == "GET" {
 		var before int64 = 1 << 62
