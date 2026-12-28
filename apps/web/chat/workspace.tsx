@@ -43,6 +43,8 @@ import { DecisionPanel, useInbox } from './decisions.tsx'
 import { PersonalProjects } from './projects.tsx'
 import { DevicePanel } from './devices.tsx'
 import { QueuePanel } from './queue.tsx'
+import { Lookup } from './lookup.tsx'
+import { useReading, WindowBar } from './locate.tsx'
 import { Library } from './library.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
@@ -158,7 +160,9 @@ export function Workspace({
   const target = modal === 'more' ? latest : snapshot
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id
-  const history = useHistory(host, pid, session)
+  const live = useHistory(host, pid, session)
+  const reading = useReading(host, pid, session, live, follow)
+  const { history } = reading
   const inbox = useInbox(
     host,
     pid,
@@ -211,7 +215,7 @@ export function Workspace({
   }
   function open(s: string, p = pid) {
     if (lock.current) return
-    follow.current = true
+    reading.exit()
     chooseProject(p)
     chooseSession(s)
     setHome(false)
@@ -250,6 +254,17 @@ export function Workspace({
   ) {
     manage(s)
     dialog(next)
+  }
+  function locate(sessionId: string, seq: number) {
+    if (lock.current) return
+    const target = active.find((s) => s.id === sessionId)
+    if (!target) {
+      void space.refetch()
+      warn('会话已变化，请刷新并重新检索。')
+      return
+    }
+    open(sessionId)
+    reading.seek(sessionId, seq)
   }
   function navigate(seq: number) {
     dialog()
@@ -402,6 +417,7 @@ export function Workspace({
         onClick={() => {
           if (!busy) {
             dialog()
+            reading.exit()
             setHome(true)
           }
         }}
@@ -530,7 +546,7 @@ export function Workspace({
       type="search"
       value={query}
       aria-label="搜索内容"
-      placeholder={modal === 'search' ? '搜索对话与已加载的消息' : '按名称搜索'}
+      placeholder={modal === 'search' ? '搜索对话和历史消息' : '按名称搜索'}
       onChange={(e) => filter(e.target.value)}
     />
   )
@@ -651,10 +667,11 @@ export function Workspace({
               {session.paused && !session.archived && (
                 <div className="banner">队列已暂停。{writable && pause(session)}</div>
               )}
+              <WindowBar reading={reading} />
               <div className={'conversation' + (!session.turnCount ? ' empty' : '')}>
                 {history.pending ? (
                   <p className="center">正在读取对话…</p>
-                ) : !session.turnCount ? (
+                ) : !session.turnCount && !reading.point ? (
                   <div className="greeting">
                     {members.map((a) => (
                       <Avatar key={a.id} agent={a} animated />
@@ -668,7 +685,7 @@ export function Workspace({
                   </div>
                 ) : (
                   <Transcript
-                    key={pid + ':' + session.id}
+                    key={pid + ':' + session.id + (reading.point ? ':history' : '')}
                     {...{ host, pid, history, agents: members, busy, drafts, notify, follow }}
                     share={
                       apps.canShare
@@ -691,9 +708,7 @@ export function Workspace({
                     agents={members}
                     local={profile.host === 'local'}
                     engines={space.data?.engines ?? []}
-                    follow={() => {
-                      follow.current = true
-                    }}
+                    follow={reading.exit}
                   />
                 ) : (
                   <div className="banner">
@@ -740,7 +755,7 @@ export function Workspace({
               <DecisionPanel
                 {...{ inbox, sessions, apply, busy }}
                 member={(id) =>
-                  agents.find((a) => a.id === history.turns.find((t) => t.id === id)?.agentId)?.name
+                  agents.find((a) => a.id === live.turns.find((t) => t.id === id)?.agentId)?.name
                 }
                 done={() => notify('已提交，执行结果请查看会话。')}
               />
@@ -772,6 +787,9 @@ export function Workspace({
             {(modal === 'search' || modal === 'archive') && (
               <>
                 {search}
+                {modal === 'search' && (
+                  <Lookup host={host} project={pid} query={query} locate={locate} />
+                )}
                 {rows.map((s) => (
                   <div key={s.id} className="row">
                     <button className="grow" onClick={() => open(s.id)}>
@@ -788,7 +806,13 @@ export function Workspace({
                       <span className="cut">{match(t.text, query) ? t.text : t.answer}</span>
                     </button>
                   ))}
-                {!rows.length && (modal === 'archive' || !hits.length) && <small>暂无记录</small>}
+                {!rows.length && (modal === 'archive' || !hits.length) && (
+                  <small>
+                    {modal === 'search' && query.trim()
+                      ? '标题和已加载消息中没有匹配项'
+                      : '暂无记录'}
+                  </small>
+                )}
               </>
             )}
             {modal === 'library' && personal && (
