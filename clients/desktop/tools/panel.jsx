@@ -524,7 +524,14 @@ function Workspace({ state }) {
               {extra[tab.name] ? (
                 <Supplement state={state} mode={tab.name} open={open} />
               ) : (
-                <AppTab state={state} tab={tab} active={visible} edit={edit} dark={dark} />
+                <AppTab
+                  state={state}
+                  tab={tab}
+                  active={visible}
+                  edit={edit}
+                  dark={dark}
+                  open={open}
+                />
               )}
             </section>
           )

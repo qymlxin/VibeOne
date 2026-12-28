@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState, useRef } from 'react'
 import { AppRuntime } from '../../../packages/plugin-sdk/src/app.ts'
 import { catalog } from 'pinned-panels'
 import { configuration } from './preferences.mjs'
+import { FileActions } from './FileActions.jsx'
 
 const streams = new Map()
 export function deliver(id, event) {
@@ -11,6 +12,7 @@ export function request(state, name, endpoint, body) {
   return window.localPanel.call('request', state.epoch, name, state.current, endpoint, body)
 }
 function services({ epoch, current }, name, describe) {
+  let latest = 0
   const listeners = new Set()
   const channels = new Set()
   let snapshot = { sessions: [{ workspace: current, id: current }] }
@@ -53,9 +55,13 @@ function services({ epoch, current }, name, describe) {
           return () => listeners.delete(cb)
         },
         request: async (endpoint, ...args) => {
+          const selection = name === 'files' && endpoint.includes('/file?') ? ++latest : undefined
+          if (selection) describe((prev) => ({ ...prev, recent: null }))
           const result = await request({ epoch, current }, name, endpoint, ...args)
+          if (selection === latest)
+            describe((prev) => ({ ...prev, recent: { path: result.path, binary: result.binary } }))
           if (endpoint.endsWith('/changes') || endpoint.includes('/tree?'))
-            describe({ branch: result.branch, truncated: result.truncated })
+            describe((prev) => ({ ...prev, branch: result.branch, truncated: result.truncated }))
           return result
         },
       },
@@ -91,7 +97,7 @@ class Boundary extends React.Component {
 }
 
 // Each tab has a distinct SDK lifetime, including two instances of the same App.
-export function AppTab({ tab, state, active, edit, dark }) {
+export function AppTab({ tab, state, active, edit, dark, open }) {
   // The Files App reports its selected path in an effect keyed by this callback.
   // Keep it stable when other tabs render or the activity snapshot changes.
   const title = useCallback(
@@ -173,6 +179,14 @@ export function AppTab({ tab, state, active, edit, dark }) {
           <span>{name === 'changes' ? '⑂ ' + (meta.branch || '分离 HEAD') : ''}</span>
           {meta.truncated && <b>列表不完整，已过滤或截断</b>}
         </div>
+      )}
+      {name === 'files' && meta?.recent && (
+        <FileActions
+          open={open}
+          enabled={state.enabled}
+          path={meta.recent.path}
+          recent={meta.recent}
+        />
       )}
       <Panel
         workspaceId={state.current}

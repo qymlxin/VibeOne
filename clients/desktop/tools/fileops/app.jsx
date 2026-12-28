@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 
 function Operations({ sessionId, request, fileTarget }) {
   const api = '/sessions/' + sessionId + '/'
@@ -12,6 +12,9 @@ function Operations({ sessionId, request, fileTarget }) {
   const [error, fail] = useState('')
   const [message, status] = useState('')
   const bytes = new TextEncoder().encode(text).length
+  useEffect(() => {
+    if (fileTarget?.path) void act('review')
+  }, [fileTarget])
   function switchTo(next) {
     select(next)
     fail('')

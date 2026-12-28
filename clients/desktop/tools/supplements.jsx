@@ -1,3 +1,4 @@
+import { FileActions } from './FileActions.jsx'
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { request } from './runtime.jsx'
 
@@ -164,26 +165,7 @@ export function Supplement({ state, mode, open }) {
               </b>
               {!!x.line && <code>{x.text}</code>}
             </button>
-            {state.enabled.includes('image') && /\.(?:png|jpe?g|gif|webp)$/i.test(x.path) && (
-              <button onClick={() => open('image', x.path)} aria-label={'预览图片 ' + x.path}>
-                图片
-              </button>
-            )}
-            {state.enabled.includes('editor') && (
-              <button onClick={() => open('editor', x.path)} aria-label={'编辑 ' + x.path}>
-                编辑
-              </button>
-            )}
-            {state.enabled.includes('compare') && (
-              <button onClick={() => open('compare', x.path)} aria-label={'快照 ' + x.path}>
-                快照
-              </button>
-            )}
-            {state.enabled.includes('fileops') && (
-              <button onClick={() => open('fileops', x.path)} aria-label={'操作 ' + x.path}>
-                操作
-              </button>
-            )}
+            <FileActions enabled={state.enabled} path={x.path} open={open} />
           </div>
         ))}
       {history &&

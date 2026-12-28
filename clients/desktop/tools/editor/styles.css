@@ -45,8 +45,3 @@
 .source-editor .path-line {
   flex-wrap: wrap;
 }
-.match-actions {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}

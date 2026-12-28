@@ -115,10 +115,10 @@ function Changes({ report, page, onPage, onDetail, back, busy }) {
   )
 }
 
-function Tasks({ sessionId, request }) {
+function Tasks({ sessionId, request, fileTarget }) {
   const endpoint = '/sessions/' + sessionId + '/'
   const [name, type] = useState('')
-  const [scope, setScope] = useState('.')
+  const [scope, setScope] = useState(fileTarget?.path ?? '.')
   const [list, show] = useState()
   const [report, select] = useState()
   const [page, display] = useState()
