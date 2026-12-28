@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 首位 Claude 成员</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/style.css" />
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+    .sheet {
+      overflow: auto;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 1px;
+    }
+  </style>
+  <div class="shade"></div>
+  <section class="sheet" role="dialog" aria-label="新建对话">
+    <div class="row between">
+      <h2>新建对话</h2>
+      <button id="exit" aria-label="关闭">×</button>
+    </div>
+    <small id="hint">本项目仅启用了 Claude Code。先添加一位成员，再确认对话。</small>
+    <button id="existing">选择已有成员</button>
+    <form id="member">
+      <div class="row wrap">
+        <button class="chip" type="button" id="preset">架构师</button>
+        <button class="chip" type="button">开发工程师</button>
+        <button class="chip" type="button">评审员</button>
+        <button class="chip" type="button">测试工程师</button>
+      </div>
+      <label>成员名称<input required id="name" placeholder="例如 架构师" /></label>
+      <small role="alert" id="duplicate" class="danger" hidden>项目中已有同名成员。</small>
+      <label
+        >执行引擎<select id="engine">
+          <option>Codex</option>
+          <option selected>Claude Code</option>
+        </select></label
+      >
+      <label>角色职责<textarea id="role" required rows="4"></textarea></label>
+      <div class="actions"><button class="primary" id="save" disabled>创建并选择成员</button></div>
+    </form>
+    <div id="review" hidden>
+      <label>对话名称<input id="title" /></label>
+      <label class="row item"
+        ><input type="checkbox" checked /><span id="person"></span><small id="badge"></small
+      ></label>
+      <div class="actions"><button class="primary" id="finish">创建对话</button></div>
+    </div>
+  </section>
+  <script>
+    document.documentElement.classList.toggle(
+      'dark',
+      matchMedia('(prefers-color-scheme:dark)').matches,
+    )
+    const by = (id) => document.getElementById(id)
+    const duplicate = new URLSearchParams(location.search).has('error')
+    function validate() {
+      const conflict = duplicate && by('name').value.trim() === '架构师'
+      by('duplicate').hidden = !conflict
+      by('save').disabled = conflict || !by('name').value.trim() || !by('role').value.trim()
+    }
+    for (const button of document.querySelectorAll('.chip'))
+      button.onclick = () => {
+        by('name').value = button.textContent
+        by('role').value =
+          button.id === 'preset'
+            ? '澄清业务目标，分析现有模块、接口和风险，先列出方案及取舍。'
+            : '按已确认方案开展工作并说明风险。'
+        validate()
+      }
+    function review(person, engine) {
+      for (const id of ['member', 'existing', 'hint']) by(id).hidden = true
+      by('review').hidden = false
+      by('person').textContent = by('title').placeholder = person
+      by('badge').textContent = '首位 · ' + engine
+      by('title').focus()
+    }
+    by('member').oninput = validate
+    by('member').onsubmit = (e) => {
+      e.preventDefault()
+      review(by('name').value, by('engine').value)
+    }
+    by('existing').onclick = () => review('管家', 'Codex')
+    by('exit').onclick = by('finish').onclick = () => location.reload()
+    document.onkeydown = (e) => {
+      if (e.key === 'Escape') location.reload()
+    }
+    if (duplicate) by('preset').click()
+    by('existing').focus()
+  </script>
+</html>

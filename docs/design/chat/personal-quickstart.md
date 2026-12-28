@@ -26,6 +26,16 @@ Keep the existing login layout, four-bar mark and theme tokens. In the dedicated
 
 Only enable sending when all selected engines and requested inputs are currently available. In desktop mode only, after receipt lookup the Host rejects a new submission with HTTP 412 if that condition or the grant has changed. Preserve the draft, refresh live state and offer a manual retry. Show queue recovery guidance for previous turns and explicit provider login guidance on SDK failure. Quitting closes the supervised app. Other clients retain manual sign-in, pairing and offline queuing.
 
+## Returning to chat
+
+[First Claude member](personal-member.html) · [Conflict](personal-member.html?error)
+
+The personal worker reports readiness only after a successful first local Host poll. Closing setup, or losing the worker, tells chat to refresh the active project using an empty event. This event carries no status, paths, grants or account details. Preserve the periodic refresh and Host checks. Never start a conversation, change an existing recipient or send a draft on refresh.
+
+If Claude is the only available engine, prefer a Claude member on a new conversation. With none in the project, open the regular member form with the Claude engine selected. Explain why, keep role presets and duplicate checks, and offer existing members as an alternative. On confirmation, reuse the newly created member in the normal conversation review. Explicit member choices, cloning and editing keep their existing engine. Use the same sheet, focus order, scroll behavior and themes. Keep browser, manual and server defaults unchanged.
+
+Finder may not inherit package-manager paths. Include fixed user bin directories and bounded checks of canonical NVM version directories. Skip links to other version directories, non-version names and non-executable files. Only read directory names at the NVM versions level, never installation contents, profiles or credentials.
+
 ## Optional component
 
 The Claude row expands in place. A separate button confirms a download from the public npm registry under the applicable Anthropic terms. Show storage guidance, cancel, progress, retry and two-step removal. Return focus to the install control on cancellation or to a blank password field after successful verification. Closing the panel or collapsing the row clears the field. Accept only a developer API key with the documented `sk-ant-api` prefix. Do not auto-select a detected CLI. Codex sign-in help describes the official flow without launching a program.
