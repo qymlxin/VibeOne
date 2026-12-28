@@ -35,6 +35,7 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   team list
   team PROJECT PRESET ENGINE[,ENGINE] [--apply --confirm DIGEST]
   plugins list
+  plugins create ABSOLUTE_NEW_DIRECTORY APP_ID
   plugins check ABSOLUTE_SOURCE_DIRECTORY
   plugins verify|publish --source DIR --signature FILE.sig --signers FILE.signers
       --principal NAME --sha256 EXPECTED_DIGEST [--revocations FILE.pub|FILE.krl]\n      Add --web WEB_ROOT for publish. Preview before --apply --confirm DIGEST.
@@ -234,6 +235,7 @@ async fn run(args: &[String]) -> Result<()> {
     {
         match subcommand.as_str() {
             "verify" | "publish" => return catalog::offline::run(subcommand, flags),
+            "create" => return catalog::author::create(flags),
             "check" => return catalog::author::check(flags),
             "list" if flags.is_empty() => (),
             _ => return Err(INVALID),

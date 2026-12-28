@@ -180,3 +180,105 @@ fn source_limits_and_link_checks_precede_reporting() {
     symlink(tmp.path(), &linked).unwrap();
     check(&linked, false);
 }
+
+#[test]
+fn create_publishes_one_private_draft_example_and_refuses_replacement() {
+    let tmp = scratch();
+    let dest = tmp.path().join("Draft example");
+    let created = run(&mut invoke("create", &dest, &["org.example.plan"]), true);
+    assert_eq!(created["id"], "org.example.plan");
+    assert_eq!(created["executed"], false);
+    assert_eq!(
+        fs::metadata(&dest).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    let mut names = Vec::new();
+    for item in fs::read_dir(&dest).unwrap() {
+        let file = item.unwrap();
+        assert!(file.file_type().unwrap().is_file());
+        assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+        names.push(file.file_name().into_string().unwrap());
+    }
+    names.sort();
+    assert_eq!(names, ["app-types.d.ts", "app.mjs", "plugin.json"]);
+    let checked = check(&dest, true);
+    assert_eq!(checked["permission"], "composer.write");
+    assert_eq!(checked["commands"], json!(["draft"]));
+    assert_eq!(checked["panels"], json!(["guide"]));
+    assert!(
+        fs::read_to_string(dest.join("app.mjs"))
+            .unwrap()
+            .contains("app-types.js")
+    );
+    let entry = dest.join("app.mjs");
+    fs::write(&entry, "my own changes").unwrap();
+    run(
+        &mut invoke("create", &dest, &["org.example.replace"]),
+        false,
+    );
+    assert_eq!(fs::read_to_string(entry).unwrap(), "my own changes");
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn create_never_follows_links_or_publishes_bad_ids_and_partial_templates() {
+    let tmp = scratch();
+    let dir = tmp.path();
+    for bad in [
+        "Bad.Name",
+        "org.example/abc",
+        "local",
+        "a..b",
+        "app.123",
+        "org.name\n",
+        "abc.\\name",
+    ] {
+        run(&mut invoke("create", &dir.join("trial"), &[bad]), false);
+        assert_eq!(fs::read_dir(dir).unwrap().count(), 0);
+    }
+    let regular = dir.join("existing");
+    let linked = dir.join("link");
+    let empty = dir.join("empty");
+    fs::write(&regular, "preserved").unwrap();
+    fs::create_dir(&empty).unwrap();
+    symlink(&empty, &linked).unwrap();
+    for path in [
+        regular.clone(),
+        linked.clone(),
+        linked.join("nested"),
+        empty.clone(),
+        dir.join(".ssh"),
+        dir.join("no-parent/nested"),
+    ] {
+        run(&mut invoke("create", &path, &["org.example.app"]), false);
+    }
+    assert_eq!(fs::read_to_string(regular).unwrap(), "preserved");
+    assert_eq!(fs::read_dir(empty).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 3);
+}
+
+#[test]
+fn competing_creation_has_one_winner_and_no_partial_files() {
+    let tmp = scratch();
+    let dest = tmp.path().join("candidate");
+    let commands: Vec<_> = (0..6)
+        .map(|i| invoke("create", &dest, &[&format!("org.example.app{i}")]))
+        .collect();
+    let jobs: Vec<_> = commands
+        .into_iter()
+        .map(|mut cmd| std::thread::spawn(move || cmd.output().unwrap().status.success()))
+        .collect();
+    assert_eq!(
+        jobs.into_iter()
+            .filter_map(|job| job.join().unwrap().then_some(()))
+            .count(),
+        1
+    );
+    assert!(
+        check(&dest, true)["id"]
+            .as_str()
+            .unwrap()
+            .starts_with("org.example.app")
+    );
+    assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+}

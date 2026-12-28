@@ -1,7 +1,9 @@
 //! Inspect only fixed App source files. Never import, execute, bundle or
 //! publish unreviewed code here. Staging and signed release are separate.
+mod create;
 use super::{Manifest, files::Directory};
 use crate::{INVALID, Result, digest, view};
+pub(crate) use create::create;
 use serde_json::json;
 use std::path::Path;
 
