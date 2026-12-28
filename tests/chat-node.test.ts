@@ -503,3 +503,71 @@ test('Codex replaces public step summaries without leaking paths, commands or sl
   assert.equal(receipts[0]?.status, 'succeeded')
   assert.doesNotMatch(JSON.stringify({ beats, receipts }), /private/)
 })
+
+test('Claude projects only matching root tool results and preserves call order', async (t) => {
+  const { cfg, control, job, host, receipts } = fixture(t)
+  const id = randomUUID()
+  const tool = (name: string, key: string) => ({
+    type: 'tool_use',
+    name,
+    id: 'private-' + key,
+    input: { file_path: 'private-path' },
+  })
+  const result = (key: string, is_error = false) => ({
+    type: 'tool_result',
+    tool_use_id: 'private-' + key,
+    is_error,
+    content: 'private-output',
+  })
+  const user = (...content: unknown[]) => ({
+    type: 'user',
+    message: { content },
+    parent_tool_use_id: null,
+  })
+  const events: unknown[] = [
+    { type: 'system', subtype: 'init', session_id: id },
+    user(result('stale')),
+    {
+      type: 'assistant',
+      message: {
+        content: [
+          tool('Read', 'r'),
+          tool('Grep', 'g'),
+          tool('Glob', 'p'),
+          tool('Read', 'stale'),
+          tool('Write', 'w'),
+          tool('private-tool', 'other'),
+        ],
+      },
+    },
+    {
+      type: 'assistant',
+      message: { content: [tool('Read', 'child')] },
+      parent_tool_use_id: 'private-nested',
+    },
+    { ...user(result('r', true)), isReplay: true },
+    { ...user(result('r', true)), isSynthetic: true },
+    { ...user(result('r', true)), parent_tool_use_id: 'private-nested' },
+    user(result('g', true), result('w'), result('other'), result('child')),
+    user(result('r'), result('g')),
+    {
+      type: 'result',
+      subtype: 'success',
+      session_id: id,
+      result: 'done',
+      usage: { input_tokens: 8, output_tokens: 1 },
+    },
+  ]
+  const claude: ClaudeFactory = () => ({
+    close() {},
+    async *[Symbol.asyncIterator]() {
+      for (const e of events) yield e as SDKMessage
+    },
+  })
+  await runTurn(cfg, { ...job, engine: 'claude' }, host, control.signal, { claude })
+  assert.deepEqual(
+    receipts[0]?.steps.map((s) => s.text),
+    ['Claude Code', '读取文件已完成', '查询内容未成功', '已请求匹配文件', '已请求读取文件'],
+  )
+  assert.doesNotMatch(JSON.stringify(receipts), /private/)
+})

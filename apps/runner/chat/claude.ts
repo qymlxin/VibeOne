@@ -136,6 +136,17 @@ export async function claude(input: Input, output: Output, run: ClaudeFactory = 
     prompt: input.images || input.ask ? messages(input) : input.prompt,
     options: options(input),
   })
+  const labels = new Map([
+    ['Read', '读取文件'],
+    ['Glob', '匹配文件'],
+    ['Grep', '查询内容'],
+  ])
+  if (input.edit) {
+    labels.set('Write', '写入文件')
+    labels.set('Edit', '编辑文件')
+  }
+  if (input.ask) labels.set('AskUserQuestion', '询问用户')
+  const tools = new Map<string, string>()
   let started = false,
     completed = false,
     partial = ''
@@ -160,10 +171,33 @@ export async function claude(input: Input, output: Output, run: ClaudeFactory = 
         if (!started || message.error)
           throw new Failure(!started && input.context ? 'context_error' : 'sdk_error')
         for (const block of message.message.content) {
-          if (block.type === 'tool_use') {
-            if (['Read', 'Glob', 'Grep'].includes(block.name)) output.step('tool', '读取工作区')
-            if (['Write', 'Edit'].includes(block.name)) output.step('tool', '编辑文件')
-          }
+          if (block.type !== 'tool_use') continue
+          const label = labels.get(block.name)
+          if (!label) continue
+          const id = block.id
+          const track =
+            typeof id === 'string' && id.length > 0 && id.length <= 200 && tools.size < 80
+          if (track) tools.set(id, label)
+          output.step('tool', '已请求' + label, track ? 'claude.' + id : undefined)
+        }
+      } else if (
+        message.type === 'user' &&
+        started &&
+        !message.parent_tool_use_id &&
+        !message.isSynthetic &&
+        !('isReplay' in message && message.isReplay) &&
+        Array.isArray(message.message.content)
+      ) {
+        for (const block of message.message.content) {
+          if (block.type !== 'tool_result') continue
+          const label = tools.get(block.tool_use_id)
+          if (!label) continue
+          tools.delete(block.tool_use_id)
+          output.step(
+            'tool',
+            label + (block.is_error ? '未成功' : '已完成'),
+            'claude.' + block.tool_use_id,
+          )
         }
       } else if (message.type === 'result') {
         if (!started) throw new Failure(input.context ? 'context_error' : 'sdk_error')

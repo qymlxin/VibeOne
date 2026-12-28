@@ -124,7 +124,14 @@ function doubles(privateValues) {
         yield { type: 'system', subtype: 'init', session_id: record.id }
         yield {
           type: 'assistant',
-          message: { content: [{ type: 'tool_use', name: 'Read', input: { file_path: hidden } }] },
+          message: {
+            content: [{ type: 'tool_use', id: hidden, name: 'Read', input: { file_path: hidden } }],
+          },
+        }
+        yield {
+          type: 'user',
+          parent_tool_use_id: null,
+          message: { content: [{ type: 'tool_result', tool_use_id: hidden, content: hidden }] },
         }
         yield {
           type: 'result',
@@ -262,6 +269,11 @@ export async function verifyNode({ origin, peer, admin, viewer, node, kind }) {
         assert.equal(turn.answer, (job.engine === 'codex' ? 'Codex' : 'Claude') + ' [redacted]')
         assert.deepEqual(turn.usage, { input: 15, output: 4 })
         assert.ok(turn.steps.some((s) => s.kind === (job.engine === 'codex' ? 'plan' : 'tool')))
+        if (job.engine === 'claude')
+          assert.deepEqual(
+            turn.steps.filter((s) => s.kind === 'tool'),
+            [{ kind: 'tool', text: '读取文件已完成' }],
+          )
       } else {
         assert.equal(turn.status, mode === 'cancel' ? 'cancelled' : 'failed')
         assert.equal(

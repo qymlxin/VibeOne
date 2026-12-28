@@ -1068,3 +1068,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Covered strict report projection, unrelated field access, malformed snapshots and late disposal in the App. Isolated Chrome passed on Rust and two Go replicas for cancellation, retry, keyboard selection, byte-identical download, no external requests and disable at 320 px.
 - Only the SDK node retains transient step IDs. Codex command outcomes, file counts and plan changes replace public slots with an explicit 80-entry cutoff. Eighteen SDK boundary checks passed.
 - The eight-App lab exercises local diagnostics preview and download with both Hosts, including cancellation, offline reporting and cleanup.
+- Correlate main-session Claude tool results against bounded known calls. Ignore replay, nested, synthetic, unknown and unrequested results. Nineteen boundary checks and real HTTP flows with both Host types passed.
