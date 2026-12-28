@@ -83,3 +83,21 @@ Require the profile and environment origins to agree. Reject credentials in a UR
 ## Validation
 
 Before implementation a disposable personal Host with no execution node accepted creation, roster comparison, pin, pause and one two-member dispatch. A stale clear returned conflict. Cancelling one turn, clearing the other and resetting, archiving, restoring and resuming preserved two cancelled turns. Test message bounds, per-role denials, stale orders, invalid edits, retries, escaped output, private records, catalog isolation and old pages without dispatch metadata. Test HTTPS using synthetic credentials and an ephemeral local certificate, including wrong origin, unknown issuer, wrong name and redirect refusal. Run `cargo test --locked --manifest-path crates/chat-cli/Cargo.toml`.
+
+## Locate a project message
+
+Use `vibeone-chat lookup PROJECT [BEFORE_UUID] < query.txt` for [literal history search](lookup.md). With a terminal, enter a line after launching the command. Never put search text in command arguments, environment variables or the URL. Keep the optional input file and snippets private. Only the primary user's project access is used. Viewers can read. The client sends the trimmed term in a JSON POST body without a mutation UUID. It never caches, logs or repeats the query as a heading. Matching snippets can contain the term.
+
+```text
+$ vibeone-chat lookup VO
+Search project messages
+SESSION_UUID  #21  1700000000000  text  Review
+    │ …check release notes…
+    vibeone-chat history VO SESSION_UUID 22
+Scanned 20 turns
+Continue before TURN_UUID
+```
+
+Read up to eight empty windows per explicit request, stopping at the first set of matches or the end of history. A continuation requires the same term again and the printed turn cursor. An empty window with a continuation is inconclusive. The suggested history command uses an exclusive upper bound to include the selected turn. Sanitize controls and direction marks. Reject oversized input, unknown result sources, invalid identifiers, inconsistent counts, repeated cursors and unrelated snippets before writing anything to stdout. Ctrl-C cancels the current process.
+
+An isolated Rust Host with no execution node returned 21 synthetic matches in two pages of 20 and 1, including a literal Chinese and mixed-case ASCII query with punctuation. A changed literal did not match and the Host rejected a mutation UUID.

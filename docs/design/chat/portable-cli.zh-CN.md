@@ -83,3 +83,21 @@ vibeone-chat personal restore PROJECT REVISION
 ## 验证
 
 实现前，使用没有执行节点的临时个人 Host 验证创建、核对成员、置顶、暂停和一次性指派给两名成员。过期的清空请求返回冲突。取消一轮并清空另一轮，再重置、归档、恢复和继续后，历史仍保留两轮取消状态。覆盖消息大小、角色拒绝、陈旧顺序、非法编辑、重试、输出转义、私人资料、目录隔离和无指派信息的旧历史。使用合成凭证和临时本机证书检查 HTTPS 成功、错误来源、未知颁发者、主机名不匹配及拒绝重定向。运行 `cargo test --locked --manifest-path crates/chat-cli/Cargo.toml`。
+
+## 定位项目历史消息
+
+使用 `vibeone-chat lookup PROJECT [BEFORE_UUID] < query.txt` 进行[历史原文检索](lookup.zh-CN.md)。直接使用终端时，在启动命令后输入一行。查询词不能放进进程参数、环境变量或 URL，请妥善保管可选的输入文件和结果片段。只使用当前主用户的项目权限，观察者也可以读取。客户端把去掉首尾空白的查询词放进 JSON POST 请求正文，不带写操作的幂等编号。不缓存、不记录、不单独回显关键词，匹配片段中可能出现该词。
+
+```text
+$ vibeone-chat lookup VO
+Search project messages
+SESSION_UUID  #21  1700000000000  text  检查
+    │ …核对发布说明…
+    vibeone-chat history VO SESSION_UUID 22
+Scanned 20 turns
+Continue before TURN_UUID
+```
+
+每次操作最多连续查找八个空窗口，命中或到末尾即停。继续查找时再次输入原查询词，附上结果末尾的轮次游标。存在游标的空窗口不能表示没有匹配。建议的历史命令使用排他的上界，正好包含所选轮次。中和控制字符和方向标记。输入过大、结果来源未知、标识无效、计数矛盾、游标重复或片段与查询不符时，不向标准输出打印任何结果。Ctrl-C 直接终止本次查询。
+
+使用没有执行节点的隔离 Rust Host 验证，中文、大小写混合 ASCII 及标点组合查询命中 21 条合成消息，分页为 20 条和 1 条。变更字面查询后没有结果，写操作幂等编号会被 Host 拒绝。
