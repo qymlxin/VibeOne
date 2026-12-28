@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { personalApp } from './personal.ts'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ArrowRight, LockKeyhole } from 'lucide-react'
@@ -28,8 +29,15 @@ function App() {
     set((current) => (current === c ? undefined : current))
     warn(reason)
   }
-  async function login(form: HTMLFormElement) {
-    const key = String(new FormData(form).get('key') ?? '').trim()
+  useEffect(() => {
+    if (personalApp) void login()
+  }, [])
+  async function login(form?: HTMLFormElement) {
+    const key = personalApp
+      ? 'vo-personal-window'
+      : form
+        ? String(new FormData(form).get('key') ?? '').trim()
+        : ''
     if (!key || busy) return
     wait(true)
     resourceError(false)
@@ -40,11 +48,20 @@ function App() {
     })
     try {
       const profile = await host.me()
+      if (
+        personalApp &&
+        (profile.host !== 'local' ||
+          !profile.personalProjects ||
+          profile.user.id !== 'owner' ||
+          !profile.projects?.length ||
+          profile.projects.some((p) => p.role !== 'admin'))
+      )
+        throw Error()
       if (!profile.projects?.[0]) {
         warn('暂无可访问的项目，请联系 Host 管理员。')
         return
       }
-      form.reset()
+      form?.reset()
       load(true)
       const view = await import('./workspace.tsx').catch(() => undefined)
       if (!view) {
@@ -74,13 +91,44 @@ function App() {
         <connection.Workspace
           host={connection.host}
           profile={connection.profile}
-          disconnect={() => disconnect(connection)}
+          disconnect={() => (personalApp ? personalApp.quit() : disconnect(connection))}
           theme={theme}
           changeTheme={changeTheme}
           accent={accent}
           changeAccent={changeAccent}
         />
       </QueryClientProvider>
+    )
+  if (personalApp)
+    return (
+      <main className="login">
+        <div>
+          <Brand />
+          <h1>个人工作台</h1>
+          {error ? (
+            <>
+              <p className="error" role="alert">
+                {missing
+                  ? '工作台加载失败，请重新加载页面。'
+                  : '无法连接个人工作台，请重试。仍无法连接时请重新打开应用。'}
+              </p>
+              <div className="actions">
+                <button onClick={() => personalApp?.quit()}>退出个人版</button>
+                <button
+                  className="primary"
+                  autoFocus
+                  disabled={busy}
+                  onClick={() => (missing ? window.location.reload() : void login())}
+                >
+                  {missing ? '重新加载页面' : '重新连接'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <p role="status">{loading ? '正在加载工作台…' : '正在连接这台 Mac 上的个人工作台…'}</p>
+          )}
+        </div>
+      </main>
     )
   return (
     <main className="login">

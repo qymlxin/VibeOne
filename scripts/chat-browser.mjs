@@ -326,6 +326,8 @@ export async function verifyBrowser(env) {
   const space = () => call('projects/VO/space')
   const poll = () => call('nodes/VO/poll', { instance: 'lab', engines: ['codex', 'claude'] }, node)
   try {
+    if (env.kind === 'local')
+      await (await import('./chat-personal.mjs')).verifyPersonal(browser, env.web)
     const p = await create(1350, 860, 'light')
     const click = (name) => button(p, name).click()
     const modal = p.getByRole('dialog')
