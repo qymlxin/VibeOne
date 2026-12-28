@@ -13,7 +13,6 @@ import {
   Columns2,
   PanelRight,
   Pencil,
-  Pin,
   Plus,
   Puzzle,
   Search,
@@ -25,6 +24,7 @@ import {
 import { Avatar } from './avatar.tsx'
 import { engineName, type Project, type Agent, type Session } from './host.ts'
 import { Monogram } from './switcher.tsx'
+import { DisplayList, organized, type Organization } from './organize.tsx'
 import { Brand } from './ui.tsx'
 
 type Destination =
@@ -48,6 +48,8 @@ type NavigationProps = Tools & {
   expand: (value: boolean) => void
   start: (a?: Agent) => void
   edit: (a?: Agent) => void
+  arrange: (a: Agent) => void
+  organization: Organization
   homepage: () => void
   open: (id: string) => void
   more: (s: Session) => void
@@ -198,77 +200,74 @@ export function Navigation(props: NavigationProps) {
     if (!expanded) expand(true)
     if (!mobile && home && mode === 'chats') open('')
   }
-  function list(pinned: boolean) {
-    const items = visible.filter((s) => s.pinned === pinned)
-    if (!items.length) return null
+  const peopleList = organized(agents, props.organization)
+  function chat(s: Session) {
+    const group = s.agentIds.length > 1
+    const primary = peopleById.get(s.agentIds[0]!)
+    const detail = group ? s.agentIds.length + ' 位成员' : primary?.name || '成员'
     return (
-      <section aria-label={pinned ? '置顶对话' : '最近对话'}>
-        <h4>
-          {pinned && <Pin size={13} />}
-          {pinned ? '置顶' : '最近对话'} <span>{items.length}</span>
-        </h4>
-        {items.map((s) => {
-          const group = s.agentIds.length > 1
-          const primary = peopleById.get(s.agentIds[0]!)
-          const detail = group ? s.agentIds.length + ' 位成员' : primary?.name || '成员'
-          return (
-            <div
-              className={'row navitem thread-row ' + (s.id === sid ? 'selected' : '')}
-              key={s.id}
-              onContextMenu={(e) => {
-                e.preventDefault()
-                more(s)
-              }}
-            >
-              <button
-                className="grow"
-                aria-current={s.id === sid ? 'page' : undefined}
-                onClick={() => open(s.id)}
-                title={s.title}
-              >
-                {group ? (
-                  <span className="group-badge">
-                    <Users />
-                  </span>
-                ) : primary ? (
-                  <Avatar agent={primary} />
-                ) : (
-                  <MessageCircle />
-                )}
-                <span className="vo-description">
-                  <span className="cut">{s.title}</span>
-                  <small className="cut">
-                    {detail} ·{' '}
-                    {s.active
-                      ? '执行中'
-                      : s.paused
-                        ? '暂停中'
-                        : s.queued
-                          ? s.queued + ' 条排队'
-                          : s.turnCount
-                            ? s.turnCount + ' 轮'
-                            : '新对话'}
-                  </small>
-                </span>
-              </button>
-              {s.active && <i aria-label="执行中" className="active-indicator" />}
-              <button
-                className="icon"
-                title="管理对话"
-                aria-label={'管理 ' + s.title}
-                onClick={() => more(s)}
-              >
-                <Ellipsis />
-              </button>
-            </div>
-          )
-        })}
-      </section>
+      <div
+        className={'row navitem thread-row ' + (s.id === sid ? 'selected' : '')}
+        key={s.id}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          more(s)
+        }}
+      >
+        <button
+          className="grow"
+          aria-current={s.id === sid ? 'page' : undefined}
+          onClick={() => open(s.id)}
+          title={s.title}
+        >
+          {group ? (
+            <span className="group-badge">
+              <Users />
+            </span>
+          ) : primary ? (
+            <Avatar agent={primary} />
+          ) : (
+            <MessageCircle />
+          )}
+          <span className="vo-description">
+            <span className="cut">{s.title}</span>
+            <small className="cut">
+              {detail} ·{' '}
+              {s.active
+                ? '执行中'
+                : s.paused
+                  ? '暂停中'
+                  : s.queued
+                    ? s.queued + ' 条排队'
+                    : s.turnCount
+                      ? s.turnCount + ' 轮'
+                      : '新对话'}
+            </small>
+          </span>
+        </button>
+        {s.active && <i aria-label="执行中" className="active-indicator" />}
+        <button
+          className="icon"
+          data-arrange={'s:' + s.id}
+          title="管理对话"
+          aria-label={'管理 ' + s.title}
+          onClick={() => more(s)}
+        >
+          <Ellipsis />
+        </button>
+      </div>
     )
   }
   function agent(a: Agent) {
     return (
-      <div className="row navitem thread-row" key={a.id}>
+      <div
+        className="row navitem thread-row"
+        key={a.id}
+        onContextMenu={(e) => {
+          e.preventDefault()
+          props.arrange(a)
+        }}
+      >
         <button
           className="grow"
           title={a.role}
@@ -298,6 +297,15 @@ export function Navigation(props: NavigationProps) {
             <Pencil />
           </button>
         )}
+        <button
+          className="icon"
+          title="整理成员"
+          aria-label={'整理成员 ' + a.name}
+          data-arrange={'a:' + a.id}
+          onClick={() => props.arrange(a)}
+        >
+          <Ellipsis />
+        </button>
       </div>
     )
   }
@@ -423,12 +431,11 @@ export function Navigation(props: NavigationProps) {
                     团队预设
                   </button>
                 )}
-                {agents.map(agent)}
+                <DisplayList people items={peopleList} render={agent} />
               </>
             ) : (
               <>
-                {list(true)}
-                {list(false)}
+                <DisplayList items={organized(visible, props.organization)} render={chat} />
                 {!visible.length && (
                   <div className="vo-no-rows">
                     {filter === 'group' ? '暂无群聊' : filter === 'solo' ? '暂无单聊' : '暂无对话'}
@@ -460,7 +467,12 @@ export function Navigation(props: NavigationProps) {
                       </>
                     )}
                   </h4>
-                  {agents.slice(0, 3).map(agent)}
+                  {[
+                    ...peopleList.pinned,
+                    ...agents.filter((a) => !props.organization.entries.get('a:' + a.id)?.pinned),
+                  ]
+                    .slice(0, 3)
+                    .map(agent)}
                   {agents.length > 3 && (
                     <button className="vo-more" onClick={() => switchTo('people')}>
                       查看全部 {agents.length} 名成员

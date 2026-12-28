@@ -41,6 +41,7 @@ import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
 import { DecisionPanel, useInbox } from './decisions.tsx'
+import { Organize, useOrganization } from './organize.tsx'
 import { ProjectRows, useProjectOrder } from './switcher.tsx'
 import { PersonalProjects } from './projects.tsx'
 import { NodeOptions } from './node-options.tsx'
@@ -86,6 +87,8 @@ const titles = {
   drawer: '项目空间',
   details: '对话详情',
   more: '管理对话',
+  organizeChat: '整理对话',
+  organizeAgent: '整理成员',
   apps: '项目插件',
   commands: '插件命令',
   activity: '执行提醒设置',
@@ -132,6 +135,7 @@ export function Workspace({
   const [pid, chooseProject] = useState(profile.projects[0]!.id)
   const project = profile.projects.find((p) => p.id === pid)!
   const order = useProjectOrder(profile, pid)
+  const organization = useOrganization(profile, pid)
   const writable = project.role !== 'viewer',
     admin = project.role === 'admin'
   const [team, setTeam] = useState('chats')
@@ -467,6 +471,11 @@ export function Workspace({
         more,
         team,
         setTeam,
+      }}
+      organization={organization}
+      arrange={(a) => {
+        select(a)
+        dialog('organizeAgent')
       }}
       user={profile.user.name}
       notice={notify}
@@ -1110,6 +1119,32 @@ export function Workspace({
               ) : (
                 <p role="alert">对话已不可用。</p>
               ))}
+            {(modal === 'organizeAgent' || modal === 'organizeChat') && (
+              <Organize
+                who={
+                  modal === 'organizeAgent'
+                    ? agents.find((a) => a.id === subject?.id)
+                    : active.find((s) => s.id === snapshot?.id)
+                }
+                settings={organization}
+                agents={agents}
+                sessions={active}
+                done={(saved, key) => {
+                  dialog(mobile ? 'drawer' : undefined)
+                  if (!saved) notify('存储不可用，整理仅在当前窗口生效。')
+                  requestAnimationFrame(() => {
+                    const trigger = Array.from(
+                      document.querySelectorAll<HTMLButtonElement>('[data-arrange]'),
+                    ).find((el) => el.dataset.arrange === key)
+                    const fallback = key.startsWith('a:') ? '成员目录' : '对话列表'
+                    ;(
+                      trigger ??
+                      document.querySelector<HTMLButtonElement>('[aria-label="' + fallback + '"]')
+                    )?.focus()
+                  })
+                }}
+              />
+            )}
             {modal === 'more' && !target && <p role="alert">对话已不可用。</p>}
             {modal === 'more' && target && (
               <>
@@ -1118,6 +1153,12 @@ export function Workspace({
                   <button onClick={() => dialog('compare')}>
                     <Columns2 />
                     对照阅读
+                  </button>
+                )}
+                {!target.archived && (
+                  <button onClick={() => dialog('organizeChat')}>
+                    <PanelsTopLeft />
+                    整理对话
                   </button>
                 )}
                 <button onClick={() => open(target.id)}>
