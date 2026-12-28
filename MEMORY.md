@@ -1171,3 +1171,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - An independent reader prototype passed four viewports in Chrome with both themes, keyboard, source selection, local navigation, diagram controls and retry. Keep it optional and offline.
 - The reader reuses the Rust file operation. A real temporary workspace verifies type, size, binary and symlink exclusions, unrelated operation denial and permission revocation during a read.
 - Pinned Marked and parse5 for the optional document worker. Three tests cover GFM, inert HTML, local link scope, SVG image mode and depth, size and node limits.
+- Reader is the twelfth optional local tool. Tested real Electron navigation, empty and unsupported files, GFM and SVG with 390 px dark and 540 px light layouts. Four trimmed builds include the worker and notices only when selected.

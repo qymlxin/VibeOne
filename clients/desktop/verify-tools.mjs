@@ -313,7 +313,7 @@ try {
   }
   const report = await inspectDialog('查看桌面诊断')
   assert.equal(report.message, '桌面诊断')
-  assert.match(report.detail, /可用插件 11 · 终端 0 · 网页 0/)
+  assert.match(report.detail, /可用插件 12 · 终端 0 · 网页 0/)
   assert.ok(
     ![project, origin, 'tester', '工程 one'].some((s) => JSON.stringify(report).includes(s)),
   )
@@ -353,6 +353,107 @@ try {
   await click('启用本机任务记录')
   await click('启用图片预览')
   await click('启用文件操作')
+  {
+    const guide = join(project, 'rollout.md')
+    const diagram = join(project, 'route.svg')
+    const doc = join(project, 'note.html')
+    writeFileSync(
+      guide,
+      [
+        '# 灰度发布清单',
+        '先向试用项目开放，观察请求延迟和任务积压。',
+        '',
+        '## 验证顺序',
+        '| 阶段 | 负责人 | 进度 |',
+        '|---|---|---|',
+        '|数据备份|容器运维|已验证|',
+        '|小流量验证|项目管家|待确认|',
+        '',
+        '## 查看本次变化',
+        '~~~sh',
+        'git diff --stat',
+        '~~~',
+        '另见 [路由示意图](route.svg) 与 [说明](note.html)。',
+      ].join('\n'),
+    )
+    writeFileSync(
+      diagram,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="74"><circle cx="60" cy="36" r="28" fill="#3366ff"/></svg>',
+    )
+    writeFileSync(
+      doc,
+      '<style>p{opacity:0}</style><h1>Release guide</h1><form>hidden</form><img src="https://example.invalid/never" alt="local"><script>throw Error("unreachable")</script><a href="https://example.invalid/">external</a>',
+    )
+    await click('启用文档阅读')
+    await click('打开搜索')
+    const field = panel.getByLabel('搜索工作目录')
+    await field.fill('rollout.md')
+    await field.press('Enter')
+    await click('阅读文档 rollout.md')
+    const article = panel.getByLabel('排版内容')
+    const path = panel.getByLabel('文档相对路径')
+    await article.getByRole('heading', { name: '灰度发布清单' }).waitFor()
+    assert.equal(await article.locator('tbody tr').count(), 2)
+    await shot('tools-doc')
+    await click('切换本机外观')
+    await panel.locator('html.dark').waitFor()
+    const setWidth = (pixels) =>
+      panel.evaluate(
+        async (value) =>
+          localPanel.call('width', (await localPanel.call('state')).epoch, value, true),
+        pixels,
+      )
+    await setWidth(390)
+    await panel.waitForFunction(() => innerWidth === 390)
+    await article.waitFor()
+    assert.ok(
+      await panel.locator('.local-reader').evaluate((el) => el.scrollWidth === el.clientWidth),
+    )
+    await shot('tools-doc-narrow')
+    await setWidth(540)
+    await panel.waitForFunction(() => innerWidth === 540)
+    await click('切换本机外观')
+    await panel.locator('html.dark').waitFor({ state: 'detached' })
+    await click('选中代码')
+    assert.equal(await panel.evaluate(() => getSelection().toString().trim()), 'git diff --stat')
+    await click('源码')
+    assert.match(await panel.getByLabel('文档源码').textContent(), /# 灰度发布清单/)
+    await click('阅读')
+    await article.getByRole('button', { name: /路由示意图/ }).click()
+    await panel.waitForFunction(() => document.querySelector('.doc-art img')?.naturalWidth === 120)
+    await panel.waitForFunction(() => document.activeElement?.textContent.trim() === '阅读')
+    await panel.getByLabel('画布背景').selectOption('深色')
+    await click('重播')
+    await panel.waitForFunction(() => document.querySelector('.doc-art img')?.naturalWidth === 120)
+    await shot('tools-diagram')
+    await click('返回')
+    await article.getByRole('button', { name: /说明/ }).click()
+    await article.getByRole('heading', { name: 'Release guide' }).waitFor()
+    assert.equal(await article.locator('a,script,form,iframe,style,img').count(), 0)
+    assert.doesNotMatch(await article.textContent(), /hidden|unreachable|never/)
+    await path.fill('missing.md')
+    await path.press('Enter')
+    await panel.locator('.local-reader [role=alert]').waitFor()
+    writeFileSync(doc, '')
+    await path.fill('note.html')
+    await path.press('Enter')
+    await visible('文档为空。')
+    writeFileSync(diagram, '<svg><script>ignored</script></svg>')
+    await path.fill('route.svg')
+    await path.press('Enter')
+    await panel.getByLabel('文档源码').waitFor()
+    assert.equal(await panel.locator('.local-reader img').count(), 0)
+    assert.ok(await panel.getByRole('button', { name: '阅读', exact: true }).isDisabled())
+    await path.fill('rollout.md')
+    await path.press('Enter')
+    await article.waitFor()
+    await click('本机插件')
+    await click('停用文档阅读')
+    await path.waitFor({ state: 'detached' })
+    assert.equal(await panel.getByRole('button', { name: '打开文档', exact: true }).count(), 0)
+    await click('关闭搜索')
+    for (const f of [guide, diagram, doc]) rmSync(f)
+  }
   await click('查找本机工具')
   const pickerSearch = panel.getByLabel('查找工具或标签')
   await pickerSearch.fill('操作')

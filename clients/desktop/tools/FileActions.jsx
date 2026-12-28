@@ -9,6 +9,7 @@ export function FileActions({ open, enabled, path, recent }) {
     : recent?.binary
       ? []
       : [
+          ...(/\.(md|mdx|markdown|html?|svg)$/i.test(path) ? [['reader', '阅读', '阅读文档']] : []),
           ['editor', '编辑'],
           ['compare', '快照'],
           ['fileops', '操作'],

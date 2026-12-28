@@ -59,7 +59,10 @@ const generated = catalog.map(({ name, manifest }) => {
 const styles = names.map((name) => 'import "' + source(name) + 'styles.css"').join('\n')
 const result = await build({
   absWorkingDir: dir,
-  entryPoints: ['tools/panel.jsx'],
+  entryPoints: {
+    panel: 'tools/panel.jsx',
+    ...(names.includes('reader') ? { 'reader-parse': 'tools/reader/worker.mjs' } : {}),
+  },
   outdir: out,
   format: 'esm',
   splitting: true,
@@ -92,5 +95,13 @@ const result = await build({
 })
 for (const file of Object.keys(result.metafile.inputs)) {
   if (file.includes('vibeone-plugins/agent-')) throw Error('Unexpected adapter')
+}
+if (names.includes('reader')) {
+  const notices = ['marked', 'parse5', 'entities'].map((name) => {
+    const base = join(dir, 'node_modules', name)
+    const { version } = JSON.parse(readFileSync(join(base, 'package.json'), 'utf8'))
+    return name + ' ' + version + '\n' + readFileSync(join(base, 'LICENSE'), 'utf8')
+  })
+  writeFileSync(join(out, 'reader-NOTICES.txt'), notices.join('\n\n'))
 }
 console.log('Desktop Apps', names.join(', '))
