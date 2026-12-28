@@ -1074,3 +1074,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - The client shows at most 40 index marks, observes the current turn and previews a short question and answer. An 88-turn lab passed keyboard focus, mouse jumps, paging, mobile widths and draft retention on both Hosts.
 - Show recent SDK and input declarations in Settings. Old Hosts, unconfirmed inputs and offline nodes preserve exact queued requests. Tested five reports at the browser boundary and real queue receipts with both Hosts.
 - Rust now returns input support only for the current authorized project's matching live registration. Old polls clear options. A trigger-free v1 migration preserves offline import checks. Passed formatting, Clippy and 39 tests including restart, lease renewal and exact 45-second expiry.
+- Measured a 552.32 kB production entry. Prototype checks cover clearing the key, explicit reload, auxiliary failure and restored keyboard focus at four widths.
