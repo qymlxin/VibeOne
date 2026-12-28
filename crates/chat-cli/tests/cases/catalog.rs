@@ -55,3 +55,31 @@ async fn invalid_packages_and_enable_requests_cannot_load_or_change_apps() {
     }
     rejected(&["plugins", "enable", "com.example.notes"], "", "admin").await;
 }
+
+#[tokio::test]
+async fn personal_apps_offer_a_single_narrow_permission() {
+    for (grants, accepted) in [
+        (json!(["storage.local"]), true),
+        (json!(["insights.read"]), true),
+        (json!(["storage.local", "insights.read"]), false),
+        (json!(["storage.local", "selection.read"]), false),
+        (json!(["insights.write"]), false),
+    ] {
+        let mut bundle = app();
+        bundle["manifest"]["permissions"] = grants.clone();
+        let p = cli(
+            &["plugins", "list"],
+            "",
+            vec![me("viewer"), json!({"project":"VO","apps":[bundle]})],
+        )
+        .await;
+        assert_eq!(p.success, accepted);
+        assert_eq!(p.requests.len(), 2);
+        assert!(!p.requests[1].authorized);
+        if accepted {
+            assert!(p.stdout.contains(grants[0].as_str().unwrap()));
+        } else {
+            assert!(p.stdout.is_empty());
+        }
+    }
+}

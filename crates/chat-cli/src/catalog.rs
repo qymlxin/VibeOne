@@ -84,7 +84,11 @@ impl Bundle {
             && m.app == "app.mjs"
             && matches!(
                 m.permissions[0].as_str(),
-                "selection.read" | "composer.write" | "activity.read"
+                "selection.read"
+                    | "composer.write"
+                    | "activity.read"
+                    | "storage.local"
+                    | "insights.read"
             )
             && (1..=10).contains(&m.commands.len())
             && items(&m.commands)

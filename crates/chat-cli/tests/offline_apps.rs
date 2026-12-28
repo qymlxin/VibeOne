@@ -384,3 +384,35 @@ fn no_linked_web_root_or_package_inside_the_web_tree() {
     symlink(f.source.join("catalog.json"), &catalog).unwrap();
     run(&mut f.publish(&web), false);
 }
+
+#[test]
+fn personal_apps_require_fresh_review_when_only_the_grant_changes() {
+    let mut f = Fixture::new();
+    let web = f.target();
+    let mut previous = None::<String>;
+    for grant in ["storage.local", "insights.read"] {
+        f.catalog["apps"][0]["manifest"]["permissions"] = json!([grant]);
+        f.sign(NS);
+        let verified = run(&mut f.verify(SIGNER), true);
+        assert_eq!(verified["apps"][0]["permission"], grant);
+        let preview = run(&mut f.publish(&web), true);
+        if let Some(last) = previous {
+            assert_eq!(preview["updated"], json!(["com.example.review"]));
+            run(f.publish(&web).args(["--apply", "--confirm", &last]), false);
+        }
+        let confirm = preview["confirmation"].as_str().unwrap();
+        let ok = run(
+            f.publish(&web).args(["--apply", "--confirm", confirm]),
+            true,
+        );
+        assert_eq!(ok["applied"], true);
+        previous = Some(confirm.to_owned());
+    }
+    let target = web.join("assets/apps/catalog.json");
+    let prior = fs::read(&target).unwrap();
+    f.catalog["apps"][0]["manifest"]["permissions"] = json!(["storage.local", "insights.read"]);
+    f.sign(NS);
+    run(&mut f.verify(SIGNER), false);
+    run(&mut f.publish(&web), false);
+    assert_eq!(fs::read(target).unwrap(), prior);
+}

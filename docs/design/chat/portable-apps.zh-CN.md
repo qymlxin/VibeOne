@@ -33,3 +33,7 @@ vibeone-chat plugins publish "$@" --web "$WEB_ROOT" --apply --confirm "$REVIEWED
 - 校验当前及待发布目录中的全部包摘要。应用时持有独占目录锁，先发布完整的不可变文件，再在相同文件系统[原子替换目录清单](https://docs.rs/rustix/latest/rustix/fs/fn.renameat.html)。预检失败仍使用旧目录。切换前写入中断可能留下未引用的不可变文件。旧标签页退出前保留旧包。切换后若目录同步失败，须由部署人员核对当前清单与存储状态。
 - `plugins list` 展示公开元数据。Web 用户仍须核对每个版本并手动启用。[浏览器完整性检查](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity)核实收到的脚本字节。权限声明描述 App SDK 能力，同源 JavaScript 仍可接触页面，须持续做好代码审核和站点写权限控制。离线签名覆盖此发布路径，不能阻止其他有写权限的操作者另行替换站点文件。
 - 实现前，四个本地示例及临时合成签名夹具验证签名接受、内容篡改、签核人错误、命名空间不符及密钥撤销。另在临时目录验证锁、不可变文件发布和原子切换。运行 `cargo test --locked --manifest-path crates/chat-cli/Cargo.toml`，无需既有身份、密钥或外部网络服务。
+
+## 单项权限
+
+每个包只允许声明一项权限。原有选项为 `selection.read`、`composer.write` 和 `activity.read`。[个人工具](personal-apps.zh-CN.md)也可以选择 `storage.local` 在浏览器本地按项目、用户及 App 保存记录，或选择 `insights.read` 供用户主动查看匿名项目汇总。脚本摘要不变时，权限变更也须重新核对。同时声明多项权限，包括组合这两种新权限，都会在检查及发布时被拒绝。终端不会为这些 App 读取浏览器记录或请求项目汇总。
