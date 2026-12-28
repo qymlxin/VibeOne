@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { workspaceTray } from '../tools/tray.mjs'
 
-function setup(platform = 'darwin') {
+function setup(platform = 'darwin', managed = false) {
   const state = {
     visible: true,
     minimized: false,
@@ -101,6 +101,7 @@ function setup(platform = 'darwin') {
     {
       win,
       icon,
+      managed,
       async report() {
         state.reports++
       },
@@ -207,6 +208,16 @@ test('logout while folded exposes no project or diagnostics and keeps a route to
   assert.ok(state.visible && state.tray.destroyed)
   win.close()
   assert.ok(state.closed)
+})
+
+test('a personal tray warns that quitting will stop the supervised Rust Host', async () => {
+  const { state, enable, item, click } = setup('darwin', true)
+  await enable()
+  assert.match(state.prompt.detail, /本机 Host 将停止/)
+  assert.equal(item('退出桌面（Host 继续运行）'), undefined)
+  await click('退出桌面（停止本机 Host）')
+  assert.match(state.quitPrompt.detail, /本机 Host 将停止/)
+  assert.equal(state.appQuit, 0)
 })
 
 test('Linux retains a task-switcher route and app shutdown bypasses close interception', async () => {

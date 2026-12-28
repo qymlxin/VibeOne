@@ -23,6 +23,8 @@ test('local diagnostics accept only numeric versions, simple counts and window v
     '退出桌面后，独立 Host 继续运行。',
   ])
   assert.deepEqual(info.buttons, ['知道了'])
+  assert.match(diagnostics(win, { ...sample, managed: true }).detail, /本机 Host 将停止/)
+  assert.match(diagnostics(win, { ...sample, managed: 'true' }).detail, /独立 Host 继续运行/)
   assert.doesNotMatch(JSON.stringify(info), /fixture|tester|sensitive/)
   win.isMinimized = () => true
   const bad = diagnostics(win, {

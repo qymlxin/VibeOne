@@ -6,7 +6,7 @@ const events = ['show', 'hide', 'minimize', 'restore']
 // This capability belongs to the native window. No menu callbacks, caller
 // strings, remembered credentials or Host lifecycle handles enter the panel.
 export function workspaceTray(
-  { win, icon, report, suspend, confirm },
+  { win, icon, report, suspend, confirm, managed = false },
   { app, dialog, Tray, Menu },
   platform = process.platform,
 ) {
@@ -45,7 +45,7 @@ export function workspaceTray(
         type: 'warning',
         title: 'VibeOne',
         message: '退出桌面？',
-        detail: '请先保存草稿。窗口与本机终端将关闭。' + hostNotice,
+        detail: '请先保存草稿。窗口与本机终端将关闭。' + hostNotice(managed),
         buttons: ['取消', '退出桌面'],
         defaultId: 0,
         cancelId: 0,
@@ -78,7 +78,9 @@ export function workspaceTray(
     }
     items.push(
       { type: 'separator' },
-      command('退出桌面（Host 继续运行）', () => quit(instance)),
+      command(managed ? '退出桌面（停止本机 Host）' : '退出桌面（Host 继续运行）', () =>
+        quit(instance),
+      ),
     )
     instance.setContextMenu(Menu.buildFromTemplate(items))
   }
@@ -133,7 +135,7 @@ export function workspaceTray(
         detail:
           '本次运行中保留登录和终端，收起不会锁定。可从托盘打开或退出。' +
           (platform === 'linux' ? '本机将尝试最小化窗口。' : '') +
-          hostNotice,
+          hostNotice(managed),
         button: '启用',
       })
       if (!approved || !current() || !shown()) return

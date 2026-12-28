@@ -502,6 +502,7 @@ function Workspace({ state }) {
           <p>按项目启用，关闭插件会释放对应标签和进程。</p>
           {root && <Diagnostics state={state} />}
           <Preferences
+            managed={state.managed}
             initial={state.preferences}
             busy={busy}
             save={(changes) => perform('preferences', changes)}

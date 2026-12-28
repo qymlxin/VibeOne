@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { editable, preferences } from './preferences.mjs'
+import { hostNotice } from './diagnostics.mjs'
 import { catalog } from 'pinned-panels'
 
 const installed = (name) => catalog.some((item) => item.name === name)
 
-export function Preferences({ initial, busy, save, report, tray, toggleTray }) {
+export function Preferences({ initial, busy, save, report, tray, toggleTray, managed }) {
   const [draft, edit] = useState(initial)
   const [waiting, pending] = useState(false)
   const [message, status] = useState('')
@@ -110,7 +111,7 @@ export function Preferences({ initial, busy, save, report, tray, toggleTray }) {
           {waiting
             ? '等待本机确认…'
             : (tray ? '仅当前账号和项目，本次运行有效。' : '当前关闭即退出。') +
-              '退出桌面后，独立 Host 继续运行。'}
+              hostNotice(managed)}
         </small>
         <button type="button" disabled={busy} onClick={report}>
           查看桌面诊断

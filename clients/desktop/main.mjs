@@ -67,7 +67,7 @@ async function open(origin) {
   let page
   if (withTools) {
     const tools = await import('./tools/window.mjs')
-    const host = await tools.openTools(options, origin, isolated)
+    const host = await tools.openTools(options, origin, isolated, { managed: !!retained })
     mainWindow = host.window
     page = host.page
   } else {
