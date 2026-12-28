@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Feature } from './feature.tsx'
 import { TurnIndex } from './turn-index.tsx'
 import { Activity, RunningLabel } from './activity.tsx'
 import { Handoff, quote, RestoreDraft } from './handoff.tsx'
@@ -322,9 +323,17 @@ export function Transcript({
                 </div>
                 <Activity turn={t} expanded={trajectory === 'expanded'} />
                 {t.answer && (
-                  <Suspense fallback={<p>{t.answer}</p>}>
+                  <Feature
+                    loading={<p className="plain-reply">{t.answer}</p>}
+                    unavailable={
+                      <>
+                        <small>排版暂时不可用，以下为纯文本。</small>
+                        <p className="plain-reply">{t.answer}</p>
+                      </>
+                    }
+                  >
                     <Answer text={t.answer} />
-                  </Suspense>
+                  </Feature>
                 )}
                 {t.error && issues[t.error] && <p className="danger">{issues[t.error]}</p>}
                 {t.usage && (

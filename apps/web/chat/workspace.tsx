@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
@@ -44,10 +44,9 @@ import { DecisionPanel, useInbox } from './decisions.tsx'
 import { PersonalProjects } from './projects.tsx'
 import { NodeOptions } from './node-options.tsx'
 import { DevicePanel } from './devices.tsx'
-import { QueuePanel } from './queue.tsx'
 import { Lookup } from './lookup.tsx'
 import { useReading, WindowBar } from './locate.tsx'
-import { Library } from './library.tsx'
+import { Feature } from './feature.tsx'
 import { Starter } from './starter.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
@@ -58,6 +57,8 @@ import { ChatTabs } from './tabs.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
+const QueuePanel = lazy(() => import('./queue.tsx').then((m) => ({ default: m.QueuePanel })))
+const Library = lazy(() => import('./library.tsx').then((m) => ({ default: m.Library })))
 const Reference = lazy(() => import('./reference.tsx').then((m) => ({ default: m.Reference })))
 const Teams = lazy(() => import('./teams.tsx'))
 const titles = {
@@ -768,7 +769,15 @@ export function Workspace({
           )}
         </main>
         {reference && (!overlay || !modal) && (
-          <Suspense fallback={<small role="status">加载对照…</small>}>
+          <Feature
+            loading={<small role="status">加载对照…</small>}
+            unavailable={
+              <Sheet title="对照阅读" close={closeReference}>
+                <p role="alert">此功能暂时无法加载。其他对话功能仍可使用。</p>
+                <button onClick={closeReference}>关闭对照</button>
+              </Sheet>
+            }
+          >
             <Reference
               key={pid + ':' + reference.id}
               {...{ host, agents, overlay, busy }}
@@ -786,7 +795,7 @@ export function Workspace({
                   : undefined
               }
             />
-          </Suspense>
+          </Feature>
         )}
         {peek && (
           <aside className="right">
@@ -955,18 +964,20 @@ export function Workspace({
               />
             )}
             {modal === 'library' && personal && (
-              <Library
-                key={pid}
-                {...{ host, pid }}
-                user={profile.user.id}
-                session={canSend ? session : undefined}
-                insert={(text) => {
-                  if (!drafts.insert) throw Error('当前对话暂时不可用。')
-                  drafts.insert(text)
-                  dialog()
-                }}
-                fork={fork}
-              />
+              <Feature>
+                <Library
+                  key={pid}
+                  {...{ host, pid }}
+                  user={profile.user.id}
+                  session={canSend ? session : undefined}
+                  insert={(text) => {
+                    if (!drafts.insert) throw Error('当前对话暂时不可用。')
+                    drafts.insert(text)
+                    dialog()
+                  }}
+                  fork={fork}
+                />
+              </Feature>
             )}
             {(modal === 'fork' || modal === 'kickoff') && writable && (
               <>
@@ -1017,14 +1028,14 @@ export function Workspace({
               </>
             )}
             {modal === 'team' && admin && (
-              <Suspense fallback={<p role="status">加载团队预设…</p>}>
+              <Feature loading={<p role="status">加载团队预设…</p>}>
                 <Teams
                   project={project.name}
                   {...{ agents, apply, open, busy }}
                   engines={engines}
                   existing={() => start()}
                 />
-              </Suspense>
+              </Feature>
             )}
             {(modal === 'agent' || modal === 'edit' || modal === 'clone') && admin && (
               <AgentForm
@@ -1082,12 +1093,14 @@ export function Workspace({
               ))}
             {modal === 'queue' &&
               (latest ? (
-                <QueuePanel
-                  key={latest.id}
-                  {...{ host, pid, agents, busy }}
-                  session={latest}
-                  apply={writable && !latest.archived ? apply : undefined}
-                />
+                <Feature>
+                  <QueuePanel
+                    key={latest.id}
+                    {...{ host, pid, agents, busy }}
+                    session={latest}
+                    apply={writable && !latest.archived ? apply : undefined}
+                  />
+                </Feature>
               ) : (
                 <p role="alert">对话已不可用。</p>
               ))}
