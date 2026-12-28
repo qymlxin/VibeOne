@@ -24,6 +24,7 @@ RUN npm ci --workspace=@vibeone/web --include-workspace-root --ignore-scripts --
 COPY crates/client-core/ crates/client-core/
 COPY apps/web/ apps/web/
 COPY scripts/browser-notices.ts scripts/
+COPY packages/chat-presets/teams.json packages/chat-presets/
 COPY packages/plugin-sdk/src/ packages/plugin-sdk/src/
 COPY assets/brand/ assets/brand/
 RUN npm run build:chat \

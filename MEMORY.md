@@ -1166,3 +1166,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - README introduces the two Hosts, client choices and manual node setup with new light and dark captures of a synthetic review.
 - 28 December local verification passed 899 workspace tests, 57 chat tests, both Host browser paths, Go race and Rust checks, 50 desktop tests and both macOS ZIP launches. The isolated load test completed 2,688 reads. No live provider account or customer data was used.
 - Reproduced a failed isolated build. The team preset is missing from the build context and only the lazy workspace references the Wasm module. Limit the repair to a single input and same-origin asset checks.
+- The isolated build now admits only the required teams.json file in chat-presets. Both Compose configurations passed. The native trial built the web client and reached the legacy entry-only Wasm check.
