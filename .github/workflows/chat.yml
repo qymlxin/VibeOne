@@ -113,6 +113,8 @@ jobs:
           npm run desktop:assemble
           node clients/desktop/verify-workbench.mjs --packaged --release-host
           node clients/desktop/verify-workbench.mjs --packaged --manual-zip
+      - name: Verify personal desktop consent, clean launch and optional SDK lifecycle
+        run: npm run verify:personal -- --install
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: workspace-mac-${{ github.sha }}-${{ github.run_attempt }}

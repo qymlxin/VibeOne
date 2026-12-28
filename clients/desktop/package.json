@@ -20,9 +20,11 @@
     "start:tools": "node icon.mjs && node tools/build.mjs && VIBEONE_TOOLS=1 electron .",
     "package:personal": "npm --prefix quick/installer ci --ignore-scripts --no-audit --no-fund --no-bin-links && node --experimental-strip-types package.mjs --quick && node quick/archive.mjs",
     "package:tools": "node tools/build.mjs --release && node package.mjs --tools",
+    "verify:personal": "node quick/verify-setup.mjs && node --experimental-strip-types quick/verify.mjs",
     "verify:tools": "node icon.mjs && node tools/build.mjs && node --test test/*.test.mjs personal/*.test.mjs quick/*.test.mjs tools/requests.test.mjs && node verify-tools.mjs && node verify-workbench.mjs"
   },
   "devDependencies": {
+    "@electron/asar": "4.3.4",
     "@electron/packager": "20.3.1",
     "@pierre/diffs": "1.6.4",
     "@pierre/trees": "1.0.0-beta.6",
