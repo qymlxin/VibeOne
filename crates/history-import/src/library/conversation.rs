@@ -1,5 +1,6 @@
 //! A bound old session may contain both direct questions and group dispatches.
 //! Project and relationship fields select a scope only. No participant is trusted.
+mod materials;
 use super::*;
 use legacy::desktop::{self, Session, Verified, uuid};
 use rusqlite::OptionalExtension;
@@ -122,33 +123,43 @@ pub(super) fn read(db: &Connection, id: &str, title: String, bound: bool) -> Res
         proof,
         mut omitted,
     } = desktop::verified(db, id)?;
-    let (scope, routed) = if bound {
+    let (scope, mut routed) = if bound {
         binding(db, &session)?
     } else {
         desktop::standalone(db, id)?;
         (String::new(), HashSet::new())
     };
-    require(session.artifacts.is_empty(), INVALID)?;
+    for pair in &session.turns {
+        if pair.user_message.contains("[来自 Agent 群组「") {
+            require(bound, INVALID)?;
+            routed.insert(pair.id.clone());
+        }
+    }
+    let mut saved = materials::review(db, &session, &proof, &routed, bound)?;
+    omitted += saved.omitted;
     let mut entries = Vec::new();
     for pair in session.turns {
-        if routed.contains(&pair.id) || pair.user_message.contains("[来自 Agent 群组「") {
-            require(bound, INVALID)?;
+        if routed.contains(&pair.id) {
             omitted += 2 + pair.attachments.len();
             continue;
         }
-        require(pair.attachments.is_empty(), INVALID)?;
+        let attachments = saved.attachments.remove(&pair.id).unwrap_or_default();
+        require(attachments.len() == pair.attachments.len(), INVALID)?;
         require(
-            group::safe_text(&pair.user_message, 32000, true)
-                && group::safe_text(&pair.assistant_message, 128 << 10, true),
+            group::safe_text(&pair.assistant_message, 128 << 10, true),
             LIMIT,
         )?;
-        entries.push(Entry::message(
-            "user",
-            pair.started_at,
-            "旧版用户",
-            1,
-            pair.user_message,
-        ));
+        if !pair.user_message.is_empty() || attachments.is_empty() {
+            require(group::safe_text(&pair.user_message, 32000, true), LIMIT)?;
+            entries.push(Entry::message(
+                "user",
+                pair.started_at,
+                "旧版用户",
+                1,
+                pair.user_message,
+            ));
+        }
+        entries.extend(attachments);
         entries.push(Entry::message(
             "agent",
             pair.ended_at,
@@ -158,6 +169,7 @@ pub(super) fn read(db: &Connection, id: &str, title: String, bound: bool) -> Res
         ));
     }
     require(!entries.is_empty(), INVALID)?;
+    entries.extend(saved.artifacts);
     Ok(Document {
         kind: "conversation",
         title,
