@@ -143,6 +143,7 @@ export function Workspace({
   const project = profile.projects.find((p) => p.id === pid)!
   const order = useProjectOrder(profile, pid)
   const organization = useOrganization(profile, pid)
+  const arrangedRow = useRef<string | undefined>(undefined)
   const writable = project.role !== 'viewer',
     admin = project.role === 'admin'
   const [team, setTeam] = useState('chats')
@@ -273,8 +274,24 @@ export function Workspace({
     const timer = setTimeout(() => notify(''), 2800)
     return () => clearTimeout(timer)
   }, [notice])
-  function dialog(next?: Modal) {
+  function returnToRow(drawer?: HTMLElement) {
+    const key = arrangedRow.current
+    if (!key) return false
+    arrangedRow.current = undefined
+    // A keyboard user may already have moved to the new group heading.
+    if (!drawer && document.activeElement && document.activeElement !== document.body) return true
+    const scope = drawer ?? document
+    const row = Array.from(scope.querySelectorAll<HTMLButtonElement>('[data-arrange]')).find(
+      (button) => button.dataset.arrange === key,
+    )
+    const fallback = key.startsWith('a:') ? '成员目录' : '对话列表'
+    const target = row ?? scope.querySelector<HTMLButtonElement>('[aria-label="' + fallback + '"]')
+    target?.focus()
+    return !!target
+  }
+  function dialog(next?: Modal, focusKey?: string) {
     if (lock.current) return
+    arrangedRow.current = focusKey
     if (!next || next === 'apps') apps.clear()
     if (next !== 'fork' && next !== 'kickoff') quote('')
     if (next !== 'fork') setSource(undefined)
@@ -942,6 +959,12 @@ export function Workspace({
             key={modal}
             title={modal === 'panel' ? (apps.title ?? titles.panel) : titles[modal]}
             side={modal === 'drawer'}
+            focusOnOpen={modal === 'drawer' ? returnToRow : undefined}
+            focusAfter={
+              !mobile && (modal === 'organizeAgent' || modal === 'organizeChat')
+                ? returnToRow
+                : undefined
+            }
             close={() => dialog()}
             error={error}
             busy={busy}
@@ -1243,18 +1266,8 @@ export function Workspace({
                 agents={agents}
                 sessions={active}
                 done={(saved, key) => {
-                  dialog(mobile ? 'drawer' : undefined)
+                  dialog(mobile ? 'drawer' : undefined, key)
                   if (!saved) notify('存储不可用，整理仅在当前窗口生效。')
-                  requestAnimationFrame(() => {
-                    const trigger = Array.from(
-                      document.querySelectorAll<HTMLButtonElement>('[data-arrange]'),
-                    ).find((el) => el.dataset.arrange === key)
-                    const fallback = key.startsWith('a:') ? '成员目录' : '对话列表'
-                    ;(
-                      trigger ??
-                      document.querySelector<HTMLButtonElement>('[aria-label="' + fallback + '"]')
-                    )?.focus()
-                  })
                 }}
               />
             )}
