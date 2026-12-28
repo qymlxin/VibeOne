@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>引用新建 · VibeOne</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(white, #21222a);
+      --wash: light-dark(#f5f7fa, #2c2d37);
+      --line: light-dark(#dee2eb, #424451);
+      --accent: light-dark(#345ec7, #afc4ff);
+      --muted: light-dark(#606878, #b9bfce);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      min-height: 100dvh;
+      font: 14px/1.5 system-ui;
+      background: light-dark(#edeff3, #191a21);
+      color: light-dark(#202331, #e6e8ef);
+    }
+    main,
+    dialog {
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: inherit;
+      padding: 18px;
+      width: min(460px, 94vw);
+      box-shadow: 0 14px 48px #12162917;
+      max-height: 95dvh;
+    }
+    dialog::backdrop {
+      background: #16213542;
+    }
+    h1 {
+      font-size: 17px;
+      margin: 0 0 10px;
+    }
+    p,
+    small {
+      color: var(--muted);
+    }
+    summary,
+    button {
+      cursor: pointer;
+    }
+    summary {
+      color: var(--accent);
+      padding: 7px 0;
+    }
+    label {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 0;
+    }
+    input {
+      accent-color: var(--accent);
+    }
+    section {
+      background: var(--wash);
+      padding: 10px;
+      border-radius: 10px;
+      max-height: 180px;
+      overflow: auto;
+    }
+    button {
+      color: var(--accent);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      padding: 6px 11px;
+      border-radius: 9px;
+      font: inherit;
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+    textarea {
+      display: block;
+      width: 100%;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--wash);
+      font: inherit;
+      resize: vertical;
+    }
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .primary {
+      color: white;
+      background: #345ec7;
+      border: 0;
+    }
+    *:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  </style>
+  <main>
+    <h1>网关发布计划</h1>
+    <p>发布期间如何保留回退入口？</p>
+    <nav><button id="reuse">复用提问</button><button id="create">引用新建</button></nav>
+    <p id="new" hidden>新对话草稿 · 网关发布计划 <button id="back">回到引用原文</button></p>
+  </main>
+  <dialog id="fork">
+    <h1>从引用新建对话</h1>
+    <p>核对要带入的文字，新对话创建后仍可编辑。</p>
+    <details open>
+      <summary>选择更多轮次</summary>
+      <section>
+        <label
+          ><input type="checkbox" value="1" /><span
+            ><small>第 1 轮 · 提问</small><br />是否需要灰度发布？</span
+          ></label
+        >
+        <label
+          ><input type="checkbox" value="2" /><span
+            ><small>第 1 轮 · 回答</small><br />从小比例流量开始，观察延时。</span
+          ></label
+        >
+        <label
+          ><input type="checkbox" value="3" /><span
+            ><small>第 2 轮 · 提问</small><br />发布期间如何保留回退入口？</span
+          ></label
+        >
+      </section>
+      <nav><small role="status"></small><button id="add">插入到开头</button></nav>
+    </details>
+    <label for="body">核对引用</label
+    ><textarea rows="3" id="body">&gt; 先保留上一版配置，再切换路由。</textarea>
+    <footer>
+      <button id="cancel">取消</button><button class="primary" id="make">创建对话</button>
+    </footer>
+  </dialog>
+  <dialog id="edit">
+    <h1>复用提问</h1>
+    <p>接收人 · 陈工 · Codex</p>
+    <label for="draft">核对正文</label
+    ><textarea rows="4" id="draft">发布期间如何保留回退入口？</textarea>
+    <p>保留当前附件，追加后仍可修改。</p>
+    <footer>
+      <button onclick="edit.close()">取消</button
+      ><button class="primary" onclick="edit.close()">添加到草稿</button>
+    </footer>
+  </dialog>
+  <script>
+    const find = (x) => document.querySelector(x),
+      form = find('#fork'),
+      body = find('#body')
+    const selected = () => [...document.querySelectorAll('input:checked')]
+    function preview() {
+      const n = selected().length
+      const text =
+        selected()
+          .map((c) => '> ' + c.nextElementSibling.lastChild.textContent + '\n')
+          .join('') + body.value
+      const bytes = new TextEncoder().encode(text).length
+      find('[role=status]').textContent = n + ' / 8 段 · ' + bytes + ' 字节'
+      find('#add').disabled = !n || n > 8 || bytes > 32000
+      find('#make').disabled = !!n || !body.value.trim() || bytes > 32000
+      return text
+    }
+    form.oninput = preview
+    find('#add').onclick = () => {
+      body.value = preview()
+      find('details').hidden = true
+      selected().forEach((x) => (x.checked = false))
+      preview()
+      body.focus()
+    }
+    find('#cancel').onclick = () => form.close()
+    find('#make').onclick = () => {
+      form.close()
+      find('#new').hidden = false
+    }
+    find('#back').onclick = () => {
+      find('#new').hidden = true
+      find('#create').focus()
+    }
+    find('#create').onclick = () => form.showModal()
+    find('#reuse').onclick = () => find('#edit').showModal()
+    preview()
+    form.showModal()
+  </script>
+</html>
