@@ -3,6 +3,7 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 use std::{os::unix::fs::MetadataExt, path::Component};
+mod content;
 
 const LIMIT: u64 = 64 * 1024;
 const DENY: &str = "请选择受信任的项目子目录，不能使用主目录或系统目录";
@@ -12,11 +13,16 @@ const INVALID: &str = "技能文档已变化或不符合安全要求，请重新
 #[serde(tag = "operation", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Request {
     List {},
+    Document {
+        source: Source,
+        name: String,
+        stamp: String,
+    },
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Source {
+pub enum Source {
     Agents,
     Claude,
 }
@@ -115,24 +121,29 @@ fn valid(name: &str) -> bool {
                 || ('\u{4e00}'..='\u{9fff}').contains(&c)
         })
         && !matches!(name, "synced" | "anthropic-skills")
-        && ![
-            "oauth",
-            "credential",
-            "password",
-            "passwd",
-            "apikey",
-            "token",
-            "secret",
-            "privatekey",
-            "accesskey",
-            "authcookie",
-            "密钥",
-            "密码",
-            "凭据",
-            "令牌",
-        ]
-        .iter()
-        .any(|word| compact.contains(word))
+        && !protected(&compact)
+}
+
+fn protected(compact: &str) -> bool {
+    [
+        "oauth",
+        "credential",
+        "password",
+        "passwd",
+        "apikey",
+        "token",
+        "secret",
+        "privatekey",
+        "accesskey",
+        "authcookie",
+        "密钥",
+        "密码",
+        "凭据",
+        "凭证",
+        "令牌",
+    ]
+    .iter()
+    .any(|word| compact.contains(word))
 }
 
 fn stamp(file: &File) -> io::Result<String> {
@@ -214,6 +225,11 @@ pub fn run(root: &Path, dev: &str, ino: &str, req: Request) -> Result<Value, Str
     let handle = pin(root, dev, ino).ok_or(DENY)?;
     let result = match req {
         Request::List {} => list(&handle),
+        Request::Document {
+            source,
+            name,
+            stamp,
+        } => content::document(&handle, source, &name, &stamp).ok_or(INVALID)?,
     };
     pin(root, dev, ino).ok_or(INVALID)?;
     Ok(result)
@@ -349,5 +365,56 @@ mod tests {
         let result = rows(&root);
         assert_eq!(result["entries"].as_array().unwrap().len(), 100);
         assert_eq!(result["partial"], true)
+    }
+
+    fn request(row: &Value) -> Request {
+        serde_json::from_value(json!({"operation":"document","source":row["source"],"name":row["name"],"stamp":row["stamp"]})).unwrap()
+    }
+    #[test]
+    fn only_the_same_single_document_can_be_opened() {
+        let (_tmp, root) = fixture();
+        let text =
+            "---\nname: review\ndescription: 检查\n---\n<img src='https://invalid.example/'>\n";
+        let file = write(&root, ".agents", "review", text.as_bytes());
+        let item = rows(&root)["entries"][0].clone();
+        let data = query(&root, request(&item)).unwrap();
+        assert_eq!(data, json!({"description":"检查","text":text}));
+        let mut fake = item.clone();
+        fake["name"] = json!("../review");
+        assert!(query(&root, request(&fake)).is_err());
+        fs::rename(&file, file.with_extension("back")).unwrap();
+        fs::write(&file, text).unwrap();
+        assert!(query(&root, request(&item)).is_err());
+        let new = rows(&root)["entries"][0].clone();
+        fs::write(&file, b"replaced").unwrap();
+        assert!(query(&root, request(&new)).is_err());
+        fs::remove_file(&file).unwrap();
+        symlink(file.with_extension("back"), &file).unwrap();
+        assert!(query(&root, request(&item)).is_err());
+    }
+    #[test]
+    fn unsafe_contents_never_enter_a_response() {
+        let (_tmp, root) = fixture();
+        for data in [
+            b"invalid\xff".as_slice(),
+            b"a\0b",
+            b"unused password = sample",
+            b"demo\x1b[2J",
+            b"  ",
+            "abc\u{202e}def".as_bytes(),
+        ] {
+            write(&root, ".claude", "review", data);
+            let item = rows(&root)["entries"][0].clone();
+            assert_eq!(query(&root, request(&item)).unwrap_err(), INVALID);
+        }
+        write(&root, ".claude", "review", &vec![b'x'; LIMIT as usize]);
+        let item = rows(&root)["entries"][0].clone();
+        assert_eq!(
+            query(&root, request(&item)).unwrap()["text"]
+                .as_str()
+                .unwrap()
+                .len(),
+            LIMIT as usize
+        );
     }
 }
