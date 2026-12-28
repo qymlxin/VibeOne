@@ -114,14 +114,37 @@ class Probe:
             time.sleep(0.25)
         raise RuntimeError("TLS gateway or Host replicas failed readiness checks")
 
+    def client_modules(self, entry):
+        # Vite can place the kernel and the preset picker in lazy modules.
+        # Resolve only simple file names from this build, without any credentials.
+        link = re.compile(rb"""["'`](?:/?assets/|\./)([-_a-zA-Z0-9]+\.js)["'`]""")
+        pending, seen = {entry}, set()
+        while pending:
+            path = pending.pop()
+            seen.add(path)
+            mime, code = self.request(path)
+            require(mime in {"text/javascript", "application/javascript"} and code,
+                    "Invalid JavaScript asset")
+            for name in link.findall(code):
+                target = "/assets/" + name.decode("ascii")
+                if target not in seen:
+                    pending.add(target)
+                    require(len(pending) + len(seen) <= 32, "Unexpected number of modules")
+            yield code
+
     def exercise(self, restart):
         self.request("/healthz", expected=403, Host="other.invalid")
         self.request("/healthz", expected=403, Origin="https://other.invalid")
         html = self.request("/")[1]
         entry = re.search(rb'src="(/assets/[-_a-zA-Z0-9.]+\.js)"', html)
         require(b'id="root"' in html and entry, "React entry missing")
-        code = self.request(entry[1].decode())[1]
-        wasm = re.search(rb"/assets/[-_a-zA-Z0-9.]+\.wasm", code)
+        presets = json.loads((REPO / "packages/chat-presets/teams.json").read_bytes())
+        missing = {item["id"].encode() for item in presets}
+        wasm = None
+        for code in self.client_modules(entry[1].decode()):
+            missing = {key for key in missing if key not in code}
+            wasm = wasm or re.search(rb"/assets/[-_a-zA-Z0-9]+\.wasm", code)
+        require(presets and not missing, "Missing team presets")
         require(wasm, "Rust client kernel missing")
         mime, data = self.request(wasm[0].decode())
         require(mime == "application/wasm" and data.startswith(b"\0asm"), "Invalid WebAssembly")
