@@ -62,6 +62,8 @@ import { excerpt, Excerpts, type Excerpt } from './excerpts.tsx'
 import { Navigation, ToolRail } from './navigation.tsx'
 import { Sheet, useNarrow, usePref, type Apply } from './ui.tsx'
 
+import { personalApp } from './personal.ts'
+
 const QueuePanel = lazy(() => import('./queue.tsx').then((m) => ({ default: m.QueuePanel })))
 const Library = lazy(() => import('./library.tsx').then((m) => ({ default: m.Library })))
 const Reference = lazy(() => import('./reference.tsx').then((m) => ({ default: m.Reference })))
@@ -71,6 +73,7 @@ const titles = {
   compare: '选择对照对话',
   team: '团队预设',
   start: '新建对话',
+  firstMember: '新建对话',
   fork: '从引用新建对话',
   kickoff: '从模板新建对话',
   library: '个人资料库',
@@ -179,10 +182,18 @@ export function Workspace({
     refetchInterval: (q) =>
       q.state.data?.sessions.some((s) => s.active || s.queued) ? 2200 : 5500,
   })
+  useEffect(() => {
+    if (!personalApp) return
+    const refresh = () => void cache.invalidateQueries({ queryKey: ['space', pid] })
+    window.addEventListener('vo:personal:refresh', refresh)
+    return () => window.removeEventListener('vo:personal:refresh', refresh)
+  }, [cache, pid])
   const agents = space.data?.agents ?? [],
     sessions = space.data?.sessions ?? []
   useEffect(() => apps.observe(space.data?.sessions), [apps.observe, space.data?.sessions])
   const engines = space.isError ? [] : (space.data?.engines ?? [])
+  const claudeOnly = !!personalApp && engines.length === 1 && engines[0] === 'claude'
+  const preferred = claudeOnly ? agents.find((a) => a.engine === 'claude') : undefined
   const active = sessions.filter((s) => !s.archived)
   const latest =
     snapshot && (modal === 'more' || modal === 'members' || modal === 'clear' || modal === 'queue')
@@ -299,6 +310,13 @@ export function Workspace({
     filter('')
     warn('')
   }
+  function setupAgents() {
+    if (personalApp) personalApp.open(pid)
+    else dialog('nodeSetup')
+  }
+  const agentAction = admin && (
+    <button onClick={setupAgents}>{personalApp ? '本机智能体' : '接入执行节点'}</button>
+  )
   function open(s: string, p = pid) {
     if (lock.current) return
     reading.exit()
@@ -340,8 +358,9 @@ export function Workspace({
     !quotation.includes('\0') &&
     bytes(quotation) <= 32000
   function start(a?: Agent) {
-    select(a)
-    dialog('start')
+    const choice = a ?? preferred
+    select(choice)
+    dialog(!choice && admin && claudeOnly ? 'firstMember' : 'start')
   }
   function edit(a?: Agent) {
     select(a)
@@ -430,7 +449,10 @@ export function Workspace({
       dialog()
       after?.(result)
     } catch (e) {
-      if (
+      if (personalApp && e instanceof HostError && e.status === 412) {
+        void space.refetch()
+        warn('智能体连接已变化，未发送。请检查本机智能体后重试。')
+      } else if (
         command.type === 'session.delete' &&
         e instanceof HostError &&
         (e.status === 409 || e.status === 404)
@@ -585,7 +607,9 @@ export function Workspace({
       <details className="conversation-id">
         <summary>会话标识</summary>
         <code tabIndex={0}>{session.id}</code>
-        <small>供节点管理员绑定执行目录</small>
+        <small>
+          {personalApp ? '已使用的对话会沿用首次绑定的工作目录。' : '供节点管理员绑定执行目录'}
+        </small>
       </details>
       <h4>消息导航 · {session.turnCount}</h4>
       {history.turns.map((t) => (
@@ -744,7 +768,13 @@ export function Workspace({
             writable && space.data ? (
               <Starter
                 title={'在 ' + project.name + ' 开始对话'}
-                members={agents.filter((a) => a.fixed).slice(0, 1)}
+                members={
+                  preferred
+                    ? [preferred]
+                    : claudeOnly
+                      ? []
+                      : agents.filter((a) => a.fixed).slice(0, 1)
+                }
                 engines={engines}
                 insert={(text) => {
                   quote(text)
@@ -766,9 +796,7 @@ export function Workspace({
                         <Plus />
                         创建成员
                       </button>
-                      {!engines.length && (
-                        <button onClick={() => dialog('nodeSetup')}>接入执行节点</button>
-                      )}
+                      {(personalApp || !engines.length) && agentAction}
                     </>
                   )}
                 </div>
@@ -874,7 +902,7 @@ export function Workspace({
                       apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined
                     }
                     agents={members}
-                    setup={admin ? () => dialog('nodeSetup') : undefined}
+                    setup={admin ? setupAgents : undefined}
                     local={profile.host === 'local'}
                     inputs={space.isError ? undefined : space.data?.inputs}
                     engines={engines}
@@ -1156,7 +1184,7 @@ export function Workspace({
                   </>
                 )}
                 <Start
-                  initial="steward"
+                  initial={preferred?.id ?? 'steward'}
                   {...{ agents, apply, busy }}
                   blocked={!canQuote}
                   open={(newId) => {
@@ -1164,6 +1192,25 @@ export function Workspace({
                     if (source) drafts.sources.set(newId, { id: source.id, seq: source.seq })
                     open(newId)
                   }}
+                />
+              </>
+            )}
+            {modal === 'firstMember' && personalApp && admin && (
+              <>
+                <small>当前仅启用了 Claude Code。先添加一位成员，再确认对话。</small>
+                <button data-initial-focus disabled={busy} onClick={() => dialog('start')}>
+                  选择已有成员
+                </button>
+                <AgentForm
+                  initialEngine="claude"
+                  onCreate={(id) => {
+                    const member = cache
+                      .getQueryData<Space>(['space', pid])
+                      ?.agents.find((a) => a.id === id)
+                    if (member) start(member)
+                    else notify('成员已创建。请刷新后选择新成员。')
+                  }}
+                  {...{ agents, apply, busy }}
                 />
               </>
             )}
@@ -1184,7 +1231,10 @@ export function Workspace({
                   project={project.name}
                   {...{ agents, apply, open, busy }}
                   engines={engines}
-                  existing={() => start()}
+                  existing={() => {
+                    select(preferred)
+                    dialog('start')
+                  }}
                 />
               </Feature>
             )}
@@ -1192,6 +1242,7 @@ export function Workspace({
               <AgentForm
                 agent={modal === 'edit' ? subject : undefined}
                 seed={modal === 'clone' ? subject : undefined}
+                initialEngine={claudeOnly ? 'claude' : undefined}
                 {...{ agents, apply, busy }}
               />
             )}
@@ -1397,7 +1448,7 @@ export function Workspace({
                 </div>
               </>
             )}
-            {modal === 'nodeSetup' && admin && (
+            {modal === 'nodeSetup' && !personalApp && admin && (
               <Feature loading={<small role="status">正在加载接入步骤…</small>}>
                 <NodeSetup
                   project={project.id}
@@ -1412,7 +1463,8 @@ export function Workspace({
             {modal === 'settings' && (
               <>
                 <strong>
-                  {profile.user.name} · {profile.host === 'local' ? '本地 Host' : '服务端 Host'}
+                  {profile.user.name} ·{' '}
+                  {personalApp ? '个人版' : profile.host === 'local' ? '本地 Host' : '服务端 Host'}
                 </strong>
                 <small>
                   {location.host} · {project.name} ·{' '}
@@ -1454,10 +1506,10 @@ export function Workspace({
                   已归档对话
                 </button>
                 <NodeOptions space={space.data} stale={space.isError} />
-                {admin && <button onClick={() => dialog('nodeSetup')}>接入执行节点</button>}
-                <DevicePanel key={project.id} host={host} project={project} />
+                {agentAction}
+                {!personalApp && <DevicePanel key={project.id} host={host} project={project} />}
                 <button className="danger" onClick={disconnect}>
-                  断开连接
+                  {personalApp ? '退出个人版' : '断开连接'}
                 </button>
               </>
             )}

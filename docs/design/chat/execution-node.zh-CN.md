@@ -2,6 +2,8 @@
 
 [English](execution-node.md) · [Host v1](host-v1.zh-CN.md) · [架构决策](../../adr/0004-chat-hosts.zh-CN.md) · [原版工作队列](https://github.com/qymlxin/VibeOne/blob/2820a8a/crates/workbench/src/state/execution.rs)
 
+此处介绍独立管理的节点。[个人桌面版](personal-quickstart.zh-CN.md)使用相同 SDK 适配器和[临时桌面授权](desktop-grants.zh-CN.md)，不读取这里的环境配置，不开启写入或接收旧排队任务。
+
 ## 位置和职责
 
 独立执行进程从 Rust 或 Go Host 上的一个项目领取一轮消息。Host 管理队列、授权、取消和会话记录。执行节点管理工作目录、SDK 凭据和私有会话文件。浏览器、桌面窗口和 App 插件均无法指定这些设置。关闭窗口不影响执行。节点离线时，新消息继续排队。该功能独立于交付服务，无页面变更。

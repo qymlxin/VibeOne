@@ -2,6 +2,7 @@ mod activity;
 mod additions;
 mod commands;
 mod config;
+mod desktop;
 mod devices;
 mod error;
 mod insights;
@@ -48,6 +49,9 @@ impl Host {
     fn new(policy: Policy, connection: Connection, web: Option<Web>) -> Result<Self> {
         connection.execute_batch(include_str!("devices.sql"))?;
         projects::install(&connection, &policy)?;
+        if policy.desktop {
+            connection.execute_batch(include_str!("desktop.sql"))?;
+        }
         let reader = search::Reader::open(&connection)?;
         Ok(Self {
             policy,
@@ -89,6 +93,9 @@ impl Host {
         }
         let route: Vec<_> = path[4..].split('/').collect();
         if matches!(&route[..], ["devices", ..] | ["projects", _, "devices"]) {
+            if self.policy.desktop {
+                return Err(Error::Forbidden);
+            }
             return devices::handle(self, &route, &parts, body).await;
         }
         let token = one(headers, "authorization")?
@@ -98,12 +105,21 @@ impl Host {
         // Static configuration is immutable. Personal projects can be archived
         // while the body arrives, so resolve their membership inside the transaction.
         let static_role = if let ["nodes", p, _] = &route[..] {
-            if !self.policy.managed(p) {
+            if self.policy.desktop {
+                if origin.is_some() {
+                    return Err(Error::Forbidden);
+                }
+                let db = self.db.lock().map_err(|_| Error::Unavailable)?;
+                desktop::worker(&db, p, &credential)?;
+            } else if !self.policy.managed(p) {
                 self.policy.node(&credential, p)?;
             }
             None
         } else {
             let user = self.policy.user(&credential)?;
+            if self.policy.desktop && !get && origin != Some(self.policy.origin.as_str()) {
+                return Err(Error::Forbidden);
+            }
             match &route[..] {
                 ["projects", p, ..] if !self.policy.managed(p) => {
                     Some(self.policy.member(user, p)?)
@@ -137,6 +153,10 @@ impl Host {
             4096
         } else {
             2 << 20
+        };
+        let admission = match &route[..] {
+            ["projects", p, "commands"] if !get => desktop::Admission::capture(self, p)?,
+            _ => desktop::Admission::Ordinary,
         };
         let data = tokio::time::timeout(Duration::from_secs(10), to_bytes(body, max))
             .await
@@ -180,7 +200,12 @@ impl Host {
                     None
                 };
                 let members = self.policy.member_count(p)?;
-                let configured = managed || self.policy.has_runner(p);
+                let configured = if self.policy.desktop {
+                    let db = self.db.lock().map_err(|_| Error::Unavailable)?;
+                    self.runner_visible(&db, p)?
+                } else {
+                    managed || self.policy.has_runner(p)
+                };
                 self.reader
                     .snapshot(p, owner, move |db, p, stop| {
                         insights::read(db, p, members, configured, store::clock()?, stop)
@@ -195,12 +220,7 @@ impl Host {
                         None => self.policy.project_role(db, user, p)?,
                     };
                     match tail {
-                        ["space"] if get => store::space(
-                            db,
-                            p,
-                            now,
-                            self.policy.has_runner(p) || self.policy.managed(p),
-                        ),
+                        ["space"] if get => store::space(db, p, now, self.runner_visible(db, p)?),
                         ["sessions", id] if get => {
                             check(commands::uuid(id))?;
                             store::detail(db, p, id, query)
@@ -216,6 +236,7 @@ impl Host {
                         }
                         ["commands"] if !get => {
                             let scope = commands::Scope {
+                                admission,
                                 same_origin: origin == Some(self.policy.origin.as_str()),
                                 project: p,
                                 user,
@@ -228,12 +249,17 @@ impl Host {
                 })?
             }
             ["nodes", p, action] if !get => self.transaction(|db, now| {
-                if self.policy.managed(p) {
+                let supervised = self.policy.desktop;
+                if supervised {
+                    desktop::worker(db, p, &credential)?;
+                } else if self.policy.managed(p) {
                     projects::node(db, &self.policy, p, &credential)?;
                 }
                 match *action {
-                    "poll" => node::poll(db, p, &data, now),
-                    "heartbeat" | "finish" => node::report(db, p, &data, now, *action == "finish"),
+                    "poll" => node::poll(db, p, &data, now, supervised),
+                    "heartbeat" | "finish" => {
+                        node::report(db, p, &data, now, *action == "finish", supervised)
+                    }
                     _ => Err(Error::Missing),
                 }
             })?,
@@ -333,11 +359,14 @@ fn desktop_lifetime() -> Result<impl Future<Output = ()>> {
     })
 }
 
-const USAGE: &str = "usage: vibeone-local [init DIR | serve DIR [--until-stdin-closes]]";
+const USAGE: &str =
+    "usage: vibeone-local [init DIR | serve DIR [--until-stdin-closes | --desktop]]";
 async fn run() -> Result<()> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
     #[cfg(unix)]
     let mut lifetime = None;
+    #[cfg(unix)]
+    let mut desktop = None;
     let directory: Option<PathBuf> = match args.as_slice() {
         [] => None,
         [help] if help == "--help" => {
@@ -355,6 +384,12 @@ async fn run() -> Result<()> {
         #[cfg(unix)]
         [op, path] if op == "serve" => Some(PathBuf::from(path)),
         #[cfg(unix)]
+        [op, path, flag] if op == "serve" && flag == "--desktop" => {
+            let root = PathBuf::from(path);
+            desktop = Some(desktop::control::Control::open(&root)?);
+            Some(root)
+        }
+        #[cfg(unix)]
         [op, path, flag] if op == "serve" && flag == "--until-stdin-closes" => {
             lifetime = Some(desktop_lifetime()?);
             Some(PathBuf::from(path))
@@ -371,7 +406,11 @@ async fn run() -> Result<()> {
     let origin = env::var("CHAT_ORIGIN").unwrap_or_else(|_| format!("http://{listen}"));
     let (policy, path) = match directory {
         #[cfg(unix)]
-        Some(dir) => personal::load(&dir, origin, listen).inspect_err(|_| {
+        Some(dir) => match &desktop {
+            Some(child) => personal::load_as(&dir, origin, listen, Some(&child.owner)),
+            None => personal::load(&dir, origin, listen),
+        }
+        .inspect_err(|_| {
             eprintln!("Personal Host private directory validation failed.");
         })?,
         #[cfg(not(unix))]
@@ -395,6 +434,11 @@ async fn run() -> Result<()> {
         .map_err(|_| Error::Unavailable)?;
     let connection = store::open(&path, &policy)?;
     let host = Arc::new(Host::new(policy, connection, web)?);
+    #[cfg(unix)]
+    if let Some(channel) = desktop.as_mut() {
+        drop(host.web.as_ref().ok_or(Error::Invalid)?.get("/")?);
+        channel.ready().await?;
+    }
     let sweeper = host.clone();
     let maintenance = tokio::spawn(async move {
         loop {
@@ -404,9 +448,27 @@ async fn run() -> Result<()> {
             }
         }
     });
-    eprintln!("VibeOne local Host listening on {listen}");
+    if !host.policy.desktop {
+        eprintln!("VibeOne local Host listening on {listen}");
+    }
+    #[cfg(unix)]
+    let supervised = host.clone();
     let result = axum::serve(socket, app(host.clone()))
         .with_graceful_shutdown(async move {
+            #[cfg(unix)]
+            if let Some(channel) = desktop {
+                tokio::select! {
+                    _ = shutdown() => (),
+                    _ = channel.listen(&supervised) => (),
+                }
+                if supervised
+                    .transaction(|db, now| desktop::revoke(db, None, now))
+                    .is_err()
+                {
+                    eprintln!("Could not interrupt the desktop lease.");
+                }
+                return;
+            }
             #[cfg(unix)]
             if let Some(pipe) = lifetime {
                 tokio::select! {

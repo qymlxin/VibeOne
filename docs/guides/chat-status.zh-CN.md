@@ -4,10 +4,11 @@
 
 ## 可以验证的路径
 
-- 启动 [macOS 个人包](../design/chat/personal-launch.zh-CN.md)或单独运行 Rust Host。创建个人项目与会话，在另一浏览器登录同一 Host，可继续查看该项目的队列和历史。草稿、页签和摘录回跳只保留在当前窗口。[可选本机保留](../design/chat/personal-retain.zh-CN.md)不保存草稿和访问密钥。
+- [打开个人应用](personal-desktop.zh-CN.md)，无需手动登录 VibeOne。在 Apple Silicon Mac 用 `npm --prefix clients/desktop run verify:personal -- --install` 核验实包。SDK 安装程序会连接 npm，合成场景启用不会请求模型。授权不包含旧队列中的消息。
+- 启动 [macOS 手动包](../design/chat/personal-launch.zh-CN.md)或单独运行 Rust Host。创建个人项目与会话，在另一浏览器登录同一 Host，可继续查看该项目的队列和历史。草稿、页签和摘录回跳只保留在当前窗口。[可选本机保留](../design/chat/personal-retain.zh-CN.md)不保存草稿和访问密钥。
 - 用专用 PostgreSQL 库体验 [Go 服务](../../deploy/chat/README.zh-CN.md)。按项目授权用户，各副本配置保持一致。各 Agent 的上下文独立，项目成员仍可查看项目内会话。
 - 可分别体验[工作台](../design/chat/continuity.zh-CN.md)、[12 个本机工具](../../clients/desktop/README.zh-CN.md)、[八个聊天插件](../design/chat/apps.zh-CN.md)、[命令行客户端](../design/chat/portable-cli.zh-CN.md)和[设备配对](../design/chat/devices.zh-CN.md)。空插件目录仍保留聊天、决策和队列。[旧记录](../design/chat/portable-library.zh-CN.md)请使用私有备份演练。
-- 另行配置[官方 SDK 执行节点](../design/chat/node-kit.zh-CN.md)。`--doctor` 离线核对输入格式和公开导出。`--check` 额外核对目录，可能创建私有状态。实际启动会处理此前的等待任务，先核对队列。每项目仅有一个活动租约。开启写权限后，授权用户提交的任务能修改该节点绑定的工作区。
+- 手动版和服务端另行配置[官方 SDK 执行节点](../design/chat/node-kit.zh-CN.md)。`--doctor` 离线核对输入格式和公开导出。`--check` 额外核对目录，可能创建私有状态。实际启动会处理此前的等待任务，先核对队列。每项目仅有一个活动租约。开启写权限后，授权用户提交的任务能修改该节点绑定的工作区。
 - 可将[核对后的选段](../design/chat/selection.zh-CN.md)导出到本机文件，再单独操作 [chat-intake](../design/chat/intake-bridge.zh-CN.md)。独立交付系统的收件箱需人工确认。聊天不依赖交付服务。
 
 ## 复核命令
@@ -27,4 +28,4 @@
 
 二维码和窄屏在浏览器中验证。物理设备、企业网络、后台可靠性和原生手机包仍需单独验收。历史导入只在获授权的备份副本上复核。本机托盘标记可能漏掉两次刷新之间的短暂变化。
 
-企业上线前需核对统一身份、凭证轮换、数据保留与审计、备份恢复、生产负载、滥用控制和租户隔离。私有预览包未完成分发签名、公证和自动升级。旧 0.3.1 Node.js 交付试点与分布式交付预览各有独立的部署与验收条件。
+企业上线前需核对统一身份、凭证轮换、数据保留与审计、备份恢复、生产负载、滥用控制和租户隔离。Mac 应用以临时签名校验完整性，没有 Developer ID 签名、Apple 公证或自动升级。旧 0.3.1 Node.js 交付试点与分布式交付预览各有独立的部署与验收条件。

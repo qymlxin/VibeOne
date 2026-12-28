@@ -382,3 +382,61 @@ fn only_an_explicit_personal_launch_uses_the_desktop_lifetime_pipe() {
     assert_eq!(server.request("/healthz", "", None, 200)["status"], "ok");
     server.stop(&[]);
 }
+
+#[test]
+fn unsafe_desktop_launchers_fail_before_binding_or_issuing_an_owner() {
+    let root = TempDir::new().unwrap();
+    let data = root.path().join("private");
+    let web = root.path().join("web");
+    fs::create_dir(&web).unwrap();
+    fs::write(web.join("index.html"), "offline").unwrap();
+    assert!(init(&data).status.success());
+    let command = || {
+        let mut command = Command::new(BINARY);
+        command
+            .env_clear()
+            .arg("serve")
+            .arg(&data)
+            .arg("--desktop")
+            .env("HOME", root.path())
+            .env("CHAT_LISTEN", "127.0.0.1:4331")
+            .env("CHAT_WEB", &web)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped());
+        command
+    };
+    let refused = |cmd: &mut Command| {
+        let out = cmd.output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        assert!(out.stdout.is_empty());
+        assert!(!data.join("chat.sqlite").exists());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("Local Host could not start"));
+        safe_log(&out, &["synthetic-override"]);
+    };
+    for key in [
+        "CHAT_CONFIG",
+        "CHAT_ORIGIN",
+        "CHAT_DB",
+        "CHAT_OWNER",
+        "CHAT_NODE",
+        "CHAT_PROJECT",
+    ] {
+        refused(command().env(key, "synthetic-override"));
+    }
+    for address in [
+        "localhost:4331",
+        "127.0.0.1:4332",
+        "[::1]:4331",
+        "0.0.0.0:4331",
+    ] {
+        refused(command().env("CHAT_LISTEN", address));
+    }
+    refused(command().env_remove("CHAT_WEB"));
+    refused(command().env("CHAT_WEB", "relative"));
+    refused(command().env("CHAT_WEB", &data));
+    refused(command().env("CHAT_WEB", root.path()));
+    refused(command().stdin(Stdio::null()));
+    let out = tempfile::tempfile().unwrap();
+    refused(command().stdout(out.try_clone().unwrap()));
+    assert_eq!(out.metadata().unwrap().len(), 0);
+}

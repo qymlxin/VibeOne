@@ -13,7 +13,7 @@ await checkKit(web)
 const stage = mkdtempSync(join(dist, '.personal-'))
 const folder = join(stage, 'VibeOne Personal')
 const runtime = join(folder, 'runtime')
-const file = 'VibeOne-personal-mac.zip'
+const file = 'VibeOne-manual-mac.zip'
 try {
   mkdirSync(runtime, { recursive: true })
   const ditto = (...args) => execFileSync('/usr/bin/ditto', args)

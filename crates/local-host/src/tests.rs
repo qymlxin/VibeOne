@@ -1,5 +1,7 @@
 mod activity;
 mod decisions;
+#[cfg(unix)]
+mod desktop;
 mod insights;
 mod node_options;
 mod retention;

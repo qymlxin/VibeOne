@@ -1,6 +1,6 @@
 import { decision, type Decision, type Prompt } from './decisions.ts'
 import { z } from 'zod'
-import type { Settings } from './settings.ts'
+import { enginesFor, type RunnerSettings } from './settings.ts'
 
 const identifier = z.string().regex(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i)
 const text = (max: number) =>
@@ -71,8 +71,10 @@ export class HostError extends Error {
 
 // VibeOne Host requests only. No redirects, ambient credentials, third-party
 // model traffic or raw errors from the network enter logs.
-export function connect({ origin, project, instance, keys, nodeKey }: Settings): Host {
-  const engines = Object.keys(keys)
+export function connect(config: RunnerSettings, lifetime?: AbortSignal): Host {
+  const { origin, project, instance, nodeKey } = config
+  const engines = enginesFor(config)
+  if (!engines.length) throw new HostError(403)
   const base = origin + '/v1/nodes/' + project + '/'
   async function post(route: string, body: unknown, signal?: AbortSignal): Promise<unknown> {
     const timeout = AbortSignal.timeout(8000)
@@ -81,7 +83,11 @@ export function connect({ origin, project, instance, keys, nodeKey }: Settings):
       redirect: 'error',
       credentials: 'omit',
       cache: 'no-store',
-      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+      signal: AbortSignal.any([
+        timeout,
+        ...(signal ? [signal] : []),
+        ...(lifetime ? [lifetime] : []),
+      ]),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + nodeKey },
       body: JSON.stringify(body),
     })
@@ -109,7 +115,7 @@ export function connect({ origin, project, instance, keys, nodeKey }: Settings):
       const item = claim
         .nullable()
         .parse(await post('poll', { instance, engines, inputs: ['effort', 'jpeg'] }, signal))
-      if (item && !keys[item.engine]) throw new HostError(409)
+      if (item && !engines.includes(item.engine)) throw new HostError(409)
       return item
     },
     async heartbeat(body) {

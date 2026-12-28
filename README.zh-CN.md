@@ -14,10 +14,16 @@
 | 个人 Host | [Rust 与 SQLite](docs/design/chat/local-host.zh-CN.md) 绑定回环地址。原生进程可直接提供界面，无需另装数据库服务、Node.js 或模型。 |
 | 团队 Host | [Go 副本与 PostgreSQL](docs/design/chat/server-host.zh-CN.md) 共用项目回执、历史和执行租约。参见 [NGINX 与 TLS 部署示例](deploy/chat/README.zh-CN.md)。 |
 | 接入端 | [React 网页](docs/design/chat/continuity.zh-CN.md)、[Electron 桌面](clients/desktop/README.zh-CN.md)、[Rust 命令行](docs/design/chat/cli.zh-CN.md)和[短期只读设备配对](docs/design/chat/devices.zh-CN.md)，使用同一套 [Host 接口](docs/design/chat/host-v1.zh-CN.md)。 |
-| 执行 | 独立的 [TypeScript 节点](deploy/chat/node-kit/README.zh-CN.md)只使用官方 Codex SDK 和 Claude Agent SDK。禁用 ACP，不提取登录态、不混用账号、不提供替代模型传输。没有节点也能先排队。 |
+| 执行 | 独立的 [TypeScript 节点](deploy/chat/node-kit/README.zh-CN.md)只使用官方 Codex SDK 和 Claude Agent SDK。禁用 ACP，不提取登录态、不混用账号、不提供替代模型传输。手动版和服务端支持离线排队，个人应用需先启用本机执行。 |
 | 扩展 | [八个可选聊天插件](docs/design/chat/apps.zh-CN.md)和 [12 个本机桌面工具](clients/desktop/README.zh-CN.md)。启用前逐一审查代码与权限。业务服务独立运行。 |
 
-## 体验聊天
+## Apple Silicon Mac 个人版
+
+在 [0.4.0 发布页](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0)下载 **VibeOne-personal-mac.zip**，[校验后双击 VibeOne.app](docs/guides/personal-desktop.zh-CN.md)。应用自动启动 Rust Host 并检测本机两个工具。确认项目后由 Codex 官方运行时使用默认本机认证。Claude Code 需要安装可选 SDK，并在本次启用时填写本人的开发者 API Key。无需输入 VibeOne 密钥、安装 Node.js 或部署服务器。
+
+预览包采用临时签名，未经 Apple 公证，设备策略可能阻止打开。发送前请核对本机配置、工具和工作目录。使用智能体可能产生费用。
+
+## 从源码体验聊天
 
 准备 Node.js 22.18 以上、npm 10、C 工具链和 rustup 管理的 Rust。在仓库根目录启动临时项目。
 
@@ -35,9 +41,9 @@ npm run demo:chat
 
 ## 桌面与迁移
 
-持久使用可选 [macOS 个人包](docs/design/chat/personal-launch.zh-CN.md)或初始化 [Host 私有目录](docs/design/chat/local-host.zh-CN.md)。在工具版桌面按 ⌘/Ctrl J，选择本机项目目录，按需启用文件、Git、终端、预览或评审工具。节点[执行目录](docs/design/chat/session-roots.zh-CN.md)单独绑定。仅在私人 Mac 上使用[可选本机保留模式](docs/design/chat/personal-retain.zh-CN.md)。
+如需浏览器或自管执行节点，可选 [macOS 手动包](docs/design/chat/personal-launch.zh-CN.md)或初始化 [Host 私有目录](docs/design/chat/local-host.zh-CN.md)。在工具版桌面按 ⌘/Ctrl J，选择本机项目目录，按需启用文件、Git、终端、预览或评审工具。节点[执行目录](docs/design/chat/session-roots.zh-CN.md)单独绑定。仅在私人 Mac 上使用[可选本机保留模式](docs/design/chat/personal-retain.zh-CN.md)。
 
-单独保留旧数据备份。导入前先[核对功能差异](docs/guides/main-parity.zh-CN.md)。当前为未签名开发预览，参见[验证结果与发布边界](docs/guides/chat-status.zh-CN.md)和 [48 路读取实测](docs/design/chat/load.zh-CN.md)。
+单独保留旧数据备份。导入前先[核对功能差异](docs/guides/main-parity.zh-CN.md)。参见[验证结果与发布边界](docs/guides/chat-status.zh-CN.md)和 [48 路读取实测](docs/design/chat/load.zh-CN.md)。
 
 ## 独立交付项目
 

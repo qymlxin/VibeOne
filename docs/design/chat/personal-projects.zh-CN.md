@@ -1,12 +1,12 @@
 # 个人项目管理
 
-[English](personal-projects.md) · [交互原型](personal-projects.html) · [个人启动方式](personal-launch.zh-CN.md) · [迁移前的项目空间](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)
+[English](personal-projects.md) · [交互原型](personal-projects.html) · [个人应用](personal-quickstart.zh-CN.md) · [手动启动](personal-launch.zh-CN.md) · [迁移前的项目空间](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)
 
 ## 范围与参考
 
 沿用原版的稳定项目标识、会话与成员上下文隔离、可恢复归档。参考 [GitLab 项目导航](https://docs.gitlab.com/user/project/working_with_projects/) 区分使用中与归档列表，参考 [GitHub 的归档管理](https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories) 设计明确的恢复操作。结合 [code-server 工作区选择](https://github.com/coder/code-server/blob/main/docs/FAQ.md) 将目录选择保留为独立操作，创建项目不会授予文件权限。
 
-只有通过 `vibeone-local serve DIR` 启动的 Unix 个人 Host 的所有者可管理项目。默认 VO 保持原配置和名称。环境变量显式配置的本地 Host 即使名字相同也不开启此功能。企业项目成员仍由运维配置。设备和插件无权管理项目。不会生成分享链接、触发网络连接、接触模型密钥、启动 SDK 或增加原生权限。
+只有通过 `vibeone-local serve DIR` 或[桌面模式](desktop-grants.zh-CN.md)启动的 Unix 个人 Host 的所有者可管理项目。默认 VO 保持原配置和名称。环境变量显式配置的本地 Host 即使名字相同也不开启此功能。企业项目成员仍由运维配置。设备和插件无权管理项目。不会生成分享链接、触发网络连接、接触模型密钥、启动 SDK 或增加原生权限。
 
 ## 交互
 

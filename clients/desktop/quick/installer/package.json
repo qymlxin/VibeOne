@@ -1,0 +1,9 @@
+{
+  "name": "@vibeone/personal-installer",
+  "version": "0.4.0",
+  "private": true,
+  "description": "Unmodified npm CLI for the optional SDK installer inside the personal Electron runtime",
+  "dependencies": {
+    "npm": "12.2.3"
+  }
+}

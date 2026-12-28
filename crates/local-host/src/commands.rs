@@ -226,6 +226,7 @@ fn new_id() -> String {
 }
 
 pub struct Scope<'a> {
+    pub admission: crate::desktop::Admission,
     pub same_origin: bool,
     pub project: &'a str,
     pub user: &'a User,
@@ -233,6 +234,7 @@ pub struct Scope<'a> {
 }
 pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64) -> Result<Value> {
     let Scope {
+        admission,
         same_origin,
         project: p,
         user,
@@ -410,7 +412,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
             id
         }
         Command::Send { id, text, agent_id } => {
-            Submission::single(id, text, agent_id).queue(db, p, user, now)?
+            Submission::single(id, text, agent_id).queue(db, p, user, now, admission)?
         }
         Command::Dispatch {
             images,
@@ -427,7 +429,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
                 images,
                 effort,
             }
-            .queue(db, p, user, now)?
+            .queue(db, p, user, now, admission)?
         }
         ref action => {
             let id = match action {

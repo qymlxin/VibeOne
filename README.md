@@ -14,10 +14,16 @@ Plan a change with a project steward, ask an engineer to propose a patch and sen
 | Personal Host | [Rust and SQLite](docs/design/chat/local-host.md) on loopback. The native process serves the UI without a separate database server, Node.js or a model installation. |
 | Team Host | [Go replicas and PostgreSQL](docs/design/chat/server-host.md) share project receipts, history and execution leases. Use the [NGINX and TLS deployment](deploy/chat/README.md). |
 | Clients | [React](docs/design/chat/continuity.md), [Electron](clients/desktop/README.md), [Rust CLI](docs/design/chat/cli.md) and [short-lived read-only device pairing](docs/design/chat/devices.md). They use the same [Host API](docs/design/chat/host-v1.md). |
-| Execution | A separate [TypeScript node](deploy/chat/node-kit/README.md) uses only the official Codex SDK and Claude Agent SDK. No ACP, login extraction, account pooling or substitute model transport. The Host can accept queued work without a node. |
+| Execution | A separate [TypeScript node](deploy/chat/node-kit/README.md) uses only the official Codex SDK and Claude Agent SDK. No ACP, login extraction, account pooling or substitute model transport. Manual and server Hosts can queue work offline. The personal app requires an active local grant to send. |
 | Extensions | [Eight optional chat Apps](docs/design/chat/apps.md) and [twelve local desktop tools](clients/desktop/README.md). Review the source and permissions before activating each App. Business services remain separate. |
 
-## Try chat
+## Personal desktop for Apple Silicon
+
+Download **VibeOne-personal-mac.zip** from [Release 0.4.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0). [Verify and open VibeOne.app](docs/guides/personal-desktop.md). The app starts its own Rust Host and checks for both tools. Confirm a project to use the official Codex runtime's default local authentication. Claude Code requires the optional SDK and your developer API key for this activation. No VibeOne key entry, external Node.js or server setup is needed.
+
+This preview uses ad hoc signatures and has no Apple notarization. Device policy can block it. Review your local configuration, tools and working directory before sending. Agent usage may incur charges.
+
+## Try chat from source
 
 For a throwaway project, start from the root with Node.js 22.18+, npm 10, a C toolchain and Rust managed by rustup.
 
@@ -35,9 +41,9 @@ Open the printed loopback URL. Use the key in the temporary file shown by the la
 
 ## Desktop and migration
 
-For persistent use, choose the [personal macOS ZIP](docs/design/chat/personal-launch.md) or initialize a [private Host directory](docs/design/chat/local-host.md). In the workspace edition press Cmd/Ctrl J. Select local project roots and enable only the tools needed for files, Git, terminal, preview or review. The node's [execution directory](docs/design/chat/session-roots.md) is configured separately. Use the [opt-in local storage launcher](docs/design/chat/personal-retain.md) only on a private Mac.
+For a browser or operator-managed node, choose the [manual macOS ZIP](docs/design/chat/personal-launch.md) or initialize a [private Host directory](docs/design/chat/local-host.md). In the workspace edition press Cmd/Ctrl J. Select local project roots and enable only the tools needed for files, Git, terminal, preview or review. The node's [execution directory](docs/design/chat/session-roots.md) is configured separately. Use the [opt-in local storage launcher](docs/design/chat/personal-retain.md) only on a private Mac.
 
-Keep legacy backups separate. [Compare features](docs/guides/main-parity.md) before importing. This is an unsigned development preview. See [verification and release boundaries](docs/guides/chat-status.md) and the [48-reader measurement](docs/design/chat/load.md).
+Keep legacy backups separate. [Compare features](docs/guides/main-parity.md) before importing. See [verification and release boundaries](docs/guides/chat-status.md) and the [48-reader measurement](docs/design/chat/load.md).
 
 ## Independent delivery projects
 

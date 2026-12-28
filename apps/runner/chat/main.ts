@@ -1,8 +1,8 @@
+import { doctor, engineAvailable } from './doctor.ts'
 import { settings } from './settings.ts'
 
 async function main(args: string[]) {
   if (args.length === 1 && args[0] === '--doctor') {
-    const { doctor } = await import('./doctor.ts')
     const report = await doctor(process.env)
     console.info(JSON.stringify(report))
     if (!report.ready) process.exitCode = 1
@@ -14,6 +14,9 @@ async function main(args: string[]) {
   for (const event of ['SIGINT', 'SIGTERM'] as const) process.once(event, () => shutdown.abort())
   // The diagnostic route must still work when a worker dependency is missing.
   const [{ connect }, { serve }] = await Promise.all([import('./host.ts'), import('./node.ts')])
+  // The standalone operator node keeps its complete, pinned SDK requirement.
+  if (!(await engineAvailable('codex')) || !(await engineAvailable('claude')))
+    throw Error('Unavailable SDK')
   const config = settings(process.env)
   if (args.length) {
     console.info(

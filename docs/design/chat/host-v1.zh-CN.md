@@ -2,6 +2,8 @@
 
 [English 与逐字段定义](host-v1.md) · [决策](../../adr/0004-chat-hosts.zh-CN.md)
 
+Rust Host 的[专用桌面模式](desktop-grants.zh-CN.md)使用临时凭据，禁止设备接入。先检查匹配的回执。新发送或派发缺少本次授权或所选能力时返回 HTTP 412，不入队、不占用幂等键。独立 Host 不受此限制。
+
 两个 Host 共享相同 JSON 结构。时间是 UTC 毫秒，键名使用 camelCase。CHAT_CONFIG 指向含 users、projects 的配置文件。成员与节点密钥独立，使用环境变量名引用，最少 32 个 ASCII 字符。CHAT_LISTEN 默认 127.0.0.1:4320，CHAT_ORIGIN 用于检查 Host 与来源。只在回环使用明文，禁止跨域，CHAT_WEB 提供静态入口及资源。Rust 的 vibeone-local 使用 CHAT_DB 指定 SQLite 文件，Go 的 cmd/chat-host 使用 CHAT_DATABASE_URL 指定 PostgreSQL，启动前完成迁移。健康检查 GET /healthz。
 
 GET /v1/me 提供用户、Host 类型和可用项目。Bearer 用户密钥只保存在浏览器内存。项目路径 /v1/projects/{project} 下的 GET /space 返回 Agent、会话、执行引擎及[节点输入选项](node-options.zh-CN.md)。仅显示已配置且距最近有效轮询、心跳或完成回执不足 45 秒的引擎和选项。新版 Host 的 inputs 始终是 ["effort","jpeg"] 按此顺序排列的子集。空数组表示没有已确认的可选输入，旧版 Host 缺少该字段表示未知。GET /sessions/{id} 返回最后 40 轮，before 按序号向前翻页，每页最多 100 轮，页内升序。POST /commands 修改状态，带 UUID 幂等键，按项目和成员隔离，重复请求返回原编号，载荷不同返回 409。拒绝未知字段与超限输入。错误只返回 code 和 message，日志不含凭据或正文。

@@ -4,6 +4,7 @@
 
 ## Chat projects
 
+- [Install the personal Mac app](guides/personal-desktop.md) · [Local agent setup](design/chat/personal-quickstart.md) · [Desktop grants](design/chat/desktop-grants.md)
 - [Personal Rust Host](design/chat/local-host.md) · [Team Go Host](design/chat/server-host.md) · [HTTPS deployment](../deploy/chat/README.md) · [Host v1](design/chat/host-v1.md)
 - [React workbench](design/chat/workbench.md) · [Desktop shell](../clients/desktop/README.md) · [Avatar settings](design/chat/avatar.md) · [Official SDK node](design/chat/execution-node.md)
 - [Chat Apps](design/chat/apps.md) · [Local files](design/chat/references.md) · [Inbox handoff](design/chat/intake-bridge.md)

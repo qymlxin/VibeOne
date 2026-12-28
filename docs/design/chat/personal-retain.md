@@ -4,7 +4,7 @@
 
 ## Choice before startup
 
-In the macOS personal ZIP, **Start.command** stays temporary. It never reads, replaces or clears a retained file. The Rust Host still owns project history, and existing tool preferences have their own lifecycle. Use **Start-with-local-data.command** only on a private Mac. The terminal explains what is saved, where, and the risk of plaintext. Type **KEEP** each time. Cancel with Enter, another answer or EOF. A cancelled launch never starts the Host or opens the data file.
+In **VibeOne-manual-mac.zip**, **Start.command** stays temporary. It never reads, replaces or clears a retained file. The Rust Host still owns project history, and existing tool preferences have their own lifecycle. Use **Start-with-local-data.command** only on a private Mac. The terminal explains what is saved, where, and the risk of plaintext. Type **KEEP** each time. Cancel with Enter, another answer or EOF. A cancelled launch never starts the Host or opens the data file.
 
 A normal desktop quit saves the latest committed settings and App records, then stops this launch's Host. Hiding in the tray does not quit. Finish work and quit the app normally before closing Terminal. Changes made since the last normal quit can be lost in a crash or force quit. Unsaved edits remain temporary. Sign in and approve Apps again at each startup. Disabling an App keeps its records. Explicitly clearing a disabled App's data and quitting normally clears its copy in the next snapshot. Temporary mode makes no such changes.
 

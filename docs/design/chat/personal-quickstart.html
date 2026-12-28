@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 本机智能体交互验证</title>
+  <style>
+    :root {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;
+      color-scheme: light dark;
+      --page: #f3f4f6;
+      --card: #fff;
+      --fg: #17191f;
+      --text: #555f71;
+      --line: #e0e3e9;
+      --hover: #f4f5f8;
+      --action: #2959e8;
+      --blue: #254fd6;
+      --tint: #eaf0ff;
+      --good: #117c58;
+      --bad: #b43429;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #151619;
+        --card: #202125;
+        --fg: #f7f8fa;
+        --text: #b6bdcb;
+        --line: #3b3d45;
+        --hover: #2a2c32;
+        --action: #3762ec;
+        --blue: #a6bdff;
+        --tint: #263452;
+        --good: #73ddb4;
+        --bad: #ff978b;
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: var(--fg);
+      background: var(--page);
+      font-size: 14px;
+      display: grid;
+      min-height: 100dvh;
+      place-items: center;
+      line-height: 1.55;
+    }
+    main {
+      width: min(100vw, 552px);
+      border: 1px solid var(--line);
+      background: var(--card);
+      padding: 26px 28px 21px;
+      border-radius: 17px;
+      box-shadow: 0 12px 42px #1118270b;
+    }
+    header,
+    .line,
+    footer,
+    .inline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    footer {
+      justify-content: space-between;
+    }
+    header picture {
+      display: flex;
+    }
+    header img {
+      width: 26px;
+    }
+    header span,
+    .status {
+      color: var(--text);
+      font-size: 13px;
+    }
+    h1 {
+      margin: 20px 0 4px;
+      font-size: 23px;
+      letter-spacing: -0.6px;
+    }
+    p {
+      font-size: 13px;
+      color: var(--text);
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    h2 {
+      font-size: 13px;
+      margin: 20px 0 6px;
+    }
+    .block {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    button,
+    input {
+      font: inherit;
+    }
+    button {
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: 1px solid transparent;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    button:hover {
+      background: var(--hover);
+    }
+    button.primary {
+      background: var(--action);
+      color: white;
+      padding: 9px 18px;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .link {
+      color: var(--blue);
+      font-size: 13px;
+      padding: 4px 6px;
+    }
+    :focus-visible {
+      outline: 2px solid var(--action);
+      outline-offset: 3px;
+    }
+    .line {
+      padding: 14px;
+      min-width: 0;
+    }
+    .line + .line,
+    .extra {
+      border-top: 1px solid var(--line);
+    }
+    .fill {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .fill b {
+      font-weight: 600;
+    }
+    .status {
+      margin-left: 7px;
+      font-weight: 400;
+    }
+    .ok {
+      color: var(--good);
+    }
+    .tile {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--tint);
+      color: var(--blue);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-family: monospace;
+      font-size: 16px;
+    }
+    .neutral {
+      color: var(--text);
+      background: var(--hover);
+    }
+    input[type='checkbox'] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--action);
+      flex-shrink: 0;
+    }
+    input[type='password'] {
+      width: 100%;
+      min-width: 0;
+      margin: 6px 0;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: inherit;
+    }
+    .extra {
+      padding: 12px 16px;
+    }
+    .notice {
+      margin: 16px 1px 20px;
+      font-size: 13px;
+    }
+    .notice strong {
+      color: var(--fg);
+      font-weight: 500;
+    }
+    footer {
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      flex-wrap: wrap;
+    }
+    .alert {
+      color: var(--bad);
+      font-size: 13px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    @media (max-width: 540px) {
+      body {
+        display: block;
+        background: var(--card);
+      }
+      main {
+        border: 0;
+        padding: 17px 15px;
+        box-shadow: none;
+      }
+      .line {
+        padding: 12px 10px;
+        gap: 9px;
+      }
+      .tile {
+        width: 28px;
+        height: 28px;
+      }
+      .status {
+        display: block;
+        margin-left: 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      .line p {
+        font-size: 12.5px;
+      }
+      footer {
+        gap: 6px;
+      }
+      .primary {
+        margin-left: auto;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="inline">
+        <picture
+          ><source
+            media="(prefers-color-scheme: dark)"
+            srcset="../../../assets/brand/vibeone-stacked-mark-dark.svg" />
+          <img src="../../../assets/brand/vibeone-stacked-mark.svg" alt="" /></picture
+        ><b>VibeOne</b><span>个人版</span>
+      </div>
+      <button id="refresh" class="link">重新检测</button>
+    </header>
+    <h1 id="title">本机智能体</h1>
+    <p id="summary">个人工作区 · 本次只处理启用后发送的新消息。</p>
+    <h2>选择智能体</h2>
+    <section class="block">
+      <label class="line">
+        <span class="tile" aria-hidden="true">›_</span
+        ><span class="fill"
+          ><b>Codex</b><span id="codex-state" class="status ok">已检测到</span>
+          <p>由官方程序使用本机认证，首次发送时验证。</p></span
+        >
+        <input type="checkbox" id="codex" aria-label="启用 Codex" checked />
+      </label>
+      <details class="extra">
+        <summary>如何登录 Codex？</summary>
+        <p>
+          在官方 Codex 中先完成登录。使用终端时可运行
+          <code>codex login</code
+          >。这里不读取凭据，也不检查余额。未检测到命令时仍可使用内置官方运行时。
+        </p>
+      </details>
+      <div class="line">
+        <span class="tile neutral" aria-hidden="true">C</span>
+        <div class="fill">
+          <b>Claude Code</b><span id="claude-state" class="status ok">已检测到</span>
+          <p>仅用本人的 API Key，不使用订阅登录。</p>
+        </div>
+        <button class="link" id="expand" aria-expanded="false">设置</button>
+      </div>
+      <div hidden class="extra" id="details">
+        <div id="install-prompt">
+          <p>
+            通过 npm 公共仓库安装官方 Claude Agent SDK 及依赖。请预留 1.5 GB 空间。使用前请确认适用
+            Anthropic 商业条款。原型不会联网。
+          </p>
+          <button id="install" class="link">联网安装组件</button>
+        </div>
+        <p id="progress" role="status" hidden>
+          正在下载和校验…<button class="link" id="cancel">取消安装</button>
+        </p>
+        <label id="fields" hidden
+          >本次运行的 API Key<input
+            id="key"
+            type="password"
+            autocomplete="off"
+            placeholder="仅模拟，不要输入真实密钥"
+          />
+          <p>只接受开发者 API Key，不要粘贴登录凭据。填写后本次启用 Claude。</p>
+          <button type="button" id="remove" class="link">移除组件</button></label
+        >
+      </div>
+    </section>
+    <h2>工作目录</h2>
+    <div class="block line">
+      <div class="fill">
+        <b id="folder">专用空白目录</b>
+        <p>只读 · 选择你信任的项目</p>
+      </div>
+      <button id="choose" class="link">选取目录</button>
+    </div>
+    <p class="notice">
+      <strong>发送消息可能产生费用。</strong>Codex 会沿用本机配置和权限。不会自动发送旧消息。
+    </p>
+    <p class="alert" role="alert" id="fail" hidden>检测失败，检查安装后重新检测。</p>
+    <footer>
+      <button id="skip">稍后设置</button><button class="primary" id="enable">启用并进入</button>
+    </footer>
+  </main>
+  <script>
+    const el = (id) => document.getElementById(id),
+      params = new URLSearchParams(location.search)
+    let enabled = false
+    const sync = () =>
+      (el('enable').disabled = !enabled && !el('codex').checked && el('key').value.length < 32)
+    const reset = () => {
+      el('key').value = ''
+      el('details').hidden = true
+      el('expand').setAttribute('aria-expanded', 'false')
+      el('expand').textContent = '设置'
+      sync()
+    }
+    el('expand').onclick = () => {
+      if (!el('details').hidden) {
+        reset()
+        return
+      }
+      el('details').hidden = false
+      el('expand').setAttribute('aria-expanded', 'true')
+      el('expand').textContent = '收起'
+    }
+    let installing,
+      remove = false
+    const idleInstall = () => {
+      clearTimeout(installing)
+      el('progress').hidden = true
+      for (const x of ['expand', 'refresh', 'choose', 'codex']) el(x).disabled = false
+      sync()
+    }
+    el('install').onclick = () => {
+      el('install-prompt').hidden = true
+      el('progress').hidden = false
+      for (const x of ['expand', 'refresh', 'choose', 'codex', 'enable']) el(x).disabled = true
+      el('cancel').focus()
+      installing = setTimeout(() => {
+        idleInstall()
+        el('fields').hidden = false
+        el('key').focus()
+      }, 350)
+    }
+    el('cancel').onclick = () => {
+      idleInstall()
+      el('install-prompt').hidden = false
+      el('install').focus()
+    }
+    el('remove').onclick = () => {
+      if (!remove) {
+        remove = true
+        el('remove').textContent = '确认移除'
+        return
+      }
+      remove = false
+      el('remove').textContent = '移除组件'
+      el('fields').hidden = true
+      el('key').value = ''
+      el('cancel').click()
+    }
+    document.querySelector('summary').tabIndex = 0
+    el('key').oninput = sync
+    el('codex').onchange = sync
+    el('refresh').onclick = () => {
+      el('refresh').disabled = true
+      el('refresh').textContent = '检测中…'
+      el('fail').hidden = true
+      setTimeout(() => {
+        el('refresh').disabled = false
+        el('refresh').textContent = '重新检测'
+        el('refresh').focus()
+      }, 80)
+    }
+    el('choose').onclick = () => {
+      el('folder').textContent =
+        el('folder').textContent === '专用空白目录'
+          ? 'vibeone-personal-项目示例'.repeat(4)
+          : '专用空白目录'
+    }
+    el('skip').onclick = () => {
+      if (!el('progress').hidden) el('cancel').click()
+      reset()
+      el('summary').textContent = enabled ? '工作台 · 本机执行已启用' : '工作台 · 本机执行已关闭'
+      el('skip').focus()
+    }
+    el('enable').onclick = () => {
+      enabled = !enabled
+      reset()
+      for (const x of ['codex', 'choose', 'expand']) el(x).disabled = enabled
+      el('title').textContent = enabled ? '已启用本机执行' : '本机智能体'
+      el('enable').textContent = enabled ? '停止执行' : '启用并进入'
+      el('skip').textContent = enabled ? '返回工作台' : '稍后设置'
+      el('skip').focus()
+    }
+    document.onkeydown = (e) => {
+      if (e.key === 'Escape') el('skip').click()
+    }
+    if (params.has('empty'))
+      for (const x of ['codex', 'claude']) {
+        el(x + '-state').textContent = '未检测到'
+        el(x + '-state').classList.remove('ok')
+      }
+    if (params.has('error')) el('fail').hidden = false
+    el('enable').focus({ preventScroll: true })
+  </script>
+</html>

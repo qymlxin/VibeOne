@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 个人版连接与草稿</title>
+  <link rel="stylesheet" href="../../../apps/web/chat/style.css" />
+  <link rel="stylesheet" href="../../../apps/web/chat/node-options.css" />
+  <style>
+    [hidden] {
+      display: none !important;
+    }
+    section {
+      width: min(680px, 100%);
+      margin: 10vh auto 0;
+      padding: 18px;
+    }
+    section > p {
+      margin: 8px 0 32px;
+      color: var(--fg-muted);
+    }
+    .box {
+      padding: 14px;
+    }
+    #draft {
+      resize: none;
+      display: block;
+      width: 100%;
+      font: inherit;
+      border: none;
+      background: transparent;
+      min-height: 80px;
+    }
+    .foot .setup-link {
+      font-size: 13px;
+      min-height: 26px;
+    }
+    .login button {
+      margin-top: 16px;
+    }
+    dialog {
+      border: 1px solid var(--border);
+      padding: 18px;
+      border-radius: 12px;
+      background: var(--surface);
+      color: var(--fg);
+      max-width: calc(100% - 32px);
+    }
+    dialog p {
+      margin: 12px 0;
+    }
+    dialog::backdrop {
+      background: #11182755;
+    }
+  </style>
+  <main class="login" id="entry">
+    <div>
+      <span class="brand"
+        ><img class="day" src="../../../assets/brand/vibeone-stacked-mark.svg" alt="" /><img
+          class="night"
+          src="../../../assets/brand/vibeone-stacked-mark-dark.svg"
+          alt=""
+        />VibeOne</span
+      >
+      <h1>个人工作台</h1>
+      <p role="status" id="status">正在连接这台 Mac 上的个人工作台…</p>
+      <div class="error" role="alert" id="error" hidden>
+        个人工作台连接已断开，请重试。仍无法连接时请重新打开应用。
+      </div>
+      <button id="retry" class="primary" hidden>重新连接</button>
+    </div>
+  </main>
+  <section id="workspace" hidden>
+    <div class="row between wrap">
+      <h1>项目规划</h1>
+      <button id="settings">本机智能体</button>
+    </div>
+    <p>个人工作区 · 管家</p>
+    <div class="box">
+      <textarea id="draft" placeholder="写下项目背景或要讨论的问题…" aria-label="消息草稿">
+帮我梳理下一次迭代的需求。</textarea>
+      <div class="row between">
+        <span>管家 · Codex</span><button class="primary" id="send" disabled>发送</button>
+      </div>
+    </div>
+    <small class="foot"
+      ><span role="status" id="hint">Codex 尚未连接，草稿会保留在当前窗口。</span
+      ><button class="setup-link" id="open">本机智能体</button></small
+    >
+    <p role="alert" id="fail" hidden>智能体连接已变化，未发送。请检查本机智能体后重试。</p>
+  </section>
+  <dialog id="settings-demo" aria-label="本机智能体">
+    <strong>本机智能体</strong>
+    <p>仅模拟启用与停用。完整设置见<a href="personal-quickstart.html">本机智能体原型</a>。</p>
+    <button autofocus class="primary" id="enable">启用并进入</button>
+  </dialog>
+  <script>
+    const el = (id) => document.getElementById(id)
+    const params = new URLSearchParams(location.search)
+    document.documentElement.classList.toggle(
+      'dark',
+      matchMedia('(prefers-color-scheme: dark)').matches,
+    )
+    let active = false
+    const state = () => {
+      el('send').disabled = !active || !el('draft').value.trim()
+      el('hint').textContent = active
+        ? '个人版 · Codex 已连接 · 执行可能计费'
+        : 'Codex 尚未连接，草稿会保留在当前窗口。'
+      el('enable').textContent = active ? '停用智能体' : '启用并进入'
+    }
+    el('retry').onclick = () => {
+      el('entry').hidden = true
+      el('workspace').hidden = false
+      el('draft').focus()
+    }
+    if (params.has('error')) {
+      el('status').hidden = true
+      el('retry').hidden = el('error').hidden = false
+      el('retry').focus()
+    } else if (!params.has('loading')) el('retry').click()
+    el('open').onclick = el('settings').onclick = () => el('settings-demo').showModal()
+    el('enable').onclick = () => {
+      active = !active
+      state()
+      el('settings-demo').close()
+    }
+    el('send').onclick = () => {
+      active = false
+      state()
+      el('fail').hidden = false
+    }
+    el('draft').oninput = state
+  </script>
+</html>

@@ -1,3 +1,4 @@
+import { personalApp } from './personal.ts'
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Feature } from './feature.tsx'
@@ -109,6 +110,20 @@ const issues: Record<string, string> = {
   sdk_error: '执行节点调用失败，请检查节点配置。',
   limit: '已达到执行或输出上限。',
   offline: '节点离线。',
+}
+function issueText(code: string, agent?: Agent) {
+  if (personalApp) {
+    if (code === 'sdk_error') {
+      if (agent?.engine === 'claude')
+        return 'Claude 调用失败。请在「本机智能体」中核对本次 API Key，并检查网络和额度。'
+      if (agent?.engine === 'codex')
+        return 'Codex 调用失败。请在官方 Codex 中确认已登录，检查网络与额度后再手动重试。'
+    }
+    if (code === 'context_error')
+      return '无法恢复原上下文。请确认工作目录和智能体未变，或新建对话。'
+    if (code === 'offline') return '本机智能体已离线，请检查本次启用的项目和工作目录。'
+  }
+  return issues[code]
 }
 const Answer = lazy(() => import('./answer.tsx'))
 export function goTo(seq: number) {
@@ -338,7 +353,7 @@ export function Transcript({
                     <Answer text={t.answer} />
                   </Feature>
                 )}
-                {t.error && issues[t.error] && <p className="danger">{issues[t.error]}</p>}
+                {t.error && issues[t.error] && <p className="danger">{issueText(t.error, a)}</p>}
                 {t.usage && (
                   <small>
                     输入 {t.usage.input} · 输出 {t.usage.output} tokens

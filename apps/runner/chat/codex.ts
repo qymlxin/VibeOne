@@ -1,16 +1,18 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import {
-  Codex,
-  type Input as CodexInput,
-  type CodexOptions,
-  type ThreadEvent,
-  type ThreadOptions,
+import type {
+  Input as CodexInput,
+  CodexOptions,
+  ThreadEvent,
+  ThreadOptions,
 } from '@openai/codex-sdk'
 import { environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
-export const publicApiAvailable = typeof Codex === 'function'
+const load = () => import('@openai/codex-sdk')
+export async function publicApiAvailable() {
+  return typeof (await load()).Codex === 'function'
+}
 
 type Stream = {
   runStreamed(
@@ -23,17 +25,45 @@ export type CodexFactory = (options: CodexOptions) => {
   resumeThread(id: string, options: ThreadOptions): Stream
 }
 
-export async function codex(
-  input: Input,
-  output: Output,
-  create: CodexFactory = (options) => new Codex(options),
-) {
-  const env = environment(input.home)
-  const sdk = create({
-    apiKey: input.key,
-    env: { ...env, CODEX_HOME: input.home },
-    config: { shell_environment_policy: { inherit: 'none', set: { PATH: env.PATH! } } },
-  })
+type LocalInput = Omit<Input, 'key' | 'edit'> & { localHome: string; key?: never; edit: false }
+export async function codex(input: Input | LocalInput, output: Output, create?: CodexFactory) {
+  const local = 'localHome' in input
+  if (local ? !input.localHome || input.key !== undefined || input.edit || input.ask : !input.key)
+    throw new Failure('offline')
+  if (!create) {
+    const { Codex } = await load()
+    create = (options) => new Codex(options)
+  }
+  input.controller.signal.throwIfAborted()
+  // Local authentication belongs entirely to the official runtime. Scratch
+  // images and VibeOne's private binding index still use input.home.
+  const env = environment(local ? input.localHome : input.home)
+  const shell = { inherit: 'none', set: { PATH: env.PATH! } }
+  const sdk = create(
+    local
+      ? {
+          env: { HOME: input.localHome, PATH: env.PATH!, LANG: env.LANG! },
+          config: {
+            model_provider: 'openai',
+            shell_environment_policy: shell,
+            features: {
+              apps: false,
+              hooks: false,
+              memories: false,
+              multi_agent: false,
+              remote_plugin: false,
+              shell_snapshot: false,
+              shell_tool: false,
+              skill_mcp_dependency_install: false,
+            },
+          },
+        }
+      : {
+          apiKey: input.key,
+          env: { ...env, CODEX_HOME: input.home },
+          config: { shell_environment_policy: shell },
+        },
+  )
   const options: ThreadOptions = {
     workingDirectory: input.cwd,
     ...(input.effort ? { modelReasoningEffort: input.effort } : {}),
@@ -62,7 +92,12 @@ export async function codex(
   }
 }
 
-async function consume(thread: Stream, prompt: CodexInput, input: Input, output: Output) {
+async function consume(
+  thread: Stream,
+  prompt: CodexInput,
+  input: Input | LocalInput,
+  output: Output,
+) {
   const { signal } = input.controller
   signal.throwIfAborted()
   const { events } = await thread.runStreamed(prompt, { signal })

@@ -1,10 +1,10 @@
-# 启动 macOS 个人工作区
+# macOS 手动启动器
 
 [English](personal-launch.md) · [原版启动](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts#L124-L204) · [Rust Host](local-host.zh-CN.md) · [桌面端](../../../clients/desktop/README.zh-CN.md)
 
 ## 包与生命周期
 
-在独立包之外，额外提供未签名的 macOS 个人预览包。访达双击 **Start.command**，先启动随包的 Rust Host，再打开工具版桌面。浏览器可接入同一台 Host。启动脚本管理子进程，Electron、Host 和离线工具的职责各自独立。保持聊天页面、渲染层权限和 SDK 进程边界。包内不含执行节点和模型登录态。
+需要浏览器接入或独立管理执行节点时，选择 **VibeOne-manual-mac.zip**。自带执行进程的应用见[个人桌面版](../../guides/personal-desktop.zh-CN.md)。内含应用使用临时签名，未经 Apple 公证。访达双击 **Start.command**，先启动随包的 Rust Host，再打开工具版桌面。浏览器可接入同一台 Host。启动脚本管理子进程，Electron、Host 和离线工具的职责各自独立。保持聊天页面、渲染层权限和 SDK 进程边界。包内不含执行节点和模型登录态。
 
 复用已有登录页及明暗主题、键盘交互。终端保持打开，显示地址、个人访问密钥路径和停止方法。用户手工输入个人密钥。关闭桌面后，Host 继续运行，直至在启动终端按 Ctrl+C。停止后重新双击即可再次进入。停止前先保存草稿、结束执行。终端不输出密钥。
 

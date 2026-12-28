@@ -1,17 +1,19 @@
-import {
-  query,
-  type HookCallback,
-  type CanUseTool,
-  type Options,
-  type SDKMessage,
-  type SDKUserMessage,
+import type {
+  HookCallback,
+  CanUseTool,
+  Options,
+  SDKMessage,
+  SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import { answersFor, describe } from './decisions.ts'
 import { isAbsolute } from 'node:path'
 import { allowedPath, environment, Failure } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
-export const publicApiAvailable = typeof query === 'function'
+const load = () => import('@anthropic-ai/claude-agent-sdk')
+export async function publicApiAvailable() {
+  return typeof (await load()).query === 'function'
+}
 
 export type ClaudeFactory = (args: {
   prompt: string | AsyncIterable<SDKUserMessage>
@@ -133,7 +135,9 @@ async function* messages(input: Input): AsyncGenerator<SDKUserMessage> {
   }
 }
 
-export async function claude(input: Input, output: Output, run: ClaudeFactory = query) {
+export async function claude(input: Input, output: Output, run?: ClaudeFactory) {
+  run ??= (await load()).query
+  input.controller.signal.throwIfAborted()
   const stream = run({
     prompt: input.images || input.ask ? messages(input) : input.prompt,
     options: options(input),

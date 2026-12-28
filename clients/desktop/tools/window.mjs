@@ -36,7 +36,7 @@ function offline(dir) {
 const label = (s) => typeof s === 'string' && /^[\w.@:-]{1,128}$/.test(s)
 const source = (event, contents) =>
   !contents.isDestroyed() && event.sender === contents && event.senderFrame === contents.mainFrame
-export async function openTools(options, origin, chatSession) {
+export async function openTools(options, origin, chatSession, { managed = false } = {}) {
   const base = app.getAppPath()
   const dir = join(base, app.isPackaged ? '' : 'dist', 'tools')
   const binary = join(app.isPackaged ? process.resourcesPath : join(base, 'dist'), 'vibeone-tools')
@@ -70,7 +70,7 @@ export async function openTools(options, origin, chatSession) {
   const term = terminalTools({ binary, emit })
   const web = browserTools({ win, origin, emit })
   const tray = workspaceTray(
-    { win, icon: options.icon, report, suspend, confirm: confirmChange },
+    { win, icon: options.icon, report, suspend, confirm: confirmChange, managed },
     { app, dialog, Tray, Menu },
   )
   let reporting = false
@@ -85,6 +85,7 @@ export async function openTools(options, origin, chatSession) {
         apps: catalog.length,
         terminals: term.count(),
         websites: web.count(),
+        managed,
       })
       if (awake()) await dialog.showMessageBox(win, info)
       else await dialog.showMessageBox(info)
@@ -119,7 +120,16 @@ export async function openTools(options, origin, chatSession) {
       project.enabled = project.enabled.filter((name) => catalog.some((item) => item.name === name))
     const indicators =
       alerts && project?.enabled.includes('alerts') ? { alerts: alerts.snapshot() } : {}
-    return { epoch, hint, visible, expanded, tray: tray.active(), ...project, ...indicators }
+    return {
+      epoch,
+      hint,
+      visible,
+      expanded,
+      tray: tray.active(),
+      ...project,
+      ...indicators,
+      managed,
+    }
   }
   function publish(state = snapshot()) {
     tray.indicators(state.alerts)

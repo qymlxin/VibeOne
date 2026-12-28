@@ -15,7 +15,7 @@ struct Poll {
     engines: Vec<String>,
     inputs: Option<Vec<String>>,
 }
-pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
+pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64, desktop: bool) -> Result<Value> {
     let Poll {
         instance,
         engines,
@@ -44,6 +44,9 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
                 .iter()
                 .all(|s| matches!(s.as_str(), "codex" | "claude")),
     )?;
+    if desktop {
+        crate::desktop::announce(db, p, &instance, &engines)?;
+    }
     let leased: bool = db.query_row(
         "SELECT EXISTS(SELECT 1 FROM turns WHERE project=?1 AND lease IS NOT NULL)",
         [p],
@@ -75,21 +78,29 @@ pub fn poll(db: &Connection, p: &str, raw: &[u8], now: i64) -> Result<Value> {
     }
     // Select eligible heads across sessions. Never overtake an earlier turn in
     // the same session even when only its successor's engine is online.
+    // Start from the small in-memory set, even if an old project has a
+    // large queue. The predecessor subquery below still sees every turn.
+    let source = if desktop {
+        "temp.vo_desktop_turns d JOIN temp.vo_desktop_grant g USING(project,generation)
+         CROSS JOIN turns t ON t.project=d.project AND t.id=d.turn"
+    } else {
+        "turns t"
+    };
     let candidate = db.query_row(
-        "SELECT t.id,t.session,t.agent,a.name,a.role,a.engine,t.text,m.context,coalesce(meta.effort,''),coalesce(meta.image_count,0)
- FROM turns t JOIN sessions s ON s.project=t.project AND s.id=t.session
+        &format!("SELECT t.id,t.session,t.agent,a.name,a.role,a.engine,t.text,m.context,coalesce(meta.effort,''),coalesce(meta.image_count,0)
+ FROM {source} JOIN sessions s ON s.project=t.project AND s.id=t.session
  JOIN members m ON m.project=t.project AND m.session=t.session AND m.agent=t.agent
  JOIN agents a ON a.project=t.project AND a.id=t.agent
  LEFT JOIN turn_meta meta ON meta.project=t.project AND meta.turn=t.id
  LEFT JOIN turn_order moved ON moved.project=t.project AND moved.turn=t.id
- WHERE t.project=?1 AND t.status='queued' AND s.paused=0 AND s.archived=0
+ WHERE t.project=?1 AND (NOT ?7 OR meta.actor='owner') AND t.status='queued' AND s.paused=0 AND s.archived=0
  AND (?5 OR coalesce(meta.effort,'')='') AND (?6 OR coalesce(meta.image_count,0)=0)
  AND a.engine IN (?2,?3) AND (m.instance IS NULL OR m.instance=?4)
  AND NOT EXISTS(SELECT 1 FROM turns q LEFT JOIN turn_order prior
      ON prior.project=q.project AND prior.turn=q.id WHERE q.project=t.project AND q.session=t.session
      AND q.status='queued' AND coalesce(prior.place,q.seq)<coalesce(moved.place,t.seq))
- ORDER BY t.ordinal LIMIT 1",
-        params![p, engines[0], engines.get(1), instance,effort,jpeg],
+ ORDER BY t.ordinal LIMIT 1"),
+        params![p, engines[0], engines.get(1), instance,effort,jpeg,desktop],
         |r| {
  let mut order = json!({
             "id": r.get::<_,String>(0)?,
@@ -210,9 +221,19 @@ impl Report {
     }
 }
 
-pub fn report(db: &Connection, p: &str, raw: &[u8], now: i64, finish: bool) -> Result<Value> {
+pub fn report(
+    db: &Connection,
+    p: &str,
+    raw: &[u8],
+    now: i64,
+    finish: bool,
+    desktop: bool,
+) -> Result<Value> {
     let v: Report = decode(raw)?;
     v.validate(finish)?;
+    if desktop {
+        crate::desktop::check_turn(db, p, &v.id)?;
+    }
     let (session, agent, instance, lease, cancel): (String, String, String, Vec<u8>, bool) = db.query_row(
  "SELECT t.session,t.agent,t.holder,t.lease,t.status='cancelling' FROM turns t JOIN nodes n ON n.project=t.project AND n.instance=t.holder
  WHERE t.project=?1 AND t.id=?2 AND t.expires>?3",
