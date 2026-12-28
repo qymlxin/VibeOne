@@ -219,6 +219,12 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 	}
 	hash := sha256.Sum256([]byte(auth[7:]))
 	user, known := s.policy.credentials[hash]
+	if len(parts) == 4 && parts[0] == "me" && parts[1] == "activity" && r.Method == http.MethodGet {
+		if !known {
+			return nil, unauthorized
+		}
+		return s.activity(ctx, r, user, parts[2], parts[3])
+	}
 	if r.URL.Path == "/v1/me" && r.Method == "GET" {
 		if !known {
 			return nil, unauthorized
