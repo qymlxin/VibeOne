@@ -24,3 +24,9 @@ CHAT_WEB="$PWD/apps/web/chat/dist" "$host" serve "$HOME/VibeOne-private"
 服务在该目录中创建或打开 `chat.sqlite`。按 Ctrl+C 停止。用同一目录重新启动即可保留对话和排队消息。目录模式仅从本地文件读取配置、数据库和身份凭据。身份不符、密钥缺失、存在链接或权限过宽都会阻止启动。`CHAT_WEB` 指定静态资源目录，仅运行 API 时可省略。`CHAT_LISTEN` 指定回环监听地址，`CHAT_ORIGIN` 指定匹配的外部来源。不带参数时保留 Host v1 的环境模式，读取明确配置的 `CHAT_CONFIG`、`CHAT_DB` 和命名密钥。
 
 请勿将个人目录放在代码仓库、同步盘或任何服务的静态文件目录中。整个目录都应妥善保密。使用[可选历史导入工具](history-import.zh-CN.md)前，应先停止 Host 并备份目标库。个人目录模式需要 Unix 文件权限，其他平台可采用显式环境配置并设置操作系统访问控制。
+
+## 个人项目与读取隔离
+
+所有者通过已认证的个人接口创建或归档[其他项目](personal-projects.zh-CN.md)，初始 VO 项目始终可用。每个项目有独立队列与节点密钥。[可选的桌面启动器](personal-launch.zh-CN.md)使用单独的数据目录。[保留模式](personal-retain.zh-CN.md)只管理自己启动的 Host 进程。
+
+Tokio 事件循环使用 `current_thread`，SQLite 保持单写连接。[历史检索](lookup.zh-CN.md)、汇总读取和[首页](overview.zh-CN.md)异步借用唯一的 WAL 只读连接，将阻塞操作移出事件循环，避免长读取占用写入路径。无剩余请求体且已结束数据流的 GET 有 64 个在途名额，其他请求另有 32 个。这是请求接纳上限，不代表数据库并行度或吞吐承诺。见 [48 路读取验证](load.zh-CN.md)。

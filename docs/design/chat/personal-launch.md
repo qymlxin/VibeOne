@@ -11,3 +11,7 @@ Use the existing login view and its light, dark and keyboard states. The termina
 ## Validation
 
 Use an isolated home, a path containing spaces and an unused loopback port. Initialize a new private directory once at ~/VibeOne-personal-v1. Reject a bad existing directory, links and a busy port without falling back to an unrelated Host. Pass only an allowlist of environment values, give Electron a dedicated user data directory and use a stable loopback origin on port 4331. Require the bundled server's own readiness line and successful health response before opening the desktop. Shutting down targets only this run's children. A second launch cannot stop the existing Host. Exercise restart, retained state, failure, close and cleanup with a substitute window, then check the real packaged client separately. Verify the archive and checksum.
+
+## Optional local data
+
+The lifecycle above describes the default launcher. The [retained mode](personal-retain.md) requires `Start-with-local-data.command`, a fixed port and explicit confirmation per launch. Quitting normally saves the limited local records and stops the supervised Host. Both modes use the same persistent personal project history. The ZIP includes the [eight-App catalog](catalog-kit.md) without granting trust. See the [node setup guide](node-setup.md) before starting any live work.

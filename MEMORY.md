@@ -1159,3 +1159,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Local passage review prototype passed keyboard cropping across an emoji, clear, cancel and disabled states in light and dark Chrome at four widths. No external transfer.
 - The passage action is local and explicit. The excerpt App prepares a manual file only. Checked crop, native range changes, emoji, control rejection, over-limit retry, cancellation and exact downloaded text with synthetic data on both Hosts.
 - Workbench docs map each of the five optional chat grants to its Apps, storage and publication controls and clarify the local selection flow.
+- Documented personal WAL reader isolation and request limits, two-process Go checks and retained versus default launcher ownership.
