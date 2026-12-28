@@ -9,3 +9,7 @@ An explicit reference action lets the user pick another active conversation of t
 A user can copy a reviewed quote into a fresh conversation. For a cancelled, interrupted or failed turn, offer to restore just the text and original recipient to a draft, with a warning when images, effort or group assignments require manual reselection. Change nothing if the recipient is unavailable. Keep existing drafts and ensure empty or oversized references fail clearly.
 
 Test switching tabs with two drafts, close and reopen, cross-project isolation, paging, rapid dismissal, stale targets, unavailable history, archived and read-only cases, no automatic sends, keyboard focus and both themes down to 320 px.
+
+## Review before recovery
+
+Use a labeled textarea, explicit destination and separate confirmation. A quote starts in the new-conversation form. A restore appends to the active draft after warning that the original single member will receive the combined text and any existing draft attachments. Existing draft effort stays in place. The old task is never resubmitted. Check the 32,000-byte limit after combining. A disabled or missing member blocks recovery. Cancel leaves both conversations untouched.

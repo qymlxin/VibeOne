@@ -90,6 +90,24 @@
       border-radius: 12px;
       padding: 12px;
     }
+    dialog {
+      width: min(420px, calc(100vw - 28px));
+      color: inherit;
+      background: var(--bg);
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      padding: 18px;
+    }
+    dialog::backdrop {
+      background: #11182855;
+    }
+    dialog[open] {
+      display: grid;
+      gap: 14px;
+    }
+    dialog footer {
+      justify-content: flex-end;
+    }
     [hidden] {
       display: none;
     }
@@ -131,6 +149,12 @@
       <footer><button class="brand" id="quote">引用到主草稿</button></footer>
     </aside>
   </main>
+  <dialog id="review">
+    <strong id="label"></strong>
+    <textarea rows="5" id="selected" aria-label="核对正文"></textarea>
+    <small id="scope"></small>
+    <footer><button id="back">取消</button><button class="brand" id="accept"></button></footer>
+  </dialog>
   <script>
     if (matchMedia('(prefers-color-scheme:dark)').matches)
       document.documentElement.classList.add('dark')
@@ -151,7 +175,31 @@
       el('draft').value += '\n> 网关上只保留一次回退，客户端增加随机延迟。'
       el('close').click()
     }
-    el('retry').onclick = () => (el('draft').value += '\n批量重试如何避免高峰期流量翻倍？')
+    const panel = el('review')
+    function review(create) {
+      el('label').textContent = create ? '从引用新建对话' : '恢复到草稿 · 架构师'
+      el('selected').value = create
+        ? '> 先核对客户端和网关的重试层数。'
+        : '批量重试如何避免高峰期流量翻倍？'
+      el('scope').textContent = create
+        ? '确认成员后仅新建草稿。'
+        : '追加到现有草稿，接收人改为架构师。不会恢复原任务的图片、强度或多人指派。'
+      el('accept').textContent = create ? '创建对话' : '追加到草稿'
+      el('accept').disabled = false
+      el('selected').oninput = () => (el('accept').disabled = !el('selected').value.trim())
+      el('accept').onclick = () => {
+        panel.close()
+        if (create) {
+          el('title').textContent = '新对话'
+          el('draft').value = el('selected').value
+        } else el('draft').value += '\n' + el('selected').value
+        el('draft').focus()
+      }
+      panel.showModal()
+    }
+    el('retry').onclick = () => review(false)
+    el('fork').onclick = () => review(true)
+    el('back').onclick = () => panel.close()
     let n = 0,
       values = [el('draft').value, '第二份草稿']
     tabs.forEach((tab, i) => {
