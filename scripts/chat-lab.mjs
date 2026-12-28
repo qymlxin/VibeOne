@@ -241,6 +241,7 @@ try {
         await (await import('./chat-project-pins.mjs')).verifyProjectPins(env)
         await (await import('./chat-organization.mjs')).verifyOrganization(env)
         await (await import('./chat-resize.mjs')).verifyResize(env)
+        await (await import('./chat-handoff.mjs')).verifyHandoff(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)

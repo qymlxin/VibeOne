@@ -1099,3 +1099,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Generate a fifth archive of only node sources, guides and pinned SDK manifests. All five tar checksums passed. Verified the 13 entries and byte equality of all nine source files, plus a clean server catalog.
 - The [standalone operator guide](deploy/chat/node-kit/README.md) now includes the measured macOS arm64 disk usage, accepted identifier and credential formats, and optional per-conversation workspace routing. Rechecked the exact file list without repository dependencies.
 - Integrated keyboard and pointer dividers, including mobile recovery and retained comparison scroll. The combined project switch, resize and reference suites passed against both Hosts.
+- Explicit /handoff requests and untrusted structured replies stay editable and require manual sending. Both browser suites verified unchanged history, cancellation, plain text and keyboard focus at 320 px.

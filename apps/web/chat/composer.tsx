@@ -21,6 +21,7 @@ import {
   type Session,
   type Trigger,
 } from './host.ts'
+import { handoffRequest } from './proposal.ts'
 import { inputWarning } from './node-options.tsx'
 import type { OptionalInput } from './host.ts'
 import { Recipients, ConfirmDispatch, EffortSelect } from './dispatch.tsx'
@@ -127,7 +128,16 @@ export function Composer({
             text: '',
             agent,
           }))
-        : templates
+        : matched && !multi && agents.length > 1
+          ? [
+              ...templates,
+              {
+                label: '/handoff',
+                detail: '请求转交建议',
+                text: handoffRequest(agents.filter((a) => a.id !== current.id)),
+              },
+            ]
+          : templates
       ).filter((o) => match(o.label + ' ' + o.detail, suggest.query))
   function change(next: Draft, position?: number) {
     pendingCaret.current = position === undefined ? undefined : { draft: next, position }

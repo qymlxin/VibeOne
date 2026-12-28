@@ -964,3 +964,20 @@ label.item:hover {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.vo-proposal {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--selected);
+  overflow-wrap: anywhere;
+}
+.vo-proposal p {
+  white-space: pre-wrap;
+  max-height: 16vh;
+  overflow-y: auto;
+}
+.vo-proposal button {
+  background: var(--surface);
+  color: var(--selected-fg);
+}

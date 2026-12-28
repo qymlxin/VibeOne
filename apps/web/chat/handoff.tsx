@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { proposal } from './proposal.ts'
 import { Sheet } from './ui.tsx'
 import { bytes, engineName, type Agent, type Turn } from './host.ts'
 import type { Drafts } from './composer.tsx'
@@ -24,26 +25,69 @@ export function Handoff({
   drafts: Drafts
   done: (agent?: Agent) => void
 }) {
-  const [id, select] = useState(recipients[0]!.id)
-  const [text, edit] = useState(
-    '请评审以下方案并给出风险和建议。\n\n来自' + from.name + '的回复\n' + quote(answer),
+  const suggestion = useMemo(
+    () => proposal(answer, from.id, recipients),
+    [answer, from.id, recipients],
   )
+  const [manual, editManual] = useState(() => ({
+    id: recipients[0]?.id ?? '',
+    text: '请评审以下方案并给出风险和建议。\n\n来自' + from.name + '的回复\n' + quote(answer),
+  }))
+  const [proposed, editProposal] = useState<{ id: string; text: string }>()
+  const [using, choose] = useState(false)
+  const mode = using && proposed
+  const { id, text } = mode || manual
+  const edit = mode ? editProposal : editManual
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const confirmed = useRef(false)
+  const available = recipients.some((a) => a.id === id) && (!using || !!suggestion)
   const [problem, warn] = useState('')
   function append() {
     const target = recipients.find((a) => a.id === id)
-    if (!drafts.insert || !target) return warn('请确认当前对话仍可发送。')
+    if (!drafts.insert || !target || !available) return warn('请确认当前对话仍可发送。')
     try {
       drafts.insert(text, id)
+      confirmed.current = true
       done(target)
     } catch (e) {
       warn((e as Error).message)
     }
   }
   return (
-    <Sheet title="转交给会话成员" close={() => done()} error={problem}>
+    <Sheet
+      title="转交给会话成员"
+      close={() => done()}
+      error={problem}
+      focusAfter={() => confirmed.current && !!drafts.focus?.()}
+    >
+      {suggestion && (
+        <section className="vo-proposal">
+          <strong>
+            转交建议 · {suggestion.target.name} · {engineName[suggestion.target.engine]}
+          </strong>
+          <p>{suggestion.message}</p>
+          <button
+            onClick={() => {
+              if (!proposed) editProposal({ id: suggestion.target.id, text: suggestion.message })
+              choose(!using)
+              warn('')
+              requestAnimationFrame(() => editor.current?.focus())
+            }}
+          >
+            {using ? '返回手动引用' : '采用转交建议'}
+          </button>
+        </section>
+      )}
+      {!available && <p role="alert">接收成员已变更，请关闭后重新核对。</p>}
       <label>
         接收成员
-        <select value={id} onChange={(e) => select(e.target.value)}>
+        <select
+          data-initial-focus
+          value={available ? id : ''}
+          disabled={!available}
+          onChange={(e) => edit({ id: e.target.value, text })}
+        >
+          {!available && <option value="">成员不可用</option>}
           {recipients.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name} · {engineName[a.engine]}
@@ -54,10 +98,11 @@ export function Handoff({
       <label>
         交接内容
         <textarea
-          rows={7}
+          ref={editor}
+          rows={suggestion ? 4 : 7}
           value={text}
           onChange={(e) => {
-            edit(e.target.value)
+            edit({ id, text: e.target.value })
             warn('')
           }}
         />
@@ -67,7 +112,11 @@ export function Handoff({
       </small>
       <div className="actions">
         <button onClick={() => done()}>取消</button>
-        <button className="primary" disabled={!text.trim() || bytes(text) > 32000} onClick={append}>
+        <button
+          className="primary"
+          disabled={!available || !text.trim() || text.includes('\0') || bytes(text) > 32000}
+          onClick={append}
+        >
           添加到草稿
         </button>
       </div>
