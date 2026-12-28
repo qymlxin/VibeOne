@@ -1,3 +1,4 @@
+mod activity;
 mod decisions;
 mod insights;
 mod node_options;

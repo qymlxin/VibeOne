@@ -1,3 +1,4 @@
+mod activity;
 mod additions;
 mod commands;
 mod config;
@@ -143,6 +144,11 @@ impl Host {
             .map_err(|_| Error::TooLarge)?;
         check(!get || data.is_empty())?;
         let answer = match &route[..] {
+            ["me", "activity", filter, page] if get => {
+                check(key.is_none())?;
+                let user = self.policy.user(&credential)?;
+                activity::list(&self.reader, &self.policy, user, filter, page).await?
+            }
             ["me"] if get => {
                 let user = self.policy.user(&credential)?;
                 if self.policy.personal_root.is_some() {

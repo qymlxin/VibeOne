@@ -243,14 +243,16 @@ impl Policy {
             .finalize();
         Ok((binding.into(), name))
     }
+    pub fn assigned<'a>(&'a self, u: &'a User) -> impl Iterator<Item = (&'a str, &'a str, Role)> {
+        self.projects.iter().filter_map(move |p| {
+            let member = p.members.iter().find(|m| m.id == u.id)?;
+            Some((p.id.as_str(), p.name.as_str(), member.role))
+        })
+    }
     pub fn me(&self, u: &User) -> Value {
         let projects: Vec<_> = self
-            .projects
-            .iter()
-            .filter_map(|p| {
-                let member = p.members.iter().find(|m| m.id == u.id)?;
-                Some(json!({"id":p.id,"name":p.name,"role":member.role}))
-            })
+            .assigned(u)
+            .map(|(id, name, role)| json!({"id":id,"name":name,"role":role}))
             .collect();
         json!({"host":"local","user":{"id":u.id,"name":u.name},"projects":projects})
     }

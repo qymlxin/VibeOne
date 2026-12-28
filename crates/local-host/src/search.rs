@@ -104,6 +104,19 @@ impl Reader {
         read: impl FnOnce(&Connection, &str, &dyn Fn() -> bool) -> Result<Value> + Send + 'static,
     ) -> Result<Value> {
         let p = project.to_owned();
+        self.read_snapshot(move |tx, stopped| {
+            if let Some(owner) = owner {
+                projects::name(tx, &owner, &p)?;
+            }
+            read(tx, &p, stopped)
+        })
+        .await
+    }
+
+    pub async fn read_snapshot(
+        &self,
+        read: impl FnOnce(&Connection, &dyn Fn() -> bool) -> Result<Value> + Send + 'static,
+    ) -> Result<Value> {
         let stop = Stop(Arc::new(AtomicBool::new(false)));
         let cancelled = stop.0.clone();
         let deadline = Instant::now() + DEADLINE;
@@ -113,14 +126,11 @@ impl Reader {
             let mut db = self.0.clone().lock_owned().await;
             tokio::task::spawn_blocking(move || {
                 let tx = db.as_mut().ok_or(Error::Unavailable)?.transaction()?;
-                if let Some(owner) = owner {
-                    projects::name(&tx, &owner, &p)?;
-                }
                 let stopped = || cancelled.load(Ordering::Relaxed) || Instant::now() >= deadline;
                 if stopped() {
                     return Err(Error::Unavailable);
                 }
-                let value = read(&tx, &p, &stopped)?;
+                let value = read(&tx, &stopped)?;
                 tx.commit()?;
                 Ok(value)
             })
