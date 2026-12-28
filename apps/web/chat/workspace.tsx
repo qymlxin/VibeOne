@@ -785,6 +785,12 @@ export function Workspace({
                   <Composer
                     key={'input:' + pid + ':' + session.id}
                     {...{ drafts, session, apply, busy }}
+                    packages={apps.packages}
+                    shortcut={(choice) => {
+                      if (lock.current) return
+                      apps.selectShortcut(choice)
+                      dialog('commands')
+                    }}
                     extras={
                       apps.canWrite ? <AppButton open={() => dialog('commands')} /> : undefined
                     }

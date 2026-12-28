@@ -242,6 +242,7 @@ try {
         await (await import('./chat-organization.mjs')).verifyOrganization(env)
         await (await import('./chat-resize.mjs')).verifyResize(env)
         await (await import('./chat-handoff.mjs')).verifyHandoff(env)
+        await (await import('./chat-shortcuts.mjs')).verifyShortcuts(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)

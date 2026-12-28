@@ -981,3 +981,16 @@ label.item:hover {
   background: var(--surface);
   color: var(--selected-fg);
 }
+.suggestions .draft-group {
+  font-size: 12px;
+  padding: 5px 10px;
+  color: var(--fg-muted);
+}
+.suggestions button + .draft-group {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding-top: 8px;
+}
+.suggestions button small.cut {
+  max-width: 48%;
+}

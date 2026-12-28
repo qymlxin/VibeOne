@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   UsersRound,
   Maximize2,
@@ -7,6 +7,7 @@ import {
   AtSign,
   ChevronDown,
   Paperclip,
+  Puzzle,
   Slash,
   X,
 } from 'lucide-react'
@@ -21,6 +22,8 @@ import {
   type Session,
   type Trigger,
 } from './host.ts'
+import type { Bundle } from './catalog.ts'
+import { draftApps, replaceToken, type Shortcut } from './shortcuts.ts'
 import { handoffRequest } from './proposal.ts'
 import { inputWarning } from './node-options.tsx'
 import type { OptionalInput } from './host.ts'
@@ -66,7 +69,7 @@ const templates = [
     text: '请总结已确认的决策、当前进度与尚未解决的问题。\n',
   },
 ]
-type Option = { label: string; detail: string; text: string; agent?: Agent }
+type Option = { label: string; detail: string; text: string; agent?: Agent; app?: Bundle }
 export function Composer({
   drafts,
   session,
@@ -77,6 +80,8 @@ export function Composer({
   apply,
   busy,
   extras,
+  packages,
+  shortcut,
   follow,
 }: {
   drafts: Drafts
@@ -88,6 +93,8 @@ export function Composer({
   apply: Apply
   busy: boolean
   extras?: ReactNode
+  packages: Bundle[]
+  shortcut: (choice: Shortcut) => void
   follow: () => void
 }) {
   const saved = drafts.data.get(session.id)
@@ -139,6 +146,7 @@ export function Composer({
             ]
           : templates
       ).filter((o) => match(o.label + ' ' + o.detail, suggest.query))
+  if (suggest && !reading && !busy) options.push(...draftApps(packages, suggest))
   function change(next: Draft, position?: number) {
     pendingCaret.current = position === undefined ? undefined : { draft: next, position }
     drafts.data.set(session.id, next)
@@ -152,6 +160,25 @@ export function Composer({
   }
   function choose(option: Option) {
     if (!suggest) return
+    if (option.app) {
+      const fresh = () => {
+        if (!input.current?.isConnected || (drafts.data.get(session.id) ?? draft) !== draft)
+          throw Error('草稿已变更，请关闭后重新选择。')
+      }
+      shortcut({
+        bundle: option.app,
+        prepare(chunk) {
+          fresh()
+          const { text, position } = replaceToken(draft.text, suggest, chunk)
+          return () => {
+            fresh()
+            change({ ...draft, text }, position)
+          }
+        },
+      })
+      show(undefined)
+      return
+    }
     change(
       {
         ...draft,
@@ -325,23 +352,38 @@ export function Composer({
           {suggest && (
             <div
               className="suggestions"
+              id="draft-suggestions"
               role="listbox"
               aria-label={suggest.kind === '@' ? '会话成员' : '提示模板'}
             >
               {options.map((o, i) => (
-                <button
-                  type="button"
-                  key={o.label}
-                  id={'candidate-' + i}
-                  role="option"
-                  aria-selected={i === index}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => choose(o)}
-                >
-                  {o.agent && <Avatar agent={o.agent} />}
-                  <span className="cut">{o.label}</span>
-                  <small>{o.detail}</small>
-                </button>
+                <Fragment key={o.app ? 'app:' + o.app.manifest.id : 'entry:' + o.label}>
+                  {i === 0 && !o.app && (
+                    <span className="draft-group" role="presentation">
+                      {suggest.kind === '@' ? '会话成员' : '提示模板'}
+                    </span>
+                  )}
+                  {o.app && !options[i - 1]?.app && (
+                    <span className="draft-group" role="presentation">
+                      插件 · 插入草稿
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    title={o.app?.manifest.id}
+                    id={'candidate-' + i}
+                    role="option"
+                    aria-selected={i === index}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(o)}
+                  >
+                    {o.agent && <Avatar agent={o.agent} />}
+                    {o.app && <Puzzle size={15} />}
+                    <span className="cut">{o.label}</span>
+                    <small className="cut">{o.detail}</small>
+                  </button>
+                </Fragment>
               ))}
               {!options.length && <small>无匹配项，按 Esc 继续输入</small>}
             </div>
@@ -362,6 +404,7 @@ export function Composer({
             ref={input}
             value={draft.text}
             aria-autocomplete="list"
+            aria-controls={suggest ? 'draft-suggestions' : undefined}
             aria-activedescendant={options[index] ? 'candidate-' + index : undefined}
             onPaste={(e) => {
               if (e.clipboardData.files.length) {

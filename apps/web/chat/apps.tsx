@@ -11,6 +11,7 @@ import { Puzzle, RefreshCw } from 'lucide-react'
 import { RetainedData } from './retained.tsx'
 import { Extensions, type Panel } from './extensions.ts'
 import type { Host } from './host.ts'
+import type { Shortcut } from './shortcuts.ts'
 import type { Drafts } from './composer.tsx'
 import type { AppComponent } from '../../../packages/plugin-sdk/src/app.ts'
 import type { Json } from '../../../packages/plugin-sdk/src/protocol.ts'
@@ -41,6 +42,7 @@ export function useApps(
   )
   const state = useSyncExternalStore(host.subscribe, host.snapshot)
   const epoch = useRef(0)
+  const [shortcut, selectShortcut] = useState<Shortcut>()
   const [manage, review] = useState('')
   const [running, execute] = useState('')
   const [text, edit] = useState(''),
@@ -56,6 +58,7 @@ export function useApps(
   function clear() {
     epoch.current++
     review('')
+    selectShortcut(undefined)
     execute('')
     host.clearSelection()
     edit('')
@@ -68,7 +71,7 @@ export function useApps(
     execute(id)
     warn('')
     try {
-      const result = await host.run(id, key, selection)
+      const result = await host.run(id, key, selection, shortcut)
       if (epoch.current !== current) return
       if (result) {
         edit('')
@@ -225,9 +228,17 @@ export function useApps(
       ? sharing
       : view === 'activity'
         ? writing.filter((a) => a.bundle.manifest.permissions[0] === 'activity.read')
-        : writing
+        : shortcut
+          ? writing.filter((a) => a.bundle === shortcut.bundle)
+          : writing
     return (
       <>
+        {shortcut &&
+          (!visible.length ? (
+            <p role="alert">插件已变更，请关闭后重选。</p>
+          ) : (
+            <small>仅在确认插入后替换光标处的指令。关闭弹窗可保留原文。</small>
+          ))}
         {share && (
           <>
             <small>请移除敏感信息。只有选中的命令会通过插件接口收到以下内容。</small>
@@ -278,6 +289,8 @@ export function useApps(
     observe: host.observe,
     watching: state.watching,
     canShare: !!sharing.length,
+    packages: writing.map((a) => a.bundle),
+    selectShortcut,
     canWrite: !!writing.length,
   }
 }

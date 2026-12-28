@@ -10,6 +10,7 @@ import { catalog, type Bundle } from './catalog.ts'
 import { localRequest, record } from './records.ts'
 import { summary } from './summary.ts'
 import type { Host } from './host.ts'
+import type { Shortcut } from './shortcuts.ts'
 import type { Drafts } from './composer.tsx'
 
 const core = moduleLoader(
@@ -21,6 +22,8 @@ const core = moduleLoader(
 type Invocation = {
   id: string
   selection?: string
+  shortcut?: Shortcut
+  commit?: () => void
   panel?: Panel
   insert?: Drafts['insert']
   abort: AbortController
@@ -221,9 +224,14 @@ export class Extensions {
                       this.drafts.insert === this.command.insert &&
                       typeof text === 'string' &&
                       text.length <= 32000
-                    )
-                      this.command.insert(text)
-                    else throw Error('无法插入草稿，请检查长度与当前会话。')
+                    ) {
+                      const call = this.command
+                      if (!call.shortcut) this.command.insert(text)
+                      else {
+                        if (call.commit) throw Error('一次只能替换一处。')
+                        call.commit = call.shortcut.prepare(text)
+                      }
+                    } else throw Error('无法插入草稿，请检查长度与当前会话。')
                   },
                 }
               : undefined,
@@ -323,11 +331,17 @@ export class Extensions {
     })
   enable = (b: Bundle) => this.change(() => this.activate(b))
   disable = (id: string) => this.change(() => this.unload(id, true))
-  async run(id: string, key: string, selection?: string) {
+  async run(id: string, key: string, selection?: string, shortcut?: Shortcut) {
     const live = this.current.get(id),
       fn = live?.registration.commands.get(key)
     if (!live || !fn || this.command || this.closed) throw Error('插件未就绪')
+    if (
+      shortcut &&
+      (shortcut.bundle !== live.bundle || live.bundle.manifest.permissions[0] !== 'composer.write')
+    )
+      throw Error('插件已变更，请重选。')
     const command: Invocation = {
+      shortcut,
       abort: new AbortController(),
       id,
       selection,
@@ -343,6 +357,8 @@ export class Extensions {
         command.abort.signal.aborted
       )
         throw Error('当前插件命令已取消。')
+      // An exception or dismissal before completion cannot replace the trigger.
+      command.commit?.()
       return command.panel
     } finally {
       command.abort.abort()
