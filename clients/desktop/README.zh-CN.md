@@ -8,6 +8,10 @@
 
 保持终端开启。私下打开 `~/VibeOne-personal-v1/owner.key`，将个人访问密钥输入登录页。不要把数据目录放入共享工作区。浏览器可访问 `http://127.0.0.1:4331`。端口占用时停止启动，指定其他 `VO_PERSONAL_PORT` 会改变来源和本机目录绑定。关窗后 Host 继续运行。请先完成任务并保存编辑草稿，然后在启动终端按 Ctrl+C 停止。重新双击即可再启动。包内不含模型凭据、执行节点和旧历史。要执行排队消息，请单独配置[官方 SDK 节点](../../docs/design/chat/execution-node.zh-CN.md)。解压后启动桌面和 Host 无需另装 Node.js。
 
+## 个人数据与启动
+
+默认启动器保留 Host 的 SQLite 历史，聊天窗口使用临时浏览器存储。私人 Mac 如需[保留本地设置与应用记录](../../docs/design/chat/personal-retain.zh-CN.md)，请选 **Start-with-local-data.command** 并在每次启动时输入 `KEEP`。此模式固定使用回环端口 4331，将指定外观偏好、随手记和事项看板明文保存在 `~/VibeOne-personal-v1/desktop-local-data.json`，请勿记录密钥。每次仍需登录和批准插件。正常退出会保存已提交的修改，并停止本次启动的 Host。异常退出可能丢失本次改动。已启用收起到托盘时，隐藏窗口会保留进程。
+
 ## 本机工作区版
 
 从仓库根目录运行下列命令。先按[个人 Host 指南](../../docs/design/chat/local-host.zh-CN.md)或[团队 Host 指南](../../docs/design/chat/server-host.zh-CN.md)启动当前版本并提供聊天 Web 页面。Rust、Git 和 Electron 需要 Unix 环境。本机已验收 macOS arm64。请使用已知可信的 Host 和不含模型凭据的启动环境。
@@ -36,8 +40,10 @@ npm run desktop:bundle
 | 本机任务                                                   | 手动开始、结束记录 Git 可见文件。每目录最多三条记录。查看保存的差异，逐项还原完整文本。增删路径另需启用文件操作。其他人的改动也可能在内，本机记录无法认定模型改了哪些文件。               |
 | 终端                                                       | 每个标签一个 Shell，最多八个。用户权限可越出目录。禁用登录脚本，环境受限。关闭标签后自行脱离的守护进程仍可能运行。                                                                        |
 | 网页                                                       | 独立临时浏览会话，仅限 HTTP(S)。不共享聊天登录，系统浏览器打开另需确认。每个标签可手动添加 50 条批注，关闭即清空。                                                                        |
+| [项目技能](../../docs/design/chat/desktop-skills.zh-CN.md) | 列出当前目录的技能与打开单份 SKILL.md 分别需要授权。仅查看不超过 64 KiB 的原文，不执行技能，不扫描厂商账号。                                                                              |
+| [本机提醒](../../docs/design/chat/desktop-alerts.zh-CN.md) | 启用插件后另行确认观察当前对话。仅已观察到的变化会更新本机面板和单独开启的托盘。标记不含消息详情，执行结束不代表成功。                                                                    |
 
-离线工具视图与网络聊天视图分开。聊天页能发送会话和外观提示以及面板切换请求，收不到本机数据。打包的本机插件共享一个可信视图，不能互相隔离。只允许构建时审核过的包。可通过 `VIBEONE_APPS=files,changes npm run desktop:bundle` 只构建选定插件。完整名称为 files、changes、editor、fileops、compare、image、tasks、terminal、browser。普通桌面壳不含本机工具。网页和手机不因连接同一 Host 获得这些权限。AI 执行目录由[独立节点配置](../../docs/design/chat/session-roots.zh-CN.md)控制。
+离线工具视图与网络聊天视图分开。聊天页能发送会话、外观、执行与待办状态提示以及面板切换请求，收不到本机数据。打包的本机插件共享一个可信视图，不能互相隔离。只允许构建时审核过的包。可通过 `VIBEONE_APPS=files,changes npm run desktop:bundle` 只构建选定插件。完整名称为 files、changes、editor、fileops、compare、image、skills、tasks、terminal、browser、alerts。普通桌面壳不含本机工具。网页和手机不因连接同一 Host 获得这些权限。AI 执行目录由[独立节点配置](../../docs/design/chat/session-roots.zh-CN.md)控制。
 
 macOS arm64 输出在 `clients/desktop/dist/workspace/VibeOne-darwin-arm64/VibeOne.app`。通过显式 CHAT_ORIGIN 启动。构建当前 Web 和调试版 Rust Host 后，可在本目录执行 `node verify-tools.mjs --packaged` 与 `node verify-workbench.mjs --packaged`。测试以临时目录和模拟的系统确认运行。
 
