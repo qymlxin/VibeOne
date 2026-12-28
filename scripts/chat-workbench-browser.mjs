@@ -72,6 +72,59 @@ async function dispatchScenario({ page, click, command, request }) {
   await click('展开输入区')
   assert.ok((await msg.boundingBox()).height > 170)
   await click('收起输入区')
+  const file = page.locator('.box input[type=file]')
+  await file.setInputFiles({
+    name: 'bad.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from('invalid'),
+  })
+  await expect(page.locator('.compose [role=alert]')).toContainText('请选择')
+  await expect(msg).toHaveValue('检验评审顺序')
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1800
+    canvas.height = 900
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#255de4'
+    ctx.fillRect(0, 0, 900, 900)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  await file.setInputFiles({
+    name: 'shot.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(image, 'base64'),
+  })
+  await click('预览图片 1')
+  await expect(page.locator('.vo-picture')).toHaveJSProperty('naturalWidth', 1600)
+  await page.keyboard.press('Escape')
+  const addFile = async (mode) =>
+    msg.evaluate(
+      (el, { mode, image }) => {
+        const transfer = new DataTransfer()
+        transfer.items.add(
+          new File([Uint8Array.from(atob(image), (c) => c.charCodeAt(0))], '图.png', {
+            type: 'image/png',
+          }),
+        )
+        el.dispatchEvent(
+          mode === 'paste'
+            ? new ClipboardEvent('paste', {
+                bubbles: true,
+                cancelable: true,
+                clipboardData: transfer,
+              })
+            : new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }),
+        )
+      },
+      { mode, image },
+    )
+  await addFile('paste')
+  await button(page, '移除图片 2').waitFor()
+  await addFile('drop')
+  await expect(page.locator('.compose [role=alert]')).toContainText('最多添加两张')
+  await click('移除图片 2')
+  await addFile('drop')
+  await button(page, '移除图片 2').waitFor()
   await page.getByLabel('推理强度').selectOption('high')
   await click('选择多位接收者')
   await page.getByRole('checkbox', { name: /多人验证成员/ }).check()
@@ -106,6 +159,17 @@ async function dispatchScenario({ page, click, command, request }) {
     ['high', 'high'],
   )
   await expect(page.locator('#turn-2')).toContainText('指派 2/2')
+  assert.deepEqual(
+    turns.map((t) => t.dispatch.images),
+    [2, 2],
+  )
+  assert.ok(!JSON.stringify(turns).includes('/9j/'))
+  await expect(page.locator('.vo-thumb')).toHaveCount(0)
+  await page.locator('#turn-2').getByRole('button', { name: '查看图片 · 2' }).click()
+  await expect(page.locator('.vo-picture')).toHaveJSProperty('naturalWidth', 1600)
+  await click('下一张')
+  await expect(sheet).toContainText('2 / 2')
+  await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1280, height: 760 })
   await command({ type: 'session.clear', id, turnCount: 2 })
   await command({ type: 'session.archive', id, value: true })

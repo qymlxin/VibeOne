@@ -609,7 +609,7 @@ export function Workspace({
                 ) : (
                   <Transcript
                     key={pid + ':' + session.id}
-                    {...{ history, agents: members, busy, drafts, notify, follow }}
+                    {...{ host, pid, history, agents: members, busy, drafts, notify, follow }}
                     share={
                       apps.canShare
                         ? (text) => {

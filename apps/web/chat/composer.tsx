@@ -22,11 +22,19 @@ import {
   type Trigger,
 } from './host.ts'
 import { Recipients, ConfirmDispatch, EffortSelect } from './dispatch.tsx'
+import { ImageDraft } from './pictures.tsx'
+import { prepare } from './images.ts'
 import { Avatar } from './avatar.tsx'
 import type { Apply } from './ui.tsx'
 // Only explicit mentions and handoffs pin the recipient. Plain drafts follow
 // a change of the session default, including while this composer is unmounted.
-type Draft = { text: string; agentId?: string; recipients?: string[]; effort?: Effort }
+type Draft = {
+  images?: string[]
+  text: string
+  agentId?: string
+  recipients?: string[]
+  effort?: Effort
+}
 export class Drafts {
   readonly data = new Map<string, Draft>()
   insert?: (text: string, recipient?: string) => void
@@ -78,6 +86,8 @@ export function Composer({
   const saved = drafts.data.get(session.id)
   const [draft, set] = useState<Draft>(saved ?? { text: '' })
   const [panel, display] = useState<'choose' | 'confirm'>()
+  const [reading, read] = useState(false)
+  const processing = useRef(false)
   const [expanded, expand] = useState(false)
   const [suggest, show] = useState<Trigger>(),
     [index, pick] = useState(0),
@@ -98,6 +108,7 @@ export function Composer({
     length > 0 &&
     length <= 32000 &&
     !busy &&
+    !reading &&
     !draft.text.includes('\0') &&
     capacity >= ids.length
   const options: Option[] = !suggest
@@ -173,25 +184,31 @@ export function Composer({
       drafts.insert = undefined
     }
   })
-  async function attach(f?: File) {
-    if (!f) return
+  async function attach(list: FileList | null) {
+    if (!list?.length || processing.current || busy) return
+    processing.current = true
+    read(true)
+    warn('')
     try {
-      if (f.size > 32000) throw Error()
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(await f.arrayBuffer())
-      const chunk = '附件「' + f.name + '」\n' + text + '\n'
-      if (
-        !text.trim() ||
-        text.includes('\0') ||
-        bytes(chunk + (drafts.data.get(session.id)?.text ?? '')) + 1 > 32000
-      )
-        throw Error()
-      if (input.current) drafts.insert?.(chunk)
-    } catch {
-      warn('请使用 UTF-8 文本文件，含正文合计不超过 32,000 字节。')
+      const { images, chunk } = await prepare(Array.from(list), 2 - (draft.images?.length ?? 0))
+      if (!input.current) return
+      const latest = drafts.data.get(session.id) ?? draft
+      const text = latest.text + (chunk && latest.text ? '\n' : '') + chunk
+      if (bytes(text) > 32000 || text.includes('\0'))
+        throw Error('含附件的正文不能超过 32,000 字节。')
+      const combined = [...(latest.images ?? []), ...images]
+      if (combined.length > 2) throw Error('每条消息最多添加两张图片。')
+      change({ ...latest, text, images: combined.length ? combined : undefined }, text.length)
+      show(undefined)
+    } catch (error) {
+      if (input.current) warn(error instanceof Error ? error.message : '读取文件失败，请重试。')
+    } finally {
+      processing.current = false
+      read(false)
     }
   }
   function send() {
-    if (!valid) return
+    if (!valid || processing.current) return
     if (multi) display('confirm')
     else submit()
   }
@@ -200,8 +217,15 @@ export function Composer({
     display(undefined)
     const text = draft.text.trim()
     void apply(
-      multi || draft.effort
-        ? { type: 'turn.dispatch', id: session.id, text, agentIds: ids, effort: draft.effort }
+      multi || draft.effort || draft.images
+        ? {
+            type: 'turn.dispatch',
+            id: session.id,
+            text,
+            agentIds: ids,
+            effort: draft.effort,
+            images: draft.images,
+          }
         : { type: 'turn.send', id: session.id, text, agentId: current.id },
       () => {
         if (drafts.data.get(session.id) === draft) {
@@ -235,7 +259,7 @@ export function Composer({
           {...{ busy, engines, valid }}
           text={draft.text.trim()}
           effort={draft.effort}
-          images={0}
+          images={draft.images?.length ?? 0}
           close={() => display(undefined)}
           send={submit}
         />
@@ -245,9 +269,20 @@ export function Composer({
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault()
-          void attach(e.dataTransfer.files[0])
+          void attach(e.dataTransfer.files)
         }}
       >
+        {reading && <small role="status">正在准备附件…</small>}
+        {!!draft.images?.length && (
+          <ImageDraft
+            images={draft.images}
+            busy={busy || reading}
+            remove={(i) => {
+              const images = draft.images!.filter((_, j) => i !== j)
+              change({ ...draft, images: images.length ? images : undefined })
+            }}
+          />
+        )}
         {suggest && (
           <div
             className="suggestions"
@@ -292,7 +327,7 @@ export function Composer({
           onPaste={(e) => {
             if (e.clipboardData.files.length) {
               e.preventDefault()
-              void attach(e.clipboardData.files[0])
+              void attach(e.clipboardData.files)
             }
           }}
           onChange={(e) => update(e.target.value, e.target.selectionStart)}
@@ -336,16 +371,18 @@ export function Composer({
           <input
             hidden
             type="file"
+            multiple
             ref={file}
             onChange={(e) => {
-              void attach(e.target.files?.[0])
+              void attach(e.target.files)
               e.target.value = ''
             }}
           />
           <button
             className="icon"
-            title="插入文本文件内容，发送前可编辑"
-            aria-label="插入文本文件"
+            title="添加文本或图片 · 可拖入或粘贴"
+            aria-label="添加附件"
+            disabled={busy || reading}
             onClick={() => file.current?.click()}
           >
             <Paperclip />

@@ -12,6 +12,7 @@ import {
   type Turn,
 } from './host.ts'
 import { effortLabels } from './dispatch.tsx'
+import { ImageHistory } from './pictures.tsx'
 import { Avatar } from './avatar.tsx'
 import { date, type Apply } from './ui.tsx'
 import type { Drafts } from './composer.tsx'
@@ -112,6 +113,8 @@ export function goTo(seq: number) {
   element?.focus({ preventScroll: true })
 }
 export function Transcript({
+  host,
+  pid,
   history,
   agents,
   apply,
@@ -121,6 +124,8 @@ export function Transcript({
   share,
   follow,
 }: {
+  host: Host
+  pid: string
   history: ReturnType<typeof useHistory>
   agents: Agent[]
   apply?: Apply
@@ -257,6 +262,9 @@ export function Transcript({
                     {t.dispatch?.effort && ' · 强度 ' + effortLabels[t.dispatch.effort]}
                   </small>
                   <div className="bubble">{t.text}</div>
+                  {!!t.dispatch?.images && (
+                    <ImageHistory host={host} pid={pid} id={t.id} count={t.dispatch.images} />
+                  )}
                   {actions(t.text)}
                 </div>
                 <div className="row wrap byline">

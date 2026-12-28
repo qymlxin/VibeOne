@@ -1,0 +1,58 @@
+.vo-pictures {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 28px 10px 2px;
+}
+.box .vo-pictures .row {
+  gap: 10px;
+}
+.vo-pictures .row > div {
+  position: relative;
+}
+.vo-pictures .row button.icon {
+  position: absolute;
+  right: -7px;
+  top: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+.vo-pictures small {
+  font-size: 11px;
+}
+.vo-thumb {
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+}
+.vo-thumb img {
+  border-radius: 8px;
+  width: 58px;
+  height: 48px;
+  object-fit: cover;
+}
+.vo-picture {
+  display: block;
+  max-width: 100%;
+  max-height: 62dvh;
+  object-fit: contain;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.sheet:has(.vo-picture) {
+  width: min(940px, 94vw);
+}
+@media (max-height: 650px) {
+  .vo-thumb img {
+    width: 44px;
+    height: 32px;
+  }
+  .vo-pictures {
+    margin-bottom: 2px;
+  }
+}
