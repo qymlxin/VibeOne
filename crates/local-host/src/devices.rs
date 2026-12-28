@@ -153,9 +153,9 @@ impl Owner<'_> {
         db.execute("DELETE FROM vo_devices WHERE expires<=?1", [now])?;
         let key = key.to_ascii_lowercase();
         let (count, replay): (i64, bool) = db.query_row(
-            "SELECT count(*),count(*) FILTER (WHERE receipt=?3)>0
+            "SELECT count(*) FILTER (WHERE binding=?4),count(*) FILTER (WHERE receipt=?3)>0
              FROM vo_devices WHERE project=?1 AND owner=?2",
-            params![self.project, self.user, key],
+            params![self.project, self.user, key, self.binding],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
         conflict_if(count >= 5 || replay)?;

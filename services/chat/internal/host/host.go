@@ -22,6 +22,7 @@ import (
 type Server struct {
 	db                *pgxpool.Pool
 	policy            config
+	devicesByProject  deviceScopes
 	web               *os.Root
 	origin, authority string
 	slots             chan struct{}
@@ -96,7 +97,11 @@ func Open(ctx context.Context, dsn, path, web, origin string) (*Server, error) {
 		return nil, unavailable
 	}
 	s := &Server{db: pool, web: root, policy: policy, origin: origin, authority: h, slots: make(chan struct{}, 128)}
+	s.devicesByProject = newDeviceScopes(policy, origin)
 	if err = migrate(ctx, pool, policy); err == nil {
+		err = migrateDevices(ctx, pool)
+	}
+	if err == nil {
 		err = s.recover(ctx, "")
 	}
 	if err != nil {
@@ -200,6 +205,10 @@ func read(w http.ResponseWriter, r *http.Request) ([]byte, fields, error) {
 }
 
 func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request) (any, error) {
+	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/"), "/")
+	if parts[0] == "devices" || len(parts) == 3 && parts[0] == "projects" && parts[2] == "devices" {
+		return s.devices(ctx, w, r, parts)
+	}
 	auth := r.Header.Get("Authorization")
 	if len(r.Header.Values("Authorization")) != 1 || !strings.HasPrefix(auth, "Bearer ") {
 		return nil, unauthorized
@@ -221,7 +230,6 @@ func (s *Server) api(ctx context.Context, w http.ResponseWriter, r *http.Request
 		}
 		return object{"host": "server", "user": object{"id": user.ID, "name": user.Name}, "projects": projects}, nil
 	}
-	parts := strings.Split(strings.TrimPrefix(r.URL.Path, "/v1/"), "/")
 	resource := len(parts) == 5 && parts[0] == "projects" && parts[2] == "resources"
 	if len(parts) < 3 || len(parts) > 4 && !resource || !identifier.MatchString(parts[1]) {
 		return nil, missing
