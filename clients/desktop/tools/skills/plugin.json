@@ -1,0 +1,7 @@
+{
+  "id": "dev.vibeone.skills",
+  "version": "0.1.0",
+  "name": "项目技能",
+  "permissions": ["workspace.skills"],
+  "panels": [{ "id": "skills", "title": "项目技能" }]
+}
