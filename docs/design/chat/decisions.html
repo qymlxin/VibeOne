@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VibeOne · 待确认</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --fg: light-dark(#161a22, #f9f9fa);
+      --muted: light-dark(#5c6472, #a5adbb);
+      --bg: light-dark(#fff, #1b1d21);
+      --line: light-dark(#e3e6ea, #373a40);
+      --soft: light-dark(#f6f7f9, #25272d);
+      --accent: light-dark(#2f62eb, #9eb9ff);
+      --warn: light-dark(#87580a, #f6c37f);
+    }
+    * {
+      box-sizing: border-box;
+      min-width: 0;
+    }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: light-dark(#eef0f4, #101216);
+      color: var(--fg);
+      font: 14px/1.55 system-ui;
+      display: grid;
+      min-height: 100dvh;
+      place-items: center;
+    }
+    main {
+      padding: clamp(15px, 4vw, 23px);
+      border-radius: 15px;
+      background: var(--bg);
+      width: min(460px, 100%);
+      box-shadow: 0 9px 40px #0001;
+    }
+    header,
+    footer,
+    nav {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    small {
+      display: block;
+      color: var(--muted);
+    }
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 8px;
+      font: inherit;
+      background: var(--soft);
+      color: inherit;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #305dea;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.48;
+      cursor: initial;
+    }
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+    }
+    #deny {
+      color: light-dark(#b32945, #ff9ea4);
+    }
+    section {
+      margin: 18px 0;
+    }
+    b {
+      font-size: 13px;
+      color: var(--warn);
+    }
+    code {
+      display: block;
+      background: var(--soft);
+      overflow-wrap: anywhere;
+      padding: 12px;
+      border-radius: 8px;
+      margin: 8px 0;
+    }
+    fieldset {
+      display: grid;
+      border: 0;
+      padding: 0;
+      gap: 6px;
+      margin: 13px 0;
+    }
+    legend {
+      font-weight: 600;
+      padding: 8px 0;
+    }
+    label {
+      display: flex;
+      gap: 9px;
+      padding: 9px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    label:has(:checked) {
+      border-color: var(--accent);
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <header>
+      <h2>等待你的确认</h2>
+      <b>剩余 02:31</b>
+    </header>
+    <small>支付回调 · 评审员 · Claude Code</small>
+    <section id="operation">
+      <strong>编辑文件</strong>
+      <code>src/payments/records/duplicate-callback.ts</code>
+      <small>替换一处 · 移除 240 字节 · 写入 308 字节</small>
+      <p>本次仅核对操作范围，未展示完整改动。允许后，执行节点可以修改这个文件。</p>
+    </section>
+    <section id="ask" hidden>
+      <fieldset>
+        <legend>重试间隔怎么设置？</legend>
+        <label><input type="radio" name="how" />递增间隔<small>减少峰值流量</small></label>
+        <label><input type="radio" name="how" />固定间隔</label>
+      </fieldset>
+      <fieldset>
+        <legend>需要记录哪些事件？<small>多选</small></legend>
+        <label><input type="checkbox" />重复回调</label
+        ><label><input type="checkbox" />重试失败</label>
+      </fieldset>
+    </section>
+    <div role="status" hidden>请求已过期，未授权。</div>
+    <footer>
+      <button id="deny">拒绝</button><button id="submit" class="primary">仅允许这一次</button>
+    </footer>
+    <hr style="border: 0; border-top: 1px solid var(--line); margin: 14px 0" />
+    <nav>
+      <button id="switch">切换提问</button><button id="expire">模拟过期</button
+      ><button id="retry">重试</button>
+    </nav>
+  </main>
+  <script>
+    const el = (s) => document.querySelector(s),
+      op = el('#operation'),
+      ask = el('#ask'),
+      submit = el('#submit'),
+      deny = el('#deny'),
+      state = el('[role=status]')
+    const buttons = () =>
+      (submit.disabled =
+        !state.hidden ||
+        (!ask.hidden && (!el('input[type=radio]:checked') || !el('input[type=checkbox]:checked'))))
+    function stop(text) {
+      state.hidden = false
+      state.textContent = text
+      deny.disabled = true
+      buttons()
+    }
+    ask.onchange = buttons
+    el('#switch').onclick = () => {
+      op.hidden = !op.hidden
+      ask.hidden = !op.hidden
+      submit.textContent = ask.hidden ? '仅允许这一次' : '提交回答'
+      buttons()
+    }
+    el('#expire').onclick = () => stop('请求已过期，未授权。')
+    deny.onclick = () => stop('已拒绝本次请求。')
+    submit.onclick = () => stop('已提交，等待节点处理。')
+    el('#retry').onclick = () => {
+      state.hidden = true
+      deny.disabled = false
+      buttons()
+    }
+  </script>
+</html>
