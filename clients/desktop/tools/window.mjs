@@ -76,7 +76,10 @@ export async function openTools(options, origin, chatSession) {
     epoch = randomUUID()
   }
   function snapshot() {
-    return { epoch, hint, visible, ...roots?.view() }
+    const project = roots?.view()
+    if (project)
+      project.enabled = project.enabled.filter((name) => catalog.some((item) => item.name === name))
+    return { epoch, hint, visible, ...project }
   }
   function layout() {
     if (win.isDestroyed()) return
@@ -103,6 +106,19 @@ export async function openTools(options, origin, chatSession) {
     layout()
     send('state', snapshot())
   }
+  async function confirmChange({ message, detail, button }) {
+    if (!visible || win.isDestroyed()) return false
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning',
+      message,
+      detail,
+      buttons: ['取消', button],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    })
+    return response === 1 && visible && !win.isDestroyed()
+  }
   function context(event, data) {
     if (!source(event, chat.webContents) || !event.senderFrame.url.startsWith(origin + '/')) return
     if (!data || ![data.user, data.project, data.session].every(label)) return reset()
@@ -110,22 +126,27 @@ export async function openTools(options, origin, chatSession) {
     if (!hint || user !== hint.user || project !== hint.project || session !== hint.session) {
       release()
       roots = new Roots(join(app.getPath('userData'), 'local-projects'), origin, data)
-      requests = new Requests(binary, roots, async ({ path, created }) => {
-        if (!visible || win.isDestroyed()) return false
-        const { response } = await dialog.showMessageBox(win, {
-          type: 'warning',
-          message: '删除这份本机产物？',
-          detail:
-            path +
-            ' · ' +
-            new Date(created).toLocaleString() +
-            '\n只删除本机副本，源文件不受影响。此操作无法撤销。',
-          buttons: ['取消', '删除本机副本'],
-          defaultId: 0,
-          cancelId: 0,
-        })
-        return response === 1 && !win.isDestroyed()
-      })
+      requests = new Requests(
+        binary,
+        roots,
+        async ({ path, created }) => {
+          if (!visible || win.isDestroyed()) return false
+          const { response } = await dialog.showMessageBox(win, {
+            type: 'warning',
+            message: '删除这份本机产物？',
+            detail:
+              path +
+              ' · ' +
+              new Date(created).toLocaleString() +
+              '\n只删除本机副本，源文件不受影响。此操作无法撤销。',
+            buttons: ['取消', '删除本机副本'],
+            defaultId: 0,
+            cancelId: 0,
+          })
+          return response === 1 && !win.isDestroyed()
+        },
+        confirmChange,
+      )
     }
     hint = {
       user,
@@ -204,6 +225,7 @@ export async function openTools(options, origin, chatSession) {
         }
         roots.enable(plugin, action === 'enable')
         if (action === 'disable') {
+          requests.revoke()
           if (plugin === 'browser') web.close()
           if (plugin === 'terminal') {
             terminalDeadline = 0

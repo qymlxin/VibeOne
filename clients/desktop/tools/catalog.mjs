@@ -3,9 +3,11 @@ export const policies = {
   files: ['workspace.read', 'artifact.write'],
   changes: ['workspace.read'],
   editor: ['workspace.read', 'workspace.edit'],
+  compare: ['workspace.read', 'artifact.write', 'workspace.edit'],
   terminal: ['workspace.read', 'desktop.terminal'],
   browser: ['desktop.browser'],
 }
+export const localApps = new Set(['editor', 'compare'])
 export function checked(name, m) {
   if (
     !Object.hasOwn(policies, name) ||
@@ -25,6 +27,6 @@ export function selected(value) {
     new Set(names).size !== names.length ||
     names.some((n) => !Object.hasOwn(policies, n))
   )
-    throw Error('Choose a comma-separated subset of files,changes,terminal,browser')
+    throw Error('Choose a comma-separated subset of ' + Object.keys(policies).join(','))
   return names
 }

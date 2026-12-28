@@ -176,3 +176,91 @@ test('unlink retains copies only for a newly approved matching directory and acc
   await assert.rejects(call('saved'), /重新授权/)
   await assert.rejects(call('snapshot', item), /重新授权/)
 })
+
+test('comparison restores exact reviewed bytes only after approval and saves the displaced text', async (t) => {
+  const { file, roots, current, jobs, call, capture } = fixture(t)
+  const item = await capture()
+  const original = 'v2\r\n'
+  const snapshot = '正文 abc'
+  const restore = (body = { key: item.key, original, snapshot }) =>
+    jobs.run('compare', current, '/sessions/' + current + '/restore', body)
+  writeFileSync(file, original)
+  await assert.rejects(call('restore', item), /无权限/)
+  await assert.rejects(restore(), /未授权/)
+  roots.enable('compare', true)
+  await assert.rejects(restore(), /确认/)
+  jobs.confirmChange = () => false
+  await assert.rejects(restore(), /取消/)
+  jobs.confirmChange = () => true
+  await assert.rejects(restore({ key: item.key, original, snapshot: 'wrong' }), /快照/)
+  await assert.rejects(restore({ key: item.key, original: 'wrong', snapshot }), /文件已变化/)
+  assert.equal(readFileSync(file, 'utf8'), original)
+  assert.equal((await call('saved')).length, 1)
+  jobs.confirmChange = ({ detail }) => {
+    assert.ok(detail.includes('sample.txt'))
+    jobs.revoke()
+    return true
+  }
+  await assert.rejects(restore(), /已切换/)
+  jobs.confirmChange = () => {
+    writeFileSync(file, 'racing')
+    return true
+  }
+  await assert.rejects(restore(), /文件已变化/)
+  assert.equal(readFileSync(file, 'utf8'), 'racing')
+  writeFileSync(file, original)
+  jobs.confirmChange = () => true
+  roots.enable('files', false)
+  assert.equal((await restore()).text, snapshot)
+  assert.equal(readFileSync(file, 'utf8'), snapshot)
+  roots.enable('files', true)
+  const rows = await call('saved')
+  assert.equal(rows.length, 2)
+  assert.equal((await call('snapshot', rows[0])).text, original)
+  assert.equal((await call('snapshot', rows[1])).text, snapshot)
+})
+
+test('replacing a reviewed snapshot body during confirmation invalidates restoration', async (t) => {
+  const { file, roots, current, jobs, capture } = fixture(t)
+  const { key } = await capture()
+  roots.enable('compare', true)
+  writeFileSync(file, 'v2')
+  const body = readdirSync(roots.dir).find((name) => name.endsWith('.txt'))
+  jobs.confirmChange = () => {
+    writeFileSync(join(roots.dir, body), '正文 def')
+    return true
+  }
+  await assert.rejects(
+    jobs.run('compare', current, '/sessions/' + current + '/restore', {
+      key,
+      original: 'v2',
+      snapshot: '正文 abc',
+    }),
+    /快照/,
+  )
+  assert.equal(readFileSync(file, 'utf8'), 'v2')
+})
+
+test('an exhausted recovery quota blocks restoration without replacing the working file', async (t) => {
+  const { file, roots, current, jobs, capture } = fixture(t)
+  const item = await capture()
+  const [first] = roots.artifacts(current)
+  const reserved = Array.from({ length: 49 }, () => ({
+    ...first,
+    id: randomUUID(),
+    key: randomUUID(),
+  }))
+  writeFileSync(roots.index(current), JSON.stringify([first, ...reserved]))
+  roots.enable('compare', true)
+  writeFileSync(file, 'unpublished')
+  jobs.confirmChange = () => true
+  await assert.rejects(
+    jobs.run('compare', current, '/sessions/' + current + '/restore', {
+      key: item.key,
+      original: 'unpublished',
+      snapshot: '正文 abc',
+    }),
+    /50/,
+  )
+  assert.equal(readFileSync(file, 'utf8'), 'unpublished')
+})

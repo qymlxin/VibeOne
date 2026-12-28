@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync, copyFileSync, rmSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
-import { checked, selected } from './catalog.mjs'
+import { checked, selected, localApps } from './catalog.mjs'
 
 const dir = fileURLToPath(new URL('../', import.meta.url))
 const crate = join(dir, '../../crates/workspace-tools')
@@ -22,7 +22,7 @@ copyFileSync(
 )
 const names = selected(process.env.VIBEONE_APPS)
 const source = (name) =>
-  name === 'editor' ? './tools/editor/' : 'vibeone-plugins/' + name + '/src/'
+  localApps.has(name) ? './tools/' + name + '/' : 'vibeone-plugins/' + name + '/src/'
 const catalog = names.map((name) =>
   checked(
     name,
@@ -30,7 +30,7 @@ const catalog = names.map((name) =>
       readFileSync(
         join(
           dir,
-          name === 'editor' ? 'tools' : 'node_modules/vibeone-plugins',
+          localApps.has(name) ? 'tools' : 'node_modules/vibeone-plugins',
           name,
           'plugin.json',
         ),

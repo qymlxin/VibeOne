@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { checked, selected } from '../tools/catalog.mjs'
+import { checked, selected, localApps } from '../tools/catalog.mjs'
 
 test('only reviewed panel declarations and permissions may ship', () => {
   assert.deepEqual(selected('changes,files'), ['changes', 'files'])
@@ -9,7 +9,7 @@ test('only reviewed panel declarations and permissions may ship', () => {
     assert.throws(() => selected(value))
   for (const name of selected()) {
     const path = new URL(
-      (name === 'editor' ? '../tools/' : '../node_modules/vibeone-plugins/') +
+      (localApps.has(name) ? '../tools/' : '../node_modules/vibeone-plugins/') +
         name +
         '/plugin.json',
       import.meta.url,

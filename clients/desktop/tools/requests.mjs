@@ -36,6 +36,7 @@ export function nativeRead(binary, root, action, body, signal) {
 const grants = {
   files: ['file', 'tree', 'search', 'artifacts', 'saved', 'snapshot', 'forget'],
   editor: ['file'],
+  compare: ['file', 'artifacts', 'saved', 'snapshot', 'forget', 'restore'],
   changes: ['changes', 'file', 'diff', 'history'],
 }
 function summary({ key, path, created, bytes, truncated }) {
@@ -94,7 +95,7 @@ function capture(roots, root, key, result) {
   }
   const path = filename(roots, root, item)
   try {
-    writeFileSync(path, result.text, { mode: 0o600, flag: 'wx' })
+    writeFileSync(path, result.text, { mode: 0o600, flag: 'wx', flush: true })
     saveJSON(roots.index(root.id), [item, ...rows])
   } catch (e) {
     if (e.code !== 'EEXIST') {
@@ -108,15 +109,19 @@ function capture(roots, root, key, result) {
 }
 
 export class Requests {
-  constructor(binary, roots, confirmDelete) {
+  constructor(binary, roots, confirmDelete, confirmChange) {
     this.binary = binary
     this.roots = roots
     this.confirmDelete = confirmDelete
+    this.confirmChange = confirmChange
     this.generation = 0
     this.loading = new Set()
   }
-  close() {
+  revoke() {
     this.generation++
+  }
+  close() {
+    this.revoke()
     for (const controller of this.loading) controller.abort()
   }
   async run(plugin, id, endpoint, body) {
@@ -130,7 +135,7 @@ export class Requests {
       url.origin !== 'https://local.invalid'
     )
       throw Error('工作区请求无权限')
-    if (['artifacts', 'saved', 'snapshot', 'forget'].includes(action)) {
+    if (['artifacts', 'saved', 'snapshot', 'forget', 'restore'].includes(action)) {
       this.roots.requireDirectory(root)
       const rows = this.roots.artifacts(id)
       if (action === 'saved') return rows.map(summary)
@@ -144,7 +149,11 @@ export class Requests {
       } else {
         if (!item) throw Error('本机产物已移除，请刷新列表')
         if (action === 'snapshot') return saved(this.roots, root, item).content
-        return this.forget(root, item)
+        if (action === 'restore')
+          return this.change(root, plugin, (confirm, read) =>
+            this.restore(root, item, body, confirm, read),
+          )
+        return this.forget(root, item, plugin)
       }
     }
     if (this.loading.size >= 8) throw Error('文件加载较多，请稍后重试')
@@ -168,19 +177,93 @@ export class Requests {
       this.roots.authorize(id, plugin)
       if (action !== 'artifacts') return result
       this.roots.requireDirectory(root)
+      if (plugin === 'compare' && (result.truncated || result.binary))
+        throw Error('只能记录完整的 UTF-8 文本快照，最大 256 KiB')
       return capture(this.roots, root, body.key, result)
     } finally {
       this.loading.delete(controller)
     }
   }
-  async forget(root, item) {
+  // Serialize the complete review, prompt and publication. Revalidate after
+  // every async step. Never interrupt an already confirmed atomic publication.
+  async change(root, plugin, operation) {
+    if (!this.confirmChange || this.confirming) throw Error('请先完成当前本机确认')
+    const version = this.generation
+    const check = () => {
+      if (this.generation !== version) throw Error('当前授权已切换，请重新操作')
+      const active = this.roots.authorize(root.id, plugin)
+      this.roots.requireDirectory(active)
+      if (active.dev !== root.dev || active.ino !== root.ino || active.path !== root.path)
+        throw Error('目录已更改')
+    }
+    const confirm = async (details) => {
+      check()
+      if ((await this.confirmChange(details)) !== true) throw Error('已取消本机操作')
+      check()
+    }
+    const read = async (action, body) => {
+      check()
+      const data = await nativeRead(this.binary, root, action, body)
+      check()
+      return data
+    }
+    this.confirming = true
+    try {
+      return await operation(confirm, read)
+    } finally {
+      this.confirming = false
+    }
+  }
+  async restore(root, item, body, confirm, read) {
+    const path = item.path
+    const snapshot = () => {
+      const record = this.roots.artifacts(root.id).find((x) => x.id === item.id)
+      if (
+        !record ||
+        record.path !== path ||
+        record.key !== item.key ||
+        record.truncated ||
+        saved(this.roots, root, record).content.text !== body.snapshot
+      )
+        throw Error('快照已变化或不完整，请重新对比')
+    }
+    const source = async () => {
+      const current = await read('file', { path })
+      if (
+        current.binary ||
+        current.truncated ||
+        current.text !== body.original ||
+        current.text === body.snapshot
+      )
+        throw Error('文件已变化、不完整或相同，请重新对比')
+      return current
+    }
+    snapshot()
+    await source()
+    await confirm({
+      message: '将快照还原到本机文件？',
+      detail:
+        join(root.path, path) +
+        '\n\n快照时间 ' +
+        new Date(item.created).toLocaleString() +
+        ' · ' +
+        item.bytes +
+        ' 字节。会先保留当前版本的文本副本。替换可能改变扩展属性和访问控制列表，请先保存其他草稿。',
+      button: '保留副本并还原',
+    })
+    const before = await source()
+    snapshot()
+    capture(this.roots, root, randomUUID(), before)
+    return read('save', { path, original: before.text, text: body.snapshot })
+  }
+  async forget(root, item, plugin) {
     if (!this.confirmDelete || this.confirming) throw Error('无法确认删除，请稍后重试')
     const version = this.generation
     this.confirming = true
     try {
       if ((await this.confirmDelete(summary(item))) !== true) return false
       if (this.generation !== version) throw Error('当前会话已切换')
-      const active = this.roots.authorize(root.id, 'files')
+      const active = this.roots.authorize(root.id, plugin)
       this.roots.requireDirectory(active)
       const rows = this.roots.artifacts(root.id)
       const current = rows.find((x) => x.key === item.key)

@@ -38,7 +38,7 @@ function Status({ data, retry }) {
     )
   if (data.truncated) return <p role="status">受读取上限限制，仅展示部分结果。</p>
 }
-function Artifact({ state, item, group, refresh }) {
+function Artifact({ state, item, group, refresh, open }) {
   const [expanded, expand] = useState(false)
   const [pending, deleting] = useState(false)
   const [error, fail] = useState('')
@@ -90,6 +90,11 @@ function Artifact({ state, item, group, refresh }) {
           )}
           {error && <div role="alert">{error}</div>}
           <div style={{ display: 'flex', justifyContent: 'end' }}>
+            {state.enabled.includes('compare') && !item.truncated && (
+              <button disabled={pending} onClick={() => open('compare', item.path, item.key)}>
+                与当前文件对比
+              </button>
+            )}
             <button disabled={pending} style={{ color: 'var(--destructive)' }} onClick={remove}>
               {pending ? '等待确认…' : '删除本机副本'}
             </button>
@@ -164,6 +169,11 @@ export function Supplement({ state, mode, open }) {
                 编辑
               </button>
             )}
+            {state.enabled.includes('compare') && (
+              <button onClick={() => open('compare', x.path)} aria-label={'快照 ' + x.path}>
+                快照
+              </button>
+            )}
           </div>
         ))}
       {history &&
@@ -194,6 +204,7 @@ export function Supplement({ state, mode, open }) {
               item={item}
               state={state}
               group={group}
+              open={open}
               refresh={() => {
                 refreshButton.current?.focus()
                 retry()

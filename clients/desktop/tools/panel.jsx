@@ -15,6 +15,7 @@ import {
   History,
   Archive,
   Columns2,
+  GitCompareArrows,
   Square,
   X,
   Minus,
@@ -28,6 +29,7 @@ import './panel.css'
 const tools = {
   files: [FolderOpen, '文件', '浏览与搜索当前目录，手动保存文本产物'],
   editor: [Pencil, '编辑', '逐次确认后替换已有的本机文本文件'],
+  compare: [GitCompareArrows, '对比', '记录文本快照，比较并经确认还原单个文件'],
   changes: [GitBranch, '变更', '读取本地 Git 状态、补丁与历史'],
   terminal: [TerminalSquare, '终端', '本机用户权限，可访问工作目录以外的文件'],
   browser: [Globe, '网页', '访问 HTTP(S) 网页，使用独立浏览数据'],
@@ -211,12 +213,12 @@ function Workspace({ state }) {
       wait(false)
     }
   }
-  function open(name, path) {
+  function open(name, path, key) {
     fail('')
     if (name === 'manager') return show('manager')
     if (tabs.length >= 16) return fail('最多同时打开 16 个标签')
     const id = crypto.randomUUID()
-    edit((list) => [...list, { id, name, path }])
+    edit((list) => [...list, { id, name, path, key }])
     show(id)
   }
   function close(id) {

@@ -77,7 +77,7 @@ export function saveJSON(path, data) {
   if (Buffer.byteLength(json) > 1024 * 1024) throw Error('本地偏好已满')
   const temp = path + '.' + randomUUID()
   try {
-    writeFileSync(temp, json, { mode: 0o600, flag: 'wx' })
+    writeFileSync(temp, json, { mode: 0o600, flag: 'wx', flush: true })
     renameSync(temp, path)
   } catch (e) {
     if (e.code !== 'EEXIST') {

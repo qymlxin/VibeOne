@@ -107,7 +107,7 @@ export function AppTab({ tab, state, active, edit, dark }) {
   const [component, set] = useState()
   const [failure, fail] = useState(false)
   const [retry, again] = useState(0)
-  const target = useRef(path ? { path } : undefined)
+  const target = useRef(path ? { path, key: tab.key } : undefined)
   useEffect(() => {
     const { manifest: m, load, accessory } = catalog.find((item) => item.name === name)
     const runtime = new AppRuntime()
