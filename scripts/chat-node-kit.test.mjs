@@ -216,6 +216,40 @@ test('rejects divergent manifest, missing dependencies and untrusted lock entrie
   assert.deepEqual(await readdir(out), [])
 })
 
+test('an uninstalled source archive reports missing SDKs without running installers', async (t) => {
+  const base = await temporary(t)
+  const kit = join(base, 'uninstalled')
+  await mkdir(kit)
+  await prepareNodeKit(kit)
+  const result = await promisify(execFile)(
+    process.execPath,
+    [
+      '--experimental-strip-types',
+      '--permission',
+      '--allow-fs-read=' + kit,
+      'chat/main.ts',
+      '--doctor',
+    ],
+    { cwd: kit, env: { HOME: base }, timeout: 10_000 },
+  ).catch((err) => err)
+  assert.equal(result.code, 1)
+  assert.ok(!result.stderr)
+  const report = JSON.parse(result.stdout)
+  assert.equal(report.mode, 'offline')
+  assert.equal(report.ready, false)
+  assert.deepEqual(report.checks.slice(-2), [
+    { id: 'codexSdk', ok: false },
+    { id: 'claudeSdk', ok: false },
+  ])
+  assert.deepEqual((await readdir(kit)).sort(), [
+    'README.md',
+    'README.zh-CN.md',
+    'chat',
+    'package-lock.json',
+    'package.json',
+  ])
+})
+
 // The default tests are offline. Only this opt-in probe may install the official packages.
 if (process.env.CHAT_NODE_KIT_INSTALL === '1') {
   test('a clean npm installation supports configuration checks without Host or model work', async (t) => {
@@ -278,6 +312,37 @@ if (process.env.CHAT_NODE_KIT_INSTALL === '1') {
       const keys = {}
       if (engines.includes('codex')) keys.OPENAI_API_KEY = synthetic()
       if (engines.includes('claude')) keys.ANTHROPIC_API_KEY = synthetic()
+      const diagnostic = await run(
+        process.execPath,
+        [
+          '--experimental-strip-types',
+          '--permission',
+          '--allow-fs-read=' + kit,
+          'chat/main.ts',
+          '--doctor',
+        ],
+        { env: { ...settings, ...keys }, cwd: kit, timeout: 10_000 },
+      ).catch((err) => err)
+      assert.equal(diagnostic.code, engines.length ? undefined : 1)
+      const expected = {
+        mode: 'offline',
+        ready: engines.length > 0,
+        checks: [
+          'origin',
+          'project',
+          'instance',
+          'credentials',
+          'flags',
+          'paths',
+          'codexSdk',
+          'claudeSdk',
+        ].map((id) => ({ id, ok: id !== 'credentials' || engines.length > 0 })),
+        unchecked: ['filesystem', 'host', 'login', 'models', 'quota'],
+      }
+      assert.ok(
+        !diagnostic.stderr && diagnostic.stdout === JSON.stringify(expected) + '\n',
+        'unexpected diagnostic output',
+      )
       const result = await run(
         process.execPath,
         ['--experimental-strip-types', 'chat/main.ts', '--check'],

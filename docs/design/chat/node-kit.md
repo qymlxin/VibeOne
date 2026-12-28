@@ -21,7 +21,7 @@ Only these 14 paths may enter the archive.
 
 ## Verification
 
-Run `node --test scripts/chat-node-kit.test.mjs` without installed workspace dependencies. Check repeatable output, exact contents, source parity, nested packages, optional platforms, broken inputs, links, collisions and unrelated files. Use a clean checkout trusted by the release operator. The outer archive checksum must be verified before installation.
+Run `node --test scripts/chat-node-kit.test.mjs` without installed workspace dependencies. Check repeatable output, exact contents, source parity, nested packages, optional platforms, broken inputs, links, collisions and unrelated files. Also run the staged `--doctor` in a disposable directory without installed dependencies. It must flag both SDK imports, leave the kit unchanged and never start an installer. Use a clean checkout trusted by the release operator. The outer archive checksum must be verified before installation.
 
 Exercise installation separately with `CHAT_NODE_KIT_INSTALL=1 node --test scripts/chat-node-kit.test.mjs`. This explicit test uses [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/) in a disposable directory and requires npm registry access on a cold cache. Use an isolated home and synthetic nonworking credentials. Exercise [offline diagnostics](node-doctor.md) with `node --experimental-strip-types chat/main.ts --doctor` under restricted file permissions, then run `node --experimental-strip-types chat/main.ts --check`. Check missing keys, each engine separately and both together, no secret output, no Host polling and no session files. This is a configuration exercise. It establishes neither provider access nor billing, platform support on untested machines or live operation.
 

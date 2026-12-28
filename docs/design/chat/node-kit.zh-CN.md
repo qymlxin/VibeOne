@@ -21,7 +21,7 @@
 
 ## 验证
 
-无需安装工作区依赖即可执行 `node --test scripts/chat-node-kit.test.mjs`，检查构建可复现、内容范围、源码一致、嵌套依赖、平台包、错误输入、链接、目标冲突和无关文件。发布人员应使用受信任的干净代码副本，并在安装前核对归档校验值。
+无需安装工作区依赖即可执行 `node --test scripts/chat-node-kit.test.mjs`，检查构建可复现、内容范围、源码一致、嵌套依赖、平台包、错误输入、链接、目标冲突和无关文件。同时在未安装依赖的一次性目录内运行打包后的 `--doctor`，要求报告两个 SDK 无法加载、源码包保持不变、不自动启动安装程序。发布人员应使用受信任的干净代码副本，并在安装前核对归档校验值。
 
 单独执行 `CHAT_NODE_KIT_INSTALL=1 node --test scripts/chat-node-kit.test.mjs`，显式允许在一次性目录中运行 [npm ci](https://docs.npmjs.com/cli/v10/commands/npm-ci/)。冷缓存需要访问 npm。使用隔离的用户目录和不可用的合成凭证，在受限文件权限下执行[离线诊断](node-doctor.zh-CN.md) `node --experimental-strip-types chat/main.ts --doctor`，再运行 `node --experimental-strip-types chat/main.ts --check`。检查缺失密钥、两个引擎单独及同时配置时的结果，确认不输出密钥、不轮询 Host、不产生会话文件。这些检查只验证配置，不能证明服务商访问权限、计费情况、其他平台兼容性或实际执行结果。
 
