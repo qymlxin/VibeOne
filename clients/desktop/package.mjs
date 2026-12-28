@@ -41,6 +41,7 @@ try {
       'requests.mjs',
       'roots.mjs',
       'tasks.mjs',
+      'tray.mjs',
       'window.mjs',
     ]) {
       copyFileSync(join(root, 'tools', item), join(dir, 'tools', item))

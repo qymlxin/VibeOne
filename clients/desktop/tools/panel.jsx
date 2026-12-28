@@ -485,6 +485,8 @@ function Workspace({ state }) {
             busy={busy}
             save={(changes) => perform('preferences', changes)}
             report={() => perform('diagnostics')}
+            tray={state.tray}
+            toggleTray={(enabled) => perform('tray', enabled)}
           />
           <input
             className="plugin-filter"

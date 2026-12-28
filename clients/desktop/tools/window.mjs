@@ -1,4 +1,4 @@
-import { app, BaseWindow, WebContentsView, dialog, ipcMain, session } from 'electron'
+import { app, BaseWindow, WebContentsView, dialog, ipcMain, session, Tray, Menu } from 'electron'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -9,6 +9,7 @@ import { Requests, nativeRead } from './requests.mjs'
 import { terminalTools } from './pty.mjs'
 import { browserTools } from './browser.mjs'
 import { diagnostics } from './diagnostics.mjs'
+import { workspaceTray } from './tray.mjs'
 
 const local = 'vo-local://panel/index.html'
 const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html' }
@@ -65,6 +66,10 @@ export async function openTools(options, origin, chatSession) {
   const emit = (channel, event) => send('stream', channel, event)
   const term = terminalTools({ binary, emit })
   const web = browserTools({ win, origin, emit })
+  const tray = workspaceTray(
+    { win, icon: options.icon, report, suspend, confirm: confirmChange },
+    { app, dialog, Tray, Menu },
+  )
   let reporting = false
   const awake = () => !win.isDestroyed() && win.isVisible() && !win.isMinimized()
   async function report() {
@@ -109,7 +114,7 @@ export async function openTools(options, origin, chatSession) {
     const project = roots?.view()
     if (project)
       project.enabled = project.enabled.filter((name) => catalog.some((item) => item.name === name))
-    return { epoch, hint, visible, expanded, ...project }
+    return { epoch, hint, visible, expanded, tray: tray.active(), ...project }
   }
   function layout() {
     if (win.isDestroyed()) return
@@ -131,6 +136,7 @@ export async function openTools(options, origin, chatSession) {
     ;(visible ? wc : chat.webContents).focus()
   }
   function reset() {
+    tray.disable()
     release()
     roots = requests = hint = undefined
     visible = false
@@ -155,6 +161,7 @@ export async function openTools(options, origin, chatSession) {
     if (!source(event, chat.webContents) || !event.senderFrame.url.startsWith(origin + '/')) return
     if (!data || ![data.user, data.project, data.session].every(label)) return reset()
     const { user, project, session } = data
+    if (user !== hint?.user || project !== hint?.project) tray.disable()
     const switched =
       !hint || user !== hint.user || project !== hint.project || session !== hint.session
     if (switched) {
@@ -217,6 +224,13 @@ export async function openTools(options, origin, chatSession) {
     if (action !== 'desktop' && action !== 'request' && !current()) throw Error('请先打开本机工具')
     if (action === 'diagnostics') {
       return report()
+    }
+    if (action === 'tray') {
+      if (args[0] === true) await tray.enable(current)
+      else if (args[0] === false) tray.disable()
+      else throw Error('收起设置无效')
+      if (current()) send('state', snapshot())
+      return
     }
     if (action === 'fold' && visible) {
       width = roots.view().preferences.width
@@ -392,6 +406,7 @@ export async function openTools(options, origin, chatSession) {
   ipcMain.on('vo:toggle', remoteToggle)
   ipcMain.handle('vo:tools', dispatch)
   win.on('closed', () => {
+    tray.dispose()
     release()
     ipcMain.removeHandler('vo:tools')
     ipcMain.off('vo:terminal-intent', gesture)

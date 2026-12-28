@@ -4,8 +4,9 @@ import { catalog } from 'pinned-panels'
 
 const installed = (name) => catalog.some((item) => item.name === name)
 
-export function Preferences({ initial, busy, save, report }) {
+export function Preferences({ initial, busy, save, report, tray, toggleTray }) {
   const [draft, edit] = useState(initial)
+  const [waiting, pending] = useState(false)
   const [message, status] = useState('')
   useEffect(() => edit((previous) => ({ ...previous, theme: initial.theme })), [initial.theme])
   const set = (name, value) => {
@@ -88,6 +89,29 @@ export function Preferences({ initial, busy, save, report }) {
         {message && <small role="status">{message}</small>}
       </form>
       <div className="desktop-mode">
+        <div className="controls">
+          <b>关闭时收起</b>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              pending(true)
+              try {
+                await toggleTray(!tray)
+              } finally {
+                pending(false)
+              }
+            }}
+          >
+            {tray ? '停用收起' : '启用收起'}
+          </button>
+        </div>
+        <small role="status">
+          {waiting
+            ? '等待本机确认…'
+            : (tray ? '仅当前账号和项目，本次运行有效。' : '当前关闭即退出。') +
+              '退出桌面后，独立 Host 继续运行。'}
+        </small>
         <button type="button" disabled={busy} onClick={report}>
           查看桌面诊断
         </button>

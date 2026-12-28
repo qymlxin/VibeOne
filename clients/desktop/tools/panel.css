@@ -612,6 +612,13 @@ small,
   margin-top: 8px;
   border-top: 1px solid var(--border);
 }
+.desktop-mode .controls button {
+  background: var(--surface-elevated);
+}
+.desktop-mode .controls button:hover {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
 .plugin-filter {
   width: 100%;
   font-size: 12px;

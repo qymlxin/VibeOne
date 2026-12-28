@@ -150,29 +150,42 @@ try {
   assert.equal(await panel.locator('.plugin').count(), 1)
   await panel.getByLabel('筛选本机插件').fill('')
   await panel.getByText('本机偏好设置', { exact: true }).click()
-  const inspection = await app.evaluateHandle(({ dialog }) => {
-    const previous = dialog.showMessageBox
-    const answer = Promise.withResolvers()
-    dialog.showMessageBox = async (_win, info) => {
-      dialog.showMessageBox = previous
-      answer.resolve(info)
-      return { response: 0 }
+  async function inspectDialog(label) {
+    const inspection = await app.evaluateHandle(({ dialog }) => {
+      const previous = dialog.showMessageBox
+      const answer = Promise.withResolvers()
+      dialog.showMessageBox = async (_win, info) => {
+        dialog.showMessageBox = previous
+        answer.resolve(info)
+        return { response: 0 }
+      }
+      return { result: answer.promise }
+    })
+    try {
+      await click(label)
+      return await Promise.race([
+        inspection.evaluate((value) => value.result),
+        wait(4500).then(() => {
+          throw Error('Desktop dialog did not open')
+        }),
+      ])
+    } finally {
+      await inspection.dispose()
     }
-    return { result: answer.promise }
-  })
-  await click('查看桌面诊断')
-  const report = await Promise.race([
-    inspection.evaluate((value) => value.result),
-    wait(4500).then(() => {
-      throw Error('Desktop diagnostics dialog did not open')
-    }),
-  ])
+  }
+  const report = await inspectDialog('查看桌面诊断')
   assert.equal(report.message, '桌面诊断')
   assert.match(report.detail, /可用插件 9 · 终端 0 · 网页 0/)
   assert.ok(
     ![project, origin, 'tester', '工程 one'].some((s) => JSON.stringify(report).includes(s)),
   )
-  await inspection.dispose()
+  const tray = await inspectDialog('启用收起')
+  assert.match(tray.message, /关闭窗口时收起/)
+  assert.match(tray.detail, /独立 Host 继续运行/)
+  assert.equal(tray.defaultId, 0)
+  assert.equal(tray.cancelId, 0)
+  assert.equal(await panel.evaluate(async () => (await localPanel.call('state')).tray), false)
+  assert.notEqual(await chat.evaluate(() => globalThis.Notification?.permission), 'granted')
   await panel.getByLabel('终端字号').fill('14')
   await panel.getByLabel('强调色').selectOption('teal')
   await click('保存偏好')
