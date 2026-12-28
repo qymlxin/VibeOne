@@ -1045,3 +1045,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Added plain-text table entries with named cells, frozen headers, bounded rows and columns, confirmation before dropping content and manual tab-separated copying. The real staged workbench passed the 320 px dark theme edit, conflict, search, copy and erase checks.
 - The notebook uses the existing local grant. The disposable Chrome scenario exercised real competing tabs, retained data and deletion.
 - Plan administrator confirmation against an exact title, timestamp and turn count with receipt replay, protected imports and database-only cleanup. The synthetic prototype passed keyboard, cancellation, conflicts and both themes at 320 to 1100 px.
+- Nine starter drafts keep the input anchored, preserve effort and existing text, and never send. Both Hosts passed compact and desktop first-use, keyboard navigation, notebook and team tests.

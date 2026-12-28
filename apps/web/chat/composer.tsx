@@ -24,6 +24,7 @@ import {
 import { Recipients, ConfirmDispatch, EffortSelect } from './dispatch.tsx'
 import { ImageDraft } from './pictures.tsx'
 import { prepare } from './images.ts'
+import { Starter } from './starter.tsx'
 import { Avatar } from './avatar.tsx'
 import type { Apply } from './ui.tsx'
 // Only explicit mentions and handoffs pin the recipient. Plain drafts follow
@@ -239,234 +240,255 @@ export function Composer({
     )
   }
   return (
-    <div className="compose read">
-      {panel === 'choose' && (
-        <Recipients
-          {...{ agents, ids, engines, busy, capacity }}
-          close={() => display(undefined)}
-          choose={(next) => {
-            display(undefined)
-            change(
-              { ...draft, agentId: next[0], recipients: next.length > 1 ? next : undefined },
-              draft.text.length,
-            )
+    <>
+      {!session.turnCount && (
+        <Starter
+          title="从一个目标开始"
+          members={receivers}
+          engines={engines}
+          effort={draft.effort}
+          disabled={busy || reading}
+          insert={(value) => {
+            try {
+              drafts.insert?.(value)
+            } catch (e) {
+              warn(e instanceof Error ? e.message : '未能插入草稿。')
+            }
           }}
         />
       )}
-      {panel === 'confirm' && (
-        <ConfirmDispatch
-          agents={receivers}
-          {...{ busy, engines, valid }}
-          text={draft.text.trim()}
-          effort={draft.effort}
-          images={draft.images?.length ?? 0}
-          close={() => display(undefined)}
-          send={submit}
-        />
-      )}
-      <div
-        className={'box' + (expanded ? ' expanded' : '')}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault()
-          void attach(e.dataTransfer.files)
-        }}
-      >
-        {reading && <small role="status">正在准备附件…</small>}
-        {!!draft.images?.length && (
-          <ImageDraft
-            images={draft.images}
-            busy={busy || reading}
-            remove={(i) => {
-              const images = draft.images!.filter((_, j) => i !== j)
-              change({ ...draft, images: images.length ? images : undefined })
+      <div className="compose read">
+        {panel === 'choose' && (
+          <Recipients
+            {...{ agents, ids, engines, busy, capacity }}
+            close={() => display(undefined)}
+            choose={(next) => {
+              display(undefined)
+              change(
+                { ...draft, agentId: next[0], recipients: next.length > 1 ? next : undefined },
+                draft.text.length,
+              )
             }}
           />
         )}
-        {suggest && (
-          <div
-            className="suggestions"
-            role="listbox"
-            aria-label={suggest.kind === '@' ? '会话成员' : '提示模板'}
-          >
-            {options.map((o, i) => (
-              <button
-                type="button"
-                key={o.label}
-                id={'candidate-' + i}
-                role="option"
-                aria-selected={i === index}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => choose(o)}
-              >
-                {o.agent && <Avatar agent={o.agent} />}
-                <span className="cut">{o.label}</span>
-                <small>{o.detail}</small>
-              </button>
-            ))}
-            {!options.length && <small>无匹配项，按 Esc 继续输入</small>}
-          </div>
+        {panel === 'confirm' && (
+          <ConfirmDispatch
+            agents={receivers}
+            {...{ busy, engines, valid }}
+            text={draft.text.trim()}
+            effort={draft.effort}
+            images={draft.images?.length ?? 0}
+            close={() => display(undefined)}
+            send={submit}
+          />
         )}
-        <button
-          className="icon compose-expand"
-          aria-label={expanded ? '收起输入区' : '展开输入区'}
-          title={expanded ? '收起输入区' : '展开输入区'}
-          onClick={() => {
-            expand(!expanded)
-            input.current?.focus()
+        <div
+          className={'box' + (expanded ? ' expanded' : '')}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            void attach(e.dataTransfer.files)
           }}
         >
-          {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-        </button>
-        <textarea
-          aria-label="消息"
-          ref={input}
-          value={draft.text}
-          aria-autocomplete="list"
-          aria-activedescendant={options[index] ? 'candidate-' + index : undefined}
-          onPaste={(e) => {
-            if (e.clipboardData.files.length) {
-              e.preventDefault()
-              void attach(e.clipboardData.files)
-            }
-          }}
-          onChange={(e) => update(e.target.value, e.target.selectionStart)}
-          placeholder="输入消息，@ 选择成员，/ 查看模板"
-          onClick={(e) => {
-            show(trigger(draft.text, e.currentTarget.selectionStart))
-            pick(0)
-          }}
-          onBlur={() => show(undefined)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing || e.keyCode === 229) return
-            if (suggest) {
-              if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+          {reading && <small role="status">正在准备附件…</small>}
+          {!!draft.images?.length && (
+            <ImageDraft
+              images={draft.images}
+              busy={busy || reading}
+              remove={(i) => {
+                const images = draft.images!.filter((_, j) => i !== j)
+                change({ ...draft, images: images.length ? images : undefined })
+              }}
+            />
+          )}
+          {suggest && (
+            <div
+              className="suggestions"
+              role="listbox"
+              aria-label={suggest.kind === '@' ? '会话成员' : '提示模板'}
+            >
+              {options.map((o, i) => (
+                <button
+                  type="button"
+                  key={o.label}
+                  id={'candidate-' + i}
+                  role="option"
+                  aria-selected={i === index}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => choose(o)}
+                >
+                  {o.agent && <Avatar agent={o.agent} />}
+                  <span className="cut">{o.label}</span>
+                  <small>{o.detail}</small>
+                </button>
+              ))}
+              {!options.length && <small>无匹配项，按 Esc 继续输入</small>}
+            </div>
+          )}
+          <button
+            className="icon compose-expand"
+            aria-label={expanded ? '收起输入区' : '展开输入区'}
+            title={expanded ? '收起输入区' : '展开输入区'}
+            onClick={() => {
+              expand(!expanded)
+              input.current?.focus()
+            }}
+          >
+            {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+          <textarea
+            aria-label="消息"
+            ref={input}
+            value={draft.text}
+            aria-autocomplete="list"
+            aria-activedescendant={options[index] ? 'candidate-' + index : undefined}
+            onPaste={(e) => {
+              if (e.clipboardData.files.length) {
                 e.preventDefault()
-                const next =
-                  (index + (e.key === 'ArrowDown' ? 1 : -1) + options.length) %
-                  Math.max(options.length, 1)
-                pick(next)
-                document.getElementById('candidate-' + next)?.scrollIntoView({ block: 'nearest' })
-                return
+                void attach(e.clipboardData.files)
               }
-              if (e.key === 'Escape') {
+            }}
+            onChange={(e) => update(e.target.value, e.target.selectionStart)}
+            placeholder="输入消息，@ 成员，/ 模板"
+            onClick={(e) => {
+              show(trigger(draft.text, e.currentTarget.selectionStart))
+              pick(0)
+            }}
+            onBlur={() => show(undefined)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (suggest) {
+                if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
+                  e.preventDefault()
+                  const next =
+                    (index + (e.key === 'ArrowDown' ? 1 : -1) + options.length) %
+                    Math.max(options.length, 1)
+                  pick(next)
+                  document.getElementById('candidate-' + next)?.scrollIntoView({ block: 'nearest' })
+                  return
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  show(undefined)
+                  return
+                }
+                if (!e.shiftKey && (e.key === 'Enter' || (e.key === 'Tab' && options.length))) {
+                  e.preventDefault()
+                  if (options[index]) choose(options[index])
+                  return
+                }
+                if (['ArrowLeft', 'ArrowRight', 'End', 'Home'].includes(e.key)) show(undefined)
+              }
+              if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
-                show(undefined)
-                return
+                if (!e.repeat) send()
               }
-              if (!e.shiftKey && (e.key === 'Enter' || (e.key === 'Tab' && options.length))) {
-                e.preventDefault()
-                if (options[index]) choose(options[index])
-                return
-              }
-              if (['ArrowLeft', 'ArrowRight', 'End', 'Home'].includes(e.key)) show(undefined)
-            }
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              if (!e.repeat) send()
-            }
-          }}
-        />
-        <div className="row compose-actions">
-          <input
-            hidden
-            type="file"
-            multiple
-            ref={file}
-            onChange={(e) => {
-              void attach(e.target.files)
-              e.target.value = ''
             }}
           />
-          <button
-            className="icon"
-            title="添加文本或图片 · 可拖入或粘贴"
-            aria-label="添加附件"
-            disabled={busy || reading}
-            onClick={() => file.current?.click()}
-          >
-            <Paperclip />
-          </button>
-          <button
-            className="icon"
-            title="提示模板"
-            aria-label="提示模板"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => menu('/')}
-          >
-            <Slash />
-          </button>
-          <button
-            className="target"
-            aria-label={
-              multi
-                ? '选择单人，当前 ' + ids.length + ' 人'
-                : current
-                  ? '选择成员，当前 ' + current.name
-                  : '重新选择成员'
-            }
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => menu('@')}
-          >
-            <AtSign />
-            <span className="cut">
-              {multi ? ids.length + ' 人' : (current?.name ?? '请选择成员')}
-            </span>
-            <ChevronDown size={13} />
-          </button>
-          {(agents.length > 1 || multi) && (
+          <div className="row compose-actions">
+            <input
+              hidden
+              type="file"
+              multiple
+              ref={file}
+              onChange={(e) => {
+                void attach(e.target.files)
+                e.target.value = ''
+              }}
+            />
             <button
-              className="icon multiple"
-              title="多人指派"
-              aria-label="选择多位接收者"
-              aria-pressed={multi}
-              onClick={() => display('choose')}
+              className="icon"
+              title="添加文本或图片 · 可拖入或粘贴"
+              aria-label="添加附件"
+              disabled={busy || reading}
+              onClick={() => file.current?.click()}
             >
-              <UsersRound />
+              <Paperclip />
             </button>
-          )}
-          <EffortSelect effort={draft.effort} onChange={(effort) => change({ ...draft, effort })} />
-          {extras}
-          <span className="grow" />
-          {length > 25000 && (
-            <small className={length > 32000 ? 'danger' : ''}>{length}/32000</small>
-          )}
-          <button
-            className="send icon"
-            aria-label="发送"
-            title="Enter 发送 · Shift+Enter 换行"
-            disabled={!valid}
-            onClick={send}
-          >
-            <ArrowUp />
-          </button>
+            <button
+              className="icon"
+              title="提示模板"
+              aria-label="提示模板"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => menu('/')}
+            >
+              <Slash />
+            </button>
+            <button
+              className="target"
+              aria-label={
+                multi
+                  ? '选择单人，当前 ' + ids.length + ' 人'
+                  : current
+                    ? '选择成员，当前 ' + current.name
+                    : '重新选择成员'
+              }
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => menu('@')}
+            >
+              <AtSign />
+              <span className="cut">
+                {multi ? ids.length + ' 人' : (current?.name ?? '请选择成员')}
+              </span>
+              <ChevronDown size={13} />
+            </button>
+            {(agents.length > 1 || multi) && (
+              <button
+                className="icon multiple"
+                title="多人指派"
+                aria-label="选择多位接收者"
+                aria-pressed={multi}
+                onClick={() => display('choose')}
+              >
+                <UsersRound />
+              </button>
+            )}
+            <EffortSelect
+              effort={draft.effort}
+              onChange={(effort) => change({ ...draft, effort })}
+            />
+            {extras}
+            <span className="grow" />
+            {length > 25000 && (
+              <small className={length > 32000 ? 'danger' : ''}>{length}/32000</small>
+            )}
+            <button
+              className="send icon"
+              aria-label="发送"
+              title="Enter 发送 · Shift+Enter 换行"
+              disabled={!valid}
+              onClick={send}
+            >
+              <ArrowUp />
+            </button>
+          </div>
         </div>
+        {problem && (
+          <div className="error" role="alert">
+            {problem}
+            <button className="icon" aria-label="关闭提示" onClick={() => warn('')}>
+              <X />
+            </button>
+          </div>
+        )}
+        {ids.length > capacity && (
+          <small role="status">
+            还可排队 {capacity} 条，当前需要 {ids.length} 条。
+          </small>
+        )}
+        {matched && current ? (
+          <small className="foot">
+            {local ? '本地' : '服务端'} Host ·{' '}
+            {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
+            {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
+            {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
+          </small>
+        ) : (
+          <small className="foot danger" role="alert">
+            原接收者已离开这场对话，请用 @ 重新选择成员。
+          </small>
+        )}
       </div>
-      {problem && (
-        <div className="error" role="alert">
-          {problem}
-          <button className="icon" aria-label="关闭提示" onClick={() => warn('')}>
-            <X />
-          </button>
-        </div>
-      )}
-      {ids.length > capacity && (
-        <small role="status">
-          还可排队 {capacity} 条，当前需要 {ids.length} 条。
-        </small>
-      )}
-      {matched && current ? (
-        <small className="foot">
-          {local ? '本地' : '服务端'} Host ·{' '}
-          {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
-          {session.paused ? '队列暂停' : online ? '在线' : '离线，上线后执行'} ·{' '}
-          {session.queued ? session.queued + ' 条排队 · ' : ''}执行可能计费
-        </small>
-      ) : (
-        <small className="foot danger" role="alert">
-          原接收者已离开这场对话，请用 @ 重新选择成员。
-        </small>
-      )}
-    </div>
+    </>
   )
 }

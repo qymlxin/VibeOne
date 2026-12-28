@@ -43,6 +43,7 @@ import { QueuePanel } from './queue.tsx'
 import { Lookup } from './lookup.tsx'
 import { useReading, WindowBar } from './locate.tsx'
 import { Library } from './library.tsx'
+import { Starter } from './starter.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
 import { Composer, Drafts } from './composer.tsx'
@@ -55,6 +56,7 @@ const titles = {
   team: '团队预设',
   start: '新建对话',
   fork: '从引用新建对话',
+  kickoff: '从模板新建对话',
   library: '个人资料库',
   queue: '执行队列',
   inbox: '我的待办',
@@ -209,7 +211,7 @@ export function Workspace({
   function dialog(next?: Modal) {
     if (lock.current) return
     if (!next || next === 'apps') apps.clear()
-    if (next !== 'fork') quote('')
+    if (next !== 'fork' && next !== 'kickoff') quote('')
     setModal(next)
     filter('')
     warn('')
@@ -583,25 +585,41 @@ export function Workspace({
           ) : space.isPending ? (
             <p className="center">正在加载项目…</p>
           ) : !session ? (
-            <div className="welcome">
-              {agents[0] && <Avatar agent={agents[0]} animated />}
-              <h1>在 {project.name} 开始对话</h1>
-              <p>{writable ? '与管家聊聊，或邀请不同角色组成会话组。' : '暂无可查看的对话。'}</p>
-              {writable && space.data && (
-                <div className="row">
+            writable && space.data ? (
+              <Starter
+                title={'在 ' + project.name + ' 开始对话'}
+                members={agents.filter((a) => a.fixed).slice(0, 1)}
+                engines={space.data.engines}
+                insert={(text) => {
+                  quote(text)
+                  dialog('kickoff')
+                }}
+              >
+                <div className="row wrap">
                   <button className="primary" onClick={() => start()}>
                     <SquarePen />
                     新建对话
                   </button>
                   {admin && (
-                    <button onClick={() => edit()}>
-                      <Plus />
-                      创建成员
-                    </button>
+                    <>
+                      <button onClick={() => dialog('team')}>
+                        <UsersRound />
+                        团队预设
+                      </button>
+                      <button onClick={() => edit()}>
+                        <Plus />
+                        创建成员
+                      </button>
+                    </>
                   )}
                 </div>
-              )}
-            </div>
+              </Starter>
+            ) : (
+              <div className="welcome">
+                <h1>在 {project.name} 开始对话</h1>
+                <p>暂无可查看的对话。</p>
+              </div>
+            )
           ) : (
             <>
               {history.error && (
@@ -623,17 +641,19 @@ export function Workspace({
                 {history.pending ? (
                   <p className="center">正在读取对话…</p>
                 ) : !session.turnCount && !reading.point ? (
-                  <div className="greeting">
-                    {members.map((a) => (
-                      <Avatar key={a.id} agent={a} animated />
-                    ))}
-                    <h1>{session.title}</h1>
-                    <p>
-                      {members.length > 1
-                        ? '用 @ 指定接收消息的成员，各自保留独立上下文。'
-                        : members[0]?.role}
-                    </p>
-                  </div>
+                  canSend ? null : (
+                    <div className="greeting">
+                      {members.map((a) => (
+                        <Avatar key={a.id} agent={a} animated />
+                      ))}
+                      <h1>{session.title}</h1>
+                      <p>
+                        {members.length > 1
+                          ? '用 @ 指定接收消息的成员，各自保留独立上下文。'
+                          : members[0]?.role}
+                      </p>
+                    </div>
+                  )
                 ) : (
                   <Transcript
                     key={pid + ':' + session.id + (reading.point ? ':history' : '')}
@@ -793,9 +813,16 @@ export function Workspace({
                 }}
               />
             )}
-            {modal === 'fork' && writable && quotation && (
+            {(modal === 'fork' || modal === 'kickoff') && writable && quotation && (
               <>
-                <small>新对话使用独立上下文。确认成员后，引用将放入新草稿。</small>
+                {modal === 'kickoff' ? (
+                  <>
+                    <small>确认会话后可继续编辑模板，不会自动发送。</small>
+                    <p className="outgoing-text">{quotation}</p>
+                  </>
+                ) : (
+                  <small>新对话使用独立上下文。确认成员后，引用将放入新草稿。</small>
+                )}
                 <Start
                   initial="steward"
                   {...{ agents, apply, busy }}
