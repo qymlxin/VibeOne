@@ -342,3 +342,6 @@ mod catalog;
 
 #[path = "cases/personal.rs"]
 mod personal;
+
+#[path = "cases/decisions.rs"]
+mod decisions;

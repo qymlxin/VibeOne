@@ -1,6 +1,7 @@
 //! Independent terminal access point for a running Host v1.
 mod catalog;
 mod commands;
+mod decisions;
 mod host;
 mod library;
 mod personal;
@@ -39,6 +40,7 @@ const HELP: &str = "vibeone-chat [--retry UUID] COMMAND
   reset PROJECT SESSION --forget-context
   clear PROJECT SESSION TOTAL_TURN_COUNT
   cancel PROJECT TURN
+  inbox PROJECT
   queue PROJECT SESSION
   order PROJECT SESSION CURRENT_TURNS NEW_TURNS
   revise PROJECT TURN < change.json
@@ -258,6 +260,7 @@ async fn run(args: &[String]) -> Result<()> {
         (cmd @ ("library" | "document"), args) => {
             return library::read(&client, &me.host, &access.role, cmd, args).await;
         }
+        ("inbox", []) => return decisions::show(&client).await,
         ("queue", [id]) => return commands::queue::show(&client, id).await,
         ("history", [id, tail @ ..]) if tail.len() <= 1 => {
             let page = client.page(id, tail.first().map(String::as_str)).await?;
