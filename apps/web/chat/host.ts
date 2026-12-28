@@ -37,7 +37,15 @@ export type Turn = {
   usage?: { input: number; output: number }
 }
 export type History = { session: Session; turns: Turn[]; hasMore: boolean }
+export type ResponseValue = { choices: number[] } | { text: string }
 export type Command =
+  | {
+      type: 'turn.respond'
+      id: string
+      requestId: string
+      allow: boolean
+      answers?: ResponseValue[]
+    }
   | { type: 'agent.create'; name: string; role: string; engine: Engine }
   | { type: 'agent.edit'; id: string; name: string; role: string }
   | { type: 'agent.remove' | 'turn.cancel' | 'session.reset'; id: string }
@@ -147,8 +155,14 @@ export class Host {
   }
   async command(project: string, command: Command) {
     const body = JSON.stringify(command),
-      receipt = project + '\n' + body
+      receipt =
+        project +
+        ':' +
+        Array.from(
+          new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body))),
+        ).join('.')
     const key = this.#pending.get(receipt) ?? crypto.randomUUID()
+    // Never hold answers, images or pasted text while waiting for a retry.
     this.#pending.set(receipt, key)
     try {
       const result = await this.#request<{ id: string }>(

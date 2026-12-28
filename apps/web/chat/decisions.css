@@ -1,0 +1,151 @@
+.decision-panel,
+.decision-request,
+.decision-file,
+.decision-panel fieldset {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.decision-request strong,
+.decision-panel > p,
+.decision-panel summary,
+.decision-log {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.decision-request [role='timer'] {
+  font:
+    600 12px 'JetBrains Mono',
+    monospace;
+  color: var(--selected-fg);
+}
+.decision-request > small {
+  margin-top: -10px;
+}
+.decision-panel p {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.decision-file,
+.decision-panel fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  gap: 6px;
+}
+.decision-file code {
+  font:
+    13px/1.65 'JetBrains Mono',
+    monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.decision-file p {
+  color: var(--fg);
+  padding-top: 4px;
+}
+.decision-panel fieldset {
+  padding: 10px;
+  background: transparent;
+}
+.decision-panel legend {
+  max-width: 100%;
+  font-weight: 600;
+  font-size: 14px;
+  padding-inline: 5px;
+}
+.decision-panel legend span {
+  color: var(--selected-fg);
+}
+.decision-panel legend small {
+  font-weight: 400;
+}
+.decision-panel .decision-choice {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  color: var(--fg);
+  padding: 7px 8px;
+  border-radius: 7px;
+}
+.decision-choice:hover {
+  background: var(--bg-subtle);
+}
+.decision-choice:has(:checked) {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.decision-panel .decision-choice input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+.decision-choice small,
+.decision-log small {
+  display: block;
+}
+.decision-log,
+.decision-panel summary {
+  justify-content: space-between;
+}
+.decision-log > small {
+  flex-shrink: 0;
+}
+.decision-panel details {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.decision-panel summary {
+  font-size: 13px;
+  cursor: pointer;
+}
+.decision-panel summary::-webkit-details-marker {
+  display: none;
+}
+.decision-panel details[open] svg {
+  transform: rotate(180deg);
+}
+.decision-log {
+  font-size: 13px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.decision-panel .actions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.decision-panel .actions button {
+  min-height: 36px;
+}
+.decision-count {
+  color: var(--selected-fg);
+  font-size: 12px;
+  margin-left: auto;
+  background: var(--selected);
+  padding: 0 6px;
+  border-radius: 8px;
+}
+.decision-questions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-right: 4px;
+  max-height: max(130px, calc(90dvh - 284px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  scroll-padding: 8px;
+}
+.decision-questions input {
+  scroll-margin: 8px;
+}

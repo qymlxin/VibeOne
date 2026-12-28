@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
+  Inbox,
   ArchiveRestore,
   LibraryBig,
   ListOrdered,
@@ -38,6 +39,7 @@ import {
 import { useTrajectoryDisplayMode, PRESET_ACCENTS } from './appearance.ts'
 import { Avatar, AvatarProject, AppearanceEditor, initials, tint } from './avatar.tsx'
 import { AgentForm, Rename, Roster, Start } from './forms.tsx'
+import { DecisionPanel, useInbox } from './decisions.tsx'
 import { PersonalProjects } from './projects.tsx'
 import { DevicePanel } from './devices.tsx'
 import { QueuePanel } from './queue.tsx'
@@ -54,6 +56,7 @@ const titles = {
   fork: '从引用新建对话',
   library: '个人资料库',
   queue: '执行队列',
+  inbox: '我的待办',
   agent: '创建成员',
   edit: '编辑成员',
   rename: '重命名对话',
@@ -156,6 +159,19 @@ export function Workspace({
   const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
   const sid = session?.id
   const history = useHistory(host, pid, session)
+  const inbox = useInbox(
+    host,
+    pid,
+    profile.user.id,
+    writable &&
+      active.some(
+        (s) =>
+          s.active &&
+          s.agentIds.some((id) => agents.some((a) => a.id === id && a.engine === 'claude')),
+      ),
+    writable && modal === 'inbox',
+  )
+  const pending = !inbox.isError ? inbox.data?.items[0] : undefined
   const desktop = window.vibeonePanel
   const revision = session && !session.active ? session.updatedAt : 0
   useEffect(() => {
@@ -269,6 +285,8 @@ export function Workspace({
     warn('')
     try {
       const result = await host.command(pid, command)
+      if (command.type === 'turn.respond')
+        await cache.invalidateQueries({ queryKey: ['inbox', pid] })
       await cache.invalidateQueries({ queryKey: ['space', pid] })
       if (sid && command.type.startsWith('turn.'))
         void cache.invalidateQueries({ queryKey: ['history', pid, sid] })
@@ -278,7 +296,16 @@ export function Workspace({
       dialog()
       after?.(result)
     } catch (e) {
-      if (
+      if (command.type === 'turn.respond') {
+        void cache.invalidateQueries({ queryKey: ['inbox', pid] })
+        warn(
+          e instanceof HostError && e.status === 409
+            ? '请求已变化或过期，未提交。请核对最新状态。'
+            : e instanceof Error
+              ? e.message
+              : '未收到回执，请核对处理记录。',
+        )
+      } else if (
         e instanceof HostError &&
         e.status === 409 &&
         (command.type === 'turn.revise' || command.type === 'session.order')
@@ -428,6 +455,12 @@ export function Workspace({
         {list(true)}
         {list(false)}
       </div>
+      {writable && (
+        <button onClick={() => dialog('inbox')} aria-label="我的待办">
+          <Inbox />
+          我的待办{pending && <span className="decision-count">1</span>}
+        </button>
+      )}
       <button onClick={() => dialog('apps')}>
         <Puzzle />
         项目插件
@@ -609,6 +642,12 @@ export function Workspace({
                   历史未同步 <button onClick={() => void history.refresh()}>重试</button>
                 </div>
               )}
+              {pending && pending.sessionId === sid && (
+                <div className="banner" role="status">
+                  Claude Code 正在等待你确认
+                  <button onClick={() => dialog('inbox')}>查看待办</button>
+                </div>
+              )}
               {session.paused && !session.archived && (
                 <div className="banner">队列已暂停。{writable && pause(session)}</div>
               )}
@@ -697,6 +736,15 @@ export function Workspace({
               modal === 'share' ||
               modal === 'panel') &&
               apps.render(modal, dialog)}
+            {modal === 'inbox' && writable && (
+              <DecisionPanel
+                {...{ inbox, sessions, apply, busy }}
+                member={(id) =>
+                  agents.find((a) => a.id === history.turns.find((t) => t.id === id)?.agentId)?.name
+                }
+                done={() => notify('已提交，执行结果请查看会话。')}
+              />
+            )}
             {modal === 'drawer' && sidebar}
             {modal === 'details' && inspector}
             {modal === 'projects' && (

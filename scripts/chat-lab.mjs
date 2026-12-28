@@ -215,6 +215,7 @@ try {
         console.log(kind, 'HTTP contract passed')
         await verifyNode(env)
         console.log(kind, 'SDK doubles passed')
+        await (await import('./chat-inbox.mjs')).verifyInbox(env)
         await verifyBrowser(env)
         const { verifyLibrary } = await import('./chat-library.mjs')
         await verifyLibrary(env)
