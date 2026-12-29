@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>本机智能体 · 写入授权原型</title>
+<link rel="stylesheet" href="../../../clients/desktop/quick/setup.css">
+<style>
+body{background:var(--page)}main{background:var(--card)}.permit{display:flex;gap:9px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer}
+.permit:has(:checked){background:var(--tint);border-radius:0 0 12px 12px}
+.permit input{margin:1px 0}.permit b{display:block}
+dialog{color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(420px,92vw);overflow-wrap:anywhere}
+dialog::backdrop{background:#0005}dialog footer{margin-top:16px}dialog h2{font-size:17px;margin-top:0}dialog p{margin:8px 0}.box{padding:12px;background:var(--page);border-radius:10px}
+</style>
+<main>
+<header><div class="inline"><img width="26" src="../../../assets/brand/vibeone-app-icon.svg" alt=""><b>VibeOne</b><span>个人版</span></div><button class="link" id="refresh">重新检测</button></header>
+<div class="scroll">
+<h1>本机智能体</h1><p>个人工作区 · 仅处理本次启用后发送的新消息。</p>
+<h2>选择智能体</h2><div class="block">
+<label class="line"><span class="tile">›_</span><span class="fill"><b>Codex</b><span class="caption">由官方运行时使用本机认证。</span></span><input type="checkbox" checked disabled></label>
+<div class="line"><span class="tile neutral">C</span><span class="fill"><b>Claude Code</b><span class="caption">仅用本人的开发者 API Key。</span></span></div>
+</div>
+<h2>工作目录</h2>
+<section class="block">
+<div class="line"><div class="fill"><b id="path">专用空白目录</b><p id="mode">只读 · 选择你信任的 Git 工作副本</p></div><button class="link" id="pick">选取目录</button></div>
+<label class="permit" hidden><input type="checkbox" id="write"><span class="fill"><b>本次允许修改代码</b><span class="caption">启用前需本机确认。切换目录或权限后，请新建对话。</span></span></label>
+</section>
+<p id="issue" role="status"></p>
+</div>
+<p class="notice">发送消息可能产生费用。不会自动发送旧消息。</p>
+<footer><button id="later">稍后设置</button><button class="primary" id="enable">启用并进入</button></footer>
+</main>
+<dialog aria-labelledby="check"><h2 id="check">允许本次修改代码？</h2>
+<div class="box">个人工作区 · VO<br><bdi>/Users/demo/code/sample</bdi></div>
+<p>仅限本次启用后在该项目发送的消息。Codex 可新增、修改和删除文件，不逐文件询问。Claude Code 的写入需逐次确认。</p>
+<p>建议先提交或备份。停用或退出会撤销权限，已写入的内容会保留。</p>
+<footer><button autofocus id="no">取消</button><button id="yes" class="primary">允许本次修改</button></footer>
+</dialog>
+<script>
+const $=s=>document.querySelector(s), w=$('#write'),go=$('#enable'),modal=$('dialog')
+const path='/Users/demo/code/sample'
+let active=false
+function paint(){
+  go.textContent=active?'停用智能体':w.checked?'核对写入权限':'启用并进入'
+  $('#mode').textContent=active?(w.checked?'本次可修改代码':'本次只读'):(w.checked?'等待本机确认':'只读 · 选择你信任的 Git 工作副本')
+  $('h1').textContent=active?'已启用本机执行':'本机智能体'
+  $('.permit').hidden=active||$('#path').textContent!==path
+  $('#pick').hidden=active;$('#refresh').disabled=active
+  $('.notice').textContent=active?'停用会中断当前执行并撤销授权。':w.checked?'Codex 可新增、修改和删除文件，不逐文件询问。请先提交或备份。':'发送消息可能产生费用。不会自动发送旧消息。'
+}
+function reset(){w.checked=false;active=false;$('#issue').textContent='';paint()}
+$('#pick').onclick=()=>{$('#path').textContent=path;reset()}
+$('#refresh').onclick=reset
+w.onchange=()=>{$('#issue').textContent='';paint()}
+go.onclick=()=>{if(active){$('#path').textContent='专用空白目录';reset()}else if(w.checked)modal.showModal();else{active=true;paint()}}
+$('#no').onclick=()=>modal.close()
+$('#yes').onclick=()=>{active=true;modal.close()}
+modal.onclose=()=>{if(!active){reset();$('#issue').textContent='已取消写入授权，未启用智能体。';w.focus()}paint()}
+$('#later').onclick=reset
+</script>
+</html>
