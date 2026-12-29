@@ -17,3 +17,5 @@ Offer a diff for changed files. Reuse the comparison view with the originally op
 ## Checks
 
 Use the existing light and charcoal palette, one blue primary action, fine borders and visible focus rings. Wrap at 320 pixels and keep long lines inside their own scroll area. Use Playwright for themes, empty, oversize, offline retry, focus, prompts and cancellation. Test editing, review, refusal, conflict and saving in a disposable Git repository. Use doubles for all model activity.
+
+A sheet restores its trigger when closing leaves focus on the document. If the user has already returned to a field or opened another dialog, keep that newer focus. Check an immediate keyboard retry after a rejected create using both shortcuts. The draft must stay intact.
