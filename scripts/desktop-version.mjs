@@ -80,13 +80,23 @@ function retryMilestone(before, current) {
   const packaging =
     /^(?:clients\/desktop\/distribution\/[\w-]+\.mjs|scripts\/(?:desktop-version|chat-archive|chat-package|verify-chat-package|release-assets|release-files)\.mjs|\.github\/workflows\/chat\.yml)$/
   const supporting =
-    /^(?:docs\/.*\.md|MEMORY(?:\.zh-CN)?\.md|(?:clients\/desktop\/test|scripts)\/[\w-]+\.test\.mjs)$/
-  const paths = git('diff', '--no-renames', '--name-only', '-z', commit, 'HEAD', '--')
-    .split('\0')
-    .filter(Boolean)
+    /^(?:docs\/.*\.md|delivery\/docs\/(?:guides|design\/delivery)\/claim-recovery(?:\.zh-CN)?\.md|MEMORY(?:\.zh-CN)?\.md|(?:clients\/desktop\/test|scripts)\/[\w-]+\.test\.mjs)$/
+  const changed = (...options) =>
+    git('diff', '--no-renames', '--name-only', '-z', ...options, commit, 'HEAD', '--')
+      .split('\0')
+      .filter(Boolean)
+  const paths = changed()
+  // The optional kit ships this recovery command. Its repair and regression
+  // must both modify existing files. No other delivery code is eligible.
+  const recovery = ['delivery/scripts/claim-storage.ts', 'delivery/tests/claim-storage.test.ts']
+  const modified = new Set(changed('--diff-filter=M'))
+  const repaired = recovery.every((path) => modified.has(path))
   if (
     !paths.some((path) => packaging.test(path)) ||
-    paths.some((path) => !packaging.test(path) && !supporting.test(path))
+    paths.some(
+      (path) =>
+        !packaging.test(path) && !supporting.test(path) && !(repaired && recovery.includes(path)),
+    )
   )
     throw Error('Retry requires a packaging fix without product changes')
   console.log('Retrying unpublished desktop milestone', commit)

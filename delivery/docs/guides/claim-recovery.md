@@ -88,6 +88,8 @@ To return, stop the restored writer, reconcile any intervening writes and redepl
 
 ## Failures and scope of verification
 
+While a restore is running, `.vibeone-staging` reserves the target before snapshot verification. Another Job must stop even if no database is visible yet. If this directory remains after all Jobs finish, preserve the claim and investigate the logs before any cutover. A rejected proof can leave the claim empty when no output was created.
+
 Jobs run once, with no retry, a one-hour execution deadline and a one-day retention after termination. Preserve logs outside the Job. A duplicate ID or a nonempty target must be investigated. Use a fresh destination for another attempt. Never delete a WAL, journal or staging directory to bypass a failure. On journal detection return the original volume to the approved service under isolation, allow normal recovery and stop cleanly again. For key or digest mismatches, compare independent records and never fall back to unsigned recovery.
 
 `npm run verify:helm` checks both packaged charts locally. `npm run verify:installer` checks the offline downloads. With Helm 4.3.3 on a disposable ARM64 K3s 1.36.1 cluster, separate original, archive and restore claims used `local-path`. Signed backup, verification, drill and restore succeeded. A bad digest, repeated backup and repeated restore failed. Over HTTPS via Traefik Gateway API the same `SHOP-1` was readable after cutover and return. The restored event position was 2 versus 1 on the original, and the original PVC UID stayed constant. Customer storage, permissions, volume size, off-cluster recovery time and loss limits still require site acceptance.

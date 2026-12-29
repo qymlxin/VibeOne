@@ -11,6 +11,7 @@ import {
   symlinkSync,
   linkSync,
   readdirSync,
+  renameSync,
   lstatSync,
   appendFileSync,
 } from 'node:fs'
@@ -130,9 +131,14 @@ test('repeated Jobs never overwrite an occupied claim or trust an ambiguous reco
     await assert.rejects(() => read(action, 'e'.repeat(64)), /checksum/)
   }
   assert.deepEqual(readdirSync(base.target), [])
-  mkdirSync(join(base.target, '.vibeone-staging'))
+  const existing = join(base.target, '.vibeone-staging')
+  mkdirSync(existing)
   await assert.rejects(() => read('restore', sha), /empty claim/)
-  rmSync(join(base.target, '.vibeone-staging'), { recursive: true })
+  assert.deepEqual(readdirSync(existing), [])
+  writeFileSync(join(existing, 'interrupted'), 'preserve')
+  await assert.rejects(() => read('restore', sha), /empty claim/)
+  assert.equal(readFileSync(join(existing, 'interrupted'), 'utf8'), 'preserve')
+  rmSync(existing, { recursive: true })
   const results = await Promise.allSettled([read('restore', sha), read('restore', sha)])
   assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1)
   assert.deepEqual(readdirSync(base.target), [filename])
@@ -140,6 +146,48 @@ test('repeated Jobs never overwrite an occupied claim or trust an ambiguous reco
   await assert.rejects(() => read('drill', sha), /checksum/)
   unlinkSync(join(dir, 'manifest.sig'))
   await assert.rejects(() => read('verify', sha), /signature/)
+  clean()
+})
+
+test('restore reserves the claim before asynchronous snapshot reads', async (t) => {
+  const { base, backup, read, clean } = setup(t)
+  const sha = (await backup()).sha256!
+  const staging = join(base.target, '.vibeone-staging')
+  const first = read('restore', sha)
+  const reservation = lstatSync(staging, { throwIfNoEntry: false })
+  const results = await Promise.allSettled([first, read('restore', sha)])
+  assert.ok(reservation && reservation.isDirectory())
+  assert.equal(reservation.mode & 0o777, 0o700)
+  assert.equal(results[0].status, 'fulfilled')
+  assert.equal(results[1].status, 'rejected')
+  assert.match(results[1].reason.message, /empty claim/)
+  assert.deepEqual(readdirSync(base.target), [filename])
+  assert.equal(lstatSync(join(base.target, filename)).nlink, 1)
+  clean()
+})
+
+test('a rejected snapshot releases only its own empty reservation', async (t) => {
+  const { base, backup, read, clean } = setup(t)
+  await backup()
+  const staging = join(base.target, '.vibeone-staging')
+  await assert.rejects(read('restore', '0'.repeat(64)), /checksum/)
+  assert.deepEqual(readdirSync(base.target), [])
+  const rejected = assert.rejects(read('restore', '0'.repeat(64)), /checksum/)
+  writeFileSync(join(staging, 'interrupted'), 'preserve')
+  await rejected
+  assert.equal(readFileSync(join(staging, 'interrupted'), 'utf8'), 'preserve')
+  clean()
+})
+
+test('a failed restore never cleans up a replacement directory', async (t) => {
+  const { base, backup, read, clean } = setup(t)
+  await backup()
+  const staging = join(base.target, '.vibeone-staging')
+  const rejected = assert.rejects(read('restore', '0'.repeat(64)), /checksum/)
+  renameSync(staging, join(base.target, 'original'))
+  mkdirSync(staging)
+  await rejected
+  assert.deepEqual(readdirSync(staging), [])
   clean()
 })
 
