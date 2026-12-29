@@ -18,3 +18,9 @@ Keep the names, bytes and tags of published files. Use [GitHub asset labels](htt
 ## Verification
 
 Test the primary action, disclosures, Tab, Enter, long filenames and static failure text at 320, 390 and 1080 pixels in both themes. Mount the image read-only in a temporary directory. Check signatures, identities and versions of both separate apps. Exercise origin validation, terminal shutdown, origin isolation and an empty credential environment. Check Linux permissions, web builds and catalogs, the delivery archive revision and the combined checksums. No live accounts, production endpoints or user stores.
+
+## Repairing an unpublished milestone
+
+The first 0.5.1 build reached the final image check. [Apple's lipo implementation](https://github.com/apple-oss-distributions/cctools/blob/main/misc/lipo.c) can read every argument after `-verify_arch` as an architecture. Provide the input binary first. Exercise the same command on an actual arm64 executable in the desktop PR checks, then check both signed clients on the final mounted volume. An absent architecture must still fail.
+
+When a packaging fix needs new code, the maintainer may put `Release-Retry: <full milestone commit>` in the main merge message. Require the original version increase on main's first-parent history, an unchanged desktop version, no matching version tag and only packaging, verification or documentation changes. Ordinary commits, manual runs, tags and pull requests cannot activate this path. Run all four checks and rebuild all components together at the new revision. Reuse the unshipped version. Keep every published tag intact. For runner shortages, use the existing job retry with the original revision.
