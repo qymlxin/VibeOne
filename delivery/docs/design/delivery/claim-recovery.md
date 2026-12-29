@@ -20,6 +20,12 @@ Render the `vibeone-recovery` chart separately using an exact service digest. Ge
 
 4. **Restore** mounts only the read-only archive and a new, distinct, empty data claim. Restore to a private staging directory and verify holds. Publish the complete database by an exclusive same-volume hard link, then remove the staging link. An interrupted or repeated Job cannot replace existing work. Reject unsupported filesystems. Do not start a service. The operator confirms results and performs a separate single-writer cutover or return to the retained original.
 
+### Reserve the restore volume before reading the snapshot
+
+Two Jobs can both see an empty claim. If the second checksum finishes late, the first Job may already have published its database and removed its staging directory. The second Job can then recreate that directory and leave an extra copy. Reproduce this ordering with a delayed snapshot read on disposable data.
+
+Create `.vibeone-staging` exclusively with owner-only access before any asynchronous verification. Check the claim again after creating the directory to catch a previous publication between checks. Keep the existing restore routine and its fresh output directory inside that reservation. Publish one verified database with the same exclusive link and sync order. On failure, release only this Job's own empty reservation. Preserve interrupted, nonempty or pre-existing work for inspection. Confirm that the first call reserves the claim immediately, the second fails, a failed proof leaves the target clean and a successful restore leaves exactly one database. The planner and the Job interface stay unchanged.
+
 ## Interface before implementation
 
 In the Kubernetes / Helm installation form, place **备份与恢复** below the deployment method selector. Switch in place, preserving the draft and restoring keyboard focus on return. Reuse the same two-step header, four compact operation choices, form grid, right-hand summary and check list. On narrow screens the choices wrap to two columns and the summary follows the form. Show source, archive, destination impact and key purpose for the selected action. Accept only object names and digests. Start empty except shared deployment fields. Clear stale trust fields when switching action. Put errors beside the field with focus and explain how to retry a failed download. Recheck all fields before preview. Require an explicit checkbox before downloading JSON. Show only local Helm rendering commands.
