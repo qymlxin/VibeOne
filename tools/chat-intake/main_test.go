@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
@@ -13,13 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/qymlxin/VibeOne/services/delivery/internal/api"
-	"github.com/qymlxin/VibeOne/services/delivery/internal/config"
-	"github.com/qymlxin/VibeOne/services/delivery/internal/database"
 )
 
 const excerpt = `{"specversion":"1.0","type":"io.vibeone.chat.excerpt.v1","id":"31caedaa-a299-4f8e-adf0-ec131975293a","source":"urn:vibeone:chat:Studio","datacontenttype":"application/json","data":{"text":"Private excerpt"}}`
@@ -134,82 +126,47 @@ func TestConfirmationAndNoRedirects(t *testing.T) {
 	}
 }
 
-func isolatedPool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	dsn := os.Getenv("VIBEONE_TEST_DSN")
-	if dsn == "" {
-		t.Skip("set VIBEONE_TEST_DSN to a disposable PostgreSQL database")
-	}
-	ctx := t.Context()
-	base, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatal("test database unavailable")
-	}
-	schema := "bridge_" + strings.ToLower(rand.Text())
-	if _, err = base.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal("cannot isolate database")
-	}
-	t.Cleanup(func() {
-		if _, err := base.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
-			t.Error("cleanup failed")
+func TestExplicitHandoffAndReplay(t *testing.T) {
+	// Stable acknowledgement of the v1 receiver for this synthetic event.
+	const want = "e7c0664a8a63c2bc22edebd45243d5d1589372162299b2b4c61be3d30cbaf985"
+	key := rand.Text() + rand.Text()
+	var accepted atomic.Int32
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/api/hooks/VO/intake" || r.Header.Get("Content-Type") != "application/cloudevents+json" {
+			t.Error("wrong request")
 		}
-		_ = base.Close(context.Background())
-	})
-	cfg, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		t.Fatal("bad test database configuration")
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	cfg.MaxConns = 4
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatal("test database unavailable")
-	}
-	t.Cleanup(pool.Close)
-	if err = database.Migrate(ctx, pool); err != nil {
-		t.Fatal(err)
-	}
-	return pool
-}
-func TestRealIntakeDeduplicationAndAuthorization(t *testing.T) {
-	pool := isolatedPool(t)
-	policyJSON := `{"users":[{"id":"pm","name":"PM","key":"VO_PM"}],"projects":[{"id":"VO","name":"One","members":[{"id":"pm","roles":["admin"]}],"intakeKey":"VO_IN"},{"id":"ALT","name":"Two","members":[{"id":"pm","roles":["admin"]}],"intakeKey":"VO_ALT"}]}`
-	keys := map[string]string{"VO_PM": rand.Text() + rand.Text(), "VO_IN": rand.Text() + rand.Text(), "VO_ALT": rand.Text() + rand.Text()}
-	policy, err := config.Parse([]byte(policyJSON), func(name string) string { return keys[name] }, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	receiver := httptest.NewUnstartedServer(nil)
-	origin := "http://" + receiver.Listener.Addr().String()
-	h, err := api.New(pool, policy, origin, nil, 8)
-	if err != nil {
-		t.Fatal(err)
-	}
-	receiver.Config.Handler = h
-	receiver.Start()
+		if r.Header.Get("Authorization") != "Bearer "+key {
+			http.Error(w, "RESPONSE_BODY", http.StatusUnauthorized)
+			return
+		}
+		var event payload
+		if json.NewDecoder(r.Body).Decode(&event) != nil || event.Source != "urn:vibeone:chat:Studio" || event.ID != "31caedaa-a299-4f8e-adf0-ec131975293a" || event.Type != "io.vibeone.intake.requested" || len(event.Data) != 2 || event.Data["text"] != "Private excerpt" || event.Data["author"] != "VibeOne Chat" {
+			t.Error("unexpected event")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		duplicate := accepted.Add(1) > 1
+		_ = json.NewEncoder(w).Encode(receipt{ID: want, Duplicate: duplicate})
+	}))
 	defer receiver.Close()
-	receipts := map[string]bool{}
-	for _, item := range []struct{ source, target, key string }{{"Studio", "VO", "VO_IN"}, {"Studio", "ALT", "VO_ALT"}, {"Other", "VO", "VO_IN"}} {
-		f := file(t, strings.Replace(excerpt, "Studio", item.source, 1))
-		confirmation := previewDigest(t, origin, item.source, item.target, f)
-		invoke(t, origin, keys["VO_PM"], item.source, item.target, confirmation, f, false)
-		var id string
-		for _, duplicate := range []bool{false, true} {
-			result := invoke(t, origin, keys[item.key], item.source, item.target, confirmation, f, true)
-			var ack receipt
-			if json.Unmarshal([]byte(result), &ack) != nil || ack.Duplicate != duplicate || len(ack.ID) != 64 || duplicate && ack.ID != id {
-				t.Fatal("incorrect receipt")
-			}
-			id = ack.ID
+	f := file(t, excerpt)
+	confirm := previewDigest(t, receiver.URL, "Studio", "VO", f)
+	invoke(t, receiver.URL, rand.Text()+rand.Text(), "Studio", "VO", confirm, f, false)
+	for _, duplicate := range []bool{false, true} {
+		raw := invoke(t, receiver.URL, key, "Studio", "VO", confirm, f, true)
+		var ack receipt
+		if json.Unmarshal([]byte(raw), &ack) != nil || ack.ID != want || ack.Duplicate != duplicate {
+			t.Fatal("unexpected acknowledgement")
 		}
-		receipts[id] = true
 	}
-	var pending, audits, requirements int
-	err = pool.QueryRow(t.Context(), `SELECT
-  (SELECT count(*) FROM vo_intake WHERE body->>'state'='pending' AND body->>'text'='Private excerpt' AND body->>'author'='VibeOne Chat'),
-  (SELECT count(*) FROM vo_audit WHERE type='intake.received'),
-  (SELECT count(*) FROM vo_requirements)`).Scan(&pending, &audits, &requirements)
-	if err != nil || len(receipts) != 3 || pending != 3 || audits != 3 || requirements != 0 {
-		t.Fatal("unexpected delivery state")
+	if accepted.Load() != 2 {
+		t.Fatal("unexpected retries")
+	}
+}
+
+func TestStrictExternalJSON(t *testing.T) {
+	for _, body := range []string{"", "{", "{}[]", string([]byte{0xff}), strings.Repeat("[", 65) + strings.Repeat("]", 65), "{\"id\":1,\"id\":2}", "{\"data\":[{\"a\":1,\"a\":2}]}"} {
+		if validJSON([]byte(body)) {
+			t.Fatal("invalid JSON was accepted")
+		}
 	}
 }

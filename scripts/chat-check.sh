@@ -16,7 +16,6 @@ trap 'exit 1' INT TERM
 "$PG_BIN/initdb" -D "$dir/data" --username=vo --encoding=UTF8 --no-locale --auth-local=trust --auth-host=reject >/dev/null
 "$PG_BIN/pg_ctl" -D "$dir/data" -l "$dir/server.log" -o "-c listen_addresses='' -k $dir -p 5432" -w start
 export CHAT_TEST_DATABASE_URL="host=$dir port=5432 dbname=postgres user=vo sslmode=disable"
-export VIBEONE_TEST_DSN="$CHAT_TEST_DATABASE_URL"
 (
   cd services/chat
   go mod verify
@@ -24,9 +23,9 @@ export VIBEONE_TEST_DSN="$CHAT_TEST_DATABASE_URL"
   go test -race -count=1 ./...
 )
 (
-  cd services/delivery
-  go vet ./cmd/chat-intake
-  go test -race -count=1 ./cmd/chat-intake
+  cd tools/chat-intake
+  go vet ./...
+  go test -race -count=1 ./...
 )
 for project in local-host history-import workspace-tools chat-cli; do
   (

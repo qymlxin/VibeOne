@@ -21,8 +21,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf16"
-
-	"github.com/qymlxin/VibeOne/services/delivery/internal/domain"
+	"unicode/utf8"
 )
 
 const maxFile = 512 << 10
@@ -91,10 +90,62 @@ func load(path string) ([]byte, error) {
 	return data, nil
 }
 
+// Reject duplicate keys before decoding either external JSON document.
+func validJSON(raw []byte) bool {
+	if !utf8.Valid(raw) || len(raw) > maxFile {
+		return false
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var read func(int) bool
+	read = func(depth int) bool {
+		if depth > 64 {
+			return false
+		}
+		token, err := d.Token()
+		if err != nil {
+			return false
+		}
+		switch token {
+		case json.Delim('{'):
+			keys := map[string]bool{}
+			for d.More() {
+				key, err := d.Token()
+				k, ok := key.(string)
+				if err != nil || !ok || keys[k] {
+					return false
+				}
+				keys[k] = true
+				if !read(depth + 1) {
+					return false
+				}
+			}
+			token, err = d.Token()
+			return err == nil && token == json.Delim('}')
+		case json.Delim('['):
+			for d.More() {
+				if !read(depth + 1) {
+					return false
+				}
+			}
+			token, err = d.Token()
+			return err == nil && token == json.Delim(']')
+		}
+		return true
+	}
+	if !read(1) {
+		return false
+	}
+	if _, err := d.Token(); err != io.EOF {
+		return false
+	}
+	return true
+}
+
 func convert(raw []byte, project string) (payload, int, error) {
 	var obj map[string]json.RawMessage
 	var e payload
-	if domain.ValidateJSON(raw) != nil || json.Unmarshal(raw, &obj) != nil || len(obj) != 6 {
+	if !validJSON(raw) || json.Unmarshal(raw, &obj) != nil || len(obj) != 6 {
 		return e, 0, badEvent
 	}
 	// Check exact spelling, including case, before decoding the typed envelope.
@@ -167,7 +218,7 @@ func submit(ctx context.Context, plan preview, event payload, key string) (recei
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4097))
 	var fields map[string]json.RawMessage
-	if err != nil || len(body) > 4096 || domain.ValidateJSON(body) != nil || json.Unmarshal(body, &fields) != nil || len(fields) != 2 ||
+	if err != nil || len(body) > 4096 || !validJSON(body) || json.Unmarshal(body, &fields) != nil || len(fields) != 2 ||
 		fields["id"] == nil || string(fields["duplicate"]) != "true" && string(fields["duplicate"]) != "false" || json.Unmarshal(body, &ack) != nil {
 		return ack, badReceipt
 	}

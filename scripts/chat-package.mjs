@@ -31,7 +31,7 @@ try {
   for (const [name, programs] of Object.entries({
     personal: ['vibeone-local'],
     server: ['chat-host'],
-    tools: ['vibeone-history-import', 'vibeone-chat', 'chat-intake'],
+    tools: ['vibeone-history-import', 'vibeone-chat'],
   })) {
     const dir = join(build, name)
     mkdirSync(dir)
@@ -46,7 +46,7 @@ try {
         run(root, 'cargo', ['build', '--locked', '--release', '--target-dir', 'target'])
         cpSync(join(root, 'target', 'release', program), output)
       } else {
-        run(program === 'chat-host' ? 'services/chat' : 'services/delivery', 'go', [
+        run('services/chat', 'go', [
           'build',
           '-trimpath',
           '-mod=readonly',
