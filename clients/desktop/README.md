@@ -4,21 +4,24 @@
 
 ## Run locally on Apple Silicon
 
-Follow the [first-use guide](../../docs/guides/personal-desktop.md). Open **VibeOne.app** from **VibeOne-personal-mac.zip**. It manages its own Rust Host on port 4331 and verifies the current launch over private pipes. Only the chat window connects. Confirm a local project and directory. Agents default to read-only. 0.5.0 allows [explicit edit consent for one activation](../../docs/design/chat/personal-write.md) on a selected Git checkout. The [requirements workspace](../../docs/guides/requirements.md) works without models. The official Codex runtime can use default local authentication. Claude requires an explicit SDK installation and a developer key per activation. Quit stops the worker and Host. No server configuration is imported.
+Follow the [first-use guide](../../docs/guides/personal-desktop.md). Open **VibeOne-macOS-arm64.dmg**, drag the top-level **VibeOne.app** to Applications and launch it there. It manages its own Rust Host on port 4331 and verifies the current launch over private pipes. Only the chat window connects. Confirm a local project and directory. Agents default to read-only. 0.5.1 allows [explicit edit consent for one activation](../../docs/design/chat/personal-write.md) on a selected Git checkout. The [requirements workspace](../../docs/guides/requirements.md) works without models. The official Codex runtime can use default local authentication. Claude requires an explicit SDK installation and a developer key per activation. Quit stops the worker and Host. No server configuration is imported.
 
 See [build and verification](../../docs/guides/chat-build.md). The apps have ad hoc signatures, no Developer ID, no Apple notarization and no automatic updates. Quit and back up the shared personal data directory before switching launchers.
 
-## Manual Mac package for browser access
+## Optional connection tools
 
-Extract **VibeOne-manual-mac.zip**. Double-click **Start.command** in **VibeOne Personal**. The [manual launcher](../../docs/design/chat/personal-launch.md) starts an independent Rust Host and opens the workspace edition.
+For additional access options, copy the full [VibeOne Connect](distribution/README.md) folder from the DMG. Keep `runtime` inside it. One image contains all Mac options.
 
-Keep the terminal open. Open `~/VibeOne-personal-v1/owner.key` privately and enter the key at login. Keep the data directory outside all shared workspaces. The browser can connect at `http://127.0.0.1:4331`. A port collision stops startup. A different `VO_PERSONAL_PORT` changes the origin and local workspace bindings. Closing the desktop leaves the Host running. Finish tasks and save drafts before pressing Ctrl+C in the launch terminal. Restart with the same command. The package omits model credentials, the execution node and legacy history. To run queued turns, configure an [official SDK node](../../docs/design/chat/execution-node.md) separately. No Node.js installation is needed to launch the extracted client and Host.
+- To connect to a running service, double-click **Connect to Server.command** and enter its HTTPS origin. Sign in once it opens. Return cancels an empty prompt. This launches only the independent client, without starting Rust or inheriting model permissions from the main app.
+- To use a browser on this Mac, quit the main app first. Double-click **Start Local Web.command**. The [local web launcher](../../docs/design/chat/personal-launch.md) starts an independent Rust Host and opens the desktop client.
 
-## Manual launcher storage and startup
+Keep the terminal open. Open `~/VibeOne-personal-v1/owner.key` privately and enter the key at login. Keep the data directory outside all shared workspaces. The browser can connect at `http://127.0.0.1:4331`. A port collision stops startup. A different `VO_PERSONAL_PORT` changes the origin and local workspace bindings. Closing the desktop leaves the Host running. Finish tasks and save drafts before pressing Ctrl+C in the launch terminal. Restart with the same command. The connection tools omit model credentials, the execution node and legacy history. To run queued turns, configure an [official SDK node](../../docs/design/chat/execution-node.md) separately. No Node.js installation is needed to launch the client and Host.
 
-The default launcher retains the Host's SQLite history. Its chat window uses temporary browser storage. For [local settings and App records](../../docs/design/chat/personal-retain.md) on a private Mac, choose **Start-with-local-data.command** instead and enter `KEEP` at each launch. Use the fixed loopback port 4331. This mode writes approved appearance preferences, journal entries and board records in plaintext to `~/VibeOne-personal-v1/desktop-local-data.json`. Keep secrets out. Sign in and approve Apps again. A normal quit saves committed changes and stops this instance of the Host. A crash can lose the current session's changes. Closing to an enabled tray keeps the process open.
+## Local web storage and startup
 
-## Desktop workspace edition
+The default launcher retains the Host's SQLite history. Its chat window uses temporary browser storage. For [local settings and App records](../../docs/design/chat/personal-retain.md) on a private Mac, choose **Start Local Web and Keep Data.command** instead and enter `KEEP` at each launch. Use the fixed loopback port 4331. This mode writes approved appearance preferences, journal entries and board records in plaintext to `~/VibeOne-personal-v1/desktop-local-data.json`. Keep secrets out. Sign in and approve Apps again. A normal quit saves committed changes and stops this instance of the Host. A crash can lose the current session's changes. Closing to an enabled tray keeps the process open.
+
+## Run the independent client from source
 
 Run these commands at the repository root. First serve the current chat Web build from a [personal Host](../../docs/design/chat/local-host.md) or [team Host](../../docs/design/chat/server-host.md). Use Unix with Rust, Git and Electron. The local package was exercised on macOS arm64. Use a trusted Host and a launch environment free of model credentials.
 

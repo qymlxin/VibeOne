@@ -68,9 +68,27 @@ test('all distribution jobs wait for the same checks and the milestone flag', ()
     'delivery-archive',
     'linux-archives',
     'mac-archives',
+    'release-assets',
   ])
   for (const job of uploads) {
-    assert.match(job, /^    needs: \[hosts, compose, desktop, delivery\]$/m)
+    if (job.startsWith('  release-assets:')) {
+      assert.match(
+        job,
+        /^    needs: \[hosts, compose, desktop, delivery, linux-archives, mac-archives, delivery-archive\]$/m,
+      )
+      assert.match(job, /actions\/download-artifact@[a-f0-9]{40}/)
+      assert.match(job, /merge-multiple: false/)
+      for (const name of ['mac-archives', 'linux-archives', 'delivery-archive'])
+        assert.ok(job.includes('needs.' + name + '.outputs.artifact'))
+      assert.match(job, /npm run package:release/)
+      assert.match(job, /sha256sum -c SHA256SUMS/)
+    } else {
+      assert.match(job, /^    needs: \[hosts, compose, desktop, delivery\]$/m)
+      assert.match(job, /steps\.upload\.outputs\.artifact-id/)
+      assert.match(job, /name: internal-(?:macos|linux|delivery)-v/)
+    }
+    assert.doesNotMatch(job, /VibeOne-(?:workspace|manual|personal)-mac\.zip/)
+    assert.match(job, /compression-level: 0/)
     assert.match(job, /^    if: needs\.hosts\.outputs\.package == 'true'$/m)
     assert.match(job, /if-no-files-found: error/)
   }

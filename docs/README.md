@@ -4,7 +4,7 @@
 
 ## Work on a local project
 
-- [Start on a Mac](guides/personal-desktop.md) · [Build from source](guides/chat-build.md) · [Verify the current implementation](guides/chat-status.md)
+- [Choose a download](guides/downloads.md) · [Start on a Mac](guides/personal-desktop.md) · [Build from source](guides/chat-build.md) · [Verify the current implementation](guides/chat-status.md)
 - [Draft your first task](design/chat/local-coding.md) · [Project history](design/chat/personal-projects.md) · [Members and roles](design/chat/teams.md) · [Queue controls](design/chat/operations.md)
 - [Local agent setup](design/chat/personal-quickstart.md) · [Write consent](design/chat/personal-write.md) · [One-time decisions](design/chat/decisions.md) · [Worker grants](design/chat/desktop-grants.md)
 - [Desktop files, editor, Git, terminal and other tools](../clients/desktop/README.md) · [Review changes](design/chat/desktop-tasks.md) · [Multiple roots](design/chat/session-roots.md)

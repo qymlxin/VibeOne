@@ -132,7 +132,9 @@ jobs:
           npm run test:ui
 
   linux-archives:
-    name: Linux milestone packages
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    name: Linux x64 archive
     needs: [hosts, compose, desktop, delivery]
     if: needs.hosts.outputs.package == 'true'
     runs-on: ubuntu-24.04
@@ -150,22 +152,26 @@ jobs:
           cache: npm
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - run: npm ci --workspace=@vibeone/web --include-workspace-root --ignore-scripts
-      - name: Package independent native previews
+      - name: Build, extract and start the local Linux Host
         run: |
-          npm run package:chat
-          cd dist/chat/linux-x64-*
-          sha256sum -c SHA256SUMS
+          npm run package:chat -- --output "$RUNNER_TEMP/linux"
+          cd "$RUNNER_TEMP/linux"
+          sha256sum -c VibeOne-Linux-x64.tar.gz.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
         with:
-          name: chat-linux-x64-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist/chat/
+          name: internal-linux-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/linux
           if-no-files-found: error
+          compression-level: 0
           retention-days: 7
 
   mac-archives:
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     needs: [hosts, compose, desktop, delivery]
     if: needs.hosts.outputs.package == 'true'
-    name: macOS milestone packages
+    name: Apple Silicon disk image
     env:
       RUSTUP_TOOLCHAIN: 1.97.1
     runs-on: macos-15
@@ -199,9 +205,7 @@ jobs:
           node --test tools/requests.test.mjs
           npm run package:tools
           node verify-tools.mjs --packaged
-          ditto -c -k --keepParent dist/workspace/VibeOne-darwin-*/VibeOne.app dist/VibeOne-workspace-mac.zip
-          cd dist && shasum -a 256 VibeOne-workspace-mac.zip > VibeOne-workspace-mac.zip.sha256
-      - name: Assemble personal preview and check the packaged client with Rust
+      - name: Assemble and verify both Mac launch modes with Rust
         working-directory: .
         run: |
           npm ci --ignore-scripts
@@ -211,17 +215,21 @@ jobs:
           node clients/desktop/verify-workbench.mjs --packaged --manual-zip
       - name: Verify personal desktop consent, clean launch and optional SDK lifecycle
         run: npm run verify:personal -- --install
+      - name: Build and reopen the signed apps on one read-only disk image
+        working-directory: .
+        run: npm run package:mac -- --output "$RUNNER_TEMP/macos"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
         with:
-          name: workspace-mac-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            clients/desktop/dist/VibeOne-workspace-mac.zip*
-            clients/desktop/dist/VibeOne-personal-mac.zip*
-            clients/desktop/dist/VibeOne-manual-mac.zip*
+          name: internal-macos-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/macos
           if-no-files-found: error
+          compression-level: 0
           retention-days: 7
 
   delivery-archive:
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     name: Delivery milestone kit
     needs: [hosts, compose, desktop, delivery]
     if: needs.hosts.outputs.package == 'true'
@@ -256,8 +264,41 @@ jobs:
           unzip -tq VibeOne-delivery-kit.zip
           sha256sum VibeOne-delivery-kit.zip > VibeOne-delivery-kit.zip.sha256
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
         with:
-          name: delivery-kit-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          name: internal-delivery-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/VibeOne-delivery-kit.zip*
           if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  release-assets:
+    name: Verify and collect release downloads
+    needs: [hosts, compose, desktop, delivery, linux-archives, mac-archives, delivery-archive]
+    if: needs.hosts.outputs.package == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.mac-archives.outputs.artifact }},${{ needs.linux-archives.outputs.artifact }},${{ needs.delivery-archive.outputs.artifact }}
+          merge-multiple: false
+          path: ${{ runner.temp }}/inputs
+      - name: Check component names, version, revision and digests
+        run: |
+          npm run package:release -- --input "$RUNNER_TEMP/inputs"
+          cd dist/release
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: VibeOne-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/release/
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 7

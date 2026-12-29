@@ -1,13 +1,13 @@
 # First conversation on a Mac
 
-[简体中文](personal-desktop.zh-CN.md) · [Download 0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0) · [Build and verify](chat-build.md) · [Design and prototype](../design/chat/personal-quickstart.md)
+[简体中文](personal-desktop.zh-CN.md) · [Download 0.5.1](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1) · [Build and verify](chat-build.md) · [Design and prototype](../design/chat/personal-quickstart.md)
 
-For one person on an Apple Silicon Mac, download **VibeOne-personal-mac.zip** and its `.sha256` file into the same folder. The archive includes the desktop, the Rust Host that keeps projects and conversations on this Mac, the web interface, the Codex SDK and its official runtime. No server deployment, Node.js installation, execution node configuration or VibeOne key entry is required.
+For one person on an Apple Silicon Mac, download [VibeOne-macOS-arm64.dmg](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-macOS-arm64.dmg) and [SHA256SUMS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS) into the same folder. The archive includes the desktop, the Rust Host that keeps projects and conversations on this Mac, the web interface, the Codex SDK and its official runtime. No server deployment, Node.js installation, execution node configuration or VibeOne key entry is required.
 
-Check the files in the download folder. After `OK`, extract the ZIP and double-click **VibeOne.app**. This preview uses an ad hoc signature. It has no Developer ID, Apple notarization or automatic updater. A checksum checks the download only. macOS or your organization may block launch. Follow [Apple's security guidance](https://support.apple.com/en-us/102445) and your device policy.
+Check the files in the download folder. After `OK`, open the DMG, drag the top-level **VibeOne.app** to Applications and launch it there. Skip `VibeOne Connect` for everyday coding. This preview uses an ad hoc signature. It has no Developer ID, Apple notarization or automatic updater. A checksum checks the download only. macOS or your organization may block launch. Follow [Apple's security guidance](https://support.apple.com/en-us/102445) and your device policy.
 
 ```sh
-shasum -a 256 -c VibeOne-personal-mac.zip.sha256
+grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 <picture>
@@ -28,7 +28,7 @@ Even after choosing 稍后设置, open [需求空间](requirements.md) on the le
 
 ## Allow code changes for this activation
 
-0.5.0 starts read-only. Quit and back up `~/VibeOne-personal-v1` before upgrading. Agents in the older 0.4.0 app cannot write.
+0.5.1 starts read-only. Quit and back up `~/VibeOne-personal-v1` before upgrading. Agents in the older 0.4.0 app cannot write.
 
 1. Commit or back up your work and check that the checkout contains no credentials or links. Open 本机智能体, select engines and choose a trusted Git directory. The dedicated empty directory stays read-only.
 2. Select 本次允许修改代码, then 核对写入权限. Check the project, folder and engines in the system dialog. Cancel or Escape leaves execution off. Confirming 允许本次修改 puts AI 可写 and the project ID in the main window title.
@@ -50,14 +50,17 @@ For Claude alone, uncheck Codex before enabling. On first use, choose 新建对�
 
 - **已检测到** means an executable was found. VibeOne checks for `codex` and `claude` in common installation directories, the command search path and a bounded list of NVM version directories. It does not run discovered programs, read provider login files or probe accounts. Custom installations can be missed. The official SDKs still use their own runtimes.
 - **Directory unavailable** — use 恢复空白. Codex requires a real `.git` directory. Use a clean copy with no credentials, environment files or links. Avoid trees containing `.env*`, `.codex`, `.claude` or links under `node_modules/.bin`. Agent execution is separate from permissions for desktop Git and terminal tools. Directory checks alone cannot provide system isolation.
-- **Launch failed** — verify the archive and check local port `127.0.0.1:4331`. Quit another personal app or manual Host before retrying. Keep `~/VibeOne-personal-v1` private. Quit and back it up before upgrading. Personal and manual packages share the projects and history there. UI drafts are temporary. Official tools and the local execution directory can also retain their own session data.
+- **Launch failed** — verify the archive and check local port `127.0.0.1:4331`. Quit another VibeOne app or local web service before retrying. Keep `~/VibeOne-personal-v1` private. Quit and back it up before upgrading. The main app and local web mode share the projects and history there. UI drafts are temporary. Official tools and the local execution directory can also retain their own session data.
 - **Send unavailable or execution failed** — check the project, recipient engines, network, official login or developer key, and quota. Only messages sent after activation qualify. Review and cancel older queued messages that block the head of the queue or start a fresh conversation. Retry manually. Review all pending work before starting a manual node.
 
 ## Other access points
 
 The personal app ignores `CHAT_*`, inherited provider keys and executable overrides. It does not accept browser logins, paired devices or external workers. Its grants stay on this Mac.
 
-- For browser access or an operator-managed node, sign in manually with `Start.command` or `Start-with-local-data.command` from [VibeOne-manual-mac.zip](../design/chat/personal-launch.md).
-- To connect to an existing Host, set `CHAT_ORIGIN` separately for [VibeOne-workspace-mac.zip](../../clients/desktop/README.md). Teams use a [Go Host](../../deploy/chat/README.md) and [independent node settings](../../deploy/chat/node-kit/README.md) without a personal login.
+Copy the entire [VibeOne Connect](../../clients/desktop/distribution/README.md) folder from the image to your own directory. Keep `runtime` inside it and choose an action from your copy.
 
-Automated checks cover the real ZIP, isolated launch, component installation and removal, node registration and SDK doubles. Verify real accounts, quota and paid inference only in an authorized environment.
+- For a browser, quit the main app first. Open `Start Local Web.command`. Choose `Start Local Web and Keep Data.command` to retain desktop preferences, journal and board too. See [local web access](../design/chat/personal-launch.md).
+- For an existing service, open `Connect to Server.command` and enter its HTTPS origin. This launches just the client. Sign in after the page opens. The [Go service](../../deploy/chat/README.md) uses [independent node settings](../../deploy/chat/node-kit/README.md) and inherits no local grants.
+- For upgrades and Linux, see [choose a download](downloads.md).
+
+Automated checks cover the read-only disk image, app signatures, isolated launch, component installation and removal, node registration and SDK doubles. Verify real accounts, quota and paid inference only in an authorized environment.

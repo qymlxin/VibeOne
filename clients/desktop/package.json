@@ -1,7 +1,7 @@
 {
   "name": "@vibeone/chat-desktop",
   "productName": "VibeOne",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "A sandboxed access point for a VibeOne chat Host",
   "type": "module",

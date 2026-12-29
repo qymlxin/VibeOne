@@ -18,7 +18,7 @@ Open 需求空间 under the project name on the left. On a narrow screen, open t
 
 Every user can opt into the [delivery tools](../../delivery/README.md). Back up each existing database and configuration independently. Keep the local chat directory separate from delivery data.
 
-- Download the [delivery kit](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip) and [checksum](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip.sha256) together. Run `shasum -a 256 -c VibeOne-delivery-kit.zip.sha256`. After verification, unzip and open `install.html` for the offline guide. To run the service, unpack `VibeOne.tar.gz`, enter `VibeOne/` and follow the included installation instructions. The internal `0.3.1` preserves the original deployment format.
+- Download the [delivery kit](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-delivery-kit.zip) and [checksum](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS) together. Follow the [checksum instructions](downloads.md). After verification, unzip and open `install.html` for the offline guide. To run the service, unpack `VibeOne.tar.gz`, enter `VibeOne/` and follow the included installation instructions. The internal `0.3.1` preserves the original deployment format.
 - To try the full demo from a source checkout, use Node.js 22.18+ and npm 10 in the repository root. This demo retains the original Node.js and SQLite service. Open the [local workspace](http://127.0.0.1:4317/). It signs in automatically. Use fictional data only. Follow the [workflow guide](../../delivery/docs/guides/workflow.md) for intake, reviews, dependencies, acceptance, release and operations.
 
 ```sh
