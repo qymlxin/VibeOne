@@ -7,6 +7,7 @@ import {
   fsyncSync,
   linkSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   openSync,
   readSync,
@@ -129,19 +130,39 @@ async function publish(
   trust: { verifyKey: string; sha256: string },
 ) {
   requireFresh(target)
-  // The fixed staging directory is also an exclusive claim on the destination.
-  // A crash leaves evidence for the operator, never an automatic overwrite.
+  // Reserve before restore awaits the first checksum. Another Job may otherwise
+  // publish and remove its staging directory while this Job is still reading.
   const staging = join(target, '.vibeone-staging')
-  const result = await restore(source, staging, trust)
-  const staged = join(staging, name)
+  mkdirSync(staging, { mode: 0o700 })
+  const reservation = lstatSync(staging, { bigint: true })
+  const ownsReservation = () => {
+    const current = lstatSync(staging, { bigint: true, throwIfNoEntry: false })
+    return current?.dev === reservation.dev && current.ino === reservation.ino
+  }
+  const output = join(staging, 'verified')
+  let result: Awaited<ReturnType<typeof restore>>
+  try {
+    // A different process could have completed between requireFresh and mkdir.
+    requireFresh(target, true)
+    result = await restore(source, output, trust)
+  } catch (error) {
+    // Leave interrupted or replaced work for the operator. Never delete a tree.
+    if (ownsReservation() && readdirSync(staging).length === 0) rmdirSync(staging)
+    throw error
+  }
+  if (!ownsReservation() || readdirSync(staging).length !== 1)
+    reject('Unexpected staging directory. Inspect the restore claim.')
+  directory(output)
+  const staged = join(output, name)
   const info = lstatSync(staged)
-  if (!info.isFile() || info.nlink !== 1 || readdirSync(staging).length !== 1)
+  if (!info.isFile() || info.nlink !== 1 || readdirSync(output).length !== 1)
     reject('Unexpected staged files. Inspect the restore claim.')
   sync(staged)
   requireFresh(target, true)
   linkSync(staged, join(target, name))
   sync(target)
   unlinkSync(staged)
+  rmdirSync(output)
   rmdirSync(staging)
   sync(target)
   return result
