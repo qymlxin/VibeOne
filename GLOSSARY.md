@@ -8,5 +8,4 @@
 - An **agent** is a project role with a fixed engine. The **steward** coordinates the project. A **conversation** addresses one to eight agents. Each **turn** addresses one agent. On a shared Host the project's authorized members can see a one-agent conversation.
 - An **execution node** leases a turn and runs one official SDK. A **lease** grants temporary exclusive execution. A **receipt** identifies a committed command on retry. A personal **activation** binds new work to the selected project, engines and directory until stopped. [Write consent](docs/design/chat/personal-write.md) expires with that activation.
 - A **chat App** is a reviewed extension with a declared permission and lifecycle. A **desktop tool** is a local extension with separate native permissions. Neither may supply a model transport or approve an agent action.
-
-[Historical delivery terminology](https://github.com/qymlxin/VibeOne/blob/v0.4.0/GLOSSARY.md) belongs to the previous product scope.
+- The **requirements workspace** retains goals, designs, reviews and tasks for a project. A **handoff** exports reviewed text for explicit import into a separate inbox. See the [delivery glossary](delivery/GLOSSARY.md).

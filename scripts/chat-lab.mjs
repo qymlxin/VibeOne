@@ -257,6 +257,7 @@ try {
         await verifyDevices(env)
         const { verifyProjects } = await import('./chat-projects.mjs')
         await verifyProjects(env)
+        await (await import('./chat-requirements.mjs')).verifyRequirements(env)
         console.log(kind, 'browser passed')
       }
     }

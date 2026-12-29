@@ -1,6 +1,6 @@
 # 离线发布已签核的聊天 App
 
-[English](portable-apps.md) · [App 源码检查](portable-author.zh-CN.md) · [Web App 边界](apps.zh-CN.md) · [终端客户端](portable-cli.zh-CN.md) · [现有分发做法](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/design/delivery/distribution.zh-CN.md)
+[English](portable-apps.md) · [App 源码检查](portable-author.zh-CN.md) · [Web App 边界](apps.zh-CN.md) · [终端客户端](portable-cli.zh-CN.md) · [现有分发做法](../../../delivery/docs/design/delivery/distribution.zh-CN.md)
 
 ## 边界
 

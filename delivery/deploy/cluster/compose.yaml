@@ -1,0 +1,137 @@
+# Local single-company exercise. No external database, public listener or vendor calls.
+x-service: &service
+  image: ${VO_IMAGE:-vibeone-cluster:local}
+  pull_policy: never
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  stop_grace_period: 30s
+  networks: [backend]
+x-postgres-image: &postgres-image postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+x-policy: &policy
+  type: bind
+  source: ./project.json
+  target: /config/config.json
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  db:
+    image: *postgres-image
+    environment:
+      POSTGRES_DB: vibeone
+      POSTGRES_USER: bootstrap
+      POSTGRES_PASSWORD: ${VO_DB_BOOTSTRAP:?missing local database bootstrap password}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      VO_DB_MIGRATE: ${VO_DB_MIGRATE:?missing migration password}
+      VO_DB_API: ${VO_DB_API:?missing API password}
+      VO_DB_WORKER: ${VO_DB_WORKER:?missing worker password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./bootstrap.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+    networks: [backend]
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'bootstrap', '-d', 'vibeone']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    <<: *service
+    build:
+      context: ../..
+      dockerfile: deploy/cluster/Dockerfile
+    command: ['migrate']
+    environment:
+      VIBEONE_DATABASE_URL: postgres://vo_migrate:${VO_DB_MIGRATE:?missing migration password}@db:5432/vibeone?sslmode=disable
+      VIBEONE_DB_POOL: '2'
+    depends_on:
+      db:
+        condition: service_healthy
+  grants:
+    image: *postgres-image
+    entrypoint: ['psql', '-X', '-v', 'ON_ERROR_STOP=1', '-f', '/grants.sql']
+    user: postgres
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      PGHOST: db
+      PGUSER: vo_migrate
+      PGDATABASE: vibeone
+      PGPASSWORD: ${VO_DB_MIGRATE:?missing migration password}
+    volumes:
+      - ./grants.sql:/grants.sql:ro
+    networks: [backend]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  api:
+    <<: *service
+    command: ['serve']
+    deploy:
+      replicas: 2
+    environment:
+      VIBEONE_DATABASE_URL: postgres://vo_api:${VO_DB_API:?missing API password}@db:5432/vibeone?sslmode=disable
+      VIBEONE_ORIGIN: http://localhost:${VO_PORT:-8090}
+      VIBEONE_CONCURRENCY: '64'
+      VIBEONE_DB_POOL: '12'
+      VO_PM_KEY: ${VO_PM_KEY:?missing product key}
+      VO_DEV_KEY: ${VO_DEV_KEY:?missing developer key}
+      VO_REVIEW_KEY: ${VO_REVIEW_KEY:?missing reviewer key}
+      VO_OPS_KEY: ${VO_OPS_KEY:?missing operator key}
+      VO_ADMIN_KEY: ${VO_ADMIN_KEY:?missing administrator key}
+      VO_INTAKE_KEY: ${VO_INTAKE_KEY:?missing intake key}
+    volumes: [*policy]
+    networks: [edge, backend]
+    depends_on:
+      grants:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ['CMD', '/vibeone', 'health']
+      interval: 5s
+      timeout: 4s
+      retries: 6
+    restart: unless-stopped
+  worker:
+    <<: *service
+    command: ['worker']
+    deploy:
+      replicas: 2
+    environment:
+      VIBEONE_DATABASE_URL: postgres://vo_worker:${VO_DB_WORKER:?missing worker password}@db:5432/vibeone?sslmode=disable
+      VIBEONE_DB_POOL: '4'
+      VIBEONE_WORKERS: '4'
+    volumes: [*policy]
+    networks: [backend, egress]
+    depends_on:
+      grants:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  gateway:
+    image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    entrypoint: ['nginx', '-g', 'daemon off;']
+    user: '101:101'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - '127.0.0.1:${VO_PORT:-8090}:8090'
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+networks:
+  backend:
+    internal: true
+  edge: {}
+  egress: {}

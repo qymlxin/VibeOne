@@ -92,6 +92,10 @@ export function Sheet({
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault()
+            // Radix defers restoration until after the sheet unmounts. The
+            // user may already be typing, or another sheet may have opened.
+            const current = document.activeElement
+            if (current && current !== document.body && current !== document.documentElement) return
             if (focusAfter?.()) return
             if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
           }}

@@ -1,0 +1,43 @@
+# Ask one clarification through the original Feishu message
+
+[简体中文](feishu-questions.zh-CN.md) · [Business feedback](feedback.md) · [Source replies](source-replies.md) · [Clarification](clarification.md)
+
+A customer has sent a refund request. The product owner has open questions about permitted roles and date boundaries. A generic request for more information makes two independent replies hard to distinguish. Permit a product member to ask one approved public question at a time. A direct reply can carry an internal hint. A human still chooses whether it answers any open question.
+
+## Protocol research
+
+The [Feishu message model](https://open.feishu.cn/document/server-docs/im-v1/message/intro) distinguishes the original `root_id` from the immediate `parent_id`. For a reply inside a topic both point to the original, so they cannot identify a particular follow-up. The [official reply endpoint](https://open.feishu.cn/document/server-docs/im-v1/message/reply) returns a message identity. The installed [official Node SDK](https://github.com/larksuite/node-sdk) types describe optional receipt properties and `im.message.receive_v1` events. Treat missing evidence as insufficient. [Chatwoot](https://github.com/chatwoot/chatwoot/blob/develop/app/models/message.rb) links replies to external identifiers. Use locally verified provider receipts to establish the correspondence.
+
+[DingTalk robot text events](https://opensource.dingtalk.com/developerpedia/docs/learn/bot/message/) and the existing group send result do not establish that `processQueryKey` can identify the direct parent of a user reply. Do not infer links from a copied question number, display name, timestamps alone, quoted text, neighboring comments or a manual receipt. Keep the existing permissions and behavior of every other channel.
+
+## Explicit consent and scope
+
+Only a current product member or administrator may start this action during definition. A linked, verified Feishu original must independently qualify for the existing outbound feedback grant and inbound reply grant in this exact app and conversation. No manual address, imported source, new credential, historical backfill or new grant. Reject a withdrawn requirement or active run. The current open question must match its latest open revision. A reopened question starts a new round and earlier replies cannot identify the new round.
+
+Show only eligible targets in the existing feedback flow. For one selected source, a read-only `GET /requirements/{id}/feedback/questions?source=...` returns at most 15 open questions and six public templates per question. Those templates ask about scope, access, time, data format, exceptions or acceptance. The local question text belongs only in the product review. The public message consists of a fixed introduction with the tracking key and generated `Q-n`, the chosen fixed question, and a request for a direct reply without sensitive information. A human verifies the exact audience and public text before each `POST /requirements/{id}/feedback` with `action=ask` and explicit confirmation. No draft provider, AI runner, free text, attachments or pasted links can supply that message.
+
+Bind the preview digest to the actor, source revision, requirement revision, two trusted channel bindings, question round, template, precise public message and prior attempt. In one transaction reserve one send per source, requirement, question and round across all templates. Recheck the grants and revision immediately before the Feishu write. Preserve the existing five-attempt limit, stale attempt handling and manual reconciliation. An uncertain or accepted send cannot be bypassed by changing template or opening two tabs. Only explicit confirmation after a definitive rejection or documented absence allows a retry.
+
+## Direct reply evidence
+
+Send a standard text reply to the original message with a request UUID. Require an accepted response to the exact chat with a new message ID. A direct association additionally needs a text receipt with both root and parent equal to the original, a provider creation time, no topic, edit or deletion conflict and a valid new Feishu message identifier. Incomplete metadata never authorizes the association. A successful platform acknowledgement alone does not indicate that anyone read the message. An operator-supplied reference can reconcile a send but cannot identify a reply.
+
+Use the existing `by_resource` index to look up a digest scoped to the project, app, exact chat and provider message ID. Inspect at most two matches and suppress ambiguity. The incoming user message must belong to the original human and root, point directly to that accepted parent, be created no earlier than the sent message and have no topic or edit conflict. Require this on first receipt, then recheck the binding when showing a hint. An early, unrelated or deeper nested reply can remain an ordinary manual item if it satisfies existing intake checks. Never backfill a hint after a duplicate. Closing, reopening, withdrawal or revocation removes an actionable hint. No new database version, raw external IDs in reply pages, automatic reply, trigger, decision or reminder.
+
+## Interaction and verification
+
+Add “逐题追问” beside the three existing feedback choices. Start with empty selectors for internal question and public wording. Keep the internal-only label and exact public preview visually separate. Show the audience warning, a fresh confirmation checkbox and disabled, loading, empty, blocked, retry and receipt states. Keep the public preview, its audience warning and consent in the same scrollable block. Bring the whole block into view on a wording change so a long internal question cannot conceal it behind the footer. Reset consent on every source, question, template or preview change. In the reply list and detail, show a quiet “直接回复 Q-2” label and the public wording. Leave the decision selector empty until the reviewer chooses. Preserve the standard theme tokens and narrow wrapping. Validate the standalone flow with keyboard, Axe and visual checks in both themes at 320, 390, 930 and 1440 px before integrating.
+
+Use the official SDK event dispatcher with synthetic events and a fake Feishu HTTP transport. Exercise wrong app, project, sender, room, parent, chronology, thread, edit, failed and incomplete acknowledgements, duplicate and out-of-order delivery, competing submissions, current rights and lifecycle changes. Inspect the emitted request to ensure internal question text and source content stay local. No contact with a real tenant.
+
+## Destination check at confirmation
+
+The first 320 px production screenshot placed the recipient selector above the scroll viewport once the confirmation checkbox had focus. Repeat the exact selected destination as a local label between the public text box and audience warning. Keep this label outside the transmitted message, let long identifiers wrap, and scroll the public text, destination, warning and consent into view together. Exercise long synthetic identifiers, verify that the label matches the selected target and that the public box contains no room or source IDs, then repeat the offline browser send.
+
+## Group mention permissions
+
+The [Feishu permissions FAQ](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/guide/faq) describes group events limited to messages mentioning the application bot. Tell the original sender to use the actual reply action and mention this bot when replying in a group. In one-to-one chats, the direct reply alone is sufficient for this instruction. The service posts only plain text. It does not construct a mention, change permissions, poll history or infer relationships from mention text. Check the approved wording and long destination in the standalone study, then compare the production preview to the captured fake request and deliver an event with an actual mention placeholder.
+
+## Integration contract
+
+Publish a typed `FeedbackReport` for destination selection and `FeedbackReceipt` for each explicit send or reconciliation. Preserve the existing JSON layout. Client integrations need to know when to offer `canAsk`, when a receipt is uncertain, and whether `direct` is present. On a Feishu question receipt this optional boolean describes retained acknowledgement evidence. On a pending business reply the optional `direct` object conveys the corresponding public question. Keep internal review data, addresses, raw feedback records and API credentials out of the reply hint. Exercise exported references and real responses for ordinary and question feedback offline.

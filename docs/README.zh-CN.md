@@ -1,6 +1,6 @@
 # VibeOne 文档
 
-[English](README.md) · [本机运行](../README.zh-CN.md) · [术语](../GLOSSARY.zh-CN.md) · [个人工作区决策](adr/0005-personal-first.zh-CN.md)
+[English](README.md) · [本机运行](../README.zh-CN.md) · [术语](../GLOSSARY.zh-CN.md) · [统一工作区决策](adr/0006-one-workspace.zh-CN.md)
 
 ## 开发本机项目
 
@@ -21,6 +21,8 @@
 - [网页和桌面工作台](design/chat/continuity.zh-CN.md) · [终端客户端](design/chat/portable-cli.zh-CN.md) · [只读配对](design/chat/devices.zh-CN.md)
 - [HTTPS 部署](../deploy/chat/README.zh-CN.md) · [独立 SDK 节点](../deploy/chat/node-kit/README.zh-CN.md) · [测量读取性能](design/chat/load.zh-CN.md)
 
-## 历史版本
+## 需求与交付
 
-[v0.4.0 文档](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/README.zh-CN.md)保留企业试点与分布式交付预览的完整说明。[早期桌面归档](archive/README.md)供查阅历史设计。新开发请使用当前安装与 SDK 规则。
+- [使用需求空间](guides/requirements.zh-CN.md) · [设计与原型](design/chat/requirements.zh-CN.md) · [交付工具](../delivery/README.zh-CN.md)
+- [工单导入](../delivery/docs/guides/ticket-imports.zh-CN.md) · [设计、评审和发布](../delivery/docs/guides/workflow.zh-CN.md) · [运行环境](../delivery/docs/guides/runtimes.zh-CN.md) · [运维](../delivery/docs/guides/operations.zh-CN.md)
+- [完整交付文档](../delivery/docs/README.zh-CN.md) · [早期桌面归档](archive/README.md)

@@ -1,0 +1,222 @@
+.cluster-panes {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.cluster .content {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.cluster .detail:focus {
+  outline: none;
+}
+.cluster .item {
+  overflow-wrap: anywhere;
+}
+.cluster .crumb code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cluster .nav-group {
+  display: flex;
+  flex-direction: column;
+}
+.cluster .account {
+  text-align: left;
+}
+.cluster .meta,
+.cluster-actions {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.cluster-actions {
+  display: flex;
+  gap: 8px;
+  margin-block: 18px;
+}
+.cluster-prose {
+  white-space: pre-wrap;
+}
+.cluster-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.cluster-pair label {
+  min-width: 0;
+}
+.cluster .error,
+.dialog .error,
+.access [role='alert'] {
+  color: var(--bad);
+}
+.cluster .content h1:focus {
+  outline: none;
+}
+.cluster .fact {
+  flex-wrap: wrap;
+}
+.cluster .person {
+  min-width: 0;
+}
+.cluster .meta span {
+  min-width: 0;
+  max-width: 100%;
+}
+.cluster .rail button {
+  outline-offset: -2px;
+}
+.cluster .meta button {
+  color: var(--blue);
+}
+.cluster .cluster-entry {
+  padding: 12px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cluster-entry + .cluster-entry {
+  border-top: 1px solid var(--line);
+}
+.cluster-entry p {
+  margin-top: 5px;
+}
+.cluster .cluster-entry time {
+  font-size: 12px;
+}
+.cluster-sheet {
+  padding-top: 24px;
+}
+.cluster .section-title {
+  flex-wrap: wrap;
+}
+.cluster .content .cluster-entry h3 {
+  font-size: 14px;
+  margin-block: 13px 3px;
+}
+.cluster .cluster-sheet h3:not(:first-child) {
+  margin-top: 20px;
+}
+.cluster .cluster-sheet p,
+.cluster .criteria {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.cluster .criteria {
+  margin: 0;
+  line-height: 1.9;
+  color: var(--text);
+}
+.cluster .cluster-prose {
+  line-height: 1.85;
+}
+.cluster-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.cluster-title h3 {
+  margin: 0;
+}
+.cluster .overview {
+  grid-template-columns: minmax(0, 1fr) clamp(225px, 18vw, 300px);
+}
+@media (max-width: 1250px) {
+  .cluster .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cluster-task {
+  padding: 13px 16px;
+  overflow-wrap: anywhere;
+}
+.cluster-task + .cluster-task {
+  border-top: 1px solid var(--line);
+}
+.cluster-task .cluster-title {
+  margin-bottom: 4px;
+}
+.cluster-task strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cluster-task .row {
+  flex-wrap: wrap;
+  color: var(--dim);
+  font-size: 13px;
+}
+.cluster .cluster-sheet .cluster-task p {
+  font-size: 12px;
+  color: var(--dim);
+  margin-top: 6px;
+}
+.cluster-task svg {
+  color: var(--blue);
+}
+.cluster-stats {
+  display: flex;
+  gap: 9px 19px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--dim);
+  padding-bottom: 14px;
+}
+.cluster-stats b {
+  font: 600 14px 'JetBrains Mono';
+  color: var(--ink);
+}
+fieldset.cluster-checks {
+  border-top: 1px solid var(--line);
+  margin-top: 15px;
+}
+.cluster-checks legend {
+  padding-right: 10px;
+  font-weight: 600;
+}
+.dialog .cluster-checks label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  margin: 10px 0;
+}
+.dialog .cluster-checks input[type='checkbox'] {
+  flex: none;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+}
+.cluster details {
+  margin-top: 12px;
+  color: var(--text);
+}
+.cluster summary {
+  cursor: pointer;
+}
+.cluster .toast {
+  max-width: 90vw;
+}
+.cluster .content button:not(.primary, .outline, .status, .rail button, .tabs button, .icon) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .cluster .task-list .row {
+    gap: 6px;
+  }
+  .cluster .cluster-actions button {
+    min-height: 40px;
+  }
+  .cluster .queue-head .primary {
+    padding: 0 11px;
+  }
+  .cluster .tabs {
+    gap: 15px;
+  }
+}

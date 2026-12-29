@@ -1,0 +1,24 @@
+{
+  "users": [
+    { "id": "pm", "name": "Product", "key": "VO_PM_KEY" },
+    { "id": "dev", "name": "Engineering", "key": "VO_DEV_KEY" },
+    { "id": "review", "name": "Review", "key": "VO_REVIEW_KEY" },
+    { "id": "ops", "name": "Operations", "key": "VO_OPS_KEY" },
+    { "id": "admin", "name": "Administration", "key": "VO_ADMIN_KEY" }
+  ],
+  "projects": [
+    {
+      "id": "VO",
+      "name": "VibeOne",
+      "members": [
+        { "id": "pm", "roles": ["product"] },
+        { "id": "dev", "roles": ["developer"] },
+        { "id": "review", "roles": ["reviewer"] },
+        { "id": "ops", "roles": ["operator"] },
+        { "id": "admin", "roles": ["admin"] }
+      ],
+      "intakeKey": "VO_INTAKE_KEY",
+      "subscriptions": []
+    }
+  ]
+}

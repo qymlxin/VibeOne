@@ -1,0 +1,23 @@
+# Dedicated VibeOne listener. Use only one generated site in this directory.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+log:
+  level: ERROR
+  filePath: /dev/null
+entryPoints:
+  websecure:
+    address: ":443"
+    forwardedHeaders:
+      insecure: false
+    http:
+      sanitizePath: true
+    transport:
+      respondingTimeouts:
+        readTimeout: 65s
+        writeTimeout: 120s
+        idleTimeout: 120s
+providers:
+  file:
+    directory: /etc/traefik/vibeone
+    watch: true

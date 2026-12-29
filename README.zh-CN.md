@@ -1,6 +1,6 @@
-# VibeOne · 个人本地编程工作台
+# VibeOne · 本机编程与需求工作台
 
-[English](README.md) · [Mac 上手](docs/guides/personal-desktop.zh-CN.md) · [文档](docs/README.zh-CN.md) · [架构](docs/adr/0005-personal-first.zh-CN.md) · [开发记忆](MEMORY.zh-CN.md)
+[English](README.md) · [Mac 上手](docs/guides/personal-desktop.zh-CN.md) · [文档](docs/README.zh-CN.md) · [架构](docs/adr/0006-one-workspace.zh-CN.md) · [开发记忆](MEMORY.zh-CN.md)
 
 从一句需求开始。在本机项目里读代码、排查错误、让智能体修改代码，再用 Git 看差异、用终端跑测试。对话和队列保存在自己选择的 Host（负责管理会话的进程）上。模型执行和外部工具都需要单独启用。
 
@@ -8,12 +8,12 @@
 
 ## 在 Mac 上开始
 
-Apple Silicon 用户可下载 [0.4.0 的 VibeOne-personal-mac.zip 及校验文件](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0)，按[使用指南](docs/guides/personal-desktop.zh-CN.md)核验后打开。包含 Rust Host、桌面端与 Codex 官方运行时，无需安装 Node.js 或部署服务端。此预览采用临时签名，未经 Apple 公证。
+Apple Silicon 用户可下载 [VibeOne 0.5.0 桌面端](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-personal-mac.zip)和 [SHA-256 校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-personal-mac.zip.sha256)，按[使用指南](docs/guides/personal-desktop.zh-CN.md)核验后打开。内含 Rust Host、桌面端与 Codex 官方运行时，无需安装 Node.js 或部署服务端。此包采用临时签名，未经 Apple 公证。升级前退出旧应用，备份 `~/VibeOne-personal-v1`。
 
-**0.4.0 的智能体只读。** 上图的项目草稿、编辑器保存前预览和[按次授权修改代码](docs/design/chat/personal-write.zh-CN.md)在当前源码中，需[自行构建个人应用](docs/guides/chat-build.zh-CN.md)。新版本按里程碑发布。
+**[0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0)** 可直接使用项目草稿、编辑器保存前预览、[按次授权修改代码](docs/design/chat/personal-write.zh-CN.md)和[需求空间](docs/guides/requirements.zh-CN.md)。
 
 1. 打开「本机智能体」，核对项目和目录。Codex 由官方运行时使用可用的默认本机登录。Claude Code 需安装可选 SDK，填写本人开发者 API Key。可以稍后设置。
-2. 智能体默认只读。源码版选取可信的独立 Git 工作副本后，勾选「本次允许修改代码」并在系统弹窗中确认。Codex 可以新增、修改、删除文件，不逐文件询问。Claude 的 Edit 和 Write 每次都要处理确认。先提交或备份，切换目录或权限后新建对话。
+2. 智能体默认只读。选取可信的独立 Git 工作副本后，勾选「本次允许修改代码」并在系统弹窗中确认。Codex 可以新增、修改、删除文件，不逐文件询问。Claude 的 Edit 和 Write 每次都要处理确认。先提交或备份，切换目录或权限后新建对话。
 3. 写下目标，按 ⌘/Ctrl + Enter 核对新对话。点击发送后才入队。模型会收到输入和相关上下文，可能产生费用。停用或退出撤销授权，已经写入的改动留在磁盘。桌面文件、Git、终端等工具分别授权。
 
 ## 在浏览器中本机使用
@@ -42,4 +42,4 @@ npm start
 
 [验证范围](docs/guides/chat-status.zh-CN.md) · [旧版功能核对](docs/guides/main-parity.zh-CN.md) · [构建与 CI](docs/guides/chat-build.zh-CN.md)
 
-企业工单后台、部署、网关、运维和商业化开发已暂停。完整源码、文档和测试保存在 [v0.4.0 快照](https://github.com/qymlxin/VibeOne/tree/v0.4.0)，[恢复步骤](docs/adr/0005-personal-first.zh-CN.md)保留未来拆分迁移的入口。
+VibeOne 不分版本。项目名下的「需求空间」可直接记录需求、设计、任务和评审结论，核对后起草对话或交接到工单收件箱。完整工单、正式审批、部署、网关和运维集中在[可选交付工具](delivery/README.zh-CN.md)。[下载交付工具包](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip) · [校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip.sha256) · [从需求到交付](docs/guides/requirements.zh-CN.md)。

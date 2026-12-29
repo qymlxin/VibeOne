@@ -16,6 +16,9 @@ services/chat/**/*_test.go
 !apps/web/chat/*.tsx
 !apps/web/chat/*.ts
 !apps/web/chat/*.css
+!apps/web/chat/requirements/*.tsx
+!apps/web/chat/requirements/*.ts
+!apps/web/chat/requirements/*.css
 !apps/web/chat/index.html
 !apps/web/chat/build.mjs
 !apps/web/chat/stage.mjs

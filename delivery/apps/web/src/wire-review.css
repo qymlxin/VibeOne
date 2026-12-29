@@ -1,0 +1,55 @@
+.dialog-wide:has(.wire-preview) {
+  width: min(858px, 94vw);
+}
+.dialog .wire-editor input,
+.dialog .wire-editor select {
+  padding: 7px 9px;
+}
+.dialog .wire-editor input[type='hidden'] {
+  display: none;
+}
+.wire-card {
+  margin: 18px 0;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.wire-card > p,
+.wire-card > .clusters + .clusters {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.wire-card > p + .clusters {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.wire-verdict {
+  display: grid;
+  grid-template-columns: minmax(135px, 0.7fr) 2fr;
+  gap: 18px;
+  align-items: center;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.dialog .wire-verdict label,
+.dialog .wire-verdict p {
+  margin: 0;
+}
+.dialog .wire-verdict p {
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.65;
+}
+@media (max-width: 500px) {
+  .wire-verdict {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .dialog .wire-field input {
+    padding: 7px 4px;
+  }
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { desktopVersion, shouldPackage } from './desktop-version.mjs'
 
@@ -57,4 +58,20 @@ test('the desktop package and both lockfile entries must agree', () => {
     { ...lock, name: 'vibeone' },
   ])
     assert.throws(() => desktopVersion(manifest, invalid))
+})
+
+test('all distribution jobs wait for the same checks and the milestone flag', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/chat.yml', import.meta.url), 'utf8')
+  const jobs = workflow.split('\njobs:\n')[1].split(/(?=^  [\w-]+:$)/m)
+  const uploads = jobs.filter((job) => job.includes('actions/upload-artifact@'))
+  assert.deepEqual(uploads.map((job) => job.split(':')[0].trim()).sort(), [
+    'delivery-archive',
+    'linux-archives',
+    'mac-archives',
+  ])
+  for (const job of uploads) {
+    assert.match(job, /^    needs: \[hosts, compose, desktop, delivery\]$/m)
+    assert.match(job, /^    if: needs\.hosts\.outputs\.package == 'true'$/m)
+    assert.match(job, /if-no-files-found: error/)
+  }
 })

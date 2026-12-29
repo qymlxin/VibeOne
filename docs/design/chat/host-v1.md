@@ -48,6 +48,7 @@ Keep the base text contract for previous v1 clients. The following operations us
 | `GET /v1/me/activity/{filter}/{page}` | [Home](overview.md) reports 24 conversations per zero-based page from currently authorized projects. |
 | `POST /v1/projects/{project}/lookup` | [Read-only search](lookup.md) uses an origin-checked body without a write receipt. |
 | `GET /v1/projects/{project}/resources/{kind}/{id}` | [Queue, images, library and archive](operations.md), [individual inbox](decisions.md) and [bounded aggregate usage](insights.md) have different visibility. |
+| `GET /v1/projects/{project}/resources/records/{collection}` and `record.save` | [Project records](../../adr/0006-one-workspace.md) share the same project permissions and receipts. Read a collection and condition each save on the last revision. Device and node credentials do not qualify. |
 | `team.create` | [Administrators](teams.md) submit a title and reviewed members. Create the roles and the conversation atomically. |
 | `turn.dispatch`, `turn.revise`, `session.order` | [Dispatch and queue](operations.md) support optional inputs, checking the previous text and comparing the full ordered list of waiting IDs. A turn may include `dispatch` metadata. |
 | `turn.respond` | [One-time callback](decisions.md). A matching heartbeat may include a request or receive a decision. A node must honor cancellation before acting. |

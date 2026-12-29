@@ -1,6 +1,6 @@
 # First conversation on a Mac
 
-[简体中文](personal-desktop.zh-CN.md) · [Download 0.4.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0) · [Build and verify](chat-build.md) · [Design and prototype](../design/chat/personal-quickstart.md)
+[简体中文](personal-desktop.zh-CN.md) · [Download 0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0) · [Build and verify](chat-build.md) · [Design and prototype](../design/chat/personal-quickstart.md)
 
 For one person on an Apple Silicon Mac, download **VibeOne-personal-mac.zip** and its `.sha256` file into the same folder. The archive includes the desktop, the Rust Host that keeps projects and conversations on this Mac, the web interface, the Codex SDK and its official runtime. No server deployment, Node.js installation, execution node configuration or VibeOne key entry is required.
 
@@ -22,9 +22,13 @@ shasum -a 256 -c VibeOne-personal-mac.zip.sha256
 3. Choose 新建对话, review the members and engines and confirm. The default steward uses Codex. Check the contents and directory before sending. **Sending submits input to the provider and can incur charges.** Activation only connects the local process. It does not test the account, quota or model. Choose 稍后设置 or press Escape to manage members, read history or draft without enabling execution.
 4. Open 本机智能体 in the composer or Settings to check availability again, inspect the active selection or stop it. Stopping interrupts current work. One project can be active at a time. Stop before enabling another project. Start a new conversation after changing directories. Quitting the app (⌘Q) stops this Host and worker. Confirm again on the next launch.
 
-## Modify code in a source build
+## Use the requirements workspace
 
-The **0.4.0** download keeps agents read-only. This section applies to the Mac personal app [built from current source](chat-build.md).
+Even after choosing 稍后设置, open [需求空间](requirements.md) on the left to capture, split, review and archive requirements. Saved records stay with the Host. Enable the independent delivery tools when needed for tickets, approvals and operations.
+
+## Allow code changes for this activation
+
+0.5.0 starts read-only. Quit and back up `~/VibeOne-personal-v1` before upgrading. Agents in the older 0.4.0 app cannot write.
 
 1. Commit or back up your work and check that the checkout contains no credentials or links. Open 本机智能体, select engines and choose a trusted Git directory. The dedicated empty directory stays read-only.
 2. Select 本次允许修改代码, then 核对写入权限. Check the project, folder and engines in the system dialog. Cancel or Escape leaves execution off. Confirming 允许本次修改 puts AI 可写 and the project ID in the main window title.

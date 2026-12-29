@@ -23,6 +23,7 @@ GET /v1/me 提供用户、Host 类型和可用项目。Bearer 用户密钥只保
 | `GET /v1/me/activity/{filter}/{page}` | [首页](overview.zh-CN.md)只查询当前授权项目，从第 0 页起，每页 24 个会话。 |
 | `POST /v1/projects/{project}/lookup` | [只读检索](lookup.zh-CN.md)使用核对过来源的请求正文，无写入回执。 |
 | `GET /v1/projects/{project}/resources/{kind}/{id}` | [队列、图片、资料库和归档](operations.zh-CN.md)、[个人待办](decisions.zh-CN.md)及[有限的用量汇总](insights.zh-CN.md)分别校验可见范围。 |
+| `GET /v1/projects/{project}/resources/records/{collection}` 和 `record.save` | [项目记录](../../adr/0006-one-workspace.zh-CN.md)复用项目授权与回执。按集合读，每次保存须核对上次修订。配对设备和节点凭据不能访问。 |
 | `team.create` | [管理员](teams.zh-CN.md)提交标题与已核对的成员，角色与会话一次性创建。 |
 | `turn.dispatch`、`turn.revise`、`session.order` | [指派与队列](operations.zh-CN.md)支持可选输入、比对原正文和核对完整等待列表。轮次可包含 `dispatch` 元数据。 |
 | `turn.respond` | [单次回调](decisions.zh-CN.md)。对应心跳可携带请求或收到决定，节点执行前必须先检查取消。 |

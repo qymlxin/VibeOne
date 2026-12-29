@@ -9,7 +9,7 @@ const reasons = {
   workspace: '目录不可用。请使用专用空白目录，或选取没有密钥、环境文件和链接的独立 Git 工作副本。',
   invalid: '请至少启用一个智能体，并核对填写的开发者 API Key。',
   busy: '已有操作正在进行，请稍后重新检测。',
-  sdk: '官方组件不可用或未通过校验。请重新安装相应组件，或重新下载个人版。',
+  sdk: '官方组件不可用或未通过校验。请重新安装相应组件，或重新下载 VibeOne。',
   component: '组件目录不可用。请检查个人数据目录权限后重试。',
   install: '安装未完成。请确认网络能访问 npm 公共仓库，并预留至少 1.5 GB 空间。',
   cancel: '已取消安装。仍然可以使用 Codex。',
@@ -27,7 +27,7 @@ function Header({ refresh, busy }) {
           <img src="./light.svg" alt="" />
         </picture>
         <b>VibeOne</b>
-        <span>个人版</span>
+        <span>本机模式</span>
       </div>
       <button id="refresh" className="link" onClick={refresh} disabled={!!busy}>
         {busy === 'status' ? '检测中…' : '重新检测'}
@@ -173,7 +173,7 @@ function Setup() {
   const valid = active || ((codex || hasKey === 'ready') && hasKey !== 'invalid' && !confirm)
   const claude = component === 'ready'
   return (
-    <main aria-label="个人版设置">
+    <main aria-label="本机智能体设置">
       <Header refresh={refresh} busy={busy} />
       <div className="scroll">
         <h1>{active ? '已启用本机执行' : '本机智能体'}</h1>
@@ -271,7 +271,7 @@ function Setup() {
                       {!claude && (
                         <>
                           {component === 'repair' && (
-                            <p>已安装的版本与当前个人版不符，请重新安装。</p>
+                            <p>已安装的版本与当前应用不符，请重新安装。</p>
                           )}
                           <p>
                             通过 npm 公共仓库安装官方 Claude Agent SDK 及依赖。请预留 1.5 GB
@@ -316,7 +316,7 @@ function Setup() {
                       {(claude || component === 'repair') &&
                         (confirm ? (
                           <div className="row wrap">
-                            <p>只移除个人版的可选组件。</p>
+                            <p>只移除这台电脑上的 VibeOne 可选组件。</p>
                             <button onClick={() => confirmRemove(false)}>取消</button>
                             <button className="alert" onClick={remove}>
                               确认移除

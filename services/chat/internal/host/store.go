@@ -20,6 +20,9 @@ var dispatchSchema string
 //go:embed node_options.sql
 var nodeOptionsSchema string
 
+//go:embed records.sql
+var recordSchema string
+
 //go:embed schema.sql
 var schema string
 
@@ -40,7 +43,7 @@ func migrate(ctx context.Context, db *pgxpool.Pool, c config) error {
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, dispatchSchema+"\n"+decisionSchema+"\n"+nodeOptionsSchema); err != nil {
+		if _, err := tx.Exec(ctx, dispatchSchema+"\n"+decisionSchema+"\n"+nodeOptionsSchema+"\n"+recordSchema); err != nil {
 			return err
 		}
 		for _, p := range c.Projects {

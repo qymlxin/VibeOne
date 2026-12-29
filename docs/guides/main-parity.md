@@ -17,6 +17,10 @@ Compare the [former desktop, Host and plugins at 2820a8a](https://github.com/qym
 | Devices    | Use a regular narrow browser with the user's own Host access. [Personal pairing](../design/chat/devices.md) adds short-lived read access to one project, with on-screen confirmation and revocation. The optional [QR](../design/chat/device-address.md) encodes only a clean HTTPS sign-in address.   | Paired devices cannot send, approve or access tools. No native phone package, sharing, remote shell, tunnel, certificate installation or background delivery guarantee.   |
 | Apps       | Eight [optional chat Apps](../design/chat/apps.md). Independently buildable desktop tools. [Offline authoring](../design/chat/portable-author.md), [signed publication](../design/chat/portable-apps.md), version-bound approval and cleanup.                                                          | Adapt old plugins explicitly. Trusted code only. No provider plugin, arbitrary installer, injected worker or substitute agent transport.                                  |
 
+## Requirements and delivery
+
+Use [v0.4.0](https://github.com/qymlxin/VibeOne/tree/v0.4.0) as the delivery baseline. Desktop and browser clients share the [requirements workspace](requirements.md). The independent [delivery/](../../delivery/README.md) module retains ticketing, design review, releases, gateways and operations. Check CSV and CloudEvents handoffs. Preserve existing deployments and independent backups. Desktop upgrades leave existing delivery stores in place.
+
 ## Local tools
 
 The [workspace edition](../../clients/desktop/README.md) has twelve optional Apps, with the local view separate from network chat. The plain Electron shell, browser and paired devices have no local bridge. Choose up to 32 non-overlapping roots per project. A conversation remembers its current selection. Only the node operator can assign [actual execution roots](../design/chat/session-roots.md).

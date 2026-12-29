@@ -201,6 +201,14 @@ async fn nodes_history_and_devices_stay_in_one_active_project() {
         .await;
     let peer = open(&f.dir);
     let report = path(&a, "resources/insights/current");
+    let records = path(&a, "resources/records/notes");
+    let save = json!({"type":"record.save","collection":"notes","id":Uuid::new_v4().to_string(),"previous":"","value":"belongs to A"});
+    f.owner(&path(&a, "commands"), save.clone(), 200).await;
+    assert_eq!(
+        f.owner(&path(&b, "resources/records/notes"), Value::Null, 200)
+            .await,
+        json!({"items":[]})
+    );
     let metrics = f.owner(&report, Value::Null, 200).await;
     assert_eq!(metrics["members"], 1);
     assert_eq!(metrics["total"]["turns"], 1);
@@ -208,6 +216,8 @@ async fn nodes_history_and_devices_stay_in_one_active_project() {
     let result = f.owner(&lookup, json!({"query":"complete"}), 200).await;
     assert_eq!(result["items"][0]["sessionId"], s);
     f.owner(MANAGE, archive, 200).await;
+    call(&peer, &f.owner, &records, Value::Null, 403).await;
+    call(&peer, &f.owner, &path(&a, "commands"), save, 403).await;
     call(&peer, &f.owner, &lookup, json!({"query":"complete"}), 403).await;
     call(&peer, &f.owner, &report, Value::Null, 403).await;
     call(&peer, &ka, &poll(&a), work.clone(), 401).await;
@@ -228,6 +238,10 @@ async fn nodes_history_and_devices_stay_in_one_active_project() {
     req.headers_mut().remove("idempotency-key");
     send(&peer, req, 401).await;
     let old = call(&peer, &f.owner, &path(&a, &history), Value::Null, 200).await;
+    assert_eq!(
+        call(&peer, &f.owner, &records, Value::Null, 200).await["items"][0]["value"],
+        "belongs to A"
+    );
     assert_eq!(old["turns"][0]["answer"], "complete");
     let state = f.owner(&path(&a, "space"), Value::Null, 200).await;
     assert_eq!(state["engines"], json!([]));

@@ -140,7 +140,7 @@ export async function verifyPersonal(browser, web) {
       await expect(sheet).toContainText('本机执行状态')
       await expect(button('我的设备')).toHaveCount(0)
       await sheet.getByRole('button', { name: '本机智能体' }).press('Enter')
-      await button('退出个人版').click()
+      await button('退出 VibeOne').click()
       assert.deepEqual(await page.evaluate(() => window.events), ['VO', 'VO', 'exit'])
       await page.keyboard.press('Escape')
       await expect(key).toHaveCount(0)

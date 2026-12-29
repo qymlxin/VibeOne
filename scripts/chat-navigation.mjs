@@ -110,7 +110,21 @@ export function verifyNavigation(env) {
     })
     await click('创建对话')
     await expect(modal.getByRole('alert')).toBeVisible()
+    // Select the editor as soon as the failed dialog unmounts. A delayed
+    // focus restore must not redirect the Enter key to the old trigger.
+    await intro.evaluate((field) => {
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('[role="dialog"]')) return
+        observer.disconnect()
+        field.focus()
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
     await page.keyboard.press('Escape')
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    await expect(intro).toBeFocused()
     await expect(intro).toHaveValue(text)
     await intro.press('Meta+Enter')
     await modal.getByLabel('对话名称').fill('起步模板验证')

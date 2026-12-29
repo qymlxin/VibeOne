@@ -4,9 +4,13 @@
 
 ## 里程碑与流水线
 
-日常迭代保持版本不变。[工作流](../../.github/workflows/chat.yml)在 PR、main 推送和手动检查时验证 Rust 与 Go Host、双副本 HTTPS 和未打包的桌面客户端。测试构建不会上传分发包。下文的本地构建供开发和验收使用。
+日常迭代保持版本不变。[工作流](../../.github/workflows/chat.yml)在 PR、main 推送和手动检查时验证 Rust 与 Go Host、双副本 HTTPS、未打包的桌面客户端及可选交付工作台。测试构建不会上传分发包。下文的本地构建供开发和验收使用。
 
-确认一个用户可感知的小里程碑并完成验收后，人工同步递增 `clients/desktop/package.json` 和同目录 `package-lock.json` 的稳定版本（含 `packages[""]`）。[版本检查](../../scripts/desktop-version.mjs)对比 PR 基线或本次推送前的 main 提交。版本不一致、回退或基线缺失会使检查失败。只有推送到 main 后确认版本递增且三项验证均通过，才会打包 Linux 与 macOS 产物，保留七天。根工作区版本、手动运行和标签不触发打包。不会自动升版、打标签或发布 Release。
+确认一个用户可感知的小里程碑并完成验收后，人工同步递增 `clients/desktop/package.json` 和同目录 `package-lock.json` 的稳定版本（含 `packages[""]`）。[版本检查](../../scripts/desktop-version.mjs)对比 PR 基线或本次推送前的 main 提交。版本不一致、回退或基线缺失会使检查失败。只有推送到 main 后确认版本递增且四项验证均通过，才会打包 Linux、macOS 和可选交付工具包，保留七天。根工作区版本、手动运行和标签不触发打包。不会自动升版、打标签或发布 Release。
+
+## 交付工具
+
+交付相关作业单独安装 `delivery/package-lock.json`。核对需求流转和部署、使用隔离 PostgreSQL 的 Go 服务、规划器、浏览器和插件生命周期。里程碑产物来自同一干净提交。按模块白名单制作[可选工具包](../../delivery/README.zh-CN.md)。核对源码归档的 Git 编号、校验和与离线安装向导，再压缩整个目录。`VibeOne-delivery-kit.zip` 和对应的 `.sha256` 随主应用发布。内部源码与部署格式编号独立于桌面发行版本。桌面启动不捆绑交付服务、演示数据目录或凭据。
 
 ## macOS
 

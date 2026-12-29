@@ -1,0 +1,347 @@
+/* Project sheets use the workbench's colour, type and focus tokens. */
+.sheet:has(.req-app) {
+  width: min(980px, calc(100% - 28px));
+  padding: 0;
+  max-height: 94dvh;
+  overflow: hidden;
+  gap: 0;
+}
+.sheet:has(.req-app) > :first-child {
+  padding: 14px 20px 0;
+}
+.sheet > .req-app {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.req-app button {
+  font-size: 13px;
+  font-weight: 500;
+}
+.req-app .req-outline {
+  border: 1px solid var(--border-strong);
+}
+.req-top,
+.req-note,
+.req-confirm {
+  padding: 9px 20px 14px;
+}
+.req-top > small {
+  min-width: 108px;
+}
+.req-note,
+.req-confirm {
+  font-size: 13px;
+  padding-block: 8px;
+  background: var(--bg-subtle);
+}
+.req-confirm {
+  background: var(--selected);
+  margin-top: 10px;
+}
+.req-confirm strong {
+  min-width: 160px;
+}
+.req-split {
+  height: min(68dvh, 650px);
+  min-height: min(240px, 53dvh);
+  display: grid;
+  grid-template-columns: 28% minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  border-top: 1px solid var(--border-strong);
+}
+.req-list {
+  min-height: 0;
+  background: var(--bg-subtle);
+  padding: 16px 12px 0;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.req-list > .row {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.req-list > .row button {
+  padding: 6px 8px;
+}
+.req-search {
+  position: relative;
+}
+.req-search svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+.req-search input[type='search'] {
+  padding-left: 34px;
+  background: var(--surface);
+}
+.req-items {
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 12px;
+  overscroll-behavior: contain;
+}
+.req-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 4px;
+}
+.req-item strong {
+  font-size: 14px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.req-item i {
+  display: inline-block;
+  vertical-align: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  margin-right: 6px;
+}
+.req-item.selected i {
+  background: var(--primary);
+}
+.req-pane {
+  min-width: 0;
+  padding: 24px 28px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+}
+.req-app .req-pane > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.req-app .req-pane > .req-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 90px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  padding: 2px;
+  scroll-padding: 4px;
+}
+.req-item.selected:hover:not(:disabled) {
+  background: var(--selected);
+}
+.req-pane .req-head {
+  font-size: 21px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  outline: none;
+}
+.req-pane section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.req-pane section label {
+  cursor: pointer;
+  color: var(--fg);
+  font-size: 14px;
+}
+.req-pane section label:has(:checked) span {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.req-pane p,
+.req-empty-list,
+.req-items p {
+  color: var(--fg-muted);
+  white-space: pre-wrap;
+}
+.req-pane pre {
+  max-width: 100%;
+  overflow: auto;
+  font:
+    13px/1.8 'JetBrains Mono',
+    monospace;
+  background: var(--code-bg);
+  border-radius: 9px;
+  padding: 12px;
+  white-space: pre-wrap;
+}
+.req-pane footer {
+  margin-top: auto;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.req-pane p.danger {
+  color: var(--destructive);
+  font-size: 13px;
+  padding-bottom: 7px;
+}
+.req-chip {
+  font-size: 12px;
+  color: var(--selected-fg);
+  background: var(--selected);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.req-blank {
+  max-width: 380px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  margin: auto;
+}
+.req-blank svg.lucide {
+  color: var(--fg-muted);
+  width: 32px;
+  height: 32px;
+}
+.req-share,
+.req-editor {
+  margin: 0 auto;
+  width: min(100%, 680px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.req-share button,
+.req-editor fieldset button {
+  align-self: flex-start;
+}
+.req-share textarea {
+  font:
+    13px/1.55 'JetBrains Mono',
+    monospace;
+}
+.req-wide {
+  display: flex;
+}
+.req-wide .req-pane {
+  flex: 1;
+  padding-top: 16px;
+}
+.req-editor fieldset {
+  border: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.req-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.req-editor footer {
+  position: sticky;
+  bottom: -24px;
+  background: var(--surface);
+  padding: 12px 0;
+  margin-bottom: -20px;
+}
+.req-editor input,
+.req-editor textarea {
+  scroll-margin-block: 40px 110px;
+}
+.req-back,
+.req-empty-list {
+  display: none;
+}
+@container (max-width:700px) {
+  .req-top,
+  .req-note,
+  .req-confirm {
+    padding: 10px 14px;
+  }
+  .req-top small {
+    flex: 1 0 100%;
+  }
+  .req-split {
+    grid-template-columns: minmax(0, 1fr);
+    height: 68dvh;
+  }
+  .req-pane {
+    padding: 16px;
+    gap: 15px;
+  }
+  .req-editor footer {
+    bottom: -16px;
+    margin-bottom: -14px;
+  }
+  .req-pane .req-head {
+    font-size: 18px;
+  }
+  .req-back {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 4px 0;
+  }
+  .req-empty-list {
+    display: block;
+    padding: 16px;
+  }
+  .req-split:not(.req-open) .req-pane,
+  .req-open .req-list {
+    display: none;
+  }
+  .req-pane > footer {
+    padding-top: 9px;
+    gap: 4px;
+  }
+  .req-pane > footer button {
+    padding: 7px;
+    gap: 5px;
+  }
+  .req-pane footer > span.grow {
+    display: none;
+  }
+  .req-pane footer {
+    justify-content: flex-end;
+  }
+}
+@container (max-width:390px) {
+  .req-pane > footer button:first-child:has(.lucide-archive) span {
+    display: none;
+  }
+  .req-pane > footer button:first-child {
+    margin-right: auto;
+  }
+}
+@media (max-width: 480px) {
+  .sheet:has(.req-app) {
+    width: calc(100% - 14px);
+    max-height: 96dvh;
+  }
+  .sheet:has(.req-app) > :first-child {
+    padding: 10px 14px 0;
+  }
+}
+@media (max-height: 480px) {
+  .req-split {
+    flex-shrink: 0;
+    min-height: 65dvh;
+  }
+  .req-editor footer {
+    position: static;
+  }
+}

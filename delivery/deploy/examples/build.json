@@ -1,0 +1,42 @@
+{
+  "specversion": "1.0",
+  "id": "orders-ci-55",
+  "source": "https://ci.example/orders",
+  "time": "2026-11-11T08:00:00Z",
+  "type": "dev.cdevents.build.finished.0.3.0",
+  "subject": "orders-build-55",
+  "datacontenttype": "application/json",
+  "data": {
+    "context": {
+      "specversion": "0.5.0",
+      "id": "orders-ci-55",
+      "source": "https://ci.example/orders",
+      "type": "dev.cdevents.build.finished.0.3.0",
+      "timestamp": "2026-11-11T08:00:00Z"
+    },
+    "subject": {
+      "id": "orders-build-55",
+      "source": "https://ci.example/orders",
+      "content": {
+        "artifactId": "pkg:oci/orders@sha256%3Acccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    "customDataContentType": "application/json",
+    "customData": {
+      "requirement": "SHOP-1",
+      "revision": 8,
+      "commit": "5555555555555555555555555555555555555555",
+      "checks": [
+        {
+          "name": "unit",
+          "status": "passed"
+        },
+        {
+          "name": "smoke",
+          "status": "passed"
+        }
+      ],
+      "url": "https://ci.example/builds/55"
+    }
+  }
+}

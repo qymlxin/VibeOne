@@ -1,6 +1,6 @@
 # VibeOne documentation
 
-[简体中文](README.zh-CN.md) · [Run locally](../README.md) · [Vocabulary](../GLOSSARY.md) · [Personal workspace decision](adr/0005-personal-first.md)
+[简体中文](README.zh-CN.md) · [Run locally](../README.md) · [Vocabulary](../GLOSSARY.md) · [Unified workspace decision](adr/0006-one-workspace.md)
 
 ## Work on a local project
 
@@ -21,6 +21,8 @@
 - [Web and desktop workspace](design/chat/continuity.md) · [Terminal client](design/chat/portable-cli.md) · [Read-only pairing](design/chat/devices.md)
 - [HTTPS deployment](../deploy/chat/README.md) · [Separate SDK node](../deploy/chat/node-kit/README.md) · [Measure read performance](design/chat/load.md)
 
-## Previous editions
+## Requirements and delivery
 
-The [v0.4.0 documentation](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/README.md) covers the enterprise pilot and distributed delivery preview. See the [earlier desktop archive](archive/README.md) for historical context. Follow the current setup and SDK rules for new work.
+- [Requirements workspace](guides/requirements.md) · [Design and prototype](design/chat/requirements.md) · [Delivery tools](../delivery/README.md)
+- [Import tickets](../delivery/docs/guides/ticket-imports.md) · [Design, review and release](../delivery/docs/guides/workflow.md) · [Runtimes](../delivery/docs/guides/runtimes.md) · [Operations](../delivery/docs/guides/operations.md)
+- [All delivery documentation](../delivery/docs/README.md) · [Earlier desktop archive](archive/README.md)

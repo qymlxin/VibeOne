@@ -1,0 +1,128 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VibeOne private service installation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "hostname",
+    "image",
+    "settings",
+    "credentials",
+    "claim",
+    "revision",
+    "pullSecret",
+    "route"
+  ],
+  "properties": {
+    "hostname": {
+      "type": "string",
+      "maxLength": 253,
+      "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z]([-a-z0-9]{0,61}[a-z0-9])?$"
+    },
+    "image": {
+      "type": "string",
+      "maxLength": 327,
+      "pattern": "^(([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?|localhost)(:[1-9][0-9]{0,4})?(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)+@sha256:[0-9a-f]{64}$"
+    },
+    "settings": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "credentials": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "claim": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "pullSecret": {
+      "type": "string",
+      "maxLength": 63,
+      "anyOf": [
+        {
+          "enum": [""]
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "maxLength": 63,
+          "minLength": 1
+        }
+      ]
+    },
+    "route": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["internal"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "className", "tlsSecret"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["ingress"]
+            },
+            "className": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+              "maxLength": 63,
+              "minLength": 1
+            },
+            "tlsSecret": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+              "maxLength": 63,
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "gateway", "listener"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["gateway"]
+            },
+            "gateway": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+              "maxLength": 63,
+              "minLength": 1
+            },
+            "listener": {
+              "type": "string",
+              "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+              "maxLength": 63,
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}

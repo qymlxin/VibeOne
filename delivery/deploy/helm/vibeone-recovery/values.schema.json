@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VibeOne offline snapshot operation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "action",
+    "namespace",
+    "snapshot",
+    "image",
+    "pullSecret",
+    "source",
+    "archive",
+    "target",
+    "keySecret",
+    "sha256"
+  ],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "backup",
+        "verify",
+        "drill",
+        "restore"
+      ]
+    },
+    "namespace": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "snapshot": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 32,
+      "minLength": 1
+    },
+    "image": {
+      "type": "string",
+      "maxLength": 327,
+      "pattern": "^(([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?|localhost)(:[1-9][0-9]{0,4})?(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)+@sha256:[0-9a-f]{64}$"
+    },
+    "pullSecret": {
+      "type": "string",
+      "maxLength": 63,
+      "anyOf": [
+        {
+          "enum": [
+            ""
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "maxLength": 63,
+          "minLength": 1
+        }
+      ]
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 63,
+      "anyOf": [
+        {
+          "enum": [
+            ""
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "maxLength": 63,
+          "minLength": 1
+        }
+      ]
+    },
+    "archive": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "maxLength": 63,
+      "anyOf": [
+        {
+          "enum": [
+            ""
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+          "maxLength": 63,
+          "minLength": 1
+        }
+      ]
+    },
+    "keySecret": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$",
+      "maxLength": 63,
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{64})?$"
+    }
+  }
+}

@@ -4,6 +4,7 @@ mod decisions;
 mod desktop;
 mod insights;
 mod node_options;
+mod records;
 mod retention;
 mod search;
 use super::*;

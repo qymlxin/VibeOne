@@ -39,6 +39,8 @@ impl NewAgent {
 #[derive(Deserialize)]
 #[serde(tag = "type", deny_unknown_fields, rename_all_fields = "camelCase")]
 enum Command {
+    #[serde(rename = "record.save")]
+    RecordSave(crate::records::Save),
     #[serde(rename = "agent.create")]
     AgentCreate(NewAgent),
     #[serde(rename = "team.create")]
@@ -274,6 +276,7 @@ pub fn apply(db: &Connection, scope: Scope<'_>, key: &str, raw: &[u8], now: i64)
     }
 
     let id = match cmd {
+        Command::RecordSave(record) => record.save(db, p, now)?,
         Command::Delete {
             id,
             title,

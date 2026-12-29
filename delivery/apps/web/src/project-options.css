@@ -1,0 +1,54 @@
+.setup-destination {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.setup-destination button {
+  border: 1px solid var(--stroke);
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  padding: 9px 10px;
+  flex: auto;
+}
+.setup-destination button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--blue);
+  border-color: var(--blue);
+  font-weight: 600;
+}
+.project-reuse {
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+  overflow-wrap: anywhere;
+}
+.project-reuse h4 {
+  font-size: 14px;
+  margin: 0;
+}
+.project-reuse b {
+  font-size: 13px;
+}
+.project-reuse p[role='status'] {
+  margin-bottom: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.project-reuse small {
+  display: block;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (max-width: 395px) {
+  .setup-destination button {
+    flex-basis: 100%;
+  }
+}

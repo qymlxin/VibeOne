@@ -1,0 +1,47 @@
+{
+  "format": "io.vibeone.setup.v1",
+  "project": "SHOP",
+  "name": "订单中心",
+  "separateReviews": true,
+  "requirePrototype": true,
+  "members": [
+    {
+      "id": "owner",
+      "name": "项目管理员",
+      "role": "admin"
+    },
+    {
+      "id": "product",
+      "name": "业务负责人",
+      "role": "product"
+    },
+    {
+      "id": "developer",
+      "name": "研发工程师",
+      "role": "developer"
+    },
+    {
+      "id": "reviewer",
+      "name": "验收评审人",
+      "role": "reviewer"
+    },
+    {
+      "id": "operator",
+      "name": "运维负责人",
+      "role": "operator"
+    },
+    {
+      "id": "viewer",
+      "name": "业务观察者",
+      "role": "viewer"
+    }
+  ],
+  "services": {
+    "runner": true,
+    "intake": true,
+    "alerts": true,
+    "metrics": true,
+    "github": "example/orders",
+    "stage": "https://stage.orders.example/ready"
+  }
+}

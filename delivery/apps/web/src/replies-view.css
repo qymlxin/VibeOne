@@ -1,0 +1,263 @@
+.dialog:has(.rp-root) {
+  width: min(662px, 94vw);
+  max-height: 90dvh;
+}
+.rp-root,
+.reply-evidence {
+  --rp-muted: color-mix(in srgb, var(--text) 35%, var(--dim));
+  color: var(--text);
+  line-height: 1.6;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rp-reference {
+  display: inline-block;
+}
+.replies-button b {
+  font-variant-numeric: tabular-nums;
+  color: var(--blue);
+  background: var(--tint);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 12px;
+}
+.rp-line,
+.rp-row-destination,
+.rp-root .link,
+.reply-evidence a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rp-line,
+.rp-row-destination {
+  justify-content: space-between;
+}
+.rp-root strong,
+.reply-evidence strong {
+  color: var(--ink);
+}
+.rp-root .link,
+.reply-evidence a {
+  gap: 4px;
+  max-width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  color: var(--blue);
+  min-height: 28px;
+  font-size: 13px;
+}
+.rp-root button,
+.rp-root select,
+.rp-root textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+.rp-root button:focus-visible,
+.reply-evidence a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.rp-tabs {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.rp-tabs [role='group'] {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--soft);
+}
+.rp-tabs [aria-pressed] {
+  border-radius: 5px;
+  padding: 5px 12px;
+  color: var(--rp-muted);
+  font-size: 13px;
+}
+.rp-tabs [aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 3px #1529411f;
+  font-weight: 700;
+}
+.rp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.rp-list > li + li {
+  border-top: 1px solid var(--line);
+}
+.rp-list button {
+  display: grid;
+  width: 100%;
+  padding: 16px 24px 16px 8px;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+  gap: 5px;
+  position: relative;
+  border-radius: 7px;
+}
+.rp-list button:hover {
+  background: var(--soft);
+}
+.rp-list strong {
+  font-weight: 650;
+  font-size: 13px;
+}
+.rp-list time,
+.rp-row-destination,
+.rp-by,
+.rp-context,
+.rp-decision > span {
+  font-size: 12px;
+  color: var(--rp-muted);
+}
+.rp-list .rp-line {
+  justify-content: start;
+  gap: 5px 8px;
+}
+.rp-list time {
+  margin-left: auto;
+}
+.rp-kind {
+  color: var(--blue);
+  background: var(--tint);
+  font-weight: 650;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+.rp-excerpt {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.rp-arrow {
+  position: absolute;
+  top: calc(50% - 8px);
+  right: 4px;
+  color: var(--rp-muted);
+}
+.rp-row-destination b {
+  color: var(--text);
+}
+.rp-root .rp-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 8px;
+  margin: 36px auto;
+  color: var(--rp-muted);
+}
+.rp-empty svg {
+  color: var(--blue);
+}
+.rp-root .rp-success {
+  margin: 10px 0;
+  color: var(--ok);
+  font-weight: 600;
+}
+.rp-pages,
+.rp-actions {
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+}
+.rp-back {
+  margin: 0 0 10px;
+}
+.reply-evidence {
+  margin: 0 0 14px;
+  background: var(--soft);
+  border-radius: 2px 8px 8px 2px;
+  padding: 12px 15px;
+  border-left: 3px solid var(--blue);
+}
+.reply-evidence a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dialog .reply-evidence p,
+.dialog .rp-decision p {
+  white-space: pre-wrap;
+  color: var(--ink);
+  font-size: 14px;
+  margin: 9px 0 0;
+  word-break: break-word;
+}
+.rp-context,
+.rp-decision {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+}
+.rp-decision {
+  margin: 12px 0;
+}
+.rp-decision p {
+  margin: 2px 0 6px !important;
+}
+.dialog .rp-root .rp-help {
+  margin: 10px 0 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+}
+.dialog .rp-root label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.dialog .rp-root :is(select, textarea) {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.dialog .rp-root textarea::placeholder {
+  color: var(--rp-muted);
+  opacity: 1;
+}
+.dialog .rp-root .rp-question {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 6px;
+  background: var(--tint);
+}
+.rp-error {
+  color: var(--bad);
+  margin: 10px 0;
+}
+@media (max-width: 540px) {
+  .dialog:has(.rp-root) {
+    padding: 16px;
+  }
+  .rp-list button {
+    padding: 13px 18px 13px 2px;
+  }
+  .rp-list time {
+    width: 100%;
+    margin: 0;
+  }
+  .rp-list .rp-line {
+    gap: 3px 6px;
+  }
+  .rp-row-destination {
+    gap: 2px 8px;
+  }
+  .reply-evidence {
+    padding: 10px;
+  }
+  .rp-tabs [aria-pressed] {
+    padding: 5px 9px;
+  }
+}

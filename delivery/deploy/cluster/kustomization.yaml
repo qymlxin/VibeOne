@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Run the separate migration Job and grants.sql before this overlay.
+resources:
+  - kubernetes/api.yaml
+  - kubernetes/worker.yaml
+configMapGenerator:
+  - name: vibeone-policy
+    files:
+      - config.json=project.json
