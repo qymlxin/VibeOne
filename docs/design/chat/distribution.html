@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VibeOne · 选择下载</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --page: #f6f8fa;
+      --bg: #fff;
+      --fg: #1f2328;
+      --muted: #586270;
+      --rule: #d1d9e0;
+      --blue: #0556b1;
+      --code: #eff2f5;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #010409;
+        --bg: #0d1117;
+        --fg: #f0f4fa;
+        --muted: #a4b0c0;
+        --rule: #363f4a;
+        --blue: #79bbff;
+        --code: #202832;
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: var(--fg);
+      background: var(--page);
+      font:
+        16px/1.65 -apple-system,
+        'PingFang SC',
+        sans-serif;
+      overflow-wrap: anywhere;
+    }
+    main {
+      margin: 48px auto;
+      max-width: 795px;
+      padding: 0 22px;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      flex-wrap: wrap;
+    }
+    header {
+      font-weight: 650;
+      font-size: 21px;
+      letter-spacing: -0.025em;
+    }
+    header img {
+      width: 30px;
+      display: block;
+    }
+    nav,
+    small,
+    output {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    nav {
+      margin: 22px 0 12px;
+    }
+    a {
+      color: var(--blue);
+      text-underline-offset: 0.19em;
+    }
+    nav a[aria-current] {
+      color: var(--fg);
+      text-decoration: none;
+      font-weight: 650;
+    }
+    article {
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: 9px;
+      padding: 22px 32px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 23px;
+      line-height: 1.4;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 22px 0 8px;
+    }
+    p {
+      margin: 10px 0;
+    }
+    code {
+      background: var(--code);
+      border-radius: 5px;
+      padding: 0.14em 0.34em;
+      font:
+        90% 'SFMono-Regular',
+        Menlo,
+        monospace;
+    }
+    details {
+      border-top: 1px solid var(--rule);
+      padding: 12px 0;
+    }
+    details:first-of-type {
+      margin-top: 22px;
+    }
+    details p {
+      padding-left: 18px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    :focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 3px;
+      border-radius: 3px;
+    }
+    output {
+      display: block;
+      margin-top: 14px;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 550px) {
+      main {
+        margin: 18px auto;
+        padding: 0 10px;
+      }
+      article {
+        padding: 18px 14px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <picture
+        ><source
+          media="(prefers-color-scheme: dark)"
+          srcset="../../../assets/brand/vibeone-stacked-mark-dark.svg" />
+        <img src="../../../assets/brand/vibeone-stacked-mark.svg" alt="" /></picture
+      >VibeOne <small>下载入口原型</small>
+    </header>
+    <nav>
+      <a href="?new">整合发布</a><a href="?legacy">0.5.0 兼容入口</a><a href="?error">文件未就绪</a>
+    </nav>
+    <article id="current">
+      <h1>
+        <a href="#mac" data-name="VibeOne-macOS-arm64.dmg">下载 Mac 桌面端（M 系列）</a>
+      </h1>
+      <p>
+        打开镜像，把 <code>VibeOne.app</code> 拖入「应用程序」。本机写代码和管理需求只需这一个文件。
+      </p>
+      <h2>其他用途</h2>
+      <p>
+        <a href="#linux" data-name="VibeOne-Linux-x64.tar.gz">Linux x64</a
+        >　运行本机网页或部署多人服务。
+      </p>
+      <p>
+        <a href="#delivery" data-name="VibeOne-delivery-kit.zip">交付工具</a
+        >　处理工单、审批、发布和运维。
+      </p>
+      <p>
+        <a href="#checks" data-name="SHA256SUMS">校验下载文件</a>　三个包共用一份 SHA-256 清单。
+      </p>
+      <details>
+        <summary>Mac 浏览器和连接已有服务</summary>
+        <p>
+          复制镜像中的整个 <code>VibeOne Connect</code> 文件夹。「Start Local
+          Web」在本机开放网页。「Connect to Server」只连接指定服务。两种方式均无需再下客户端。
+        </p>
+      </details>
+      <details>
+        <summary>Linux 安装选择</summary>
+        <p>
+          本机选 <code>local/</code>，连接 PostgreSQL 的 Go 服务选
+          <code>server/</code>。按需使用工具、执行节点和插件。
+        </p>
+      </details>
+    </article>
+    <article id="legacy" hidden>
+      <h1>
+        <a href="#mac" data-name="VibeOne-personal-mac.zip">下载 Mac 桌面端（M 系列）</a>
+      </h1>
+      <p>
+        解压并打开 <code>VibeOne.app</code>。用 AI 写代码和管理需求只下这一个包。<a
+          href="#check"
+          data-name="VibeOne-personal-mac.zip.sha256"
+          >核对 SHA-256</a
+        >
+      </p>
+      <details>
+        <summary>Mac 浏览器或远程连接</summary>
+        <p>
+          <a href="#local" data-name="VibeOne-manual-mac.zip">本机网页</a>　内含 Rust
+          服务和客户端。解压后运行 <code>Start.command</code>，无需再下载客户端。
+        </p>
+        <p>
+          <a href="#remote" data-name="VibeOne-workspace-mac.zip">只连接已有服务</a
+          >　由管理员提供服务地址。这两种用法都需要另配执行节点才能运行 AI。
+        </p>
+      </details>
+      <details>
+        <summary>Linux 本机与服务器</summary>
+        <p>
+          <a href="#local" data-name="vibeone-personal-linux-x64.tar.gz">本机网页</a> ·
+          <a href="#server" data-name="vibeone-server-linux-x64.tar.gz">并发服务</a> ·
+          <a href="#check" data-name="SHA256SUMS">校验清单</a>
+        </p>
+      </details>
+      <details>
+        <summary>工单、审批、部署与运维</summary>
+        <p>
+          <a href="#delivery" data-name="VibeOne-delivery-kit.zip">交付工具</a>　解压后先打开
+          <code>preview.html</code>。
+        </p>
+      </details>
+    </article>
+    <article id="error" hidden>
+      <h1>新文件尚未就绪</h1>
+      <p>请继续使用经过验证的发布版本。</p>
+      <a href="?legacy">查看 0.5.0 下载方式</a>
+    </article>
+    <output>演示模式 · 选择入口可预览文件名，不会发起下载。</output>
+  </main>
+  <script>
+    const status = document.querySelector('output')
+    const pages = [...document.querySelectorAll('article')]
+    const mode = location.search === '?legacy' ? 1 : location.search === '?error' ? 2 : 0
+    pages.forEach((entry, index) => (entry.hidden = mode !== index))
+    document.querySelectorAll('nav a')[mode].setAttribute('aria-current', 'page')
+    document.querySelectorAll('[data-name]').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        event.preventDefault()
+        status.textContent = '选中的文件 · ' + link.dataset.name
+      })
+    })
+  </script>
+</html>
