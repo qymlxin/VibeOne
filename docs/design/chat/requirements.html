@@ -60,6 +60,13 @@ footer{margin-top:auto;border-top:1px solid var(--border);padding-top:16px}
       <footer><button id="link">交接到收件箱</button><span class="grow"></span><button id="draft" class="primary">起草对话 ↗</button></footer>
     </article>
   </div>
+  <div hidden id="handoff" style="padding:20px">
+    <div class="row"><button id="done">返回需求</button><h3>交接到收件箱</h3></div>
+    <p>核对内容，移除敏感信息。只在本地生成文件。</p>
+    <label>交接格式 <select id="format"><option>CloudEvents JSON</option><option>工单 CSV</option></select></label>
+    <textarea aria-label="核对交接内容" style="width:100%;margin:16px auto" rows="6">批量导出周报</textarea>
+    <button id="prepare" class="primary">生成交接文件</button><p id="file" role="status"></p>
+  </div>
   <div class="blank" hidden role="status"><h2></h2><p></p><button>返回需求空间</button></div>
 </main>
 <script>
@@ -68,12 +75,15 @@ const args=new URLSearchParams(location.search)
 if(args.has('dark'))document.documentElement.classList.add('dark')
 $('#theme').onclick=()=>document.documentElement.classList.toggle('dark')
 const show=(title,body)=>{view.hidden=true;notice.hidden=false;$('.blank h2').textContent=title;$('.blank p').textContent=body;$('.blank button').focus()}
-function close(){view.hidden=false;notice.hidden=true;$('input[type=search]').focus()}
+function close(){$('#handoff').hidden=true;view.hidden=false;notice.hidden=true;$('input[type=search]').focus()}
 $('.blank button').onclick=close
 $('#create').onclick=()=>show('新建需求','填写标题、来源、目标、验收条件、设计与评审记录，逐项拆解任务。')
 $('#edit').onclick=()=>show('编辑需求','保存时核对修订，冲突时保留输入。')
 $('#draft').onclick=()=>show('核对对话草稿','选择梳理、设计、拆解、开发、评审或验收。确认后可在新对话中继续编辑，不会自动发送。')
-$('#link').onclick=()=>show('核对交接内容','逐项检查文本后再导出文件，由独立工具提交。不会自动收件或审批。')
+$('#link').onclick=()=>{view.hidden=true;$('#handoff').hidden=false;$('#format').focus()}
+$('#done').onclick=close
+$('#prepare').onclick=()=>$('#file').textContent=$('#format').value+' 预览 · 未发送'
+$('#format').onchange=()=>$('#file').textContent=''
 $('.item').onclick=()=>{view.classList.add('open');$('#edit').focus()}
 $('.item:last-of-type').onclick=()=>show('移动端查看发布记录','工单 VO-129 · 待梳理')
 $('#back').onclick=()=>{view.classList.remove('open');$('.item').focus()}
@@ -82,7 +92,7 @@ $('#list').onclick=()=>{$('input[type=search]').value='';filter()}
 function filter(){let count=0;for(const b of document.querySelectorAll('.item')){b.hidden=!b.textContent.includes($('input[type=search]').value);if(!b.hidden)count++}$('#no').hidden=!!count}
 $('input[type=search]').oninput=filter
 document.querySelectorAll('[type=checkbox]').forEach(el=>el.onchange=()=>$('#progress').textContent=document.querySelectorAll('[type=checkbox]:checked').length+' / 3')
-document.onkeydown=e=>{if(e.key==='Escape'){if(!notice.hidden)close();else $('#back').click()}}
+document.onkeydown=e=>{if(e.key==='Escape'){if(!notice.hidden||!$('#handoff').hidden)close();else $('#back').click()}}
 if(args.has('empty'))show('从第一条需求开始','记录业务目标或工单，再拆解任务。')
 if(args.has('loading'))show('正在读取项目需求…','')
 if(args.has('error'))show('暂时无法读取需求','其他项目和对话仍可使用。检查连接后重试。')

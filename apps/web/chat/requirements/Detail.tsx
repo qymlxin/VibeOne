@@ -130,12 +130,16 @@ export function Delivery({ back }: { back: () => void }) {
           http://127.0.0.1:4317。演示使用样例项目，不要录入真实业务数据。
         </p>
         <pre>npm run delivery:prepare{'\n'}npm run delivery:demo</pre>
+        <p>
+          也可以下载 VibeOne-delivery-kit.zip，解压并按 README.zh-CN.md 操作。工具包里的
+          install.html 提供离线部署向导。
+        </p>
       </section>
       <section>
         <h3>交接一条需求</h3>
         <p>
-          可将已核对的内容手动录入已部署的工作台。对接 Go
-          交付服务时，使用「交接到收件箱」导出文件，按交付指南运行 chat-intake 预演，再单独确认。
+          选择「交接到收件箱」生成工单 CSV，在交付工作台预览并导入。对接 Go 交付服务时，导出
+          CloudEvents JSON，按交付指南运行 chat-intake 预演，再单独确认。
         </p>
         <small>本页不连接其他服务、不传递登录信息，也不执行生产审批。</small>
       </section>

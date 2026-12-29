@@ -6,7 +6,7 @@ export function verifyRequirements(env) {
     env,
     async ({ page, login, viewer, button, click, api, command, modal, fits }) => {
       const label = (name) =>
-        ['阶段', '优先级', '协作目的'].includes(name)
+        ['阶段', '优先级', '协作目的', '交接格式'].includes(name)
           ? modal.getByRole('combobox', { name, exact: true })
           : [
                 '核对对话草稿',
@@ -125,6 +125,18 @@ export function verifyRequirements(env) {
       const event = JSON.parse(await label('需求交接文件').inputValue())
       expect(event.data).toEqual({ text: '仅交接业务目标' })
       expect(event.source).toBe('urn:vibeone:chat:VO')
+      await label('交接格式').selectOption('csv')
+      await expect(label('需求交接文件')).toHaveCount(0)
+      await click('生成交接文件')
+      const generated = await label('需求交接文件').inputValue()
+      expect(generated).toContain('来源系统,工单编号,正文')
+      expect(generated).toContain('仅交接业务目标')
+      expect(generated).not.toContain(title)
+      await shot('req-ticket')
+      const [download] = await Promise.all([page.waitForEvent('download'), click('下载 CSV')])
+      expect(download.suggestedFilename()).toBe('vibeone-requirement.csv')
+      expect(await download.failure()).toBeNull()
+      await download.delete()
       expect(posts.length).toBe(before)
       await click('返回需求')
       await click('放弃更改')

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, Download } from 'lucide-react'
 import { bytes } from '../host.ts'
 import { hasHidden } from '../visible-text.ts'
-import { brief, draft, handoff, prompts, type Entry } from './model.ts'
+import { brief, csvLimit, draft, handoff, prompts, type Entry } from './model.ts'
 
 type Action = keyof typeof prompts
 type Props = {
@@ -13,11 +13,13 @@ type Props = {
   edited: (value: boolean) => void
 }
 
-function download(json: string) {
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+function download(content: string, csv: boolean) {
+  const url = URL.createObjectURL(
+    new Blob([content], { type: csv ? 'text/csv;charset=utf-8' : 'application/json' }),
+  )
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = 'vibeone-requirement.json'
+  anchor.download = 'vibeone-requirement.' + (csv ? 'csv' : 'json')
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -29,13 +31,15 @@ export function Share({ project, entry, insert, back, edited }: Props) {
   const [action, choose] = useState<Action>('梳理需求')
   const [custom, update] = useState<Partial<Record<Action, string>>>({})
   const [file, prepare] = useState('')
+  const [csv, exportTickets] = useState(false)
+  const limit = csv ? csvLimit : 24000
   const original = insert ? draft(card, action) : brief(card)
   const value = custom[action] ?? original
   const invalid =
     !value.trim() ||
     hasHidden(value) ||
     /[\ud800-\udfff]/u.test(value) ||
-    (insert ? bytes(value) > 32000 : value.length > 24000)
+    (insert ? bytes(value) > 32000 : value.length > limit)
   return (
     <div className="req-share">
       <button onClick={back}>
@@ -53,7 +57,24 @@ export function Share({ project, entry, insert, back, edited }: Props) {
           </select>
         </label>
       ) : (
-        <p>来源项目 {project}。只保留下游可以接收的文字。生成文件后，由你决定是否交给交付工具。</p>
+        <>
+          <p>
+            来源项目 {project}。请只保留下游可以接收的文字。文件包含项目和事件编号，不会自动发送。
+          </p>
+          <label>
+            交接格式
+            <select
+              value={csv ? 'csv' : 'json'}
+              onChange={(e) => {
+                prepare('')
+                exportTickets(e.target.value === 'csv')
+              }}
+            >
+              <option value="json">CloudEvents JSON · Go 收件服务</option>
+              <option value="csv">工单 CSV · 交付工作台导入</option>
+            </select>
+          </label>
+        </>
       )}
       <label>
         {insert ? '核对对话草稿' : '核对交接内容'}
@@ -74,7 +95,9 @@ export function Share({ project, entry, insert, back, edited }: Props) {
         />
       </label>
       <small className={invalid ? 'danger' : ''}>
-        {insert ? bytes(value) + ' / 32,000 字节' : value.length + ' / 24,000 字符'}
+        {insert
+          ? bytes(value) + ' / 32,000 字节'
+          : value.length + ' / ' + limit.toLocaleString('zh-CN') + ' 字符'}
         {invalid ? ' · 请检查长度、空白或隐藏字符。' : ' · 请移除敏感内容。'}
       </small>
       {insert ? (
@@ -92,7 +115,12 @@ export function Share({ project, entry, insert, back, edited }: Props) {
             onClick={() => {
               // An untouched saved revision produces the same ID when exported again.
               prepare(
-                handoff(project, value === original ? entry.revision : crypto.randomUUID(), value),
+                handoff(
+                  project,
+                  value === original ? entry.revision : crypto.randomUUID(),
+                  value,
+                  csv ? 'csv' : 'json',
+                ),
               )
             }}
           >
@@ -101,7 +129,7 @@ export function Share({ project, entry, insert, back, edited }: Props) {
           {!!file && (
             <>
               <label>
-                CloudEvents JSON
+                {csv ? '工单 CSV' : 'CloudEvents JSON'}
                 <textarea
                   autoFocus
                   aria-label="需求交接文件"
@@ -112,14 +140,16 @@ export function Share({ project, entry, insert, back, edited }: Props) {
                 />
               </label>
               {!window.vibeonePanel && (
-                <button className="req-outline" onClick={() => download(file)}>
+                <button className="req-outline" onClick={() => download(file, csv)}>
                   <Download />
-                  下载 JSON
+                  {csv ? '下载 CSV' : '下载 JSON'}
                 </button>
               )}
               <p>
-                可复制 JSON 到文件。用 chat-intake
-                预演，核对摘要后再确认收件。重试请复用同一份文件。
+                {csv
+                  ? '将内容保存为 UTF-8 的 .csv 文件。在交付工作台的收件箱选择「导入工单」，预览后确认。'
+                  : '可复制 JSON 到文件。用 chat-intake 预演，核对摘要后再确认收件。'}
+                重试请复用同一份文件。
               </p>
             </>
           )}

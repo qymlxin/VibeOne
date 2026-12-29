@@ -10,6 +10,10 @@
 
 核对过的选段可转为新需求。从已保存的需求选择规划、实施或评审提纲，核对准确文本后进入普通的成员或群组创建流程。收到创建回执后才把正文放到新对话输入框。使用模型仍须主动发送，原有[写入授权](personal-write.zh-CN.md)继续生效。交付时核对正文，生成 [CloudEvents 选段](intake-bridge.zh-CN.md)文件后独立交接。预览不会自动调用服务或代签。
 
+## 核对交接
+
+完整交付工作台可手工导入「工单 CSV」，独立 Go 收件服务可选择「CloudEvents JSON」。共用一个核对区。只包含已核对的文字、来源项目与事件标识。CSV 正文前加固定标签，转义字段并保留换行。编辑核对内容会让已生成文件失效。重试使用同一文件。桌面可以手动复制，浏览器点击才下载。不增加网络授权。
+
 ## 扩展与验证
 
 随包面板绑定一个项目和 `requirements` 集合。由可信客户端提供限定的读取、保存与起草操作。面板不接收 Host 密钥、本机文件、执行或审批权限。不扩展第三方插件权限。验证空插件目录、两个 Host、桌面重启、只读、作用域变化、保存中断、模拟冲突、卸载重试、主题和键盘操作。布局与可恢复归档参考原工作台、[Orca](https://github.com/stablyai/orca)、[Plane 工作项](https://docs.plane.so/core-concepts/issues/overview)和 [Vibe Kanban](https://github.com/BloopAI/vibe-kanban)，实现使用 VibeOne 自有代码。

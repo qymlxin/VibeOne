@@ -65,3 +65,25 @@ test('the optional toolset includes the workflow, Go service, adapters and deplo
       assert.ok(read('delivery/docs/guides/' + name + locale + '.md').length > 100)
   }
 })
+
+test('the delivery importer receives a single reviewed requirement without leaking other fields', async () => {
+  const { handoff, csvLimit } = await import('../apps/web/chat/requirements/model.ts')
+  const { parseCsv, infer, mapTickets } = await import('../delivery/apps/web/src/ticket-csv.ts')
+  const id = crypto.randomUUID()
+  for (const body of [
+    '运营需要"按项目",导出周报\n需要预览',
+    '+12\n=only text',
+    '用'.repeat(csvLimit),
+  ]) {
+    const csv = handoff('VO', id, body, 'csv')
+    assert.equal(csv.charAt(0), '\ufeff')
+    const parsed = parseCsv(new TextEncoder().encode(csv).buffer)
+    const mapping = mapTickets(parsed, infer(parsed), '')
+    assert.deepEqual(mapping.errors, [])
+    assert.deepEqual(mapping.rows, [
+      { line: 2, system: 'VibeOne-VO', ticket: 'REQ-' + id, body: '需求摘录\n' + body },
+    ])
+    assert.equal(csv, handoff('VO', id, body, 'csv'))
+  }
+  assert.throws(() => handoff('VO', id, 'a'.repeat(csvLimit + 1), 'csv'))
+})
