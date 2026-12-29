@@ -1,6 +1,6 @@
-# 构建与核验原生预览包
+# 构建与核验分发包
 
-[English](chat-build.md) · [桌面端](../../clients/desktop/README.zh-CN.md) · [节点运维指南](../../deploy/chat/node-kit/README.zh-CN.md) · [迁移核对表](main-parity.zh-CN.md)
+[English](chat-build.md) · [下载与升级](downloads.zh-CN.md) · [桌面端](../../clients/desktop/README.zh-CN.md) · [节点运维指南](../../deploy/chat/node-kit/README.zh-CN.md) · [迁移核对表](main-parity.zh-CN.md)
 
 ## 里程碑与流水线
 
@@ -10,7 +10,7 @@
 
 ## 交付工具
 
-交付相关作业单独安装 `delivery/package-lock.json`。核对需求流转和部署、使用隔离 PostgreSQL 的 Go 服务、规划器、浏览器和插件生命周期。里程碑产物来自同一干净提交。按模块白名单制作[可选工具包](../../delivery/README.zh-CN.md)。核对源码归档的 Git 编号、校验和与离线安装向导，再压缩整个目录。`VibeOne-delivery-kit.zip` 和对应的 `.sha256` 随主应用发布。内部源码与部署格式编号独立于桌面发行版本。桌面启动不捆绑交付服务、演示数据目录或凭据。
+交付相关作业单独安装 `delivery/package-lock.json`。核对需求流转和部署、使用隔离 PostgreSQL 的 Go 服务、规划器、浏览器和插件生命周期。里程碑产物来自同一干净提交。按模块白名单制作[可选工具包](../../delivery/README.zh-CN.md)。核对源码归档的 Git 编号、校验和与离线安装向导，再压缩整个目录。保留 `VibeOne-delivery-kit.zip` 作为可选下载。对应的 `.sha256` 仅供 CI 汇总核验。内部源码与部署格式编号独立于桌面发行版本。桌面启动不捆绑交付服务、演示数据目录或凭据。
 
 ## macOS
 
@@ -27,13 +27,16 @@ node clients/desktop/verify-tools.mjs --packaged
 node clients/desktop/verify-workbench.mjs --packaged --release-host
 node clients/desktop/verify-workbench.mjs --packaged --manual-zip
 npm --prefix clients/desktop run verify:personal -- --install
+npm run package:mac
 ```
 
-**VibeOne-personal-mac.zip** 中的[个人应用](personal-desktop.zh-CN.md)包含 Rust Host、网页端、本机执行进程、官方 Codex SDK 和可选组件安装程序。测试使用临时用户目录解压，检查临时签名、SDK 清单与隔离，验证检测、连接、草稿恢复、重启和端口冲突。`--install` 会从锁定的 npm 依赖集合真实安装 Claude SDK 并将其移除，不会提交模型输入。省略参数可以跳过下载。应用没有 Developer ID 签名或 Apple 公证。
+`VibeOne-personal-mac.zip` 和 `VibeOne-manual-mac.zip` 仅作为构建输入。前者含[本机应用](personal-desktop.zh-CN.md)、Rust Host、网页客户端、执行进程、官方 Codex SDK 和可选组件安装器。测试用临时用户目录检查临时签名、组件、权限隔离、检测、连接、草稿恢复、重启与端口冲突。`--install` 按锁文件安装并清理 Claude SDK，不发送模型输入。省略此选项可跳过组件下载。应用没有 Developer ID 或 Apple 公证。
 
-需要独立浏览器时解压 **VibeOne-manual-mac.zip** 并选择 [Start.command](../design/chat/personal-launch.zh-CN.md)。保持终端打开，在本机私下打开 `~/VibeOne-personal-v1/owner.key` 输入访问密钥。仅在私人 Mac 使用 **Start-with-local-data.command** [保留指定本机数据](../design/chat/personal-retain.zh-CN.md)，正常退出会停止本次启动的 Host。[流水线](../../.github/workflows/chat.yml)另行打包 **VibeOne-workspace-mac.zip**，连接独立管理的 Host 时需要显式指定 `CHAT_ORIGIN`。
+后者包含一个独立客户端，由[连接工具](../../clients/desktop/distribution/README.zh-CN.md)的三个入口共用。仅连接已有服务时不启动 Rust 服务。本机网页模式支持[临时桌面存储](../design/chat/personal-launch.zh-CN.md)和[主动保留数据](../design/chat/personal-retain.zh-CN.md)。
 
-## 独立 Unix 包
+在空输出路径生成 `dist/macos/VibeOne-macOS-arm64.dmg`。可用 `npm run package:mac -- --input clients/desktop/dist --output /path/to/new-directory` 指定路径。脚本先检查两个 ZIP 的校验文件，复制经验证的应用，在 APFS 上复用相同的框架数据。生成镜像后只读挂载，逐一核对文件内容、执行权限、架构、身份、版本与签名。仅将镜像和内部校验文件送入汇总步骤。
+
+## Linux 与本机 Unix 验收
 
 在目标 Mac 或 Linux 上使用干净的代码副本，准备 Node.js 22.18 以上、npm、Go、含 WebAssembly 目标的 Rust 和本机编译工具。
 
@@ -43,14 +46,18 @@ rustup target add wasm32-unknown-unknown
 npm run package:chat
 ```
 
-进入终端新输出的 `dist/chat` 子目录。macOS 执行 `shasum -a 256 -c SHA256SUMS`，Linux 执行 `sha256sum -c SHA256SUMS`。每份归档各自解压到空目录。五个包的文件名均以 `vibeone-` 开头，末尾有平台标识。
+从 `dist/chat` 下新生成的目录取包。也可用 `npm run package:chat -- --output /path/to/new-directory`。脚本检查文件、执行权限和插件目录，解包后用独立临时数据启动 Rust Host，核对健康检查和网页内容后退出。Linux x64 产物为 `VibeOne-Linux-x64.tar.gz`。Mac 上的命令生成 Darwin 原生测试归档，Mac 用户下载 DMG。
 
-| 包            | 内容与首次使用                                                                                                                                                                                                                                                             |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personal`    | [Rust Host](../design/chat/local-host.zh-CN.md)、网页端和八个未启用插件。首次执行 `./vibeone-local init "$HOME/VibeOne-private"`。通过 `CHAT_WEB="$PWD/web" ./vibeone-local serve "$HOME/VibeOne-private"` 启动。只用 `owner.key` 登录[回环地址](http://127.0.0.1:4320/)。 |
-| `server`      | [Go Host](../design/chat/server-host.zh-CN.md)和空插件目录。配置 `CHAT_DATABASE_URL`、`CHAT_CONFIG`、`CHAT_LISTEN`、`CHAT_ORIGIN` 和引用的密钥。设置 `CHAT_WEB` 可托管网页端，省略时只提供接口。参见[部署示例](../../deploy/chat/README.zh-CN.md)。                        |
-| `tools`       | [Rust 命令行](../design/chat/cli.zh-CN.md)、[历史导入工具](../design/chat/history-v2.zh-CN.md)。单独构建可选的 [Go 信息接入桥](../design/chat/intake-bridge.zh-CN.md)。在私有备份副本上演练导入。                                                                                        |
-| `apps`        | 相同八个插件的[候选目录](../design/chat/catalog-kit.zh-CN.md)。在服务端使用前需独立审核范围、签名和发布。                                                                                                                                                                  |
-| `node-source` | [执行节点源码](../design/chat/node-kit.zh-CN.md)、锁定的依赖清单和指南。单独在干净环境安装。执行 `node --experimental-strip-types chat/main.ts --doctor` 做静态检查。实际启动可能处理队列任务并产生费用。                                                                  |
+解压后的[双语指南](../../deploy/chat/unix/README.zh-CN.md)介绍本机、服务端、命令行、可选执行节点和候选插件。Go 服务默认使用空插件目录。[接入桥](../design/chat/intake-bridge.zh-CN.md)单独构建。完整性校验不代替依赖来源、分发条款、平台与签名核验。
 
-包内无客户数据、访问密钥或 SDK 登录状态。校验和用于检查传输完整性。分发前仍需独立核对来源、依赖分发条款、平台支持、签名和公证。
+## 汇总与发布
+
+四项检查通过后，三个打包任务各自上传内部构件。汇总任务按这三个 ID 下载，保留各自目录。每个目录名形如 `internal-<macos|linux|delivery>-v<版本>-<完整提交号>-<尝试次数>`，只含指定的包和一个同名 `.sha256` 文件。同一提交上的独立重试可用不同尝试次数。重现汇总时，在相同提交下执行以下命令。
+
+```sh
+npm run package:release -- --input /path/to/inputs
+cd dist/release
+sha256sum -c SHA256SUMS
+```
+
+Mac 可改用 `shasum -a 256 -c SHA256SUMS`。只从最终的 `VibeOne-v<版本>-<完整提交号>-<尝试次数>` 构件取出四个文件，分别上传到对应标签的草稿。核对每个附件的名称、哈希和大小后再发布。不要上传 CI 的外层 ZIP 或内部校验文件。保留旧版标签和下载地址。参见[分发设计](../design/chat/distribution.zh-CN.md)。

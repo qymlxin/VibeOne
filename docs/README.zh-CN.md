@@ -4,7 +4,7 @@
 
 ## 开发本机项目
 
-- [Mac 上手](guides/personal-desktop.zh-CN.md) · [源码构建](guides/chat-build.zh-CN.md) · [验证当前实现](guides/chat-status.zh-CN.md)
+- [按用途下载](guides/downloads.zh-CN.md) · [Mac 上手](guides/personal-desktop.zh-CN.md) · [源码构建](guides/chat-build.zh-CN.md) · [验证当前实现](guides/chat-status.zh-CN.md)
 - [起草第一个任务](design/chat/local-coding.zh-CN.md) · [项目与历史](design/chat/personal-projects.zh-CN.md) · [成员与角色](design/chat/teams.zh-CN.md) · [管理队列](design/chat/operations.zh-CN.md)
 - [本机智能体设置](design/chat/personal-quickstart.zh-CN.md) · [授权修改代码](design/chat/personal-write.zh-CN.md) · [逐次确认](design/chat/decisions.zh-CN.md) · [执行进程授权](design/chat/desktop-grants.zh-CN.md)
 - [桌面文件、编辑、Git、终端等工具](../clients/desktop/README.zh-CN.md) · [核对变更](design/chat/desktop-tasks.zh-CN.md) · [多目录](design/chat/session-roots.zh-CN.md)

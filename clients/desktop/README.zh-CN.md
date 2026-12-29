@@ -4,21 +4,24 @@
 
 ## Apple Silicon 本机桌面应用
 
-请阅读[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)。解压 **VibeOne-personal-mac.zip** 并打开 **VibeOne.app**。应用管理 4331 端口上的 Rust Host，通过私有管道验证本次启动，仅允许本次聊天窗口接入。核对项目和目录后默认只读。0.5.0 可对选择的 Git 工作副本[单独确认本次写入](../../docs/design/chat/personal-write.zh-CN.md)。[需求空间](../../docs/guides/requirements.zh-CN.md)无需启用模型。由 Codex 官方运行时使用默认本机认证。Claude 需主动安装 SDK 并在每次启用时填写开发者密钥。退出应用会停止执行进程和 Host。不会导入服务端配置。
+请阅读[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)。打开 **VibeOne-macOS-arm64.dmg**，将最外层 **VibeOne.app** 拖到「应用程序」并从那里打开。应用管理 4331 端口上的 Rust Host，通过私有管道验证本次启动，仅允许本次聊天窗口接入。核对项目和目录后默认只读。0.5.1 可对选择的 Git 工作副本[单独确认本次写入](../../docs/design/chat/personal-write.zh-CN.md)。[需求空间](../../docs/guides/requirements.zh-CN.md)无需启用模型。由 Codex 官方运行时使用默认本机认证。Claude 需主动安装 SDK 并在每次启用时填写开发者密钥。退出应用会停止执行进程和 Host。不会导入服务端配置。
 
 参见[构建与核验](../../docs/guides/chat-build.zh-CN.md)。应用使用临时签名，没有 Developer ID、Apple 公证或自动更新。更换启动方式前请退出并备份共用的个人数据目录。
 
-## 支持浏览器接入的 Mac 手动包
+## 可选的连接工具
 
-完整解压 **VibeOne-manual-mac.zip**，双击 **VibeOne Personal** 下的 **Start.command**。[手动启动器](../../docs/design/chat/personal-launch.zh-CN.md)会启动独立 Rust Host 并打开工作区版。
+需要额外接入方式时，从 DMG 完整复制 [VibeOne Connect](distribution/README.zh-CN.md) 文件夹。保留里面的 `runtime`。只需下载一个镜像。
 
-保持终端开启。私下打开 `~/VibeOne-personal-v1/owner.key`，将个人访问密钥输入登录页。不要把数据目录放入共享工作区。浏览器可访问 `http://127.0.0.1:4331`。端口占用时停止启动，指定其他 `VO_PERSONAL_PORT` 会改变来源和本机目录绑定。关窗后 Host 继续运行。请先完成任务并保存编辑草稿，然后在启动终端按 Ctrl+C 停止。重新双击即可再启动。包内不含模型凭据、执行节点和旧历史。要执行排队消息，请单独配置[官方 SDK 节点](../../docs/design/chat/execution-node.zh-CN.md)。解压后启动桌面和 Host 无需另装 Node.js。
+- 连接已部署的服务时，双击 **Connect to Server.command**，输入 HTTPS 地址。打开后再登录。直接回车取消。该入口只启动独立客户端，不启动 Rust 服务，也不继承主应用的模型权限。
+- 在本机使用浏览器时，先退出主应用，双击 **Start Local Web.command**。[本机网页启动器](../../docs/design/chat/personal-launch.zh-CN.md)会启动独立的 Rust Host 并打开桌面客户端。
 
-## 手动包的数据与启动
+保持终端开启。私下打开 `~/VibeOne-personal-v1/owner.key`，将个人访问密钥输入登录页。不要把数据目录放入共享工作区。浏览器可访问 `http://127.0.0.1:4331`。端口占用时停止启动，指定其他 `VO_PERSONAL_PORT` 会改变来源和本机目录绑定。关窗后 Host 继续运行。请先完成任务并保存编辑草稿，然后在启动终端按 Ctrl+C 停止。重新双击即可再启动。连接工具不含模型凭据、执行节点和旧历史。要执行排队消息，请单独配置[官方 SDK 节点](../../docs/design/chat/execution-node.zh-CN.md)。启动桌面和 Host 无需另装 Node.js。
 
-默认启动器保留 Host 的 SQLite 历史，聊天窗口使用临时浏览器存储。私人 Mac 如需[保留本地设置与应用记录](../../docs/design/chat/personal-retain.zh-CN.md)，请选 **Start-with-local-data.command** 并在每次启动时输入 `KEEP`。此模式固定使用回环端口 4331，将指定外观偏好、随手记和事项看板明文保存在 `~/VibeOne-personal-v1/desktop-local-data.json`，请勿记录密钥。每次仍需登录和批准插件。正常退出会保存已提交的修改，并停止本次启动的 Host。异常退出可能丢失本次改动。已启用收起到托盘时，隐藏窗口会保留进程。
+## 本机网页模式的数据与启动
 
-## 本机工作区版
+默认启动器保留 Host 的 SQLite 历史，聊天窗口使用临时浏览器存储。私人 Mac 如需[保留本地设置与应用记录](../../docs/design/chat/personal-retain.zh-CN.md)，请选 **Start Local Web and Keep Data.command** 并在每次启动时输入 `KEEP`。此模式固定使用回环端口 4331，将指定外观偏好、随手记和事项看板明文保存在 `~/VibeOne-personal-v1/desktop-local-data.json`，请勿记录密钥。每次仍需登录和批准插件。正常退出会保存已提交的修改，并停止本次启动的 Host。异常退出可能丢失本次改动。已启用收起到托盘时，隐藏窗口会保留进程。
+
+## 从源码启动独立客户端
 
 从仓库根目录运行下列命令。先按[个人 Host 指南](../../docs/design/chat/local-host.zh-CN.md)或[团队 Host 指南](../../docs/design/chat/server-host.zh-CN.md)启动当前版本并提供聊天 Web 页面。Rust、Git 和 Electron 需要 Unix 环境。本机已验收 macOS arm64。请使用已知可信的 Host 和不含模型凭据的启动环境。
 

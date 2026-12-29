@@ -1,6 +1,6 @@
-# Build and check native previews
+# Build and verify release downloads
 
-[简体中文](chat-build.zh-CN.md) · [Desktop](../../clients/desktop/README.md) · [Node operator guide](../../deploy/chat/node-kit/README.md) · [Migration checklist](main-parity.md)
+[简体中文](chat-build.zh-CN.md) · [Download and upgrade](downloads.md) · [Desktop](../../clients/desktop/README.md) · [Node operator guide](../../deploy/chat/node-kit/README.md) · [Migration checklist](main-parity.md)
 
 ## Milestones and CI
 
@@ -10,7 +10,7 @@ After accepting a user-visible milestone, manually increase the stable version i
 
 ## Delivery tools
 
-Only the separate delivery job installs `delivery/package-lock.json`. Check the workflow and deployment tests, the Go service with an isolated PostgreSQL database, the planner, the browser and the plugin lifecycle. For a milestone use the same clean commit for every artifact. Build the [optional kit](../../delivery/README.md) from the module's allowlist. Verify the archive's Git ID, checksums and offline installer before zipping the kit. Publish `VibeOne-delivery-kit.zip` and the companion `.sha256` alongside the main app. Its nested source and deployment format numbers remain independent of the desktop release. Never bundle a service, demo data directory or secrets into desktop startup.
+Only the separate delivery job installs `delivery/package-lock.json`. Check the workflow and deployment tests, the Go service with an isolated PostgreSQL database, the planner, the browser and the plugin lifecycle. For a milestone use the same clean commit for every artifact. Build the [optional kit](../../delivery/README.md) from the module's allowlist. Verify the archive's Git ID, checksums and offline installer before zipping the kit. Keep `VibeOne-delivery-kit.zip` as an optional download. Its companion `.sha256` stays inside CI for the collection step. Its nested source and deployment format numbers remain independent of the desktop release. Never bundle a service, demo data directory or secrets into desktop startup.
 
 ## macOS
 
@@ -27,13 +27,16 @@ node clients/desktop/verify-tools.mjs --packaged
 node clients/desktop/verify-workbench.mjs --packaged --release-host
 node clients/desktop/verify-workbench.mjs --packaged --manual-zip
 npm --prefix clients/desktop run verify:personal -- --install
+npm run package:mac
 ```
 
-The [personal app](personal-desktop.md) in **VibeOne-personal-mac.zip** includes a Rust Host, the web client, the local worker, the official Codex SDK and an optional component installer. The test extracts it into a temporary home, checks the ad hoc signature, SDK inventory and isolation, and exercises detection, connection, draft recovery, restart and port conflicts. The `--install` option tests a real installation of the Claude SDK from the locked npm dependency set and removes it. It submits no model input. Omit the flag to skip this download. These applications lack Developer ID signing and Apple notarization.
+The two ZIPs are internal build inputs. `VibeOne-personal-mac.zip` contains the [main app](personal-desktop.md), Rust Host, web client, worker, official Codex SDK and optional installer. A temporary home isolates checks for signatures, component inventory, permissions, detection, connection, draft recovery, restart and port conflicts. The `--install` option installs and removes the locked Claude SDK without sending model input. Omit it to skip that component download. These apps lack Developer ID signing and Apple notarization.
 
-For a separate browser, extract **VibeOne-manual-mac.zip** and use [Start.command](../design/chat/personal-launch.md). Keep Terminal open and enter the key from `~/VibeOne-personal-v1/owner.key` privately. Use **Start-with-local-data.command** on a private Mac only for [retained local data](../design/chat/personal-retain.md). A normal quit in that mode stops its Host. The [workflow](../../.github/workflows/chat.yml) also archives **VibeOne-workspace-mac.zip** for a separately operated Host with an explicit `CHAT_ORIGIN`.
+`VibeOne-manual-mac.zip` supplies one independent client for all three [connection tools](../../clients/desktop/distribution/README.md). Connecting to a running service starts no Rust service. Local web access supports [temporary desktop storage](../design/chat/personal-launch.md) or [explicit retention](../design/chat/personal-retain.md).
 
-## Independent Unix packages
+Use a fresh output path. The default image is `dist/macos/VibeOne-macOS-arm64.dmg`. Override both paths with `npm run package:mac -- --input clients/desktop/dist --output /path/to/new-directory`. The builder checks the ZIPs against their digests, copies the tested clients and shares identical framework data on APFS. It remounts the image read-only to verify contents, executable permissions, architectures, identities, versions and signatures. Only the image and its internal checksum enter collection.
+
+## Linux and native Unix verification
 
 Use a clean checkout on the target Mac or Linux machine with Node.js 22.18+, npm, Go, Rust with the WebAssembly target and the native build tools.
 
@@ -43,14 +46,18 @@ rustup target add wasm32-unknown-unknown
 npm run package:chat
 ```
 
-Enter the newly printed directory under `dist/chat`. Run `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum -c SHA256SUMS` on Linux. Extract each archive into a separate empty directory. The five names have a common `vibeone-` prefix and a platform suffix.
+Use the new directory under `dist/chat`, or select a new path with `npm run package:chat -- --output /path/to/new-directory`. The build checks files, executable permissions and catalogs. It extracts the archive and runs its Rust Host with disposable data to check health and web contents before exiting. Linux x64 produces `VibeOne-Linux-x64.tar.gz`. On a Mac the equivalent command produces a native Darwin test archive. The DMG is the public Mac download.
 
-| Archive       | Contents and first use                                                                                                                                                                                                                                                                                    |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `personal`    | [Rust Host](../design/chat/local-host.md), web client and eight inactive Apps. Run `./vibeone-local init "$HOME/VibeOne-private"` once. Start with `CHAT_WEB="$PWD/web" ./vibeone-local serve "$HOME/VibeOne-private"`. Use only `owner.key` to sign in at [the loopback origin](http://127.0.0.1:4320/). |
-| `server`      | [Go Host](../design/chat/server-host.md) and an empty App catalog. Set `CHAT_DATABASE_URL`, `CHAT_CONFIG`, `CHAT_LISTEN`, `CHAT_ORIGIN` and referenced secrets. Set `CHAT_WEB` to serve the client or omit it for API-only use. Follow the [deployment example](../../deploy/chat/README.md).             |
-| `tools`       | [Rust terminal client](../design/chat/cli.md), [history importer](../design/chat/history-v2.md). Build the optional [Go intake bridge](../design/chat/intake-bridge.md) separately. Test imports on private backup copies.                                                                                                           |
-| `apps`        | The [candidate catalog](../design/chat/catalog-kit.md) with the same eight Apps. Review scope, sign and publish independently before enabling this catalog on a server.                                                                                                                                   |
-| `node-source` | [Execution node sources](../design/chat/node-kit.md), pinned install manifests and guides. Install separately in a clean environment. Run `node --experimental-strip-types chat/main.ts --doctor` for static checks. Live startup can execute queued tasks and incur charges.                             |
+The [included bilingual guide](../../deploy/chat/unix/README.md) explains local, server, CLI, optional node and candidate plugin directories. The Go service starts with an empty catalog. Build the [intake bridge](../design/chat/intake-bridge.md) separately. Check provenance, redistribution terms, platform support and signing in addition to transfer integrity.
 
-No customer data, access keys or SDK login state ship in these archives. Checksums check transfer integrity. Independently review provenance, dependency redistribution terms, OS support, signing and notarization before distribution.
+## Collect and publish
+
+After the four checks pass, three packaging jobs upload internal artifacts. The collection job downloads those three IDs into separate directories. Each directory is named `internal-<macos|linux|delivery>-v<version>-<full commit>-<attempt>` and contains only the expected package and its adjacent `.sha256` file. Independent retries on the same commit may have different attempt numbers. Reproduce collection from the same checkout.
+
+```sh
+npm run package:release -- --input /path/to/inputs
+cd dist/release
+sha256sum -c SHA256SUMS
+```
+
+On Mac use `shasum -a 256 -c SHA256SUMS`. Extract only the four files from the final `VibeOne-v<version>-<full commit>-<attempt>` artifact. Upload them individually to the draft for that tag. Check each name, digest and size before publishing. Omit the outer CI ZIP and internal digests. Preserve prior tags and download URLs. See the [distribution design](../design/chat/distribution.md).

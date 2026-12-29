@@ -18,7 +18,7 @@
 
 所有用户均可按需使用[交付工具](../../delivery/README.zh-CN.md)。已有部署先备份各自的数据库与配置。不要将本机聊天目录当成交付服务的数据目录。
 
-- 从发行页下载[交付工具包](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip)和[校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip.sha256)。在同一目录执行 `shasum -a 256 -c VibeOne-delivery-kit.zip.sha256`。校验成功后解压，打开 `install.html` 查看离线向导。运行服务需要解开 `VibeOne.tar.gz`，进入 `VibeOne/`，按包内说明安装依赖。保留的 `0.3.1` 用于原部署格式兼容。
+- 从发行页下载[交付工具包](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-delivery-kit.zip)和[校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS)。按[校验步骤](downloads.zh-CN.md)核对工具包。校验成功后解压，打开 `install.html` 查看离线向导。运行服务需要解开 `VibeOne.tar.gz`，进入 `VibeOne/`，按包内说明安装依赖。保留的 `0.3.1` 用于原部署格式兼容。
 - 从源码仓库体验时，在仓库根目录使用 Node.js 22.18+ 和 npm 10 运行下面两条命令。完整演示沿用原来的 Node.js 与 SQLite 服务，浏览器打开[本机工作台](http://127.0.0.1:4317/)。演示自动登录，仅用虚构数据。按[流程指南](../../delivery/docs/guides/workflow.zh-CN.md)体验收件、评审、依赖、验收、发布与运维。
 
 ```sh

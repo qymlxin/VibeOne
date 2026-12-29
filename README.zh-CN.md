@@ -8,9 +8,11 @@
 
 ## 在 Mac 上开始
 
-Apple Silicon 用户可下载 [VibeOne 0.5.0 桌面端](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-personal-mac.zip)和 [SHA-256 校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-personal-mac.zip.sha256)，按[使用指南](docs/guides/personal-desktop.zh-CN.md)核验后打开。内含 Rust Host、桌面端与 Codex 官方运行时，无需安装 Node.js 或部署服务端。此包采用临时签名，未经 Apple 公证。升级前退出旧应用，备份 `~/VibeOne-personal-v1`。
+**Apple Silicon Mac 只需一个安装包。** 下载 [VibeOne 0.5.1 · macOS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-macOS-arm64.dmg)和 [SHA-256 校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS)，按[使用指南](docs/guides/personal-desktop.zh-CN.md)核验后打开 DMG，把 **VibeOne.app** 拖到「应用程序」。内含 Rust Host、桌面端与 Codex 官方运行时，无需安装 Node.js 或部署服务端。此包采用临时签名，未经 Apple 公证。升级前退出旧应用，备份 `~/VibeOne-personal-v1`。
 
-**[0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0)** 可直接使用项目草稿、编辑器保存前预览、[按次授权修改代码](docs/design/chat/personal-write.zh-CN.md)和[需求空间](docs/guides/requirements.zh-CN.md)。
+[Linux x64 本机使用或服务部署](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-Linux-x64.tar.gz) · [连接已有服务、浏览器与旧版升级](docs/guides/downloads.zh-CN.md)
+
+**[0.5.1](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1)** 可直接使用项目草稿、编辑器保存前预览、[按次授权修改代码](docs/design/chat/personal-write.zh-CN.md)和[需求空间](docs/guides/requirements.zh-CN.md)。
 
 1. 打开「本机智能体」，核对项目和目录。Codex 由官方运行时使用可用的默认本机登录。Claude Code 需安装可选 SDK，填写本人开发者 API Key。可以稍后设置。
 2. 智能体默认只读。选取可信的独立 Git 工作副本后，勾选「本次允许修改代码」并在系统弹窗中确认。Codex 可以新增、修改、删除文件，不逐文件询问。Claude 的 Edit 和 Write 每次都要处理确认。先提交或备份，切换目录或权限后新建对话。
@@ -42,4 +44,4 @@ npm start
 
 [验证范围](docs/guides/chat-status.zh-CN.md) · [旧版功能核对](docs/guides/main-parity.zh-CN.md) · [构建与 CI](docs/guides/chat-build.zh-CN.md)
 
-VibeOne 不分版本。项目名下的「需求空间」可直接记录需求、设计、任务和评审结论，核对后起草对话或交接到工单收件箱。完整工单、正式审批、部署、网关和运维集中在[可选交付工具](delivery/README.zh-CN.md)。[下载交付工具包](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip) · [校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip.sha256) · [从需求到交付](docs/guides/requirements.zh-CN.md)。
+VibeOne 不分版本。项目名下的「需求空间」可直接记录需求、设计、任务和评审结论，核对后起草对话或交接到工单收件箱。完整工单、正式审批、部署、网关和运维集中在[可选交付工具](delivery/README.zh-CN.md)。[下载交付工具包](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-delivery-kit.zip) · [校验文件](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS) · [从需求到交付](docs/guides/requirements.zh-CN.md)。

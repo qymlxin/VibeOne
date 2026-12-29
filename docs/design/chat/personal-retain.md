@@ -4,7 +4,7 @@
 
 ## Choice before startup
 
-In **VibeOne-manual-mac.zip**, **Start.command** stays temporary. It never reads, replaces or clears a retained file. The Rust Host still owns project history, and existing tool preferences have their own lifecycle. Use **Start-with-local-data.command** only on a private Mac. The terminal explains what is saved, where, and the risk of plaintext. Type **KEEP** each time. Cancel with Enter, another answer or EOF. A cancelled launch never starts the Host or opens the data file.
+In **VibeOne Connect**, **Start Local Web.command** stays temporary. It never reads, replaces or clears a retained file. The Rust Host still owns project history, and existing tool preferences have their own lifecycle. Use **Start Local Web and Keep Data.command** only on a private Mac. The terminal explains what is saved, where, and the risk of plaintext. Type **KEEP** each time. Cancel with Enter, another answer or EOF. A cancelled launch never starts the Host or opens the data file.
 
 A normal desktop quit saves the latest committed settings and App records, then stops this launch's Host. Hiding in the tray does not quit. Finish work and quit the app normally before closing Terminal. Changes made since the last normal quit can be lost in a crash or force quit. Unsaved edits remain temporary. Sign in and approve Apps again at each startup. Disabling an App keeps its records. Explicitly clearing a disabled App's data and quitting normally clears its copy in the next snapshot. Temporary mode makes no such changes.
 
@@ -30,7 +30,7 @@ Use a bounded, versioned file tied to the private Host installation. Validate th
 
 Use only disposable directories, synthetic records and a local packaged Host. Check explicit consent, cancellation, compact light and dark layouts, default and retained launches, project separation, restart, disabled and cleared Apps, old snapshots, corrupt files, symlinks, concurrent changes, busy listener, closed pipe and renderer failure. Inspect the resulting JSON and confirm that login, trust, cookies, unknown preferences and cache entries never reappear. Confirm the unmodified temporary launcher and the generic desktop still work.
 
-### Startup check for the manual package
+### Local web startup check
 
 Verify the first complete stderr line from the exact child before opening a temporary window. Compare its bytes with the Rust Host's fixed loopback readiness line, including the newline. Never interpret a stream chunk as a line or log the received data. Fail on an unexpected byte, wrong address, missing terminator, closed stream, process exit or deadline. Detach listeners and drain later output. Do not retry the launch or probe another process. This verification helper is excluded from both applications.
 
