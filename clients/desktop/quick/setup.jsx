@@ -13,6 +13,7 @@ const reasons = {
   component: '组件目录不可用。请检查个人数据目录权限后重试。',
   install: '安装未完成。请确认网络能访问 npm 公共仓库，并预留至少 1.5 GB 空间。',
   cancel: '已取消安装。仍然可以使用 Codex。',
+  declined: '已取消写入授权，未启用智能体。',
 }
 function Detected({ value }) {
   return <span className={'status' + (value ? ' ok' : '')}>{value ? '已检测到' : '未检测到'}</span>
@@ -40,7 +41,8 @@ function Setup() {
     [busy, wait] = useState('status'),
     [issue, warn] = useState('')
   const [codex, toggle] = useState(true),
-    [expanded, expand] = useState(false)
+    [expanded, expand] = useState(false),
+    [write, requestWrite] = useState(false)
   const [component, update] = useState(),
     [confirm, confirmRemove] = useState(false),
     [hasKey, keyState] = useState('empty')
@@ -49,6 +51,7 @@ function Setup() {
     input = useRef()
   const active = view?.active
   function clear() {
+    requestWrite(false)
     if (input.current) input.current.value = ''
     keyState('empty')
     confirmRemove(false)
@@ -60,6 +63,7 @@ function Setup() {
   async function action(name, run, then, next = 'enable') {
     if (pending.current) return
     pending.current = name
+    requestWrite(false)
     warn('')
     wait(name)
     try {
@@ -134,6 +138,7 @@ function Setup() {
     }
   }
   function checkKey(event) {
+    requestWrite(false)
     const raw = event.currentTarget.value
     keyState(
       !raw
@@ -156,7 +161,7 @@ function Setup() {
     }
     const key = input.current?.value || undefined
     clear()
-    void action('start', () => api.start(codex, key), close)
+    void action('start', () => api.start(codex, key, write), close)
   }
   function setFolder(folder) {
     show({ ...view, folder })
@@ -202,7 +207,10 @@ function Setup() {
                     aria-label="启用 Codex"
                     checked={codex}
                     disabled={!!busy}
-                    onChange={(event) => toggle(event.currentTarget.checked)}
+                    onChange={(event) => {
+                      requestWrite(false)
+                      toggle(event.currentTarget.checked)
+                    }}
                   />
                 )}
               </label>
@@ -332,42 +340,84 @@ function Setup() {
               )}
             </section>
             <h2>工作目录</h2>
-            <div className="block line">
-              <div className="fill">
-                <b id="folder">
-                  <bdi>{view.folder || '专用空白目录'}</bdi>
-                </b>
-                <p>只读 · {active ? '切换目录后请新建对话' : '选择你信任的 Git 工作副本'}</p>
-              </div>
-              {!active && (
-                <div className="folder-actions">
-                  <button
-                    className="link"
-                    id="choose"
-                    disabled={!!busy}
-                    onClick={() => void action('choose', api.choose, setFolder, 'choose')}
-                  >
-                    选取目录
-                  </button>
-                  {view.folder && (
-                    <button
-                      className="link subtle"
-                      disabled={!!busy}
-                      onClick={() => void action('reset', api.reset, setFolder, 'choose')}
-                    >
-                      恢复空白
-                    </button>
-                  )}
+            <section className="block" aria-label="工作目录">
+              <div className="line">
+                <div className="fill">
+                  <b id="folder">
+                    <bdi>{view.folder || '专用空白目录'}</bdi>
+                  </b>
+                  <p id="mode">
+                    {active
+                      ? active.edit
+                        ? '本次可修改代码'
+                        : '本次只读'
+                      : write
+                        ? '等待本机确认'
+                        : '只读 · 选择你信任的 Git 工作副本'}
+                  </p>
                 </div>
+                {!active && (
+                  <div className="folder-actions">
+                    <button
+                      className="link"
+                      id="choose"
+                      disabled={!!busy}
+                      onClick={() => void action('choose', api.choose, setFolder, 'choose')}
+                    >
+                      选取目录
+                    </button>
+                    {view.folder && (
+                      <button
+                        className="link subtle"
+                        disabled={!!busy}
+                        onClick={() => void action('reset', api.reset, setFolder, 'choose')}
+                      >
+                        恢复空白
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {!active && view.folder && (
+                <label className="permit">
+                  <input
+                    type="checkbox"
+                    id="write"
+                    checked={write}
+                    disabled={!!busy}
+                    aria-labelledby="write-label"
+                    aria-describedby="write-note"
+                    onChange={(event) => {
+                      warn('')
+                      requestWrite(event.currentTarget.checked)
+                    }}
+                  />
+                  <span className="fill">
+                    <b id="write-label">本次允许修改代码</b>
+                    <span className="caption" id="write-note">
+                      启用前需本机确认。切换目录或权限后，请新建对话。
+                    </span>
+                  </span>
+                </label>
               )}
-            </div>
+            </section>
           </>
         )}
       </div>
       {view && (
         <p className="notice">
           {active ? (
-            '停用会中断当前执行并撤销授权。上次排队的消息需手动处理。'
+            active.edit ? (
+              '停用会中断执行并撤销授权，已写入的内容不会自动恢复。'
+            ) : (
+              '停用会中断当前执行并撤销授权。上次排队的消息需手动处理。'
+            )
+          ) : write ? (
+            <>
+              <strong>请先提交或备份。</strong>
+              {codex ? 'Codex 可新增、修改和删除文件，不逐文件询问。' : ''}
+              {hasKey === 'ready' ? 'Claude Code 的写入需逐次确认。' : ''}
+            </>
           ) : (
             <>
               <strong>发送消息可能产生费用。</strong>
@@ -378,10 +428,10 @@ function Setup() {
       )}
       {issue && (
         <p
-          role={issue === 'cancel' ? 'status' : 'alert'}
+          role={issue === 'cancel' || issue === 'declined' ? 'status' : 'alert'}
           id="issue"
           tabIndex={-1}
-          className={issue === 'cancel' ? '' : 'alert'}
+          className={issue === 'cancel' || issue === 'declined' ? '' : 'alert'}
         >
           {reasons[issue] ?? reasons.offline}
         </p>
@@ -402,7 +452,9 @@ function Setup() {
               ? '正在停用…'
               : active
                 ? '停用智能体'
-                : '启用并进入'}
+                : write
+                  ? '核对写入权限'
+                  : '启用并进入'}
         </button>
       </footer>
     </main>

@@ -193,6 +193,77 @@ async function close() {
   desktop = undefined
   if (current) await current.close()
 }
+async function checkWriteActivation(chat, panel) {
+  const checkout = join(lab, 'Reviewed project')
+  execFileSync(
+    '/usr/bin/git',
+    ['init', '--quiet', '--template=', '--initial-branch=main', checkout],
+    {
+      cwd: lab,
+      env: {
+        HOME: home,
+        PATH: '/usr/bin:/bin',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+      },
+    },
+  )
+  const marked = () =>
+    desktop.evaluate(({ BaseWindow }) =>
+      BaseWindow.getAllWindows().some((window) => window.getTitle() === 'VibeOne · AI 可写 · VO'),
+    )
+  assert.equal(await marked(), false)
+  assert.equal(await panel.locator('#write').count(), 0)
+  // Only substitute native choices in the disposable test process. The
+  // offline preload, supervisor, Rust grant and SDK imports remain real.
+  await desktop.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+    let asked = 0
+    dialog.showMessageBox = async (parent, options) => {
+      if (
+        !parent.isVisible() ||
+        options.type !== 'warning' ||
+        options.defaultId !== 0 ||
+        options.cancelId !== 0 ||
+        options.buttons[0] !== '取消' ||
+        options.buttons[1] !== '允许本次修改' ||
+        !options.detail.includes(path) ||
+        !options.detail.includes('（VO）') ||
+        !options.detail.includes('Codex') ||
+        !options.detail.includes('删除') ||
+        options.detail.includes('Claude') ||
+        options.detail.includes('sk-ant-')
+      )
+        throw Error('unexpected confirmation')
+      return { response: asked++ === 0 ? 0 : 1 }
+    }
+  }, checkout)
+  await panel.locator('#choose').click()
+  const write = panel.locator('#write')
+  await write.waitFor()
+  assert.ok(!(await write.isChecked()))
+  await write.check()
+  await buttons(panel, '核对写入权限').click()
+  await panel.getByText(/已取消写入授权/).waitFor()
+  assert.ok(!(await write.isChecked()))
+  assert.equal(await marked(), false)
+  await waitForEngines(chat, [])
+  await write.check()
+  await closed(panel, () => buttons(panel, '核对写入权限').click())
+  await waitForEngines(chat, ['codex'])
+  assert.ok(await marked())
+  const status = await reopen(chat)
+  await status.getByText('本次可修改代码', { exact: true }).waitFor()
+  assert.equal(await status.locator('#folder').textContent(), checkout)
+  assert.equal(await status.locator('#write').count(), 0)
+  await buttons(status, '停用智能体').click()
+  await status.getByText('专用空白目录').waitFor()
+  await waitForEngines(chat, [])
+  assert.equal(await status.locator('#write').count(), 0)
+  assert.equal(await marked(), false)
+  console.log('Native cancel, fresh confirmation, scoped worker, title and revocation verified')
+  return status
+}
 async function checkQuickstart() {
   const bin = join(home, '.node/node_global/bin')
   await mkdir(bin, { recursive: true })
@@ -237,10 +308,12 @@ async function checkQuickstart() {
   await chat.locator('[aria-label="发送"]:enabled').waitFor()
   assert.equal(await field.inputValue(), '未发送的合成草稿')
   await field.fill('')
-  const status = await reopen(chat)
-  await buttons(status, '停用智能体').click()
-  await status.getByText('选择智能体').waitFor()
+  const readOnly = await reopen(chat)
+  await readOnly.getByText('本次只读', { exact: true }).waitFor()
+  await buttons(readOnly, '停用智能体').click()
+  await readOnly.getByText('选择智能体').waitFor()
   await waitForEngines(chat, [])
+  const status = await checkWriteActivation(chat, readOnly)
   await status.locator('#expand').click()
   await status.locator('#install').waitFor()
   if (process.argv.includes('--install')) {
@@ -299,6 +372,7 @@ async function checkQuickstart() {
   await unlink(codex)
   const next = await start()
   await waitForEngines(next.chat, [])
+  assert.equal(await next.panel.locator('#write').count(), 0)
   await next.chat.locator('header').getByText('独立启动检查', { exact: true }).waitFor()
   assert.equal(await next.chat.locator('.box textarea').inputValue(), '')
   await closed(next.panel, () => next.panel.locator('#enable').click())

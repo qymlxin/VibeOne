@@ -10,7 +10,8 @@ if (process.isMainFrame && process.sandboxed && location.href === 'vo-local://se
     install: run('install'),
     cancel: run('cancel'),
     remove: run('remove'),
-    start: (codex, key) => ipcRenderer.invoke(action, 'start', codex, key),
+    start: (codex, key, requestWrite) =>
+      ipcRenderer.invoke(action, 'start', codex, key, requestWrite),
     stop: run('stop'),
     close: () => ipcRenderer.send('vo:setup:close'),
     onStop: (listener) => {

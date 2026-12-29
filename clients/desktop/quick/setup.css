@@ -283,6 +283,24 @@ footer {
 .wrap {
   flex-wrap: wrap;
 }
+.permit {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.permit:has(:checked) {
+  background: var(--tint);
+  border-radius: 0 0 12px 12px;
+}
+.permit input {
+  margin: 1px 0;
+}
+.permit b {
+  display: block;
+}
 #folder {
   overflow-wrap: anywhere;
 }

@@ -59,9 +59,9 @@ try {
           cancel()
         },
         remove: async () => success('missing'),
-        async start(codex, key) {
-          log.push({ codex, hasKey: !!key })
-          return { ok: false, reason: 'workspace' }
+        async start(codex, key, write) {
+          log.push({ codex, hasKey: !!key, write })
+          return { ok: false, reason: write ? 'declined' : 'workspace' }
         },
         stop: async () => {
           view.active = null
@@ -73,7 +73,8 @@ try {
         },
       }
       window.other = () => {
-        view.active = { codex: true, claude: false }
+        view.active = { codex: true, claude: false, edit: true }
+        view.folder = '/example/demo'
         view.current = false
       }
       window.offline = () => {
@@ -114,11 +115,35 @@ try {
     }
     await focused('enable')
     await shot('first')
+    assert.equal(await el('write').count(), 0)
     await page.keyboard.press('Enter')
     await focused('issue')
     assert.ok((await el('issue').textContent()).includes('目录'))
     await el('choose').click()
+    const permit = el('write')
+    await permit.waitFor()
+    assert.ok(!(await permit.isChecked()))
+    await permit.focus()
+    await page.keyboard.press('Space')
+    assert.equal(await el('enable').textContent(), '核对写入权限')
+    assert.ok((await page.locator('.notice').textContent()).includes('删除'))
+    await shot('consent')
+    await el('enable').click()
+    await focused('issue')
+    assert.match(await el('issue').textContent(), /取消写入授权/)
+    assert.ok(!(await permit.isChecked()))
+    await shot('declined')
+    await permit.check()
+    await el('choose').click()
+    assert.ok(!(await permit.isChecked()))
+    await permit.check()
+    await el('refresh').click()
+    await focused('refresh')
+    assert.equal(await permit.count(), 0)
+    await el('choose').click()
+    await permit.check()
     await el('codex').uncheck()
+    assert.ok(!(await permit.isChecked()))
     assert.ok(await el('enable').isDisabled())
     await el('expand').click()
     await focused('install')
@@ -142,10 +167,16 @@ try {
     await install()
     const field = el('key')
     assert.equal(await field.getAttribute('type'), 'password')
+    await permit.check()
     await field.fill('invalid'.repeat(7))
+    assert.ok(!(await permit.isChecked()))
     assert.ok(await el('enable').isDisabled())
     await field.fill('sk-ant-' + 'api03-' + 'x'.repeat(35))
     await shot('filled')
+    await permit.check()
+    assert.match(await page.locator('.notice').textContent(), /逐次确认/)
+    assert.doesNotMatch(await page.locator('.notice').textContent(), /删除/)
+    await permit.uncheck()
     assert.ok(await el('enable').isEnabled())
     await el('enable').click()
     await focused('issue')
@@ -161,14 +192,17 @@ try {
     await el('refresh').click()
     await page.getByText('已启用本机执行').waitFor()
     await shot('active')
+    assert.equal(await el('mode').textContent(), '本次可修改代码')
+    assert.equal(await permit.count(), 0)
     await click('停用智能体')
     await focused('enable')
     await page.evaluate(() => window.offline())
     await focused('issue')
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(() => window.trail), [
-      { codex: true, hasKey: false },
-      { codex: false, hasKey: true },
+      { codex: true, hasKey: false, write: false },
+      { codex: true, hasKey: false, write: true },
+      { codex: false, hasKey: true, write: false },
       'close',
     ])
     assert.deepEqual(errors, [])
