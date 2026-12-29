@@ -27,7 +27,7 @@ export CHAT_TEST_DATABASE_URL="host=$dir port=5432 dbname=postgres user=vo sslmo
   go vet ./...
   go test -race -count=1 ./...
 )
-for project in local-host history-import workspace-tools chat-cli; do
+for project in client-core local-host history-import workspace-tools chat-cli; do
   (
     cd "crates/$project"
     cargo fmt --check
@@ -35,6 +35,8 @@ for project in local-host history-import workspace-tools chat-cli; do
     cargo test --locked
   )
 done
+
+cargo clippy --locked --manifest-path crates/client-core/Cargo.toml --target wasm32-unknown-unknown -- -D warnings
 
 # The parser remains a development feature. Keep the distributed CLI lean.
 (

@@ -1,7 +1,2 @@
-//! Client-side extension lifecycle. Only delivery builds add task planning.
+//! Client-side plugin lifecycle, shared by the native and WebAssembly builds.
 pub mod plugins;
-
-#[cfg(feature = "planner")]
-mod planner;
-#[cfg(feature = "planner")]
-pub use planner::*;

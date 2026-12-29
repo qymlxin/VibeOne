@@ -4,7 +4,7 @@
 
 ## 部署边界
 
-[Docker 多阶段构建](https://docs.docker.com/build/building/multi-stage/)沿用[分布式构建](../cluster/Dockerfile)固定的 Go、Rust 和 Node 工具链。最终镜像以非特权用户运行，仅包含 Go 聊天 Host、CA 证书和 `npm run build:chat` 生成的 React/WebAssembly 静态文件。App 目录默认空白。运行镜像不包含模型 SDK、Node 运行时、桌面壳、交付服务或模型凭据。浏览器与 Electron 连接同一来源。可稍后接入独立执行节点，此前消息保留在队列。
+[Docker 多阶段构建](https://docs.docker.com/build/building/multi-stage/)采用[本目录 Dockerfile](Dockerfile) 固定的 Go、Rust 和 Node 工具链。最终镜像以非特权用户运行，仅包含 Go 聊天 Host、CA 证书和 `npm run build:chat` 生成的 React/WebAssembly 静态文件。App 目录默认空白。运行镜像不包含模型 SDK、Node 运行时、桌面壳、交付服务或模型凭据。浏览器与 Electron 连接同一来源。可稍后接入独立执行节点，此前消息保留在队列。
 
 隔离构建只为网页与 CLI 共用的[团队预设文件](../../packages/chat-presets/teams.json)增加单文件规则，保持仓库其他内容的排除范围。验证从 HTML 入口开始，经 TLS 读取 `/assets/` 下最多 32 个不同的本地 JavaScript 文件。工作台可在登录后加载，需跨文件核对预设标识和 Rust WebAssembly。缺少资源或模块不符时失败。不跟随任意网址，不给静态文件附加凭据，不在日志中输出渲染后的配置。
 

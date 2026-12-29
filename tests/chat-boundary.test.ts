@@ -46,10 +46,8 @@ test('only the two reviewed agent adapters may import a coding SDK', () => {
     ['apps/runner/chat/claude.ts', '@anthropic-ai/claude-agent-sdk'],
   ])
   for (const dir of [
-    'apps/runner/chat',
-    'apps/runner/personal',
-    'apps/web/chat',
-    'apps/web/shared',
+    'apps/runner',
+    'apps/web',
     'packages/plugin-sdk/src',
     'examples/chat-plugins',
     'clients/desktop',

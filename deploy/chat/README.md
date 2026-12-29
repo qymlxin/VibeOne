@@ -4,7 +4,7 @@
 
 ## Deployment boundary
 
-A [multi-stage Docker build](https://docs.docker.com/build/building/multi-stage/) uses the pinned Go, Rust and Node toolchains from [the distributed build](../cluster/Dockerfile). The final non-root image contains the Go chat Host, CA certificates and static React/WebAssembly files from `npm run build:chat`. Its App catalog starts empty. No model SDK, Node runtime, desktop shell, delivery service or provider key ships inside. Browsers and Electron connect to the same origin. An independent execution node can join later. Until then messages remain queued.
+A [multi-stage Docker build](https://docs.docker.com/build/building/multi-stage/) uses the pinned Go, Rust and Node toolchains in [this Dockerfile](Dockerfile). The final non-root image contains the Go chat Host, CA certificates and static React/WebAssembly files from `npm run build:chat`. Its App catalog starts empty. No model SDK, Node runtime, desktop shell, delivery service or provider key ships inside. Browsers and Electron connect to the same origin. An independent execution node can join later. Until then messages remain queued.
 
 The isolated build admits the single [team preset file](../../packages/chat-presets/teams.json) used by the web client and CLI. Keep the rest of the repository excluded. Verify the built files over TLS starting at the HTML entry, following up to 32 distinct local JavaScript assets under `/assets/`. The workbench can load after login, so verify the preset identifiers and Rust WebAssembly across these files. Reject a missing asset or a mismatched module. Never follow arbitrary URLs, forward credentials to static files or log the rendered configuration.
 

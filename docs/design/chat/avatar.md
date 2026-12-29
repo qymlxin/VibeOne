@@ -1,6 +1,6 @@
 # Personal agent avatars
 
-[简体中文](avatar.zh-CN.md) · [Workbench](workbench.md) · [Interactive study](../../../prototype/delivery/chat-avatar.html)
+[简体中文](avatar.zh-CN.md) · [Workbench](workbench.md) · [Interactive study](../../../prototype/chat/chat-avatar.html)
 
 Use the [desktop picker](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/src/components/ui/avatar-picker.tsx) in Settings after the accent swatches. Keep its 52px animated preview, white eyes, eight colors and six shapes. Keep the steward’s crown on real avatars. The heading includes the color and shape switch. A member selector and single-member reset sit beside the preview. The palette moves below both on narrow screens. Use the existing light and dark tokens and honor reduced motion.
 

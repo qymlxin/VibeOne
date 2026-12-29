@@ -1,6 +1,6 @@
 # Chat across access points
 
-[简体中文](workbench.zh-CN.md) · [Interactive layout](../../../prototype/delivery/chat-host.html) · [Contract](host-v1.md)
+[简体中文](workbench.zh-CN.md) · [Interactive layout](../../../prototype/chat/chat-host.html) · [Contract](host-v1.md)
 
 Restore [project spaces](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md) and the [composer](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md). Keep the four bars, neutral canvas, blue controls, purple wordmark, compact title strip, project initials, 248px history rail, 780px reading column and optional right inspector. Use system light/dark, visible focus and reduced motion. Below 1000px show details in a dialog. Below 760px use a menu for the sidebar, keep the input above the keyboard and allow long code to scroll independently. No invented paths, branches or availability.
 

@@ -1,6 +1,6 @@
 # 个人成员头像
 
-[English](avatar.md) · [聊天工作台](workbench.zh-CN.md) · [交互原型](../../../prototype/delivery/chat-avatar.html)
+[English](avatar.md) · [聊天工作台](workbench.zh-CN.md) · [交互原型](../../../prototype/chat/chat-avatar.html)
 
 在设置的主题色下方恢复[桌面版头像选择器](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/src/components/ui/avatar-picker.tsx)。沿用 52px 动态预览、白色双眼、八种颜色与六种形状。管家头像保留皇冠。标题右侧切换颜色和形状。预览右侧选择成员并单独重置。窄屏将选项移至预览和成员选择器下方。沿用现有明暗主题，遵循系统减弱动效设置。
 

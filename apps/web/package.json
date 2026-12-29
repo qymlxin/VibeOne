@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "node --experimental-strip-types build.mjs"
+    "dev": "npm --prefix ../.. start",
+    "build": "node --experimental-strip-types chat/build.mjs"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "5.3.1",
