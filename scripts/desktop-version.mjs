@@ -24,7 +24,7 @@ export function desktopVersion(manifest, lock) {
   return version
 }
 
-export function shouldPackage({ event, ref, current, before, baseline }) {
+export function shouldPackage({ event, ref, current, before, baseline, retry }) {
   const mainPush = event === 'push' && ref === 'refs/heads/main'
   if (!mainPush && event !== 'pull_request') return false
   if (!/^[0-9a-f]{40}$/.test(before) || /^0+$/.test(before))
@@ -32,7 +32,7 @@ export function shouldPackage({ event, ref, current, before, baseline }) {
   const previous = baseline(before).split('.').map(BigInt)
   const next = current.split('.').map(BigInt)
   const index = next.findIndex((part, i) => part !== previous[i])
-  if (index < 0) return false
+  if (index < 0) return mainPush && Boolean(retry?.(before, current))
   if (next[index] < previous[index]) throw Error('Refusing a desktop version downgrade')
   return mainPush
 }
@@ -48,6 +48,51 @@ function versionAt(commit) {
   return desktopVersion(read('package.json'), read('package-lock.json'))
 }
 
+// A corrected build script needs a new commit. Keep the original milestone version
+// and all verification jobs. Read the marker only from the main push's tip.
+function retryMilestone(before, current) {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+  const commit = git('log', '-1', '--format=%(trailers:key=Release-Retry,valueonly)').trim()
+  if (!commit) return false
+  if (!/^[a-f0-9]{40}$/.test(commit)) throw Error('Retry requires one full milestone commit')
+  if (git('tag', '--list', 'v' + current)) throw Error('This release is already tagged')
+  if (
+    git('rev-parse', 'HEAD^1').trim() !== before ||
+    !git('rev-list', '--first-parent', before, '^' + commit + '^1')
+      .split('\n')
+      .includes(commit)
+  )
+    throw Error('Retry requires a milestone in the main first-parent history')
+
+  const parent = git('rev-parse', commit + '^1').trim()
+  if (
+    versionAt(commit) !== current ||
+    !shouldPackage({
+      event: 'push',
+      ref: 'refs/heads/main',
+      current,
+      before: parent,
+      baseline: versionAt,
+    })
+  )
+    throw Error('Retry requires the original desktop version increase')
+
+  const packaging =
+    /^(?:clients\/desktop\/distribution\/[\w-]+\.mjs|scripts\/(?:desktop-version|chat-archive|chat-package|verify-chat-package|release-assets|release-files)\.mjs|\.github\/workflows\/chat\.yml)$/
+  const supporting =
+    /^(?:docs\/.*\.md|MEMORY(?:\.zh-CN)?\.md|(?:clients\/desktop\/test|scripts)\/[\w-]+\.test\.mjs)$/
+  const paths = git('diff', '--no-renames', '--name-only', '-z', commit, 'HEAD', '--')
+    .split('\0')
+    .filter(Boolean)
+  if (
+    !paths.some((path) => packaging.test(path)) ||
+    paths.some((path) => !packaging.test(path) && !supporting.test(path))
+  )
+    throw Error('Retry requires a packaging fix without product changes')
+  console.log('Retrying unpublished desktop milestone', commit)
+  return true
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const current = versionAt()
   const packageBuild = shouldPackage({
@@ -56,6 +101,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     current,
     before: process.env.VIBEONE_BEFORE,
     baseline: versionAt,
+    retry: retryMilestone,
   })
   console.log('Desktop ' + current + (packageBuild ? ' · package after checks' : ' · checks only'))
   if (process.env.GITHUB_OUTPUT)

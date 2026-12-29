@@ -6,7 +6,13 @@
 
 Keep the version unchanged for routine work. The [workflow](../../.github/workflows/chat.yml) checks Rust and Go Hosts, two replicas over HTTPS, unpacked desktop clients and the optional delivery workspace on pull requests, main pushes and manual runs. These test builds upload no distributions. Local builds below support development and acceptance.
 
-After accepting a user-visible milestone, manually increase the stable version in `clients/desktop/package.json` and its adjacent `package-lock.json`, including `packages[""]`. The [version check](../../scripts/desktop-version.mjs) compares against the PR base or the commit preceding the main push. A mismatch, downgrade or missing baseline fails the check. Only an increase on a push to main with all four checks successful enables Linux, macOS and optional delivery kit packaging. CI retains those artifacts for seven days. Root workspace version changes, manual runs and tags do not trigger packaging. CI never bumps the version, creates tags or publishes a Release.
+After accepting a user-visible milestone, manually increase the stable version in `clients/desktop/package.json` and its adjacent `package-lock.json`, including `packages[""]`. The [version check](../../scripts/desktop-version.mjs) compares against the PR base or the commit preceding the main push. A mismatch, downgrade or missing baseline fails the check. An increase on a push to main enables Linux, macOS and optional delivery kit packaging after all four checks pass. CI retains those artifacts for seven days. Root workspace version changes, manual runs and tags do not trigger packaging. CI never bumps the version, creates tags or publishes a Release.
+
+### Recover an unpublished milestone
+
+For a cancelled runner, rerun the affected job on the same commit. For a packaging bug, send a separate PR with the build fix, its tests and documentation. Keep the desktop version unchanged. After PR checks pass, put `Release-Retry: <full milestone commit>` on a separate final line in the **merge commit** message after a blank line. Replace the placeholder with the 40-character SHA of the original version increase on main. This is an explicit retry of that release.
+
+The gate checks main's first-parent history, rejects an existing version tag and limits the difference from the milestone to the [packaging and verification paths](../../scripts/desktop-version.mjs). Only a main push with the correct parent can use this path. All four checks run again before all three components are built from the corrected commit. Never mix old artifacts with new ones. The final release tag must point to the corrected commit. An ordinary PR, push with unchanged version or manual workflow run still produces no packages.
 
 ## Delivery tools
 
