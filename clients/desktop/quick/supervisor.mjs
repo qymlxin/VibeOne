@@ -1,5 +1,6 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import { basename, isAbsolute, join, sep } from 'node:path'
+import { verifyScope } from './checkout.mjs'
 import { projectId } from './access.mjs'
 import { privateDirectory } from './lifecycle.mjs'
 
@@ -13,7 +14,7 @@ function inputs(options, data) {
     typeof options !== 'object' ||
     Array.isArray(options) ||
     Object.keys(options).some(
-      (name) => !['project', 'workspace', 'codex', 'claudeKey'].includes(name),
+      (name) => !['project', 'workspace', 'codex', 'claudeKey', 'writeScope'].includes(name),
     )
   )
     throw Error('invalid')
@@ -43,8 +44,15 @@ function inputs(options, data) {
       (codex && !lstatSync(join(workspace, '.git')).isDirectory())
     )
       throw Error()
+    const writeScope = Object.hasOwn(options, 'writeScope')
+      ? verifyScope(options.writeScope, workspace, data)
+      : undefined
     const state = privateDirectory(join(data, 'quick-state'), true)
-    return { state, view: { project, workspace, codex, claude } }
+    return {
+      state,
+      writeScope,
+      view: { project, workspace, codex, claude, ...(writeScope ? { edit: true } : {}) },
+    }
   } catch {
     throw Error('workspace')
   }
@@ -163,12 +171,13 @@ export function supervisor({
   async function start(options) {
     if (session) throw Error('busy')
     if (!host.alive()) throw Error('offline')
-    const { state, view } = inputs(options, data)
+    const { state, view, writeScope } = inputs(options, data)
     const { project, workspace, codex, claude } = view
     const current = {}
     session = current
     const check = () => {
       if (current.closing || !host.alive()) throw Error('offline')
+      if (writeScope) verifyScope(writeScope, workspace, data)
     }
     try {
       let file
@@ -203,6 +212,7 @@ export function supervisor({
           state,
           codex,
           ...(claude ? { claudeKey: options.claudeKey } : {}),
+          ...(writeScope ? { writeScope } : {}),
         },
         { utility, home, resource, timeout },
         () => {

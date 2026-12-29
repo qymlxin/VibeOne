@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, realpath, rm, symlink } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rename, rm, symlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { settingsSession } from './settings.mjs'
@@ -11,8 +11,14 @@ function controller(overrides = {}) {
   let active = null,
     count = 0
   const agents = {
-    start: async ({ project, workspace, codex, claudeKey }) => {
-      active = { project, workspace, codex, claude: !!claudeKey }
+    start: async ({ project, workspace, codex, claudeKey, writeScope }) => {
+      active = {
+        project,
+        workspace,
+        codex,
+        claude: !!claudeKey,
+        ...(writeScope ? { edit: true } : {}),
+      }
       count++
     },
     status: () => active,
@@ -125,4 +131,117 @@ test('canceling an install keeps the optional row retryable and never exposes ra
   assert.equal((await pending).reason, 'cancel')
   assert.deepEqual(await c.request('install'), { ok: false, reason: 'install' })
   assert.equal((await c.request('install')).value, 'ready')
+})
+
+async function approvedTree(t, overrides = {}) {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'vo-consent-')))
+  t.after(() => rm(base, { recursive: true, force: true }))
+  const data = join(base, 'VibeOne-personal-v1')
+  const workspace = join(base, 'project')
+  await mkdir(data)
+  await mkdir(join(workspace, '.git'), { recursive: true })
+  const c = controller({ data, choose: async () => workspace, ...overrides })
+  await c.request('status')
+  return { c, act: c.request, data, workspace }
+}
+
+test('private launch requires exact native confirmation and never carries a previous authorization forward', async (t) => {
+  const prompts = []
+  let answer = false
+  const { c, act, workspace } = await approvedTree(t, {
+    confirmWrite: async (prompt) => {
+      prompts.push(prompt)
+      return answer
+    },
+  })
+  await act('inspect')
+  const write = () => act('start', true, key, true)
+  assert.equal((await write()).reason, 'workspace')
+  await act('choose')
+  for (const args of [
+    [true, key, { edit: true }],
+    [true, key, 1],
+    [true, key, true, 'extra'],
+  ])
+    assert.equal((await act('start', ...args)).reason, 'invalid')
+  assert.deepEqual(prompts, [])
+  for (answer of [false, undefined, { response: 1 }, 1, 'true']) {
+    assert.equal((await write()).reason, 'declined')
+    assert.equal(c.count(), 0)
+  }
+  const expected = {
+    project: 'VO',
+    name: defaultProject.name,
+    workspace,
+    codex: true,
+    claude: true,
+  }
+  assert.deepEqual(prompts, Array(5).fill(expected))
+  answer = true
+  assert.ok((await write()).ok)
+  assert.deepEqual((await act('status')).value.active, { codex: true, claude: true, edit: true })
+  assert.equal(prompts.length, 6)
+  await act('stop')
+  assert.equal((await act('start', true, undefined, true)).reason, 'workspace')
+  await act('choose')
+  assert.ok((await act('start', true)).ok)
+  assert.deepEqual((await act('status')).value.active, { codex: true, claude: false })
+  assert.equal(prompts.length, 6)
+  await act('stop')
+  const other = await approvedTree(t)
+  await other.act('choose')
+  assert.equal((await other.act('start', true, undefined, true)).reason, 'declined')
+})
+
+test('permission is lost if the project, Git metadata or selected directory changes during review', async (t) => {
+  for (const change of ['rename', 'archive', 'git', 'checkout', 'before']) {
+    let projects = [defaultProject],
+      count = 0
+    const { c, act, workspace } = await approvedTree(t, {
+      projects: async () => projects,
+      confirmWrite: async () => {
+        count++
+        if (change === 'rename') projects = [{ ...defaultProject, name: 'other' }]
+        if (change === 'archive') projects = []
+        if (change === 'git') await replace(join(workspace, '.git'))
+        if (change === 'checkout') {
+          await replace(workspace)
+          await mkdir(join(workspace, '.git'))
+        }
+        return true
+      },
+    })
+    async function replace(path) {
+      await rename(path, path + '-old')
+      await mkdir(path)
+    }
+    await act('choose')
+    if (change === 'before') await replace(join(workspace, '.git'))
+    assert.equal(
+      (await act('start', true, undefined, true)).reason,
+      ['rename', 'archive'].includes(change) ? 'project' : 'workspace',
+    )
+    assert.equal(count, change === 'before' ? 0 : 1)
+    assert.equal(c.count(), 0)
+  }
+})
+
+test('closing the panel during the native prompt cancels even a subsequent approval', async (t) => {
+  const waiting = Promise.withResolvers(),
+    reply = Promise.withResolvers()
+  const { c, act } = await approvedTree(t, {
+    confirmWrite: async () => {
+      waiting.resolve()
+      return reply.promise
+    },
+  })
+  await act('choose')
+  const launch = act('start', true, undefined, true)
+  await waiting.promise
+  assert.equal((await act('choose')).reason, 'busy')
+  const close = c.close()
+  reply.resolve(true)
+  assert.equal((await launch).reason, 'cancel')
+  await close
+  assert.equal(c.count(), 0)
 })

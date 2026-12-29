@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -13,6 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
+import { checkoutScope } from './checkout.mjs'
 import { supervisor } from './supervisor.mjs'
 
 function fixture(t) {
@@ -213,4 +215,54 @@ test('unexpected worker exits notify the panel and failed revocation terminates 
   await agents.stop()
   assert.equal(state.fatal, 1)
   assert.equal(agents.status(), null)
+})
+
+test('only the private worker envelope contains the verified checkout identity', async (t) => {
+  const { state, agents, input } = fixture(t)
+  const writeScope = checkoutScope(input.workspace, state.data)
+  assert.ok(writeScope)
+  for (const fields of [
+    { edit: true },
+    { writeScope: true },
+    { writeScope: null },
+    { writeScope: { ...writeScope, foo: true } },
+    { writeScope: { ...writeScope, git: writeScope.root } },
+  ])
+    await assert.rejects(agents.start({ ...input, ...fields }), /workspace|invalid/)
+  const scratch = join(state.data, 'quick-projects', 'VO')
+  const browser = join(state.home, 'VibeOne-local-v1', 'data')
+  for (const workspace of [scratch, browser]) {
+    mkdirSync(join(workspace, '.git'), { recursive: true })
+    assert.equal(checkoutScope(workspace, state.data), null)
+    await assert.rejects(agents.start({ ...input, workspace, writeScope }), /workspace/)
+  }
+  assert.deepEqual(state.order, [])
+  await agents.start({ ...input, writeScope })
+  assert.deepEqual(agents.status(), { ...input, claude: false, edit: true })
+  assert.deepEqual(state.payloads[0].writeScope, writeScope)
+  assert.deepEqual(state.granted, { project: 'VO', engines: ['codex'] })
+  assert.ok(!JSON.stringify(state.spawn).includes(writeScope.git))
+  await agents.stop()
+  await agents.start(input)
+  assert.equal(state.payloads[2].writeScope, undefined)
+  assert.equal(agents.status().edit, undefined)
+  await agents.stop()
+})
+
+test('a checkout swap while waiting for Rust revokes the grant before forking a worker', async (t) => {
+  const { state, agents, input } = fixture(t)
+  const grant = Promise.withResolvers()
+  state.worker = grant.promise
+  const writeScope = checkoutScope(input.workspace, state.data)
+  const starting = agents.start({ ...input, writeScope })
+  await tick()
+  assert.deepEqual(state.order, ['enable'])
+  const git = join(input.workspace, '.git')
+  renameSync(git, join(input.workspace, 'previous'))
+  mkdirSync(git)
+  grant.resolve('a'.repeat(64))
+  await assert.rejects(starting, { message: 'workspace' })
+  assert.deepEqual(state.order, ['enable', 'disable'])
+  assert.equal(agents.status(), null)
+  assert.deepEqual(state.payloads, [])
 })
