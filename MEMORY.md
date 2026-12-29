@@ -1228,3 +1228,4 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 
 ## Personal development · 29 December 2026 (UTC+8)
 - Preserve v0.4.0 as the complete pre-split snapshot. Prioritize personal coding, an optional Go Host, existing plugins, and intentional milestone packaging. A disposable reduced checkout built with 340 lock entries and passed 86 checks. Verified kickoff and editor prototypes in light and dark at 1320, 760 and 320 px with keyboard, cancellation and error states.
+- Extracted the SDK import, path and signed-event guards before splitting the pilot. Ported registry retry, publication, identity and stale-generation tests to the real chat Wasm module. Six focused checks passed.
