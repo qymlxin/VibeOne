@@ -4,9 +4,13 @@
 
 ## Milestones and CI
 
-Keep the version unchanged for routine work. The [workflow](../../.github/workflows/chat.yml) checks Rust and Go Hosts, two replicas over HTTPS and unpacked desktop clients on pull requests, main pushes and manual runs. These test builds upload no distributions. Local builds below support development and acceptance.
+Keep the version unchanged for routine work. The [workflow](../../.github/workflows/chat.yml) checks Rust and Go Hosts, two replicas over HTTPS, unpacked desktop clients and the optional delivery workspace on pull requests, main pushes and manual runs. These test builds upload no distributions. Local builds below support development and acceptance.
 
-After accepting a user-visible milestone, manually increase the stable version in `clients/desktop/package.json` and its adjacent `package-lock.json`, including `packages[""]`. The [version check](../../scripts/desktop-version.mjs) compares against the PR base or the commit preceding the main push. A mismatch, downgrade or missing baseline fails the check. Only an increase on a push to main with three successful checks enables Linux and macOS packaging. CI retains those artifacts for seven days. Root workspace version changes, manual runs and tags do not trigger packaging. CI never bumps the version, creates tags or publishes a Release.
+After accepting a user-visible milestone, manually increase the stable version in `clients/desktop/package.json` and its adjacent `package-lock.json`, including `packages[""]`. The [version check](../../scripts/desktop-version.mjs) compares against the PR base or the commit preceding the main push. A mismatch, downgrade or missing baseline fails the check. Only an increase on a push to main with all four checks successful enables Linux, macOS and optional delivery kit packaging. CI retains those artifacts for seven days. Root workspace version changes, manual runs and tags do not trigger packaging. CI never bumps the version, creates tags or publishes a Release.
+
+## Delivery tools
+
+Only the separate delivery job installs `delivery/package-lock.json`. Check the workflow and deployment tests, the Go service with an isolated PostgreSQL database, the planner, the browser and the plugin lifecycle. For a milestone use the same clean commit for every artifact. Build the [optional kit](../../delivery/README.md) from the module's allowlist. Verify the archive's Git ID, checksums and offline installer before zipping the kit. Publish `VibeOne-delivery-kit.zip` and the companion `.sha256` alongside the main app. Its nested source and deployment format numbers remain independent of the desktop release. Never bundle a service, demo data directory or secrets into desktop startup.
 
 ## macOS
 
