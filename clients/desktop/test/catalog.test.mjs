@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { checked, selected, localApps } from '../tools/catalog.mjs'
 
 test('only reviewed panel declarations and permissions may ship', () => {
+  assert.deepEqual(selected().slice(0, 4), ['files', 'editor', 'changes', 'terminal'])
   assert.deepEqual(selected('changes,files'), ['changes', 'files'])
   for (const value of ['files,files', 'files,agent-codex', '__proto__', ''])
     assert.throws(() => selected(value))

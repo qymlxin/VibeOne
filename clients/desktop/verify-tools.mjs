@@ -70,7 +70,7 @@ try {
   writeFileSync(file, 'index change\n')
   git('add', 'README.md')
   writeFileSync(file, 'working change\n')
-  writeFileSync(join(project, 'manual.txt'), 'new file\n')
+  writeFileSync(join(project, 'manual.txt'), 'new file\r\n')
   const sample = new Resvg(
     '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="112"><rect x="0" y="0" width="180" height="112" fill="#2960ff" rx="12"/><circle cx="90" cy="56" r="25" fill="#eef3ff"/></svg>',
   )
@@ -337,6 +337,12 @@ try {
     }),
     /请选择本机工作目录/,
   )
+  assert.deepEqual((await panel.locator('.plugin b').allTextContents()).slice(0, 4), [
+    '文件浏览',
+    '源码编辑',
+    '变更审阅',
+    '交互终端',
+  ])
   await panel.locator('.plugin summary').first().click()
   await visible('workspace.read')
   await panel.locator('.plugin summary').first().click()
@@ -483,11 +489,61 @@ try {
   await panel.getByLabel('相对文件路径').fill('manual.txt')
   await click('读取文件')
   const editor = panel.getByLabel('文件内容', { exact: true })
-  await editor.fill('shared draft')
   const manual = join(project, 'manual.txt')
+  const editPreview = panel.getByRole('region', { name: '保存前差异' })
+  const previewButton = panel.getByRole('button', { name: '预览差异', exact: true })
+  await editor.waitFor()
+  assert.equal(await previewButton.count(), 0)
+  await editor.fill('new file')
+  await previewButton.click()
+  await editPreview.getByText('待保存 · 8 B · 末尾无换行').waitFor()
+  assert.deepEqual(await editPreview.locator('pre').allTextContents(), ['new file␍\n', 'new file'])
+  await click('继续编辑')
+  await editor.fill('a'.repeat(40001))
+  await previewButton.click()
+  await editPreview.locator('pre').last().waitFor()
+  assert.equal(await editPreview.locator('.pierre-diff').count(), 0)
+  await click('继续编辑')
+  await editor.fill('文'.repeat(87382))
+  await visible('内容超过 256 KiB。')
+  assert.ok(await previewButton.isDisabled())
+  assert.ok(await panel.getByRole('button', { name: '保存文件' }).isDisabled())
+  await editor.fill('new file\nnext line\n')
+  await editor.evaluate((input) => input.setSelectionRange(5, 8))
+  await previewButton.press('Enter')
+  await editPreview.locator('.pierre-diff').waitFor()
+  await panel.waitForFunction(
+    () => document.activeElement?.getAttribute('aria-label') === '保存前差异',
+  )
+  assert.equal(readFileSync(manual, 'utf8'), 'new file\r\n')
+  await shot('tools-editor-preview')
+  await click('切换本机外观')
+  await panel.locator('.dark .editor-review .pierre-diff').waitFor()
+  assert.ok(await editPreview.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  await shot('tools-editor-preview-dark')
+  await click('切换本机外观')
+  await click('查看完整文本')
+  assert.deepEqual(await editPreview.locator('pre').allTextContents(), [
+    'new file␍\n',
+    'new file␍\nnext line␍\n',
+  ])
+  await click('继续编辑')
+  await panel.waitForFunction(
+    () => document.activeElement === document.querySelector('.source-editor textarea'),
+  )
+  assert.deepEqual(await editor.evaluate((el) => [el.selectionStart, el.selectionEnd]), [5, 8])
+  await previewButton.click()
+  await click('保存文件')
+  await panel.getByText(/已保存 · /).waitFor()
+  assert.equal(readFileSync(manual, 'utf8'), 'new file\r\nnext line\r\n')
+  assert.equal(await editPreview.count(), 0)
+  await editor.fill('shared draft')
+  await previewButton.click()
   writeFileSync(manual, 'outside')
   await click('保存文件')
   await panel.getByText(/文件已更改/).waitFor()
+  await editPreview.waitFor()
+  await click('继续编辑')
   assert.equal(await editor.inputValue(), 'shared draft')
   assert.equal(readFileSync(manual, 'utf8'), 'outside')
   await click('取消编辑')
@@ -496,11 +552,15 @@ try {
     () => document.querySelector('.source-editor textarea').value === 'outside',
   )
   await editor.fill('confirmed content')
+  await previewButton.click()
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({ response: 0 })
   })
   await click('保存文件')
   await panel.getByText(/已取消保存/).waitFor()
+  await editPreview.waitFor()
+  await click('继续编辑')
+  assert.equal(await editor.inputValue(), 'confirmed content')
   assert.equal(readFileSync(manual, 'utf8'), 'outside')
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async (win) => {

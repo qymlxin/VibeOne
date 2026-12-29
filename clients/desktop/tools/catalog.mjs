@@ -1,15 +1,15 @@
 // Match specific capabilities as well as IDs. Never discover or bundle provider adapters.
 export const policies = {
   files: ['workspace.read', 'artifact.write'],
-  changes: ['workspace.read'],
   editor: ['workspace.read', 'workspace.edit'],
+  changes: ['workspace.read'],
+  terminal: ['workspace.read', 'desktop.terminal'],
   fileops: ['workspace.read', 'workspace.manage', 'desktop.editor'],
   compare: ['workspace.read', 'artifact.write', 'workspace.edit'],
   image: ['workspace.read'],
   reader: ['workspace.read'],
   skills: ['workspace.skills'],
   tasks: ['workspace.read', 'git.read', 'artifact.write', 'workspace.edit'],
-  terminal: ['workspace.read', 'desktop.terminal'],
   browser: ['desktop.browser'],
   alerts: ['desktop.alerts'],
 }

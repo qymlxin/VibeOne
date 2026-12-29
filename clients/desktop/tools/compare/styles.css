@@ -1,3 +1,4 @@
+@import '../TextReview.css';
 .snapshot-compare {
   flex: 1;
   overflow: auto;
@@ -26,8 +27,7 @@
   font-size: 11px;
 }
 .snapshot-compare > small,
-.snapshot-compare > p,
-.plain-review {
+.snapshot-compare > p {
   display: block;
   padding: 8px 12px;
   margin: 0;
@@ -38,19 +38,4 @@
 .apply-snapshot:enabled {
   color: white;
   background: var(--primary);
-}
-.plain-review pre {
-  background: var(--code-bg);
-  color: var(--code-fg);
-  font:
-    12px/1.6 ui-monospace,
-    monospace;
-  padding: 8px;
-  overflow: auto;
-  margin: 4px 0;
-  max-height: 34vh;
-}
-.snapshot-compare .pierre-diff {
-  display: block;
-  min-width: 0;
 }
