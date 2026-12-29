@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>需求空间 · VibeOne</title>
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<style>
+*{box-sizing:border-box}
+body{background:var(--rail-bg);color:var(--fg);font:14px/1.55 Manrope,-apple-system,'PingFang SC',sans-serif;margin:0;padding:4vh 2vw}
+main{width:min(100%,980px);margin:0 auto;box-shadow:var(--popover-shadow);background:var(--surface);border:1px solid var(--border-strong);border-radius:18px;overflow:hidden}
+header,footer,.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header{padding:18px 22px;border-bottom:1px solid var(--border)}
+h1{font-size:17px;margin:0} h2{font-size:21px;margin:0;letter-spacing:-.02em} h3{font-size:14px;margin:0} p{margin:0;color:var(--fg-muted);overflow-wrap:anywhere}
+small,.hint{font-size:12px;color:var(--fg-muted)}
+.grow{flex:1}
+button,input,textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--border-strong);border-radius:8px;padding:7px 11px;max-width:100%}
+button{cursor:pointer;font-weight:550;font-size:13px}
+button:hover{background:var(--accent)}:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.primary{background:var(--primary);color:var(--primary-fg);border-color:transparent}
+.primary:hover{background:var(--selected-fg);color:var(--bg)}
+.content{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:560px}
+aside{background:var(--bg-subtle);padding:16px 12px;border-right:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
+aside input{width:100%;margin-bottom:5px}
+aside button{border:0;background:transparent;text-align:left;overflow-wrap:anywhere}
+.item{display:grid;gap:6px;padding:13px 12px;font-size:14px}
+.item span{font-weight:450}
+.item b{font-size:12px;font-weight:500;color:var(--fg-muted)}
+.selected{background:var(--selected);color:var(--selected-fg)}
+.chip{font-size:12px;font-weight:500;color:var(--selected-fg);background:var(--selected);border-radius:6px;padding:3px 8px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);margin-right:6px}
+article{display:flex;flex-direction:column;gap:20px;min-width:0;padding:24px 28px}
+section{display:grid;gap:8px} section label{display:flex;align-items:center;gap:6px}
+input[type=checkbox]{accent-color:var(--primary)} label:has(input:checked){text-decoration:line-through;color:var(--fg-muted)}
+footer{margin-top:auto;border-top:1px solid var(--border);padding-top:16px}
+[hidden]{display:none!important}.blank{padding:60px 18px;text-align:center}.blank p{margin:12px 0}
+#back{display:none}
+@media(max-width:720px){.content{display:block;min-height:0}aside{border:0}.content:not(.open) article,.open aside{display:none}#back{display:block}article,header{padding:16px}h2{font-size:18px}body{padding:8px}header{gap:6px}header small{width:100%;order:3}article{gap:15px}}
+</style>
+<main>
+  <header><h1>需求空间</h1><small>个人工作区 · 当前项目</small><span class="grow"></span><button id="create" class="primary">＋ 新建需求</button><button id="theme" aria-label="切换主题">◐</button></header>
+  <div class="content">
+    <aside>
+      <input type="search" aria-label="搜索需求" placeholder="搜索标题、工单或任务">
+      <div class="row"><button class="selected" id="list">进行中 2</button><button id="archived">已归档</button></div>
+      <button class="item selected"><b><i class="dot"></i>开发中　·　VO-128</b>批量导出周报<span class="hint">高优先级　1 / 3 项任务</span></button>
+      <button class="item"><b>待梳理　·　VO-129</b>移动端查看发布记录<span class="hint">普通优先级　暂无任务</span></button>
+      <p id="no" hidden>没有匹配的需求</p>
+    </aside>
+    <article>
+      <button id="back">返回列表</button>
+      <div class="row"><span class="chip">开发中</span><small>高优先级　·　工单 VO-128</small><span class="grow"></span><button id="edit">编辑</button></div>
+      <section><h2>批量导出周报</h2><p>运营同事每周逐个下载报表。支持一次选择多个项目，按项目和周次整理到同一份文件。</p></section>
+      <section><h3>验收条件</h3><p>只导出有权限的项目。空项目显示原因，下载失败可以重试。</p></section>
+      <section><h3>设计与评审</h3><p>保留现有筛选器，在导出前核对范围。需要评审大文件处理和失败提示。</p></section>
+      <section><h3>任务 <small id="progress">1 / 3</small></h3>
+        <label><input type="checkbox" checked>梳理导出范围与权限</label>
+        <label><input type="checkbox">实现多选和导出队列</label>
+        <label><input type="checkbox">验证跨项目数据隔离</label>
+      </section>
+      <footer><button id="link">交接到收件箱</button><span class="grow"></span><button id="draft" class="primary">起草对话 ↗</button></footer>
+    </article>
+  </div>
+  <div class="blank" hidden role="status"><h2></h2><p></p><button>返回需求空间</button></div>
+</main>
+<script>
+const $=q=>document.querySelector(q), view=$('.content'), notice=$('.blank')
+const args=new URLSearchParams(location.search)
+if(args.has('dark'))document.documentElement.classList.add('dark')
+$('#theme').onclick=()=>document.documentElement.classList.toggle('dark')
+const show=(title,body)=>{view.hidden=true;notice.hidden=false;$('.blank h2').textContent=title;$('.blank p').textContent=body;$('.blank button').focus()}
+function close(){view.hidden=false;notice.hidden=true;$('input[type=search]').focus()}
+$('.blank button').onclick=close
+$('#create').onclick=()=>show('新建需求','填写标题、来源、目标、验收条件、设计与评审记录，逐项拆解任务。')
+$('#edit').onclick=()=>show('编辑需求','保存时核对修订，冲突时保留输入。')
+$('#draft').onclick=()=>show('核对对话草稿','选择梳理、设计、拆解、开发、评审或验收。确认后可在新对话中继续编辑，不会自动发送。')
+$('#link').onclick=()=>show('核对交接内容','逐项检查文本后再导出文件，由独立工具提交。不会自动收件或审批。')
+$('.item').onclick=()=>{view.classList.add('open');$('#edit').focus()}
+$('.item:last-of-type').onclick=()=>show('移动端查看发布记录','工单 VO-129 · 待梳理')
+$('#back').onclick=()=>{view.classList.remove('open');$('.item').focus()}
+$('#archived').onclick=()=>show('还没有归档的需求','归档保留全部记录，可以恢复。')
+$('#list').onclick=()=>{$('input[type=search]').value='';filter()}
+function filter(){let count=0;for(const b of document.querySelectorAll('.item')){b.hidden=!b.textContent.includes($('input[type=search]').value);if(!b.hidden)count++}$('#no').hidden=!!count}
+$('input[type=search]').oninput=filter
+document.querySelectorAll('[type=checkbox]').forEach(el=>el.onchange=()=>$('#progress').textContent=document.querySelectorAll('[type=checkbox]:checked').length+' / 3')
+document.onkeydown=e=>{if(e.key==='Escape'){if(!notice.hidden)close();else $('#back').click()}}
+if(args.has('empty'))show('从第一条需求开始','记录业务目标或工单，再拆解任务。')
+if(args.has('loading'))show('正在读取项目需求…','')
+if(args.has('error'))show('暂时无法读取需求','其他项目和对话仍可使用。检查连接后重试。')
+</script>
+</html>

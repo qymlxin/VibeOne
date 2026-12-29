@@ -1,6 +1,6 @@
 # VibeOne 项目记忆
 
-[产品范围](docs/adr/0005-personal-first.zh-CN.md) · [验证边界](docs/guides/chat-status.zh-CN.md) · [迁移清单](docs/guides/main-parity.zh-CN.md) · [构建与打包](docs/guides/chat-build.zh-CN.md)
+[产品范围](docs/adr/0006-one-workspace.zh-CN.md) · [需求空间](docs/design/chat/requirements.zh-CN.md) · [验证边界](docs/guides/chat-status.zh-CN.md) · [迁移清单](docs/guides/main-parity.zh-CN.md) · [构建与打包](docs/guides/chat-build.zh-CN.md)
 
 ## 当前方向
 
@@ -8,7 +8,7 @@
 
 只允许官方 Codex SDK 和 Claude Agent SDK。个人应用自行管理执行进程和私有启动通道，独立节点与服务端的凭据不进入展示层。禁止提取登录凭据、借用 OAuth、直调模型 HTTP、替代通道、共享账号或修改运行时。默认只读。[明确授权修改代码](docs/design/chat/personal-write.zh-CN.md)只对一个工作副本、一个项目及本次启用有效。开发验证避免调用真实模型。
 
-[0.4.0 发行版](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0)早于本轮编程草稿、编辑器预览及可选写入。验收小里程碑后才考虑升版，桌面清单和锁文件保持一致。只有 main 版本递增且验证通过才启用分发打包，不自动升版、打标签或发布。企业及商业功能暂停，[完整历史记忆](https://github.com/qymlxin/VibeOne/blob/v0.4.0/MEMORY.zh-CN.md)和源码保存在 v0.4.0。
+[0.4.0 发行版](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0)早于本轮编程草稿、编辑器预览及可选写入。验收小里程碑后才考虑升版，桌面清单和锁文件保持一致。只有 main 版本递增且验证通过才启用分发打包，不自动升版、打标签或发布。产品统一，不区分版本权限。需求、工单、评审、部署和运维等能力都要保留，按需启用。参见[完整历史记忆](https://github.com/qymlxin/VibeOne/blob/v0.4.0/MEMORY.zh-CN.md)。
 
 从最新记录读起。先设计验证再实现，页面先做原型。每完成一个小功能就提交并更新两份记忆。提交使用英文 ASCII Conventional Commits。不要写入凭据、个人路径和客户数据。
 
@@ -29,3 +29,4 @@
 - 双语指南分别说明源码版写入、已发布 Mac 只读版及独立执行节点，补齐授权与撤销步骤、Claude 单次确认的显示范围和里程碑打包条件。
 - 最小安装环境复现了 macOS 窗口已隐藏但未收到 hide 事件。分别测试窗口实际隐藏、工具面板收起后重开时旧授权失效，两者均须保留原文与草稿。连续三次复验、88 项桌面检查、最小安装 Electron 和实包工作台全部通过。
 - 把首份 Electron 决策标为历史记录并链接原文。新增离线测试，核对现行中英文指南、入口、图片及原型的本地链接。Actionlint 与七组临时 Git 版本情景通过。
+- 用户确认本次为 0.5.0 里程碑，并明确取消分版要保留全部交付功能。ADR 0006 取代原移除决策。已核对 Git 清单、隔离 SQLite 修订冲突，验证需求空间 1320、760、390、320 像素明暗原型及键盘、错误、空状态。

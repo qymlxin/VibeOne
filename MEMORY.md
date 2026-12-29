@@ -1,6 +1,6 @@
 # VibeOne project memory
 
-[Product scope](docs/adr/0005-personal-first.md) · [Verification](docs/guides/chat-status.md) · [Migration checklist](docs/guides/main-parity.md) · [Build and packaging](docs/guides/chat-build.md)
+[Product scope](docs/adr/0006-one-workspace.md) · [Requirements](docs/design/chat/requirements.md) · [Verification](docs/guides/chat-status.md) · [Migration checklist](docs/guides/main-parity.md) · [Build and packaging](docs/guides/chat-build.md)
 
 ## Current direction
 
@@ -8,7 +8,7 @@ Prioritize local development for one person. Keep the original four-bar mark, pr
 
 Use only the official Codex and Claude Agent SDKs. The personal app owns its worker and its private launch channel. Keep separate node and server credentials outside the renderer. No credential extraction, OAuth reuse, direct provider HTTP, alternate transports, account sharing or runtime modifications. Default to read-only. [Explicit desktop consent](docs/design/chat/personal-write.md) applies to one checkout, project and activation. Avoid live provider calls in development checks.
 
-The [0.4.0 release](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0) predates the coding draft, editor preview and opt-in writes. Reserve version increases for accepted milestones. Keep the desktop manifest and lock in sync. Only a verified increase on main enables distribution jobs. No automatic version, tag or public release. Enterprise and commercial development is paused. The [complete prior log](https://github.com/qymlxin/VibeOne/blob/v0.4.0/MEMORY.md) and source stay available at v0.4.0.
+The [0.4.0 release](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0) predates the coding draft, editor preview and opt-in writes. Reserve version increases for accepted milestones. Keep the desktop manifest and lock in sync. Only a verified increase on main enables distribution jobs. No automatic version, tag or public release. Keep one product without edition gates. Preserve requirements, tickets, reviews, deployment and operations as optional tools. See the [complete prior log](https://github.com/qymlxin/VibeOne/blob/v0.4.0/MEMORY.md).
 
 Read the latest entries first. Design and validate before coding, including the UI prototype. Update both memories with every small feature. Use ASCII English Conventional Commits. Keep credentials, private paths and customer data out.
 
@@ -29,3 +29,4 @@ Read the latest entries first. Design and validate before coding, including the 
 - Separate source-only editing, the published read-only Mac app and the standalone operator node in both languages. Document the approved activation steps, limited Claude decision preview and milestone-only packaging checks.
 - In an isolated minimal install the macOS window was hidden while its hide event never arrived. Test the actual hidden state and a separate hide and reopen of the tools panel before answering a pending save. Both must reject and preserve disk content and the draft. Three repeated runs, 88 desktop checks, minimal Electron and the packaged workspace passed.
 - Mark the original Electron decision as historical and link its unmodified record. A checkout-only test now checks active English and Chinese guides, entry points, diagrams and prototype targets. Actionlint and all seven disposable version scenarios passed.
+- The owner approved 0.5.0 as a milestone and clarified that dropping edition labels must retain every delivery workflow. ADR 0006 replaces the removal decision. Checked the Git inventory, an isolated SQLite revision race and the Requirements prototype in light and dark at 1320, 760, 390 and 320 px, including keyboard, error and empty states.

@@ -11,7 +11,9 @@ Prioritize one developer reading code, drafting requirements, editing files, ins
 - Optional Apps extend requirement drafts, external tools and personal tasks. Keep the client registry, lifecycle, explicit capabilities and generic event helpers. Terminal, file and Git tools are enabled per project and release resources on disable. Reviewed excerpts can become CloudEvents files. The external receiver command is a separate install. Reading history and writing drafts work with no plugins, models or external services.
 - Coding agents use only the official Codex SDK and Claude Agent SDK. Keep personal and standalone node settings separate. Never inspect provider credential or session files, relay subscriptions, share accounts, replace runtimes, emulate protocols or add model transports through plugins.
 
-## Paused scope and recovery
+## Former scope and recovery
+
+[ADR 0006](0006-one-workspace.md) supersedes this section. Keep delivery as an optional tool in the same product. The original decision follows for context.
 
 Retain ADR 0004's two Hosts. Suspend the [0002 enterprise pilot](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0002-delivery-platform.md) and [0003 distributed delivery product](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0003-distributed-delivery.md). Remove ticket backends, approvals, production operations, deployers, gateways, commercial features and their delivery tests and packaging from the active tree and dependency graph. Keep deployment and access control for the independent chat service.
 
