@@ -17,6 +17,10 @@
 | 设备 | 窄屏浏览器可使用本人 Host 权限。[个人配对](../design/chat/devices.zh-CN.md)经两端核对后获得一个项目短时只读权，可撤销。[二维码](../design/chat/device-address.zh-CN.md)只含干净的 HTTPS 登录入口。                                | 配对设备不能发送、审批或使用本机工具。无原生手机包、共享入口、远程终端、隧道、证书安装或后台必达承诺。      |
 | 插件 | 八个[可选聊天插件](../design/chat/apps.zh-CN.md)，本机工具可裁剪构建。支持[离线作者工具](../design/chat/portable-author.zh-CN.md)、[签名发布](../design/chat/portable-apps.zh-CN.md)、逐版本授权和清理。                          | 旧插件需明确适配。仅安装可信代码，不支持供应商插件、任意安装器、注入 Worker 或替代 Agent 传输。             |
 
+## 需求和交付
+
+以 [v0.4.0](https://github.com/qymlxin/VibeOne/tree/v0.4.0) 为交付基准。桌面与浏览器共用[需求空间](requirements.zh-CN.md)。原工单、方案评审、发布、网关与运维在独立的 [delivery/](../../delivery/README.zh-CN.md) 中。核对 CSV 和 CloudEvents 交接。保留已有部署与独立备份，桌面升级不会导入或转换原有交付库。
+
 ## 本机工具
 
 [工具版](../../clients/desktop/README.zh-CN.md)有 12 个可选插件，离线本机视图与联网聊天分开。基础桌面、网页和配对设备没有本机桥接。每个项目最多选 32 个互不嵌套的目录，按会话记住选择。只有节点管理员能绑定[实际执行目录](../design/chat/session-roots.zh-CN.md)。

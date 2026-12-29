@@ -1,6 +1,6 @@
-# VibeOne · A local coding workspace
+# VibeOne · Local coding and requirements
 
-[简体中文](README.zh-CN.md) · [Mac quickstart](docs/guides/personal-desktop.md) · [Documentation](docs/README.md) · [Architecture](docs/adr/0005-personal-first.md) · [Project memory](MEMORY.md)
+[简体中文](README.zh-CN.md) · [Mac quickstart](docs/guides/personal-desktop.md) · [Documentation](docs/README.md) · [Architecture](docs/adr/0006-one-workspace.md) · [Project memory](MEMORY.md)
 
 Start with a requirement. Read the project, investigate a failure, ask an agent to make a change, then check the diff in Git and run tests in a terminal. The Host you choose keeps your conversations and queue. Enable model execution and external tools separately.
 
@@ -8,12 +8,12 @@ Start with a requirement. Read the project, investigate a failure, ask an agent 
 
 ## Start on a Mac
 
-On Apple Silicon, download [VibeOne-personal-mac.zip and its checksum from 0.4.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.4.0). [Verify and open the app](docs/guides/personal-desktop.md). It includes the Rust Host, desktop client and official Codex runtime. It runs without an external Node.js installation or server. The preview is ad hoc signed and lacks Apple notarization.
+On Apple Silicon, download [VibeOne 0.5.0 for Mac](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-personal-mac.zip) and its [SHA-256 file](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-personal-mac.zip.sha256). [Verify and open the app](docs/guides/personal-desktop.md). It includes the Rust Host, desktop client and official Codex runtime. No separate Node.js installation or server is needed. The app is ad hoc signed and lacks Apple notarization. Quit the old app and back up `~/VibeOne-personal-v1` before upgrading.
 
-**Agents in 0.4.0 are read-only.** The project draft shown above, the editor's pre-save preview and [write consent for one activation](docs/design/chat/personal-write.md) are in the current source. [Build the personal app](docs/guides/chat-build.md) to try them before the next milestone release.
+**[0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0)** includes project drafts, an editor preview before saving, [write consent for one activation](docs/design/chat/personal-write.md) and a [requirements workspace](docs/guides/requirements.md).
 
 1. In 本机智能体, review the project and folder. The official Codex runtime can use its available default local sign-in. Claude Code needs an optional SDK installation and your own developer API key. You can skip setup.
-2. Agents start read-only. In a source build, choose an isolated Git checkout you trust, select 本次允许修改代码 and confirm in the native dialog. Codex may add, change and delete files without asking about each file. Each Claude Edit or Write needs another decision. Commit or back up first. Start a new conversation after changing folders or access.
+2. Agents start read-only. Choose an isolated Git checkout you trust, select 本次允许修改代码 and confirm in the native dialog. Codex may add, change and delete files without asking about each file. Each Claude Edit or Write needs another decision. Commit or back up first. Start a new conversation after changing folders or access.
 3. Draft a goal and press Cmd/Ctrl + Enter to review the new conversation. Send explicitly to queue the turn. The provider receives input and relevant context and may charge for use. Stopping or quitting revokes access. Existing edits remain on disk. Desktop files, Git and terminal tools require separate permissions.
 
 ## Run locally in a browser
@@ -42,4 +42,4 @@ Open [127.0.0.1:4320](http://127.0.0.1:4320/) and privately enter the key from `
 
 [Verification scope](docs/guides/chat-status.md) · [Migration checklist](docs/guides/main-parity.md) · [Build and CI](docs/guides/chat-build.md)
 
-Enterprise ticketing, deployment, gateways, operations and commercial features are on hold. The [v0.4.0 snapshot](https://github.com/qymlxin/VibeOne/tree/v0.4.0) preserves the source, docs and tests. See [recovery instructions](docs/adr/0005-personal-first.md) for future extraction.
+The same features are available to every user. Open 需求空间 under a project to record requirements, designs, tasks and reviews, then check the content before drafting a conversation or handing off a ticket. Use the [optional delivery tools](delivery/README.md) for formal approvals, ticketing, deployments, gateways and operations. [Download the kit](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip) · [Checksum](https://github.com/qymlxin/VibeOne/releases/download/v0.5.0/VibeOne-delivery-kit.zip.sha256) · [Walkthrough](docs/guides/requirements.md).

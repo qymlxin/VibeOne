@@ -2,9 +2,9 @@
 
 [简体中文](README.zh-CN.md) · [Host decision](../../docs/adr/0004-chat-hosts.md) · [Workbench and prototype](../../docs/design/chat/workbench.md) · [Migration checks and recovery](../../docs/design/chat/desktop-acceptance.md)
 
-## Personal desktop on Apple Silicon
+## Run locally on Apple Silicon
 
-Follow the [first-use guide](../../docs/guides/personal-desktop.md). Open **VibeOne.app** from **VibeOne-personal-mac.zip**. It manages its own Rust Host on port 4331 and verifies the current launch over private pipes. Only the chat window connects. Confirm a local project and directory. Agents default to read-only. Source builds allow [explicit edit consent for one activation](../../docs/design/chat/personal-write.md) on a selected Git checkout. The 0.4.0 download lacks this option. The official Codex runtime can use default local authentication. Claude requires an explicit SDK installation and a developer key per activation. Quit stops the worker and Host. No server configuration is imported.
+Follow the [first-use guide](../../docs/guides/personal-desktop.md). Open **VibeOne.app** from **VibeOne-personal-mac.zip**. It manages its own Rust Host on port 4331 and verifies the current launch over private pipes. Only the chat window connects. Confirm a local project and directory. Agents default to read-only. 0.5.0 allows [explicit edit consent for one activation](../../docs/design/chat/personal-write.md) on a selected Git checkout. The [requirements workspace](../../docs/guides/requirements.md) works without models. The official Codex runtime can use default local authentication. Claude requires an explicit SDK installation and a developer key per activation. Quit stops the worker and Host. No server configuration is imported.
 
 See [build and verification](../../docs/guides/chat-build.md). The apps have ad hoc signatures, no Developer ID, no Apple notarization and no automatic updates. Quit and back up the shared personal data directory before switching launchers.
 

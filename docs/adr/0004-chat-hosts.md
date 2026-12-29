@@ -2,7 +2,7 @@
 
 [简体中文](0004-chat-hosts.zh-CN.md) · [Original project spaces](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)
 
-The [original desktop](0001-electron-shell-rust-host.md) kept work alive after a window closed. Restore its project spaces, personal and group conversations, task queue, execution history, contextual tools and App contributions. Keep the [official SDK and human decision boundaries](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0002-delivery-platform.md) and [Go concurrency](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0003-distributed-delivery.md). Change the product boundary of both delivery decisions. The independently runnable delivery system owns its requirements, reviews, business approvals, operations, workers and database. No delivery tables or endpoints are required for chat. Existing installations continue to run separately.
+The [original desktop](0001-electron-shell-rust-host.md) kept work alive after a window closed. Restore its project spaces, personal and group conversations, task queue, execution history, contextual tools and App contributions. Keep the [official SDK and human decision boundaries](../../delivery/docs/adr/0002-delivery-platform.md) and [Go concurrency](../../delivery/docs/adr/0003-distributed-delivery.md). Change the product boundary of both delivery decisions. The independently runnable delivery system owns its requirements, reviews, business approvals, operations, workers and database. No delivery tables or endpoints are required for chat. Existing installations continue to run separately.
 
 | Component | What it owns |
 | --- | --- |
@@ -22,4 +22,4 @@ The [personal Mac app](../guides/personal-desktop.md) also supervises a private 
 
 ## Compile boundaries
 
-The [personal workspace decision](0005-personal-first.md) retains the original Rust plugin registry in WebAssembly for both access points. Validate that the module imports no capabilities and exports only plugin lifecycle functions. The delivery planner remains in the historical snapshot. The native personal Host runs independently of WebAssembly.
+The [personal workspace decision](0005-personal-first.md) retains the original Rust plugin registry in WebAssembly for both access points. Validate that the module imports no capabilities and exports only plugin lifecycle functions. The [unified workspace decision](0006-one-workspace.md) keeps the independent [delivery planner](../../delivery/crates/client-core/) and client requirements workspace. The native personal Host runs independently of WebAssembly.
