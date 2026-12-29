@@ -562,21 +562,65 @@ try {
   await click('继续编辑')
   assert.equal(await editor.inputValue(), 'confirmed content')
   assert.equal(readFileSync(manual, 'utf8'), 'outside')
+  // Some macOS runs update isVisible() without delivering a hide event.
+  // Keep the native window hidden until the real save handler has rejected
+  // the stale confirmation. Restore it only after observing that rejection.
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async (win) => {
-      await new Promise((done) => {
-        win.once('hide', done)
-        win.hide()
-      })
-      await new Promise((done) => {
-        win.once('show', done)
-        win.show()
-      })
+      win.hide()
       return { response: 1 }
     }
   })
   await click('保存文件')
-  await panel.getByText(/请返回原会话并重新确认/).waitFor()
+  const expired = panel.getByText(/请返回原会话并重新确认/)
+  await expired.waitFor({ state: 'attached' })
+  assert.ok(
+    await app.evaluate(({ BaseWindow }) => {
+      const windows = BaseWindow.getAllWindows()
+      if (windows.length !== 1 || windows[0].isVisible()) return false
+      windows[0].show()
+      return windows[0].isVisible()
+    }),
+  )
+  await expired.waitFor()
+  assert.equal(await editor.inputValue(), 'confirmed content')
+  assert.equal(readFileSync(manual, 'utf8'), 'outside')
+  // Independently verify that hiding and restoring the tools during the
+  // prompt invalidates the approval even with a visible window on return.
+  const stale = await app.evaluateHandle(({ dialog }) => {
+    const opened = Promise.withResolvers(),
+      answer = Promise.withResolvers()
+    dialog.showMessageBox = async () => {
+      opened.resolve()
+      return answer.promise
+    }
+    return { opened: opened.promise, resolve: answer.resolve }
+  })
+  try {
+    await click('保存文件')
+    await Promise.race([
+      stale.evaluate((dialog) => dialog.opened),
+      wait(4500).then(() => {
+        throw Error('Editor did not ask for confirmation')
+      }),
+    ])
+    assert.equal(await expired.count(), 0)
+    assert.deepEqual(
+      await panel.evaluate(async () => {
+        const visible = []
+        for (let i = 0; i < 2; i++) {
+          await localPanel.call('toggle')
+          visible.push((await localPanel.call('state')).visible)
+        }
+        return visible
+      }),
+      [false, true],
+    )
+    await stale.evaluate((dialog) => dialog.resolve({ response: 1 }))
+  } finally {
+    await stale.dispose()
+  }
+  await expired.waitFor()
   assert.equal(await editor.inputValue(), 'confirmed content')
   assert.equal(readFileSync(manual, 'utf8'), 'outside')
   await app.evaluate(({ dialog }) => {
