@@ -76,6 +76,7 @@ test('only exact personal chat owner routes receive a private request header', (
     '/v1/projects/VO/space',
     prefix + 'resources/library/0',
     prefix + 'resources/insights/current',
+    prefix + 'resources/records/requirements',
     prefix + 'sessions/92df88d1-d50b-4019-9259-2241fdf44405?limit=40&before=12',
   ])
     allowed(path)
@@ -91,6 +92,9 @@ test('only exact personal chat owner routes receive a private request header', (
     '/v1/devices',
     '/v1/projects/Pwrong/space',
     prefix + 'devices',
+    prefix + 'resources/records/other',
+    prefix + 'resources/records/requirements?user=owner',
+    prefix + 'resources/records/requirements/extra',
     prefix + 'commands',
     '/assets/main.js',
     '/healthz',
@@ -107,6 +111,11 @@ test('only exact personal chat owner routes receive a private request header', (
     { initiatorOrigin: 'https://invalid.example' },
     { resourceType: 'mainFrame' },
     { method: 'PUT' },
+    {
+      method: 'POST',
+      url: origin + prefix + 'resources/records/requirements',
+      requestHeaders: { ...request.requestHeaders, Origin: origin },
+    },
     { method: 'POST', url: origin + prefix + 'commands' },
     { requestHeaders: {} },
     { requestHeaders: { Authorization: 'Bearer foreign' } },

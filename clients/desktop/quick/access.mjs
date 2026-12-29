@@ -36,6 +36,7 @@ function ownerRoute({ method, url }) {
   if (post) return ['lookup', 'commands'].includes(tail)
   return (
     tail === 'space' ||
+    tail === 'resources/records/requirements' ||
     /^sessions\/[a-f0-9-]{36}\?limit=40(?:&before=\d+)?$/i.test(tail) ||
     /^resources\/(?:archive|images|inbox|insights|library|queue)\/[a-zA-Z0-9_-]+(?:\.\d+)?$/.test(
       tail,
