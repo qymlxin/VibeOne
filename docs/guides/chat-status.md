@@ -4,6 +4,8 @@
 
 ## What can be evaluated
 
+- Use `npm start` with the [minimal browser install](../../README.md) to start a private Rust Host. Draft a requirement, create a conversation, restart and check the history. Model execution requires separate setup.
+- In a source-built personal Mac app try the [project draft and editor preview](../design/chat/local-coding.md). [Opt-in write tests](../design/chat/personal-write.md) simulate native choices to check cancellation, activation, the window indicator, stopping and restart. Synthetic SDK events exercise sandbox options, path rejection, per-operation decisions and changes in access. The 0.4.0 download has read-only agents.
 - [Open the personal app](personal-desktop.md) without manual login to VibeOne. Verify the packaged archive with `npm --prefix clients/desktop run verify:personal -- --install` on an Apple Silicon Mac. The SDK installer contacts npm. Synthetic activation sends no model request. Existing queued turns stay outside this grant.
 - Start the [manual macOS ZIP](../design/chat/personal-launch.md) or use the Rust Host directly. Create a personal project and a conversation. Switch to a second browser signed in to the same Host. The queue and history follow the project. Drafts, tabs and excerpt links live only in the current window. [Optional local retention](../design/chat/personal-retain.md) excludes drafts and access keys.
 - Try the [Go service](../../deploy/chat/README.md) with a dedicated PostgreSQL database. Authorize users by project. Keep the same configuration on all replicas. An agent's independent context does not make conversations private to a member.
@@ -28,4 +30,4 @@ There were no live model charges, login-state imports or runs against customer s
 
 The device QR and narrow layouts were exercised in browsers. Physical devices, real corporate network access, background reliability and native mobile packages need separate acceptance. Test actual legacy data only on approved copies. A personal tray badge can miss short transitions between refreshes.
 
-For an enterprise deployment, review identity federation, credential rotation, retention and audit, backups and recovery, production load, abuse controls and tenant isolation. The Mac apps use ad hoc signatures for integrity only. They lack Developer ID signing, Apple notarization and an upgrade service. The earlier 0.3.1 Node.js delivery pilot and the distributed delivery preview have their own deployment and acceptance criteria.
+The Mac apps use ad hoc signatures. They lack Developer ID signing, Apple notarization and an upgrade service. Distribution jobs run only after a milestone version increase passes verification. Enterprise ticketing, operations and commercial features are paused. See the [personal workspace decision](../adr/0005-personal-first.md) for recovery.

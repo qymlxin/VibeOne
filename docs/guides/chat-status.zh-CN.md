@@ -4,6 +4,8 @@
 
 ## 可以验证的路径
 
+- 在[最小浏览器安装](../../README.zh-CN.md)中以 `npm start` 启动私有的 Rust Host。起草需求、新建对话、重启并确认历史。模型执行需单独配置。
+- 在当前源码构建的 Mac 个人应用中核对[项目草稿和保存前预览](../design/chat/local-coding.zh-CN.md)。[可选写入](../design/chat/personal-write.zh-CN.md)测试模拟系统选择，验证取消、启用、窗口标记、停用及重启。SDK 合成事件覆盖写入参数、越界拒绝、逐次确认和读写权限切换。下载版 0.4.0 的智能体仍然只读。
 - [打开个人应用](personal-desktop.zh-CN.md)，无需手动登录 VibeOne。在 Apple Silicon Mac 用 `npm --prefix clients/desktop run verify:personal -- --install` 核验实包。SDK 安装程序会连接 npm，合成场景启用不会请求模型。授权不包含旧队列中的消息。
 - 启动 [macOS 手动包](../design/chat/personal-launch.zh-CN.md)或单独运行 Rust Host。创建个人项目与会话，在另一浏览器登录同一 Host，可继续查看该项目的队列和历史。草稿、页签和摘录回跳只保留在当前窗口。[可选本机保留](../design/chat/personal-retain.zh-CN.md)不保存草稿和访问密钥。
 - 用专用 PostgreSQL 库体验 [Go 服务](../../deploy/chat/README.zh-CN.md)。按项目授权用户，各副本配置保持一致。各 Agent 的上下文独立，项目成员仍可查看项目内会话。
@@ -28,4 +30,4 @@
 
 二维码和窄屏在浏览器中验证。物理设备、企业网络、后台可靠性和原生手机包仍需单独验收。历史导入只在获授权的备份副本上复核。本机托盘标记可能漏掉两次刷新之间的短暂变化。
 
-企业上线前需核对统一身份、凭证轮换、数据保留与审计、备份恢复、生产负载、滥用控制和租户隔离。Mac 应用以临时签名校验完整性，没有 Developer ID 签名、Apple 公证或自动升级。旧 0.3.1 Node.js 交付试点与分布式交付预览各有独立的部署与验收条件。
+Mac 应用采用临时签名，尚无 Developer ID 签名、Apple 公证或自动更新。仅在里程碑版本递增且检查通过后运行分发打包。企业工单、运维与商业功能已暂停，恢复方式见[个人工作区决策](../adr/0005-personal-first.zh-CN.md)。

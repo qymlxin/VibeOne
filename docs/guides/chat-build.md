@@ -2,6 +2,12 @@
 
 [简体中文](chat-build.zh-CN.md) · [Desktop](../../clients/desktop/README.md) · [Node operator guide](../../deploy/chat/node-kit/README.md) · [Migration checklist](main-parity.md)
 
+## Milestones and CI
+
+Keep the version unchanged for routine work. The [workflow](../../.github/workflows/chat.yml) checks Rust and Go Hosts, two replicas over HTTPS and unpacked desktop clients on pull requests, main pushes and manual runs. These test builds upload no distributions. Local builds below support development and acceptance.
+
+After accepting a user-visible milestone, manually increase the stable version in `clients/desktop/package.json` and its adjacent `package-lock.json`, including `packages[""]`. The [version check](../../scripts/desktop-version.mjs) compares against the PR base or the commit preceding the main push. A mismatch, downgrade or missing baseline fails the check. Only an increase on a push to main with three successful checks enables Linux and macOS packaging. CI retains those artifacts for seven days. Root workspace version changes, manual runs and tags do not trigger packaging. CI never bumps the version, creates tags or publishes a Release.
+
 ## macOS
 
 Use a clean Apple Silicon Mac with Rust, Git, the native build tools, npm and Node.js 22.22.2+ on the 22.x line. Confirm access to the public npm registry for the optional component test. Leave local port 4331 free.

@@ -4,7 +4,7 @@
 
 ## Apple Silicon 个人桌面版
 
-请阅读[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)。解压 **VibeOne-personal-mac.zip** 并打开 **VibeOne.app**。应用管理 4331 端口上的 Rust Host，通过私有管道验证本次启动，仅允许本次聊天窗口接入。核对项目和目录后启用只读执行。由 Codex 官方运行时使用默认本机认证。Claude 需主动安装 SDK 并在每次启用时填写开发者密钥。退出应用会停止执行进程和 Host。不会导入服务端配置。
+请阅读[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)。解压 **VibeOne-personal-mac.zip** 并打开 **VibeOne.app**。应用管理 4331 端口上的 Rust Host，通过私有管道验证本次启动，仅允许本次聊天窗口接入。核对项目和目录后默认只读。源码版可以对选择的 Git 工作副本[单独确认本次写入](../../docs/design/chat/personal-write.zh-CN.md)，0.4.0 下载版没有此选项。由 Codex 官方运行时使用默认本机认证。Claude 需主动安装 SDK 并在每次启用时填写开发者密钥。退出应用会停止执行进程和 Host。不会导入服务端配置。
 
 参见[构建与核验](../../docs/guides/chat-build.zh-CN.md)。应用使用临时签名，没有 Developer ID、Apple 公证或自动更新。更换启动方式前请退出并备份共用的个人数据目录。
 
