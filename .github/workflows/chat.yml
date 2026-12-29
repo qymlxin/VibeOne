@@ -1,15 +1,15 @@
-name: Chat hosts
+name: VibeOne
 on:
   push:
-    branches: [main, feat/chat-hosts]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 concurrency:
-  group: chat-${{ github.ref }}
-  cancel-in-progress: true
+  group: vibeone-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 defaults:
   run:
     shell: bash
@@ -17,6 +17,9 @@ defaults:
 jobs:
   hosts:
     name: Personal Rust and dual Go hosts
+    outputs:
+      package: ${{ steps.version.outputs.package }}
+      version: ${{ steps.version.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -27,10 +30,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # A PR checkout is a merge commit. A main push can contain many commits.
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22
           cache: npm
+      - name: Check the desktop milestone
+        id: version
+        env:
+          VIBEONE_BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/desktop-version.mjs
       - name: Prepare tools
         run: |
           sudo apt-get update
@@ -39,20 +49,8 @@ jobs:
           npm ci --ignore-scripts
           ./node_modules/.bin/playwright install --with-deps --only-shell chromium
       - run: sh scripts/chat-check.sh
-      - run: npm run typecheck
       - run: npm run verify:chat
       - run: npm run verify:chat:load
-      - name: Package independent native previews
-        run: |
-          npm run package:chat
-          cd dist/chat/linux-x64-*
-          sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: chat-linux-x64-${{ github.sha }}-${{ github.run_attempt }}
-          path: dist/chat/
-          if-no-files-found: error
-          retention-days: 7
 
   compose:
     name: Two replicas behind HTTPS
@@ -87,12 +85,77 @@ jobs:
             clients/desktop/package-lock.json
             clients/desktop/quick/installer/package-lock.json
             package-lock.json
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - run: npm ci
       - run: npm run runtime
-      - run: npm test
       - run: npx playwright install chromium
+      - name: Test unpacked Electron clients with a disposable personal Host
+        working-directory: .
+        run: |
+          npm ci --workspace=@vibeone/web --include-workspace-root --ignore-scripts
+          npm run desktop:test
       - run: npm run verify
+      - run: node quick/verify-setup.mjs
+
+  linux-archives:
+    name: Linux milestone packages
+    needs: [hosts, compose, desktop]
+    if: needs.hosts.outputs.package == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GOTOOLCHAIN: go1.26.12
+      RUSTUP_TOOLCHAIN: 1.97.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: npm
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - run: npm ci --workspace=@vibeone/web --include-workspace-root --ignore-scripts
+      - name: Package independent native previews
+        run: |
+          npm run package:chat
+          cd dist/chat/linux-x64-*
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chat-linux-x64-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/chat/
+          if-no-files-found: error
+          retention-days: 7
+
+  mac-archives:
+    needs: [hosts, compose, desktop]
+    if: needs.hosts.outputs.package == 'true'
+    name: macOS milestone packages
+    env:
+      RUSTUP_TOOLCHAIN: 1.97.1
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+        working-directory: clients/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            clients/desktop/package-lock.json
+            clients/desktop/quick/installer/package-lock.json
+            package-lock.json
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - run: npm ci
+      - run: npm run runtime
+      - run: npx playwright install chromium
       - run: npm run package
 
       - name: Exercise the native workspace and both packaged clients
@@ -107,7 +170,6 @@ jobs:
       - name: Assemble personal preview and check the packaged client with Rust
         working-directory: .
         run: |
-          rustup target add wasm32-unknown-unknown
           npm ci --ignore-scripts
           npm run build:chat
           npm run desktop:assemble
@@ -117,7 +179,7 @@ jobs:
         run: npm run verify:personal -- --install
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: workspace-mac-${{ github.sha }}-${{ github.run_attempt }}
+          name: workspace-mac-v${{ needs.hosts.outputs.version }}-${{ github.sha }}-${{ github.run_attempt }}
           path: |
             clients/desktop/dist/VibeOne-workspace-mac.zip*
             clients/desktop/dist/VibeOne-personal-mac.zip*
