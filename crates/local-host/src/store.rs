@@ -73,6 +73,7 @@ pub fn open(path: &Path, policy: &Policy) -> Result<Connection> {
     tx.execute_batch(include_str!("dispatch.sql"))?;
     tx.execute_batch(include_str!("decisions.sql"))?;
     tx.execute_batch(include_str!("node_options.sql"))?;
+    tx.execute_batch(include_str!("records.sql"))?;
     for p in policy.projects() {
         tx.execute("INSERT INTO agents VALUES (?1,'steward','管家','项目协调','codex') ON CONFLICT(project,id) DO NOTHING",[p])?;
     }

@@ -10,6 +10,7 @@ mod node;
 #[cfg(unix)]
 mod personal;
 mod projects;
+mod records;
 mod search;
 mod store;
 mod web;
@@ -188,6 +189,19 @@ impl Host {
                     None
                 };
                 self.reader.lookup(p, owner, &data).await?
+            }
+            ["projects", p, "resources", "records", collection] if get => {
+                let owner = if self.policy.managed(p) {
+                    Some(self.policy.user(&credential)?.id.clone())
+                } else {
+                    None
+                };
+                let collection = collection.to_string();
+                self.reader
+                    .snapshot(p, owner, move |db, p, stop| {
+                        records::list(db, p, &collection, stop)
+                    })
+                    .await?
             }
             ["projects", p, "resources", "insights", id] if get => {
                 if *id != "current" {

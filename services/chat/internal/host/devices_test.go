@@ -71,6 +71,8 @@ func TestDeviceRequiresItsOwnPrimaryAndReadsOnlyCurrentProject(t *testing.T) {
 		deviceRequest(b, token, p, nil).expect(t, 401)
 	}
 	deviceRequest(b, token, commands, object{"type": "session.create"}).expect(t, 401)
+	deviceRequest(b, token, recordList, nil).expect(t, 401)
+	deviceRequest(b, token, commands, recordBody(ID(), "", "private")).expect(t, 401)
 	t.Setenv("CHAT_TEST_DEVICE_BEARER", token)
 	call(t, b, "DEVICE_BEARER", "/v1/me", nil, 401)
 	call(t, b, "ADMIN", statePath, nil, 401)

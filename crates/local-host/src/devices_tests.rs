@@ -119,6 +119,17 @@ async fn approval_restricts_reads_to_one_project_until_revoked() {
     call(&h, OWNER, LIST, approve, 409).await;
     let active = call(&h, &auth, STATE, Value::Null, 200).await;
     assert_eq!(active["project"]["id"], "VO");
+    call(
+        &h,
+        &auth,
+        "/v1/projects/VO/resources/records/notes",
+        Value::Null,
+        401,
+    )
+    .await;
+    call(&h, &auth, "/v1/projects/VO/commands", json!({
+        "type":"record.save","collection":"notes","id":Uuid::new_v4().to_string(),"previous":"","value":"private"
+    }), 401).await;
     assert!(active["expiresAt"].as_i64().unwrap() - active["now"].as_i64().unwrap() <= VIEW_MS);
     for path in [
         "/v1/me",

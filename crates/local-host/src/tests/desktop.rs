@@ -109,6 +109,22 @@ async fn desktop_rejects_devices_and_requires_the_private_owner_and_origin() {
 }
 
 #[tokio::test]
+async fn desktop_records_survive_reopening_without_an_execution_grant() {
+    let (tmp, h) = fixture();
+    let path = "/v1/projects/VO/resources/records/notes";
+    let body =
+        json!({"type":"record.save","collection":"notes","id":key(),"previous":"","value":"local"});
+    let receipt = key();
+    let saved = action(&h, body.clone(), &receipt, 200).await;
+    drop(h);
+    let h = desktop(&tmp.path().join("personal"));
+    assert_eq!(action(&h, body, &receipt, 200).await, saved);
+    let items = response(&h, local(path, OWNER, "", ""), 200).await;
+    assert_eq!(items["items"][0]["revision"], saved["id"]);
+    assert_eq!(items["items"][0]["value"], "local");
+}
+
+#[tokio::test]
 async fn desktop_requires_a_live_grant_for_the_whole_batch_and_preserves_receipts() {
     let (tmp, h) = fixture();
     let agent = action(

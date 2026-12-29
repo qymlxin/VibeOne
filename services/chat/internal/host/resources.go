@@ -13,6 +13,8 @@ type waitingTurn struct {
 // The desktop-only archive is deliberately absent on team deployments.
 func (t txProject) resource(ctx context.Context, kind, id, actor string) (object, error) {
 	switch kind {
+	case "records":
+		return t.records(ctx, id)
 	case "inbox":
 		if id != "current" {
 			return nil, missing

@@ -1,5 +1,6 @@
 // End-to-end against one Rust Host or two Go replicas. The parent harness
 // also checks response shapes and guards every user read against secret leaks.
+import { verifyProjectRecords } from './chat-project-records.mjs'
 import { verifyTeam } from './chat-team-contract.mjs'
 import { verifyDecisions } from './chat-decisions-contract.mjs'
 import assert from 'node:assert/strict'
@@ -7,6 +8,7 @@ import { imageFixture } from './chat-fixture.mjs'
 import { randomUUID } from 'node:crypto'
 
 export async function verifyWorkbench(h) {
+  await verifyProjectRecords(h)
   const { agent, command, control, page, poll, finish, send, origin, peer, viewer } = h
   const agentIds = [agent, 'steward']
   const id = await command({ type: 'session.create', title: '工作台验证', agentIds })

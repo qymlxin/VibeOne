@@ -172,6 +172,8 @@ func (t txProject) apply(ctx context.Context, u user, f fields, kind string) (st
 	name, role, title := strings.TrimSpace(f.str("name")), strings.TrimSpace(f.str("role")), strings.TrimSpace(f.str("title"))
 	var err error
 	switch kind {
+	case "record.save":
+		return t.saveRecord(ctx, f)
 	case "agent.create":
 		if !f.allowed("type", "name", "role", "engine") || !validAgentFields(f) {
 			return "", invalid
