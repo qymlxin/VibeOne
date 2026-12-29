@@ -1,38 +1,12 @@
 # VibeOne glossary
 
-- A **Host** owns project access, conversation history, queue and command receipts. The personal Rust process and the Go service implement [one protocol](docs/design/chat/host-v1.md).
-- An **access point** displays that state. Closing Electron or the browser leaves the Host running.
-- An **agent** is a named project role with a fixed engine. The **steward** is the permanent coordination agent. Each **conversation** has one to eight agents and is visible to all authorized project members. Each **turn** addresses exactly one agent. A session with one agent does not imply user privacy.
-- An **execution node** leases a turn and uses a single official SDK in its bound workspace. A **lease** temporarily grants exclusive execution. A **receipt** identifies a committed user command on retry.
-- A **chat App** is a reviewed same-origin extension with declared panels and actions. A business service owns its data, permissions and approvals.
+[简体中文](GLOSSARY.zh-CN.md) · [Personal workspace](docs/adr/0005-personal-first.md)
 
-## Delivery glossary
+- A **Host** owns project access, history, the queue and command receipts. Rust with SQLite and Go with PostgreSQL implement the same [protocol](docs/design/chat/host-v1.md) over separate data stores.
+- An **access point** displays Host state. Closing an independent client leaves the Host running. Quitting the self-contained personal Mac app also stops its Host and worker.
+- A **project** groups agents and conversations. Its name is independent of any local directory. A **workspace** is a directory or set of directories chosen for a tool. An execution node has its own directory authorization.
+- An **agent** is a project role with a fixed engine. The **steward** coordinates the project. A **conversation** addresses one to eight agents. Each **turn** addresses one agent. On a shared Host the project's authorized members can see a one-agent conversation.
+- An **execution node** leases a turn and runs one official SDK. A **lease** grants temporary exclusive execution. A **receipt** identifies a committed command on retry. A personal **activation** binds new work to the selected project, engines and directory until stopped. [Write consent](docs/design/chat/personal-write.md) expires with that activation.
+- A **chat App** is a reviewed extension with a declared permission and lifecycle. A **desktop tool** is a local extension with separate native permissions. Neither may supply a model transport or approve an agent action.
 
-- **Project** groups members, work and integrations in one company instance. A **member** is a human identity with one or more project permissions.
-
-- **Intake item** preserves one external message or issue. **Triage** links one or more items to a requirement, or records why they were dismissed.
-
-- An **import batch** contains the historical tickets added to a project inbox in one transaction. Each ticket keeps the declared source system, original key and file line. A historical source grants no return address.
-
-- **Requirement** is the unit of delivery. Its **revision** prevents stale writes. A **design** describes the solution and validation at a specific version. A **review** records a human decision against the proposed work.
-
-- An **iteration** groups project requirements under a goal and dates. A **milestone** is a one-day iteration. **Closure** preserves the outcome and records where unfinished requirements went.
-- [**Team workload**](docs/guides/iteration-workload.md) counts unfinished tasks by assignee in one iteration. A **reference count** highlights how many exceed the plan. It grants no permissions and leaves the AI budget unchanged.
-
-- A **prerequisite** is another requirement in the same project that must reach delivery before the **downstream requirement** can propose a release plan. The teams can work in parallel.
-
-- **Withdrawal** preserves a requirement at its current stage and removes it from active work. **Restoration** resumes the same requirement outside all open iterations.
-
-- **Work handover** moves selected requirement or unfinished task responsibilities to an eligible project member. It preserves historical decisions and does not change account permissions.
-
-- **Task** is one dependent piece of work. **Role** describes an assignment. An **agent run** is a single attempt by one SDK in a requirement's **working directory**. The **runner** is the project-authorized process executing it. The role grants no human permission.
-
-- [**Task coverage**](docs/guides/criteria-map.md) counts the distinct acceptance criteria explicitly linked to planned tasks. Test results are recorded separately for each submission.
-
-- [**Reopening a task**](docs/guides/task-rework.md) resets it and its downstream dependants to pending. The **direct selection** contains only the tasks the operator explicitly chose.
-
-- **Release** ties an artifact, target environment and fallback to a requirement. **Receipt** describes what an external pipeline observed. A **probe** checks a registered operational **resource**. An **incident** records impact and recovery.
-
-- A **personal notification** highlights a current responsibility or the latest change by someone else on a followed requirement. A **read receipt** records that one member has seen that reminder in this project.
-
-- **Plugin subscription** delivers selected CloudEvents to an operator-configured service. An **audit event** records an action within its project. See [the previous glossary](https://github.com/qymlxin/VibeOne/blob/2820a8a/GLOSSARY.md) for desktop terminology.
+[Historical delivery terminology](https://github.com/qymlxin/VibeOne/blob/v0.4.0/GLOSSARY.md) belongs to the previous product scope.
