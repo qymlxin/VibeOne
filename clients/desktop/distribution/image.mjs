@@ -19,6 +19,7 @@ import {
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { verifyAppleSilicon } from './architecture.mjs'
 import {
   packages,
   verifyChecksum,
@@ -82,7 +83,7 @@ function verifyApp(dir, id) {
   const field = (key) => run('plutil', '-extract', key, 'raw', plist).trim()
   assert.equal(field('CFBundleIdentifier'), id)
   assert.equal(field('CFBundleShortVersionString'), release)
-  run('lipo', '-verify_arch', 'arm64', join(dir, 'Contents/MacOS/VibeOne'))
+  verifyAppleSilicon(join(dir, 'Contents/MacOS/VibeOne'))
   run('codesign', '--verify', '--deep', '--strict', dir)
   accessSync(join(dir, 'Contents/Resources/vibeone-tools'), constants.X_OK)
 }
