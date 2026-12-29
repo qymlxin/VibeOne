@@ -46,3 +46,4 @@
 - 用 npm run package:mac 生成单个 Apple Silicon DMG。两个校验过的 ZIP 仅作构建中间件。顶层应用与 VibeOne Connect 保持独立身份和权限，APFS 复用相同框架数据。镜像只读挂载复验文件、签名、版本、架构、链接和启动入口后才进入分发。
 - Linux x64 下载合成一个压缩包，内含 local、server、tools、agent、plugins 目录和双语指引。Go 目录不预装插件，Rust 插件默认关闭。解压后以临时数据启动 Rust 服务，验证健康检查和网页入口，再正常停止。本机原生构建已通过同一检查。
 - 用 npm run package:release 汇总三个内部构件，核对平台、桌面版本、完整提交号和任务尝试次数。公开目录仅含 Mac 镜像、Linux 压缩包、可选交付工具包和 SHA256SUMS。拒绝旧版本、重复或多余文件、链接及校验不符的输入，保留已有产物。
+- main 升版且四项检查通过后，CI 按三个构件 ID 收集产物，复核 SHA256SUMS 并生成唯一的 VibeOne-v… 发布目录。内部构件独立保留以便重试。PR、手工执行和未升版提交只做检查。actionlint 和版本条件测试已通过。
