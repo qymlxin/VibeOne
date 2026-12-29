@@ -7,20 +7,20 @@
 }
 .starter {
   flex: none;
-  width: min(710px, calc(100% - 64px));
+  width: min(680px, calc(100% - 64px));
   margin: auto;
   padding: 30px 0;
   overflow-wrap: anywhere;
 }
 .starter-title,
 .starter-members,
-.starter-engine,
-.starter-groups {
+.starter-engine {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .starter-title {
+  margin-bottom: 18px;
   gap: 12px;
 }
 .starter-title h1 {
@@ -39,7 +39,6 @@
   margin-left: -6px;
 }
 .starter p {
-  color: var(--fg-muted);
   margin: 12px 0 16px;
   font-size: 14px;
 }
@@ -64,65 +63,68 @@
 .starter-engine i.ready {
   background: var(--success);
 }
-.starter-groups {
-  margin: 20px 0 14px;
-  gap: 2px;
-}
-.starter-groups button {
-  font-size: 13px;
-  padding: 7px 11px;
-}
-.starter-groups button[aria-pressed='true'] {
-  color: var(--selected-fg);
-  background: var(--selected);
-}
-.starter-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.starter-cards button {
-  display: flex;
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border-strong);
+
+.intro-box {
   background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: var(--card-shadow);
 }
-.starter-cards button:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--border-strong));
+.intro-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--selected);
 }
-.starter-icon {
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  height: 30px;
-  width: 30px;
-  flex: none;
-  color: var(--selected-fg);
-  background: var(--selected);
-}
-.starter-icon.tone-1 {
-  color: var(--mint-fg);
-  background: var(--mint-bg);
-}
-.starter-icon.tone-2 {
-  color: var(--warning);
-  background: color-mix(in srgb, var(--warning) 12%, transparent);
-}
-.starter-cards strong,
-.starter-cards small {
+.intro-box textarea {
   display: block;
+  padding: 7px;
+  border: 0;
+  background: transparent;
+  outline: none;
+  min-height: 96px;
+  max-height: 42dvh;
+  line-height: 1.7;
+  font-size: 15px;
 }
-.starter-cards strong {
-  font-size: 14px;
+.intro-actions,
+.starter-prompts,
+.starter-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 6px;
 }
-.starter-cards small {
-  margin-top: 3px;
-  font-size: 12.5px;
+.intro-actions {
+  margin-top: 6px;
+}
+.intro-actions .primary {
+  margin-left: auto;
+}
+.starter-prompts {
+  margin-top: 12px;
+}
+.starter-prompts button {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  gap: 6px;
+}
+.starter-prompts button:hover:not(:disabled) {
+  background: var(--selected);
+  color: var(--selected-fg);
+}
+.starter-prompts svg {
+  color: var(--fg-muted);
+}
+.starter-tools {
+  margin-top: 24px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.starter-tools button {
+  color: var(--selected-fg);
+  font-weight: 550;
+  margin-left: -8px;
 }
 @container (max-width:610px) {
   .starter {
@@ -132,60 +134,36 @@
   .starter-title h1 {
     font-size: 21px;
   }
-  .starter-cards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .starter-cards button {
-    align-items: center;
-    flex-direction: row;
-    gap: 10px;
-    padding: 10px 12px;
-  }
-  .starter-cards small {
-    margin-top: 0;
-  }
-  .starter-groups {
-    margin: 13px 0 9px;
-  }
-  .starter p {
-    font-size: 13px;
+  .intro-box textarea {
+    font-size: 16px;
   }
   .starter-members .agent-avatar-root {
     width: 34px;
     height: 34px;
   }
 }
-@container (max-width:390px) {
+@container (max-width:470px) {
   .starter {
     width: calc(100% - 26px);
-    padding: 15px 0 10px;
+    padding: 15px 0;
   }
-  .starter p {
-    margin: 9px 0 11px;
+  .starter-prompts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .starter-groups button {
-    padding: 5px 9px;
+  .starter-prompts button {
+    justify-content: center;
+    padding: 9px 4px;
   }
-  .starter-cards button {
-    padding: 8px 10px;
+  .intro-actions {
+    gap: 4px;
   }
-  .starter-title h1 {
-    font-size: 19px;
-  }
-  .starter-cards small {
-    font-size: 12px;
+  .intro-actions button {
+    padding: 7px;
+    gap: 5px;
   }
   .starter-members .agent-avatar-root:nth-child(n + 2) {
     display: none;
-  }
-}
-@media (max-height: 640px) {
-  .starter {
-    padding-top: 12px;
-  }
-  .starter p {
-    margin: 8px 0;
   }
 }
 .conversation .compose.read {

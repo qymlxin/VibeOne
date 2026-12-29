@@ -44,6 +44,7 @@ type Draft = {
   effort?: Effort
 }
 export class Drafts {
+  intro = ''
   readonly data = new Map<string, Draft>()
   readonly sources = new Map<string, { id: string; seq: number }>()
   forget(id: string) {
