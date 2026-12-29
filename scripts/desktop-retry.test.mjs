@@ -40,6 +40,8 @@ function history(t) {
     if (r.status !== 0) throw Error(r.stderr)
     return r.stdout.includes('package after checks')
   }
+  write('delivery/scripts/claim-storage.ts', '// existing command')
+  write('delivery/tests/claim-storage.test.ts', '// existing test')
   bump('1.0.0')
   const milestone = bump('1.0.1')
   return { git, write, commit, run, milestone }
@@ -71,6 +73,36 @@ test('a retry cannot hide product changes or refer to an ordinary commit', (t) =
   write('clients/desktop/main.mjs', '// product code')
   commit('fix(desktop): change startup', milestone)
   assert.throws(() => run(marker), /product changes/)
+})
+
+test('a repair of the bundled recovery command requires its regression test', (t) => {
+  const { write, commit, run, milestone } = history(t)
+  write('clients/desktop/distribution/image.mjs', '// packaging fix')
+  const image = commit('fix(release): repair image checks', milestone)
+  write('delivery/scripts/claim-storage.ts', '// reserve before verification')
+  const missingTest = commit('fix(delivery): reserve claims', milestone)
+  assert.throws(() => run(image), /product changes/)
+  write('delivery/tests/claim-storage.test.ts', '// duplicate Job')
+  write('delivery/docs/guides/claim-recovery.md', 'operator guide')
+  const paired = commit('test(delivery): check duplicate restore', milestone)
+  assert.equal(run(missingTest), true)
+  assert.equal(run(missingTest, 'pull_request'), false)
+  write('delivery/apps/server/recovery.ts', '// change application code')
+  commit('fix(delivery): change the service', milestone)
+  assert.throws(() => run(paired), /product changes/)
+})
+
+test('a release retry cannot remove the command or modify other maintenance scripts', (t) => {
+  const { git, write, commit, run, milestone } = history(t)
+  write('scripts/chat-package.mjs', '// packaging fix')
+  write('delivery/tests/claim-storage.test.ts', '// edit test')
+  git('rm', '-q', 'delivery/scripts/claim-storage.ts')
+  const removed = commit('chore(delivery): remove command', milestone)
+  assert.throws(() => run(milestone), /product changes/)
+  write('delivery/scripts/claim-storage.ts', '// command fix')
+  write('delivery/scripts/projects.ts', '// different command')
+  commit('fix(delivery): update other tools', milestone)
+  assert.throws(() => run(removed), /product changes/)
 })
 
 test('only a full milestone on the main first-parent history can be retried', (t) => {
