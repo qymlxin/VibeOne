@@ -113,7 +113,7 @@ function App() {
                   : '无法连接个人工作台，请重试。仍无法连接时请重新打开应用。'}
               </p>
               <div className="actions">
-                <button onClick={() => personalApp?.quit()}>退出个人版</button>
+                <button onClick={() => personalApp?.quit()}>退出 VibeOne</button>
                 <button
                   className="primary"
                   autoFocus

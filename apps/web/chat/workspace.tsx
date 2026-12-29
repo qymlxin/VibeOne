@@ -1509,7 +1509,11 @@ export function Workspace({
               <>
                 <strong>
                   {profile.user.name} ·{' '}
-                  {personalApp ? '个人版' : profile.host === 'local' ? '本地 Host' : '服务端 Host'}
+                  {personalApp
+                    ? '本机模式'
+                    : profile.host === 'local'
+                      ? '本地 Host'
+                      : '服务端 Host'}
                 </strong>
                 <small>
                   {location.host} · {project.name} ·{' '}
@@ -1562,7 +1566,7 @@ export function Workspace({
                 {agentAction}
                 {!personalApp && <DevicePanel key={project.id} host={host} project={project} />}
                 <button className="danger" onClick={disconnect}>
-                  {personalApp ? '退出个人版' : '断开连接'}
+                  {personalApp ? '退出 VibeOne' : '断开连接'}
                 </button>
               </>
             )}

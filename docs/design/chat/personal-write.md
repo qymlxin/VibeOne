@@ -2,6 +2,10 @@
 
 [简体中文](personal-write.zh-CN.md) · [Interactive prototype](personal-write.html) · [Startup](personal-quickstart.md) · [Desktop grants](desktop-grants.md) · [Decision flow](decisions.md)
 
+## One product
+
+Show **本机模式** next to the original four-bar mark in the desktop setup and project indicator. Identify the connected Host in settings. Use **退出 VibeOne** for the native app and **断开连接** for standalone clients. Keep existing bundle IDs, files, personal data directories, explicit confirmation and the local settings boundary.
+
 ## Interaction
 
 The personal Mac app starts read-only. The dedicated empty directory stays read-only. Choosing an external folder reveals an unchecked option beneath the path. It requests editing for the selected engines in one project for this activation. The action changes to **核对写入权限**. Changing directories, engines or credentials, refreshing, cancellation and failed starts clear that choice. Show errors inline, restore keyboard focus, keep the footer visible on a narrow or short screen and use the existing light and dark palettes.

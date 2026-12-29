@@ -565,7 +565,7 @@ export function Composer({
         {matched && current ? (
           <small className="foot">
             <span role="status">
-              {personalApp ? '个人版' : local ? '本地 Host' : '服务端 Host'} ·{' '}
+              {personalApp ? '本机模式' : local ? '本地 Host' : '服务端 Host'} ·{' '}
               {multi ? ids.length + ' 位成员' : engineName[current.engine]}{' '}
               {personalApp && !online ? (
                 '尚未连接，草稿会保留在当前窗口。'

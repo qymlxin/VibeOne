@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VibeOne · 个人版连接与草稿</title>
+  <title>VibeOne · 本机模式连接与草稿</title>
   <link rel="stylesheet" href="../../../apps/web/chat/style.css" />
   <link rel="stylesheet" href="../../../apps/web/chat/node-options.css" />
   <style>
@@ -104,7 +104,7 @@
     const state = () => {
       el('send').disabled = !active || !el('draft').value.trim()
       el('hint').textContent = active
-        ? '个人版 · Codex 已连接 · 执行可能计费'
+        ? '本机模式 · Codex 已连接 · 执行可能计费'
         : 'Codex 尚未连接，草稿会保留在当前窗口。'
       el('enable').textContent = active ? '停用智能体' : '启用并进入'
     }
