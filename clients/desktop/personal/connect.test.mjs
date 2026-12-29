@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -86,5 +94,39 @@ test('Connect cancels without an address and refuses credentials, paths and nonl
     const res = run(input + '\n')
     assert.equal(res.status, 1, input)
     assert.doesNotMatch(res.stdout, /CONNECTED/)
+  }
+})
+
+test('all three commands explain how to restore an incomplete optional folder', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'vo incomplete '))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const runtime = join(home, 'runtime')
+  const commands = [
+    ['Start.command', 'Start Local Web.command'],
+    ['Start-with-local-data.command', 'Start Local Web and Keep Data.command'],
+    ['Connect.command', 'Connect to Server.command'],
+  ]
+  for (const [source, name] of commands)
+    copyFileSync(new URL(source, import.meta.url), join(home, name))
+  for (const state of ['missing', 'link', 'empty']) {
+    if (state === 'link') symlinkSync(home, runtime)
+    if (state === 'empty') {
+      rmSync(runtime)
+      mkdirSync(runtime)
+    }
+    for (const [, name] of commands) {
+      const child = spawnSync(join(home, name), [], {
+        env: { HOME: home },
+        input: '',
+        encoding: 'utf8',
+        timeout: 2000,
+      })
+      assert.ifError(child.error)
+      assert.equal(child.status, 1)
+      assert.match(child.stderr, /VibeOne Connect/)
+      assert.doesNotMatch(child.stderr, /ZIP|ENOENT|No such file/)
+      assert.equal(child.stdout, '')
+      assert.equal(existsSync(join(home, 'VibeOne-personal-v1')), false)
+    }
   }
 })

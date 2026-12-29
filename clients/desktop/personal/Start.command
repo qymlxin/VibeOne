@@ -4,7 +4,13 @@ set -eu
 umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 unset CDPATH
-cd -P "$(dirname "$0")/runtime"
+incomplete() {
+  printf '%s\n' '请复制整个 VibeOne Connect 文件夹。Copy the entire VibeOne Connect folder.' >&2
+  exit 1
+}
+runtime="$(dirname "$0")/runtime"
+[[ -d "$runtime" && ! -L "$runtime" ]] || incomplete
+cd -P "$runtime" 2>/dev/null || incomplete
 app="$PWD/VibeOne.app/Contents/MacOS/VibeOne"
 host="$PWD/vibeone-local"
 data="$HOME/VibeOne-personal-v1"
@@ -12,8 +18,10 @@ port=${VO_PERSONAL_PORT:-4331}
 fail() { printf 'VibeOne · %s\n' "$1" >&2; exit 1; }
 [[ "$HOME" = /* && -d "$HOME" && ! -L "$data" ]] || fail 'Invalid personal data directory.'
 [[ "$port" =~ ^[1-9][0-9]{3,4}$ ]] && (( port >= 1024 && port <= 65535 )) || fail 'Invalid port.'
-[[ -x "$app" && -x "$host" && -f web/index.html && -x VibeOne.app/Contents/Resources/vibeone-tools ]] ||
-  fail 'Incomplete package. Extract the complete ZIP again.'
+for item in "$app" "$host" VibeOne.app/Contents/Resources/vibeone-tools; do
+  [[ -f "$item" && -x "$item" && ! -L "$item" ]] || incomplete
+done
+[[ -f web/index.html && ! -L web && ! -L web/index.html ]] || incomplete
 listen="127.0.0.1:$port"
 origin="http://$listen"
 clean=(/usr/bin/env -i "HOME=$HOME" "PATH=$PATH" "LANG=en_US.UTF-8" "TMPDIR=${TMPDIR:-/tmp}")

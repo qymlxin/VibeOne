@@ -4,12 +4,15 @@ set -eu
 umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 unset CDPATH
-cd -P "$(dirname "$0")/runtime"
-app="$PWD/VibeOne.app/Contents/MacOS/VibeOne"
-[[ "$HOME" = /* && -x "$app" ]] || {
+incomplete() {
   printf '%s\n' '请复制整个 VibeOne Connect 文件夹。Copy the entire VibeOne Connect folder.' >&2
   exit 1
 }
+runtime="$(dirname "$0")/runtime"
+[[ -d "$runtime" && ! -L "$runtime" ]] || incomplete
+cd -P "$runtime" 2>/dev/null || incomplete
+app="$PWD/VibeOne.app/Contents/MacOS/VibeOne"
+[[ "$HOME" = /* && -f "$app" && -x "$app" && ! -L "$app" ]] || incomplete
 printf '%s\n' '连接已有服务 · Connect to a VibeOne server' \
   '仅输入服务地址，不要粘贴口令或密钥。直接回车取消。' \
   'Enter an origin only. Never paste a password or key. Return cancels.'
