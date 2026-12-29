@@ -1,6 +1,6 @@
 # Local text references
 
-[简体中文](references.zh-CN.md) · [Prototype](../../../prototype/delivery/chat-references.html) · [Original composer](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md)
+[简体中文](references.zh-CN.md) · [Prototype](../../../prototype/chat/chat-references.html) · [Original composer](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md)
 
 The optional App restores relative-path search for a user-selected set of files. Follow the [browser directory picker](https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/webkitdirectory) and [relative path](https://developer.mozilla.org/en-US/docs/Web/API/File/webkitRelativePath) APIs. The [react-dropzone examples](https://github.com/react-dropzone/react-dropzone) illustrate explicit selection and rejection. Use native browser controls with the existing App 0.1 element factory. No extra dependency or native bridge is required. Multiple file selection remains available where the folder picker is unsupported.
 

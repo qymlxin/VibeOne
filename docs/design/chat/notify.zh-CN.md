@@ -1,6 +1,6 @@
 # 本页执行提醒
 
-[English](notify.md) · [交互原型](../../../prototype/delivery/chat-notify.html) · [原通知设计](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/notifications.md)
+[English](notify.md) · [交互原型](../../../prototype/chat/chat-notify.html) · [原通知设计](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/notifications.md)
 
 长时间执行时，用户可以通过聊天命令面板中的可选插件开启后台提醒。沿用原项目将本地开关和浏览器授权分开管理的做法，参考 [Zulip 桌面提醒](https://zulip.com/help/desktop-notifications)区分标签页提示和浏览器通知。开关仅在当前打开的项目标签页生效。加载插件、恢复信任、切换项目或刷新页面时默认关闭。
 

@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import { Comparison } from '../TextReview.jsx'
 
 const titleOf = (path) => path.split('/').at(-1)
 const normalize = (text) => text.replaceAll('\r\n', '\n')
@@ -11,6 +12,14 @@ function Editor({ sessionId, request, fileTarget, onTitle }) {
   const [error, fail] = useState('')
   const [saved, report] = useState(false)
   const [discard, confirm] = useState(false)
+  const [preview, show] = useState(false)
+  const editor = useRef(null)
+  const review = useRef(null)
+  function switchView(next) {
+    confirm(false)
+    show(next)
+    requestAnimationFrame(() => (next ? review : editor).current?.focus())
+  }
   const dirty = file && normalize(file.text) !== draft
   const text = dirty ? wire(file.text, draft) : file?.text
   const size = new TextEncoder().encode(text ?? '').byteLength
@@ -35,6 +44,7 @@ function Editor({ sessionId, request, fileTarget, onTitle }) {
         (/\r\n/.test(result.text) && /(^|[^\r])\n/.test(result.text))
       )
         throw Error('只能编辑 256 KiB 内的完整 UTF-8 文本，请统一使用 LF 或 CRLF 换行。')
+      show(false)
       load(result)
       type(result.path)
       change(normalize(result.text))
@@ -76,6 +86,8 @@ function Editor({ sessionId, request, fileTarget, onTitle }) {
             </small>
           </div>
           <textarea
+            ref={editor}
+            hidden={preview}
             aria-label="文件内容"
             spellCheck={false}
             readOnly={busy}
@@ -85,9 +97,23 @@ function Editor({ sessionId, request, fileTarget, onTitle }) {
               change(e.target.value)
             }}
           />
+          {preview && (
+            <div
+              className="editor-review"
+              ref={review}
+              role="region"
+              aria-label="保存前差异"
+              tabIndex={0}
+            >
+              <Comparison
+                pair={{ snapshot: file.text, original: text, item: { path: file.path } }}
+                labels={['打开时', '待保存']}
+              />
+            </div>
+          )}
           {discard ? (
             <div className="path-line" role="group" aria-label="放弃草稿确认">
-              <button onClick={() => confirm(false)}>继续编辑</button>
+              <button onClick={() => switchView(false)}>继续编辑</button>
               <button onClick={() => access(false, file.path)}>放弃草稿并重新读取</button>
             </div>
           ) : (
@@ -95,6 +121,15 @@ function Editor({ sessionId, request, fileTarget, onTitle }) {
               <button onClick={() => confirm(true)} disabled={!dirty || busy}>
                 取消编辑
               </button>
+              {dirty && (
+                <button
+                  onClick={() => switchView(!preview)}
+                  disabled={busy || size > 262144}
+                  aria-expanded={preview}
+                >
+                  {preview ? '继续编辑' : '预览差异'}
+                </button>
+              )}
               <button
                 className="save-local"
                 onClick={() => access(true)}

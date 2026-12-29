@@ -1,6 +1,6 @@
 # Execution reminders for the current tab
 
-[简体中文](notify.zh-CN.md) · [Interactive prototype](../../../prototype/delivery/chat-notify.html) · [Original notification behavior](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/notifications.md)
+[简体中文](notify.zh-CN.md) · [Interactive prototype](../../../prototype/chat/chat-notify.html) · [Original notification behavior](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/notifications.md)
 
 An optional App for the chat command sheet lets someone leave a long-running conversation in the background. Preserve the original separation of the local preference and browser permission. [Zulip's desktop notification controls](https://zulip.com/help/desktop-notifications) informed the distinction between tab attention and browser notifications. The setting belongs to this open project tab. Loading the App, restoring trust, switching project or reloading the page starts with reminders off.
 

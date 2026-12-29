@@ -22,6 +22,7 @@ import { join } from 'node:path'
 import { supervise, type Parent } from '../apps/runner/personal/channel.ts'
 import { personalSettings } from '../apps/runner/personal/config.ts'
 import { enginesFor, settings } from '../apps/runner/chat/settings.ts'
+import { directoryId } from '../apps/runner/chat/session-roots.ts'
 import { buildSync } from 'esbuild'
 
 test('the CommonJS personal worker can load either official ESM package independently', () => {
@@ -593,4 +594,208 @@ test('a synthetic SDK context cannot carry another engine key or worker grant to
     assert.ok(!done.at(-1)?.context)
     assert.equal(done.at(-1)?.error, 'context_error')
   }
+})
+
+function writableCheckout(t: TestContext) {
+  const context = execution(t)
+  const workspace = join(context.root, 'reviewed')
+  mkdirSync(join(workspace, '.git'), { recursive: true })
+  const boot = { ...context.start, workspace, writeScope: scopeFor(workspace) }
+  return { ...context, boot, workspace }
+}
+
+function scopeFor(workspace: string) {
+  return { root: directoryId(workspace), git: directoryId(join(workspace, '.git')) }
+}
+
+test('write consent must identify this external checkout and its repository at launch and on each turn', async (t) => {
+  const { boot, start, home, workspace, controller, job, host, done } = writableCheckout(t)
+  const { root, git } = boot.writeScope
+  for (const writeScope of [
+    true,
+    null,
+    {},
+    { root },
+    { root, git, edit: true },
+    { root: '*', git },
+  ])
+    assert.throws(() => personalSettings({ ...boot, writeScope }, home), /invalid/)
+  for (const writeScope of [
+    { root: git, git },
+    { root, git: root },
+  ])
+    assert.throws(() => personalSettings({ ...boot, writeScope }, home), /workspace/)
+  assert.throws(
+    () => personalSettings({ ...start, writeScope: scopeFor(start.workspace) }, home),
+    /workspace/,
+  )
+  const privateRoot = join(home, 'VibeOne-local-v1', 'data')
+  mkdirSync(join(privateRoot, '.git'), { recursive: true })
+  assert.throws(
+    () =>
+      personalSettings(
+        { ...boot, workspace: privateRoot, writeScope: scopeFor(privateRoot) },
+        home,
+      ),
+    /workspace/,
+  )
+
+  const claudeOnly = { ...boot, codex: false, claudeKey: syntheticDeveloperKey() }
+  const cfg = personalSettings(claudeOnly, home)
+  renameSync(join(workspace, '.git'), join(workspace, 'previous'))
+  mkdirSync(join(workspace, '.git'))
+  assert.throws(() => personalSettings(claudeOnly, home), /workspace/)
+  await runTurn(cfg, { ...job, engine: 'claude' }, host, controller.signal, {
+    claude() {
+      throw Error('must not launch')
+    },
+  })
+  assert.equal(done[0]?.error, 'offline')
+})
+
+test('personal Codex writes use the SDK workspace sandbox, isolate access modes and report counts', async (t) => {
+  const { boot, start, home, workspace, job, host, controller, done } = writableCheckout(t)
+  const write = personalSettings(boot, home)
+  const read = personalSettings({ ...start, workspace }, home)
+  assert.equal(write.edit, true)
+  assert.equal(write.interactive, false)
+  const modes: string[] = []
+  const codex: CodexFactory = (options) => {
+    assert.deepEqual(options.config?.sandbox_workspace_write, {
+      writable_roots: [],
+      exclude_slash_tmp: true,
+      exclude_tmpdir_env_var: true,
+      network_access: false,
+    })
+    assert.deepEqual(options.config?.mcp_servers, {})
+    assert.equal((options.config?.features as Record<string, unknown>).shell_tool, false)
+    assert.equal(options.apiKey, undefined)
+    assert.deepEqual(Object.keys(options.env ?? {}).sort(), ['HOME', 'LANG', 'PATH'])
+    return {
+      startThread(opts) {
+        assert.equal(opts.workingDirectory, workspace)
+        assert.equal(opts.approvalPolicy, 'never')
+        assert.equal(opts.additionalDirectories, undefined)
+        assert.equal(opts.skipGitRepoCheck, undefined)
+        assert.equal(opts.networkAccessEnabled, false)
+        assert.equal(opts.webSearchMode, 'disabled')
+        modes.push(opts.sandboxMode!)
+        return {
+          async runStreamed() {
+            return {
+              events: (async function* () {
+                yield { type: 'thread.started' as const, thread_id: randomUUID() }
+                if (opts.sandboxMode === 'workspace-write')
+                  yield {
+                    type: 'item.completed' as const,
+                    item: {
+                      type: 'file_change' as const,
+                      id: '1',
+                      status: 'completed' as const,
+                      changes: [{ kind: 'update' as const, path: join(workspace, 'private.txt') }],
+                    },
+                  }
+                yield {
+                  type: 'item.completed' as const,
+                  item: { type: 'agent_message' as const, id: '2', text: 'ok' },
+                }
+                yield {
+                  type: 'turn.completed' as const,
+                  usage: {
+                    input_tokens: 2,
+                    cached_input_tokens: 0,
+                    cache_write_input_tokens: 0,
+                    reasoning_output_tokens: 0,
+                    output_tokens: 1,
+                  },
+                }
+              })(),
+            }
+          },
+        }
+      },
+      resumeThread() {
+        throw Error('must not resume')
+      },
+    }
+  }
+  for (const [first, next] of [
+    [write, read],
+    [read, write],
+  ] as const) {
+    const turn = { ...job, sessionId: randomUUID() }
+    await runTurn(first, turn, host, controller.signal, { codex })
+    const result = done.at(-1)!
+    assert.equal(result.status, 'succeeded')
+    assert.ok(result.context)
+    if (first.edit)
+      assert.deepEqual(result.steps.at(-1), { kind: 'tool', text: '文件变更已完成 · 修改 1' })
+    assert.ok(!JSON.stringify(result).includes('private.txt'))
+    await runTurn(next, { ...turn, context: result.context }, host, controller.signal, { codex })
+    assert.equal(done.at(-1)?.error, 'context_error')
+  }
+  assert.deepEqual(modes, ['workspace-write', 'read-only'])
+})
+
+test('personal Claude requires a separate in-chat answer for each SDK write and discloses only metadata', async (t) => {
+  const { boot, home, workspace, job, host, done, controller } = writableCheckout(t)
+  const cfg = personalSettings({ ...boot, claudeKey: syntheticDeveloperKey() }, home)
+  const turn: Claim = { ...job, engine: 'claude' }
+  const requests: unknown[] = []
+  host.heartbeat = async ({ request }) => {
+    if (!request) return { cancel: false }
+    requests.push(request)
+    return { cancel: false, decision: { id: request.id, allow: requests.length === 2 } }
+  }
+  let calls = 0
+  const outcomes: string[] = []
+  const claude: ClaudeFactory = ({ options }) => {
+    calls++
+    assert.equal(options.permissionMode, 'default')
+    assert.deepEqual(options.tools, ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'AskUserQuestion'])
+    assert.deepEqual(options.allowedTools, ['Read', 'Glob', 'Grep'])
+    const gate = options.canUseTool!
+    const id = randomUUID()
+    return {
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'system', subtype: 'init', session_id: id } as never
+        for (const file of ['../outside.txt', 'visible.txt', 'visible.txt']) {
+          const response = await gate(
+            'Write',
+            { file_path: join(workspace, file), content: 'private' },
+            { signal: controller.signal, toolUseID: randomUUID(), requestId: randomUUID() },
+          )
+          outcomes.push(response!.behavior)
+        }
+        yield {
+          type: 'result',
+          subtype: 'success',
+          session_id: id,
+          result: 'ok',
+          usage: { input_tokens: 3, output_tokens: 1 },
+        } as never
+      },
+      close() {},
+    }
+  }
+  await runTurn({ ...cfg, interactive: false }, turn, host, controller.signal, { claude }, 5)
+  assert.equal(done[0]?.error, 'offline')
+  assert.equal(calls, 0)
+  await runTurn(cfg, turn, host, controller.signal, { claude }, 5)
+  assert.equal(done[1]?.status, 'succeeded')
+  assert.deepEqual(outcomes, ['deny', 'deny', 'allow'])
+  assert.equal(requests.length, 2)
+  const ids = new Set()
+  for (const request of requests) {
+    const { id, ...details } = request as Record<string, unknown>
+    ids.add(id)
+    assert.deepEqual(details, {
+      tool: 'Write',
+      path: 'visible.txt',
+      bytes: 7,
+      removed: 0,
+      all: false,
+    })
+  }
+  assert.equal(ids.size, 2)
 })

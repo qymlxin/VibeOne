@@ -10,8 +10,6 @@ services/chat/**/*_test.go
 !crates/client-core/src/**/*.rs
 !package.json
 !package-lock.json
-!apps/server/package.json
-!apps/deployer/package.json
 !apps/runner/package.json
 !apps/web/package.json
 !apps/web/shared/*.ts

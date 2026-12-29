@@ -81,6 +81,34 @@ export function createPanel(context) {
       ...context,
       project,
       utility: utilityProcess,
+      confirmWrite: async ({ project, name, workspace, codex, claude }) => {
+        const visible = () =>
+          !closed &&
+          current?.wc === wc &&
+          !window.isDestroyed() &&
+          window.isVisible() &&
+          !wc.isDestroyed() &&
+          wc.getURL() === url
+        if (!visible()) return false
+        const { response } = await dialog.showMessageBox(window, {
+          type: 'warning',
+          message: '允许本次修改代码？',
+          detail: [
+            '项目　' + name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, ' ') + '（' + project + '）',
+            '目录　' + workspace,
+            '',
+            ...(codex ? ['Codex 可新增、修改或删除文件，不逐个文件询问。'] : []),
+            ...(claude ? ['Claude Code 每次编辑或写入都需要你在对话中确认。'] : []),
+            '',
+            '仅适用于本次启用后发给上述智能体的新消息。停用或退出即撤销，已写入的内容不会自动恢复。请先备份，使用模型可能产生费用。',
+          ].join('\n'),
+          buttons: ['取消', '允许本次修改'],
+          defaultId: 0,
+          cancelId: 0,
+          noLink: true,
+        })
+        return response === 1 && visible()
+      },
       choose: async () => {
         const choice = await dialog.showOpenDialog(window, {
           title: '选择可信的工作目录',
@@ -101,10 +129,12 @@ export function createPanel(context) {
         event.senderFrame?.url === url
       )
     }
-    wc.ipc.handle('vo:setup:action', (event, method, ...args) => {
+    wc.ipc.handle('vo:setup:action', async (event, method, ...args) => {
       if (!fromPanel(event) || (method !== 'status' && !window.isVisible()))
         return { ok: false, reason: 'offline' }
-      return controller.request(method, ...args)
+      const result = await controller.request(method, ...args)
+      if (method === 'start' || method === 'stop') context.refresh()
+      return result
     })
     wc.ipc.on('vo:setup:close', (event) => {
       if (fromPanel(event)) window.close()

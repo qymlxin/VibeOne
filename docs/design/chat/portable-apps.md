@@ -1,6 +1,6 @@
 # Publishing reviewed chat Apps offline
 
-[简体中文](portable-apps.zh-CN.md) · [App source checks](portable-author.md) · [Web App boundary](apps.md) · [Terminal client](portable-cli.md) · [Existing distribution practice](../delivery/distribution.md)
+[简体中文](portable-apps.zh-CN.md) · [App source checks](portable-author.md) · [Web App boundary](apps.md) · [Terminal client](portable-cli.md) · [Existing distribution practice](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/design/delivery/distribution.md)
 
 ## Boundaries
 

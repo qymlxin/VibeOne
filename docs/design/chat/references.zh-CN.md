@@ -1,6 +1,6 @@
 # 本地文本引用
 
-[English](references.md) · [交互原型](../../../prototype/delivery/chat-references.html) · [原版输入区](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md)
+[English](references.md) · [交互原型](../../../prototype/chat/chat-references.html) · [原版输入区](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md)
 
 可选 App 恢复从用户明确选择的文件中按相对路径搜索。采用浏览器的[文件夹选择器](https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/webkitdirectory)和[相对路径](https://developer.mozilla.org/en-US/docs/Web/API/File/webkitRelativePath)接口。参考 [react-dropzone](https://github.com/react-dropzone/react-dropzone) 的显式选择与拒绝提示，通过现有 App 0.1 元素工厂使用浏览器原生控件，无额外依赖或原生桥接。浏览器不支持选择文件夹时仍可多选文件。
 

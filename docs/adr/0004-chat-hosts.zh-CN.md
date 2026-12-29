@@ -2,7 +2,7 @@
 
 [English](0004-chat-hosts.md) · [原版项目空间](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)
 
-恢复[原桌面版](0001-electron-shell-rust-host.md)关窗后继续工作、项目空间、独立与群组对话、任务队列、执行记录、上下文工具与应用扩展。沿用[官方 SDK 与人工决策边界](0002-delivery-platform.zh-CN.md)和[Go 并发方案](0003-distributed-delivery.zh-CN.md)。本次调整两份交付决策的产品边界。需求、评审、业务审批、运维、业务工作进程与存储归属可独立启动的交付系统。聊天启动无需交付表或接口。已有部署独立保留。
+恢复[原桌面版](0001-electron-shell-rust-host.zh-CN.md)关窗后继续工作、项目空间、独立与群组对话、任务队列、执行记录、上下文工具与应用扩展。沿用[官方 SDK 与人工决策边界](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0002-delivery-platform.zh-CN.md)和[Go 并发方案](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0003-distributed-delivery.zh-CN.md)。本次调整两份交付决策的产品边界。需求、评审、业务审批、运维、业务工作进程与存储归属可独立启动的交付系统。聊天启动无需交付表或接口。已有部署独立保留。
 
 | 组件 | 职责 |
 | --- | --- |
@@ -22,4 +22,4 @@
 
 ## 编译边界
 
-两个接入端都沿用同一份 Rust 插件注册器。聊天 WebAssembly 关闭默认特性并使用独立 Cargo 输出目录。只有交付展示端启用 planner 特性并处理任务分析。验证聊天模块无外部能力导入，函数导出仅包含插件生命周期。两个构建不可互相覆盖 ABI。本地原生 Host 为独立可执行文件，无需加载 WebAssembly。
+[个人工作区决策](0005-personal-first.zh-CN.md)保留两个接入端共用的 Rust 插件注册器。验证 WebAssembly 模块无外部能力导入，函数导出仅包含插件生命周期。交付规划器保留在历史快照中。本地原生 Host 独立运行，无需加载 WebAssembly。

@@ -25,10 +25,14 @@ export type CodexFactory = (options: CodexOptions) => {
   resumeThread(id: string, options: ThreadOptions): Stream
 }
 
-type LocalInput = Omit<Input, 'key' | 'edit'> & { localHome: string; key?: never; edit: false }
+type LocalInput = Omit<Input, 'key'> & { localHome: string; key?: never }
 export async function codex(input: Input | LocalInput, output: Output, create?: CodexFactory) {
   const local = 'localHome' in input
-  if (local ? !input.localHome || input.key !== undefined || input.edit || input.ask : !input.key)
+  if (
+    local
+      ? !input.localHome || input.key !== undefined || typeof input.edit !== 'boolean' || input.ask
+      : !input.key
+  )
     throw new Failure('offline')
   if (!create) {
     const { Codex } = await load()
@@ -45,6 +49,13 @@ export async function codex(input: Input | LocalInput, output: Output, create?: 
           env: { HOME: input.localHome, PATH: env.PATH!, LANG: env.LANG! },
           config: {
             model_provider: 'openai',
+            mcp_servers: {},
+            sandbox_workspace_write: {
+              writable_roots: [],
+              exclude_slash_tmp: true,
+              exclude_tmpdir_env_var: true,
+              network_access: false,
+            },
             shell_environment_policy: shell,
             features: {
               apps: false,

@@ -40,7 +40,7 @@ import './panel.css'
 
 const tools = {
   files: [FolderOpen, '文件', '浏览与搜索当前目录，手动保存文本产物'],
-  editor: [Pencil, '编辑', '逐次确认后替换已有的本机文本文件'],
+  editor: [Pencil, '编辑', '编辑文本、预览差异，经本机确认后保存'],
   fileops: [FilePlus2, '操作', '经确认新建文本、打开外部编辑器、移入或还原本机恢复区文件'],
   compare: [GitCompareArrows, '对比', '记录文本快照，比较并经确认还原单个文件'],
   image: [Image, '图片', '查看本机图片的静态预览，缩放或适应窗口'],

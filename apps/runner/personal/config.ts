@@ -4,6 +4,9 @@ import { z } from 'zod'
 import { directoryId, sessionRoots, within } from '../chat/session-roots.ts'
 import { checkWorkspace, prohibitedDirectory, type PersonalSettings } from '../chat/settings.ts'
 
+// Filesystem identity comes from the native confirmation, never from a job.
+// A missing scope is the only read-only launch format. A bare edit flag fails.
+const directoryIdentity = z.string().regex(/^[0-9]{1,20}:[0-9]{1,20}$/)
 const start = z.strictObject({
   type: z.literal('start'),
   project: z.string().regex(/^(VO|P[0-9a-f]{32})$/),
@@ -11,6 +14,7 @@ const start = z.strictObject({
   workspace: z.string(),
   state: z.string(),
   codex: z.boolean(),
+  writeScope: z.strictObject({ root: directoryIdentity, git: directoryIdentity }).optional(),
   claudeKey: z
     .string()
     .min(32)
@@ -35,7 +39,7 @@ function canonical(path: string) {
   return (
     isAbsolute(path) &&
     path === resolve(path) &&
-    !/\p{Cc}/u.test(path) &&
+    !/[\p{Cc}\p{Cf}]/u.test(path) &&
     realpathSync(path) === path
   )
 }
@@ -47,19 +51,32 @@ function privateDirectory(path: string) {
 }
 
 function checkedPaths(input: z.infer<typeof start>, home: string) {
-  const { workspace, state, project, codex } = input
+  const { workspace, state, project, codex, writeScope } = input
   const data = join(home, 'VibeOne-personal-v1')
   const initial = join(data, 'quick-projects', project)
   requirePath(canonical(home) && home !== '/' && state === join(data, 'quick-state'))
   requirePath(!prohibitedDirectory(workspace, home) && !within(workspace, data))
   requirePath(!within(data, workspace) || workspace === initial)
+  requirePath(!within(join(home, 'VibeOne-local-v1'), workspace))
   requirePath(canonical(workspace) && canonical(state))
   const dataIdentity = privateDirectory(data)
   const stateIdentity = privateDirectory(state)
   const homeIdentity = directoryId(home)
   const git = join(workspace, '.git')
-  const repo = codex ? directoryId(git) : undefined
+  const repo = codex || writeScope ? directoryId(git) : undefined
+  const verifyCheckout = () => {
+    if (repo) requirePath(directoryId(git) === repo)
+    if (writeScope) {
+      requirePath(
+        !within(data, workspace) &&
+          directoryId(workspace) === writeScope.root &&
+          writeScope.git === repo,
+      )
+    }
+  }
+  verifyCheckout()
   const roots = sessionRoots(workspace, state, undefined, checkWorkspace)
+  verifyCheckout()
 
   function selectRoot(id: string) {
     const selected = roots(id)
@@ -70,7 +87,8 @@ function checkedPaths(input: z.infer<typeof start>, home: string) {
         requirePath(
           privateDirectory(data) === dataIdentity && privateDirectory(state) === stateIdentity,
         )
-        requirePath(directoryId(home) === homeIdentity && (!codex || directoryId(git) === repo))
+        requirePath(directoryId(home) === homeIdentity)
+        verifyCheckout()
       },
     }
   }
@@ -98,8 +116,8 @@ export function personalSettings(message: unknown, home: string | undefined): Pe
       personal: { home, codex: input.codex },
       keys: input.claudeKey ? { claude: input.claudeKey } : {},
       nodeKey: input.worker,
-      edit: false,
-      interactive: false,
+      edit: !!input.writeScope,
+      interactive: !!input.writeScope && !!input.claudeKey,
     }
   } catch {
     throw new LaunchError('workspace')

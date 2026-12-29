@@ -27,6 +27,7 @@ export async function verifyPersonal(browser, web) {
     let profiles = 0
     let draft = false,
       online = false,
+      unreachable = false,
       claudeOnly = false,
       submissions = 0
     const session = {
@@ -70,6 +71,7 @@ export async function verifyPersonal(browser, web) {
         if (profiles === 2) return reply({ ...profile, user: { id: 'other', name: 'other' } })
         return reply(profile)
       }
+      if (path === '/v1/projects/VO/space' && unreachable) return route.fulfill({ status: 503 })
       if (path === '/v1/projects/VO/space')
         return reply({
           agents,
@@ -153,6 +155,15 @@ export async function verifyPersonal(browser, web) {
       claudeOnly = true
       await page.reload()
       const start = page.locator('.starter').getByRole('button', { name: '新建对话', exact: true })
+      const intro = page.getByLabel('起步草稿')
+      await intro.fill('仅 Claude 的草稿')
+      unreachable = true
+      await page.evaluate(() => window.dispatchEvent(new Event('vo:personal:refresh')))
+      await expect(start).toBeDisabled()
+      await expect(intro).toHaveValue('仅 Claude 的草稿')
+      unreachable = false
+      await button('重试').click()
+      await expect(start).toBeEnabled()
       await start.click()
       const newChat = page.getByRole('dialog', { name: '新建对话' })
       await expect(button('选择已有成员')).toBeFocused()
@@ -167,11 +178,13 @@ export async function verifyPersonal(browser, web) {
       await expect(button('创建并选择成员')).toBeEnabled()
       await button('创建并选择成员').press('Enter')
       await expect(newChat).toContainText('首位 · Claude Code')
+      await expect(newChat).toContainText('仅 Claude 的草稿')
       await expect(newChat.locator('input:checked')).toHaveCount(1)
       await page.keyboard.press('Escape')
       await start.click()
       await expect(newChat).toContainText('首位 · Claude Code')
       await page.keyboard.press('Escape')
+      await expect(intro).toHaveValue('仅 Claude 的草稿')
       assert.equal(submissions, 0)
       claudeOnly = false
       draft = true

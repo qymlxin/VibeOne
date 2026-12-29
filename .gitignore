@@ -13,10 +13,12 @@ __pycache__/
 .data/
 .vibeone/
 *.setup.json
-!deploy/examples/*.setup.json
 vibeone.local.json
 *.sqlite*
 test-results/
 playwright-report/
 coverage/
-services/delivery/vibeone
+/tools/chat-intake/chat-intake
+# Local preview outputs left by v0.4.0 checkouts
+/prototype/delivery/install.html
+/prototype/delivery/preview.html

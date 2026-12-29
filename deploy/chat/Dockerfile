@@ -15,8 +15,6 @@ COPY --from=node /usr/local/ /usr/local/
 RUN rustup target add wasm32-unknown-unknown
 WORKDIR /src
 COPY package.json package-lock.json ./
-COPY apps/server/package.json apps/server/
-COPY apps/deployer/package.json apps/deployer/
 COPY apps/runner/package.json apps/runner/
 COPY apps/web/package.json apps/web/
 COPY packages/plugin-sdk/package.json packages/plugin-sdk/

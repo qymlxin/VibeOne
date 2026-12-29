@@ -22,6 +22,18 @@ shasum -a 256 -c VibeOne-personal-mac.zip.sha256
 3. Choose 新建对话, review the members and engines and confirm. The default steward uses Codex. Check the contents and directory before sending. **Sending submits input to the provider and can incur charges.** Activation only connects the local process. It does not test the account, quota or model. Choose 稍后设置 or press Escape to manage members, read history or draft without enabling execution.
 4. Open 本机智能体 in the composer or Settings to check availability again, inspect the active selection or stop it. Stopping interrupts current work. One project can be active at a time. Stop before enabling another project. Start a new conversation after changing directories. Quitting the app (⌘Q) stops this Host and worker. Confirm again on the next launch.
 
+## Modify code in a source build
+
+The **0.4.0** download keeps agents read-only. This section applies to the Mac personal app [built from current source](chat-build.md).
+
+1. Commit or back up your work and check that the checkout contains no credentials or links. Open 本机智能体, select engines and choose a trusted Git directory. The dedicated empty directory stays read-only.
+2. Select 本次允许修改代码, then 核对写入权限. Check the project, folder and engines in the system dialog. Cancel or Escape leaves execution off. Confirming 允许本次修改 puts AI 可写 and the project ID in the main window title.
+3. Start a new conversation and describe the goal. Starter prompts only fill the draft. Review recipients before sending. The grant applies only to new messages sent to the selected engines in this project during this activation. Start a new conversation after changing access or folders. The previous context cannot cross that boundary.
+4. **Codex** can add, modify and delete files without asking for each one. Confirm each **Claude Code** Edit or Write separately in 待处理. Check the relative path and byte counts. There is no full patch in this prompt. To review content first, stay read-only and use the editor's 预览差异 before manually saving.
+5. Stop with 停用智能体 or quit to revoke access. Changes already made remain on disk. Check staged and unstaged changes in the authorized Git tool and run project tests in the terminal. The next activation starts read-only.
+
+Review the [design and limits](../design/chat/personal-write.md). Desktop tools and agents have separate folder selections. Point them at the same checkout when reviewing changes.
+
 ## Use Claude Code
 
 Select 设置 and then 联网安装组件 to install the pinned official [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) and dependencies from the public npm registry after confirmation. Allow 1.5 GB free. You can cancel during installation. Enter your own Claude Console developer API key after installation. It is used for this activation only. After stopping, choose 移除组件 and confirm to remove the component. Your official installations and conversation history remain.
@@ -33,7 +45,7 @@ For Claude alone, uncheck Codex before enabling. On first use, choose 新建对�
 ## Detection, data and recovery
 
 - **已检测到** means an executable was found. VibeOne checks for `codex` and `claude` in common installation directories, the command search path and a bounded list of NVM version directories. It does not run discovered programs, read provider login files or probe accounts. Custom installations can be missed. The official SDKs still use their own runtimes.
-- **Directory unavailable** — use 恢复空白. Codex requires a real `.git` directory. Use a clean copy with no credentials, environment files or links. Avoid trees containing `.env*`, `.codex`, `.claude` or links under `node_modules/.bin`. Read-only execution is separate from permissions for desktop Git and terminal tools. Directory checks alone cannot provide system isolation.
+- **Directory unavailable** — use 恢复空白. Codex requires a real `.git` directory. Use a clean copy with no credentials, environment files or links. Avoid trees containing `.env*`, `.codex`, `.claude` or links under `node_modules/.bin`. Agent execution is separate from permissions for desktop Git and terminal tools. Directory checks alone cannot provide system isolation.
 - **Launch failed** — verify the archive and check local port `127.0.0.1:4331`. Quit another personal app or manual Host before retrying. Keep `~/VibeOne-personal-v1` private. Quit and back it up before upgrading. Personal and manual packages share the projects and history there. UI drafts are temporary. Official tools and the local execution directory can also retain their own session data.
 - **Send unavailable or execution failed** — check the project, recipient engines, network, official login or developer key, and quota. Only messages sent after activation qualify. Review and cancel older queued messages that block the head of the queue or start a fresh conversation. Retry manually. Review all pending work before starting a manual node.
 

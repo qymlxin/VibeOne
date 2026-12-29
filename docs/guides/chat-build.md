@@ -2,6 +2,12 @@
 
 [简体中文](chat-build.zh-CN.md) · [Desktop](../../clients/desktop/README.md) · [Node operator guide](../../deploy/chat/node-kit/README.md) · [Migration checklist](main-parity.md)
 
+## Milestones and CI
+
+Keep the version unchanged for routine work. The [workflow](../../.github/workflows/chat.yml) checks Rust and Go Hosts, two replicas over HTTPS and unpacked desktop clients on pull requests, main pushes and manual runs. These test builds upload no distributions. Local builds below support development and acceptance.
+
+After accepting a user-visible milestone, manually increase the stable version in `clients/desktop/package.json` and its adjacent `package-lock.json`, including `packages[""]`. The [version check](../../scripts/desktop-version.mjs) compares against the PR base or the commit preceding the main push. A mismatch, downgrade or missing baseline fails the check. Only an increase on a push to main with three successful checks enables Linux and macOS packaging. CI retains those artifacts for seven days. Root workspace version changes, manual runs and tags do not trigger packaging. CI never bumps the version, creates tags or publishes a Release.
+
 ## macOS
 
 Use a clean Apple Silicon Mac with Rust, Git, the native build tools, npm and Node.js 22.22.2+ on the 22.x line. Confirm access to the public npm registry for the optional component test. Leave local port 4331 free.
@@ -39,7 +45,7 @@ Enter the newly printed directory under `dist/chat`. Run `shasum -a 256 -c SHA25
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `personal`    | [Rust Host](../design/chat/local-host.md), web client and eight inactive Apps. Run `./vibeone-local init "$HOME/VibeOne-private"` once. Start with `CHAT_WEB="$PWD/web" ./vibeone-local serve "$HOME/VibeOne-private"`. Use only `owner.key` to sign in at [the loopback origin](http://127.0.0.1:4320/). |
 | `server`      | [Go Host](../design/chat/server-host.md) and an empty App catalog. Set `CHAT_DATABASE_URL`, `CHAT_CONFIG`, `CHAT_LISTEN`, `CHAT_ORIGIN` and referenced secrets. Set `CHAT_WEB` to serve the client or omit it for API-only use. Follow the [deployment example](../../deploy/chat/README.md).             |
-| `tools`       | [Rust terminal client](../design/chat/cli.md), [history importer](../design/chat/history-v2.md) and [Go intake bridge](../design/chat/intake-bridge.md). Test imports on private backup copies.                                                                                                           |
+| `tools`       | [Rust terminal client](../design/chat/cli.md), [history importer](../design/chat/history-v2.md). Build the optional [Go intake bridge](../design/chat/intake-bridge.md) separately. Test imports on private backup copies.                                                                                                           |
 | `apps`        | The [candidate catalog](../design/chat/catalog-kit.md) with the same eight Apps. Review scope, sign and publish independently before enabling this catalog on a server.                                                                                                                                   |
 | `node-source` | [Execution node sources](../design/chat/node-kit.md), pinned install manifests and guides. Install separately in a clean environment. Run `node --experimental-strip-types chat/main.ts --doctor` for static checks. Live startup can execute queued tasks and incur charges.                             |
 

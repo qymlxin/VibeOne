@@ -1,4 +1,4 @@
-# Generated contracts are checked byte-for-byte on every platform.
+# Keep source and protocol fixtures stable across platforms.
 * text=auto eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf

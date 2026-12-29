@@ -19,10 +19,8 @@ import {
   Pencil,
   Pin,
   Play,
-  Plus,
   RotateCcw,
   Search,
-  SquarePen,
   Users,
   Trash2,
   UsersRound,
@@ -51,7 +49,7 @@ import { DevicePanel } from './devices.tsx'
 import { Lookup } from './lookup.tsx'
 import { useReading, WindowBar } from './locate.tsx'
 import { Feature } from './feature.tsx'
-import { Starter } from './starter.tsx'
+import { Kickoff, introIssue } from './starter.tsx'
 import { Home } from './home.tsx'
 import { useApps, AppButton } from './apps.tsx'
 import { Composer, Drafts } from './composer.tsx'
@@ -75,7 +73,6 @@ const titles = {
   start: '新建对话',
   firstMember: '新建对话',
   fork: '从引用新建对话',
-  kickoff: '从模板新建对话',
   library: '个人资料库',
   queue: '执行队列',
   inbox: '我的待办',
@@ -202,7 +199,12 @@ export function Workspace({
   // Opening an action freezes exactly what the user reviewed. Polling may
   // reveal a conflict, but must not silently advance the mutation's guard.
   const target = modal === 'more' ? latest : snapshot
-  const session = home ? undefined : (sessions.find((s) => s.id === id) ?? active[0])
+  // A background refresh must not cover a draft with another device's new session.
+  const session = home
+    ? undefined
+    : (sessions.find((s) => s.id === id) ?? (drafts.intro.trim() ? undefined : active[0]))
+  const intro = !home && !session && drafts.intro.trim() ? drafts.intro : ''
+  const invalidIntro = introIssue(intro)
   const sid = session?.id
   const origin = sid && !session?.archived ? drafts.sources.get(sid) : undefined
   const original = origin && active.find((s) => s.id === origin.id)
@@ -304,7 +306,7 @@ export function Workspace({
     if (lock.current) return
     arrangedRow.current = focusKey
     if (!next || next === 'apps') apps.clear()
-    if (next !== 'fork' && next !== 'kickoff') quote('')
+    if (next !== 'fork') quote('')
     if (next !== 'fork') setSource(undefined)
     setModal(next)
     filter('')
@@ -325,6 +327,14 @@ export function Workspace({
     chooseSession(s)
     setHome(false)
     dialog()
+  }
+  function openCreated(newId: string) {
+    // Called only after a session or team receipt. The draft stays off the wire.
+    if (intro) {
+      drafts.data.set(newId, { text: intro })
+      if (drafts.intro === intro) drafts.intro = ''
+    }
+    open(newId)
   }
   function projectsChanged(next: Profile, select?: string) {
     if (
@@ -745,9 +755,10 @@ export function Workspace({
             selected={sid}
             {...{ open, busy }}
           />
-          {space.isError && (
+          {(space.isError || space.isPaused) && (
             <div className="error" role="alert">
-              项目未同步，显示上次结果。<button onClick={() => void space.refetch()}>重试</button>
+              {space.data ? '项目未同步，显示上次结果。' : '暂时无法加载项目。'}
+              <button onClick={() => void space.refetch()}>重试</button>
             </div>
           )}
           {!modal && error && (
@@ -762,45 +773,31 @@ export function Workspace({
               start={writable ? () => start() : undefined}
               open={(p, s) => open(s, p)}
             />
-          ) : space.isPending ? (
-            <p className="center">正在加载项目…</p>
+          ) : !space.data ? (
+            space.isPending &&
+            !space.isPaused && (
+              <p role="status" className="center">
+                正在加载项目…
+              </p>
+            )
           ) : !session ? (
-            writable && space.data ? (
-              <Starter
-                title={'在 ' + project.name + ' 开始对话'}
-                members={
-                  preferred
-                    ? [preferred]
-                    : claudeOnly
-                      ? []
-                      : agents.filter((a) => a.fixed).slice(0, 1)
+            writable ? (
+              <Kickoff
+                key={pid}
+                project={project.name}
+                drafts={drafts}
+                start={() => start()}
+                busy={busy}
+                offline={space.isError || space.isPaused}
+                agentAction={
+                  personalApp || !engines.length ? (
+                    agentAction
+                  ) : (
+                    <small>{engines.map((engine) => engineName[engine]).join(' · ')}</small>
+                  )
                 }
-                engines={engines}
-                insert={(text) => {
-                  quote(text)
-                  dialog('kickoff')
-                }}
-              >
-                <div className="row wrap">
-                  <button className="primary" onClick={() => start()}>
-                    <SquarePen />
-                    新建对话
-                  </button>
-                  {admin && (
-                    <>
-                      <button onClick={() => dialog('team')}>
-                        <UsersRound />
-                        团队预设
-                      </button>
-                      <button onClick={() => edit()}>
-                        <Plus />
-                        创建成员
-                      </button>
-                      {(personalApp || !engines.length) && agentAction}
-                    </>
-                  )}
-                </div>
-              </Starter>
+                tools={desktop ? () => desktop.toggle() : undefined}
+              />
             ) : (
               <div className="welcome">
                 <h1>在 {project.name} 开始对话</h1>
@@ -1137,52 +1134,43 @@ export function Workspace({
                 />
               </Feature>
             )}
-            {(modal === 'fork' || modal === 'kickoff') && writable && (
+            {modal === 'fork' && writable && (
               <>
-                {modal === 'kickoff' ? (
-                  <>
-                    <small>确认会话后可继续编辑模板，不会自动发送。</small>
-                    <p className="outgoing-text">{quotation}</p>
-                  </>
-                ) : (
-                  <>
-                    {source && (
-                      <Excerpts
-                        source={source}
-                        change={setSource}
-                        busy={busy}
-                        text={quotation}
-                        insert={(value) => {
-                          quote(value)
-                          requestAnimationFrame(() => {
-                            const field = quotationField.current
-                            field?.focus()
-                            field?.setSelectionRange(0, 0)
-                            if (field) field.scrollTop = 0
-                          })
-                        }}
-                      />
-                    )}
-                    <label>
-                      核对引用
-                      <textarea
-                        ref={quotationField}
-                        rows={mobile ? 2 : 5}
-                        value={quotation}
-                        disabled={busy}
-                        onChange={(e) => quote(e.target.value)}
-                      />
-                    </label>
-                    <small className={canQuote || source?.selected.length ? '' : 'danger'}>
-                      {bytes(quotation)} / 32000 字节 ·{' '}
-                      {source?.selected.length
-                        ? '请先插入或取消上方所选的片段。'
-                        : canQuote
-                          ? '新对话使用独立上下文。确认成员后，引用将放入新草稿。'
-                          : '请填写有效内容并检查长度。'}
-                    </small>
-                  </>
+                {source && (
+                  <Excerpts
+                    source={source}
+                    change={setSource}
+                    busy={busy}
+                    text={quotation}
+                    insert={(value) => {
+                      quote(value)
+                      requestAnimationFrame(() => {
+                        const field = quotationField.current
+                        field?.focus()
+                        field?.setSelectionRange(0, 0)
+                        if (field) field.scrollTop = 0
+                      })
+                    }}
+                  />
                 )}
+                <label>
+                  核对引用
+                  <textarea
+                    ref={quotationField}
+                    rows={mobile ? 2 : 5}
+                    value={quotation}
+                    disabled={busy}
+                    onChange={(e) => quote(e.target.value)}
+                  />
+                </label>
+                <small className={canQuote || source?.selected.length ? '' : 'danger'}>
+                  {bytes(quotation)} / 32000 字节 ·{' '}
+                  {source?.selected.length
+                    ? '请先插入或取消上方所选的片段。'
+                    : canQuote
+                      ? '新对话使用独立上下文。确认成员后，引用将放入新草稿。'
+                      : '请填写有效内容并检查长度。'}
+                </small>
                 <Start
                   initial={preferred?.id ?? 'steward'}
                   {...{ agents, apply, busy }}
@@ -1214,6 +1202,17 @@ export function Workspace({
                 />
               </>
             )}
+            {(modal === 'start' || modal === 'team') && intro && (
+              <>
+                <small>创建后草稿会放入输入框，确认发送前不会交给智能体。</small>
+                <p className="outgoing-text">{intro}</p>
+                {invalidIntro && (
+                  <p role="alert" className="danger">
+                    {invalidIntro}
+                  </p>
+                )}
+              </>
+            )}
             {modal === 'start' && (
               <>
                 {admin && (
@@ -1222,14 +1221,21 @@ export function Workspace({
                     从团队预设开始
                   </button>
                 )}
-                <Start initial={subject?.id ?? 'steward'} {...{ agents, apply, busy, open }} />
+                <Start
+                  initial={subject?.id ?? 'steward'}
+                  {...{ agents, apply, busy }}
+                  blocked={!!invalidIntro}
+                  open={openCreated}
+                />
               </>
             )}
             {modal === 'team' && admin && (
               <Feature loading={<p role="status">加载团队预设…</p>}>
                 <Teams
                   project={project.name}
-                  {...{ agents, apply, open, busy }}
+                  {...{ agents, apply }}
+                  busy={busy || !!invalidIntro}
+                  open={openCreated}
                   engines={engines}
                   existing={() => {
                     select(preferred)

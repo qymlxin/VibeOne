@@ -1,6 +1,7 @@
 import { isAbsolute, join, sep } from 'node:path'
 import { lstat, realpath } from 'node:fs/promises'
 import { projectId } from './access.mjs'
+import { checkoutScope, verifyScope } from './checkout.mjs'
 import { scratch } from './scratch.mjs'
 import { componentState, installComponent, removeComponent } from './components.mjs'
 
@@ -13,6 +14,7 @@ const reasons = new Set([
   'workspace',
   'install',
   'cancel',
+  'declined',
   'component',
 ])
 const fail = (reason) => ({ ok: false, reason: reasons.has(reason) ? reason : 'offline' })
@@ -33,6 +35,7 @@ export function settingsSession({
   resource,
   detect,
   choose,
+  confirmWrite = async () => false,
   agents,
   utility,
   empty = scratch,
@@ -43,6 +46,7 @@ export function settingsSession({
   if (!projectId(project)) throw Error('project')
   let reviewed
   let selected = null,
+    checkout,
     component,
     operation,
     installing,
@@ -64,7 +68,9 @@ export function settingsSession({
       name: (active ? running : chosen)?.name ?? '已归档项目',
       current: !active || active.project === project,
       detected: { codex: tools.codex === true, claude: tools.claude === true },
-      active: active ? { codex: active.codex, claude: active.claude } : null,
+      active: active
+        ? { codex: active.codex, claude: active.claude, ...(active.edit ? { edit: true } : {}) }
+        : null,
       folder: blank ? null : folder,
     }
   }
@@ -76,6 +82,7 @@ export function settingsSession({
       if (!agents.status()) return fail('offline')
       await agents.stop()
       selected = null
+      checkout = undefined
       component = undefined
       return ok(await status())
     }
@@ -88,7 +95,7 @@ export function settingsSession({
             if (
               !isAbsolute(dir) ||
               dir === '/' ||
-              /[\p{Cc}\p{Cf}]/u.test(dir) ||
+              /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(dir) ||
               (await realpath(dir)) !== dir ||
               within(dir, data) ||
               within(data, dir) ||
@@ -99,11 +106,13 @@ export function settingsSession({
             return fail('workspace')
           }
           selected = dir
+          checkout = checkoutScope(dir, data)
         }
         return ok(selected)
       }
       case 'reset':
         selected = null
+        checkout = undefined
         return ok(null)
       case 'inspect':
         try {
@@ -135,24 +144,50 @@ export function settingsSession({
           return fail('component')
         }
       case 'start': {
-        const [codex, claudeKey] = args
+        const [codex, claudeKey, requestWrite = false] = args
         const claude = claudeKey !== undefined
         if (
-          args.length > 2 ||
+          args.length > 3 ||
+          typeof requestWrite !== 'boolean' ||
           typeof codex !== 'boolean' ||
           (!codex && !claude) ||
           (claude && (component !== 'ready' || !checkKey(claudeKey)))
         )
           return fail('invalid')
-        const list = await projects()
-        if (!reviewed || !list.some((row) => row.id === project && row.name === reviewed))
-          return fail('project')
-        checkOpen()
+        async function checkProject() {
+          const list = await projects()
+          checkOpen()
+          if (!reviewed || !list.some((row) => row.id === project && row.name === reviewed))
+            throw Error('project')
+          if (agents.status()) throw Error('busy')
+        }
+        await checkProject()
+        let writeScope
+        if (requestWrite) {
+          verifyScope(checkout, selected, data)
+          const granted = await confirmWrite({
+            project,
+            name: reviewed,
+            workspace: selected,
+            codex,
+            claude,
+          })
+          checkOpen()
+          if (granted !== true) return fail('declined')
+          await checkProject()
+          writeScope = verifyScope(checkout, selected, data)
+        }
         const workspace = selected ?? (await empty(data, resource, project))
         checkOpen()
         launching = true
         try {
-          await agents.start({ project, workspace, codex, ...(claude ? { claudeKey } : {}) })
+          await agents.start({
+            project,
+            workspace,
+            codex,
+            ...(claude ? { claudeKey } : {}),
+            ...(writeScope ? { writeScope } : {}),
+          })
           if (closed) {
             await agents.stop()
             return fail('cancel')

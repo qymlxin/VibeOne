@@ -1,6 +1,6 @@
 # 多端聊天工作台
 
-[English](workbench.md) · [交互布局](../../../prototype/delivery/chat-host.html) · [协议](host-v1.zh-CN.md)
+[English](workbench.md) · [交互布局](../../../prototype/chat/chat-host.html) · [协议](host-v1.zh-CN.md)
 
 恢复[项目空间](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/project-spaces.md)和[输入交互](https://github.com/qymlxin/VibeOne/blob/2820a8a/docs/composer-interactions.md)。保留四层横条、中性画布、蓝色操作、紫色字标、紧凑顶栏、项目缩写、248px 历史栏、780px 阅读列与可收起的右栏。跟随系统明暗、保留键盘焦点与减弱动效。1000px 下详情改为弹窗，760px 下侧栏改抽屉，输入框随可见高度调整，长代码内部横向滚动。不虚构路径、分支或在线状态。
 

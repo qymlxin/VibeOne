@@ -1,0 +1,19 @@
+.plain-review {
+  padding: 8px 12px;
+}
+.plain-review pre {
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  padding: 8px;
+  overflow: auto;
+  margin: 4px 0;
+  max-height: 34vh;
+}
+.editor-review .pierre-diff,
+.snapshot-compare .pierre-diff {
+  display: block;
+  min-width: 0;
+}

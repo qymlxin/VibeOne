@@ -44,8 +44,8 @@ export type PersonalSettings = CommonSettings & {
   origin: 'http://127.0.0.1:4331'
   instance: 'personal-desktop'
   personal: { home: string; codex: boolean }
-  edit: false
-  interactive: false
+  edit: boolean
+  interactive: boolean
   keys: { claude?: string; codex?: never }
 }
 export type RunnerSettings = Settings | PersonalSettings

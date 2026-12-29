@@ -107,6 +107,8 @@ export async function runTurn(
   try {
     if (signal.aborted) shutdown()
     if (!enginesFor(settings).includes(job.engine)) throw new Failure('offline')
+    if (settings.personal && settings.edit && job.engine === 'claude' && !decisions)
+      throw new Failure('offline')
     if (settings.personal) controller.signal.throwIfAborted()
     await heartbeat()
     controller.signal.throwIfAborted()
@@ -187,11 +189,7 @@ export async function runTurn(
     }
     running = monitor()
     if (job.engine === 'codex' && settings.personal?.codex) {
-      await codex(
-        { ...input, localHome: settings.personal.home, edit: false },
-        output,
-        providers.codex,
-      )
+      await codex({ ...input, localHome: settings.personal.home }, output, providers.codex)
     } else {
       const key = settings.keys[job.engine]
       if (!key) throw new Failure('offline')

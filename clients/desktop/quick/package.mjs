@@ -10,6 +10,7 @@ export async function addPersonal({ root, dir, stage }) {
   for (const file of [
     'entry.mjs',
     'access.mjs',
+    'checkout.mjs',
     'bridge.cjs',
     'detect.mjs',
     'lifecycle.mjs',

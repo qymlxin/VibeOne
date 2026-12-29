@@ -1,3 +1,11 @@
-# 桌面采用Electron，执行权继续由Rust Host持有
+# 0001 · Electron desktop shell and Rust Host
 
-为获得Chromium的网页兼容性、独立持久浏览器分区及统一桌面能力，将正式桌面入口从Tauri切换到Electron，并复用现有React界面；Rust Host继续拥有ACP连接、持久化、审批和远程访问。选择独立WebContentsView而非iframe嵌入网页，代价是更大的应用包与Electron运行时维护；保留Host进程可避免迁移会话数据和重写插件/执行链路。Tauri入口、兼容源码及依赖已移除，旧构建产物不作为新版体验入口。资源准备目录独立为target/desktop-resources，Rust Host及其数据模型保持。
+[简体中文](0001-electron-shell-rust-host.zh-CN.md) · [Original record](https://github.com/qymlxin/VibeOne/blob/v0.4.0/docs/adr/0001-electron-shell-rust-host.md)
+
+## Historical decision
+
+The desktop moved from Tauri to Electron to reuse the React interface, support Chromium web pages and isolate browser sessions. It embedded separate WebContentsViews. The larger package and ongoing Electron upgrades were the trade-offs. Keeping a separate Rust Host preserved sessions, plugin execution and approval state through the shell migration. The old build staged resources under `target/desktop-resources`.
+
+## Current scope
+
+[0004](0004-chat-hosts.md) and [0005](0005-personal-first.md) retain the client and Host boundary. The original ACP transport is retired. Only the official Codex and Claude Agent SDKs may perform coding work. Follow the [current build guide](../guides/chat-build.md).

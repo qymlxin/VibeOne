@@ -1,3 +1,4 @@
+@import '../TextReview.css';
 .source-editor {
   display: flex;
   flex-direction: column;
@@ -32,6 +33,20 @@
     monospace;
   border: 0;
   padding: 12px;
+}
+.source-editor textarea[hidden] {
+  display: none;
+}
+.editor-review {
+  padding: 2px;
+  flex: 1;
+  min-height: 96px;
+  min-width: 0;
+  overflow: auto;
+}
+.editor-review:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .source-editor > small,
 .source-editor > p {

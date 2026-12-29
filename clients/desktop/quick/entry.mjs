@@ -160,7 +160,10 @@ async function run() {
     callback(closing ? { cancel: true } : host.authorize(page, details))
   })
   const refresh = () => {
-    if (!closing && !page.isDestroyed()) page.send('vo:personal:refresh')
+    if (closing || main.isDestroyed()) return
+    const active = agents?.status()
+    main.setTitle(active?.edit ? 'VibeOne · AI 可写 · ' + active.project : 'VibeOne')
+    if (!page.isDestroyed()) page.send('vo:personal:refresh')
   }
   agents = supervisor({
     home: config.home,
