@@ -1,0 +1,63 @@
+.worker-method {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  margin: 10px 0 14px;
+  padding: 3px;
+  border-radius: 9px;
+}
+.worker-method button {
+  padding: 6px 13px;
+  border-radius: 6px;
+  color: var(--dim);
+  font-size: 13px;
+  min-height: 32px;
+}
+.worker-method button[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--bg);
+  box-shadow: 0 1px 3px #12162516;
+  font-weight: 600;
+}
+.worker-method button:hover {
+  color: var(--blue);
+}
+.worker-prep {
+  margin-top: 13px;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 13px 15px;
+  overflow-wrap: anywhere;
+}
+.worker-prep code {
+  display: block;
+  color: var(--ink);
+  background: var(--soft);
+  line-height: 1.7;
+  border-radius: 6px;
+  padding: 9px 12px;
+  user-select: all;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.worker-prep p:last-child {
+  font-size: 12px;
+}
+@container (max-width:540px) {
+  .worker-prep {
+    padding: 10px;
+  }
+  .worker-prep code {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .worker-method button {
+    min-height: 38px;
+  }
+}

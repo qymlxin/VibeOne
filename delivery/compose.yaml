@@ -1,0 +1,40 @@
+name: vibeone
+services:
+  workspace:
+    image: ${VIBEONE_IMAGE:-vibeone:local}
+    build:
+      context: .
+      target: service
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: "${VIBEONE_UID:-1000}:${VIBEONE_GID:-1000}"
+    ports:
+      - "127.0.0.1:${VIBEONE_HOST_PORT:-4318}:4318"
+    environment:
+      VIBEONE_ORIGIN: "${VIBEONE_ORIGIN:-http://127.0.0.1:${VIBEONE_HOST_PORT:-4318}}"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - type: bind
+        source: ${VIBEONE_INSTANCE:-./.vibeone/company}/project.json
+        target: /run/vibeone/project.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${VIBEONE_INSTANCE:-./.vibeone/company}/secrets
+        target: /run/vibeone/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${VIBEONE_INSTANCE:-./.vibeone/company}/data
+        target: /var/lib/vibeone
+        bind:
+          create_host_path: false

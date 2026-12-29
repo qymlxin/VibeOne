@@ -1,0 +1,112 @@
+{{- include "vo.recovery.validate" . -}}
+{{- $v := .Values -}}
+{{- $backup := eq $v.action "backup" -}}
+{{- $restore := eq $v.action "restore" -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "vo-dr-%s" .Release.Name | quote }}
+  namespace: {{ .Release.Namespace | quote }}
+  labels:
+    app.kubernetes.io/name: vibeone-recovery
+    app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    vibeone.io/action: {{ $v.action | quote }}
+spec:
+  completions: 1
+  parallelism: 1
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: vibeone-recovery
+        app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $v.pullSecret }}
+      imagePullSecrets:
+        - name: {{ . | quote }}
+      {{- end }}
+      containers:
+        - name: maintain
+          image: {{ $v.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["node", "--disable-warning=ExperimentalWarning", "--experimental-strip-types", "scripts/claim-job.ts"]
+          args:
+            - {{ $v.action | quote }}
+            - {{ $v.snapshot | quote }}
+            {{- if not $backup }}
+            - {{ $v.sha256 | quote }}
+            {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+              ephemeral-storage: 256Mi
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          volumeMounts:
+            - name: archive
+              mountPath: /archive
+              readOnly: {{ not $backup }}
+            {{- if $backup }}
+            - name: source
+              mountPath: /source
+              readOnly: true
+            {{- else if $restore }}
+            - name: target
+              mountPath: /target
+            {{- end }}
+            - name: key
+              mountPath: /keys/ed25519.pem
+              subPath: ed25519.pem
+              readOnly: true
+            - name: keys
+              mountPath: /private-keys
+            - name: scratch
+              mountPath: /tmp
+      volumes:
+        - name: archive
+          persistentVolumeClaim:
+            claimName: {{ $v.archive | quote }}
+            readOnly: {{ not $backup }}
+        {{- if $backup }}
+        - name: source
+          persistentVolumeClaim:
+            claimName: {{ $v.source | quote }}
+            readOnly: true
+        {{- else if $restore }}
+        - name: target
+          persistentVolumeClaim:
+            claimName: {{ $v.target | quote }}
+        {{- end }}
+        - name: key
+          secret:
+            secretName: {{ $v.keySecret | quote }}
+            defaultMode: 288
+            items:
+              - key: {{ ternary "private.pem" "public.pem" $backup }}
+                path: ed25519.pem
+        - name: keys
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
+        - name: scratch
+          emptyDir: {}

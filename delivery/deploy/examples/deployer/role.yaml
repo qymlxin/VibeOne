@@ -1,0 +1,11 @@
+# Only for the independent receiver. Pair with admission controls before granting access.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vibeone-orders-delivery
+  namespace: shop
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["orders"]
+    verbs: ["get", "patch"]

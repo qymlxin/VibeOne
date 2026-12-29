@@ -1,0 +1,17 @@
+{
+  "project": "SHOP",
+  "environment": "canary",
+  "workspace": "https://delivery.example",
+  "package": "orders",
+  "port": 4321,
+  "rolloutSeconds": 180,
+  "profile": {
+    "kind": "supervisor",
+    "name": "orders",
+    "port": 8088,
+    "probe": "/healthz",
+    "home": "/srv/shop",
+    "config": "/srv/shop/supervisorctl.conf",
+    "checksum": "sha256:1dc1e9c80296febe354dff0e2d748ad54c3479af120faad02e955ba71233bb32"
+  }
+}

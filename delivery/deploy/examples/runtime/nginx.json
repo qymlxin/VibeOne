@@ -1,0 +1,32 @@
+{
+  "project": "SHOP",
+  "environment": "canary",
+  "workspace": "https://delivery.example",
+  "package": "orders",
+  "port": 4321,
+  "rolloutSeconds": 180,
+  "profile": {
+    "kind": "nginx",
+    "name": "orders",
+    "port": 8088,
+    "probe": "/healthz",
+    "home": "/srv/shop",
+    "prefix": "/orders/",
+    "host": "shop.example",
+    "pools": [
+      {
+        "pool": "blue",
+        "host": "127.0.0.1",
+        "port": 9101
+      },
+      {
+        "pool": "green",
+        "host": "127.0.0.1",
+        "port": 9102
+      }
+    ],
+    "file": "/srv/edge/routes/orders.conf",
+    "config": "/srv/edge/nginx.conf",
+    "checksum": "sha256:5873cdc70ac2ba9fe1d5b699450d65271bf362d0ee6c987b3acb841f0ae1ca64"
+  }
+}

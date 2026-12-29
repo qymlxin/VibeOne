@@ -1,0 +1,16 @@
+{
+  "project": "SHOP",
+  "environment": "live",
+  "kubernetes": "https://kubernetes.example",
+  "workspace": "https://delivery.example",
+  "port": 4320,
+  "rolloutSeconds": 300,
+  "image": {
+    "namespace": "shop",
+    "deployment": "orders",
+    "uid": "348811a6-b9cf-4ca4-8699-731652a8cbfb",
+    "container": "api",
+    "repository": "registry.example/shop/orders",
+    "package": "orders"
+  }
+}

@@ -1,0 +1,97 @@
+.follow-panel,
+.follow-list,
+.origin-field {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.follow-heading {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 5px;
+}
+.follow-panel .follow-heading h4 {
+  margin: 0;
+}
+.follow-panel .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--blue);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.follow-panel p,
+.dialog .origin-field p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 7px 0;
+  color: var(--dim);
+}
+.follow-more {
+  margin-top: 8px;
+}
+.follow-row {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  padding: 10px 0;
+}
+.follow-row + .follow-row {
+  border-top: 1px solid var(--line);
+}
+.follow-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--dim);
+}
+.follow-row small svg {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+.follow-row span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 550;
+  margin: 4px 0;
+}
+.follow-row span svg {
+  flex: none;
+  color: var(--quiet);
+}
+.follow-row:hover span {
+  color: var(--blue);
+}
+.follow-panel .follow-row span,
+.follow-panel .follow-row small:last-child {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.follow-panel .follow-row span svg {
+  display: none;
+}
+.origin-field {
+  background: var(--soft);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.origin-field span {
+  display: block;
+  margin: 5px 0;
+}
+.dialog .origin-field label {
+  margin-bottom: 0;
+}
+.dialog .origin-field input {
+  width: 100%;
+}

@@ -1,0 +1,140 @@
+{
+  "format": "io.vibeone.connections.v1",
+  "project": "FLEET",
+  "revision": "new",
+  "changes": [
+    {
+      "kind": "http",
+      "key": "resource/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "name": "Orders readiness",
+        "environment": "stage",
+        "owner": "Platform",
+        "url": "https://orders.example/readyz",
+        "auth": "no"
+      }
+    },
+    {
+      "kind": "kubeobject",
+      "key": "resource/orders-state",
+      "action": "add",
+      "values": {
+        "id": "orders-state",
+        "name": "Orders StatefulSet",
+        "environment": "stage",
+        "owner": "Platform",
+        "objectKind": "StatefulSet",
+        "url": "https://cluster.example:6443",
+        "namespace": "shop",
+        "objectName": "orders-db",
+        "uid": "cf379db1-f332-4ba8-b3f6-ad581a25630f"
+      }
+    },
+    {
+      "kind": "kubeobject",
+      "key": "resource/orders-agents",
+      "action": "add",
+      "values": {
+        "id": "orders-agents",
+        "name": "Orders DaemonSet",
+        "environment": "stage",
+        "owner": "Platform",
+        "objectKind": "DaemonSet",
+        "url": "https://cluster.example:6443",
+        "namespace": "shop",
+        "objectName": "collector",
+        "uid": "ca8596c9-a545-49e3-95c1-4741d98d4e49"
+      }
+    },
+    {
+      "kind": "kubeobject",
+      "key": "resource/orders-verify",
+      "action": "add",
+      "values": {
+        "id": "orders-verify",
+        "name": "Orders Job",
+        "environment": "stage",
+        "owner": "Platform",
+        "objectKind": "Job",
+        "url": "https://cluster.example:6443",
+        "namespace": "shop",
+        "objectName": "orders-verify",
+        "uid": "a2f26148-cce0-4d24-8c69-959a6736b6ef",
+        "maxAgeMinutes": "45"
+      }
+    },
+    {
+      "kind": "kubeobject",
+      "key": "resource/orders-data",
+      "action": "add",
+      "values": {
+        "id": "orders-data",
+        "name": "Orders PersistentVolumeClaim",
+        "environment": "stage",
+        "owner": "Platform",
+        "objectKind": "PersistentVolumeClaim",
+        "url": "https://cluster.example:6443",
+        "namespace": "shop",
+        "objectName": "orders-volume",
+        "uid": "880d6c63-79fb-4ea0-ad66-27c39df1587d"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-state",
+      "action": "add",
+      "values": {
+        "id": "orders-state",
+        "interval": "60",
+        "failures": "3",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-agents",
+      "action": "add",
+      "values": {
+        "id": "orders-agents",
+        "interval": "60",
+        "failures": "3",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-data",
+      "action": "add",
+      "values": {
+        "id": "orders-data",
+        "interval": "60",
+        "failures": "3",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "dependency",
+      "key": "dependency/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "dependsOn": "orders-state,orders-data"
+      }
+    },
+    {
+      "kind": "manual",
+      "key": "environment/stage",
+      "action": "add",
+      "values": {
+        "id": "stage",
+        "name": "Orders acceptance",
+        "checks": "orders-ready,orders-state,orders-agents,orders-verify,orders-data"
+      }
+    }
+  ]
+}

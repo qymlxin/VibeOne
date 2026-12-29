@@ -1,0 +1,21 @@
+# What informed the delivery workspace
+
+Reviewed on 2026-12-19. The starting point is [VibeOne `2820a8a`](https://github.com/qymlxin/VibeOne/tree/2820a8a). The README, desktop code and build jobs describe different generations. The shipped workspace still installs agent bridges. [Earlier operations design](https://github.com/qymlxin/VibeOne/tree/docs/remote-ops-design/docs/design/remote-ops) already identified resource binding, separation of credentials and audit as core concerns. Preserve these decisions, the [approved stacked mark](../../../assets/brand/README.md) and the compact two-theme experience.
+
+## Decisions from comparable tools
+
+- [Orca](https://github.com/stablyai/orca) at `13b9675` separates the issue list from worker updates. Studied the GitHub/Linear and orchestration previews and [sidebar split](https://github.com/stablyai/orca/blob/13b9675/src/renderer/src/components/sidebar/SidebarBotsSplit.tsx). Keep selection and scroll stable while filtering. Surface progress and the next decision in the selected record. Leave terminals and account handling out.
+
+- [Dimo, formerly VibeX](https://github.com/DimoADE/Dimo) separates worktrees and review. The old VibeX visual guide uses opaque surfaces and reserves its accent for selection. Give each requirement an isolated checkout shared by successive roles. Serialize writes and keep source, plan, tasks and release in one detail view. Avoid importing other agents’ sessions.
+
+- [Plane Intake](https://docs.plane.so/intake/overview) keeps untriaged requests out of planned work. Group related messages, preserve their origin and let a person decide what becomes a requirement. [Symphony’s spec](https://github.com/openai/symphony/blob/main/SPEC.md) separates issue state and attempts. Use bounded execution, visible failures, explicit retry and human handoff. Do not adopt its agent transport.
+
+- [Backstage](https://backstage.io/docs/features/software-catalog/) groups resources with owners. [Argo Rollouts](https://argo-rollouts.readthedocs.io/en/stable/features/analysis/) keeps analysis separate from rollout. Bind a service, owner and environment to each resource. A queued deploy, confirmation and healthy observation are three distinct facts. Missing data cannot pass a health gate.
+
+## Interface boundaries
+
+- [Codex SDK](https://developers.openai.com/codex/sdk/) and [TypeScript package](https://github.com/openai/codex/tree/main/sdk/typescript) expose thread execution, events, structured results and cancellation. Use those public calls. [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) provides `query`, [permission controls](https://code.claude.com/docs/en/agent-sdk/permissions) and cancellation. Use customer-owned API keys. See [Anthropic credential guidance](https://code.claude.com/docs/en/legal-and-compliance) and [isolation guidance](https://code.claude.com/docs/en/agent-sdk/secure-deployment). No third-party sign-in, billing proxy or promise that an account cannot be restricted.
+
+- [Feishu events](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/server-side-sdk/nodejs-sdk/handling-events) and [DingTalk Stream](https://github.com/open-dingtalk/dingtalk-tutorial-nodejs) support vendor-managed long connections. Keep them inbound. Verify [GitHub webhook signatures](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries) over raw bytes. A draft-only bot may use [Volcengine Ark](https://docs.volcengine.com/docs/ark/chat-api?lang=zh) or [Alibaba Cloud Model Studio](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope).
+
+- [CloudEvents](https://github.com/cloudevents/spec/blob/main/cloudevents/bindings/http-protocol-binding.md) for interoperable events. [Kubernetes](https://kubernetes.io/docs/reference/using-api/api-concepts/), [Prometheus](https://prometheus.io/docs/prometheus/latest/querying/api/), [Alertmanager](https://prometheus.io/docs/alerting/latest/configuration/), [Loki](https://grafana.com/docs/loki/latest/reference/loki-http-api/) and PostgreSQL for scoped probes or alerts. Restrict outbound destinations to operator configuration following [OWASP guidance](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).

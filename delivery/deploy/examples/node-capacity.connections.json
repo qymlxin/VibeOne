@@ -1,0 +1,71 @@
+{
+  "format": "io.vibeone.connections.v1",
+  "project": "HOST",
+  "revision": "new",
+  "changes": [
+    {
+      "kind": "http",
+      "key": "resource/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "name": "Orders readiness",
+        "environment": "stage",
+        "owner": "Platform",
+        "url": "https://orders.example/ready",
+        "auth": "no",
+        "assertion": "text",
+        "textValue": "ok"
+      }
+    },
+    {
+      "kind": "node",
+      "key": "resource/orders-volume",
+      "action": "add",
+      "values": {
+        "id": "orders-volume",
+        "name": "Orders root volume",
+        "environment": "stage",
+        "owner": "Platform",
+        "url": "https://node.example/metrics",
+        "checkMount": "yes",
+        "mountpoint": "/",
+        "minMemoryPercent": "5",
+        "minSpacePercent": "10",
+        "minInodesPercent": "10",
+        "auth": "yes"
+      }
+    },
+    {
+      "kind": "monitor",
+      "key": "monitor/orders-volume",
+      "action": "add",
+      "values": {
+        "id": "orders-volume",
+        "interval": "60",
+        "failures": "3",
+        "recoveries": "2",
+        "severity": "warning"
+      }
+    },
+    {
+      "kind": "dependency",
+      "key": "dependency/orders-ready",
+      "action": "add",
+      "values": {
+        "id": "orders-ready",
+        "dependsOn": "orders-volume"
+      }
+    },
+    {
+      "kind": "manual",
+      "key": "environment/stage",
+      "action": "add",
+      "values": {
+        "id": "stage",
+        "name": "Orders acceptance",
+        "checks": "orders-ready,orders-volume"
+      }
+    }
+  ]
+}

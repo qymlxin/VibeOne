@@ -1,0 +1,112 @@
+.queue-head:has(.rw-filter) {
+  container-type: inline-size;
+}
+.queue .rw-filter .filters {
+  justify-content: space-between;
+  gap: 4px;
+}
+@container (max-width:235px) {
+  .rw-filter .filters button {
+    padding-inline: 0;
+    font-size: 12px;
+  }
+}
+.rw-tools {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.rw-tools > .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--bad);
+}
+.rw-tools p {
+  font-size: 12px;
+  margin: 5px 0 0;
+  line-height: 1.75;
+  color: var(--dim);
+}
+.rw-notice {
+  margin: 20px 0;
+  padding: 15px 18px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.rw-heading,
+.rw-actor {
+  display: flex;
+  align-items: center;
+  gap: 6px 15px;
+  flex-wrap: wrap;
+}
+.rw-heading {
+  justify-content: space-between;
+}
+.rw-heading strong {
+  color: var(--ink);
+}
+.rw-actor,
+.rw-form .rw-ref,
+.rw-form small {
+  color: var(--dim);
+  font-size: 12px;
+}
+.rw-actor button.link {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.rw-notice .rw-reason {
+  color: var(--text);
+  margin: 6px 0;
+}
+.rw-form {
+  color: var(--text);
+  line-height: 1.65;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rw-form strong {
+  color: var(--ink);
+  display: block;
+  margin-top: 5px;
+  font-size: 15px;
+}
+.rw-form .rw-effect {
+  margin-top: 14px;
+  padding: 10px 15px;
+  background: var(--soft);
+  border-radius: 7px;
+}
+.rw-effect p:first-child {
+  margin-top: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+.rw-effect p + p {
+  margin-top: 4px;
+}
+.rw-form .form-fields label {
+  margin-bottom: 4px;
+}
+.rw-form [role='alert'] {
+  color: var(--bad);
+}
+.rw-form .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rw-form .danger.primary {
+  color: var(--bg);
+  background: var(--bad);
+}
+.rw-form .danger.primary:hover:enabled {
+  background: color-mix(in srgb, var(--bad) 88%, var(--ink));
+}

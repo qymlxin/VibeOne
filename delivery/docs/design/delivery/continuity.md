@@ -1,0 +1,9 @@
+# Identity, continuity and isolation checks
+
+A shared workstation may have several tabs open. Reuse the approved access screen and workspace at their current sizes, colors, focus order and states. Signing out in one tab removes all private surfaces and unsaved forms in the others. On another sign-in, fetch an independent workspace for that account. Verify the existing #access and #enterprise screens again before wiring this lifecycle. Browser tests must switch two tabs from editor to viewer and reject an old request racing a new cookie.
+
+Give each browser session a separate public revision. Include it in private query keys and check it on cookie-authenticated project requests and logout. A revision grants no access by itself. Use a [same-origin broadcast](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API) to request revalidation without exchanging credentials or user records. Recheck on focus and expiry as a fallback. Keep sensitive routes uncached and rotate the opaque session on login following [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+Use validated identities for [Fastify throttling](https://github.com/fastify/fastify-rate-limit). Unknown credentials share an address bucket. Healthy accounts, known machine credentials, health probes and a burst of invalid login attempts must not starve each other behind a proxy. Do not trust forwarded client addresses by default.
+
+Removing an inactive project must not halt lease expiry or block deliveries in other projects. Keep expired work auditable without contacting removed subscribers. Enforce policy checks again just before external effects. Use indexed existence checks for unresolved incidents. Do not collect private keys from nested checkout directories in a shared review.

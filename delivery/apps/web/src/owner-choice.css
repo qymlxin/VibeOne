@@ -1,0 +1,21 @@
+.owner-choice {
+  display: contents;
+}
+.owner-choice[data-shared] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+}
+.owner-choice[data-shared] > small {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  margin: 0;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.dialog .field-grid:has(.owner-choice[data-shared]) {
+  align-items: start;
+}

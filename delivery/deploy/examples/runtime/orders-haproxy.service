@@ -1,0 +1,15 @@
+[Unit]
+Description=VibeOne dedicated orders HTTP gateway
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/haproxy -W -db -f /srv/edge/orders.cfg
+ExecReload=/usr/bin/kill -USR2 $MAINPID
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

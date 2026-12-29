@@ -1,0 +1,208 @@
+.cm-pick,
+.cm-panel,
+.cm-count,
+.cm-links,
+.cm-empty,
+.cm-loss {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.cm-panel,
+.cm-pick details {
+  background: var(--soft);
+  border-radius: 7px;
+  padding: 0 12px;
+  margin: 12px 0;
+}
+.cm-panel > summary,
+.cm-pick summary,
+.cm-count,
+.cm-note,
+.cm-top {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.cm-panel > summary,
+.cm-pick summary {
+  list-style: none;
+  cursor: pointer;
+  color: var(--ink);
+  padding: 10px 0;
+  gap: 8px;
+}
+.cm-panel > summary::-webkit-details-marker,
+.cm-pick summary::-webkit-details-marker {
+  display: none;
+}
+.cm-panel svg,
+.cm-pick svg,
+.cm-links svg {
+  flex: none;
+}
+.cm-panel > summary > svg:last-child,
+.cm-pick summary > strong {
+  margin-left: auto;
+}
+.cm-pick summary > strong {
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--blue);
+}
+.cm-pick small,
+.cm-actor,
+.cm-note,
+.dialog .cm-pick p {
+  font-size: 12px;
+  color: var(--dim);
+}
+.cm-pick small {
+  font-weight: 400;
+}
+.cm-pick summary > span,
+.cm-count strong,
+.cm-top strong,
+.cm-links strong {
+  font-weight: 550;
+  color: var(--ink);
+}
+.cm-panel[open] > summary > svg:last-child,
+.cm-pick details[open] > summary > svg:last-child,
+.cm-links button[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.cm-count,
+.cm-note,
+.cm-top {
+  flex-wrap: wrap;
+}
+.cm-note {
+  padding-bottom: 9px;
+  justify-content: space-between;
+}
+.cm-title {
+  white-space: pre-wrap;
+  min-width: 0;
+  color: var(--text);
+  font-weight: 400;
+}
+.cm-top .cm-title {
+  flex: 1;
+  min-width: min(130px, 100%);
+}
+.cm-top {
+  align-items: baseline;
+}
+.cm-empty,
+.cm-loss {
+  font-size: 12px;
+  color: var(--warn);
+}
+.cm-loss {
+  margin: 8px 0;
+}
+.dialog .cm-pick p {
+  margin: 0 0 6px;
+  line-height: 1.6;
+}
+.cm-row,
+.dialog .cm-pick .cm-choice {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.dialog .cm-pick .cm-choice {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 400;
+}
+.dialog .cm-pick .cm-choice:hover {
+  background: var(--hover);
+}
+.dialog .cm-pick .cm-choice input[type='checkbox'] {
+  margin: 2px 0 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  flex: none;
+}
+.cm-choice > span {
+  min-width: 0;
+  flex: 1;
+}
+.cm-choice .cm-top {
+  justify-content: space-between;
+}
+.cm-links .link,
+.cm-note .link {
+  color: var(--blue);
+  font-size: 13px;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  line-height: inherit;
+  padding: 1px 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+.cm-links .cm-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cm-links ul {
+  margin: 5px 0 0 5px;
+  padding: 0 0 0 12px;
+  border-left: 2px solid var(--stroke);
+  list-style: none;
+}
+.cm-links li {
+  padding: 3px 0 6px;
+  min-width: 0;
+}
+.cm-links li > .link {
+  display: inline;
+  vertical-align: baseline;
+}
+.cm-links li > .link svg {
+  margin-left: 3px;
+  vertical-align: text-bottom;
+}
+.cm-links .rw-proof code,
+.cm-links .rw-proof summary {
+  color: var(--dim);
+  font-size: 12px;
+}
+.cm-links .rw-proof p {
+  margin: 4px 0;
+}
+.cm-links .rw-proof button {
+  font-size: 12px;
+}
+.cm-sr {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .cm-panel,
+  .cm-pick details {
+    padding-inline: 9px;
+  }
+  .cm-count,
+  .cm-panel > summary,
+  .cm-pick summary {
+    gap: 3px 6px;
+  }
+}

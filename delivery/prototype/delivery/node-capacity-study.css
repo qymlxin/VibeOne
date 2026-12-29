@@ -1,0 +1,53 @@
+.node-sample {
+  max-width: 760px;
+  margin: 6vh auto;
+  padding: 0 16px;
+}
+.node-sample .record,
+.node-sample-log .record {
+  padding: 16px 0;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.node-sample .clusters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.node-sample .badge,
+.node-sample-log .badge {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.node-sample .muted,
+.node-sample time {
+  color: var(--dim);
+  font-size: 12px;
+}
+.node-sample .badge.warn,
+.node-sample-log .badge.warn {
+  color: var(--warn);
+}
+.node-sample .badge.bad,
+.node-sample-log .badge.bad {
+  color: var(--bad);
+}
+.node-sample .badge.good,
+.node-sample-log .badge.good {
+  color: var(--ok);
+}
+.node-sample .muted,
+.node-sample p,
+.node-sample-log p {
+  margin: 6px 0 0;
+}
+.node-sample .row-controls {
+  margin-top: 12px;
+}
+.node-sample-log .record + .record {
+  border-top: 1px solid var(--line);
+}

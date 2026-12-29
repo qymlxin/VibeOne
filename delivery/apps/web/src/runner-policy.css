@@ -1,0 +1,73 @@
+.run-capacity {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.run-capacity header,
+.capacity-access,
+.capacity-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.run-capacity header {
+  justify-content: space-between;
+  color: var(--ink);
+}
+.run-capacity header small,
+.run-capacity .capacity-facts {
+  font-size: 12px;
+  color: var(--dim);
+}
+.run-capacity progress {
+  display: block;
+  border: none;
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  margin: 11px 0 8px;
+  border-radius: 6px;
+  background: var(--hover);
+  accent-color: var(--blue);
+}
+.run-capacity progress::-webkit-progress-bar {
+  background: var(--hover);
+}
+.run-capacity progress::-webkit-progress-value {
+  background: var(--blue);
+}
+.capacity-facts {
+  margin-top: 7px;
+}
+.capacity-facts b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  font-size: 13px;
+}
+.capacity-access:not(:empty),
+.capacity-warning {
+  font-size: 12px;
+  margin-top: 9px;
+}
+.capacity-access strong {
+  color: var(--blue);
+}
+.capacity-access svg {
+  vertical-align: -2px;
+}
+.capacity-warning {
+  color: var(--warn);
+}
+.run-capacity.run-capacity p {
+  font-size: 12px;
+  color: var(--dim);
+  margin: 8px 0 0;
+  line-height: 1.55;
+}

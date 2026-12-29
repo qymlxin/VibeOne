@@ -1,0 +1,30 @@
+.container-study .record {
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.container-study .clusters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.container-study .note {
+  padding: 12px 15px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text);
+}
+.container-study summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.container-study p {
+  margin: 6px 0 0;
+}
+.container-study .warn {
+  color: var(--warn);
+}

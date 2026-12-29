@@ -1,0 +1,336 @@
+.wire-editor,
+.wire-preview {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.wire-editor {
+  padding: 15px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--soft);
+  margin: 16px 0;
+}
+.wire-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wire-line > strong {
+  font-weight: 650;
+}
+.wire-grow {
+  flex: 1;
+  min-width: 0;
+}
+.wire-editor button,
+.wire-preview button {
+  color: var(--blue);
+  padding: 6px;
+  border-radius: 6px;
+  min-height: 30px;
+  font-weight: 600;
+}
+.wire-editor button:enabled:hover,
+.wire-preview button:enabled:hover {
+  background: var(--tint);
+}
+.wire-editor button:disabled {
+  color: var(--dim);
+}
+.wire-editor input,
+.wire-editor select,
+.wire-form input {
+  display: block;
+  background: var(--bg);
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  padding: 8px 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.wire-editor label,
+.dialog .wire-editor label,
+.wire-form label,
+.dialog .wire-form label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.wire-editor input,
+.wire-form input,
+.wire-editor select {
+  font-weight: 450;
+}
+.wire-editor .wire-pages select {
+  flex: 1;
+  width: 0;
+  font-size: 13px;
+  padding-right: 4px;
+}
+.wire-editor .wire-pages {
+  margin-top: 10px;
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+.wire-pages button {
+  color: var(--text);
+}
+.wire-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 7px;
+  margin-top: 8px;
+  align-items: center;
+}
+.wire-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 0 14px;
+}
+.wire-columns + label,
+.dialog .wire-columns + label {
+  margin-top: 2px;
+}
+.wire-editor p,
+.dialog .wire-editor p,
+.wire-guide,
+.dialog .wire-guide {
+  margin: 8px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+.wire-preview .wire-switch {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 8px;
+}
+.wire-switch button {
+  color: var(--dim);
+  font-size: 12px;
+  gap: 5px;
+  padding: 5px 9px;
+  min-height: 28px;
+}
+.wire-switch button[aria-pressed='true'] {
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 3px #11182718;
+}
+.wire-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: start;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px 14px;
+  margin: 14px 0;
+}
+.wire-device {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 3px 13px #0a173609;
+  container-type: inline-size;
+}
+.wire-chrome {
+  display: flex;
+  gap: 5px;
+  padding: 9px 16px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--dim);
+  border-bottom: 1px solid var(--line);
+}
+.wire-chrome i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--stroke);
+}
+.wire-chrome span {
+  margin-left: auto;
+}
+.wire-body {
+  padding: clamp(15px, 5cqi, 28px);
+}
+.wire-body .wire-title {
+  font-size: 18px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+.wire-body > p,
+.dialog .wire-body > p {
+  margin: 7px 0 18px;
+  color: var(--dim);
+  line-height: 1.5;
+  font-size: 13px;
+}
+.wire-device .wire-center {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--dim);
+  min-height: 175px;
+  padding: 16px;
+  text-align: center;
+}
+.wire-center svg {
+  color: var(--blue);
+}
+.wire-center.wire-error svg {
+  color: var(--bad);
+}
+.wire-values {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.wire-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.wire-form label,
+.dialog .wire-form label {
+  margin: 0;
+}
+.wire-summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.wire-summary > div {
+  padding: 14px;
+  border-radius: 7px;
+  background: var(--soft);
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.wire-summary span,
+.wire-list span {
+  color: var(--dim);
+  font-weight: 500;
+}
+.wire-summary strong {
+  font-size: 16px;
+}
+.wire-list {
+  gap: 7px;
+}
+.wire-list button {
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 12px;
+  min-width: 0;
+  color: var(--text);
+}
+.wire-list strong {
+  flex: 1;
+  text-align: right;
+}
+.wire-list button[aria-pressed='true'] {
+  background: var(--tint);
+  color: var(--blue);
+  border-color: var(--tint-line);
+}
+.wire-action {
+  margin-top: 20px;
+}
+.wire-preview .wire-submit {
+  background: var(--accent);
+  color: white;
+  padding: 8px 14px;
+  max-width: 100%;
+}
+.wire-preview .wire-submit:enabled:hover {
+  background: #264ebf;
+}
+.wire-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  inset-inline-size: 1px;
+  height: 1px;
+  overflow: hidden;
+  contain: strict;
+}
+.wire-measure .wire-device {
+  max-width: none;
+}
+.wire-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px 18px;
+  flex-wrap: wrap;
+  color: var(--dim);
+}
+.wire-progress span {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+  font-weight: 600;
+}
+.wire-progress svg {
+  border: 1px solid var(--stroke);
+  color: transparent;
+  border-radius: 50%;
+}
+.wire-progress span[data-pass='true'] {
+  color: var(--ok);
+}
+.wire-progress span[data-pass='true'] svg {
+  background: var(--ok);
+  color: var(--bg);
+  border-color: var(--ok);
+  padding: 1px;
+  stroke-width: 3;
+}
+.wire-preview [role='alert'] {
+  color: var(--bad);
+}
+@container (max-width:420px) {
+  .wire-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wire-list button {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .wire-line .wire-submit,
+  .wire-line .wire-submit:enabled {
+    width: 100%;
+  }
+}
+@media (max-width: 540px) {
+  .wire-stage {
+    padding: 8px;
+  }
+  .wire-editor {
+    padding: 10px;
+  }
+  .wire-switch button {
+    padding: 5px 7px;
+  }
+}

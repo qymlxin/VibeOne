@@ -1,0 +1,110 @@
+.feedback-form {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.dialog .feedback-form label {
+  margin: 10px 0;
+  font-weight: 500;
+}
+.dialog .feedback-form input,
+.dialog .feedback-form select {
+  width: 100%;
+  min-width: 0;
+}
+.dialog .feedback-form label.feedback-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.dialog .feedback-form .feedback-check input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.feedback-preview,
+.feedback-warning,
+.feedback-notice {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--tint);
+  margin-top: 12px;
+}
+.feedback-warning {
+  color: var(--red);
+}
+.feedback-preview strong,
+.feedback-history > div,
+.feedback-receipt > div,
+.feedback-history button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.feedback-preview strong {
+  font-size: 13px;
+  color: var(--blue);
+}
+.dialog .feedback-preview p {
+  margin: 7px 0 0;
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.dialog .feedback-help,
+.feedback-receipt small {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.feedback-focus:empty {
+  height: 1px;
+}
+.feedback-focus:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.feedback-form h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.feedback-history {
+  border-top: 1px solid var(--line);
+  margin-top: 18px;
+  padding-top: 14px;
+}
+.feedback-history > div,
+.feedback-receipt > div {
+  justify-content: space-between;
+}
+.feedback-history button {
+  font-size: 13px;
+}
+.feedback-receipt {
+  font-size: 13px;
+  margin-top: 9px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.feedback-receipt:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.feedback-receipt small {
+  display: block;
+  margin: 3px 0;
+}
+.feedback-receipt .bad {
+  color: var(--red);
+}
+.feedback-receipt code {
+  white-space: pre-wrap;
+}
+@media (max-height: 520px) {
+  .dialog .feedback-form label.feedback-check {
+    margin: 4px 0;
+  }
+}
