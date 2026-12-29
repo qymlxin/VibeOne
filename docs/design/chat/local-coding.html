@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VibeOne · 本机开发原型</title>
+<link rel="stylesheet" href="../../../apps/web/chat/palette.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,"PingFang SC",sans-serif;background:var(--bg);color:var(--fg)}
+button,textarea{font:inherit;color:inherit;background:none;border:none;cursor:pointer}textarea{cursor:text}
+button{border-radius:8px;padding:7px 10px}button:hover{background:var(--accent)}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.primary{background:var(--primary);color:var(--primary-fg)}.primary:hover{background:var(--primary);filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}aside{position:fixed;inset:0 auto 0 0;background:var(--sidebar);width:226px;padding:16px;border-right:1px solid var(--border)}
+.brand,.row,header {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.brand{font:650 18px/1.3 Manrope,sans-serif;letter-spacing:-.5px}
+aside p{color:var(--fg-muted);margin:28px 0 10px;font-size:12px}aside b{display:block;background:var(--selected);color:var(--selected-fg);padding:9px;border-radius:9px}
+header{justify-content:space-between;border-bottom:1px solid var(--border);padding:14px 20px}main{margin-left:226px}
+section{width:min(680px,calc(100% - 36px));margin:auto;padding:clamp(32px,21vh,245px) 0 30px}
+h1{font-size:25px;letter-spacing:-.5px;margin:0 0 19px;overflow-wrap:anywhere}
+.compose{border:1px solid var(--border-strong);border-radius:16px;box-shadow:var(--card-shadow);padding:10px;background:var(--surface)}
+.compose:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--selected)}
+textarea{resize:vertical;width:100%;padding:7px;display:block;outline:none;min-height:96px;font:15px/1.7 -apple-system,sans-serif}
+.compose textarea:focus-visible{outline:none}
+.actions{justify-content:space-between;margin-top:6px;font-size:13px}.actions span,small{color:var(--fg-muted)}
+.tips{margin:12px 0 24px;gap:6px}.tips button{font-size:13px;background:var(--bg-subtle);border:1px solid var(--border)}
+.tips button:hover{color:var(--selected-fg);background:var(--selected)}
+#tools{border-top:1px solid var(--border);padding-top:14px;gap:4px 8px}#tools button{color:var(--selected-fg);font-weight:550;padding-left:0}
+#notice{font-size:13px;color:var(--destructive)}dialog{width:min(390px,90%);border:1px solid var(--border);border-radius:16px;background:var(--popover);color:var(--fg);box-shadow:var(--popover-shadow)}
+dialog::backdrop{background:rgba(19,23,34,.3)}pre{font:13px/1.8 ui-monospace,monospace;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#diff div{padding:4px 8px}#diff div:first-child{background:color-mix(in srgb,var(--destructive) 9%,transparent);color:var(--destructive)}#diff div:last-child{background:var(--mint-bg);color:var(--mint-fg)}
+@media(max-width:760px){aside{display:none}main{margin:0}section{padding-top:64px}h1{font-size:21px}header{padding:12px 16px}}
+@media(max-width:395px){.tips{display:grid;grid-template-columns:1fr 1fr}.actions{gap:4px}button{padding:6px}}
+</style>
+<aside><div class="brand"><img width="28" alt="" src="../../../assets/brand/vibeone-app-icon.svg">VibeOne</div><p>项目</p><b>个人工作区</b><p>最近对话</p><small>还没有对话</small></aside>
+<main>
+<header>个人工作区 <small>本机开发 · 交互原型</small></header>
+<section id="start">
+<h1>在个人工作区开始对话</h1>
+<div class="compose">
+<textarea aria-label="起步草稿" placeholder="描述一个功能、粘贴报错，或先写下你的想法…" rows="3"></textarea>
+<div class="row actions"><button id="agents">本机智能体</button><span id="bytes"></span><button id="create" class="primary">新建对话</button></div>
+</div>
+<div class="row tips"><button>读懂代码</button><button>排查错误</button><button>审查变更</button><button>梳理需求</button></div>
+<p role="alert" id="notice"></p>
+<div class="row" id="tools"><button id="open">打开本机工具 ↗</button><small>文件、编辑、Git 和终端 · 目录单独授权</small></div>
+</section>
+<section id="edit" hidden>
+<h1>源码编辑</h1><div class="row actions"><strong>src/total.ts</strong><small>未保存</small></div>
+<pre id="original">const total = price * quantity</pre>
+<div id="review" hidden><p>打开时 → 待保存</p><pre id="diff"><div>− const total = price</div><div>+ const total = price * quantity</div></pre></div>
+<div class="row"><button id="back">返回</button><button id="compare">预览差异</button><button id="save" class="primary">保存文件</button></div>
+<p><small>保存前需要本机确认。原文件变化时停止保存。</small></p>
+</section>
+<section id="loading" hidden><div role="status">正在加载项目…</div></section>
+<section id="error" hidden><p role="alert">项目未同步，草稿已保留。</p><button id="retry">重试</button></section>
+</main>
+<dialog><form method="dialog"><h2 id="title">新建对话</h2><pre id="preview"></pre><button autofocus>返回</button></form></dialog>
+<script>
+const q=new URLSearchParams(location.search),$=s=>document.querySelector(s),draft=$('textarea')
+document.documentElement.classList.toggle('dark',q.has('dark')||matchMedia('(prefers-color-scheme:dark)').matches)
+const view=name=>document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==name)
+view(['edit','error','loading'].find(s=>q.has(s))||'start')
+const prompts=['请梳理入口、依赖与关键路径。','请帮我定位下面的报错。','请先只读评审以下变更。','请整理目标、用户故事和验收条件。']
+function refresh(){
+const limit=new TextEncoder().encode(draft.value).length>32000
+$('#create').disabled=limit
+$('#notice').textContent=limit?'草稿超过 32,000 字节，请缩短内容。':''
+}
+draft.oninput=refresh
+document.querySelectorAll('.tips button').forEach((b,i)=>b.onclick=()=>{draft.value+=(draft.value?'\n':'')+prompts[i];refresh();draft.focus()})
+function confirmStep(title,value){$('#title').textContent=title;$('#preview').textContent=value;$('dialog').showModal()}
+$('#agents').onclick=()=>confirmStep('本机智能体','单独选择本次执行目录。')
+$('#create').onclick=()=>confirmStep('新建对话',draft.value+'\n仅创建草稿，不发送。')
+draft.onkeydown=e=>{if(!e.isComposing&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();$('#create').click()}}
+$('#open').onclick=()=>view('edit')
+$('#back').onclick=()=>view('start')
+$('#save').onclick=()=>confirmStep('确认保存','原型不会写入文件。')
+$('#compare').onclick=()=>{const show=$('#review').hidden;$('#review').hidden=!show;$('#original').hidden=show;$('#compare').textContent=show?'继续编辑':'预览差异'}
+$('#retry').onclick=()=>view('start')
+</script>
+</html>

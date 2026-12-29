@@ -1225,3 +1225,6 @@ Resume with the 48-client Traefik first-wave delay. Distribution reviews and sig
 - Aligned the Host contract, operator documentation and handoff with desktop-only authorization, HTTP 412, shared private history and quit behavior. Verified local links across all 32 edited guides, designs and READMEs. Rust, Go and plugin checks passed.
 - After PR #5 merged, the main Mac job failed at the manual archive test. Reproduced 11 false failures in 100 real packaged Host launches. Designed and prototyped a bounded first-line check for the test only. All 46 split points and byte-wise input passed.
 - The manual ZIP fixture matches the exact readiness line across stream chunks, rejects invalid output and stops on timeout, exit or stream failure. The new check passed 100 real launches including 19 split lines. All 63 desktop tests and three complete manual ZIP runs passed. No application code changed.
+
+## Personal development · 29 December 2026 (UTC+8)
+- Preserve v0.4.0 as the complete pre-split snapshot. Prioritize personal coding, an optional Go Host, existing plugins, and intentional milestone packaging. A disposable reduced checkout built with 340 lock entries and passed 86 checks. Verified kickoff and editor prototypes in light and dark at 1320, 760 and 320 px with keyboard, cancellation and error states.
