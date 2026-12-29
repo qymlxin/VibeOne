@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   Archive,
   ChevronRight,
+  ClipboardList,
   Ellipsis,
   Inbox,
   LibraryBig,
@@ -28,7 +29,15 @@ import { DisplayList, organized, type Organization } from './organize.tsx'
 import { Brand } from './ui.tsx'
 
 type Destination =
-  'projects' | 'settings' | 'search' | 'archive' | 'inbox' | 'library' | 'apps' | 'team'
+  | 'requirements'
+  | 'projects'
+  | 'settings'
+  | 'search'
+  | 'archive'
+  | 'inbox'
+  | 'library'
+  | 'apps'
+  | 'team'
 type Tools = {
   writable: boolean
   personal: boolean
@@ -36,6 +45,7 @@ type Tools = {
   dialog: (to: Destination) => void
 }
 type NavigationProps = Tools & {
+  requirements: boolean
   admin: boolean
   home: boolean
   user: string
@@ -338,6 +348,16 @@ export function Navigation(props: NavigationProps) {
         >
           <UsersRound />
         </button>
+        {props.requirements && !expanded && (
+          <button
+            className="icon"
+            title="需求空间"
+            aria-label="需求空间"
+            onClick={() => dialog('requirements')}
+          >
+            <ClipboardList />
+          </button>
+        )}
         <button
           className="icon"
           aria-label="已归档对话"
@@ -408,6 +428,13 @@ export function Navigation(props: NavigationProps) {
             <span className="cut">{project.name}</span>
             <ChevronRight size={13} />
           </button>
+          {props.requirements && (
+            <button className="vo-requirements" onClick={() => dialog('requirements')}>
+              <ClipboardList />
+              <span className="grow">需求空间</span>
+              <ChevronRight size={13} />
+            </button>
+          )}
           <button className="vo-find" aria-label="搜索" onClick={() => dialog('search')}>
             <Search />
             <span className="grow">搜索对话</span>

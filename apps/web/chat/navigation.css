@@ -122,6 +122,22 @@
   border: 1px solid transparent;
   font-size: 13px;
 }
+.vo-sessions .vo-requirements {
+  flex: none;
+  margin: 10px 1px 0;
+  padding: 7px 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.vo-requirements svg:first-child {
+  color: var(--selected-fg);
+}
+.vo-requirements svg:last-child {
+  color: var(--fg-muted);
+}
+.vo-sessions .vo-requirements + .vo-find {
+  margin-top: 6px;
+}
 .vo-sessions .vo-find:hover {
   border-color: var(--border-strong);
 }

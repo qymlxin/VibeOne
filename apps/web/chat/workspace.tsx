@@ -67,7 +67,9 @@ const Library = lazy(() => import('./library.tsx').then((m) => ({ default: m.Lib
 const Reference = lazy(() => import('./reference.tsx').then((m) => ({ default: m.Reference })))
 const NodeSetup = lazy(() => import('./node-setup.tsx'))
 const Teams = lazy(() => import('./teams.tsx'))
+const Requirements = lazy(() => import('./requirements/index.tsx'))
 const titles = {
+  requirements: '需求空间',
   compare: '选择对照对话',
   team: '团队预设',
   start: '新建对话',
@@ -149,6 +151,10 @@ export function Workspace({
   const [team, setTeam] = useState('chats')
   const [id, chooseSession] = useState(''),
     [home, setHome] = useState(false)
+  const [requirements, showRequirements] = usePref('requirements', 'shown')
+  const [seed, setSeed] = useState('')
+  const [planDraft, setPlanDraft] = useState('')
+  const closeRequirements = useRef<(() => boolean) | null>(null)
   const [quotation, quote] = useState('')
   const [source, setSource] = useState<Excerpt>()
   const quotationField = useRef<HTMLTextAreaElement>(null)
@@ -203,7 +209,7 @@ export function Workspace({
   const session = home
     ? undefined
     : (sessions.find((s) => s.id === id) ?? (drafts.intro.trim() ? undefined : active[0]))
-  const intro = !home && !session && drafts.intro.trim() ? drafts.intro : ''
+  const intro = planDraft || (!home && !session && drafts.intro.trim() ? drafts.intro : '')
   const invalidIntro = introIssue(intro)
   const sid = session?.id
   const origin = sid && !session?.archived ? drafts.sources.get(sid) : undefined
@@ -306,6 +312,8 @@ export function Workspace({
     if (lock.current) return
     arrangedRow.current = focusKey
     if (!next || next === 'apps') apps.clear()
+    if (next !== 'requirements') setSeed('')
+    if (next !== 'start' && next !== 'team' && next !== 'firstMember') setPlanDraft('')
     if (next !== 'fork') quote('')
     if (next !== 'fork') setSource(undefined)
     setModal(next)
@@ -332,7 +340,7 @@ export function Workspace({
     // Called only after a session or team receipt. The draft stays off the wire.
     if (intro) {
       drafts.data.set(newId, { text: intro })
-      if (drafts.intro === intro) drafts.intro = ''
+      if (!planDraft && drafts.intro === intro) drafts.intro = ''
     }
     open(newId)
   }
@@ -551,6 +559,7 @@ export function Workspace({
   const sidebar = (
     <Navigation
       key={pid}
+      requirements={requirements === 'shown'}
       {...utility}
       {...{
         admin,
@@ -990,10 +999,27 @@ export function Workspace({
                 ? returnToRow
                 : undefined
             }
-            close={() => dialog()}
+            close={() => {
+              if (modal !== 'requirements' || closeRequirements.current?.() !== false) dialog()
+            }}
             error={error}
             busy={busy}
           >
+            {modal === 'requirements' && requirements === 'shown' && (
+              <Feature loading={<p role="status">加载需求空间…</p>}>
+                <Requirements
+                  key={pid}
+                  {...{ host, project, seed }}
+                  guard={closeRequirements}
+                  close={() => dialog()}
+                  start={(text) => {
+                    if (!writable || lock.current) return
+                    setPlanDraft(text)
+                    start()
+                  }}
+                />
+              </Feature>
+            )}
             {(modal === 'apps' ||
               modal === 'activity' ||
               modal === 'commands' ||
@@ -1171,6 +1197,17 @@ export function Workspace({
                       ? '新对话使用独立上下文。确认成员后，引用将放入新草稿。'
                       : '请填写有效内容并检查长度。'}
                 </small>
+                {requirements === 'shown' && (
+                  <button
+                    disabled={!canQuote || busy}
+                    onClick={() => {
+                      setSeed(quotation)
+                      dialog('requirements')
+                    }}
+                  >
+                    将核对后的引用转为需求
+                  </button>
+                )}
                 <Start
                   initial={preferred?.id ?? 'steward'}
                   {...{ agents, apply, busy }}
@@ -1195,8 +1232,10 @@ export function Workspace({
                     const member = cache
                       .getQueryData<Space>(['space', pid])
                       ?.agents.find((a) => a.id === id)
-                    if (member) start(member)
-                    else notify('成员已创建。请刷新后选择新成员。')
+                    if (member) {
+                      setPlanDraft(planDraft)
+                      start(member)
+                    } else notify('成员已创建。请刷新后选择新成员。')
                   }}
                   {...{ agents, apply, busy }}
                 />
@@ -1499,6 +1538,14 @@ export function Workspace({
                   ))}
                 </div>
                 <AppearanceEditor agents={space.data?.agents} />
+                <label className="row">
+                  <input
+                    type="checkbox"
+                    checked={requirements === 'shown'}
+                    onChange={(e) => showRequirements(e.target.checked ? 'shown' : 'hidden')}
+                  />
+                  显示需求空间
+                </label>
                 <label className="row">
                   <input
                     type="checkbox"
