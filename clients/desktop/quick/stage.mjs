@@ -1,31 +1,21 @@
 import { build } from 'esbuild'
 import { execFileSync } from 'node:child_process'
 import { constants } from 'node:fs'
-import {
-  cp,
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { isBuiltin } from 'node:module'
+import { cp, copyFile, mkdir, mkdtemp, readFile, realpath, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { claudeManifests } from '../../../scripts/chat-node-kit.mjs'
-import { lockedFiles, tree } from './integrity.mjs'
+import { runnerInventory, tree } from './integrity.mjs'
 
 const source = fileURLToPath(new URL('./', import.meta.url))
-const copy = async (from, to) => {
-  await tree(from)
+const copy = async (from, to, files) => {
   await cp(from, to, {
     recursive: true,
     errorOnExist: true,
     force: false,
     mode: constants.COPYFILE_FICLONE,
   })
+  await tree(to, files)
 }
 const json = async (file) => JSON.parse(await readFile(file, 'utf8'))
 
@@ -53,32 +43,31 @@ async function emptyRepository(resource) {
   }
 }
 
-// Stage only the public, locked npm packages the current platform needs.
-// SDK modules and their published runtimes stay outside the VibeOne bundle.
-export async function stageSdk(resource) {
-  const root = await realpath(join(source, '../../..'))
-  const runner = join(resource, 'runner'),
-    optionalDir = join(resource, 'optional')
-  const manifest = join(optionalDir, 'manifest')
-  await mkdir(manifest, { recursive: true })
-  const modules = join(runner, 'node_modules')
-  await mkdir(join(modules, '@openai'), { recursive: true })
+// Copy both root JS distributions unchanged. Their native runtime packages
+// are siblings in the build checkout and are never desktop inputs.
+const official = ['@openai/codex-sdk', '@anthropic-ai/claude-agent-sdk']
+export async function stageSdk(resource, root = join(source, '../../..')) {
+  root = await realpath(root)
+  const runner = join(resource, 'runner')
   const lock = await json(join(root, 'package-lock.json'))
-  for (const id of [
-    '@openai/codex-sdk',
-    '@openai/codex',
-    '@openai/codex-' + process.platform + '-' + process.arch,
-  ]) {
-    const from = join(root, 'node_modules', id)
-    const spec = lock.packages['node_modules/' + id]
+  for (const id of official) {
+    const relative = 'node_modules/' + id
+    const from = join(root, relative)
+    const spec = lock.packages[relative]
+    const files = await tree(from)
     const actual = await json(join(from, 'package.json'))
-    if (!spec.integrity || spec.version !== actual.version || (spec.name ?? id) !== actual.name)
-      throw Error('Unexpected Codex installation')
-    await copy(from, join(modules, id))
+    if (
+      !/^sha512-[A-Za-z0-9+/]{86}==$/.test(spec?.integrity) ||
+      spec.version !== actual.version ||
+      id !== actual.name ||
+      spec.resolved !==
+        'https://registry.npmjs.org/' + id + '/-/' + id.split('/')[1] + '-' + spec.version + '.tgz'
+    )
+      throw Error('Unexpected SDK installation')
+    await copy(from, join(runner, relative), files)
   }
-  await copyFile(join(root, 'node_modules/zod/LICENSE'), join(resource, 'zod-LICENSE.txt'))
+  await copyFile(join(root, 'node_modules/zod/LICENSE'), join(runner, 'zod-LICENSE.txt'))
   const worker = join(runner, 'worker.cjs')
-  const official = ['@openai/codex-sdk', '@anthropic-ai/claude-agent-sdk']
   const result = await build({
     absWorkingDir: root,
     entryPoints: ['apps/runner/personal/worker.ts'],
@@ -92,42 +81,25 @@ export async function stageSdk(resource) {
     target: 'node22',
   })
   const paths = Object.keys(result.metafile.inputs)
-  if (paths.some((p) => !/^apps\/runner\/(?:personal|chat)\/|^node_modules\/zod\//.test(p)))
+  if (
+    paths.some(
+      (p) =>
+        p !== 'clients/desktop/quick/detect.mjs' &&
+        !/^apps\/runner\/(?:personal|chat)\/|^node_modules\/zod\//.test(p),
+    )
+  )
     throw Error('Unexpected worker input')
   const entries = Object.values(result.metafile.outputs)[0].imports
+  for (const { path, kind, external } of entries) {
+    if (isBuiltin(path)) continue
+    if (!external || !official.includes(path) || kind !== 'dynamic-import')
+      throw Error('Unexpected worker external dependency')
+  }
   for (const sdk of official) {
     if (
       !entries.some((item) => item.path === sdk && item.kind === 'dynamic-import' && item.external)
     )
       throw Error('SDK must stay a lazy external dependency')
   }
-  const npm = join(source, 'installer/node_modules/npm')
-  if (
-    (await json(join(npm, 'package.json'))).version !==
-    (await json(join(source, 'installer/package.json'))).dependencies.npm
-  )
-    throw Error('Unexpected installer version')
-  await copy(npm, join(optionalDir, 'npm'))
-  const claude = await claudeManifests()
-  for (const [name, data] of claude) await writeFile(join(manifest, name), data, { flag: 'wx' })
-  await writeFile(join(manifest, '.vibeone-claude'), '', { flag: 'wx' })
-  const base = await tree(runner)
-  const files = await lockedFiles(root, JSON.parse(claude.get('package-lock.json')))
-  if (
-    !Object.hasOwn(
-      files,
-      'node_modules/@anthropic-ai/claude-agent-sdk-' +
-        process.platform +
-        '-' +
-        process.arch +
-        '/claude',
-    )
-  )
-    throw Error('Platform missing from optional SDK inventory')
-  return {
-    base,
-    optional: await tree(optionalDir),
-    complete: { ...base, ...(await tree(manifest)), ...files },
-    scratch: await emptyRepository(resource),
-  }
+  return { base: await runnerInventory(runner), scratch: await emptyRepository(resource) }
 }

@@ -10,13 +10,12 @@ const checkFlag = (stat) => Boolean(stat.mode & 0o111)
 
 // Check the complete name set before opening any content. Neither unexpected
 // files nor symlink targets are read, including inside a damaged installation.
-async function collect(base, prefix, out, omitNested) {
+async function collect(base, prefix, out) {
   const folder = join(base, prefix)
   check((await lstat(folder)).isDirectory())
   for (const entry of await readdir(folder, { withFileTypes: true })) {
-    if (omitNested && entry.name === 'node_modules') continue
     const path = join(prefix, entry.name)
-    if (entry.isDirectory()) await collect(base, path, out, omitNested)
+    if (entry.isDirectory()) await collect(base, path, out)
     else {
       check(entry.isFile())
       out.push(path)
@@ -63,7 +62,7 @@ async function inventory(base, paths, expected, signal) {
     }
   }
   paths.sort()
-  // Bound file descriptors, including when checking the optional npm tree.
+  // Keep the number of open descriptors bounded.
   await Promise.all(Array.from({ length: 8 }, next))
   return Object.fromEntries(entries)
 }
@@ -71,28 +70,43 @@ async function inventory(base, paths, expected, signal) {
 export async function tree(base, expected, signal) {
   const paths = []
   check((await realpath(base)) === base)
-  await collect(base, '', paths, false)
+  await collect(base, '', paths)
   return inventory(base, paths, expected, signal)
 }
 
-// At build time reconstruct the same flat and nested placements as npm ci
-// without including other workspaces, .bin links or foreign OS packages.
-export async function lockedFiles(root, lock) {
-  const paths = []
-  for (const [name, entry] of Object.entries(lock.packages)) {
-    if (
-      !name ||
-      (entry.os && !entry.os.includes(process.platform)) ||
-      (entry.cpu && !entry.cpu.includes(process.arch))
-    )
-      continue
-    const folder = join(root, name)
-    check(
-      name.startsWith('node_modules/') &&
-        !name.split('/').includes('..') &&
-        (await realpath(folder)) === folder,
-    )
-    await collect(root, name, paths, true)
+// Only the two reviewed JavaScript distributions can sit next to the worker.
+// A new platform bundle or executable must not slip in during an SDK upgrade.
+export async function runnerInventory(root) {
+  const files = await tree(root)
+  const codex = 'node_modules/@openai/codex-sdk/'
+  const claude = 'node_modules/@anthropic-ai/claude-agent-sdk/'
+  for (const name of [
+    'worker.cjs',
+    'zod-LICENSE.txt',
+    codex + 'package.json',
+    codex + 'dist/index.js',
+    codex + 'LICENSE',
+    claude + 'package.json',
+    claude + 'sdk.mjs',
+    claude + 'LICENSE.md',
+  ])
+    check(Object.hasOwn(files, name))
+  for (const [name, [, executable]] of Object.entries(files)) {
+    check(!executable)
+    if (name === 'worker.cjs' || name === 'zod-LICENSE.txt') continue
+    if (name.startsWith(codex))
+      check(
+        /^(?:LICENSE|README\.md|package\.json|dist\/index\.(?:js(?:\.map)?|d\.ts))$/.test(
+          name.slice(codex.length),
+        ),
+      )
+    else
+      check(
+        name.startsWith(claude) &&
+          /^(?:LICENSE\.md|README\.md|package\.json|manifest(?:\.zst)?\.json|(?:sdk|bridge|testing|core|core-[\w-]+|browser-sdk|extractFromBunfs|agentSdkTypes|sdk-tools)\.(?:js|mjs|d\.ts))$/.test(
+            name.slice(claude.length),
+          ),
+      )
   }
-  return inventory(root, paths)
+  return files
 }

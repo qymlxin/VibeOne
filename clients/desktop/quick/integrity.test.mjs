@@ -11,9 +11,9 @@ import {
   rm,
   unlink,
 } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { tree, lockedFiles } from './integrity.mjs'
+import { tree, runnerInventory } from './integrity.mjs'
 
 async function dir(t) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'vo-sdk-')))
@@ -47,18 +47,44 @@ test('a component cannot gain files, links or changed executable bits', async (t
   await unlink(file)
   await assert.rejects(tree(pkg, expected))
 })
-test('nested package files must be reviewed separately', async (t) => {
-  const base = await dir(t),
-    direct = 'node_modules/kit',
-    nested = direct + '/node_modules/nested'
-  await mkdir(join(base, nested), { recursive: true })
-  for (const name of [direct, nested]) await writeFile(join(base, name, 'entry.js'), 'export {}')
-  const lock = { packages: { '': {}, [direct]: {}, 'node_modules/foreign': { os: ['other'] } } }
-  const one = await lockedFiles(base, lock)
-  assert.deepEqual(Object.keys(one), [direct + '/entry.js'])
-  await assert.rejects(tree(base, one))
-  lock.packages[nested] = {}
-  const both = await lockedFiles(base, lock)
-  await tree(base, both)
-  await assert.rejects(tree(base, both, AbortSignal.abort()))
+test('the runner contains both JavaScript SDKs without nested packages or executables', async (t) => {
+  const root = await dir(t)
+  const openai = join(root, 'node_modules/@openai/codex-sdk')
+  const anthropic = join(root, 'node_modules/@anthropic-ai/claude-agent-sdk')
+  await mkdir(join(openai, 'dist'), { recursive: true })
+  await mkdir(anthropic, { recursive: true })
+  for (const path of [
+    join(root, 'worker.cjs'),
+    join(root, 'zod-LICENSE.txt'),
+    join(openai, 'package.json'),
+    join(openai, 'LICENSE'),
+    join(openai, 'dist/index.js'),
+    join(anthropic, 'package.json'),
+    join(anthropic, 'LICENSE.md'),
+    join(anthropic, 'sdk.mjs'),
+  ])
+    await writeFile(path, 'fixture')
+  const inventory = await runnerInventory(root)
+  assert.deepEqual(inventory, await tree(root))
+  await assert.rejects(tree(root, inventory, AbortSignal.abort()))
+  for (const extra of [
+    'node_modules/@openai/codex/bin/codex.js',
+    'node_modules/@openai/codex-darwin-arm64/vendor/bin/codex',
+    'node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64/claude',
+    'node_modules/@anthropic-ai/claude-agent-sdk/node_modules/npm/bin/npm-cli.js',
+    'node_modules/@anthropic-ai/claude-agent-sdk/claude',
+    'node_modules/@anthropic-ai/claude-agent-sdk/cli.js',
+    'node_modules/npm/bin/npm-cli.js',
+  ]) {
+    const file = join(root, extra)
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, 'a different runtime')
+    await assert.rejects(runnerInventory(root), /sdk/)
+    await unlink(file)
+  }
+  const sdk = join(anthropic, 'sdk.mjs')
+  await chmod(sdk, 0o755)
+  await assert.rejects(runnerInventory(root), /sdk/)
+  await unlink(sdk)
+  await assert.rejects(runnerInventory(root), /sdk/)
 })

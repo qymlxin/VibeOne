@@ -83,7 +83,6 @@ jobs:
           cache: npm
           cache-dependency-path: |
             clients/desktop/package-lock.json
-            clients/desktop/quick/installer/package-lock.json
             package-lock.json
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - run: npm ci
@@ -190,7 +189,6 @@ jobs:
           cache: npm
           cache-dependency-path: |
             clients/desktop/package-lock.json
-            clients/desktop/quick/installer/package-lock.json
             package-lock.json
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - run: npm ci
@@ -213,9 +211,9 @@ jobs:
           npm run desktop:assemble
           node clients/desktop/verify-workbench.mjs --packaged --release-host
           node clients/desktop/verify-workbench.mjs --packaged --manual-zip
-      - name: Verify personal desktop consent, clean launch and optional SDK lifecycle
-        run: npm run verify:personal -- --install
-      - name: Build and reopen the signed apps on one read-only disk image
+      - name: Verify desktop mode switching, consent and installed agent selection
+        run: npm run verify:personal
+      - name: Build and reopen the signed app on a read-only disk image
         working-directory: .
         run: npm run package:mac -- --output "$RUNNER_TEMP/macos"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
