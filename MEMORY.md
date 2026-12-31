@@ -56,3 +56,7 @@ Read the latest entries first. Design and validate before coding, including the 
 - The second 0.5.1 main run exposed leftover restore output after duplicate Jobs. A delayed source read reproduced it. Reserve and recheck the empty volume before verification, keep partial work and require the command and regression test together for an unpublished packaging repair. All 252 modeled interleavings had one publisher.
 - Reserve the target before asynchronous reads, recheck after acquisition and keep the original exclusive link. Only release the current empty reservation on failed verification. All 865 delivery tests passed, including delayed and interrupted restores. Six processes made 120 attempts on 20 disposable volumes. Each retained just one database.
 - Allow the existing recovery command and its existing regression test to change only together during an explicit unpublished packaging retry. Reject removals, unpaired fixes, app code and unrelated commands. All 120 root unit tests passed, including disposable Git histories. Workflow lint and bilingual link checks passed.
+
+## One desktop · 31 December 2026 (UTC+8)
+
+- [One desktop](docs/design/chat/one-desktop.md) replaces the connection folder in new builds and keeps the existing release intact. Tested 18 prototype flows. Use an offline local or remote picker, isolated sessions, optional web retention and explicit local executable selection through the two SDKs. No version increase.
