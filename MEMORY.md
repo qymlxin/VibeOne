@@ -60,3 +60,4 @@ Read the latest entries first. Design and validate before coding, including the 
 ## One desktop · 31 December 2026 (UTC+8)
 
 - [One desktop](docs/design/chat/one-desktop.md) replaces the connection folder in new builds and keeps the existing release intact. Tested 18 prototype flows. Use an offline local or remote picker, isolated sessions, optional web retention and explicit local executable selection through the two SDKs. No version increase.
+- The 0.5.1 release page now has full Chinese and English notes and bilingual asset labels. Verified the signed-out page, six browser layouts and stable IDs, bytes and URLs for all 18 assets across 0.5.0 and 0.5.1. Keep releases accurate to their tagged code.

@@ -67,3 +67,9 @@ sha256sum -c SHA256SUMS
 ```
 
 On Mac use `shasum -a 256 -c SHA256SUMS`. Extract only the four files from the final `VibeOne-v<version>-<full commit>-<attempt>` artifact. Upload them individually to the draft for that tag. Check each name, digest and size before publishing. Omit the outer CI ZIP and internal digests. Preserve prior tags and download URLs. See the [distribution design](../design/chat/distribution.md).
+
+## Bilingual release notes
+
+Use [0.5.1](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1) as a layout example. Use the tag for the title. Start the body with the product and version, the primary platform links and a jump to English. Write complete **中文** and **English** sections. Group actual changes under features, improvements and fixes. Include the same download table, prerequisites, upgrade and signing notes, verification and versioned guides in each language. Explain which tools are optional. Finish with the comparison and successful build.
+
+Give each asset a short label with the platform, architecture, purpose in both languages and file type. Check links and both layouts signed out. When correcting release text, preserve the tag, binary contents, asset IDs, filenames and URLs. Avoid describing changes that only exist on the development branch.
