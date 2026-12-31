@@ -9,6 +9,7 @@ export async function addPersonal({ root, dir, stage }) {
   await mkdir(quick)
   for (const file of [
     'entry.mjs',
+    'workspace.mjs',
     'access.mjs',
     'checkout.mjs',
     'bridge.cjs',

@@ -222,3 +222,33 @@ export async function launchHost(
     disable: () => exchange('disabled', { action: 'disable' }),
   }
 }
+
+// Keep the app lock and Chromium metadata independent of Host selection.
+// Do not migrate or copy local tool settings between different entry points.
+function ownedDirectory(path) {
+  if (!lstatSync(path, { throwIfNoEntry: false })) mkdirSync(path, { mode: 0o700 })
+  const stat = lstatSync(path)
+  requireValid(
+    stat.isDirectory() &&
+      stat.uid === process.getuid() &&
+      !(stat.mode & 0o022) &&
+      realpathSync(path) === path,
+  )
+  return path
+}
+function support(home) {
+  requireValid(isAbsolute(home) && home !== '/' && home === realpathSync(home))
+  const library = ownedDirectory(join(home, 'Library'))
+  return ownedDirectory(join(library, 'Application Support'))
+}
+export function shellProfile(home) {
+  return privateDirectory(join(support(home), 'VibeOne Desktop'), true)
+}
+export function toolProfile(home, target, config) {
+  if (target.mode === 'remote') return ownedDirectory(join(support(home), 'VibeOne Connect'))
+  if (target.mode === 'local') return config.profile
+  requireValid(target.mode === 'web' && typeof target.keep === 'boolean')
+  return target.keep
+    ? privateDirectory(join(config.data, 'desktop-local'), true)
+    : ownedDirectory(join(config.data, 'desktop'))
+}
