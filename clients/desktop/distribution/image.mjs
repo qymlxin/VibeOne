@@ -1,16 +1,17 @@
-// Package the two independently tested clients without changing their signed bundles.
+// Package only the tested, signed desktop app. Independent clients stay in
+// development and compatibility checks, outside the public disk image.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   accessSync,
   constants,
-  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
+  readdirSync,
   readlinkSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
@@ -20,6 +21,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { verifyAppleSilicon } from './architecture.mjs'
+import { runnerInventory } from '../quick/integrity.mjs'
 import {
   packages,
   verifyChecksum,
@@ -27,40 +29,10 @@ import {
   writeChecksum,
 } from '../../../scripts/release-files.mjs'
 
-if (process.platform !== 'darwin' || process.arch !== 'arm64')
-  throw Error('Build the macOS image on Apple Silicon')
-const { values } = parseArgs({ options: { input: { type: 'string' }, output: { type: 'string' } } })
-const here = fileURLToPath(new URL('.', import.meta.url))
-const input = resolve(values.input ?? join(here, '../dist'))
-const output = resolve(values.output ?? join(here, '../../../dist/macos'))
-if (existsSync(output)) throw Error('Choose a new output directory: ' + output)
-const release = await version()
-const sources = ['VibeOne-personal-mac.zip', 'VibeOne-manual-mac.zip']
-for (const file of sources) await verifyChecksum(join(input, file))
-
-mkdirSync(dirname(output), { recursive: true })
-const work = mkdtempSync(join(dirname(output), '.macos-'))
-const mount = join(work, 'volume')
-const staging = join(work, 'publish')
-const sparse = join(work, 'installer.sparseimage')
-const image = join(staging, packages.macos)
-const main = join(work, 'VibeOne.app')
-const manual = join(work, 'VibeOne Personal')
-const runtime = join(manual, 'runtime')
-const app = join(mount, 'VibeOne.app')
-const connect = join(mount, 'VibeOne Connect')
-const target = join(connect, 'runtime')
-const files = new Map([
-  ['Connect to Server.command', join(here, '../personal/Connect.command')],
-  ['Start Local Web.command', join(manual, 'Start.command')],
-  ['Start Local Web and Keep Data.command', join(manual, 'Start-with-local-data.command')],
-  ['README.md', join(here, 'README.md')],
-  ['README.zh-CN.md', join(here, 'README.zh-CN.md')],
-])
 const run = (name, ...args) => execFileSync('/usr/bin/' + name, args, { encoding: 'utf8' })
 const disk = (...args) => run('hdiutil', ...args, '-quiet')
 
-function withVolume(file, readOnly, callback) {
+async function withVolume(file, mount, readOnly, callback) {
   disk(
     'attach',
     '-nobrowse',
@@ -71,88 +43,117 @@ function withVolume(file, readOnly, callback) {
     file,
   )
   try {
-    assert.notEqual(statSync(mount).dev, statSync(work).dev)
-    callback()
+    assert.notEqual(statSync(mount).dev, statSync(dirname(mount)).dev)
+    await callback()
   } finally {
     disk('detach', mount)
   }
 }
 
-function verifyApp(dir, id) {
-  const plist = join(dir, 'Contents/Info.plist')
-  const field = (key) => run('plutil', '-extract', key, 'raw', plist).trim()
-  assert.equal(field('CFBundleIdentifier'), id)
-  assert.equal(field('CFBundleShortVersionString'), release)
-  verifyAppleSilicon(join(dir, 'Contents/MacOS/VibeOne'))
-  run('codesign', '--verify', '--deep', '--strict', dir)
-  accessSync(join(dir, 'Contents/Resources/vibeone-tools'), constants.X_OK)
-}
-
-function assemble() {
-  run('ditto', main, app)
-  symlinkSync('/Applications', join(mount, 'Applications'))
-  const contents = join(target, 'VibeOne.app/Contents')
-  mkdirSync(contents, { recursive: true })
-  // APFS clones share identical framework blocks while preserving independent files.
-  execFileSync('/bin/cp', ['-cR', join(app, 'Contents/Frameworks'), contents])
-  run('rsync', '-ac', '--inplace', '--no-whole-file', '--delete', runtime + '/', target + '/')
-  for (const [name, source] of files) copyFileSync(source, join(connect, name))
-}
-
-function verify() {
-  assert.equal(readlinkSync(join(mount, 'Applications')), '/Applications')
-  for (const [src, dest] of [
-    [main, app],
-    [runtime, target],
+export async function verifyImageLayout(volume) {
+  const root = realpathSync(volume)
+  const visible = readdirSync(root)
+    .filter((name) => !name.startsWith('.'))
+    .sort()
+  assert.deepEqual(visible, ['Applications', 'VibeOne.app'])
+  assert.equal(readlinkSync(join(root, 'Applications')), '/Applications')
+  const personal = join(root, 'VibeOne.app/Contents/Resources/personal')
+  assert.equal(realpathSync(personal), personal)
+  assert.deepEqual(readdirSync(personal).sort(), [
+    'empty-repository',
+    'runner',
+    'vibeone-local',
+    'web',
+  ])
+  for (const [name, mode] of [
+    ['vibeone-local', constants.X_OK],
+    ['web/index.html', constants.R_OK],
   ]) {
-    // Dry run compares file checksums, permissions, symlinks and extra files.
-    assert.equal(run('rsync', '-rclpni', '--delete', src + '/', dest + '/'), '')
+    const file = join(personal, name)
+    assert.ok(lstatSync(file).isFile())
+    accessSync(file, mode)
   }
-  verifyApp(app, 'org.vibeone.personal.desktop')
-  const client = join(target, 'VibeOne.app')
-  verifyApp(client, 'org.vibeone.chat.desktop')
-  assert.ok(!existsSync(join(client, 'Contents/Resources/personal')))
-  const personal = join(app, 'Contents/Resources/personal')
-  for (const dir of [personal, target]) {
-    accessSync(join(dir, 'vibeone-local'), constants.X_OK)
-    accessSync(join(dir, 'web/index.html'), constants.R_OK)
+  await runnerInventory(join(personal, 'runner'))
+}
+
+function verifyApp(app, release) {
+  const plist = join(app, 'Contents/Info.plist')
+  const field = (key) => run('plutil', '-extract', key, 'raw', plist).trim()
+  assert.equal(field('CFBundleIdentifier'), 'org.vibeone.personal.desktop')
+  assert.equal(field('CFBundleShortVersionString'), release)
+  for (const name of [
+    'MacOS/VibeOne',
+    'Resources/vibeone-tools',
+    'Resources/personal/vibeone-local',
+  ]) {
+    const file = join(app, 'Contents', name)
+    accessSync(file, constants.X_OK)
+    verifyAppleSilicon(file)
   }
-  accessSync(join(personal, 'runner/worker.cjs'), constants.R_OK)
-  for (const [name, source] of files) {
-    const dest = join(connect, name)
-    assert.ok(lstatSync(dest).isFile())
-    assert.deepEqual(readFileSync(dest), readFileSync(source))
-    if (name.endsWith('.command')) accessSync(dest, constants.X_OK)
+  run('codesign', '--verify', '--deep', '--strict', app)
+}
+
+async function buildImage() {
+  if (process.platform !== 'darwin' || process.arch !== 'arm64')
+    throw Error('Build the macOS image on Apple Silicon')
+  const { values } = parseArgs({
+    options: { input: { type: 'string' }, output: { type: 'string' } },
+  })
+  const here = fileURLToPath(new URL('.', import.meta.url))
+  const input = resolve(values.input ?? join(here, '../dist'))
+  const output = resolve(values.output ?? join(here, '../../../dist/macos'))
+  if (existsSync(output)) throw Error('Choose a new output directory: ' + output)
+  const release = await version()
+  const source = join(input, 'VibeOne-personal-mac.zip')
+  await verifyChecksum(source)
+
+  mkdirSync(dirname(output), { recursive: true })
+  const work = mkdtempSync(join(dirname(output), '.macos-'))
+  const mount = join(work, 'volume')
+  const staging = join(work, 'publish')
+  const sparse = join(work, 'installer.sparseimage')
+  const image = join(staging, packages.macos)
+  const main = join(work, 'VibeOne.app')
+  const app = join(mount, 'VibeOne.app')
+  try {
+    mkdirSync(mount)
+    mkdirSync(staging)
+    run('ditto', '-x', '-k', source, work)
+    disk(
+      'create',
+      '-size',
+      '2g',
+      '-fs',
+      'APFS',
+      '-type',
+      'SPARSE',
+      '-nospotlight',
+      '-volname',
+      'VibeOne',
+      sparse,
+    )
+    await withVolume(sparse, mount, false, () => {
+      run('ditto', main, app)
+      symlinkSync('/Applications', join(mount, 'Applications'))
+    })
+    disk('convert', sparse, '-format', 'ULMO', '-o', image)
+    disk('verify', image)
+    await withVolume(image, mount, true, async () => {
+      await verifyImageLayout(mount)
+      // Compare every byte, permission and symlink with the extracted test input.
+      assert.equal(run('rsync', '-rclpni', '--delete', main + '/', app + '/'), '')
+      verifyApp(app, release)
+    })
+    await writeChecksum(image)
+    renameSync(staging, output)
+    console.log('Verified VibeOne ' + release, join(output, packages.macos))
+  } finally {
+    // If detach failed, never recurse through the active volume.
+    if (!existsSync(mount) || statSync(mount).dev === statSync(work).dev)
+      rmSync(work, { recursive: true, force: true })
+    else console.error('Volume still attached. Eject before cleanup:', mount)
   }
 }
 
-try {
-  mkdirSync(mount)
-  mkdirSync(staging)
-  for (const file of sources) run('ditto', '-x', '-k', join(input, file), work)
-  disk(
-    'create',
-    '-size',
-    '2g',
-    '-fs',
-    'APFS',
-    '-type',
-    'SPARSE',
-    '-nospotlight',
-    '-volname',
-    'VibeOne',
-    sparse,
-  )
-  withVolume(sparse, false, assemble)
-  disk('convert', sparse, '-format', 'UDZO', '-o', image)
-  disk('verify', image)
-  withVolume(image, true, verify)
-  await writeChecksum(image)
-  renameSync(staging, output)
-  console.log('Verified VibeOne ' + release, join(output, packages.macos))
-} finally {
-  // If detach failed, never recurse through the active volume.
-  if (!existsSync(mount) || statSync(mount).dev === statSync(work).dev)
-    rmSync(work, { recursive: true, force: true })
-  else console.error('Volume still attached. Eject before cleanup:', mount)
-}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  await buildImage()
