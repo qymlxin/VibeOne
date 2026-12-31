@@ -38,12 +38,18 @@ export type Settings = CommonSettings & {
   keys: Partial<Record<Engine, string>>
 }
 
+export type InstalledCommand = { path: string; nodeBin?: string; verify(): void }
+
 // The desktop builds this separate variant through its private launch channel.
 // Environment variables and Host jobs cannot select local authentication.
 export type PersonalSettings = CommonSettings & {
   origin: 'http://127.0.0.1:4331'
   instance: 'personal-desktop'
-  personal: { home: string; codex: boolean }
+  personal: {
+    home: string
+    codex: boolean
+    command(engine: Engine): Omit<InstalledCommand, 'verify'>
+  }
   edit: boolean
   interactive: boolean
   keys: { claude?: string; codex?: never }
@@ -292,12 +298,17 @@ export function session(settings: RunnerSettings, job: Claim) {
   }
 }
 
-export function environment(home: string) {
-  const path = [dirname(process.execPath), '/usr/bin', '/bin'].filter(isAbsolute).join(delimiter)
+export function runtimePath(nodeBin?: string) {
+  return [nodeBin ?? '', dirname(process.execPath), '/usr/bin', '/bin']
+    .filter(isAbsolute)
+    .join(delimiter)
+}
+
+export function environment(home: string, nodeBin?: string) {
   const env: Record<string, string> = {
     HOME: home,
     USERPROFILE: home,
-    PATH: path,
+    PATH: runtimePath(nodeBin),
     LANG: 'en_US.UTF-8',
   }
   if (process.platform === 'win32' && process.env.SystemRoot)

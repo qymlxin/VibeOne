@@ -129,6 +129,14 @@ export async function runTurn(
     const local = session(settings, job)
     verifyRoot = local.verify
     if (decisions || settings.personal) secrets.push(local.workspace, local.home)
+    const command = settings.personal && {
+      ...settings.personal.command(job.engine),
+      verify: local.verify,
+    }
+    if (command) {
+      secrets.push(command.path)
+      if (command.nodeBin) secrets.push(command.nodeBin)
+    }
     if (settings.personal) secrets.push(settings.state, settings.personal.home)
     const input: Omit<Input, 'key'> = {
       ask: decisions
@@ -189,12 +197,14 @@ export async function runTurn(
     }
     running = monitor()
     if (job.engine === 'codex' && settings.personal?.codex) {
-      await codex({ ...input, localHome: settings.personal.home }, output, providers.codex)
+      if (!command) throw new Failure('offline')
+      await codex({ ...input, localHome: settings.personal.home, command }, output, providers.codex)
     } else {
       const key = settings.keys[job.engine]
       if (!key) throw new Failure('offline')
       if (job.engine === 'codex') await codex({ ...input, key }, output, providers.codex)
-      else if (job.engine === 'claude') await claude({ ...input, key }, output, providers.claude)
+      else if (job.engine === 'claude')
+        await claude({ ...input, key, command }, output, providers.claude)
       else throw new Failure('offline')
     }
     local.verify()

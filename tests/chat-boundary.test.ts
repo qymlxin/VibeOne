@@ -54,9 +54,14 @@ test('only the two reviewed agent adapters may import a coding SDK', () => {
   ]) {
     for (const path of sources(dir)) {
       const source = readFileSync(path, 'utf8')
+      // Executable selection belongs only to the reviewed SDK adapters.
+      if (path !== 'apps/runner/chat/codex.ts')
+        assert.doesNotMatch(source, /codexPathOverride/, path)
+      if (path !== 'apps/runner/chat/claude.ts')
+        assert.doesNotMatch(source, /pathToClaudeCodeExecutable/, path)
       assert.doesNotMatch(
         source,
-        /codexPathOverride|pathToClaudeCodeExecutable|bypassPermissions|allowDangerouslySkipPermissions|@agentclientprotocol|\.codex\/sessions|CLAUDE_CODE_OAUTH_TOKEN|\bextraArgs\b|api\.(openai|anthropic)\.com/,
+        /bypassPermissions|allowDangerouslySkipPermissions|@agentclientprotocol|\.codex\/sessions|CLAUDE_CODE_OAUTH_TOKEN|\bextraArgs\b|api\.(openai|anthropic)\.com/,
         path,
       )
       const ids = source.matchAll(

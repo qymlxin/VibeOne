@@ -1,6 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs'
-import { isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, resolve } from 'node:path'
 import { z } from 'zod'
+import { verifyExecutables } from '../../../clients/desktop/quick/detect.mjs'
 import { directoryId, sessionRoots, within } from '../chat/session-roots.ts'
 import { checkWorkspace, prohibitedDirectory, type PersonalSettings } from '../chat/settings.ts'
 
@@ -14,6 +15,7 @@ const start = z.strictObject({
   workspace: z.string(),
   state: z.string(),
   codex: z.boolean(),
+  executables: z.unknown(),
   writeScope: z.strictObject({ root: directoryIdentity, git: directoryIdentity }).optional(),
   claudeKey: z
     .string()
@@ -78,6 +80,30 @@ function checkedPaths(input: z.infer<typeof start>, home: string) {
   const roots = sessionRoots(workspace, state, undefined, checkWorkspace)
   verifyCheckout()
 
+  const selection = { home, workspace, codex, claude: !!input.claudeKey }
+  const snapshot = structuredClone(input.executables)
+  function verifyCommands() {
+    try {
+      verifyExecutables(snapshot, selection)
+      return snapshot
+    } catch {
+      throw new LaunchError('sdk')
+    }
+  }
+  const commands = verifyCommands()
+  const personal: PersonalSettings['personal'] = {
+    home,
+    codex,
+    command(engine) {
+      const cli = commands[engine]
+      if (!cli) throw new LaunchError('sdk')
+      return {
+        path: cli.target,
+        nodeBin: cli.node && dirname(cli.node.path),
+      }
+    },
+  }
+
   function selectRoot(id: string) {
     const selected = roots(id)
     return {
@@ -89,10 +115,11 @@ function checkedPaths(input: z.infer<typeof start>, home: string) {
         )
         requirePath(directoryId(home) === homeIdentity)
         verifyCheckout()
+        verifyCommands()
       },
     }
   }
-  return { workspace, state, stateIdentity, selectRoot }
+  return { workspace, state, stateIdentity, selectRoot, personal }
 }
 
 // Only the private launch message can supply an engine selection. Never copy
@@ -113,13 +140,13 @@ export function personalSettings(message: unknown, home: string | undefined): Pe
       project: input.project,
       origin: 'http://127.0.0.1:4331',
       instance: 'personal-desktop',
-      personal: { home, codex: input.codex },
       keys: input.claudeKey ? { claude: input.claudeKey } : {},
       nodeKey: input.worker,
       edit: !!input.writeScope,
       interactive: !!input.writeScope && !!input.claudeKey,
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof LaunchError) throw error
     throw new LaunchError('workspace')
   }
 }

@@ -15,9 +15,10 @@ import { join } from 'node:path'
 import { setImmediate as tick } from 'node:timers/promises'
 import test from 'node:test'
 import { checkoutScope } from './checkout.mjs'
+import { detector } from './detect.mjs'
 import { supervisor } from './supervisor.mjs'
 
-function fixture(t) {
+async function fixture(t) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'worker ')))
   t.after(() => rmSync(home, { recursive: true, force: true }))
   const resource = join(home, 'package')
@@ -28,8 +29,15 @@ function fixture(t) {
   writeFileSync(file, 'synthetic')
   mkdirSync(data, { mode: 0o700 })
   mkdirSync(join(workspace, '.git'), { recursive: true })
-  const input = { project: 'VO', workspace, codex: true }
+  const bin = join(home, '.local/bin')
+  mkdirSync(bin, { recursive: true })
+  for (const name of ['codex', 'claude']) writeFileSync(join(bin, name), 'fixture', { mode: 0o700 })
+  const commands = await detector(home, '', [])()
+  const view = { project: 'VO', workspace, codex: true }
+  const input = { ...view, executables: { codex: commands.codex } }
   const state = {
+    view,
+    commands,
     order: [],
     changed: 0,
     fatal: 0,
@@ -97,9 +105,9 @@ function fixture(t) {
 }
 
 test('one active project, one launch envelope, no inherited environment or secrets in status', async (t) => {
-  const { state, agents, input } = fixture(t)
+  const { state, agents, input } = await fixture(t)
   const claudeKey = 'sk-ant-api03-' + 'f'.repeat(48)
-  await agents.start({ ...input, claudeKey })
+  await agents.start({ ...input, claudeKey, executables: state.commands })
   assert.deepEqual(state.spawn, {
     path: state.file,
     args: [],
@@ -116,22 +124,29 @@ test('one active project, one launch envelope, no inherited environment or secre
   const root = join(state.data, 'quick-state')
   assert.equal(lstatSync(root).mode & 0o777, 0o700)
   assert.deepEqual(state.payloads, [
-    { ...input, type: 'start', worker: state.worker, state: root, claudeKey },
+    {
+      ...input,
+      executables: state.commands,
+      type: 'start',
+      worker: state.worker,
+      state: root,
+      claudeKey,
+    },
   ])
-  assert.deepEqual(agents.status(), { ...input, claude: true })
+  assert.deepEqual(agents.status(), { ...state.view, claude: true })
   await assert.rejects(agents.start(input), { message: 'busy' })
   await Promise.all([agents.stop(), agents.stop()])
   assert.equal(agents.status(), null)
   assert.deepEqual(state.order, ['enable', 'fork', 'start', 'disable', 'stop'])
   await agents.start(input)
   assert.equal('claudeKey' in state.payloads[2], false)
-  assert.deepEqual(agents.status(), { ...input, claude: false })
+  assert.deepEqual(agents.status(), { ...state.view, claude: false })
   await agents.stop()
   assert.equal(state.changed, 0)
 })
 
-test('a stale confirmation, noncanonical path or missing optional SDK cannot silently start another engine', async (t) => {
-  const { state, agents, input } = fixture(t)
+test('a stale confirmation, noncanonical path or missing SDK worker cannot silently start another engine', async (t) => {
+  const { state, agents, input } = await fixture(t)
   const link = join(state.home, 'linked')
   symlinkSync(input.workspace, link)
   for (const changes of [
@@ -151,9 +166,16 @@ test('a stale confirmation, noncanonical path or missing optional SDK cannot sil
   ])
     await assert.rejects(agents.start({ ...input, ...changes }), /invalid|project|workspace/)
   state.file = join(state.resource, 'missing.cjs')
-  await assert.rejects(agents.start({ ...input, claudeKey: 'sk-ant-api03-' + 'x'.repeat(56) }), {
-    message: 'sdk',
-  })
+  await assert.rejects(
+    agents.start({
+      ...input,
+      executables: state.commands,
+      claudeKey: 'sk-ant-api03-' + 'x'.repeat(56),
+    }),
+    {
+      message: 'sdk',
+    },
+  )
   assert.deepEqual(state.order, [])
   assert.equal(agents.status(), null)
   state.file = join(state.resource, 'worker.cjs')
@@ -163,7 +185,7 @@ test('a stale confirmation, noncanonical path or missing optional SDK cannot sil
 })
 
 test('stopping before a late grant or spawn withdraws authorization and sends no launch payload', async (t) => {
-  const { state, agents, input } = fixture(t)
+  const { state, agents, input } = await fixture(t)
   const grant = Promise.withResolvers()
   state.worker = grant.promise
   const active = agents.start(input)
@@ -190,20 +212,20 @@ test('errors, failed startup and unresponsive workers revoke grants and never tr
     [{ type: 'error', reason: 'sensitive details' }, 'offline'],
     [{ type: 'ready', value: 'extra' }, 'offline'],
   ]) {
-    const { state, agents, input } = fixture(t)
+    const { state, agents, input } = await fixture(t)
     state.reply = reply
     await assert.rejects(agents.start(input), { message: reason })
     assert.equal(agents.status(), null)
     assert.deepEqual(state.order, ['enable', 'fork', 'start', 'disable', 'stop'])
   }
-  const { state, agents, input } = fixture(t)
+  const { state, agents, input } = await fixture(t)
   state.hung = true
   await assert.rejects(agents.start(input), { message: 'offline' })
   assert.deepEqual(state.order, ['enable', 'fork', 'start', 'disable', 'stop', 'kill'])
 })
 
 test('unexpected worker exits notify the panel and failed revocation terminates the connection', async (t) => {
-  const { state, agents, input } = fixture(t)
+  const { state, agents, input } = await fixture(t)
   await agents.start(input)
   state.child.emit('exit', 1)
   await tick()
@@ -218,7 +240,7 @@ test('unexpected worker exits notify the panel and failed revocation terminates 
 })
 
 test('only the private worker envelope contains the verified checkout identity', async (t) => {
-  const { state, agents, input } = fixture(t)
+  const { state, agents, input } = await fixture(t)
   const writeScope = checkoutScope(input.workspace, state.data)
   assert.ok(writeScope)
   for (const fields of [
@@ -238,7 +260,7 @@ test('only the private worker envelope contains the verified checkout identity',
   }
   assert.deepEqual(state.order, [])
   await agents.start({ ...input, writeScope })
-  assert.deepEqual(agents.status(), { ...input, claude: false, edit: true })
+  assert.deepEqual(agents.status(), { ...state.view, claude: false, edit: true })
   assert.deepEqual(state.payloads[0].writeScope, writeScope)
   assert.deepEqual(state.granted, { project: 'VO', engines: ['codex'] })
   assert.ok(!JSON.stringify(state.spawn).includes(writeScope.git))
@@ -250,7 +272,7 @@ test('only the private worker envelope contains the verified checkout identity',
 })
 
 test('a checkout swap while waiting for Rust revokes the grant before forking a worker', async (t) => {
-  const { state, agents, input } = fixture(t)
+  const { state, agents, input } = await fixture(t)
   const grant = Promise.withResolvers()
   state.worker = grant.promise
   const writeScope = checkoutScope(input.workspace, state.data)
@@ -265,4 +287,22 @@ test('a checkout swap while waiting for Rust revokes the grant before forking a 
   assert.deepEqual(state.order, ['enable', 'disable'])
   assert.equal(agents.status(), null)
   assert.deepEqual(state.payloads, [])
+})
+
+test('the launcher accepts only freshly selected commands and rechecks after Rust admission', async (t) => {
+  const { state, agents, input } = await fixture(t)
+  const { codex, claude } = state.commands
+  for (const executables of [undefined, {}, { claude }, { codex, claude }, { codex: codex.path }])
+    await assert.rejects(agents.start({ ...input, executables }), /sdk/)
+  assert.deepEqual(state.order, [])
+  const grant = Promise.withResolvers()
+  state.worker = grant.promise
+  const pending = agents.start(input)
+  await tick()
+  renameSync(codex.path, codex.path + '.old')
+  writeFileSync(codex.path, 'replacement', { mode: 0o700 })
+  grant.resolve('a'.repeat(64))
+  await assert.rejects(pending, /sdk/)
+  assert.deepEqual(state.order, ['enable', 'disable'])
+  assert.equal(agents.status(), null)
 })
