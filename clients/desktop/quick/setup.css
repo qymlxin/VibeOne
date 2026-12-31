@@ -270,8 +270,14 @@ footer {
 .help p {
   margin-top: 5px;
 }
-.help + .line {
-  border-top: 1px solid var(--line);
+.help bdi {
+  overflow-wrap: anywhere;
+}
+.hint {
+  padding: 0 15px 12px;
+}
+.extra + .hint {
+  padding-top: 10px;
 }
 .subtle {
   color: var(--text);

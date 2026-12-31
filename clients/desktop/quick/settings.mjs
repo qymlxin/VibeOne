@@ -3,7 +3,6 @@ import { lstat, realpath } from 'node:fs/promises'
 import { projectId } from './access.mjs'
 import { checkoutScope, verifyScope } from './checkout.mjs'
 import { scratch } from './scratch.mjs'
-import { componentState, installComponent, removeComponent } from './components.mjs'
 
 const reasons = new Set([
   'busy',
@@ -15,7 +14,7 @@ const reasons = new Set([
   'install',
   'cancel',
   'declined',
-  'component',
+  'missing',
 ])
 const fail = (reason) => ({ ok: false, reason: reasons.has(reason) ? reason : 'offline' })
 const ok = (value) => ({ ok: true, value })
@@ -35,39 +34,40 @@ export function settingsSession({
   resource,
   detect,
   choose,
+  openGuide,
   confirmWrite = async () => false,
   agents,
-  utility,
   empty = scratch,
-  inspect = componentState,
-  install = installComponent,
-  remove = removeComponent,
 }) {
   if (!projectId(project)) throw Error('project')
-  let reviewed
+  let reviewed, executables
   let selected = null,
     checkout,
-    component,
     operation,
-    installing,
     launching = false,
     closed = false
   const checkOpen = () => {
     if (closed) throw Error('cancel')
   }
   async function status() {
+    reviewed = undefined
+    executables = undefined
     const [list, tools] = await Promise.all([projects(), detect()])
+    checkOpen()
     const active = agents.status()
     const chosen = list.find((row) => row.id === project)
     const running = active && list.find((row) => row.id === active.project)
     if (!chosen && !active) throw Error('project')
-    reviewed = active ? undefined : chosen.name
+    if (!active) {
+      reviewed = chosen.name
+      executables = tools
+    }
     const folder = active ? active.workspace : selected
     const blank = active && folder === join(data, 'quick-projects', active.project)
     return {
       name: (active ? running : chosen)?.name ?? '已归档项目',
       current: !active || active.project === project,
-      detected: { codex: tools.codex === true, claude: tools.claude === true },
+      detected: { codex: tools.codex?.path ?? null, claude: tools.claude?.path ?? null },
       active: active
         ? { codex: active.codex, claude: active.claude, ...(active.edit ? { edit: true } : {}) }
         : null,
@@ -76,6 +76,22 @@ export function settingsSession({
   }
   async function perform(action, args) {
     checkOpen()
+    if (action === 'guide') {
+      const [engine] = args
+      if (args.length !== 1 || (engine !== 'codex' && engine !== 'claude')) return fail('invalid')
+      if (!reviewed || agents.status()) return fail('busy')
+      // Only the offline settings can choose a guide. No URL crosses IPC.
+      const url =
+        engine === 'codex'
+          ? 'https://developers.openai.com/codex/cli/'
+          : 'https://code.claude.com/docs/en/setup'
+      try {
+        await openGuide(url)
+        return ok(null)
+      } catch {
+        return fail('install')
+      }
+    }
     if (action !== 'start' && args.length) return fail('invalid')
     if (action === 'status') return ok(await status())
     if (action === 'stop') {
@@ -83,7 +99,6 @@ export function settingsSession({
       await agents.stop()
       selected = null
       checkout = undefined
-      component = undefined
       return ok(await status())
     }
     if (agents.status()) return fail('busy')
@@ -114,35 +129,6 @@ export function settingsSession({
         selected = null
         checkout = undefined
         return ok(null)
-      case 'inspect':
-        try {
-          component = await inspect(data)
-          return ok(component)
-        } catch {
-          return fail('component')
-        }
-      case 'install': {
-        if (component !== 'missing' && component !== 'repair') return fail('invalid')
-        installing = new AbortController()
-        try {
-          await install({ data, resource, utility, signal: installing.signal })
-          component = 'ready'
-          return ok(component)
-        } catch {
-          return fail(installing.signal.aborted ? 'cancel' : 'install')
-        } finally {
-          installing = undefined
-        }
-      }
-      case 'remove':
-        if (!['ready', 'repair'].includes(component)) return fail('invalid')
-        try {
-          await remove(data)
-          component = 'missing'
-          return ok(component)
-        } catch {
-          return fail('component')
-        }
       case 'start': {
         const [codex, claudeKey, requestWrite = false] = args
         const claude = claudeKey !== undefined
@@ -151,7 +137,7 @@ export function settingsSession({
           typeof requestWrite !== 'boolean' ||
           typeof codex !== 'boolean' ||
           (!codex && !claude) ||
-          (claude && (component !== 'ready' || !checkKey(claudeKey)))
+          (claude && !checkKey(claudeKey))
         )
           return fail('invalid')
         async function checkProject() {
@@ -162,6 +148,8 @@ export function settingsSession({
           if (agents.status()) throw Error('busy')
         }
         await checkProject()
+        if ((codex && !executables?.codex) || (claude && !executables?.claude))
+          return fail('missing')
         let writeScope
         if (requestWrite) {
           verifyScope(checkout, selected, data)
@@ -185,6 +173,10 @@ export function settingsSession({
             project,
             workspace,
             codex,
+            executables: {
+              ...(codex ? { codex: executables.codex } : {}),
+              ...(claude ? { claude: executables.claude } : {}),
+            },
             ...(claude ? { claudeKey } : {}),
             ...(writeScope ? { writeScope } : {}),
           })
@@ -204,10 +196,6 @@ export function settingsSession({
   return {
     async request(action, ...args) {
       if (closed) return fail('cancel')
-      if (action === 'cancel' && !args.length && installing) {
-        installing.abort()
-        return ok(null)
-      }
       if (operation) return fail('busy')
       operation = perform(action, args).catch((error) => fail(error?.message))
       try {
@@ -218,7 +206,6 @@ export function settingsSession({
     },
     async close() {
       closed = true
-      installing?.abort()
       await Promise.allSettled([operation, launching ? agents.stop() : undefined])
     },
   }

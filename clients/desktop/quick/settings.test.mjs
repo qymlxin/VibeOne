@@ -7,6 +7,8 @@ import { settingsSession } from './settings.mjs'
 
 const key = 'sk-ant-' + 'api03-' + 'x'.repeat(30)
 const defaultProject = { id: 'VO', name: '个人工作区' }
+const codexCommand = { path: '/tools/codex', identity: 'private' }
+const claudeCommand = { path: '/tools/claude', identity: 'private' }
 function controller(overrides = {}) {
   let active = null,
     count = 0
@@ -31,9 +33,8 @@ function controller(overrides = {}) {
     data: '/data',
     resource: '/app',
     projects: async () => [defaultProject],
-    detect: async () => ({ codex: false, claude: true, wrong: key }),
+    detect: async () => ({ codex: codexCommand, claude: claudeCommand, wrong: key }),
     empty: async () => '/data/quick-projects/VO',
-    inspect: async () => 'ready',
     agents,
     ...overrides,
   })
@@ -46,15 +47,14 @@ test('only reviewed local projects can start a worker, optional keys cannot come
   assert.deepEqual((await act('status')).value, {
     name: '个人工作区',
     current: true,
-    detected: { codex: false, claude: true },
+    detected: { codex: codexCommand.path, claude: claudeCommand.path },
     active: null,
     folder: null,
   })
   assert.equal(c.count(), 0)
-  for (const args of [[false, key], [false], ['other-project'], [true, key, '/path']])
+  for (const args of [[false], ['other-project'], [true, key, '/path']])
     assert.equal((await act('start', ...args)).reason, 'invalid')
   assert.equal((await act('choose', '/path')).reason, 'invalid')
-  assert.equal((await act('inspect')).value, 'ready')
   assert.equal((await act('start', false, 'invalid'.repeat(7))).reason, 'invalid')
   assert.deepEqual(await act('start', false, key), { ok: true, value: null })
   assert.deepEqual(c.active(), {
@@ -113,24 +113,49 @@ test('rename, an overlapping action and closing during launch cannot start hidde
   await closed
   assert.equal(c.count(), 0)
 })
-test('canceling an install keeps the optional row retryable and never exposes raw errors', async () => {
-  let calls = 0
+test('an unavailable CLI cannot start or silently fall back, rescan allows only the selected snapshot', async () => {
+  let found = { codex: null, claude: null }
+  const launches = []
   const c = controller({
-    inspect: async () => 'missing',
-    install: ({ signal }) =>
-      new Promise((resolve, reject) => {
-        calls++
-        if (calls === 1) signal.addEventListener('abort', () => reject(Error(key)))
-        else if (calls === 2) reject(Error(key))
-        else resolve()
-      }),
+    detect: async () => found,
+    agents: { status: () => null, start: async (request) => launches.push(request) },
   })
-  assert.equal((await c.request('inspect')).value, 'missing')
-  const pending = c.request('install')
-  await c.request('cancel')
-  assert.equal((await pending).reason, 'cancel')
-  assert.deepEqual(await c.request('install'), { ok: false, reason: 'install' })
-  assert.equal((await c.request('install')).value, 'ready')
+  assert.deepEqual((await c.request('status')).value.detected, found)
+  assert.equal((await c.request('start', true)).reason, 'missing')
+  assert.equal((await c.request('start', false, key)).reason, 'missing')
+  found = { codex: codexCommand, claude: claudeCommand }
+  assert.equal((await c.request('start', true)).reason, 'missing')
+  assert.deepEqual(launches, [])
+  const view = await c.request('status')
+  assert.ok(!JSON.stringify(view).includes('private'))
+  assert.equal((await c.request('start', true, undefined, false, '/bad')).reason, 'invalid')
+  assert.ok((await c.request('start', false, key)).ok)
+  assert.deepEqual(launches[0].executables, { claude: claudeCommand })
+  assert.ok((await c.request('start', true)).ok)
+  assert.deepEqual(launches[1].executables, { codex: codexCommand })
+})
+
+test('only an explicit request for a supported command opens its official guide', async () => {
+  const opened = []
+  const c = controller({
+    detect: async () => ({ codex: null, claude: null }),
+    openGuide: async (url) => opened.push(url),
+  })
+  await c.request('status')
+  assert.deepEqual(opened, [])
+  for (const args of [[], ['https://other.example'], ['toString'], ['claude', 'file:///tmp']])
+    assert.equal((await c.request('guide', ...args)).reason, 'invalid')
+  for (const name of ['install', 'remove', 'inspect', 'cancel'])
+    assert.equal((await c.request(name)).reason, 'invalid')
+  assert.ok((await c.request('guide', 'codex')).ok)
+  assert.ok((await c.request('guide', 'claude')).ok)
+  assert.deepEqual(opened, [
+    'https://developers.openai.com/codex/cli/',
+    'https://code.claude.com/docs/en/setup',
+  ])
+  assert.equal(c.count(), 0)
+  await c.close()
+  assert.equal((await c.request('guide', 'codex')).reason, 'cancel')
 })
 
 async function approvedTree(t, overrides = {}) {
@@ -154,7 +179,6 @@ test('private launch requires exact native confirmation and never carries a prev
       return answer
     },
   })
-  await act('inspect')
   const write = () => act('start', true, key, true)
   assert.equal((await write()).reason, 'workspace')
   await act('choose')

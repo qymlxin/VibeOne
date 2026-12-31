@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, nativeTheme, session, utilityProcess, screen } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, session, shell, screen } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -80,7 +80,7 @@ export function createPanel(context) {
     const controller = settingsSession({
       ...context,
       project,
-      utility: utilityProcess,
+      openGuide: (url) => shell.openExternal(url),
       confirmWrite: async ({ project, name, workspace, codex, claude }) => {
         const visible = () =>
           !closed &&
