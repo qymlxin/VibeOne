@@ -1,5 +1,6 @@
 import { lstatSync, realpathSync } from 'node:fs'
 import { basename, isAbsolute, join, sep } from 'node:path'
+import { verifyExecutables } from './detect.mjs'
 import { verifyScope } from './checkout.mjs'
 import { projectId } from './access.mjs'
 import { privateDirectory } from './lifecycle.mjs'
@@ -14,7 +15,8 @@ function inputs(options, data) {
     typeof options !== 'object' ||
     Array.isArray(options) ||
     Object.keys(options).some(
-      (name) => !['project', 'workspace', 'codex', 'claudeKey', 'writeScope'].includes(name),
+      (name) =>
+        !['project', 'workspace', 'codex', 'claudeKey', 'writeScope', 'executables'].includes(name),
     )
   )
     throw Error('invalid')
@@ -173,11 +175,13 @@ export function supervisor({
     if (!host.alive()) throw Error('offline')
     const { state, view, writeScope } = inputs(options, data)
     const { project, workspace, codex, claude } = view
+    const executables = structuredClone(options.executables)
     const current = {}
     session = current
     const check = () => {
       if (current.closing || !host.alive()) throw Error('offline')
       if (writeScope) verifyScope(writeScope, workspace, data)
+      verifyExecutables(executables, { home, workspace, codex, claude })
     }
     try {
       let file
@@ -211,6 +215,7 @@ export function supervisor({
           workspace,
           state,
           codex,
+          executables,
           ...(claude ? { claudeKey: options.claudeKey } : {}),
           ...(writeScope ? { writeScope } : {}),
         },

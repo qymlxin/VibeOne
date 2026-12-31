@@ -2,11 +2,12 @@
 // sent and neither the user's CLI nor any provider sign-in gets probed here.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, realpath, rm, symlink, unlink, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:net'
+import { createServer as tcp } from 'node:net'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -14,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { extractFile, listPackage } from '@electron/asar'
 import { _electron } from 'playwright'
 import { checkKit } from '../../../scripts/chat-catalog-kit.mjs'
-import { tree } from './integrity.mjs'
+import { runnerInventory, tree } from './integrity.mjs'
 
 const base = fileURLToPath(new URL('../', import.meta.url))
 const dist = join(base, 'dist'),
@@ -25,6 +26,7 @@ const launch = join(lab, 'VibeOne.app/Contents')
 const exe = join(launch, 'MacOS/VibeOne')
 const data = join(home, 'VibeOne-personal-v1')
 const origin = 'http://127.0.0.1:4331'
+const picker = 'vo-local://connection/index.html'
 const setup = 'vo-local://setup/index.html'
 const marker = join(home, 'unexpected-execution')
 const synthetic = 'sk-ant-' + 'api03-' + randomUUID()
@@ -86,14 +88,20 @@ async function checkArchive() {
   const app = join(resources, 'app.asar')
   assert.equal(JSON.parse(extractFile(app, 'package.json')).main, 'quick/entry.mjs')
   const book = JSON.parse(extractFile(app, 'quick/release.json'))
-  await tree(join(personal, 'runner'), book.base)
-  await tree(join(personal, 'optional'), book.optional)
+  assert.deepEqual(Object.keys(book).sort(), ['base', 'scratch'])
+  assert.deepEqual(await runnerInventory(join(personal, 'runner')), book.base)
   await tree(join(personal, 'empty-repository'), book.scratch)
-  assert.equal(existsSync(join(personal, 'runner/node_modules/@anthropic-ai')), false)
+  assert.equal(existsSync(join(personal, 'optional')), false)
   await checkKit(join(personal, 'web'), 'personal')
-  assert.ok(
-    listPackage(app).every((name) => !name.includes('.test.') && !name.startsWith('/personal/')),
-  )
+  const paths = listPackage(app)
+  assert.ok(paths.includes('/quick/connection.cjs'))
+  assert.ok(paths.includes('/quick/view/connection.html'))
+  assert.deepEqual(paths.filter((name) => name.startsWith('/personal/')).sort(), [
+    '/personal/retain.mjs',
+    '/personal/state.mjs',
+    '/personal/storage.cjs',
+  ])
+  assert.ok(paths.every((name) => !name.includes('.test.') && !name.includes('/installer/')))
   const ordinary = join(
     dist,
     'workspace',
@@ -104,7 +112,7 @@ async function checkArchive() {
   assert.ok(!existsSync(join(ordinary, 'personal')))
   console.log('Archive inventory, version, brand and separate build identities verified')
 }
-async function start() {
+async function launchPicker() {
   desktop = await _electron.launch({
     executablePath: exe,
     args: ['--quiet-startup-errors'],
@@ -113,19 +121,57 @@ async function start() {
   })
   assert.equal(
     await desktop.evaluate(({ app }) => app.getPath('userData')),
-    join(data, 'desktop-quick'),
+    join(home, 'Library/Application Support/VibeOne Desktop'),
   )
+  const page = await pageAt(picker)
+  await page.locator('#connect:enabled').waitFor()
+  assert.deepEqual(
+    await page.evaluate(() => [
+      Object.keys(window.vibeoneConnection).sort(),
+      !!window.localAgents,
+      !!window.vibeonePersonal,
+      !!window.require,
+    ]),
+    [['cancel', 'current', 'select'], false, false, false],
+  )
+  assert.equal(await page.locator('#local').getAttribute('aria-pressed'), 'true')
+  return page
+}
+async function select(page) {
+  await closedView(page, () => page.locator('#connect').click())
+}
+async function switcher() {
+  await desktop.evaluate(({ Menu }) => {
+    const item = Menu.getApplicationMenu().getMenuItemById('switch-connection')
+    item.click()
+  })
+  const page = await pageAt(picker)
+  await page.locator('#previous').waitFor()
+  return page
+}
+async function start() {
+  const page = await launchPicker()
+  await select(page)
+  return localViews()
+}
+async function localViews() {
   const panel = await pageAt(setup),
     chat = await pageAt(origin + '/')
-  await panel.locator('#enable:enabled').waitFor()
+  await panel.locator('#refresh:enabled').waitFor()
   await chat.locator('header').waitFor()
   assert.equal(await chat.locator('input[name=key]').count(), 0)
   assert.deepEqual(await chat.evaluate(() => Object.keys(window.vibeonePersonal).sort()), [
     'open',
     'quit',
   ])
-  assert.ok(await chat.evaluate(() => !window.localAgents && !window.require))
-  assert.ok(await panel.evaluate(() => !window.vibeonePersonal && !window.require))
+  assert.ok(
+    await chat.evaluate(() => !window.localAgents && !window.vibeoneConnection && !window.require),
+  )
+  assert.ok(
+    await panel.evaluate(
+      () => !window.vibeonePersonal && !window.vibeoneConnection && !window.require,
+    ),
+  )
   const foreign = await fetch(origin + '/v1/me', {
     headers: { Authorization: 'Bearer vo-personal-window' },
   })
@@ -176,16 +222,23 @@ async function reopen(chat) {
   await panel.locator('#enable:enabled').waitFor()
   return panel
 }
-async function closed(panel, action) {
+async function closedView(panel, action) {
   // The modal closes on Escape keydown. Playwright can lose the target
   // before keyup. Still require the actual close event and a live main page.
   await Promise.all([
     panel.waitForEvent('close', { timeout: 19000 }),
     action().catch((error) => {
-      if (!/^keyboard\.press: Target page, context or browser has been closed/.test(error.message))
+      if (
+        !/^(keyboard\.press|locator\.click): Target page, context or browser has been closed/.test(
+          error.message,
+        )
+      )
         throw error
     }),
   ])
+}
+async function closed(panel, action) {
+  await closedView(panel, action)
   assert.ok(pages().some((p) => !p.isClosed() && p.url() === origin + '/'))
 }
 async function close() {
@@ -323,16 +376,8 @@ async function checkQuickstart() {
   await waitForEngines(chat, [])
   const status = await checkWriteActivation(chat, readOnly)
   await status.locator('#expand').click()
-  await status.locator('#install').waitFor()
-  if (process.argv.includes('--install')) {
-    await status.locator('#install').click()
-    await status.locator('#cancel').waitFor()
-    await status.locator('#key,#issue').first().waitFor({ timeout: 750000 })
-    assert.equal(
-      await status.locator('#issue').count(),
-      0,
-      'Official dependency installation failed',
-    )
+  await status.locator('#key').waitFor()
+  {
     const field = status.locator('#key')
     assert.equal(await field.inputValue(), '')
     await field.fill(synthetic)
@@ -364,17 +409,13 @@ async function checkQuickstart() {
     await member.getByText('首位 · Claude Code').waitFor()
     await chat.keyboard.press('Escape')
     await chat.locator('header').getByText('独立启动检查', { exact: true }).waitFor()
-    const removal = await reopen(chat)
-    await buttons(removal, '停用智能体').click()
-    await removal.getByText('选择智能体').waitFor()
-    await removal.locator('#expand').click()
-    await buttons(removal, '移除组件').click()
-    await buttons(removal, '确认移除').click()
-    await removal.locator('#install').waitFor()
+    const stopped = await reopen(chat)
+    await buttons(stopped, '停用智能体').click()
+    await stopped.getByText('选择智能体').waitFor()
     assert.equal(existsSync(join(data, 'quick-claude-v1')), false)
-    await closed(removal, () => removal.keyboard.press('Escape'))
-    console.log('User-initiated npm install, both official SDK imports, stop and removal verified')
-  } else await closed(status, () => status.keyboard.press('Escape'))
+    await roundTrip(chat, stopped)
+    console.log('Both SDK imports, read-only grants, transient key and stop verified')
+  }
   await close()
   await unlink(claude)
   await unlink(codex)
@@ -383,6 +424,28 @@ async function checkQuickstart() {
   assert.equal(await next.panel.locator('#write').count(), 0)
   await next.chat.locator('header').getByText('独立启动检查', { exact: true }).waitFor()
   assert.equal(await next.chat.locator('.box textarea').inputValue(), '')
+  // A developer Mac may also have a system-wide installation. Never execute
+  // it. The empty case is covered deterministically in verify-setup.
+  const missing = next.panel.locator('#install-codex')
+  if (await missing.count()) {
+    assert.ok(await next.panel.locator('#enable').isDisabled())
+    await desktop.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => {
+        globalThis.opened = url
+      }
+    })
+    await missing.click()
+    await next.panel.locator('#refresh:enabled').waitFor()
+    assert.equal(
+      await desktop.evaluate(() => globalThis.opened),
+      'https://developers.openai.com/codex/cli/',
+    )
+  }
+  await writeFile(codex, '#!/bin/sh\ntouch "$HOME/unexpected-execution"\nexit 1\n', { mode: 0o700 })
+  await next.panel.locator('#refresh').click()
+  await next.panel.locator('#enable:enabled').waitFor()
+  await next.panel.locator('#paths').click()
+  await next.panel.getByText(codex, { exact: true }).waitFor()
   await closed(next.panel, () => next.panel.locator('#enable').click())
   await waitForEngines(next.chat, ['codex'])
   await buttons(next.chat, '需求空间').click()
@@ -398,19 +461,215 @@ async function checkQuickstart() {
     'Clean launch, private bridge, scoped worker, reconnect and restart verified with zero model requests',
   )
 }
+const shot = async (page, name) => {
+  if (process.env.VO_PANEL_IMAGES)
+    await page.screenshot({ path: join(process.env.VO_PANEL_IMAGES, name + '.png') })
+}
+async function switchToRemote(page, address) {
+  await page.locator('#remote').click()
+  await page.locator('#address').fill(address)
+  await select(page)
+  const remote = await pageAt(address + '/')
+  await remote.locator('h1').waitFor()
+  assert.deepEqual(
+    await remote.evaluate(() => [
+      typeof window.vibeonePersonal,
+      typeof window.vibeoneConnection,
+      typeof window.localAgents,
+      typeof window.require,
+      typeof window.vibeonePanel,
+    ]),
+    ['undefined', 'undefined', 'undefined', 'undefined', 'object'],
+  )
+  assert.ok(
+    !(await desktop.evaluate(
+      ({ Menu }) => Menu.getApplicationMenu().getMenuItemById('open-browser') != null,
+    )),
+  )
+  return remote
+}
+function dummy() {
+  const seen = []
+  let status = 200
+  const server = createServer((req, res) => {
+    seen.push({ path: req.url, privileged: !!(req.headers.authorization || req.headers.cookie) })
+    res.writeHead(status, { 'Content-type': 'text/html' })
+    res.end('<h1>Test server</h1>')
+  })
+  return {
+    seen,
+    status(value) {
+      status = value
+    },
+    async start(port = 0) {
+      server.listen(port, '127.0.0.1')
+      await once(server, 'listening')
+      return 'http://127.0.0.1:' + server.address().port
+    },
+    async stop() {
+      if (!server.listening) return
+      const ending = new Promise((resolve) => server.close(resolve))
+      server.closeAllConnections()
+      await ending
+    },
+  }
+}
+async function coldRemote() {
+  // Deliberately reuse the local origin. A URL match must never activate
+  // the desktop owner bridge or initialize the database.
+  await mkdir(home, { recursive: true })
+  const peer = dummy()
+  const address = await peer.start(4331)
+  try {
+    const page = await launchPicker()
+    await shot(page, 'launch')
+    assert.equal(existsSync(data), false)
+    assert.deepEqual(peer.seen, [])
+    await page.locator('#remote').click()
+    await shot(page, 'remote')
+    await page.locator('#address').fill('https://user:secret@example.invalid')
+    await page.locator('#connect').click()
+    await page.locator('#connection-error').waitFor()
+    assert.equal(await page.locator('#address').inputValue(), '')
+    assert.deepEqual(peer.seen, [])
+    peer.status(503)
+    await page.locator('#address').fill(address)
+    await page.locator('#connect').click()
+    await page.getByText(/连接失败/).waitFor()
+    assert.equal(existsSync(data), false)
+    peer.status(200)
+    const remote = await switchToRemote(page, address)
+    await remote.evaluate(async () => {
+      localStorage.setItem('temporary', 'remote')
+      document.cookie = 'session=remote'
+      await fetch('/v1/me')
+    })
+    const switching = await switcher()
+    await shot(switching, 'switch')
+    assert.match(await switching.locator('#previous').textContent(), /127\.0\.0\.1/)
+    await closedView(switching, () => switching.locator('#cancel').click())
+    assert.equal(await remote.evaluate(() => localStorage.getItem('temporary')), 'remote')
+    const again = await switchToRemote(await switcher(), address)
+    assert.ok(remote.isClosed())
+    assert.deepEqual(
+      await again.evaluate(() => [localStorage.getItem('temporary'), document.cookie]),
+      [null, ''],
+    )
+    assert.equal(existsSync(data), false)
+    assert.equal(
+      peer.seen.filter((req) => req.path === '/').some((req) => req.privileged),
+      false,
+    )
+    await close()
+    assert.equal((await fetch(address)).status, 200)
+    assert.ok(!existsSync(data))
+    console.log(
+      'Remote first launch, invalid address, failed connection, cancellation, fresh session and independent server verified',
+    )
+  } finally {
+    await peer.stop()
+  }
+}
+async function chooseWeb(page, keep) {
+  await page.locator('#web').check()
+  if (keep) {
+    await page.locator('#remember').check()
+    assert.equal(await page.locator('#connect').isEnabled(), false)
+    await page.locator('#keep').fill('KEEP')
+  }
+  await select(page)
+  const web = await pageAt(origin + '/')
+  const field = web.locator('input[name=key]')
+  await field.waitFor()
+  assert.equal(await field.inputValue(), '')
+  assert.ok(
+    await web.evaluate(
+      () =>
+        !window.vibeonePersonal &&
+        !window.localAgents &&
+        !window.vibeoneConnection &&
+        !window.require,
+    ),
+  )
+  assert.ok(
+    await desktop.evaluate(
+      ({ Menu }) => Menu.getApplicationMenu().getMenuItemById('open-browser') != null,
+    ),
+  )
+  return web
+}
+async function roundTrip(chat, panel) {
+  await panel.locator('#choose').click()
+  await panel.locator('#write').check()
+  await closed(panel, () => buttons(panel, '核对写入权限').click())
+  await waitForEngines(chat, ['codex'])
+  const writable = () =>
+    desktop.evaluate(({ BaseWindow }) =>
+      BaseWindow.getAllWindows().some((win) => win.getTitle().includes('AI 可写')),
+    )
+  assert.ok(await writable())
+  const cancel = await switcher()
+  await closedView(cancel, () => cancel.keyboard.press('Escape'))
+  assert.ok(await writable())
+  await waitForEngines(chat, ['codex'])
+  const peer = dummy()
+  const address = await peer.start()
+  try {
+    const remote = await switchToRemote(await switcher(), address)
+    assert.ok(chat.isClosed())
+    assert.equal(await writable(), false)
+    assert.ok(peer.seen.length && peer.seen.every((req) => !req.privileged))
+    await assert.rejects(fetch(origin + '/healthz', { signal: AbortSignal.timeout(1500) }))
+    const temp = await chooseWeb(await switcher(), false)
+    assert.ok(remote.isClosed())
+    await temp.evaluate(() => localStorage.setItem('vo:theme', 'light'))
+    const saved = join(data, 'desktop-local-data.json')
+    const persistent = await chooseWeb(await switcher(), true)
+    assert.ok(temp.isClosed())
+    assert.ok(!existsSync(saved))
+    await persistent.evaluate(() => {
+      localStorage.setItem('vo:theme', 'dark')
+      localStorage.setItem('must-not-copy', 'synthetic')
+    })
+    const back = await switcher()
+    assert.ok(!(await back.locator('#web').isChecked()))
+    await select(back)
+    const local = await localViews()
+    await waitForEngines(local.chat, [])
+    assert.ok(!(await writable()))
+    assert.equal(await local.panel.locator('#write').count(), 0)
+    assert.equal(await local.chat.evaluate(() => localStorage.getItem('must-not-copy')), null)
+    const state = readFileSync(saved, 'utf8')
+    assert.ok(!state.includes('must-not-copy'))
+    assert.ok(state.includes('dark'))
+    await closed(local.panel, () => local.panel.locator('#skip').click())
+    const restored = await chooseWeb(await switcher(), true)
+    assert.equal(await restored.evaluate(() => localStorage.getItem('vo:theme')), 'dark')
+    assert.equal(await restored.evaluate(() => localStorage.getItem('must-not-copy')), null)
+    assert.equal((await fetch(address)).status, 200)
+    console.log(
+      'Write grant cancellation and revocation, remote, temporary web, KEEP, local and restore in one Electron process verified',
+    )
+  } finally {
+    await peer.stop()
+  }
+}
+
 async function collision() {
   let contacts = 0
-  const port = createServer((socket) => {
+  const port = tcp((socket) => {
     contacts++
     socket.end()
   })
   port.listen(4331, '127.0.0.1')
   await once(port, 'listening')
   try {
-    const child = spawn(exe, ['--quiet-startup-errors'], { env, stdio: 'ignore', timeout: 17000 })
-    const [code] = await once(child, 'exit')
-    assert.equal(code, 1)
+    const page = await launchPicker()
+    await page.locator('#connect').click()
+    await page.getByText(/4331 端口/).waitFor()
     assert.equal(contacts, 0)
+    assert.equal(await page.locator('#connect').isEnabled(), true)
+    await close()
   } finally {
     await new Promise((resolve) => port.close(resolve))
   }
@@ -418,6 +677,7 @@ async function collision() {
 }
 try {
   await checkArchive()
+  await coldRemote()
   await checkQuickstart()
   await collision()
 } finally {

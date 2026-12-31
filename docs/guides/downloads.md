@@ -2,11 +2,13 @@
 
 [简体中文](downloads.zh-CN.md) · [Release notes](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1) · [Previous release 0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0)
 
+> This page describes the public 0.5.1 files. If VibeOne opens a connection selector, use the [current source guide](personal-desktop.md). You already have all three entry points in the app.
+
 ## Code, chat and manage requirements on Mac
 
 **[Download for Mac · Apple Silicon](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-macOS-arm64.dmg)**
 
-One DMG covers all Mac uses. Download [SHA256SUMS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS) from the same release and run the command below in the download directory. After `OK`, open the image, drag the top-level **VibeOne.app** to Applications and launch it there. Quit the previous app and back up `~/VibeOne-personal-v1` before upgrading. The app has an ad hoc signature and lacks Apple notarization. Follow your device policy and the [first-use guide](personal-desktop.md).
+One DMG covers all Mac uses. Download [SHA256SUMS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS) from the same release and run the command below in the download directory. After `OK`, open the image, drag the top-level **VibeOne.app** to Applications and launch it there. Quit the previous app and back up `~/VibeOne-personal-v1` before upgrading. The app has an ad hoc signature and lacks Apple notarization. Follow your device policy and the [first-use guide](https://github.com/qymlxin/VibeOne/blob/v0.5.1/docs/guides/personal-desktop.md).
 
 ```sh
 grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -

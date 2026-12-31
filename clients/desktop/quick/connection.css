@@ -1,0 +1,147 @@
+main.connection {
+  padding: 26px 30px 24px;
+}
+.connection .inline {
+  gap: 10px;
+  font-size: 16px;
+}
+.connection header img {
+  width: 30px;
+}
+.connection .shortcut {
+  font-size: 12px;
+  letter-spacing: 0.2px;
+}
+.connection form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.connection h1 {
+  margin: 20px 0;
+  font-size: 24px;
+}
+.connection p {
+  line-height: 1.65;
+}
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--page);
+  border-radius: 11px;
+  padding: 4px;
+  gap: 4px;
+  margin: 0 0 18px;
+}
+.choices button {
+  border-radius: 8px;
+  font-weight: 600;
+}
+.choices button[aria-pressed='true'],
+.choices button[aria-pressed='true']:hover {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--blue);
+  box-shadow:
+    0 1px 3px #14172920,
+    0 2px 7px #1417290a;
+}
+@media (prefers-color-scheme: dark) {
+  .choices button[aria-pressed='true'],
+  .choices button[aria-pressed='true']:hover {
+    background: var(--hover);
+  }
+}
+.connection .intro {
+  font-size: 14px;
+}
+.connection .input-label {
+  display: block;
+  font-weight: 500;
+  font-size: 13px;
+}
+.connection input[type='text'] {
+  margin: 7px 0 10px;
+  font-size: 14px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--fg);
+  padding: 9px 11px;
+}
+.connection input[type='text'][aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.connection input::placeholder {
+  color: var(--text);
+}
+.connection input[type='checkbox'] {
+  margin: 0;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  cursor: pointer;
+  padding: 14px 0;
+  font-size: 13px;
+}
+.web-options,
+#previous {
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--hover);
+}
+.web-options bdi {
+  color: var(--fg);
+}
+.web-options .option {
+  padding-bottom: 0;
+}
+.web-options .input-label {
+  margin-top: 10px;
+}
+.web-options #keep {
+  margin-bottom: 0;
+}
+#previous {
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+#previous b {
+  font-weight: 600;
+}
+#previous p {
+  margin-top: 4px;
+}
+#connection-error {
+  margin: 9px 0 12px;
+}
+.connection footer {
+  margin-top: 12px;
+}
+.connection #cancel {
+  font-size: 14px;
+}
+@media (max-width: 430px), (max-height: 425px) {
+  main.connection {
+    padding: 16px 18px;
+  }
+  .connection h1 {
+    margin: 14px 0;
+    font-size: 21px;
+  }
+  .choices {
+    margin-bottom: 14px;
+  }
+  .choices button {
+    padding-inline: 6px;
+  }
+  .connection .shortcut {
+    font-size: 11px;
+  }
+}

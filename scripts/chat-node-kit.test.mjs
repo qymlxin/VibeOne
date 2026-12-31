@@ -20,7 +20,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { claudeManifests, prepareNodeKit } from './chat-node-kit.mjs'
+import { prepareNodeKit } from './chat-node-kit.mjs'
 
 const repo = fileURLToPath(new URL('../', import.meta.url))
 const sources = [
@@ -49,23 +49,9 @@ async function temporary(t) {
   return base
 }
 
-test('the optional desktop component only downloads the locked Claude subtree', async () => {
-  const files = await claudeManifests()
-  assert.deepEqual([...files.keys()], ['package.json', 'package-lock.json'])
-  const pkg = JSON.parse(files.get('package.json')),
-    lock = JSON.parse(files.get('package-lock.json'))
-  const source = (await json(join(repo, 'package-lock.json'))).packages
-  assert.deepEqual(Object.keys(pkg.dependencies), ['@anthropic-ai/claude-agent-sdk', 'zod'])
-  assert.deepEqual(lock.packages[''].dependencies, pkg.dependencies)
-  for (const [name, data] of Object.entries(lock.packages)) {
-    if (!name) continue
-    assert.ok(!name.includes('@openai/'))
-    assert.deepEqual(data, source[name])
-    assert.match(data.resolved, /^https:\/\/registry\.npmjs\.org\//)
-    assert.match(data.integrity, /^sha512-/)
-  }
-  assert.ok(lock.packages['node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64'])
-  assert.ok(lock.packages['node_modules/@anthropic-ai/claude-agent-sdk-darwin-x64'])
+test('the source kit exposes only the standalone node builder', async () => {
+  const kit = await import('./chat-node-kit.mjs')
+  assert.deepEqual(Object.keys(kit), ['prepareNodeKit'])
 })
 
 async function fixture(t) {

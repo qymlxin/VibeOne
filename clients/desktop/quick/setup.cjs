@@ -6,10 +6,7 @@ if (process.isMainFrame && process.sandboxed && location.href === 'vo-local://se
     status: run('status'),
     choose: run('choose'),
     reset: run('reset'),
-    inspect: run('inspect'),
-    install: run('install'),
-    cancel: run('cancel'),
-    remove: run('remove'),
+    guide: (engine) => ipcRenderer.invoke(action, 'guide', engine),
     start: (codex, key, requestWrite) =>
       ipcRenderer.invoke(action, 'start', codex, key, requestWrite),
     stop: run('stop'),

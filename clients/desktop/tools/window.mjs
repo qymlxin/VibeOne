@@ -1,8 +1,8 @@
-import { app, BaseWindow, WebContentsView, dialog, ipcMain, session, Tray, Menu } from 'electron'
+import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { preferences } from '../policy.mjs'
 import { Roots } from './roots.mjs'
 import { Requests, nativeRead } from './requests.mjs'
@@ -11,9 +11,10 @@ import { browserTools } from './browser.mjs'
 import { diagnostics } from './diagnostics.mjs'
 import { workspaceTray } from './tray.mjs'
 
+const require = createRequire(import.meta.url)
 const local = 'vo-local://panel/index.html'
 const mime = { js: 'text/javascript', css: 'text/css', html: 'text/html' }
-function offline(dir) {
+function offline(dir, session) {
   const guest = session.fromPartition('tools-' + randomUUID(), { cache: false })
   guest.setPermissionCheckHandler(() => false)
   guest.setPermissionRequestHandler((_c, _p, answer) => answer(false))
@@ -36,7 +37,22 @@ function offline(dir) {
 const label = (s) => typeof s === 'string' && /^[\w.@:-]{1,128}$/.test(s)
 const source = (event, contents) =>
   !contents.isDestroyed() && event.sender === contents && event.senderFrame === contents.mainFrame
-export async function openTools(options, origin, chatSession, { managed = false } = {}) {
+function closeView(view) {
+  if (!view || view.webContents.isDestroyed()) return
+  const closed = new Promise((done) => view.webContents.once('destroyed', done))
+  view.webContents.close({ waitForBeforeUnload: false })
+  return closed
+}
+export async function openTools(
+  options,
+  origin,
+  chatSession,
+  { managed = false, profile } = {},
+  native = require('electron'),
+) {
+  const { app, BaseWindow, WebContentsView, dialog, session } = native
+  const storage = profile ?? app.getPath('userData')
+  if (!isAbsolute(storage)) throw Error('Invalid tools profile')
   const base = app.getAppPath()
   const dir = join(base, app.isPackaged ? '' : 'dist', 'tools')
   const binary = join(app.isPackaged ? process.resourcesPath : join(base, 'dist'), 'vibeone-tools')
@@ -44,7 +60,6 @@ export async function openTools(options, origin, chatSession, { managed = false 
   const alerts = catalog.some((item) => item.name === 'alerts')
     ? (await import('./alerts.mjs')).localAlerts()
     : undefined
-  const win = new BaseWindow(options)
   const view = (name, guest) =>
     new WebContentsView({
       webPreferences: {
@@ -53,8 +68,18 @@ export async function openTools(options, origin, chatSession, { managed = false 
         preload: join(base, 'tools', name + '.cjs'),
       },
     })
-  const chat = view('chat', chatSession)
-  const panel = view('local', offline(dir))
+  const panelSession = offline(dir, session)
+  let win, chat, panel
+  try {
+    win = new BaseWindow(options)
+    chat = view('chat', chatSession)
+    panel = view('local', panelSession)
+  } catch (error) {
+    panelSession.protocol.unhandle('vo-local')
+    if (win && !win.isDestroyed()) win.destroy()
+    await closeView(chat)
+    throw error
+  }
   const wc = panel.webContents
   let epoch = randomUUID(),
     hint,
@@ -68,10 +93,10 @@ export async function openTools(options, origin, chatSession, { managed = false 
   }
   const emit = (channel, event) => send('stream', channel, event)
   const term = terminalTools({ binary, emit })
-  const web = browserTools({ win, origin, emit })
+  const web = browserTools({ win, origin, emit }, native)
   const tray = workspaceTray(
     { win, icon: options.icon, report, suspend, confirm: confirmChange, managed },
-    { app, dialog, Tray, Menu },
+    native,
   )
   let reporting = false
   const awake = () => !win.isDestroyed() && win.isVisible() && !win.isMinimized()
@@ -110,9 +135,8 @@ export async function openTools(options, origin, chatSession, { managed = false 
   function release() {
     terminalDeadline = 0
     requests?.close()
-    term.close()
-    web.close()
     epoch = randomUUID()
+    return [term.close(), web.close()]
   }
   function snapshot() {
     const project = roots?.view()
@@ -187,7 +211,7 @@ export async function openTools(options, origin, chatSession, { managed = false 
     if (switched) {
       alerts?.reset()
       release()
-      roots = new Roots(join(app.getPath('userData'), 'local-projects'), origin, data)
+      roots = new Roots(join(storage, 'local-projects'), origin, data)
       requests = new Requests(
         binary,
         roots,
@@ -413,14 +437,16 @@ export async function openTools(options, origin, chatSession, { managed = false 
     }
     publish()
   }
-  win.contentView.addChildView(chat)
-  win.contentView.addChildView(panel)
-  layout()
-  win.on('resize', layout)
-  win.on('hide', suspend)
-  win.on('minimize', suspend)
+  const listeners = []
+  function observe(target, event, handler) {
+    target.on(event, handler)
+    listeners.push(() => target.off(event, handler))
+  }
+  observe(win, 'resize', layout)
+  observe(win, 'hide', suspend)
+  observe(win, 'minimize', suspend)
   for (const contents of [wc, chat.webContents]) {
-    contents.on('before-input-event', (event, key) => {
+    observe(contents, 'before-input-event', (event, key) => {
       const shortcut =
         key.key?.toLowerCase() === 'j' || (contents === chat.webContents && key.key === '\\')
       if ((key.meta || key.control) && !key.isComposing && shortcut && key.type === 'keyDown') {
@@ -428,25 +454,46 @@ export async function openTools(options, origin, chatSession, { managed = false 
         if (!key.isAutoRepeat) toggle()
       }
     })
-    contents.on('render-process-gone', reset)
+    observe(contents, 'render-process-gone', reset)
   }
-  chat.webContents.on('did-start-navigation', (_event, _url, inPlace, isMain) => {
+  observe(chat.webContents, 'did-start-navigation', (_event, _url, inPlace, isMain) => {
     if (isMain && !inPlace) reset()
   })
-  ipcMain.on('vo:terminal-intent', gesture)
-  ipcMain.on('vo:hint', context)
-  ipcMain.on('vo:toggle', remoteToggle)
-  ipcMain.handle('vo:tools', dispatch)
-  win.on('closed', () => {
-    alerts?.reset()
-    tray.dispose()
-    release()
-    ipcMain.removeHandler('vo:tools')
-    ipcMain.off('vo:terminal-intent', gesture)
-    ipcMain.off('vo:hint', context)
-    ipcMain.off('vo:toggle', remoteToggle)
-    for (const item of [wc, chat.webContents]) if (!item.isDestroyed()) item.close()
+  // Register only on this workspace's two views, never across Host switches.
+  const panelIPC = wc.ipc
+  const chatIPC = chat.webContents.ipc
+  observe(panelIPC, 'vo:terminal-intent', gesture)
+  observe(chatIPC, 'vo:hint', context)
+  observe(chatIPC, 'vo:toggle', remoteToggle)
+  const pending = new Set()
+  panelIPC.handle('vo:tools', (...args) => {
+    const work = dispatch(...args)
+    pending.add(work)
+    return work.finally(() => pending.delete(work))
   })
-  await wc.loadURL(local)
-  return { window: win, page: chat.webContents }
+  const closed = new Promise((resolve) =>
+    win.once('closed', () => {
+      panelIPC.removeHandler('vo:tools')
+      for (const remove of listeners) remove()
+      alerts?.reset()
+      tray.dispose()
+      // Revoke first, then drain work that already passed a native confirmation.
+      const draining = [...pending, ...release()]
+      panelSession.protocol.unhandle('vo-local')
+      draining.push(closeView(panel), closeView(chat))
+      void Promise.allSettled(draining).then(() => resolve())
+    }),
+  )
+  try {
+    win.contentView.addChildView(chat)
+    win.contentView.addChildView(panel)
+    layout()
+    await wc.loadURL(local)
+    if (win.isDestroyed()) throw Error('Workspace closed during startup')
+    return { window: win, page: chat.webContents, closed }
+  } catch (error) {
+    if (!win.isDestroyed()) win.destroy()
+    await closed
+    throw error
+  }
 }

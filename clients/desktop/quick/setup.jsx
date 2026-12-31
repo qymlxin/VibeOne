@@ -9,10 +9,10 @@ const reasons = {
   workspace: '目录不可用。请使用专用空白目录，或选取没有密钥、环境文件和链接的独立 Git 工作副本。',
   invalid: '请至少启用一个智能体，并核对填写的开发者 API Key。',
   busy: '已有操作正在进行，请稍后重新检测。',
-  sdk: '官方组件不可用或未通过校验。请重新安装相应组件，或重新下载 VibeOne。',
-  component: '组件目录不可用。请检查个人数据目录权限后重试。',
-  install: '安装未完成。请确认网络能访问 npm 公共仓库，并预留至少 1.5 GB 空间。',
-  cancel: '已取消安装。仍然可以使用 Codex。',
+  sdk: '本机程序或 SDK 未通过校验。请重新检测，确认安装路径与应用完整。',
+  missing: '未找到可信的本机程序，或程序已更新。请重新检测后再启用。',
+  install: '无法打开官方安装指南，请检查默认浏览器。',
+  cancel: '操作已取消。',
   declined: '已取消写入授权，未启用智能体。',
 }
 function Detected({ value }) {
@@ -43,9 +43,7 @@ function Setup() {
   const [codex, toggle] = useState(true),
     [expanded, expand] = useState(false),
     [write, requestWrite] = useState(false)
-  const [component, update] = useState(),
-    [confirm, confirmRemove] = useState(false),
-    [hasKey, keyState] = useState('empty')
+  const [hasKey, keyState] = useState('empty')
   const pending = useRef(''),
     focus = useRef('enable'),
     input = useRef()
@@ -54,7 +52,6 @@ function Setup() {
     requestWrite(false)
     if (input.current) input.current.value = ''
     keyState('empty')
-    confirmRemove(false)
   }
   function close() {
     clear()
@@ -73,7 +70,7 @@ function Setup() {
         focus.current = next
       } else {
         warn(result?.reason || 'offline')
-        focus.current = result?.reason === 'cancel' ? 'install' : 'issue'
+        focus.current = 'issue'
       }
     } catch {
       warn('offline')
@@ -85,6 +82,7 @@ function Setup() {
   }
   function refresh() {
     clear()
+    expand(false)
     return action('status', api.status, show, 'refresh')
   }
   useEffect(() => {
@@ -105,8 +103,7 @@ function Setup() {
     const escape = (event) => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      if (pending.current === 'install') void api.cancel()
-      else close()
+      close()
     }
     window.addEventListener('keydown', escape)
     window.addEventListener('pagehide', clear)
@@ -116,26 +113,39 @@ function Setup() {
     }
   }, [])
   useLayoutEffect(() => {
-    if (busy === 'install') document.getElementById('cancel')?.focus()
     if (busy || !focus.current) return
     const id = active && focus.current === 'enable' ? 'skip' : focus.current
     focus.current = ''
     if (id === 'refresh' || id === 'enable') document.querySelector('.scroll').scrollTop = 0
-    const target =
-      id === 'details'
-        ? document.querySelector('#details input,#details button')
-        : document.getElementById(id)
+    const target = document.getElementById(id)
     if (!target || target.disabled) document.getElementById('skip')?.focus()
     else target.focus()
-  }, [busy, view, component, issue, active])
+  }, [busy, view, expanded, issue, active])
   function details() {
     clear()
     warn('')
     expand(!expanded)
-    if (!expanded) {
-      update(undefined)
-      void action('inspect', api.inspect, (value) => update(value), 'details')
-    }
+    focus.current = expanded ? 'expand' : 'key'
+  }
+  function guide(engine, name) {
+    return (
+      <button
+        className="link"
+        id={'install-' + engine}
+        aria-label={'安装 ' + name + '（官方指南）'}
+        disabled={!!busy}
+        onClick={() =>
+          void action(
+            'guide',
+            () => api.guide(engine),
+            () => {},
+            'install-' + engine,
+          )
+        }
+      >
+        安装指南 <span aria-hidden="true">↗</span>
+      </button>
+    )
   }
   function checkKey(event) {
     requestWrite(false)
@@ -155,23 +165,18 @@ function Setup() {
         show(value)
         toggle(true)
         expand(false)
-        update(undefined)
       })
       return
     }
     const key = input.current?.value || undefined
     clear()
-    void action('start', () => api.start(codex, key, write), close)
+    void action('start', () => api.start(useCodex, key, write), close)
   }
   function setFolder(folder) {
     show({ ...view, folder })
   }
-  function remove() {
-    clear()
-    void action('remove', api.remove, update, 'install')
-  }
-  const valid = active || ((codex || hasKey === 'ready') && hasKey !== 'invalid' && !confirm)
-  const claude = component === 'ready'
+  const useCodex = !!view?.detected.codex && codex
+  const valid = active || ((useCodex || hasKey === 'ready') && hasKey !== 'invalid')
   return (
     <main aria-label="本机智能体设置">
       <Header refresh={refresh} busy={busy} />
@@ -189,17 +194,19 @@ function Setup() {
             </p>
             <h2>{active ? '本次启用状态' : '选择智能体'}</h2>
             <section className="block" aria-label="智能体">
-              <label className="line">
+              <div className="line">
                 <span className="tile" aria-hidden="true">
                   ›_
                 </span>
-                <span className="fill">
+                <div className="fill">
                   <b>Codex</b>
                   <Detected value={view.detected.codex} />
-                  <span className="caption">由官方运行时使用本机认证，首次发送时验证。</span>
-                </span>
+                  <p>由官方程序使用本机登录，发送时验证。</p>
+                </div>
                 {active ? (
                   <span className="status">{active.codex ? '已启用' : '未启用'}</span>
+                ) : !view.detected.codex ? (
+                  guide('codex', 'Codex')
                 ) : (
                   <input
                     type="checkbox"
@@ -213,14 +220,7 @@ function Setup() {
                     }}
                   />
                 )}
-              </label>
-              <details className="help">
-                <summary>如何登录 Codex？</summary>
-                <p>
-                  请先在官方 Codex 中登录。使用终端时可运行 <code>codex login</code>
-                  。即使未检测到命令，内置的官方运行时仍可使用默认登录。此处不检查账号或额度。
-                </p>
-              </details>
+              </div>
               <div className="line">
                 <span className="tile neutral" aria-hidden="true">
                   C
@@ -232,6 +232,8 @@ function Setup() {
                 </div>
                 {active ? (
                   <span className="status">{active.claude ? '已启用' : '未启用'}</span>
+                ) : !view.detected.claude ? (
+                  guide('claude', 'Claude Code')
                 ) : (
                   <button
                     className="link"
@@ -246,98 +248,52 @@ function Setup() {
                   </button>
                 )}
               </div>
-              {expanded && !active && (
-                <div className="extra" id="details" tabIndex={-1}>
-                  {busy === 'inspect' ? (
-                    <p role="status">正在核验官方组件…</p>
-                  ) : busy === 'install' ? (
-                    <div className="row">
-                      <p role="status">正在下载和校验，可能需要几分钟…</p>
-                      <button id="cancel" className="link" onClick={() => void api.cancel()}>
-                        取消安装
-                      </button>
-                    </div>
-                  ) : busy === 'remove' ? (
-                    <p role="status">正在移除组件…</p>
-                  ) : !component ? (
-                    <button
-                      className="link"
-                      onClick={() => void action('inspect', api.inspect, update, 'details')}
-                    >
-                      重新核验
-                    </button>
-                  ) : (
-                    <>
-                      {!claude && (
-                        <>
-                          {component === 'repair' && (
-                            <p>已安装的版本与当前应用不符，请重新安装。</p>
-                          )}
-                          <p>
-                            通过 npm 公共仓库安装官方 Claude Agent SDK 及依赖。请预留 1.5 GB
-                            空间，使用前请确认适用 Anthropic 商业条款。
-                          </p>
-                          <button
-                            className="link"
-                            id="install"
-                            disabled={!!busy || confirm}
-                            onClick={() => void action('install', api.install, update, 'key')}
-                          >
-                            {component === 'repair' ? '重新联网安装' : '联网安装组件'}
-                          </button>
-                        </>
-                      )}
-                      {claude && (
-                        <>
-                          <label htmlFor="key">本次运行的 API Key</label>
-                          <input
-                            ref={input}
-                            type="password"
-                            id="key"
-                            autoComplete="off"
-                            autoCapitalize="off"
-                            spellCheck={false}
-                            disabled={!!busy || confirm}
-                            placeholder="填写后启用 Claude Code"
-                            onChange={checkKey}
-                            aria-invalid={hasKey === 'invalid'}
-                            aria-describedby="key-note"
-                            onCopy={prevent}
-                            onCut={prevent}
-                            onDragStart={prevent}
-                            onDrop={prevent}
-                          />
-                          <p id="key-note" className={hasKey === 'invalid' ? 'alert' : ''}>
-                            请使用 Claude Console 的开发者 API Key，不要粘贴登录凭据。
-                            {!codex ? '仅启用 Claude 时，请在工作台创建 Claude Code 成员。' : ''}
-                          </p>
-                        </>
-                      )}
-                      {(claude || component === 'repair') &&
-                        (confirm ? (
-                          <div className="row wrap">
-                            <p>只移除这台电脑上的 VibeOne 可选组件。</p>
-                            <button onClick={() => confirmRemove(false)}>取消</button>
-                            <button className="alert" onClick={remove}>
-                              确认移除
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            className="link subtle"
-                            disabled={!!busy}
-                            onClick={() => {
-                              clear()
-                              confirmRemove(true)
-                            }}
-                          >
-                            移除组件
-                          </button>
-                        ))}
-                    </>
-                  )}
+              {expanded && view.detected.claude && !active && (
+                <div className="extra" id="details">
+                  <label htmlFor="key">本次运行的 API Key</label>
+                  <input
+                    ref={input}
+                    type="password"
+                    id="key"
+                    autoComplete="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    disabled={!!busy}
+                    placeholder="填写后启用 Claude Code"
+                    onChange={checkKey}
+                    aria-invalid={hasKey === 'invalid'}
+                    aria-describedby="key-note"
+                    onCopy={prevent}
+                    onCut={prevent}
+                    onDragStart={prevent}
+                    onDrop={prevent}
+                  />
+                  <p id="key-note" className={hasKey === 'invalid' ? 'alert' : ''}>
+                    请使用 Claude Console 的开发者 API Key，不要粘贴登录凭据。
+                    {!useCodex ? '仅启用 Claude 时，请在工作台创建 Claude Code 成员。' : ''}
+                  </p>
                 </div>
               )}
+              {!active && !!view.detected.codex !== !!view.detected.claude && (
+                <p className="hint">按官方指南自行安装后，点「重新检测」。也可以稍后设置。</p>
+              )}
+              <details className="help" id="detected">
+                <summary id="paths">本机路径与登录说明</summary>
+                {view.detected.codex && (
+                  <p>
+                    Codex · <bdi>{view.detected.codex}</bdi>
+                  </p>
+                )}
+                {view.detected.claude && (
+                  <p>
+                    Claude Code · <bdi>{view.detected.claude}</bdi>
+                  </p>
+                )}
+                <p>
+                  仅检测程序，不检查登录或额度。请在终端运行 <code>codex login</code> 登录
+                  Codex。Claude Code 需要本次使用的开发者 API Key。
+                </p>
+              </details>
             </section>
             <h2>工作目录</h2>
             <section className="block" aria-label="工作目录">
@@ -412,16 +368,18 @@ function Setup() {
             ) : (
               '停用会中断当前执行并撤销授权。上次排队的消息需手动处理。'
             )
+          ) : !view.detected.codex && !view.detected.claude ? (
+            '安装后点「重新检测」，或点「稍后设置」直接进入工作台。'
           ) : write ? (
             <>
               <strong>请先提交或备份。</strong>
-              {codex ? 'Codex 可新增、修改和删除文件，不逐文件询问。' : ''}
+              {useCodex ? 'Codex 可新增、修改和删除文件，不逐文件询问。' : ''}
               {hasKey === 'ready' ? 'Claude Code 的写入需逐次确认。' : ''}
             </>
           ) : (
             <>
               <strong>发送消息可能产生费用。</strong>
-              {codex ? 'Codex 会沿用本机配置和已配置的工具。' : ''}不会自动发送旧消息。
+              {useCodex ? 'Codex 会沿用本机配置和已配置的工具。' : ''}不会自动发送旧消息。
             </>
           )}
         </p>

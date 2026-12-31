@@ -6,7 +6,7 @@ import type {
   ThreadEvent,
   ThreadOptions,
 } from '@openai/codex-sdk'
-import { environment, Failure } from './settings.ts'
+import { environment, Failure, runtimePath, type InstalledCommand } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
 const load = () => import('@openai/codex-sdk')
@@ -25,7 +25,7 @@ export type CodexFactory = (options: CodexOptions) => {
   resumeThread(id: string, options: ThreadOptions): Stream
 }
 
-type LocalInput = Omit<Input, 'key'> & { localHome: string; key?: never }
+type LocalInput = Omit<Input, 'key'> & { localHome: string; key?: never; command: InstalledCommand }
 export async function codex(input: Input | LocalInput, output: Output, create?: CodexFactory) {
   const local = 'localHome' in input
   if (
@@ -43,10 +43,12 @@ export async function codex(input: Input | LocalInput, output: Output, create?: 
   // images and VibeOne's private binding index still use input.home.
   const env = environment(local ? input.localHome : input.home)
   const shell = { inherit: 'none', set: { PATH: env.PATH! } }
+  if (local) input.command.verify()
   const sdk = create(
     local
       ? {
-          env: { HOME: input.localHome, PATH: env.PATH!, LANG: env.LANG! },
+          codexPathOverride: input.command.path,
+          env: { HOME: input.localHome, PATH: runtimePath(input.command.nodeBin), LANG: env.LANG! },
           config: {
             model_provider: 'openai',
             mcp_servers: {},
@@ -111,6 +113,8 @@ async function consume(
 ) {
   const { signal } = input.controller
   signal.throwIfAborted()
+  // Preparing image files can yield between SDK construction and first use.
+  if ('localHome' in input) input.command.verify()
   const { events } = await thread.runStreamed(prompt, { signal })
   let started = false,
     completed = false,

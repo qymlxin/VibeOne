@@ -41,7 +41,7 @@ try {
     resources.push(await addPersonal({ root, dir, stage }))
   }
   if (tools) {
-    if (!quick && process.platform === 'darwin') {
+    if (process.platform === 'darwin') {
       mkdirSync(join(dir, 'personal'))
       for (const item of ['retain.mjs', 'state.mjs', 'storage.cjs'])
         copyFileSync(join(root, 'personal', item), join(dir, 'personal', item))

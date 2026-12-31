@@ -111,7 +111,7 @@ function checkPackage(id, spec, entry) {
     throw Error('Unreviewed node dependency')
 }
 
-function manifests(runner, lock, claudeOnly = false) {
+function manifests(runner, lock) {
   const { packages } = lock
   const owner = packages['apps/runner']
   const { dependencies } = runner
@@ -158,24 +158,20 @@ function manifests(runner, lock, claudeOnly = false) {
       }
     }
   }
-  const roots = claudeOnly ? direct.filter((id) => id !== '@openai/codex-sdk') : direct
-  for (const id of roots) visit('', id, dependencies[id])
+  for (const id of direct) visit('', id, dependencies[id])
   // Keep all release targets even when assembling on a different platform.
-  const platforms = ['@anthropic-ai/claude-agent-sdk']
-  if (!claudeOnly) platforms.push('@openai/codex')
+  const platforms = ['@anthropic-ai/claude-agent-sdk', '@openai/codex']
   for (const sdk of platforms) {
     for (const target of ['darwin-arm64', 'darwin-x64', 'linux-arm64', 'linux-x64']) {
       if (!selected.has('node_modules/' + sdk + '-' + target))
         throw Error('Missing SDK platform lock')
     }
   }
-  const name = claudeOnly ? '@vibeone/personal-claude' : '@vibeone/chat-node-source'
+  const name = '@vibeone/chat-node-source'
   const root = {
     name,
     version: runner.version,
-    dependencies: claudeOnly
-      ? Object.fromEntries(roots.map((id) => [id, dependencies[id]]))
-      : dependencies,
+    dependencies,
     engines: { node: '>=22.18.0' },
   }
   const entries = [...selected].sort().map((path) => [path, packages[path]])
@@ -195,18 +191,11 @@ function manifests(runner, lock, claudeOnly = false) {
   ])
 }
 
-async function reviewed(root, claudeOnly) {
+async function reviewed(root) {
   return manifests(
     JSON.parse(await input(root, 'apps/runner/package.json')),
     JSON.parse(await input(root, 'package-lock.json', 8 * 1024 * 1024)),
-    claudeOnly,
   )
-}
-
-// The desktop already ships the Codex distribution. Only prepare metadata for
-// the other SDK, retaining the same package policy as the independent kit.
-export async function claudeManifests() {
-  return reviewed(await realpath(fileURLToPath(new URL('../', import.meta.url))), true)
 }
 
 // The caller owns this private, empty staging directory, including cleanup on failure.
@@ -219,7 +208,7 @@ export async function prepareNodeKit(dir) {
   )
     throw Error('Expected an empty absolute node kit directory')
   const root = await realpath(fileURLToPath(new URL('../', import.meta.url)))
-  const files = await reviewed(root, false)
+  const files = await reviewed(root)
   for (const guide of ['README.md', 'README.zh-CN.md'])
     files.set(guide, await input(root, 'deploy/chat/node-kit/' + guide))
   for (const name of source)

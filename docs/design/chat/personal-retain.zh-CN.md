@@ -4,15 +4,15 @@
 
 ## 启动前选择
 
-**VibeOne Connect** 的默认入口 **Start Local Web.command** 继续使用临时模式，不读取、替换或清空保留文件。项目历史仍由 Rust Host 管理，本机工具偏好沿用原有生命周期。仅在个人可信电脑上选择 **Start Local Web and Keep Data.command**。终端会说明保存范围、位置和明文风险，每次都要明确输入 **KEEP**。直接回车、其他内容或输入结束均取消。取消后不开启 Host，也不打开保留文件。
+在 [Mac 主应用](one-desktop.zh-CN.md)选择本机网页访问，桌面存储默认临时，不读取、替换或清空保留文件。项目历史由 Rust Host 管理，本机工具偏好沿用自己的生命周期。只在可信私人电脑勾选保留选项，每次输入 **KEEP** 接受明文存储。取消选择不会打开保留文件。已发布的 0.5.1 Connect 文件夹中，对应入口为 **Start Local Web.command** 和 **Start Local Web and Keep Data.command**。
 
-正常退出桌面时保存已经提交的设置和应用记录，再停止本次启动的 Host。收起到托盘不算退出。关闭终端前请先完成工作并正常退出桌面。崩溃或强制结束可能丢失上次正常退出之后的改动。未保存的编辑不会保留。每次启动仍须重新登录和信任插件。停用插件保留其记录。在停用后明确清除应用数据，再正常退出，下一份快照就会清除这些内容。临时模式不改变保留文件。
+在保留模式下正常切换或退出时保存已经提交的设置和应用记录，再停止本次启动的 Host。收起到托盘不算退出。使用旧脚本时，关闭终端前请先完成工作并正常退出桌面。崩溃或强制结束可能丢失上次正常退出之后的改动。未保存的编辑不会保留。每次启动仍须重新登录和信任插件。停用插件保留其记录。在停用后明确清除应用数据，再正常退出，下一份快照就会清除这些内容。临时模式不改变保留文件。
 
 ## 浏览器保持临时
 
-[旧桌面端](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts#L187) 自行管理本机子进程。仅在主动保留模式恢复这一生命周期。[Electron 会话](https://www.electronjs.org/docs/latest/api/session) 可能持久化 Cookie、缓存、Service Worker 等来源数据，退出清理无法覆盖强制结束。因此聊天始终使用禁用缓存的随机内存会话，不复制或改写 Chromium 配置目录，不创建持久浏览器分区，不转存登录数据。本机工具和网页预览保持原有隔离。
+[旧桌面端](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts#L187) 自行管理本机子进程。主应用的网页模式也管理自己的子进程，仅在明确输入 KEEP 后保存。[Electron 会话](https://www.electronjs.org/docs/latest/api/session) 可能持久化 Cookie、缓存、Service Worker 等来源数据，退出清理无法覆盖强制结束。因此聊天始终使用禁用缓存的随机内存会话，不复制或改写 Chromium 配置目录，不创建持久浏览器分区，不转存登录数据。本机工具和网页预览保持原有隔离。
 
-只有 macOS 随包工具版、指定个人目录及 `http://127.0.0.1:4331` 才接受显式参数 `--keep-personal-data`。不支持其他端口或网络 Host。目录不安全、缺失组件、链接替换时拒绝启动。使用最小环境、随包 Web 目录和相邻的 Rust 程序运行 `serve DIR --until-stdin-closes`。这个可选的个人模式在现有 Tokio 事件循环中监听空管道，遇到 EOF 或意外输入就正常关闭，不传递数据或凭据。其他命令和普通个人启动方式维持原有行为。必须同时确认本次子进程绑定成功后的就绪行和同源健康检查。并发启动无法占用同一端口。子进程退出时中止，不将保留会话重连到替代服务。
+主应用要求在离线窗口确认。只有旧 macOS 随包工具版、指定个人目录及 `http://127.0.0.1:4331` 才接受显式参数 `--keep-personal-data`。不支持其他端口或网络 Host。目录不安全、缺失组件、链接替换时拒绝启动。使用最小环境、随包 Web 目录和相邻的 Rust 程序运行 `serve DIR --until-stdin-closes`。这个可选的个人模式在现有 Tokio 事件循环中监听空管道，遇到 EOF 或意外输入就正常关闭，不传递数据或凭据。主应用的两种网页模式均使用这个管道。必须同时确认本次子进程绑定成功后的就绪行和同源健康检查。并发启动无法占用同一端口。子进程退出时中止，不将保留会话重连到替代服务。
 
 独立不可见的[沙盒 WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) 仅打开内存会话中随包 Host 的无脚本 JSON 健康页，阻止额外请求。该视图仅运行随包隔离预加载脚本，不向页面公开接口。恢复和读取各允许一次，经[该视图专属 IPC](https://www.electronjs.org/docs/latest/api/web-contents#contentsipc) 校验主框架和来源地址。聊天页不注入代码、不增加本机文件访问能力或 IPC。辅助页不接触凭据和插件，也不发起其他网络请求。聊天加载前完成恢复。仅当本次成功启动并正常退出时，在 [will-quit](https://www.electronjs.org/docs/latest/api/app#event-will-quit) 读取快照。Host 异常、渲染进程崩溃、操作超时、存储损坏或启动失败均不写入。
 

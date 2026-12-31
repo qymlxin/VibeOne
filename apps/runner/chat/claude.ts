@@ -7,7 +7,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 import { answersFor, describe } from './decisions.ts'
 import { isAbsolute } from 'node:path'
-import { allowedPath, environment, Failure } from './settings.ts'
+import { allowedPath, environment, Failure, type InstalledCommand } from './settings.ts'
 import type { Input, Output } from './public.ts'
 
 const load = () => import('@anthropic-ai/claude-agent-sdk')
@@ -57,7 +57,8 @@ function permission(input: Input): CanUseTool {
     }
   }
 }
-export function options(input: Input): Options {
+type ClaudeInput = Input & { command?: InstalledCommand }
+export function options(input: ClaudeInput): Options {
   const tools = ['Read', 'Glob', 'Grep']
   if (input.edit) tools.push('Edit', 'Write')
   if (input.ask) tools.push('AskUserQuestion')
@@ -99,7 +100,8 @@ export function options(input: Input): Options {
   return {
     cwd: input.cwd,
     ...(input.effort ? { effort: input.effort } : {}),
-    env: { ...environment(input.home), ANTHROPIC_API_KEY: input.key },
+    ...(input.command ? { pathToClaudeCodeExecutable: input.command.path } : {}),
+    env: { ...environment(input.home, input.command?.nodeBin), ANTHROPIC_API_KEY: input.key },
     tools,
     allowedTools: input.ask ? ['Read', 'Glob', 'Grep'] : tools,
     permissionMode: input.ask ? 'default' : 'dontAsk',
@@ -135,9 +137,10 @@ async function* messages(input: Input): AsyncGenerator<SDKUserMessage> {
   }
 }
 
-export async function claude(input: Input, output: Output, run?: ClaudeFactory) {
+export async function claude(input: ClaudeInput, output: Output, run?: ClaudeFactory) {
   run ??= (await load()).query
   input.controller.signal.throwIfAborted()
+  input.command?.verify()
   const stream = run({
     prompt: input.images || input.ask ? messages(input) : input.prompt,
     options: options(input),

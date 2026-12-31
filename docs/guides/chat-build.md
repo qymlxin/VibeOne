@@ -20,7 +20,7 @@ Only the separate delivery job installs `delivery/package-lock.json`. Check the 
 
 ## macOS
 
-Use a clean Apple Silicon Mac with Rust, Git, the native build tools, npm and Node.js 22.22.2+ on the 22.x line. Confirm access to the public npm registry for the optional component test. Leave local port 4331 free.
+Use a clean Apple Silicon Mac with Rust, Git, native build tools, npm and Node.js 22.22.2+ on the 22.x line. Leave local port 4331 free. The packaged tests use temporary CLI files and need no provider login.
 
 ```sh
 npm ci --ignore-scripts
@@ -32,15 +32,15 @@ npm run desktop:personal
 node clients/desktop/verify-tools.mjs --packaged
 node clients/desktop/verify-workbench.mjs --packaged --release-host
 node clients/desktop/verify-workbench.mjs --packaged --manual-zip
-npm --prefix clients/desktop run verify:personal -- --install
+npm --prefix clients/desktop run verify:personal
 npm run package:mac
 ```
 
-The two ZIPs are internal build inputs. `VibeOne-personal-mac.zip` contains the [main app](personal-desktop.md), Rust Host, web client, worker, official Codex SDK and optional installer. A temporary home isolates checks for signatures, component inventory, permissions, detection, connection, draft recovery, restart and port conflicts. The `--install` option installs and removes the locked Claude SDK without sending model input. Omit it to skip that component download. These apps lack Developer ID signing and Apple notarization.
+Only `VibeOne-personal-mac.zip` feeds the public image. It contains the [single Mac app](personal-desktop.md), Rust Host, web client and isolated worker. Keep both official JavaScript SDKs intact. The runner inventory excludes native CLI packages, npm and installer files. The application uses ad hoc signatures and lacks Developer ID signing and Apple notarization.
 
-`VibeOne-manual-mac.zip` supplies one independent client for all three [connection tools](../../clients/desktop/distribution/README.md). Connecting to a running service starts no Rust service. Local web access supports [temporary desktop storage](../design/chat/personal-launch.md) or [explicit retention](../design/chat/personal-retain.md).
+`VibeOne-manual-mac.zip` and the standalone workspace exercise [legacy launchers](../design/chat/personal-launch.md) and [retained storage](../design/chat/personal-retain.md) separately. The new image contains neither extra client. For the main app, test an isolated home, same-origin remote entry, both web modes, restart, agent detection, opt-in editing, cancellation, revocation, occupied ports and the requirements workspace. Both SDKs load without sending a model request.
 
-Use a fresh output path. The default image is `dist/macos/VibeOne-macOS-arm64.dmg`. Override both paths with `npm run package:mac -- --input clients/desktop/dist --output /path/to/new-directory`. The builder checks the ZIPs against their digests, copies the tested clients and shares identical framework data on APFS. It remounts the image read-only to verify contents, executable permissions, architectures, identities, versions and signatures. Only the image and its internal checksum enter collection.
+Use a fresh output path. The default image is `dist/macos/VibeOne-macOS-arm64.dmg`. Override paths with `npm run package:mac -- --input clients/desktop/dist --output /path/to/new-directory`. The builder verifies the main ZIP, copies the signed app to APFS alongside an Applications shortcut and compresses with ULMO. It verifies and remounts the image read-only to compare contents, modes and links, inspect the runner and check arm64 binaries, identity, version and signatures. Only the image and its internal checksum enter collection.
 
 ## Linux and native Unix verification
 
@@ -67,3 +67,9 @@ sha256sum -c SHA256SUMS
 ```
 
 On Mac use `shasum -a 256 -c SHA256SUMS`. Extract only the four files from the final `VibeOne-v<version>-<full commit>-<attempt>` artifact. Upload them individually to the draft for that tag. Check each name, digest and size before publishing. Omit the outer CI ZIP and internal digests. Preserve prior tags and download URLs. See the [distribution design](../design/chat/distribution.md).
+
+## Bilingual release notes
+
+Use [0.5.1](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1) as a layout example. Use the tag for the title. Start the body with the product and version, the primary platform links and a jump to English. Write complete **中文** and **English** sections. Group actual changes under features, improvements and fixes. Include the same download table, prerequisites, upgrade and signing notes, verification and versioned guides in each language. Explain which tools are optional. Finish with the comparison and successful build.
+
+Give each asset a short label with the platform, architecture, purpose in both languages and file type. Check links and both layouts signed out. When correcting release text, preserve the tag, binary contents, asset IDs, filenames and URLs. Avoid describing changes that only exist on the development branch.

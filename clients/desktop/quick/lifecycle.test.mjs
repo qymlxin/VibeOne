@@ -187,3 +187,27 @@ test('loss or invalidation of the pipe revokes access and cancels unresolved gra
     assert.equal(f.state.lost, 1)
   }
 })
+
+test('only local targets create personal paths and each tool mode reuses its legacy directory', async (t) => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'profiles-')))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const support = join(home, 'Library/Application Support')
+  const { shellProfile, toolProfile } = await import('./lifecycle.mjs')
+  assert.equal(shellProfile(home), join(support, 'VibeOne Desktop'))
+  const data = join(home, 'VibeOne-personal-v1')
+  assert.equal(toolProfile(home, { mode: 'remote' }), join(support, 'VibeOne Connect'))
+  assert.ok(!lstatSync(data, { throwIfNoEntry: false }))
+  mkdirSync(data, { mode: 0o700 })
+  const profile = join(data, 'desktop-quick')
+  assert.equal(toolProfile(home, { mode: 'local' }, { profile, data }), profile)
+  for (const keep of [false, true])
+    assert.equal(
+      toolProfile(home, { mode: 'web', keep }, { data }),
+      join(data, keep ? 'desktop-local' : 'desktop'),
+    )
+  assert.throws(() => shellProfile('/'))
+  const other = join(home, 'other')
+  mkdirSync(other)
+  symlinkSync(join(home, 'Library'), join(other, 'Library'))
+  assert.throws(() => shellProfile(other))
+})

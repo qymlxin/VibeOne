@@ -1,4 +1,6 @@
-# VibeOne Connect · Optional tools
+# VibeOne Connect · 0.5.1
+
+These steps apply to the published [0.5.1 image](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1). In the [single-app source build](../README.md), choose a connection inside VibeOne.
 
 [简体中文](README.zh-CN.md)
 

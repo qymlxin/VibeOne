@@ -23,6 +23,7 @@ import { supervise, type Parent } from '../apps/runner/personal/channel.ts'
 import { personalSettings } from '../apps/runner/personal/config.ts'
 import { enginesFor, settings } from '../apps/runner/chat/settings.ts'
 import { directoryId } from '../apps/runner/chat/session-roots.ts'
+import { detector } from '../clients/desktop/quick/detect.mjs'
 import { buildSync } from 'esbuild'
 
 test('the CommonJS personal worker can load either official ESM package independently', () => {
@@ -49,7 +50,7 @@ function syntheticDeveloperKey() {
   return 'sk-ant-api03-' + randomBytes(32).toString('hex')
 }
 
-function fixture(t: TestContext) {
+async function fixture(t: TestContext) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'vo-worker-')))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const home = join(root, 'user')
@@ -58,6 +59,15 @@ function fixture(t: TestContext) {
   const workspace = join(data, 'quick-projects', 'VO')
   for (const dir of [state, join(workspace, '.git')])
     mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const bin = join(home, '.local/bin')
+  mkdirSync(bin, { recursive: true })
+  // Metadata only. One simulated npm link and one native installation.
+  for (const name of ['node', 'claude', 'codex.js'])
+    writeFileSync(join(bin, name), 'synthetic', { mode: 0o700 })
+  symlinkSync('codex.js', join(bin, 'codex'))
+  const { codex, claude } = await detector(home, '', [])()
+  assert.ok(codex && claude)
+  const commands = { codex, claude }
   const start = {
     type: 'start',
     project: 'VO',
@@ -65,12 +75,13 @@ function fixture(t: TestContext) {
     workspace,
     state,
     codex: true,
+    executables: { codex },
   }
-  return { home, root, data, start }
+  return { home, root, data, start, commands }
 }
 
-test('only explicit desktop grants enable a local profile and only for the chosen project', (t) => {
-  const { start, home, data } = fixture(t)
+test('only explicit desktop grants enable a local profile and only for the chosen project', async (t) => {
+  const { start, home, data, commands } = await fixture(t)
   const cfg = personalSettings(start, home)
   assert.equal(cfg.origin, 'http://127.0.0.1:4331')
   assert.equal(cfg.instance, 'personal-desktop')
@@ -79,11 +90,24 @@ test('only explicit desktop grants enable a local profile and only for the chose
   assert.deepEqual(cfg.keys, {})
   assert.deepEqual(enginesFor(cfg), ['codex'])
   const claudeKey = syntheticDeveloperKey()
-  assert.deepEqual(enginesFor(personalSettings({ ...start, claudeKey }, home)), ['codex', 'claude'])
+  assert.deepEqual(
+    enginesFor(personalSettings({ ...start, executables: commands, claudeKey }, home)),
+    ['codex', 'claude'],
+  )
   const project = 'P' + 'b'.repeat(32)
   const workspace = join(data, 'quick-projects', project)
   mkdirSync(workspace, { mode: 0o700 })
-  const second = personalSettings({ ...start, project, workspace, codex: false, claudeKey }, home)
+  const second = personalSettings(
+    {
+      ...start,
+      project,
+      workspace,
+      codex: false,
+      executables: { claude: commands.claude },
+      claudeKey,
+    },
+    home,
+  )
   assert.deepEqual(enginesFor(second), ['claude'])
   assert.equal(second.project, project)
   for (const change of [
@@ -100,6 +124,13 @@ test('only explicit desktop grants enable a local profile and only for the chose
     { edit: true },
   ])
     assert.throws(() => personalSettings({ ...start, ...change }, home), /invalid/)
+  for (const executables of [
+    {},
+    commands,
+    { codex: commands.claude },
+    { codex: { ...commands.codex, target: start.workspace } },
+  ])
+    assert.throws(() => personalSettings({ ...start, executables }, home), /sdk/)
   assert.deepEqual(readdirSync(start.state), [])
   // No environment flag can authorize profile authentication for a server node.
   assert.throws(() =>
@@ -115,8 +146,8 @@ test('only explicit desktop grants enable a local profile and only for the chose
   )
 })
 
-test('desktop Claude only accepts explicit developer API key formats within bounds', (t) => {
-  const { home, start } = fixture(t)
+test('desktop Claude only accepts explicit developer API key formats within bounds', async (t) => {
+  const { home, start, commands } = await fixture(t)
   const prefix = 'sk-ant-api03-'
   const ordinary = randomBytes(32).toString('hex')
   for (const claudeKey of [
@@ -124,7 +155,10 @@ test('desktop Claude only accepts explicit developer API key formats within boun
     prefix.padEnd(4096, 'x'),
     'sk-ant-api7-' + ordinary,
   ]) {
-    const config = personalSettings({ ...start, codex: false, claudeKey }, home)
+    const config = personalSettings(
+      { ...start, codex: false, executables: { claude: commands.claude }, claudeKey },
+      home,
+    )
     assert.deepEqual(enginesFor(config), ['claude'])
   }
   for (const claudeKey of [
@@ -136,7 +170,10 @@ test('desktop Claude only accepts explicit developer API key formats within boun
     prefix + ordinary + 'é',
     ...['admin', 'oauth', 'api', 'apiA', 'API03'].map((kind) => 'sk-ant-' + kind + '-' + ordinary),
   ]) {
-    assert.throws(() => personalSettings({ ...start, claudeKey }, home), /invalid/)
+    assert.throws(
+      () => personalSettings({ ...start, executables: commands, claudeKey }, home),
+      /invalid/,
+    )
   }
   // Explicit server deployments retain their existing credential rules.
   const server = settings({
@@ -152,8 +189,8 @@ test('desktop Claude only accepts explicit developer API key formats within boun
   assert.equal(server.personal, undefined)
 })
 
-test('personal workspace and private state cannot alias or cover home, credentials or another project', (t) => {
-  const { start, home, data, root } = fixture(t)
+test('personal workspace and private state cannot alias or cover home, credentials or another project', async (t) => {
+  const { start, home, data, root } = await fixture(t)
   const external = join(root, 'reviewed')
   mkdirSync(external)
   const git = join(external, '.git')
@@ -185,8 +222,8 @@ test('personal workspace and private state cannot alias or cover home, credentia
   assert.throws(() => personalSettings(start, home), /workspace/)
 })
 
-function execution(t: TestContext) {
-  const { start, home, root } = fixture(t)
+async function execution(t: TestContext) {
+  const { start, home, root, commands } = await fixture(t)
   const controller = new AbortController()
   const config = personalSettings(start, home)
   const job: Claim = {
@@ -211,19 +248,23 @@ function execution(t: TestContext) {
       done.push(result)
     },
   }
-  return { start, root, home, controller, config, job, host, done }
+  return { start, root, home, commands, controller, config, job, host, done }
 }
 
 test('official local Codex mode isolates images, credentials, resumptions and public output', async (t) => {
-  const { start, home, controller, job, host, done } = execution(t)
+  const { start, home, commands, controller, job, host, done } = await execution(t)
   const claudeKey = syntheticDeveloperKey()
-  const boot = { ...start, claudeKey }
+  const boot = { ...start, executables: commands, claudeKey }
   const config = personalSettings(boot, home)
   const id = randomUUID()
   let calls = 0,
     imagePath = ''
   const codex: CodexFactory = (client) => {
-    assert.deepEqual(Object.keys(client).sort(), ['config', 'env'])
+    assert.deepEqual(Object.keys(client).sort(), ['codexPathOverride', 'config', 'env'])
+    assert.equal(client.codexPathOverride, commands.codex.target)
+    const bin = join(home, '.local/bin')
+    assert.equal(client.env?.PATH?.split(':')[0], bin)
+    assert.ok(!JSON.stringify(client.config?.shell_environment_policy).includes(bin))
     assert.equal(client.env?.HOME, home)
     assert.deepEqual(Object.keys(client.env ?? {}).sort(), ['HOME', 'LANG', 'PATH'])
     assert.equal(client.config?.model_provider, 'openai')
@@ -243,7 +284,7 @@ test('official local Codex mode isolates images, credentials, resumptions and pu
               item: {
                 type: 'agent_message' as const,
                 id: 'm',
-                text: 'Test ' + start.worker + ' ' + claudeKey + ' ' + id + ' ' + home,
+                text: ['Test', start.worker, claudeKey, id, home, commands.codex.target].join(' '),
               },
             }
             yield {
@@ -278,10 +319,10 @@ test('official local Codex mode isolates images, credentials, resumptions and pu
   }
   await runTurn(config, { ...job, images: ['/9j/2Q=='] }, host, controller.signal, { codex })
   assert.equal(done[0]?.status, 'succeeded')
-  assert.equal(done[0]?.answer, 'Test [redacted] [redacted] [redacted] [redacted]')
+  assert.equal(done[0]?.answer, 'Test [redacted] [redacted] [redacted] [redacted] [redacted]')
   assert.ok(imagePath.startsWith(start.state + '/sdk-'))
   assert.throws(() => readdirSync(join(imagePath, '..')))
-  assert.deepEqual(readdirSync(home), ['VibeOne-personal-v1'])
+  assert.deepEqual(readdirSync(home).sort(), ['.local', 'VibeOne-personal-v1'])
   const again = personalSettings({ ...boot, worker: randomBytes(32).toString('hex') }, home)
   await runTurn(again, { ...job, context: id }, host, controller.signal, { codex })
   assert.equal(done[1]?.status, 'succeeded')
@@ -304,12 +345,13 @@ test('official local Codex mode isolates images, credentials, resumptions and pu
 })
 
 test('Claude requires its explicit key and keeps its session home separate from local Codex', async (t) => {
-  const { start, home, controller, job, host, done, config } = execution(t)
+  const { start, home, commands, controller, job, host, done, config } = await execution(t)
   const key = syntheticDeveloperKey()
   const claudeJob: Claim = { ...job, engine: 'claude' }
   let calls = 0
   const claude: ClaudeFactory = ({ options }) => {
     calls++
+    assert.equal(options.pathToClaudeCodeExecutable, commands.claude.target)
     assert.equal(options.env?.ANTHROPIC_API_KEY, key)
     assert.ok(options.env?.HOME?.startsWith(start.state + '/sdk-'))
     assert.equal(options.env?.OPENAI_API_KEY, undefined)
@@ -334,14 +376,14 @@ test('Claude requires its explicit key and keeps its session home separate from 
   }
   await runTurn(config, claudeJob, host, controller.signal, { claude })
   assert.equal(done[0]?.error, 'offline')
-  const withKey = personalSettings({ ...start, claudeKey: key }, home)
+  const withKey = personalSettings({ ...start, executables: commands, claudeKey: key }, home)
   await runTurn(withKey, claudeJob, host, controller.signal, { claude })
   assert.equal(done[1]?.status, 'succeeded')
   assert.equal(calls, 1)
 })
 
 test('the desktop worker stops on lease loss without publishing stale output or retrying', async (t) => {
-  const { config, controller, job, host, done } = execution(t)
+  const { config, controller, job, host, done } = await execution(t)
   let started = false,
     aborted = false,
     polled = 0
@@ -386,7 +428,7 @@ class Port extends EventEmitter implements Parent {
 }
 
 test('the private channel checks only the selected adapters and stops cleanly after cancellation', async (t) => {
-  const { start, home } = fixture(t)
+  const { start, home, commands } = await fixture(t)
   for (const engines of [['codex'], ['claude'], ['codex', 'claude']]) {
     const port = new Port()
     const checked: string[] = []
@@ -412,6 +454,10 @@ test('the private channel checks only the selected adapters and stops cleanly af
     const message = {
       ...start,
       codex: engines.includes('codex'),
+      executables: {
+        ...(engines.includes('codex') ? { codex: commands.codex } : {}),
+        ...(engines.includes('claude') ? { claude: commands.claude } : {}),
+      },
       ...(engines.includes('claude') ? { claudeKey: syntheticDeveloperKey() } : {}),
     }
     port.request(message)
@@ -426,11 +472,16 @@ test('the private channel checks only the selected adapters and stops cleanly af
 })
 
 test('a failed check emits only its allowlisted category and never opens a Host connection', async (t) => {
-  const { start, home } = fixture(t)
+  const { start, home } = await fixture(t)
   for (const [reason, message] of [
     ['invalid', { ...start, endpoint: 'https://untrusted.invalid' }],
     ['invalid', { ...start, extra: start.worker }],
     ['workspace', { ...start, workspace: home }],
+    ['sdk', { ...start, executables: {} }],
+    [
+      'sdk',
+      { ...start, executables: { codex: { ...start.executables.codex, path: start.workspace } } },
+    ],
     ['sdk', start],
   ] as const) {
     const port = new Port()
@@ -451,7 +502,7 @@ test('a failed check emits only its allowlisted category and never opens a Host 
 })
 
 test('stop during package loading, a second grant, and loss of the parent fail closed', async (t) => {
-  const { start, home } = fixture(t)
+  const { start, home } = await fixture(t)
   for (const mode of ['stop', 'repeat', 'close', 'abort', 'host'] as const) {
     const port = new Port()
     const lifetime = new AbortController()
@@ -498,7 +549,7 @@ test('stop during package loading, a second grant, and loss of the parent fail c
 })
 
 test('a rejected first desktop poll fails setup before reporting ready', async (t) => {
-  const { start, home } = fixture(t)
+  const { start, home } = await fixture(t)
   const port = new Port()
   let polled = false
   t.mock.method(globalThis, 'fetch', async (url: string) => {
@@ -513,7 +564,7 @@ test('a rejected first desktop poll fails setup before reporting ready', async (
 })
 
 test('polling sends only the approved engines and ephemeral worker grant, with abortable reports', async (t) => {
-  const { config, job, controller, start } = execution(t)
+  const { config, job, controller, start } = await execution(t)
   const requests: { url: string; init: RequestInit }[] = []
   let revoked = false
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -553,8 +604,48 @@ test('polling sends only the approved engines and ephemeral worker grant, with a
   assert.equal(requests.length, 3)
 })
 
+test('a changed agent runtime or its Node interpreter blocks the SDK before the next turn', async (t) => {
+  let calls = 0
+  for (const binary of ['node', 'agent']) {
+    const { config, commands, controller, job, host, done } = await execution(t)
+    const path = binary === 'node' ? commands.codex.node!.path : commands.codex.target
+    renameSync(path, path + '.old')
+    writeFileSync(path, 'replacement', { mode: 0o700 })
+    await runTurn(config, job, host, controller.signal, {
+      codex() {
+        calls++
+        throw Error('must not launch')
+      },
+    })
+    assert.equal(calls, 0)
+    assert.equal(done.at(-1)?.error, 'offline')
+  }
+})
+
+test('identity is rechecked after preparing attachments before the first SDK stream', async (t) => {
+  const { config, commands, controller, job, host, done } = await execution(t)
+  let started = false,
+    streamed = false
+  const prepare = () => {
+    started = true
+    chmodSync(commands.codex.target, 0o600)
+    return {
+      async runStreamed() {
+        streamed = true
+        throw Error('must not launch')
+      },
+    }
+  }
+  await runTurn(config, { ...job, images: ['/9j/2Q=='] }, host, controller.signal, {
+    codex: () => ({ startThread: prepare, resumeThread: prepare }),
+  })
+  assert.equal(started, true)
+  assert.equal(streamed, false)
+  assert.equal(done.at(-1)?.error, 'offline')
+})
+
 test('a replaced Git directory or a parent cancellation cannot start an SDK turn', async (t) => {
-  const { config, controller, job, start, host, done } = execution(t)
+  const { config, controller, job, start, host, done } = await execution(t)
   const git = join(start.workspace, '.git')
   renameSync(git, join(start.workspace, 'previous'))
   mkdirSync(git)
@@ -574,9 +665,9 @@ test('a replaced Git directory or a parent cancellation cannot start an SDK turn
 })
 
 test('a synthetic SDK context cannot carry another engine key or worker grant to the Host', async (t) => {
-  const { start, home, job, controller, host, done } = execution(t)
+  const { start, home, commands, job, controller, host, done } = await execution(t)
   const claudeKey = syntheticDeveloperKey()
-  const cfg = personalSettings({ ...start, claudeKey }, home)
+  const cfg = personalSettings({ ...start, executables: commands, claudeKey }, home)
   for (const id of [start.worker, 'context-' + claudeKey]) {
     const codex: CodexFactory = () => {
       const thread: ReturnType<ReturnType<CodexFactory>['startThread']> = {
@@ -596,8 +687,8 @@ test('a synthetic SDK context cannot carry another engine key or worker grant to
   }
 })
 
-function writableCheckout(t: TestContext) {
-  const context = execution(t)
+async function writableCheckout(t: TestContext) {
+  const context = await execution(t)
   const workspace = join(context.root, 'reviewed')
   mkdirSync(join(workspace, '.git'), { recursive: true })
   const boot = { ...context.start, workspace, writeScope: scopeFor(workspace) }
@@ -609,7 +700,8 @@ function scopeFor(workspace: string) {
 }
 
 test('write consent must identify this external checkout and its repository at launch and on each turn', async (t) => {
-  const { boot, start, home, workspace, controller, job, host, done } = writableCheckout(t)
+  const { boot, start, home, commands, workspace, controller, job, host, done } =
+    await writableCheckout(t)
   const { root, git } = boot.writeScope
   for (const writeScope of [
     true,
@@ -640,7 +732,12 @@ test('write consent must identify this external checkout and its repository at l
     /workspace/,
   )
 
-  const claudeOnly = { ...boot, codex: false, claudeKey: syntheticDeveloperKey() }
+  const claudeOnly = {
+    ...boot,
+    codex: false,
+    executables: { claude: commands.claude },
+    claudeKey: syntheticDeveloperKey(),
+  }
   const cfg = personalSettings(claudeOnly, home)
   renameSync(join(workspace, '.git'), join(workspace, 'previous'))
   mkdirSync(join(workspace, '.git'))
@@ -654,7 +751,7 @@ test('write consent must identify this external checkout and its repository at l
 })
 
 test('personal Codex writes use the SDK workspace sandbox, isolate access modes and report counts', async (t) => {
-  const { boot, start, home, workspace, job, host, controller, done } = writableCheckout(t)
+  const { boot, start, home, workspace, job, host, controller, done } = await writableCheckout(t)
   const write = personalSettings(boot, home)
   const read = personalSettings({ ...start, workspace }, home)
   assert.equal(write.edit, true)
@@ -738,8 +835,11 @@ test('personal Codex writes use the SDK workspace sandbox, isolate access modes 
 })
 
 test('personal Claude requires a separate in-chat answer for each SDK write and discloses only metadata', async (t) => {
-  const { boot, home, workspace, job, host, done, controller } = writableCheckout(t)
-  const cfg = personalSettings({ ...boot, claudeKey: syntheticDeveloperKey() }, home)
+  const { boot, home, commands, workspace, job, host, done, controller } = await writableCheckout(t)
+  const cfg = personalSettings(
+    { ...boot, executables: commands, claudeKey: syntheticDeveloperKey() },
+    home,
+  )
   const turn: Claim = { ...job, engine: 'claude' }
   const requests: unknown[] = []
   host.heartbeat = async ({ request }) => {

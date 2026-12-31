@@ -20,7 +20,7 @@
 
 ## macOS
 
-在干净的 Apple Silicon Mac 上准备 Rust、Git、本机编译工具、npm 和 22.x 系列中不低于 22.22.2 的 Node.js。可选组件测试需要连接 npm 公共仓库，请留出本机 4331 端口。
+在干净的 Apple Silicon Mac 上准备 Rust、Git、本机编译工具、npm 和 22.x 系列中不低于 22.22.2 的 Node.js。请留出本机 4331 端口。实包验收使用临时 CLI 文件，无需厂商登录。
 
 ```sh
 npm ci --ignore-scripts
@@ -32,15 +32,15 @@ npm run desktop:personal
 node clients/desktop/verify-tools.mjs --packaged
 node clients/desktop/verify-workbench.mjs --packaged --release-host
 node clients/desktop/verify-workbench.mjs --packaged --manual-zip
-npm --prefix clients/desktop run verify:personal -- --install
+npm --prefix clients/desktop run verify:personal
 npm run package:mac
 ```
 
-`VibeOne-personal-mac.zip` 和 `VibeOne-manual-mac.zip` 仅作为构建输入。前者含[本机应用](personal-desktop.zh-CN.md)、Rust Host、网页客户端、执行进程、官方 Codex SDK 和可选组件安装器。测试用临时用户目录检查临时签名、组件、权限隔离、检测、连接、草稿恢复、重启与端口冲突。`--install` 按锁文件安装并清理 Claude SDK，不发送模型输入。省略此选项可跳过组件下载。应用没有 Developer ID 或 Apple 公证。
+公开镜像只使用 `VibeOne-personal-mac.zip`，内含[单一 Mac 应用](personal-desktop.zh-CN.md)、Rust Host、网页客户端和独立执行进程。两个官方 JavaScript SDK 保持原样。执行进程清单排除原生 CLI 包、npm 和安装器。应用采用临时签名，无 Developer ID 或 Apple 公证。
 
-后者包含一个独立客户端，由[连接工具](../../clients/desktop/distribution/README.zh-CN.md)的三个入口共用。仅连接已有服务时不启动 Rust 服务。本机网页模式支持[临时桌面存储](../design/chat/personal-launch.zh-CN.md)和[主动保留数据](../design/chat/personal-retain.zh-CN.md)。
+`VibeOne-manual-mac.zip` 和独立工作区分别用于[旧启动器](../design/chat/personal-launch.zh-CN.md)与[本地保留](../design/chat/personal-retain.zh-CN.md)兼容验证。新镜像不再放入额外客户端。主应用用独立用户目录验证同源远程接入、两种网页模式、重启、智能体检测、写入确认、取消、撤权、端口占用与需求空间。两套 SDK 均会加载，不发送模型请求。
 
-在空输出路径生成 `dist/macos/VibeOne-macOS-arm64.dmg`。可用 `npm run package:mac -- --input clients/desktop/dist --output /path/to/new-directory` 指定路径。脚本先检查两个 ZIP 的校验文件，复制经验证的应用，在 APFS 上复用相同的框架数据。生成镜像后只读挂载，逐一核对文件内容、执行权限、架构、身份、版本与签名。仅将镜像和内部校验文件送入汇总步骤。
+在空输出路径生成 `dist/macos/VibeOne-macOS-arm64.dmg`。可用 `npm run package:mac -- --input clients/desktop/dist --output /path/to/new-directory` 指定路径。脚本核对主 ZIP，把已签名的应用与「应用程序」快捷方式放入 APFS 镜像，再以 ULMO 压缩。校验后只读重新挂载，逐一比对内容、权限与链接，检查执行进程清单、arm64 二进制、身份、版本及签名。仅将镜像和内部校验文件送入汇总步骤。
 
 ## Linux 与本机 Unix 验收
 
@@ -67,3 +67,9 @@ sha256sum -c SHA256SUMS
 ```
 
 Mac 可改用 `shasum -a 256 -c SHA256SUMS`。只从最终的 `VibeOne-v<版本>-<完整提交号>-<尝试次数>` 构件取出四个文件，分别上传到对应标签的草稿。核对每个附件的名称、哈希和大小后再发布。不要上传 CI 的外层 ZIP 或内部校验文件。保留旧版标签和下载地址。参见[分发设计](../design/chat/distribution.zh-CN.md)。
+
+## 双语发布说明
+
+排版参考 [0.5.1](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1)。标题使用版本标签，正文先列产品与版本、主要平台下载和英文跳转。分别写完整的**中文**和 **English** 分区。根据实际改动列出新增、优化及修复。两种语言都要提供相同的下载表、环境要求、升级与签名提示、校验方法以及对应版本指南，并说明哪些工具可选。结尾链接版本对比及成功构建。
+
+附件标签简要写明平台、架构、双语用途和格式。退出登录后核对链接与两种语言的排版。修订说明时保留标签、二进制内容、附件编号、文件名与地址，不提前写入只在开发分支实现的变化。

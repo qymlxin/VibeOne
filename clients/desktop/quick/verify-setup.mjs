@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { buildView } from './view.mjs'
+import { verifyConnection } from './verify-connection.mjs'
 const out = await mkdtemp(join(tmpdir(), 'vo-panel-'))
 const browser = await chromium.launch({ channel: process.env.VIBEONE_BROWSER || undefined })
 try {
@@ -15,6 +16,7 @@ try {
     [393, 674, 'light'],
     [320, 480, 'dark'],
   ]) {
+    await verifyConnection(browser, out, Math.min(512, width), Math.min(440, height), colorScheme)
     const page = await browser.newPage({
       viewport: { width, height },
       colorScheme,
@@ -29,12 +31,11 @@ try {
     await page.addInitScript(() => {
       const success = (value) => ({ ok: true, value })
       const log = (window.trail = [])
-      let cancel, stopped
-      let fail = true
+      let stopped
       const view = {
         name: '个人工作区',
         current: true,
-        detected: { codex: true, claude: false },
+        detected: { codex: '/example/.local/bin/codex', claude: null },
         active: null,
         folder: null,
       }
@@ -45,20 +46,10 @@ try {
         status: async () => success(view),
         choose: async () => success('/example/' + 'project-测试'.repeat(12)),
         reset: async () => success(null),
-        inspect: async () => success('missing'),
-        install: () =>
-          new Promise((resolve) => {
-            cancel = () => resolve({ ok: false, reason: 'cancel' })
-            window.finish = () =>
-              resolve(fail ? { ok: false, reason: 'install' } : success('ready'))
-            window.succeed = () => {
-              fail = false
-            }
-          }),
-        cancel() {
-          cancel()
+        guide: async (engine) => {
+          log.push(engine)
+          return success()
         },
-        remove: async () => success('missing'),
         async start(codex, key, write) {
           log.push({ codex, hasKey: !!key, write })
           return { ok: false, reason: write ? 'declined' : 'workspace' }
@@ -71,6 +62,15 @@ try {
         close() {
           log.push('close')
         },
+      }
+      window.installBoth = () => {
+        view.detected = {
+          codex: '/example/.local/bin/codex',
+          claude: '/example/' + '工具'.repeat(50) + '/claude',
+        }
+      }
+      window.missing = () => {
+        view.detected = { codex: null, claude: null }
       }
       window.other = () => {
         view.active = { codex: true, claude: false, edit: true }
@@ -145,26 +145,22 @@ try {
     await el('codex').uncheck()
     assert.ok(!(await permit.isChecked()))
     assert.ok(await el('enable').isDisabled())
+    assert.equal(await el('expand').count(), 0)
+    await el('install-claude').click()
+    await focused('install-claude')
+    await page.evaluate(() => window.installBoth())
+    await el('refresh').click()
+    await focused('refresh')
+    assert.equal(await el('install-claude').count(), 0)
+    assert.ok(!(await el('codex').isChecked()))
+    await el('paths').click()
+    assert.match(await el('detected').textContent(), /\/example\/\.local\/bin\/codex/)
+    await shot('paths')
+    await el('paths').click()
+    await el('choose').click()
     await el('expand').click()
-    await focused('install')
+    await focused('key')
     await shot('expanded')
-    await el('install').click()
-    await focused('cancel')
-    await page.keyboard.press('Escape')
-    await focused('install')
-    await el('install').click()
-    await focused('cancel')
-    await page.evaluate(() => window.finish())
-    await focused('issue')
-    assert.ok((await el('issue').textContent()).includes('安装未完成'))
-    await page.evaluate(() => window.succeed())
-    const install = async () => {
-      await el('install').click()
-      await focused('cancel')
-      await page.evaluate(() => window.finish())
-      await focused('key')
-    }
-    await install()
     const field = el('key')
     assert.equal(await field.getAttribute('type'), 'password')
     await permit.check()
@@ -181,14 +177,22 @@ try {
     await el('enable').click()
     await focused('issue')
     assert.equal(await field.inputValue(), '')
-    await click('移除组件')
-    await click('确认移除')
-    await focused('install')
-    await install()
     await field.fill('another-input')
     await el('expand').click()
     assert.equal(await field.count(), 0)
-    await page.evaluate(() => window.other())
+    await page.evaluate(() => window.missing())
+    await el('refresh').click()
+    await focused('refresh')
+    await shot('missing')
+    assert.ok(await el('enable').isDisabled())
+    assert.equal(await el('codex').count(), 0)
+    assert.equal(await el('expand').count(), 0)
+    await el('install-codex').click()
+    await focused('install-codex')
+    await page.evaluate(() => {
+      window.installBoth()
+      window.other()
+    })
     await el('refresh').click()
     await page.getByText('已启用本机执行').waitFor()
     await shot('active')
@@ -202,7 +206,9 @@ try {
     assert.deepEqual(await page.evaluate(() => window.trail), [
       { codex: true, hasKey: false, write: false },
       { codex: true, hasKey: false, write: true },
+      'claude',
       { codex: false, hasKey: true, write: false },
+      'codex',
       'close',
     ])
     assert.deepEqual(errors, [])

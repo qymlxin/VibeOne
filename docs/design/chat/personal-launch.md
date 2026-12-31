@@ -2,7 +2,11 @@
 
 [简体中文](personal-launch.zh-CN.md) · [Original startup](https://github.com/qymlxin/VibeOne/blob/2820a8a/apps/desktop/electron/main.ts#L124-L204) · [Rust Host](local-host.md) · [Desktop](../../../clients/desktop/README.md)
 
-## Package and lifecycle
+## Current source
+
+Choose **本机运行 → 使用本机网页模式** in [VibeOne](one-desktop.md). Electron starts Rust after selection and stops that child on switch or quit. Open a browser from the Connection menu. The desktop and the browser each require an explicit login. Confirm `KEEP` separately for retained desktop data. The independent launcher below remains a compatibility test.
+
+## Published 0.5.1 and manual ZIP
 
 For browser access or separately managed execution, copy the entire **VibeOne Connect** folder from the DMG. For the self-contained app see [personal desktop](../../guides/personal-desktop.md). The embedded app uses an ad hoc signature and has no Apple notarization. A Finder double click on **Start Local Web.command** starts the bundled Rust Host and then the workspace desktop. The same Host also serves a browser. The startup script owns the child processes. Electron, the Host, and the offline workspace tools retain their current responsibilities. No changes to the chat UI, renderer privileges or SDK process. The optional folder includes neither an execution node nor a model login.
 

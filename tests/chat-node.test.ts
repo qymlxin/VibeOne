@@ -140,6 +140,7 @@ test('Codex resumes the same SDK home after restart and refuses changed or unrel
   assert.equal(fake.calls[1]?.context, context)
   const { client, options } = fake.calls[0]!
   assert.equal(client.env?.CODEX_HOME, fake.calls[1]?.client.env?.CODEX_HOME)
+  assert.equal(client.codexPathOverride, undefined)
   assert.equal(client.apiKey, env.OPENAI_API_KEY)
   assert.equal(client.env?.ANTHROPIC_API_KEY, undefined)
   assert.equal(client.env?.CHAT_NODE, undefined)
@@ -219,6 +220,7 @@ test('Claude streams text only, persists sessions, scopes file tools and closes 
   const opts = calls[0]!
   assert.equal(opts.persistSession, true)
   assert.equal(opts.includePartialMessages, true)
+  assert.equal(opts.pathToClaudeCodeExecutable, undefined)
   assert.equal(opts.env?.ANTHROPIC_API_KEY, env.ANTHROPIC_API_KEY)
   assert.equal(opts.env?.OPENAI_API_KEY, undefined)
   assert.equal(opts.env?.CHAT_NODE, undefined)
