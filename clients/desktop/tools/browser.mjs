@@ -62,11 +62,6 @@ function privateSession(session, chat) {
   return isolated
 }
 
-function release(isolated) {
-  previews.delete(isolated)
-  void Promise.allSettled([isolated.closeAllConnections(), isolated.clearData()])
-}
-
 function rectangle(box) {
   if (
     !box ||
@@ -109,14 +104,26 @@ function identifier(value) {
 export function browserTools({ win, origin, emit }, native = require('electron')) {
   const chat = new URL(origin)
   const tabs = new Map()
+  const clearing = new Set()
   let panel, pending
+
+  function release(isolated, contents) {
+    previews.delete(isolated)
+    const work = [isolated.closeAllConnections(), isolated.clearData()]
+    if (contents && !contents.isDestroyed()) {
+      work.push(new Promise((done) => contents.once('destroyed', done)))
+      contents.close({ waitForBeforeUnload: false })
+    }
+    const cleanup = Promise.allSettled(work)
+    clearing.add(cleanup)
+    void cleanup.then(() => clearing.delete(cleanup))
+  }
 
   function remove(tab) {
     if (tabs.get(tab.id) !== tab) return
     tabs.delete(tab.id)
     if (!win.isDestroyed()) win.contentView.removeChildView(tab.view)
-    if (!tab.wc.isDestroyed()) tab.wc.close({ waitForBeforeUnload: false })
-    release(tab.isolated)
+    release(tab.isolated, tab.wc)
   }
 
   function open({ id, address: input, bounds, events }) {
@@ -276,6 +283,7 @@ export function browserTools({ win, origin, emit }, native = require('electron')
   function close() {
     revoke()
     for (const tab of tabs.values()) remove(tab)
+    return Promise.all(clearing)
   }
   return { invoke, layout, close, revoke, count: () => tabs.size }
 }
