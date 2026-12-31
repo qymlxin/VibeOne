@@ -2,24 +2,17 @@
 
 [English](README.md) · [Host 决策](../../docs/adr/0004-chat-hosts.zh-CN.md) · [工作台与原型](../../docs/design/chat/workbench.zh-CN.md) · [迁移验收与恢复](../../docs/design/chat/desktop-acceptance.zh-CN.md)
 
-## Apple Silicon 本机桌面应用
+## 单应用 Mac 构建
 
-请阅读[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)。打开 **VibeOne-macOS-arm64.dmg**，将最外层 **VibeOne.app** 拖到「应用程序」并从那里打开。应用管理 4331 端口上的 Rust Host，通过私有管道验证本次启动，仅允许本次聊天窗口接入。核对项目和目录后默认只读。0.5.1 可对选择的 Git 工作副本[单独确认本次写入](../../docs/design/chat/personal-write.zh-CN.md)。[需求空间](../../docs/guides/requirements.zh-CN.md)无需启用模型。由 Codex 官方运行时使用默认本机认证。Claude 需主动安装 SDK 并在每次启用时填写开发者密钥。退出应用会停止执行进程和 Host。不会导入服务端配置。
+参阅[首次使用指南](../../docs/guides/personal-desktop.zh-CN.md)与[构建和验证](../../docs/guides/chat-build.zh-CN.md)。在 Apple Silicon Mac 打开 **VibeOne.app**，选择 Host。切换前保存草稿，点「连接 → 切换连接…」（⇧⌘K）。取消会保留原窗口。确认切换会撤销授权、停止本机执行、等待工具结束，再打开新的独立窗口。详见[单应用生命周期](../../docs/design/chat/one-desktop.zh-CN.md)。
 
-参见[构建与核验](../../docs/guides/chat-build.zh-CN.md)。应用使用临时签名，没有 Developer ID、Apple 公证或自动更新。更换启动方式前请退出并备份共用的个人数据目录。
+- **本机运行**在 4331 端口启动私有 Rust Host，通过私有管道仅向当前窗口授权。[需求空间](../../docs/guides/requirements.zh-CN.md)无需模型即可使用。官方 SDK 调用检测到的 Codex 或 Claude Code，缺少时可打开官方指南自行安装并重新检测。Codex 可使用本机登录，Claude 每次启用需要本人的开发者密钥。默认只读，请在核对 Git 工作副本后再[按次授权修改](../../docs/design/chat/personal-write.zh-CN.md)。
+- **使用本机网页模式**在同一回环端口启动 Rust，需单独登录。点「连接 → 在浏览器中打开」，私下输入 `~/VibeOne-personal-v1/owner.key` 中的密钥。桌面存储默认为临时。每次输入 `KEEP` 才[明文保留指定记录](../../docs/design/chat/personal-retain.zh-CN.md)。退出或切换后 Host 停止。此模式没有桌面智能体授权。
+- **连接远程**接受 HTTPS 服务地址或回环 HTTP，打开后单独登录。不会初始化个人数据、启动本机 Host 或取得本机模型授权。服务端可单独配置[官方 SDK 执行节点](../../docs/design/chat/execution-node.zh-CN.md)。
 
-## 可选的连接工具
+两种本机模式共用 `~/VibeOne-personal-v1`。保持私有权限，放在工作目录之外，退出后再备份。预览版临时签名，无 Developer ID、Apple 公证或自动更新。
 
-需要额外接入方式时，从 DMG 完整复制 [VibeOne Connect](distribution/README.zh-CN.md) 文件夹。保留里面的 `runtime`。只需下载一个镜像。
-
-- 连接已部署的服务时，双击 **Connect to Server.command**，输入 HTTPS 地址。打开后再登录。直接回车取消。该入口只启动独立客户端，不启动 Rust 服务，也不继承主应用的模型权限。
-- 在本机使用浏览器时，先退出主应用，双击 **Start Local Web.command**。[本机网页启动器](../../docs/design/chat/personal-launch.zh-CN.md)会启动独立的 Rust Host 并打开桌面客户端。
-
-保持终端开启。私下打开 `~/VibeOne-personal-v1/owner.key`，将个人访问密钥输入登录页。不要把数据目录放入共享工作区。浏览器可访问 `http://127.0.0.1:4331`。端口占用时停止启动，指定其他 `VO_PERSONAL_PORT` 会改变来源和本机目录绑定。关窗后 Host 继续运行。请先完成任务并保存编辑草稿，然后在启动终端按 Ctrl+C 停止。重新双击即可再启动。连接工具不含模型凭据、执行节点和旧历史。要执行排队消息，请单独配置[官方 SDK 节点](../../docs/design/chat/execution-node.zh-CN.md)。启动桌面和 Host 无需另装 Node.js。
-
-## 本机网页模式的数据与启动
-
-默认启动器保留 Host 的 SQLite 历史，聊天窗口使用临时浏览器存储。私人 Mac 如需[保留本地设置与应用记录](../../docs/design/chat/personal-retain.zh-CN.md)，请选 **Start Local Web and Keep Data.command** 并在每次启动时输入 `KEEP`。此模式固定使用回环端口 4331，将指定外观偏好、随手记和事项看板明文保存在 `~/VibeOne-personal-v1/desktop-local-data.json`，请勿记录密钥。每次仍需登录和批准插件。正常退出会保存已提交的修改，并停止本次启动的 Host。异常退出可能丢失本次改动。已启用收起到托盘时，隐藏窗口会保留进程。
+已发布的 [0.5.1 Connect 工具](distribution/README.zh-CN.md)仍在原 DMG 中，启动和退出方式有区别。[手动启动器](../../docs/design/chat/personal-launch.zh-CN.md)与下文的独立客户端仍单独构建，验证兼容性。
 
 ## 从源码启动独立客户端
 
@@ -42,7 +35,7 @@ npm run desktop:bundle
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 文件                                                       | 每次读取一个目录，搜索相对路径或文本，预览上限 256 KiB。[文本产物](../../docs/design/chat/artifacts.zh-CN.md)以私有明文保存在本机。仅在可信个人系统账号使用。                             |
 | 变更                                                       | 查看最近 20 条提交、暂存和工作树补丁。链接工作树和标准吸收式子模块可点「关联主仓库」，在系统选择器中单独授权必要的 Git 元数据。停用变更插件会解除这些关联。过滤隐藏、生成及疑似机密名称。 |
-| [编辑](../../docs/design/chat/edit.zh-CN.md)               | 单独启用。输入相对路径或从搜索进入。点击「预览差异」核对待保存内容。写入需原生确认，冲突时保留草稿。                                                                                                  |
+| [编辑](../../docs/design/chat/edit.zh-CN.md)               | 单独启用。输入相对路径或从搜索进入。点击「预览差异」核对待保存内容。写入需原生确认，冲突时保留草稿。                                                                                      |
 | [文件操作](../../docs/design/chat/desktop-review.zh-CN.md) | 经逐次确认，在已有目录新建 UTF-8 文本、用获准的外部编辑器打开，或将本人持有的文本移入本机恢复区。限 256 KiB。恢复区须在同一文件系统，仅在原路径空闲时还原。清除应用数据前请先恢复。       |
 | 快照对比                                                   | 记录文本快照或打开完整的产物副本，与当前文件对比。确认后逐文件替换，写入前必须先留存备份。每目录明文副本与备份合计限 50 份。                                                              |
 | 图片预览                                                   | 预览 PNG、JPEG、WebP、GIF。限 2 MiB、4,194,304 像素、单边 4096 像素。Rust 工具生成不含源元数据的静态 PNG，预览单边最多 1024 像素。                                                        |

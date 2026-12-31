@@ -10,14 +10,14 @@ Keep the names, bytes and tags of published files. Use [GitHub asset labels](htt
 
 ## After extraction
 
-- **Mac** ships one `VibeOne-macOS-arm64.dmg`. Drag the top-level `VibeOne.app` to Applications. Retain the four-bar mark, bundle identity, private Rust Host, SQLite, official SDKs and consent per activation. The optional `VibeOne Connect` folder has three actions. Connecting to an existing Host only passes a validated origin to the independent client. Reject paths, credentials and queries. Require HTTPS for remote Hosts. Canceling or failing never starts a local service. Local web access uses the existing temporary and opt-in retained launchers. They share one independent client and still require an independent node for model execution. This client has no desktop SDK or personal grants. Local web access and the main app cannot use the same port concurrently.
+- **Mac** ships `VibeOne-macOS-arm64.dmg`. The [main app](one-desktop.md) manages local, browser and remote access. Keep the existing bundle identity, mark, Rust Host, SQLite, SDKs and per-activation consent. No platform CLI, package manager, separate connection folder or command scripts in the new image. The earlier [0.5.1 files](../../guides/downloads.md) retain the separate Connect folder shown in the original prototype.
 - **Linux** ships one `VibeOne-Linux-x64.tar.gz`. Extract once and choose Rust and SQLite in `local/` or Go and PostgreSQL in `server/`. Include the CLI, optional node source and candidate plugins separately. Keep the server catalog empty. Install no dependencies and activate no models. Each directory can be copied independently.
 - **Delivery** retains its independent `VibeOne-delivery-kit.zip`, setup instructions, offline examples and internal checksums. Desktop and chat work without it.
 - **Integrity** uses one public `SHA256SUMS` with one line per package. GitHub lists the two automatic source archives separately. After component checks, CI gathers three verified files from one commit. Regular pull requests and unchanged versions run tests only. Version increases and publication remain manual.
 
 ## Verification
 
-Test the primary action, disclosures, Tab, Enter, long filenames and static failure text at 320, 390 and 1080 pixels in both themes. Mount the image read-only in a temporary directory. Check signatures, identities and versions of both separate apps. Exercise origin validation, terminal shutdown, origin isolation and an empty credential environment. Check Linux permissions, web builds and catalogs, the delivery archive revision and the combined checksums. No live accounts, production endpoints or user stores.
+Test both themes, keyboard access, disclosures, long filenames and failure states at 320, 390 and 1080 pixels. Remount the single-app image read-only. Verify its visible entries, architecture, signing, identity, version, file inventory and absence of installers and platform runtimes. Exercise switching, grant revocation, terminal cleanup and isolated profiles. Verify the Linux build and catalogs, delivery revision and shared checksums separately. Use disposable directories without live accounts or model calls.
 
 ## Repairing an unpublished milestone
 

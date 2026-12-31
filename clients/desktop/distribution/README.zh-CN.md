@@ -1,4 +1,6 @@
-# VibeOne Connect · 可选连接工具
+# VibeOne Connect · 0.5.1
+
+下文仅适用于已发布的 [0.5.1 镜像](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1)。[当前单应用源码构建](../README.zh-CN.md)可直接在 VibeOne 内选择连接。
 
 [English](README.md)
 
