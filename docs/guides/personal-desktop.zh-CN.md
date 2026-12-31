@@ -1,14 +1,27 @@
 # 在 Mac 上第一次使用 VibeOne
 
-[English](personal-desktop.md) · [下载 0.5.1](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1) · [构建与校验](chat-build.zh-CN.md) · [设计与原型](../design/chat/personal-quickstart.zh-CN.md)
+[English](personal-desktop.md) · [下载 0.5.1](downloads.zh-CN.md) · [构建与校验](chat-build.zh-CN.md) · [连接设计](../design/chat/one-desktop.zh-CN.md)
 
-适用于一人使用的 Apple Silicon Mac。将 [VibeOne-macOS-arm64.dmg](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-macOS-arm64.dmg) 和 [SHA256SUMS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS) 放在同一目录。安装包已包含桌面、个人 Rust Host（保存项目和对话的本机服务）、网页界面、Codex SDK 及其官方运行时。使用主应用无需部署服务器、安装 Node.js、配置节点或复制 VibeOne 访问密钥。
+**先看启动画面。** 下载的 0.5.1 含独立的 VibeOne Connect 文件夹，请看[对应版本指南](https://github.com/qymlxin/VibeOne/blob/v0.5.1/docs/guides/personal-desktop.zh-CN.md)。下文适用于**当前源码构建**，版本号仍为 0.5.1，启动时先显示连接选择。
 
-在下载目录核对文件。出现 `OK` 后打开 DMG，把最外层的 **VibeOne.app** 拖到「应用程序」，从那里打开。日常编程无需复制 `VibeOne Connect`。此预览使用临时签名，未使用 Developer ID，未经 Apple 公证，也不会自动更新。校验和只能检查下载内容。macOS 或组织策略可能阻止打开，请遵循 [Apple 安全提示](https://support.apple.com/en-us/102445)及设备管理要求。
+## 打开工作区
 
-```sh
-grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
-```
+适用于 Apple Silicon Mac。体验新构建前请退出旧应用，备份 `~/VibeOne-personal-v1`。用同次构建的校验文件核对镜像，打开后把 **VibeOne.app** 拖到「应用程序」并从那里启动。预览包使用临时签名，无 Developer ID、Apple 公证或自动更新。请遵循 [Apple 安全提示](https://support.apple.com/en-us/102445)和设备管理要求。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/personal-entry-dark.png">
+  <img width="512" src="../images/personal-entry.png" alt="可在本机运行，也可输入已有服务地址连接远程工作区">
+</picture>
+
+- **本机运行 → 在本机打开** 会启动私有 Rust Host（负责项目与会话的本机服务），直接进入本机工作区。无需输入 VibeOne 密钥、部署服务或安装开发工具即可浏览，也可以跳过智能体设置。
+- **连接远程** 时只填可信的 HTTPS 服务地址，例如 `https://vibeone.example.com`。只有回环地址可用 HTTP。请去掉路径、口令、查询参数和片段，打开页面后再登录。[远程服务](../../deploy/chat/README.zh-CN.md)与[执行节点](../../deploy/chat/node-kit/README.zh-CN.md)由服务端独立管理。
+- 想在这台 Mac 的浏览器使用时，勾选「**使用本机网页模式**」。通过「连接 → 在浏览器中打开」访问 `http://127.0.0.1:4331`，使用 `~/VibeOne-personal-v1/owner.key` 中的 VibeOne 访问密钥登录。请妥善保管密钥。此模式不启用桌面智能体，退出或切换时本机服务停止。输入 `KEEP` 前请先了解[本地保留范围](../design/chat/personal-retain.zh-CN.md)。
+
+切换前先保存草稿。点「**连接 → 切换连接…**」（⇧⌘K）。取消会返回原窗口。确认切换会关闭终端、停止本机执行并撤销本次授权。新连接使用独立会话，已经写入的项目改动仍然保留。
+
+## 设置本机智能体
+
+点「安装指南」打开 [Codex CLI](https://developers.openai.com/codex/cli/) 或 [Claude Code](https://code.claude.com/docs/en/setup) 的官方说明。自行安装后点「重新检测」，展开「本机路径与登录说明」核对程序路径。VibeOne 只随包提供两个官方 JavaScript SDK，不下载智能体程序或 npm。若你选择通过 npm 安装 CLI，该命令本身需要兼容的 Node.js。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/personal-setup-dark.png">
@@ -18,7 +31,7 @@ grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c
 ## 开始一次对话
 
 1. 确认「本机智能体」顶部的项目名称。默认使用专用空白目录，适合讨论方案。要阅读代码时，点「选取目录」，选择自己检查过的独立工作副本。
-2. **Codex** 默认勾选。已在官方 Codex 中使用默认配置登录的用户可以直接点「启用并进入」。如需登录，请通过官方 Codex 完成，例如由本人在终端运行 `codex login`。VibeOne 只调用 [Codex SDK](https://developers.openai.com/codex/sdk/)，由[官方运行时](https://developers.openai.com/codex/noninteractive/)自行使用可用的本机认证。既有个人配置可能包含其他工具，请先审查。
+2. 检测到 **Codex** 时默认勾选。请在官方程序中登录，例如在终端执行 `codex login`，核对自己的配置和已启用工具后点「启用并进入」。[Codex SDK](https://developers.openai.com/codex/sdk/) 会使用已安装的程序，由它处理可用的本机认证。
 3. 点「新建对话」，核对成员和引擎，确认创建。默认管家使用 Codex。发送前检查内容和目录，**发送会将输入交给对应厂商，可能产生费用**。启用只连接本机进程，不测试账号、额度或模型。未准备好时，选「稍后设置」或按 Esc，仍可整理成员、查看记录、编辑草稿。
 4. 在输入区或设置里点击「本机智能体」可重新检测、查看状态或停用。停用会中断当前执行。每次仅授权一个项目，切换项目需要先停用，再在目标项目中启用。换目录后请新建对话。退出应用（⌘Q）停止本次 Host 与执行进程，下次打开需重新确认。
 
@@ -28,7 +41,7 @@ grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c
 
 ## 允许本次修改代码
 
-0.5.1 默认只读。升级前请退出应用，备份 `~/VibeOne-personal-v1`。旧包 0.4.0 不支持智能体写入。
+每次启用都默认只读。旧版 0.4.0 不支持智能体写入。
 
 1. 先提交或备份，确认工作副本内没有凭据或链接。打开「本机智能体」，选好智能体和可信的 Git 目录。专用空白目录始终只读。
 2. 勾选「本次允许修改代码」，点「核对写入权限」。在系统对话框中检查项目、目录和引擎。取消或按 Esc 不会启用智能体。点击「允许本次修改」后，主窗口标题会显示「AI 可写」和项目标识。
@@ -40,7 +53,7 @@ grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c
 
 ## 使用 Claude Code
 
-「设置」→「联网安装组件」会在确认后从 npm 公共仓库安装锁定的官方 [Claude Agent SDK](https://platform.claude.com/docs/en/agent-sdk/overview) 及依赖，预留 1.5 GB 空间。可中途取消。安装成功后输入本人 Claude Console 开发者 API Key，只供本次启用使用。停用后可选择「移除组件」并确认，已安装的官方工具和对话保留。
+检测到 Claude Code 后点「设置」，填写本人的 Claude Console 开发者 API Key。[Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/typescript) 使用检测到的本机程序和隔离配置，密钥只供本次启用。停用不会卸载本机程序。0.5.1 安装的旧组件不会被加载或删除。
 
 [Anthropic 的第三方应用规则](https://code.claude.com/docs/en/legal-and-compliance)要求使用获准的开发者认证。VibeOne 不复用 Claude 订阅登录，不接受 OAuth 令牌。不要把密钥放在对话、截图、终端命令或项目文件里。聊天页和 Host 不接收这里填写的密钥。
 
@@ -48,19 +61,13 @@ grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c
 
 ## 检测、数据与故障处理
 
-- **已检测到** 仅表示发现可执行文件。应用在常见安装目录、命令搜索路径和有限的 NVM 版本目录中查找 `codex` 和 `claude`。不会启动发现的程序、读取厂商登录文件或探测账号。自定义目录可能无法发现，官方 SDK 仍按自身规则运行。
+- **已检测到** 仅表示找到了可执行文件，请核对路径并使用可信安装来源。检测不会验证发布者、版本、登录或额度。只检查文件信息，不运行程序、不加载 Shell 配置、不读取厂商登录文件。会检查常见用户目录、Homebrew、npm 和最多 64 个 NVM 条目。PATH 只调整已知目录的优先级。自定义位置和跟随项目变化的命令可能无法识别。程序更新后请重新检测。详见[目录规则](../design/chat/personal-quickstart.zh-CN.md)。
 - **目录不可用** 时可点「恢复空白」。Codex 需要真实 `.git` 目录。请使用无密钥、无环境配置文件和链接的干净副本，避免含 `.env*`、`.codex`、`.claude` 或 `node_modules/.bin` 链接的目录。智能体执行与本机 Git、终端工具的授权分开。目录检查不能替代系统隔离。
 - **启动失败** 时核对安装包和本机 `127.0.0.1:4331` 端口。退出其他 VibeOne 应用或本机网页服务 后再试。请保护 `~/VibeOne-personal-v1` 的私有权限，升级前在退出后备份。主应用与本机网页模式复用这里的项目和历史。界面草稿为临时数据。官方工具和本机执行目录还可能保留各自的会话数据。
 - **发送不可用或执行失败** 时确认项目、成员引擎、网络、官方登录或开发者 Key 和额度。当前授权只处理启用后新发的消息。旧消息可能挡在队首，请核对并取消旧排队项，或新建对话。失败后手动决定是否重试。不要把旧队列交给手动节点，除非已核对所有待执行内容。
 
 ## 其他接入方式
 
-个人应用忽略 `CHAT_*`、从终端继承的厂商密钥及自定义程序路径，不开放浏览器登录、设备配对或外部执行节点。个人授权不会交给服务端。
+桌面端忽略继承的 `CHAT_*` 配置、厂商密钥和可执行文件覆盖。只有未开启网页访问的「本机运行」能启用桌面执行进程，授权只在这台 Mac 生效。Linux、升级与已发布的 0.5.1 连接工具见[按用途下载](downloads.zh-CN.md)。
 
-先把镜像内整个 [VibeOne Connect](../../clients/desktop/distribution/README.zh-CN.md) 文件夹复制到自己的目录。保留里面的 `runtime`，从副本中选择入口。
-
-- 使用本机浏览器时，先退出主应用，再打开 `Start Local Web.command`。如需同时保留桌面偏好、随手记和看板，选 `Start Local Web and Keep Data.command`。参见[本机网页](../design/chat/personal-launch.zh-CN.md)。
-- 连接已有服务时，打开 `Connect to Server.command`，输入 HTTPS 服务地址。只启动客户端，页面打开后再登录。[Go 服务](../../deploy/chat/README.zh-CN.md)使用[独立节点配置](../../deploy/chat/node-kit/README.zh-CN.md)，不继承本机授权。
-- 从旧版升级或在 Linux 上使用，请看[按用途下载](downloads.zh-CN.md)。
-
-自动验证覆盖只读挂载镜像、应用签名、隔离启动、组件安装与移除、节点注册和 SDK 替身。真实账号、额度和付费推理需在各自授权环境内确认。
+自动验收覆盖镜像、签名、本机命令选择、切换、撤销授权和两套 SDK 的导入。使用临时模拟程序，不涉及厂商账号。真实推理与额度需要在已授权环境单独验证。

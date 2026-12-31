@@ -2,11 +2,13 @@
 
 [English](downloads.md) · [发行说明](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.1) · [上一版 0.5.0](https://github.com/qymlxin/VibeOne/releases/tag/v0.5.0)
 
+> 本页介绍公开发布的 0.5.1 文件。若启动时看到连接选择器，请按[当前源码指南](personal-desktop.zh-CN.md)操作，三个入口都在主应用里。
+
 ## 在 Mac 上编程、聊天和管理需求
 
 **[下载 Mac 安装包 · Apple Silicon](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/VibeOne-macOS-arm64.dmg)**
 
-只需一个 DMG。下载同版的 [SHA256SUMS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS)，在下载目录运行下方命令。看到 `OK` 后打开镜像，把最外层的 **VibeOne.app** 拖到「应用程序」并从那里打开。升级前退出旧应用并备份 `~/VibeOne-personal-v1`。应用使用临时签名，尚未通过 Apple 公证。请遵守设备安全策略。详情见[首次使用](personal-desktop.zh-CN.md)。
+只需一个 DMG。下载同版的 [SHA256SUMS](https://github.com/qymlxin/VibeOne/releases/download/v0.5.1/SHA256SUMS)，在下载目录运行下方命令。看到 `OK` 后打开镜像，把最外层的 **VibeOne.app** 拖到「应用程序」并从那里打开。升级前退出旧应用并备份 `~/VibeOne-personal-v1`。应用使用临时签名，尚未通过 Apple 公证。请遵守设备安全策略。详情见[首次使用](https://github.com/qymlxin/VibeOne/blob/v0.5.1/docs/guides/personal-desktop.zh-CN.md)。
 
 ```sh
 grep -E '^[0-9a-f]{64}  VibeOne-macOS-arm64\.dmg$' SHA256SUMS | shasum -a 256 -c -
