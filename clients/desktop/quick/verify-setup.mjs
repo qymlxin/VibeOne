@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import { buildView } from './view.mjs'
+import { verifyConnection } from './verify-connection.mjs'
 const out = await mkdtemp(join(tmpdir(), 'vo-panel-'))
 const browser = await chromium.launch({ channel: process.env.VIBEONE_BROWSER || undefined })
 try {
@@ -15,6 +16,7 @@ try {
     [393, 674, 'light'],
     [320, 480, 'dark'],
   ]) {
+    await verifyConnection(browser, out, Math.min(512, width), Math.min(440, height), colorScheme)
     const page = await browser.newPage({
       viewport: { width, height },
       colorScheme,

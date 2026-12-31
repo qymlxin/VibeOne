@@ -196,3 +196,45 @@ test('settings requests reject stale pages, channels with payloads and unrelated
   page.ipc.emit('vo:personal:quit', from)
   assert.deepEqual(actions, ['VO', 'quit'])
 })
+
+test('only a sandboxed offline connection document gets the chooser, with no user-selected IPC channels', () => {
+  const code = readFileSync(new URL('connection.cjs', import.meta.url), 'utf8')
+  const url = 'vo-local://connection/index.html'
+  const calls = []
+  function probe(href, isMainFrame = true, sandboxed = true) {
+    let result
+    runInNewContext(code, {
+      process: { isMainFrame, sandboxed },
+      location: { href },
+      require: () => ({
+        contextBridge: {
+          exposeInMainWorld(name, api) {
+            assert.equal(name, 'vibeoneConnection')
+            result = api
+          },
+        },
+        ipcRenderer: { invoke: (...args) => calls.push(args), send: (...args) => calls.push(args) },
+      }),
+    })
+    return result
+  }
+  for (const href of [
+    origin + '/',
+    'vo-local://setup/index.html',
+    url + '#',
+    'https://example.org/',
+  ])
+    assert.equal(probe(href), undefined)
+  assert.equal(probe(url, false), undefined)
+  assert.equal(probe(url, true, false), undefined)
+  const api = probe(url)
+  assert.deepEqual(Object.keys(api).sort(), ['cancel', 'current', 'select'])
+  api.current('unused')
+  api.select({ mode: 'web', keep: 'KEEP' }, 'unused')
+  api.cancel('unused')
+  assert.deepEqual(calls, [
+    ['vo:connection:current'],
+    ['vo:connection:select', { mode: 'web', keep: 'KEEP' }],
+    ['vo:connection:cancel'],
+  ])
+})
